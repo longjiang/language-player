@@ -185,7 +185,7 @@ or a separator is rejected.
 
 The host ceiling in the write endpoints is a blunt guard set from the measured
 envelope (512 MB body, 128 MB memory, 120 s — § The measured host envelope); the
-per-kind cap in Flask is 32 MiB and is always lower. Every write streams the body
+per-kind cap in Flask is lower: 128 MiB for ebooks (SPEC-130), and at most 32 MiB for the other kinds. Every write streams the body
 (`php://input` → temp file), never `file_get_contents`, so `memory_limit` never binds.
 
 ## Kind Rules
@@ -331,7 +331,7 @@ behind a gate that answers **`413`/`502` to a multipart body above roughly 2.4 M
 4 MiB multipart did not) and **`418` to any raw body containing a NUL byte**. The
 original 4 MiB raw parts therefore never arrived: every image/EPUB/audio part
 contains NULs, and a 4 MiB multipart part was still refused. Clients now send
-**2 MiB parts, each as a multipart `file` part** — a 32 MiB book is 16 parts, and an
+**2 MiB parts, each as a multipart `file` part** — a 128 MiB book is 64 parts, and an
 image is a single part at its 2 MiB cap, which is exactly why that cap must stay at
 or below 2 MiB. The server's `CHUNK_SIZE` stays 4 MiB as the largest part it will
 accept, so local development and clients built before this revision still work.

@@ -144,7 +144,7 @@ FILE_KINDS['ebook'] = FileKind(
     owner_types=('book',),
     mimes=('application/epub+zip', 'application/pdf'),
     magic=(b'PK\x03\x04', b'%PDF-'),     # EPUB is a ZIP; the mimetype entry is checked on the head
-    max_bytes=32 * 1024 * 1024,           # D4: 32 MiB, the SPEC-113 default
+    max_bytes=128 * 1024 * 1024,          # D4: shared book-file cap
     replaces_slot=False,                  # a book is identified by sha256, not a slot
     disposition='attachment',             # EPUB/PDF may embed script: never inline (SPEC-113)
 )
@@ -238,7 +238,7 @@ Dedupe is **per user and per kind.** An ebook and an image with the same bytes a
 
 **Books (web and mobile, revised 2026-12-16).** Publish one dimmed card
 per selection before reading bytes. Show Preparing with the filename until the
-local copy, hash, title and available cover are ready. Reject books over 32 MiB before saving or sending an upload request. Check known sizes first and measure extracted or packaged bytes for ZIPs and folders. Allow exactly 32 MiB. Prepare subsequent books
+local copy, hash, title and available cover are ready. Reject books over 128 MiB before saving or sending an upload request. The same per-file cap applies to PDF, EPUB, FB2, MOBI, AZW3, and ZIP-wrapped book imports, including the final converted or extracted bytes. Show “Up to 128 MB per file” on the web upload surfaces. Check known sizes before reading; allow exactly 128 MiB. Prepare subsequent books
 while earlier ones upload. Show Upload pending with an empty bar until a
 book's turn. While uploading, show the percentage of bytes acknowledged in
 2 MiB multipart chunks, reserving 100% for completion. Use the reading-progress
@@ -714,7 +714,7 @@ authoritative answers; the reasons are kept so future readers can see why.
    bytes or attempts. Reading, opening and deleting stay free on every plan.
 3. **D3 — Private, owner-only storage, accepted.** Like a personal Dropbox. The privacy copy states
    it (SPEC-113 § Privacy). The legal position is the product owner's to confirm.
-4. **D4 — Byte caps.** Ebook: 32 MiB. Image: 2 MiB, the post-downscale OCR size; the original is
+4. **D4 — Byte caps.** Ebook: 128 MiB per file, for all supported formats. Image: 2 MiB, the post-downscale OCR size; the original is
    not uploaded, so the stored image is the downscaled copy.
 5. **D5 — PDFs on web only in v1 — superseded 2026-12-10.** It waited for a mobile PDF
    reader; [SPEC-089 § Mobile implementation](089-pdf-and-image-reader.md) now provides one

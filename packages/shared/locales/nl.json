@@ -1310,6 +1310,7 @@
         "download_failed": "Download mislukt — Tik om opnieuw te proberen",
         "download_offline_dict_prompt": "Offlinewoordenboek voor {language} downloaden? Daarna kun je woorden opzoeken zonder internetverbinding.",
         "downloading": "Downloaden… {pct}%",
+        "book_upload_limit": "Maximaal {size} MB per bestand",
         "drop_epub_here": "Sleep boeken hierheen",
         "drop_images_here": "Sleep afbeeldingsbestanden hierheen of klik om te bladeren",
         "drop_media_here": "Sleep een video- of audiobestand hierheen",

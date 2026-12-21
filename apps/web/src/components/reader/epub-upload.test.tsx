@@ -2,9 +2,11 @@
 import React from 'react';
 import { expect, it, vi } from 'vitest';
 import { fireEvent, render } from '@testing-library/react';
+import { EBOOK_SYNC_MAX_BYTES } from '@langplayer/shared';
 import { EpubUpload, type EpubUploadResult } from './epub-upload';
 
-vi.mock('@/hooks/use-t', () => ({ useT: () => (key: string) => key }));
+vi.mock('@/hooks/use-t', () => ({ useT: () => (key: string, args?: { size?: number }) =>
+  key === 'msg.book_upload_limit' ? `Up to ${args?.size} MB per file` : key }));
 
 it('reports the entire selection before reading any file and isolates a failed read', async () => {
   const selected = vi.fn<(result: EpubUploadResult) => void>();
@@ -31,4 +33,25 @@ it('shows book formats without advertising ZIP wrappers on the shelf', () => {
   for (const format of ['EPUB', 'PDF', 'FB2', 'MOBI', 'AZW3']) {
     expect(getByText(format)).toBeTruthy();
   }
+});
+
+it.each([{ dense: true }, { slot: true }, {}])('shows the 128 MB per-file cap in every picker layout', props => {
+  const { getByText } = render(<EpubUpload {...props} onFilesProcessed={vi.fn()} />);
+  expect(getByText('Up to 128 MB per file')).toBeTruthy();
+});
+
+it('accepts the exact shared file cap and rejects one additional byte before reading', () => {
+  expect(EBOOK_SYNC_MAX_BYTES).toBe(128 * 1024 * 1024);
+  const selected = vi.fn<(result: EpubUploadResult) => void>();
+  const { container } = render(<EpubUpload onFilesProcessed={selected} />);
+  const read = vi.fn();
+  const formats = ['pdf', 'epub', 'fb2', 'mobi', 'azw3'];
+  fireEvent.change(container.querySelector('input')!, { target: { files: formats.flatMap(ext => [
+    { name: `limit.${ext}`, size: EBOOK_SYNC_MAX_BYTES, arrayBuffer: read },
+    { name: `over.${ext}`, size: EBOOK_SYNC_MAX_BYTES + 1, arrayBuffer: read },
+  ]) } });
+  const { files, failures } = selected.mock.calls[0]![0];
+  expect(files).toHaveLength(5);
+  expect(failures.map(error => error.reasonKey)).toEqual(Array(5).fill('msg.sync_shelf_reason_size'));
+  expect(read).not.toHaveBeenCalled();
 });

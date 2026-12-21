@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useRef, useCallback, useId } from 'react';
+import { EBOOK_SYNC_MAX_BYTES } from '@langplayer/shared';
 import { BOOK_IMPORT_FORMATS } from '@langplayer/utils';
 import { useT } from '@/hooks/use-t';
 import { logwarn } from '@/lib/logger';
@@ -77,6 +78,10 @@ export function EpubUpload({
 }: EpubUploadProps) {
   const t = useT();
   const formatsId = useId();
+  const limitsId = useId();
+  const helpIds = formatsId + ' ' + limitsId;
+  const maxMb = EBOOK_SYNC_MAX_BYTES / (1024 * 1024);
+  const uploadLimit = t('msg.book_upload_limit', { size: maxMb });
   const formats = BOOK_IMPORT_FORMATS;
   const formatLabels = (
     <div id={formatsId} dir="ltr" className="mx-auto flex max-w-40 flex-wrap justify-center gap-1.5">
@@ -101,6 +106,10 @@ export function EpubUpload({
         failures.push({ fileName, fileSize, reasonKey: 'msg.epub_not_supported' });
         continue;
       }
+      if (fileSize > EBOOK_SYNC_MAX_BYTES) {
+        failures.push({ fileName, fileSize, reasonKey: 'msg.sync_shelf_reason_size', reasonValues: { size: String(maxMb) } });
+        continue;
+      }
       selected.push({
         fileName, fileSize,
         async read() {
@@ -113,7 +122,7 @@ export function EpubUpload({
       });
     }
     onFilesProcessed({ files: selected, failures });
-  }, [onFilesProcessed]);
+  }, [maxMb, onFilesProcessed]);
 
   const importFolderFiles = useCallback(async (dropped: EpubFolderDrop) => {
     const { files: folderFiles, folderName } = dropped;
@@ -173,6 +182,7 @@ export function EpubUpload({
       type="file"
       accept=".epub,.pdf,.fb2,.mobi,.azw3,.epub.zip,.zip"
       multiple
+      aria-describedby={helpIds}
       hidden
       onChange={(e) => {
         if (e.target.files && e.target.files.length > 0) handleFiles(e.target.files);
@@ -188,7 +198,7 @@ export function EpubUpload({
           role="button"
           tabIndex={0}
           aria-label={t('msg.drop_epub_here')}
-          aria-describedby={formatsId}
+          aria-describedby={helpIds}
           onDrop={handleDrop}
           onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
           onDragLeave={() => setDragOver(false)}
@@ -209,6 +219,7 @@ export function EpubUpload({
           <p className="line-clamp-2 min-w-0 flex-1 text-start text-[11px] leading-snug text-muted-foreground">
             <span id={formatsId} dir="ltr">{formats.join(' · ')}</span>
           </p>
+          <p id={limitsId} className="shrink-0 text-[11px] font-medium text-muted-foreground">{uploadLimit}</p>
           <Button
             variant="outline"
             size="xs"
@@ -237,7 +248,7 @@ export function EpubUpload({
           role="button"
           tabIndex={0}
           aria-label={t('action.browse')}
-          aria-describedby={formatsId}
+          aria-describedby={helpIds}
           onDrop={handleDrop}
           onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
           onDragLeave={() => setDragOver(false)}
@@ -258,7 +269,8 @@ export function EpubUpload({
           <p className="text-sm font-semibold">
             {t('msg.drop_epub_here')}
           </p>
-          <div className="mt-1 mb-2 sm:mt-2 sm:mb-3">{formatLabels}</div>
+          <div className="mt-1">{formatLabels}</div>
+          <p id={limitsId} className="mb-1 text-xs font-medium text-muted-foreground">{uploadLimit}</p>
           <Button
             variant="outline"
             size="sm"
@@ -298,8 +310,10 @@ export function EpubUpload({
         <p className="mb-2 text-sm text-muted-foreground">
           {t('msg.drop_epub_here')}
         </p>
-        <div className="mb-4">{formatLabels}</div>
+        <div className="mb-2">{formatLabels}</div>
+        <p id={limitsId} className="mb-4 text-sm font-medium text-muted-foreground">{uploadLimit}</p>
         <Button
+          aria-describedby={helpIds}
           variant="outline"
           size="sm"
           onClick={() => fileInputRef.current?.click()}

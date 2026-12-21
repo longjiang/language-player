@@ -1310,6 +1310,7 @@
         "download_failed": "Échec du téléchargement — Appuyez pour réessayer",
         "download_offline_dict_prompt": "Télécharger le dictionnaire hors ligne pour {language} ? Vous pourrez ensuite consulter des mots sans connexion internet.",
         "downloading": "Téléchargement… {pct} %",
+        "book_upload_limit": "Jusqu’à {size} Mo par fichier",
         "drop_epub_here": "Déposez vos livres ici",
         "drop_images_here": "Déposez des fichiers image ici ou cliquez pour parcourir",
         "drop_media_here": "Déposez un fichier vidéo ou audio ici",

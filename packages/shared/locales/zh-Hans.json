@@ -1297,6 +1297,7 @@
         "download_failed": "下载失败 — 点击重试",
         "download_offline_dict_prompt": "下载{language}离线词典？这样即使没有网络也能查词。",
         "downloading": "正在下载… {pct}%",
+        "book_upload_limit": "每个文件最大 {size} MB",
         "drop_epub_here": "将书籍拖到这里",
         "drop_images_here": "将图片文件拖放到此处，或点击浏览",
         "drop_media_here": "将视频或音频文件拖放到此处",

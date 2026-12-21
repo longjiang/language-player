@@ -1310,6 +1310,7 @@
         "download_failed": "Unduh gagal — Ketuk untuk mencoba lagi",
         "download_offline_dict_prompt": "Unduh kamus luring untuk {language}? Setelah itu kamu bisa mencari kata tanpa koneksi internet.",
         "downloading": "Mengunduh… {pct}%",
+        "book_upload_limit": "Maksimal {size} MB per file",
         "drop_epub_here": "Letakkan buku di sini",
         "drop_images_here": "Letakkan file gambar di sini atau klik untuk menjelajah",
         "drop_media_here": "Letakkan file video atau audio di sini",

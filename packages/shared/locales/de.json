@@ -1310,6 +1310,7 @@
         "download_failed": "Download fehlgeschlagen — Zum Wiederholen tippen",
         "download_offline_dict_prompt": "Offline-Wörterbuch für {language} herunterladen? Danach kannst du Wörter ohne Internetverbindung nachschlagen.",
         "downloading": "Wird heruntergeladen… {pct} %",
+        "book_upload_limit": "Bis zu {size} MB pro Datei",
         "drop_epub_here": "Bücher hier ablegen",
         "drop_images_here": "Bilddateien hierher ziehen oder zum Durchsuchen klicken",
         "drop_media_here": "Video- oder Audiodatei hier ablegen",

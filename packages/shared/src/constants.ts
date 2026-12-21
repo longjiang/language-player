@@ -426,8 +426,8 @@ export function admitImage(input: {
   return { ok: true };
 }
 
-/** An ebook/PDF cap, matching the server's kind cap (32 MiB). */
-export const EBOOK_SYNC_MAX_BYTES = 32 * 1024 * 1024;
+/** 128 MiB per book, including PDF and converted ebooks; matches the server cap. */
+export const EBOOK_SYNC_MAX_BYTES = 128 * 1024 * 1024;
 
 export interface ShelfItem {
   /** Private JPEG preview. Null means missing, undefined means unsupported. */
