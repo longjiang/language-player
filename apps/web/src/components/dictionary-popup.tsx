@@ -512,6 +512,7 @@ export function DictionaryPopup({
   // A lemma's pronunciation can differ from what the learner actually tapped.
   const exact = choices.find(item => isExactPopupHead(token.text, item.entry.head, l2Code))?.entry;
   const mergeHeader = !!active && choices.length === 1 && exact === active.entry;
+  const compactHeaderAction = 'inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-foreground hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring';
   const entrySaveContext = context ?? { form: token.text, text: '' };
   const surfacePron = token.pronunciation || (extractPhrases && phrasePronunciation) ||
     (exact && formatPronunciation(exact, l2Code));
@@ -532,11 +533,11 @@ export function DictionaryPopup({
       >
         <DialogTitle className="sr-only">{t('title.dictionary')}</DialogTitle>
         {/* Header */}
-        <div className="mb-1 flex items-center justify-between">
-          <div>
-            <span className="inline-flex items-center gap-1.5">
+        <div className={mergeHeader ? 'mb-1 flex items-start justify-between gap-1' : 'mb-1 flex items-center justify-between'}>
+          <div className={mergeHeader ? 'min-w-0 flex-1' : undefined}>
+            <span className={mergeHeader ? 'inline-flex min-h-11 flex-wrap items-center gap-1.5' : 'inline-flex items-center gap-1.5'}>
               {mergeHeader && active && !searching ? (
-                <button type="button" className="text-xl font-bold hover:underline" onClick={() => handleEntryClick(active.entry)}>
+                <button type="button" className="min-w-0 max-w-full break-words text-start text-xl font-bold hover:underline" onClick={() => handleEntryClick(active.entry)}>
                   {token.text}
                 </button>
               ) : <span className="text-xl font-bold">{token.text}</span>}
@@ -544,16 +545,12 @@ export function DictionaryPopup({
               <button
                 type="button"
                 onClick={copySurface}
-                className="rounded p-0.5 text-muted-foreground/60 transition-colors hover:text-foreground"
+                className={mergeHeader ? 'rounded p-0.5 text-muted-foreground transition-colors hover:text-foreground' : 'rounded p-0.5 text-muted-foreground/60 transition-colors hover:text-foreground'}
                 aria-label={t('action.copy')}
                 title={t('action.copy')}
               >
                 {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
               </button>
-              {mergeHeader && active && !searching && (
-                <SaveButton key={active.key} wordId={active.entry.id} head={active.entry.head}
-                  partOfSpeech={active.entry.part_of_speech} context={entrySaveContext} size="popup-icon" />
-              )}
             </span>
             {/* SPEC-080 Rule 10: tag the phonetic reading as L2 content, or it
                 inherits the L1 UI family and its combining marks misplace. */}
@@ -568,16 +565,22 @@ export function DictionaryPopup({
               </div>
             )}
           </div>
-          <button type="button" className="ml-auto shrink-0 rounded-full p-2 hover:bg-muted"
-            aria-label={t(searching ? 'action.back' : 'action.search')} onClick={() => setSearching(!searching)}>
-            {searching ? <ArrowLeft className="h-4 w-4" /> : <Search className="h-4 w-4" />}
-          </button>
-          <button aria-label={t('action.close')}
-            onClick={() => { suppressReaderTap(); onClose(); }}
-            className="rounded-full p-1 hover:bg-muted"
-          >
-            <X className="h-4 w-4" />
-          </button>
+          <div className="ms-auto flex shrink-0 items-center">
+            {mergeHeader && active && !searching && (
+                <SaveButton key={active.key} wordId={active.entry.id} head={active.entry.head}
+                  partOfSpeech={active.entry.part_of_speech} context={entrySaveContext} size="popup-icon" />
+              )}
+            <button type="button" className={mergeHeader ? compactHeaderAction : 'shrink-0 rounded-full p-2 hover:bg-muted'}
+              aria-label={t(searching ? 'action.back' : 'action.search')} onClick={() => setSearching(!searching)}>
+              {searching ? <ArrowLeft className={mergeHeader ? 'size-5' : 'size-4'} /> : <Search className={mergeHeader ? 'size-5' : 'size-4'} />}
+            </button>
+            <button type="button" aria-label={t('action.close')}
+              onClick={() => { suppressReaderTap(); onClose(); }}
+              className={mergeHeader ? compactHeaderAction : 'rounded-full p-1 hover:bg-muted'}
+            >
+              <X className={mergeHeader ? 'size-5' : 'size-4'} />
+            </button>
+          </div>
         </div>
 
         {/* Body */}

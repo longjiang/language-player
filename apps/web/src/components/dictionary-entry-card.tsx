@@ -437,11 +437,14 @@ export function DictionaryEntryCard({
                 {formattedPron}
               </span>
             )}
+            {mergedPopupHeader && badges}
           </div>
-          <div className="ml-auto flex shrink-0 items-center gap-2">
-            {badges}
-            {srsDot}
-          </div>
+          {(!mergedPopupHeader || srsDot) && (
+            <div className="ms-auto flex shrink-0 items-center gap-2">
+              {!mergedPopupHeader && badges}
+              {srsDot}
+            </div>
+          )}
         </div>
 
         {popup ? (

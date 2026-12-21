@@ -483,8 +483,9 @@ export function DictionaryEntryCard({
                  keeps a kana reading readable and still supplies ꜜ. */
               <Text className="text-sm text-muted-foreground font-ipa" lang={glyphLang}>{formattedPron}</Text>
             ) : null}
+            {mergedPopupHeader && formattedLevels.length > 0 && badges}
           </View>
-          {badges}
+          {!mergedPopupHeader && badges}
           {srsDot}
         </View>
 

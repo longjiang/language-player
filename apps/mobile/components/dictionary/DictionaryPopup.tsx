@@ -31,7 +31,8 @@ import { localizedError } from '@/lib/errors';
 import { popupLogger } from '@/lib/logger';
 import { suppressReaderTap } from '@/lib/reader-tap-guard';
 import { ErrorNotice } from '@/components/ui/error-notice';
-import { TOKENIZER_CONFIG, type DictionaryEntry } from '@langplayer/shared';
+import { TOKENIZER_CONFIG, semanticColorsForMobile, type DictionaryEntry } from '@langplayer/shared';
+import { useColorScheme } from 'nativewind';
 import { baseCode, DEFAULT_AI_FOLLOW_UPS, formatPronunciation, popupChoices, popupLemmas, mergePopupEntryGroups, isExactPopupHead } from '@langplayer/utils';
 import { useRouter } from 'expo-router';
 import { useDictionaryContext } from '@/contexts/DictionaryContext';
@@ -192,6 +193,8 @@ export function DictionaryPopup({
   // changes don't cancel and restart the dictionary fetch on every render.
   const dictRef = useRef(dict);
   dictRef.current = dict;
+  const { colorScheme } = useColorScheme();
+  const popupIconColor = semanticColorsForMobile(colorScheme === 'dark' ? 'dark' : 'light').foreground;
   const tRef = useRef(t);
   tRef.current = t;
   const router = useRouter();
@@ -658,11 +661,11 @@ export function DictionaryPopup({
                   block's own top margin (AiExplanation's explain button carries
                   mt-4), so this stays tight: 4px here + 16px there. */}
               <View
-                className="mb-1 flex-row items-center justify-between"
+                className={mergeHeader ? 'mb-1 flex-row items-start justify-between' : 'mb-1 flex-row items-center justify-between'}
                 onLayout={(e) => setHeaderHeight(e.nativeEvent.layout.height)}
               >
                 <View className="flex-1 mr-2">
-                  <View className="flex-row items-center gap-1.5 flex-wrap">
+                  <View className={mergeHeader ? 'min-h-11 flex-row flex-wrap items-center gap-1.5' : 'flex-row items-center gap-1.5 flex-wrap'}>
                     <Text className="text-xl font-bold text-foreground" numberOfLines={3} testID="dictionary-popup-word"
                       onPress={mergeHeader && active && !searching ? () => handleCardPress(active.entry, [active.entry]) : undefined}
                       accessibilityRole={mergeHeader && !searching ? 'link' : undefined}>
@@ -679,9 +682,6 @@ export function DictionaryPopup({
                         ? <Check size={14} color={ICON_MUTED} />
                         : <Copy size={14} color={ICON_MUTED} />}
                     </Pressable>
-                    {mergeHeader && active && !searching && (
-                      <SaveButton key={active.key} entry={active.entry} context={entrySaveContext} popupIcon />
-                    )}
                     {surfacePron && (!mergeHeader || searching || !formatPronunciation(active.entry, l2)) ? (
                       <Text className="text-sm text-muted-foreground font-ipa" lang={glyphLang}>[{surfacePron}]</Text>
                     ) : null}
@@ -692,21 +692,28 @@ export function DictionaryPopup({
                     </Text>
                   )}
                 </View>
-                <Button variant="ghost" size="icon" onPress={() => setSearching(!searching)}
-                  accessibilityLabel={t(searching ? 'action.back' : 'action.search')}>
-                  {searching ? <ArrowLeft size={18} color={ICON_MUTED} /> : <Search size={18} color={ICON_MUTED} />}
-                </Button>
-                <Button
-                  onPress={handleClose}
-                  variant="ghost"
-                  size="icon"
-                  hitSlop={8}
-                  accessibilityRole="button"
-                  accessibilityLabel={t('action.close')}
-                  testID="dictionary-popup-close"
-                >
-                  <X size={16} color={ICON_MUTED} />
-                </Button>
+                <View className="shrink-0 flex-row items-center">
+                  {mergeHeader && active && !searching && (
+                      <SaveButton key={active.key} entry={active.entry} context={entrySaveContext} popupIcon />
+                    )}
+                  <Button variant="ghost" size="icon" onPress={() => setSearching(!searching)}
+                    className={mergeHeader ? 'h-11 w-11' : undefined}
+                    accessibilityLabel={t(searching ? 'action.back' : 'action.search')}>
+                    {searching ? <ArrowLeft size={mergeHeader ? 20 : 18} color={mergeHeader ? popupIconColor : ICON_MUTED} /> : <Search size={mergeHeader ? 20 : 18} color={mergeHeader ? popupIconColor : ICON_MUTED} />}
+                  </Button>
+                  <Button
+                    onPress={handleClose}
+                    variant="ghost"
+                    size="icon"
+                    className={mergeHeader ? 'h-11 w-11' : undefined}
+                    hitSlop={mergeHeader ? undefined : 8}
+                    accessibilityRole="button"
+                    accessibilityLabel={t('action.close')}
+                    testID="dictionary-popup-close"
+                  >
+                    <X size={mergeHeader ? 20 : 16} color={mergeHeader ? popupIconColor : ICON_MUTED} />
+                  </Button>
+                </View>
               </View>
 
               {/* The focused follow-up row is inline with the results, so
