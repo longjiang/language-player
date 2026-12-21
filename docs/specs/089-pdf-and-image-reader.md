@@ -3,7 +3,7 @@
 ## Metadata
 - **Spec ID**: SPEC-089
 - **Feature**: PDF bookshelf entries (cover, thumbnails, AI page→markdown, TOC/thumbnails buttons) and the image reader (vision OCR) — **implemented on web and iOS mobile; Android PDF runs without a TOC**
-- **Status**: in-progress — mobile PDF is implemented on iOS through the local native module in [ADR-0061](../adr/0061-mobile-pdf-native-rendering-module.md) (`apps/mobile/modules/pdf-render`, PDFKit / `PdfRenderer`), not pdf.js in a WebView. `EpubMeta.format`, the import path, the embedded `PdfReaderPanel`, the thumbnails sidebar, the TOC sheet and a zoomable preview all exist (commits `97342f3c`, `ee25094a`, `6967958`). **Open: the Android half has never run** (no device or emulator was available), and its outline needs PdfBox — until then Android Contents lists pages. Two earlier attempts were removed, both recorded under [Revision](#revision): pdf.js in a hidden WebView (`9914eccd`) and a third-party native renderer (`56803bd0d` → `ea19aae33`).
+- **Status**: in-progress — mobile PDF is implemented on iOS through the local native module in [ADR-0061](../adr/0061-mobile-pdf-native-rendering-module.md) (`apps/mobile/modules/pdf-render`, PDFKit / `PdfRenderer`), not pdf.js in a WebView. `EpubMeta.format`, the import path, the embedded `PdfReaderPanel`, the thumbnails sidebar, the TOC sheet and a zoomable preview all exist (commits `97342f3c`, `ee25094a`, `6967958`). **Android Page View has run on Pixel 5a**; see [Native prototype verification](#native-prototype-verification). Its outline still needs PdfBox; Android Contents lists pages. Two earlier attempts were removed, both recorded under [Revision](#revision): pdf.js in a hidden WebView (`9914eccd`) and a third-party native renderer (`56803bd0d` → `ea19aae33`).
 - **Revision note (2026-12-10)**: an earlier revision of this metadata cited commits `64745e95`, `a563180a`, `79da12e0` and `d53a6561`. Those hashes do not exist in this repository's history (they came from a rewritten branch); the trail below uses the commits that do.
 - **ROADMAP Phase**: Phase 5 (Content Features) — Reading
 - **See also**: [SPEC-090 — Image Reader](090-image-reader.md), [EPUB Reader Architecture](../arch/013-epub-reader-architecture.md), [SPEC-087 — Paginated Reader](087-paginated-reader.md), [SPEC-085 — EBook Reader Interface](085-ebook-reader-interface.md)
@@ -565,4 +565,18 @@ lazily where needed. Only treat a tap within the selected word's bounds
 as a hit. Use a verified text offset for sentence context or omit the context
 when it cannot be located unambiguously. On older versions and image-only
 pages, preserve blank taps, zoom, swipes and Show clean text.
-Verify first on the Pixel 5a's Android 14 extension path.
+### Native prototype verification
+
+- **iPad 10, development build 58:** verified Page View word lookup and
+  surrounding sentence at fit scale and after zooming and panning. A blank
+  tap toggled the toolbars, and a swipe turned the page. Separately, synthetic
+  PDFKit fixtures passed at 0°, 90°, 180° and 270° on the Mac; this does not
+  replace an iPad rotation or image-only-page test.
+- **Pixel 5a, Android 14, S Extensions 23, development build 59:** the user
+  confirmed a live PDF word tap opened the dictionary. The zoom, rotation,
+  and scan fallback checks have not yet been repeated on the Pixel. Android
+  15+ and devices below the extension cutoff have not been tested on-device.
+
+Both results are from development builds, not releases. Native page-wide
+translation and caching remain out of scope; image-only and unsupported
+pages retain Show clean text.
