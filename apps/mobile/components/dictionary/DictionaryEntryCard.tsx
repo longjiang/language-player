@@ -454,7 +454,7 @@ export function DictionaryEntryCard({
       >
         {/* Head + alt + pronunciation + badges */}
         <View className="flex-row items-start">
-          <View className="flex-1 flex-row items-center gap-2 flex-wrap">
+          <View className={`min-w-0 flex-1 flex-row flex-wrap items-center gap-2 ${popup && !mergedPopupHeader && saveButton ? 'min-h-11 content-center' : ''}`}>
             {!mergedPopupHeader && (isHeadOnly ? (
               <Pressable
                 onPress={() => onPress!(entry)}
@@ -471,7 +471,6 @@ export function DictionaryEntryCard({
               <Text className="text-xs text-muted-foreground" lang={glyphLang}><RareGlyphText text={displayAlternate} /></Text>
             )}
             {!mergedPopupHeader && <SpeakButton text={displayHead} l2Code={l2Code} size={14} />}
-            {popup && !mergedPopupHeader && saveButton}
             {/* SPEC-080 Rule 10 (mobile parity, SPEC-088): the phonetic row is
                 L2 content and carries the reading's language tag like every
                 other L2 run, so Core Text / textLocale substitute the right
@@ -483,10 +482,11 @@ export function DictionaryEntryCard({
                  keeps a kana reading readable and still supplies ꜜ. */
               <Text className="text-sm text-muted-foreground font-ipa" lang={glyphLang}>{formattedPron}</Text>
             ) : null}
-            {mergedPopupHeader && formattedLevels.length > 0 && badges}
+            {popup && formattedLevels.length > 0 && badges}
           </View>
-          {!mergedPopupHeader && badges}
+          {!popup && badges}
           {srsDot}
+          {popup && !mergedPopupHeader && saveButton}
         </View>
 
         {popup ? (

@@ -408,7 +408,7 @@ export function DictionaryEntryCard({
       >
         {/* Header */}
         <div className="flex items-start gap-2">
-          <div className="flex-1 flex items-center gap-2 flex-wrap">
+          <div className={`flex min-w-0 flex-1 flex-wrap items-center gap-2 ${popup && !mergedPopupHeader && saveContext ? 'min-h-11 content-center' : ''}`}>
             {!mergedPopupHeader && (headOnlyLink && onClick ? (
               /* Popup mode: only the head word navigates to the detail page. */
               <button
@@ -426,7 +426,6 @@ export function DictionaryEntryCard({
               <span className="text-xs text-muted-foreground" lang={glyphLang}><RareGlyphText text={displayAlternate} /></span>
             )}
             {!mergedPopupHeader && <SpeakButton text={head} l2Code={l2Code ?? ''} size="sm" />}
-            {popup && !mergedPopupHeader && saveBtn('popup-icon')}
             {formattedPron && (
               /* SPEC-080 Rule 10: the phonetic row is L2 content, not UI text.
                  Untagged it inherits the L1 UI family — under a zh-Hans UI
@@ -437,12 +436,13 @@ export function DictionaryEntryCard({
                 {formattedPron}
               </span>
             )}
-            {mergedPopupHeader && badges}
+            {popup && badges}
           </div>
           {(!mergedPopupHeader || srsDot) && (
             <div className="ms-auto flex shrink-0 items-center gap-2">
-              {!mergedPopupHeader && badges}
+              {!popup && badges}
               {srsDot}
+              {popup && !mergedPopupHeader && saveBtn('popup-icon')}
             </div>
           )}
         </div>
