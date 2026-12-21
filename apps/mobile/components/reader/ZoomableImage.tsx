@@ -24,6 +24,7 @@ import {
   Animated,
   Easing,
   Image,
+  PixelRatio,
   Text,
   StyleSheet,
   View,
@@ -31,6 +32,8 @@ import {
   type LayoutChangeEvent,
   type ViewStyle,
 } from 'react-native';
+import { usePdfZoomRaster, type RenderSharpPdfPage } from '@/hooks/use-pdf-zoom-raster';
+import { needsPdfSharpRaster } from '@/lib/pdf-zoom-raster';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { fittedPdfImage, normalizedPdfTap, pdfQuickGlossLayout, pdfSelectionMenuPosition, type PdfQuickGlossLabel, type PdfViewPoint, type PdfViewRect } from '@/lib/pdf-page-hit';
 
@@ -58,6 +61,7 @@ export type PdfTouchSelection = (start: PdfViewPoint, end: PdfViewPoint, phase: 
 export interface ZoomableImageProps {
   /** Full-size image URI (remote URL or local `file://` page render). */
   uri: string;
+  renderSharpPage?: RenderSharpPdfPage;
   /** Accessibility label for the image (no user-facing strings inside). */
   accessibilityLabel?: string;
   /** Extra sizing/layout for the clipping box (usually `flex: 1`). */
@@ -80,7 +84,7 @@ export interface ZoomableImageProps {
   counterBottomInset?: number;
 }
 
-export function ZoomableImage({ uri, accessibilityLabel, style, onSwipe, onTap, wordHighlight, savedWordMarks, savedGlosses, pdfOverlayOffsets = PDF_OVERLAY_DEFAULTS, rangeHighlights, rangeHandles, onRangeSelection, selectionMenu, selectionTopInset = 0, pagePreview, counter, counterShown = true, counterOpacity, counterBottomInset = 0 }: ZoomableImageProps) {
+export function ZoomableImage({ uri, renderSharpPage, accessibilityLabel, style, onSwipe, onTap, wordHighlight, savedWordMarks, savedGlosses, pdfOverlayOffsets = PDF_OVERLAY_DEFAULTS, rangeHighlights, rangeHandles, onRangeSelection, selectionMenu, selectionTopInset = 0, pagePreview, counter, counterShown = true, counterOpacity, counterBottomInset = 0 }: ZoomableImageProps) {
   // Transform driven by Animated values, never React state: a pinch or drag
   // writes straight to the native view without a re-render per frame.
   const scale = useRef(new Animated.Value(MIN_SCALE)).current;
@@ -107,6 +111,10 @@ export function ZoomableImage({ uri, accessibilityLabel, style, onSwipe, onTap, 
   /** Intrinsic image size from `onLoad` (0 until known). */
   const naturalRef = useRef({ width: 0, height: 0 });
   const [imageFit, setImageFit] = useState<PdfViewRect | null>(null);
+  const [settledScale, setSettledScale] = useState(MIN_SCALE);
+  const [loadedSharpUri, setLoadedSharpUri] = useState<string>();
+  const sharpUri = usePdfZoomRaster(renderSharpPage, !!imageFit &&
+    needsPdfSharpRaster(settledScale, Math.max(imageFit.width, imageFit.height), PixelRatio.get()));
   const [menuSize, setMenuSize] = useState({ width: 234, height: 54 });
   const [, refreshMenu] = useState(0);
   const updateMenuPosition = useCallback(() => { if (rangeMenuVisible.current) refreshMenu(n => n + 1); }, []);
@@ -207,6 +215,7 @@ export function ZoomableImage({ uri, accessibilityLabel, style, onSwipe, onTap, 
       scale.stopAnimation();
       translate.stopAnimation();
       const target = clampTranslation(nextScale, x, y);
+      if (renderSharpPage) setSettledScale(MIN_SCALE);
       // Flip the pan on/off for the destination right away: while zooming back
       // out the image is being recentred, so it must not be draggable.
       syncZoomed(nextScale);
@@ -225,15 +234,19 @@ export function ZoomableImage({ uri, accessibilityLabel, style, onSwipe, onTap, 
           easing: Easing.out(Easing.ease),
           useNativeDriver: false,
         }),
-      ]).start(updateMenuPosition);
+      ]).start(({ finished }) => {
+        if (finished && renderSharpPage) setSettledScale(nextScale);
+        updateMenuPosition();
+      });
     },
-    [clampTranslation, scale, syncZoomed, translate, updateMenuPosition],
+    [clampTranslation, renderSharpPage, scale, syncZoomed, translate, updateMenuPosition],
   );
 
   const resetTransform = useCallback(() => {
     scale.stopAnimation();
     translate.stopAnimation();
     pinchStartRef.current = null;
+    setSettledScale(MIN_SCALE);
     applyTransform(MIN_SCALE, 0, 0);
   }, [applyTransform, scale, translate]);
 
@@ -298,6 +311,7 @@ export function ZoomableImage({ uri, accessibilityLabel, style, onSwipe, onTap, 
         .onStart((event) => {
           resetPageSlide();
           stopAnimations();
+          if (renderSharpPage) setSettledScale(MIN_SCALE);
           const { width: cw, height: ch } = containerRef.current;
           const startScale = Math.max(MIN_SCALE, scaleRef.current);
           // Content-space point under the pinch focal point (relative to the
@@ -330,10 +344,11 @@ export function ZoomableImage({ uri, accessibilityLabel, style, onSwipe, onTap, 
           applyTransform(nextScale, next.x, next.y);
         })
         .onFinalize(() => {
+          if (pinchStartRef.current && renderSharpPage) setSettledScale(scaleRef.current);
           pinchStartRef.current = null;
           updateMenuPosition();
         }),
-    [applyTransform, clampTranslation, stopAnimations, resetPageSlide, updateMenuPosition],
+    [applyTransform, clampTranslation, stopAnimations, resetPageSlide, renderSharpPage, updateMenuPosition],
   );
 
   const pan = useMemo(
@@ -360,8 +375,12 @@ export function ZoomableImage({ uri, accessibilityLabel, style, onSwipe, onTap, 
           );
           applyTransform(currentScale, next.x, next.y);
         })
-        .onFinalize(updateMenuPosition),
-    [applyTransform, clampTranslation, stopAnimations, zoomed, updateMenuPosition],
+        .onFinalize(() => {
+          // If a pan interrupted a double-tap animation, use its actual scale.
+          if (renderSharpPage && !pinchStartRef.current) setSettledScale(scaleRef.current);
+          updateMenuPosition();
+        }),
+    [applyTransform, clampTranslation, stopAnimations, zoomed, renderSharpPage, updateMenuPosition],
   );
 
   const tap = useMemo(
@@ -521,6 +540,14 @@ export function ZoomableImage({ uri, accessibilityLabel, style, onSwipe, onTap, 
               accessibilityRole="image"
               accessibilityLabel={accessibilityLabel}
             />
+            {zoomed && imageFit && sharpUri && (
+              <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
+                style={{ position: 'absolute', left: imageFit.x, top: imageFit.y, width: imageFit.width, height: imageFit.height }}>
+                <Image key={sharpUri} source={{ uri: sharpUri }} resizeMode="stretch" resizeMethod="scale" fadeDuration={0}
+                  style={[StyleSheet.absoluteFill, { opacity: loadedSharpUri === sharpUri ? 1 : 0 }]}
+                  onLoad={() => setLoadedSharpUri(sharpUri)} onError={() => setLoadedSharpUri(undefined)} />
+              </View>
+            )}
             {imageFit && savedGlosses?.map((label, index) => (
               <PdfQuickGloss key={index + ':' + label.text} label={label} fit={imageFit} offset={pdfOverlayOffsets.gloss} />
             ))}

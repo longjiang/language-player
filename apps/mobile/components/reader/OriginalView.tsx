@@ -12,6 +12,7 @@ import { ICON_MUTED } from '@/lib/theme-colors';
 import { useT } from '@/hooks/use-t';
 import { ZoomableImage, type PdfTouchSelection } from './ZoomableImage';
 import type { PdfViewPoint, PdfViewRect } from '@/lib/pdf-page-hit';
+import type { RenderSharpPdfPage } from '@/hooks/use-pdf-zoom-raster';
 import { KeyboardHeightSpacer } from '@/components/ui/keyboard-height-spacer';
 
 export function ViewSwitch({ original, pdf, toggle, chromeInset, chromeShift, overlayShown, overlayOpacity }: {
@@ -35,6 +36,7 @@ export function ViewSwitch({ original, pdf, toggle, chromeInset, chromeShift, ov
 
 interface OriginalProps {
   src: string | null;
+  renderSharpPage?: RenderSharpPdfPage;
   alt: string;
   page: number;
   total: number;
@@ -59,7 +61,7 @@ interface OriginalProps {
 }
 
 export function OriginalView({
-  src, alt, page, total, select, chrome, overlayShown, overlayOpacity, failed, carousel, contents,
+  src, renderSharpPage, alt, page, total, select, chrome, overlayShown, overlayOpacity, failed, carousel, contents,
   toggleChrome, onPageTap, wordHighlight, savedWordMarks, savedGlosses, pdfOverlayOffsets, rangeHighlights, rangeHandles, onRangeSelection, selectionMenu, pagePreview,
 }: OriginalProps) {
   const t = useT();
@@ -84,7 +86,7 @@ export function OriginalView({
         {failed ? <Pressable className="flex-1 items-center justify-center" onPress={toggleChrome} accessibilityLabel={t('action.show_toolbars')}>
           <Text className="text-destructive">{t('error.something_went_wrong')}</Text>
         </Pressable>
-          : src ? <ZoomableImage key={pagePreview ? page : src} uri={src} accessibilityLabel={alt} onSwipe={swipe} onTap={onPageTap ?? toggleChrome} wordHighlight={wordHighlight} savedWordMarks={savedWordMarks} savedGlosses={savedGlosses} pdfOverlayOffsets={pdfOverlayOffsets} pagePreview={pagePreview}
+          : src ? <ZoomableImage key={pagePreview ? page : src} uri={src} renderSharpPage={renderSharpPage} accessibilityLabel={alt} onSwipe={swipe} onTap={onPageTap ?? toggleChrome} wordHighlight={wordHighlight} savedWordMarks={savedWordMarks} savedGlosses={savedGlosses} pdfOverlayOffsets={pdfOverlayOffsets} pagePreview={pagePreview}
               rangeHighlights={rangeHighlights} rangeHandles={rangeHandles} onRangeSelection={onRangeSelection}
               selectionMenu={selectionMenu} selectionTopInset={insets.top}
               counterShown={overlayShown || chrome} counterOpacity={overlayOpacity} counter={`${page} / ${total}`}

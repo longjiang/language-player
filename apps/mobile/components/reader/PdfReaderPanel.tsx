@@ -15,6 +15,7 @@ import { BookOpen, Copy, Square, Volume2, X } from 'lucide-react-native';
 import * as Clipboard from 'expo-clipboard';
 import { usePdfSavedWordMarks } from '@/hooks/use-pdf-saved-word-marks';
 import { useSpeech } from '@/hooks/use-speech';
+import { PDF_BASE_LONG_EDGE, PDF_SHARP_LONG_EDGE } from '@/lib/pdf-zoom-raster';
 import type { PdfTouchSelection } from './ZoomableImage';
 import { Pressable } from '@/components/ui/pressable';
 import { PaginatedReader } from '@/components/reader/PaginatedReader';
@@ -92,7 +93,6 @@ interface FlatOutlineItem {
 /** Thumbnail long edge — web renders at 0.5× scale (SPEC-089 § Architecture). */
 const THUMB_MAX_DIM = 320;
 /** Full-size preview long edge (web uses 1.5×; this matches the OCR page). */
-const PREVIEW_MAX_DIM = 1600;
 /** How many thumbnails to render before the user scrolls the rail. */
 const THUMB_EAGER_COUNT = 8;
 /** Page-thumbnails carousel geometry (above the bottom bar). */
@@ -148,7 +148,12 @@ export function PdfReaderPanel({
   const pdfOverlayOffsets = getL2(l2Lang.code).display.pdfOverlay;
   const savedWordMarks = usePdfSavedWordMarks(uri, previewPage, l2Lang.code, quickGlossL1, !offline, pdfOverlayOffsets?.mode);
   const [previewFailed, setPreviewFailed] = useState(false);
-  const [previewUri, setPreviewUri] = useState<string | null>(null);
+  const [previewRaster, setPreviewRaster] = useState<{ document: string; page: number; file: string } | null>(null);
+  const previewUri = previewRaster?.document === uri && previewRaster.page === previewPage ? previewRaster.file : null;
+  const renderSharpPage = useCallback(async () => {
+    const page = await renderPdfPage(uri, currentPage, { maxDimension: PDF_SHARP_LONG_EDGE, format: 'jpeg', quality: 92 });
+    return page.uri;
+  }, [uri, currentPage]);
   const beforePreview = thumbs[currentPage - 1];
   const afterPreview = thumbs[currentPage + 1];
   const pagePreview = useMemo(() => ({
@@ -204,7 +209,7 @@ export function PdfReaderPanel({
   const openPage = useCallback(async (page: number, opts?: { fresh?: boolean; text?: boolean }) => {
     if (original && !opts?.text) {
       if (currentPage === page) return;
-      setPreviewUri(null);
+      setPreviewRaster(null);
       setPreviewFailed(false);
       setCurrentPage(page);
       onPageChange?.(page);
@@ -368,13 +373,13 @@ export function PdfReaderPanel({
   useEffect(() => {
     setPreviewFailed(false);
     if (previewPage === null) {
-      setPreviewUri(null);
+      setPreviewRaster(null);
       return;
     }
     let cancelled = false;
-    void renderPdfPage(uri, previewPage, { maxDimension: PREVIEW_MAX_DIM, format: 'jpeg', quality: 85 })
+    void renderPdfPage(uri, previewPage, { maxDimension: PDF_BASE_LONG_EDGE, format: 'jpeg', quality: 85 })
       .then((rendered) => {
-        if (!cancelled) setPreviewUri(rendered.uri);
+        if (!cancelled) setPreviewRaster({ document: uri, page: previewPage, file: rendered.uri });
       })
       .catch((err) => {
         if (!cancelled) setPreviewFailed(true);
@@ -484,6 +489,7 @@ export function PdfReaderPanel({
       return (
         <OriginalView
           src={previewUri ?? thumbs[currentPage] ?? null}
+          renderSharpPage={previewUri ? renderSharpPage : undefined}
           pagePreview={pagePreview}
           alt={t('msg.pdf_page', { page: String(currentPage) })}
           failed={previewFailed}

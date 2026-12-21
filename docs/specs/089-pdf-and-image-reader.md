@@ -564,6 +564,18 @@ reopen the PDF for every zoom, change the word geometry, or use OCR. Cancel
 stale renders when navigating or changing zoom. If a sharper render is
 unavailable, keep the original visible.
 
+### Mobile Page View at higher zoom
+
+On iOS and Android, keep the standard page raster through the gesture. After
+pinch or double-tap zoom settles, request a sharper version of the current page
+from the local PDF renderer only if the zoomed display needs more pixels. Use
+one extra resolution tier capped at a 3000-pixel long edge; do not rerender for
+panning, thumbnails, Clean Text, or OCR. Keep the base image visible until the
+sharper image loads. The sharper layer uses the base image's fitted rectangle,
+so it does not move the page or change where word taps, saved underlines, and
+glosses land. Ignore results for pages that are no longer open. A scanned
+page remains limited by the scan's original detail.
+
 ### PDF Page View overlay spacing
 
 Under Settings → Display → Word-level Display, show Quick Gloss on PDFs
