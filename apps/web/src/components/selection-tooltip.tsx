@@ -13,6 +13,8 @@ interface SelectionTooltipProps {
   onLookUp: () => void;
   /** True while the selection is being spoken (swap the icon). */
   isSpeaking?: boolean;
+  /** A modal host keeps this menu inside the dialog’s pointer/focus boundary. */
+  within?: HTMLElement | null;
 }
 
 const TOOLTIP_HEIGHT = 40;
@@ -33,20 +35,29 @@ export function SelectionTooltip({
   onSpeak,
   onLookUp,
   isSpeaking = false,
+  within,
 }: SelectionTooltipProps) {
   const t = useT();
 
-  const left = Math.max(12, Math.min(rect.x + rect.width / 2 - TOOLTIP_WIDTH / 2, window.innerWidth - TOOLTIP_WIDTH - 12));
-  // Prefer below the selection; if that would clip the bottom, flip above.
+  const host = within?.getBoundingClientRect();
+  const minX = Math.max(0, host?.left ?? 0) + 12;
+  const maxX = Math.min(window.innerWidth, host?.right ?? window.innerWidth) - 12;
+  const minY = Math.max(0, host?.top ?? 0) + 12;
+  const maxY = Math.min(window.innerHeight, host?.bottom ?? window.innerHeight) - 12;
+  const width = Math.min(TOOLTIP_WIDTH, maxX - minX);
+  const left = Math.max(minX, Math.min(rect.x + rect.width / 2 - width / 2, maxX - width));
   const preferredTop = rect.y + rect.height + 8;
-  const belowFits = preferredTop + TOOLTIP_HEIGHT < window.innerHeight - 12;
-  const top = belowFits ? preferredTop : Math.max(12, rect.y - TOOLTIP_HEIGHT - 8);
+  const top = preferredTop + TOOLTIP_HEIGHT < maxY
+    ? preferredTop : Math.max(minY, rect.y - TOOLTIP_HEIGHT - 8);
 
   return (
     <div
       onMouseDown={(e) => e.preventDefault()}
-      className="fixed z-50 flex items-center gap-1 rounded-lg border border-border bg-card p-1 shadow-lg"
-      style={{ top, left, width: TOOLTIP_WIDTH }}
+      className="z-50 flex items-center gap-1 rounded-lg border border-border bg-card p-1 shadow-lg"
+      style={within && host ? {
+        position: 'absolute', top: top - host.top + within.scrollTop, left: left - host.left + within.scrollLeft, width,
+      } : { position: 'fixed', top, left, width }}
+      title={text}
       role="toolbar"
       aria-label={t('action.look_up')}
     >

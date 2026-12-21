@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
-import { act, render } from '@testing-library/react';
+import { act, fireEvent, render } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
-import type { DictionaryEntry } from '@langplayer/shared';
+import type { DictionaryEntry, LemmatizedToken } from '@langplayer/shared';
 
 const cache = vi.hoisted(() => ({
   entry: undefined as DictionaryEntry | undefined,
@@ -24,7 +24,7 @@ vi.mock('@/providers/saved-words-provider', () => ({
 }));
 vi.mock('@/lib/translate', () => ({ translateText: cache.translate }));
 vi.mock('@/lib/dictionary-cache', () => ({
-  getCachedEntries: () => cache.entry ? [cache.entry] : undefined,
+  getCachedEntries: (_lang: string, term: string) => cache.entry?.head === term ? [cache.entry] : undefined,
   bulkLookupWords: () => new Promise<void>(resolve => { cache.finish = resolve; }),
   subscribeToCache: () => () => {},
   setCachedEntries: vi.fn(),
@@ -33,7 +33,17 @@ vi.mock('@/lib/dictionary-cache', () => ({
 }));
 vi.mock('@/lib/l1-lookup', () => ({ lookupL1Text: vi.fn() }));
 vi.mock('@/components/tokenized-text', () => ({
-  TokenizedText: ({ text }: { text: string }) => <span>{text}</span>,
+  TokenizedText: ({ text, onWordLookup, onSelectionLookup, selectionDictionary }: {
+    text: string;
+    onWordLookup?: (token: LemmatizedToken) => void;
+    onSelectionLookup?: (phrase: string) => void;
+    selectionDictionary?: boolean;
+  }) => (
+    <span>{text}
+      {onWordLookup && <button onClick={() => onWordLookup({ text: 'historia', lemmas: [] })}>Look up historia</button>}
+      {selectionDictionary && onSelectionLookup && <button onClick={() => onSelectionLookup('bien con')}>Look up selection</button>}
+    </span>
+  ),
 }));
 vi.mock('@/components/text-action-menu', () => ({
   TextActionMenu: ({ children }: { children: React.ReactNode }) => <>{children}</>,
@@ -63,7 +73,7 @@ it('keeps the translated Context mounted while the dictionary request resolves',
   );
   try {
     const original = view.getByText('We already know the story.');
-    expect(view.getByText('Ya conocemos la historia.')).toBeTruthy();
+    expect(view.getByText('Ya conocemos la historia.', { exact: true })).toBeTruthy();
     expect(view.getByRole('tabpanel', { name: 'review.context_label' }).contains(original)).toBe(true);
     expect(view.queryByRole('tab', { name: 'label.videos' })).toBeNull();
     expect(view.queryByText('to know')).toBeNull();
@@ -79,6 +89,53 @@ it('keeps the translated Context mounted while the dictionary request resolves',
     expect(cache.translate).not.toHaveBeenCalled();
   } finally {
     view.unmount();
+    vi.unstubAllGlobals();
+  }
+});
+
+it('replaces a Context word in the same dialog without remounting its translation', async () => {
+  vi.stubGlobal('ResizeObserver', class {
+    observe() {}
+    disconnect() {}
+  });
+  cache.entry = { id: '1', kind: 'dictionary', head: 'conocemos', part_of_speech: 'verb', definitions: ['to know'] } as DictionaryEntry;
+  const view = render(
+    <DictionaryPopup token={{ text: 'conocemos', lemmas: [] }} l1Code="en" l2Code="es"
+      context={{ form: 'conocemos', text: 'Ya conocemos la historia.' }}
+      readerTranslation="We already know the story." onClose={() => {}} />,
+  );
+  try {
+    const dialog = view.getByRole('dialog');
+    const sentence = view.getByText('Ya conocemos la historia.', { exact: true });
+    const translation = view.getByText('We already know the story.');
+    expect(view.getByText('to know')).toBeTruthy();
+
+    fireEvent.click(view.getByRole('button', { name: 'Look up historia' }));
+    expect(view.getAllByRole('dialog')).toEqual([dialog]);
+    expect(view.queryByText('to know')).toBeNull();
+    expect(view.getByText('Ya conocemos la historia.', { exact: true })).toBe(sentence);
+    expect(view.getByText('We already know the story.')).toBe(translation);
+    expect(view.queryByRole('tab', { name: 'label.videos' })).toBeNull();
+
+    await act(async () => {
+      cache.entry = { id: '2', kind: 'dictionary', head: 'historia', part_of_speech: 'noun', definitions: ['story'] } as DictionaryEntry;
+      cache.finish?.();
+    });
+
+    expect(view.getByText('story', { exact: true })).toBeTruthy();
+    const request = vi.fn(async (url: string) => ({ ok: !!url, json: async () => ({ phrases: [] }) }));
+    vi.stubGlobal('fetch', request);
+    cache.entry = { id: '3', kind: 'dictionary', head: 'bien con', definitions: ['well with'] } as DictionaryEntry;
+    await act(async () => fireEvent.click(view.getByRole('button', { name: 'Look up selection' })));
+    expect(view.getByText('well with')).toBeTruthy();
+    expect(view.queryByText('story', { exact: true })).toBeNull();
+    expect(request.mock.calls.some(([url]) => String(url).includes('/extract-phrases'))).toBe(true);
+    expect(view.getByRole('dialog')).toBe(dialog);
+    expect(view.getByText('We already know the story.')).toBe(translation);
+    expect(cache.translate).not.toHaveBeenCalled();
+  } finally {
+    view.unmount();
+    cache.entry = undefined;
     vi.unstubAllGlobals();
   }
 });

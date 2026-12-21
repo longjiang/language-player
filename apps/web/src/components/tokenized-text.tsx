@@ -229,6 +229,10 @@ export interface TokenizedTextProps {
    *  tokenized text rendered inside the popup itself (the context-sentence
    *  card) where a nested dialog would stack on top of the popup. */
   disablePopup?: boolean;
+  /** Delegate a word tap to the surrounding dictionary instead of opening a new dialog. */
+  onWordLookup?: (token: LemmatizedToken) => void;
+  /** Delegate the selection menu’s Look up action to the existing dialog. */
+  onSelectionLookup?: (selection: string) => void;
   /** Called when the pointer enters/leaves a token: the token's char range in
    *  `text` on enter (null when ranges can't be reconstructed), null on leave.
    *  Used by the readers to highlight the matching translation sentence. */
@@ -279,6 +283,8 @@ export const TokenizedText: React.FC<TokenizedTextProps> = ({
   onTokenHover,
   typeFace,
   disablePopup = false,
+  onWordLookup,
+  onSelectionLookup,
   notes,
 }) => {
   const { l1 } = useLanguage();
@@ -403,8 +409,14 @@ export const TokenizedText: React.FC<TokenizedTextProps> = ({
   }, [isSpeaking, stopTts, speakTts, textSelection, l2Code]);
 
   const openSelectionLookup = useCallback(() => {
-    if (textSelection) setSelectionLookup(textSelection);
-  }, [textSelection]);
+    if (!textSelection) return;
+    if (onSelectionLookup) {
+      onSelectionLookup(textSelection.text);
+      clearTextSelection();
+      return;
+    }
+    setSelectionLookup(textSelection);
+  }, [textSelection, onSelectionLookup, clearTextSelection]);
 
   const closeSelectionLookup = useCallback(() => {
     setSelectionLookup(null);
@@ -880,6 +892,7 @@ export const TokenizedText: React.FC<TokenizedTextProps> = ({
         }
       }
     }
+    if (onWordLookup) { onWordLookup(token); return; }
     setSelectedToken(prev => prev === token ? null : token);
     if (rect) {
       setPopupPosition({ x: rect.left, y: rect.top, width: rect.width, height: rect.height });
@@ -887,7 +900,7 @@ export const TokenizedText: React.FC<TokenizedTextProps> = ({
     // A token popup supersedes the selection popup (and its lookup tooltip).
     clearTextSelection();
     setSelectionLookup(null);
-  }, [selectionDictionary, clearTextSelection, setSelectionLookup]);
+  }, [selectionDictionary, clearTextSelection, setSelectionLookup, onWordLookup]);
 
   // A new text selection supersedes the token dictionary popup.
   useEffect(() => {
@@ -1223,7 +1236,7 @@ export const TokenizedText: React.FC<TokenizedTextProps> = ({
       </span>
 
       {/* Dictionary popup */}
-      {!disablePopup && selectedToken && (
+      {!disablePopup && !onWordLookup && selectedToken && (
         <DictionaryPopup
           token={selectedToken}
           l1Code={l1.code}
@@ -1267,12 +1280,13 @@ export const TokenizedText: React.FC<TokenizedTextProps> = ({
             onSpeak={speakSelection}
             onLookUp={openSelectionLookup}
             isSpeaking={isSpeaking}
+            within={onSelectionLookup ? containerRef.current?.closest<HTMLElement>('[data-slot="dialog-content"]') : undefined}
           />,
-          document.body,
+          (onSelectionLookup && containerRef.current?.closest('[data-slot="dialog-content"]')) || document.body,
         )}
 
       {/* Selection dictionary popup — the selected text becomes the lookup term */}
-      {selectionDictionary && selectionLookup && (
+      {selectionDictionary && !onSelectionLookup && selectionLookup && (
         <DictionaryPopup
           token={{ text: selectionLookup.text, lemmas: [] }}
           l1Code={l1.code}

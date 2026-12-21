@@ -66,10 +66,12 @@ interface DictionaryPopupProps {
 const POPUP_TOP = 96;
 
 // The source remains interactive; only translate when Context is open and enabled.
-function ContextSentenceSection({ context, surface, l2Code, l1Code, readerTranslation, loadReaderTranslation }: {
+function ContextSentenceSection({ context, surface, l2Code, l1Code, readerTranslation, loadReaderTranslation, onWordLookup, onSelectionLookup }: {
   context: string;
   readerTranslation?: string | null;
   loadReaderTranslation?: () => Promise<string | undefined>;
+  onWordLookup: (token: LemmatizedToken) => void;
+  onSelectionLookup: (selection: string) => void;
   surface: string;
   l2Code: string;
   l1Code: string;
@@ -93,7 +95,8 @@ function ContextSentenceSection({ context, surface, l2Code, l1Code, readerTransl
   return (
     <div className="space-y-2">
       <TextActionMenu text={context} l2Code={l2Code} l1Code={l1Code}>
-        <TokenizedText text={context} l2Code={l2Code} textScale={1} highlightForm={surface} />
+        <TokenizedText text={context} l2Code={l2Code} textScale={1} highlightForm={surface} onWordLookup={onWordLookup}
+          selectionDictionary onSelectionLookup={onSelectionLookup} />
       </TextActionMenu>
       {shown && canTranslate && <p aria-live="polite" className="text-sm leading-relaxed text-muted-foreground">{line}</p>}
       {canTranslate && (
@@ -111,7 +114,7 @@ function ContextSentenceSection({ context, surface, l2Code, l1Code, readerTransl
 
 /** Fetches dictionary entries for a token and displays them in a popover. */
 export function DictionaryPopup({
-  token,
+  token: originalToken,
   l1Code,
   l2Code,
   position,
@@ -120,13 +123,16 @@ export function DictionaryPopup({
   loadReaderTranslation,
   linkUrl,
   onOpenLink,
-  extractPhrases = false,
+  extractPhrases: originalExtractPhrases = false,
   onClose,
 }: DictionaryPopupProps) {
   const router = useRouter();
   const t = useT();
   // SPEC-080 Rule 10: glyph-safe tag for the phonetic readings rendered here.
   const glyphLang = useGlyphLang(l2Code);
+  const [contextLookup, setContextLookup] = useState<{ token: LemmatizedToken; phrase: boolean } | null>(null);
+  const token = contextLookup?.token ?? originalToken;
+  const extractPhrases = contextLookup?.phrase ?? originalExtractPhrases;
   const [recovered, setRecovered] = useState<string[] | null>(null);
   const displayedLemmas = recovered ?? token.lemmas.map(l => l.lemma);
   const [entries, setEntries] = useState<DictionaryEntry[]>([]);
@@ -139,6 +145,25 @@ export function DictionaryPopup({
   const [activeKey, setActiveKey] = useState('');
   // Brief "copied" feedback for the surface-form copy button.
   const [copied, setCopied] = useState(false);
+
+  const replaceContextLookup = useCallback((next: LemmatizedToken, phrase: boolean) => {
+    if (phrase === extractPhrases && (next === token || (next.text === token.text
+        && next.pronunciation === token.pronunciation
+        && JSON.stringify(next.lemmas) === JSON.stringify(token.lemmas)))) return;
+    setContextLookup({ token: next, phrase });
+    setEntries([]);
+    setPhraseCards([]);
+    setPhraseLoading(false);
+    setError(null);
+    setRecovered(null);
+    setActiveKey('');
+    setCopied(false);
+    setLoading(true);
+  }, [token, extractPhrases]);
+  const lookupContextToken = useCallback((next: LemmatizedToken) =>
+    replaceContextLookup(next, false), [replaceContextLookup]);
+  const lookupContextSelection = useCallback((text: string) =>
+    replaceContextLookup({ text, lemmas: [] }, true), [replaceContextLookup]);
 
   const copySurface = async () => {
     try {
@@ -521,11 +546,11 @@ export function DictionaryPopup({
   const exact = choices.find(item => isExactPopupHead(token.text, item.entry.head, l2Code))?.entry;
   const mergeHeader = !!active && choices.length === 1 && exact === active.entry;
   const compactHeaderAction = 'inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-foreground hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring';
-  const entrySaveContext = context ?? { form: token.text, text: '' };
+  const entrySaveContext = context ? { ...context, form: token.text } : { form: token.text, text: '' };
   const surfacePron = token.pronunciation || (extractPhrases && phrasePronunciation) ||
     (exact && formatPronunciation(exact, l2Code));
   const sentence = context?.text ? (
-    <ContextSentenceSection key={JSON.stringify([context.text, l1Code, l2Code])} context={context.text} surface={token.text} l2Code={l2Code} l1Code={l1Code} readerTranslation={readerTranslation} loadReaderTranslation={loadReaderTranslation} />
+    <ContextSentenceSection key={JSON.stringify([context.text, l1Code, l2Code])} context={context.text} surface={token.text} l2Code={l2Code} l1Code={l1Code} readerTranslation={readerTranslation} loadReaderTranslation={loadReaderTranslation} onWordLookup={lookupContextToken} onSelectionLookup={lookupContextSelection} />
   ) : undefined;
 
   const handleEntryClick = (entry: DictionaryEntry) => {

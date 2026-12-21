@@ -50,9 +50,11 @@ import { ExternalSearch } from '@/components/dictionary/ExternalSearch';
 const { log } = popupLogger;
 
 // The source remains interactive; only translate when Context is open and enabled.
-function ContextSentenceSection({ context, surface, l2Code, l1Code, offline = false, readerTranslation }: {
+function ContextSentenceSection({ context, surface, l2Code, l1Code, offline = false, readerTranslation, onWordLookup, onSelectionLookup }: {
   context: string;
   readerTranslation?: string | null;
+  onWordLookup: (word: string, lemmas: string[], pronunciation: string | null) => void;
+  onSelectionLookup: (selection: string) => void;
   surface: string;
   l2Code: string;
   l1Code: string;
@@ -82,7 +84,8 @@ function ContextSentenceSection({ context, surface, l2Code, l1Code, offline = fa
   return (
     <View className="pt-3">
       <TextActionMenu text={context} l2Code={l2Code} l1Code={l1Code}>
-        <TokenizedText text={context} l2Code={l2Code} textScale={1} highlightTerms={[surface]} />
+        <TokenizedText text={context} l2Code={l2Code} textScale={1} highlightTerms={[surface]} onWordLookup={onWordLookup}
+          selectionDictionary onSelectionLookup={onSelectionLookup} />
       </TextActionMenu>
       {shown && canTranslate && <Text className="mt-2 text-sm leading-relaxed text-muted-foreground">{line}</Text>}
       {canTranslate && (
@@ -167,16 +170,16 @@ async function applyL1Translations(
 
 export function DictionaryPopup({
   visible,
-  word,
-  lemma,
-  lemmas,
-  tokenPron,
+  word: originalWord,
+  lemma: originalLemma,
+  lemmas: originalLemmas,
+  tokenPron: originalPron,
   context,
   readerTranslation,
   ctx,
   linkUrl,
   onOpenLink,
-  extractPhrases = false,
+  extractPhrases: originalExtractPhrases = false,
   onClose,
   onViewDetail,
 }: DictionaryPopupProps) {
@@ -206,6 +209,13 @@ export function DictionaryPopup({
   const { height: screenHeight } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const { isMd } = useResponsive();
+  const [contextLookup, setContextLookup] = useState<{ word: string; lemmas: string[]; pronunciation: string | null; phrase: boolean } | null>(null);
+  const word = contextLookup?.word ?? originalWord;
+  const lemma = contextLookup ? contextLookup.lemmas[0] : originalLemma;
+  const lemmas = contextLookup?.lemmas ?? originalLemmas;
+  const tokenPron = contextLookup ? contextLookup.pronunciation : originalPron;
+  const extractPhrases = contextLookup?.phrase ?? originalExtractPhrases;
+  useEffect(() => { setContextLookup(null); }, [visible, originalWord, context]);
   const [recovered, setRecovered] = useState<string[] | null>(null);
   const [results, setResults] = useState<DictionaryEntry[] | null>(null);
   const [loading, setLoading] = useState(false);
@@ -228,6 +238,24 @@ export function DictionaryPopup({
   const [phraseCards, setPhraseCards] = useState<DictionaryEntry[]>([]);
   const [phraseLoading, setPhraseLoading] = useState(false);
   const [phrasePronunciation, setPhrasePronunciation] = useState<string | null>(null);
+
+  const replaceContextLookup = useCallback((nextWord: string, nextLemmas: string[], pronunciation: string | null, phrase: boolean) => {
+    if (word === nextWord && tokenPron === pronunciation && phrase === extractPhrases
+        && JSON.stringify(lemmas ?? (lemma ? [lemma] : [])) === JSON.stringify(nextLemmas)) return;
+    setContextLookup({ word: nextWord, lemmas: nextLemmas, pronunciation, phrase });
+    setResults(null);
+    setPhraseCards([]);
+    setPhraseLoading(false);
+    setError(null);
+    setRecovered(null);
+    setActiveKey('');
+    setCopied(false);
+    setLoading(true);
+  }, [word, tokenPron, lemmas, lemma, extractPhrases]);
+  const lookupContextWord = useCallback((word: string, lemmas: string[], pronunciation: string | null) =>
+    replaceContextLookup(word, lemmas, pronunciation, false), [replaceContextLookup]);
+  const lookupContextSelection = useCallback((text: string) =>
+    replaceContextLookup(text, [], null, true), [replaceContextLookup]);
 
   // ── Slide-up animation ──
   const slideAnim = useRef(new Animated.Value(screenHeight)).current;
@@ -605,7 +633,7 @@ export function DictionaryPopup({
     (exact && formatPronunciation(exact, l2));
   const sentence = context ? (
     <ContextSentenceSection key={JSON.stringify([context, l1Lang.code, l2Lang.code])} context={context} surface={word}
-      l2Code={l2Lang.code} l1Code={l1Lang.code} offline={effectiveOffline} readerTranslation={readerTranslation} />
+      l2Code={l2Lang.code} l1Code={l1Lang.code} offline={effectiveOffline} readerTranslation={readerTranslation} onWordLookup={lookupContextWord} onSelectionLookup={lookupContextSelection} />
   ) : undefined;
 
   // Entry-card press — shared by the standard results and the Phrases section.

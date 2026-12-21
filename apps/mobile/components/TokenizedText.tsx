@@ -229,6 +229,9 @@ export interface TokenizedTextProps {
    *  tokenized text rendered inside the popup itself (the context-sentence
    *  card) where a nested popup would stack on top. */
   disablePopup?: boolean;
+  /** Delegate a word tap to an existing dictionary dialog. */
+  onWordLookup?: (word: string, lemmas: string[], pronunciation: string | null) => void;
+  onSelectionLookup?: (selection: string) => void;
   /** Reader/video attribution context threaded to the dictionary popup's save
    *  flow: saved words carry `ctx.textTitle` (book/chapter/webpage/image
    *  title) and, from a video surface, `ctx.starttime`/`youtube_id`/
@@ -252,7 +255,7 @@ export interface TokenizedTextProps {
  *
  * While loading, shows plain undivided text.
  */
-function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTerms, highlightEntryIds, tokens: preloadedTokens, tokenCache, tokenCacheLoaded, deferTokenization = false, blankVariant = 'slot', karaokeProgress, karaokeDimOpacity = 0.4, leading, testID, phoneticsOnHighlight = false, formats, onOpenLink, phonetics: phoneticsOverride, highlightSaved, glossTranslation, readerTranslation, quickGloss: quickGlossOverride, showDefinition: showDefinitionOverride, byeonggi: byeonggiOverride, mode: modeOverride, blankHighlighted = false, quickGlossOnBlank = false, bold, textScale, textAlign = 'left', inline = false, inlineFontSize, textColor = 'text-foreground', onTokenPress, alignWithActionMenu = false, selectionDictionary = false, onSelectionActivity, leadingIndent = false, onLineGrid, debugFontFamily, debugRubyFontFamily, debugRubyMetrics, disablePopup = false, ctx, notes }: TokenizedTextProps) {
+function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTerms, highlightEntryIds, tokens: preloadedTokens, tokenCache, tokenCacheLoaded, deferTokenization = false, blankVariant = 'slot', karaokeProgress, karaokeDimOpacity = 0.4, leading, testID, phoneticsOnHighlight = false, formats, onOpenLink, phonetics: phoneticsOverride, highlightSaved, glossTranslation, readerTranslation, quickGloss: quickGlossOverride, showDefinition: showDefinitionOverride, byeonggi: byeonggiOverride, mode: modeOverride, blankHighlighted = false, quickGlossOnBlank = false, bold, textScale, textAlign = 'left', inline = false, inlineFontSize, textColor = 'text-foreground', onTokenPress, onWordLookup, onSelectionLookup, alignWithActionMenu = false, selectionDictionary = false, onSelectionActivity, leadingIndent = false, onLineGrid, debugFontFamily, debugRubyFontFamily, debugRubyMetrics, disablePopup = false, ctx, notes }: TokenizedTextProps) {
   const t = useT();
   // SPEC-093 / SPEC-095: strip inline markers from the text *before*
   // tokenization so the lemmatizer never sees marker junk, recording each
@@ -1134,6 +1137,10 @@ function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTe
 
   // ── Stable token-press handlers (memoized tokens call these) ──
   const handlePressWord = useCallback<PressWordHandler>((index, word, lemma, pron, linkUrl) => {
+    if (onWordLookup) {
+      onWordLookup(word, displayTokens[index]?.lemmas.map(l => l.lemma) ?? (lemma ? [lemma] : []), pron);
+      return;
+    }
     popupOpenStartRef.current = Date.now();
     // SPEC-082 Task 4: report the tapped token's char range (or null when the
     // reconstruction guard fails) so the reader can highlight the paired
@@ -1167,7 +1174,7 @@ function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTe
     setTextSelection(null);
     setClearSelectionNonce((n) => n + 1);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [displayTokens, text, onTokenPress, tokenRanges, subtitleContext, l2Code]);
+  }, [displayTokens, text, onTokenPress, onWordLookup, tokenRanges, subtitleContext, l2Code]);
 
   const handleReveal = useCallback((index: number) => {
     setRevealedTokens(prev => new Set(prev).add(index));
@@ -1212,13 +1219,21 @@ function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTe
       `[TokenizedText] 🖱 SELECTION-ACTION action=${action} start=${range.start} end=${range.end} len=${range.end - range.start}`,
     );
     if (action === 'lookUp') {
+      if (onSelectionLookup) {
+        const term = selectionTermAt(selectionMap, range.start, range.end);
+        if (term.trim()) {
+          onSelectionLookup(term);
+          setClearSelectionNonce(n => n + 1);
+        }
+        return;
+      }
       setTextSelection(range);
       return;
     }
     // readAloud
     const term = selectionTermAt(selectionMap, range.start, range.end);
     if (term.trim()) speak(term, l2Code);
-  }, [selectionDictionary, selectionMap, speak, l2Code]);
+  }, [selectionDictionary, selectionMap, speak, l2Code, onSelectionLookup]);
 
   // A new text selection supersedes the token dictionary popup (web parity).
   useEffect(() => {
@@ -1994,7 +2009,7 @@ function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTe
           </Text>
         )}
 
-        {popupEnabled && (
+        {popupEnabled && !onWordLookup && (
           <DictionaryPopup
             visible={!!selectedWord}
             word={selectedWord ?? ''}
@@ -2018,7 +2033,7 @@ function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTe
         {/* Selection dictionary popup (SPEC-084 Task 4/5) — the selected text
             becomes the lookup term, lemma-less, with the /extract-phrases
             Phrases section (web parity). */}
-        {selectionDictionary && textSelection && selectionTerm && selectionTerm.trim() !== '' && (
+        {selectionDictionary && !onSelectionLookup && textSelection && selectionTerm && selectionTerm.trim() !== '' && (
           <DictionaryPopup
             visible
             word={selectionTerm}
@@ -2140,6 +2155,8 @@ function tokenizedTextPropsEqual(prev: TokenizedTextProps, next: TokenizedTextPr
     prev.inlineFontSize === next.inlineFontSize &&
     prev.textColor === next.textColor &&
     prev.onTokenPress === next.onTokenPress &&
+    prev.onWordLookup === next.onWordLookup &&
+    prev.onSelectionLookup === next.onSelectionLookup &&
     prev.selectionDictionary === next.selectionDictionary &&
     prev.onSelectionActivity === next.onSelectionActivity &&
     prev.leadingIndent === next.leadingIndent &&
