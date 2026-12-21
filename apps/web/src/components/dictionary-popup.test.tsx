@@ -5,6 +5,7 @@ import type { DictionaryEntry, LemmatizedToken } from '@langplayer/shared';
 
 const cache = vi.hoisted(() => ({
   entry: undefined as DictionaryEntry | undefined,
+  entries: undefined as DictionaryEntry[] | undefined,
   finish: undefined as (() => void) | undefined,
   translate: vi.fn(),
 }));
@@ -24,7 +25,8 @@ vi.mock('@/providers/saved-words-provider', () => ({
 }));
 vi.mock('@/lib/translate', () => ({ translateText: cache.translate }));
 vi.mock('@/lib/dictionary-cache', () => ({
-  getCachedEntries: (_lang: string, term: string) => cache.entry?.head === term ? [cache.entry] : undefined,
+  getCachedEntries: (_lang: string, term: string) => cache.entries?.[0]?.head === term
+    ? cache.entries : cache.entry?.head === term ? [cache.entry] : undefined,
   bulkLookupWords: () => new Promise<void>(resolve => { cache.finish = resolve; }),
   subscribeToCache: () => () => {},
   setCachedEntries: vi.fn(),
@@ -143,6 +145,31 @@ it('replaces a Context word in the same dialog without remounting its translatio
   } finally {
     view.unmount();
     cache.entry = undefined;
+    vi.unstubAllGlobals();
+  }
+});
+
+it('keeps a 15-match lookup in one scrollable entry row', async () => {
+  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
+  cache.entries = Array.from({ length: 15 }, (_, i) => ({
+    id: String(i + 1), kind: 'dictionary', head: 'entrada',
+    part_of_speech: 'noun', definitions: ['meaning ' + (i + 1)],
+  } as DictionaryEntry));
+  const view = render(<DictionaryPopup token={{ text: 'entrada', lemmas: [] }}
+    l1Code="en" l2Code="es" onClose={() => {}} />);
+  try {
+    const strip = await view.findByTestId('dictionary-entry-strip');
+    expect(strip.classList.contains('flex-nowrap')).toBe(true);
+    expect(strip.classList.contains('overflow-x-auto')).toBe(true);
+    const matches = strip.querySelectorAll('button');
+    expect(matches).toHaveLength(15);
+    fireEvent.click(matches[14]!);
+    expect(matches[14]?.getAttribute('aria-pressed')).toBe('true');
+    expect(view.getByText('meaning 15')).toBeTruthy();
+  } finally {
+    cache.entries = undefined;
+    cache.entry = undefined;
+    view.unmount();
     vi.unstubAllGlobals();
   }
 });
