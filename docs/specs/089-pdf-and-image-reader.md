@@ -535,10 +535,13 @@ range and the existing Page View translation policy. Dismiss the selection on
 a new page gesture, Escape, paging, or switching views. Do not run OCR or
 upload images; scans use Show clean text.
 
-Stage the web pointer implementation first. Native iPad and supported Android
-are follow-ups using a long press and adjustable selection endpoints, with
-ordinary one-finger swipes and two-finger zoom remaining available. Neither
-prototype selects across pages.
+The web pointer implementation is the first stage. On iPad and supported
+Android, use the existing native PDF engine to resolve an embedded-text
+range. Long-press a word to select it, drag to extend, then drag either
+endpoint to adjust. Show Copy, Read aloud and Look up without leaving the
+original page. Keep ordinary one-finger swipes, two-finger zoom, and word taps.
+Older builds or engines without embedded text keep their existing gestures.
+Neither prototype selects across pages.
 
 ### Full-height original view (2026-12-21)
 

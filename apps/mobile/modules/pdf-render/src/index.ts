@@ -62,6 +62,13 @@ export interface PdfEmbeddedWord {
   bounds: { x: number; y: number; width: number; height: number };
 }
 
+export interface PdfEmbeddedRange {
+  phrase: string;
+  text: string;
+  offset: number;
+  bounds: PdfEmbeddedWord['bounds'][];
+}
+
 /** The native module's own shape (0-based, no conversion). */
 interface NativePdfRenderModule {
   open(uri: string): Promise<{
@@ -71,6 +78,8 @@ interface NativePdfRenderModule {
   }>;
   render(uri: string, page: number, options?: PdfRenderOptions): Promise<PdfRenderResult>;
   close(uri: string): Promise<void>;
+  supportsTextRange?: boolean;
+  rangeAtPoints?(uri: string, page: number, x1: number, y1: number, x2: number, y2: number): Promise<PdfEmbeddedRange | null>;
   wordAtPoint?(uri: string, page: number, x: number, y: number): Promise<PdfEmbeddedWord | null>;
 }
 
@@ -133,4 +142,12 @@ export function canLookupPdfWord(): boolean {
 
 export async function lookupPdfWord(uri: string, page: number, point: { x: number; y: number }) {
   return native?.wordAtPoint?.(uri, page - 1, point.x, point.y) ?? null;
+}
+
+export function canSelectPdfRange(): boolean {
+  return native?.supportsTextRange === true && typeof native.rangeAtPoints === 'function';
+}
+
+export async function selectPdfRange(uri: string, page: number, start: { x: number; y: number }, end: { x: number; y: number }) {
+  return native?.rangeAtPoints?.(uri, page - 1, start.x, start.y, end.x, end.y) ?? null;
 }

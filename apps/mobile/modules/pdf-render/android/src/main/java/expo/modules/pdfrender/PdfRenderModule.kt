@@ -164,33 +164,30 @@ class PdfRenderModule : Module() {
       }
     }
 
+    Constant("supportsTextRange") {
+      Build.VERSION.SDK_INT >= 35 || (Build.VERSION.SDK_INT >= 31 && SdkExtensions.getExtensionVersion(31) >= 13)
+    }
+
+    AsyncFunction("rangeAtPoints") { uri: String, page: Int, x1: Double, y1: Double, x2: Double, y2: Double, promise: Promise ->
+      worker.execute {
+        try {
+          val result = if (listOf(x1, y1, x2, y2).any { it !in 0.0..1.0 }) null else
+            withTextPage(uri, page) { width, height, select, contents ->
+              resolveRange(width, height, x1, y1, x2, y2, select, contents)
+            }
+          promise.resolve(result)
+        } catch (error: Exception) {
+          reject(promise, error)
+        }
+      }
+    }
+
     /** Embedded-text hit, in normalized coordinates matching the rendered page. */
     AsyncFunction("wordAtPoint") { uri: String, page: Int, x: Double, y: Double, promise: Promise ->
       worker.execute {
         try {
-          val hit = when {
-            x !in 0.0..1.0 || y !in 0.0..1.0 || page < 0 -> null
-            Build.VERSION.SDK_INT >= 35 -> {
-              val renderer = openDocument(uri).renderer
-              if (page >= renderer.pageCount) null else renderer.openPage(page).use { pdf ->
-                resolveWord(pdf.width, pdf.height, x, y, pdf::selectContent, pdf::getTextContents)
-              }
-            }
-            Build.VERSION.SDK_INT >= 31 && SdkExtensions.getExtensionVersion(31) >= 13 -> {
-              val renderer = (extensionDocs[uri] ?: run {
-                val descriptor = ParcelFileDescriptor.open(fileFor(uri), ParcelFileDescriptor.MODE_READ_ONLY)
-                try {
-                  PdfRendererPreV(descriptor).also { extensionDocs[uri] = it }
-                } catch (error: Throwable) {
-                  runCatching { descriptor.close() }
-                  throw error
-                }
-              }) as PdfRendererPreV
-              if (page >= renderer.pageCount) null else renderer.openPage(page).use { pdf ->
-                resolveWord(pdf.width, pdf.height, x, y, pdf::selectContent, pdf::getTextContents)
-              }
-            }
-            else -> null
+          val hit = if (x !in 0.0..1.0 || y !in 0.0..1.0) null else withTextPage(uri, page) { width, height, select, contents ->
+            resolveWord(width, height, x, y, select, contents)
           }
           promise.resolve(hit)
         } catch (error: Exception) {
@@ -237,6 +234,73 @@ class PdfRenderModule : Module() {
       docs.clear()
       rendered.clear()
     }
+  }
+
+  private fun withTextPage(
+    uri: String,
+    page: Int,
+    resolve: (Int, Int, (SelectionBoundary, SelectionBoundary) -> PageSelection?, () -> List<PdfPageTextContent>) -> Map<String, Any>?,
+  ): Map<String, Any>? = when {
+    page < 0 -> null
+    Build.VERSION.SDK_INT >= 35 -> {
+      val renderer = openDocument(uri).renderer
+      if (page >= renderer.pageCount) null else renderer.openPage(page).use { pdf ->
+        resolve(pdf.width, pdf.height, pdf::selectContent, pdf::getTextContents)
+      }
+    }
+    Build.VERSION.SDK_INT >= 31 && SdkExtensions.getExtensionVersion(31) >= 13 -> {
+      val renderer = (extensionDocs[uri] ?: run {
+        val descriptor = ParcelFileDescriptor.open(fileFor(uri), ParcelFileDescriptor.MODE_READ_ONLY)
+        try {
+          PdfRendererPreV(descriptor).also { extensionDocs[uri] = it }
+        } catch (error: Throwable) {
+          runCatching { descriptor.close() }
+          throw error
+        }
+      }) as PdfRendererPreV
+      if (page >= renderer.pageCount) null else renderer.openPage(page).use { pdf ->
+        resolve(pdf.width, pdf.height, pdf::selectContent, pdf::getTextContents)
+      }
+    }
+    else -> null
+  }
+
+  private fun resolveRange(
+    width: Int, height: Int, x1: Double, y1: Double, x2: Double, y2: Double,
+    select: (SelectionBoundary, SelectionBoundary) -> PageSelection?,
+    contents: () -> List<PdfPageTextContent>,
+  ): Map<String, Any>? {
+    if (width <= 0 || height <= 0) return null
+    fun endpoint(x: Double, y: Double): PageSelection? {
+      val px = (x * width).toFloat()
+      val py = (y * height).toFloat()
+      val point = SelectionBoundary(Point(px.roundToInt(), py.roundToInt()))
+      val hit = select(point, point) ?: return null
+      return hit.takeIf { it.selectedTextContents.any { part -> part.bounds.any { b -> b.contains(px, py) } } }
+    }
+    val first = endpoint(x1, y1) ?: return null
+    val second = endpoint(x2, y2) ?: return null
+    val a = first.start.index
+    val b = second.start.index
+    if (a < 0 || b < 0) return null
+    val lower = if (a <= b) first else second
+    val upper = if (a <= b) second else first
+    val hit = if (a == b) lower else select(lower.start, upper.stop) ?: return null
+    val segments = hit.selectedTextContents
+    val phrase = segments.joinToString(" ") { it.text.trim() }.trim()
+    if (phrase.isEmpty()) return null
+    val text = contents().joinToString("\n") { it.text }
+    val offset = minOf(a, b)
+    val boxes = segments.flatMap { it.bounds }.mapNotNull { rectangle ->
+      val box = RectF(rectangle)
+      if (!box.intersect(0f, 0f, width.toFloat(), height.toFloat()) || box.isEmpty) null else mapOf(
+        "x" to box.left.toDouble() / width, "y" to box.top.toDouble() / height,
+        "width" to box.width().toDouble() / width, "height" to box.height().toDouble() / height,
+      )
+    }
+    if (boxes.isEmpty()) return null
+    return mapOf("phrase" to phrase, "text" to text,
+      "offset" to offset, "bounds" to boxes)
   }
 
   private fun resolveWord(

@@ -51,6 +51,9 @@ const TAP_MAX_DISTANCE = 10;
 /** Finger travel (px) required before a one-finger pan takes over. */
 const PAN_MIN_DISTANCE = 8;
 
+type RangeEndpoints = readonly [PdfViewPoint, PdfViewPoint];
+export type PdfTouchSelection = (start: PdfViewPoint, end: PdfViewPoint, phase: 'begin' | 'move' | 'end') => void;
+
 export interface ZoomableImageProps {
   /** Full-size image URI (remote URL or local `file://` page render). */
   uri: string;
@@ -61,6 +64,9 @@ export interface ZoomableImageProps {
   onSwipe?: (direction: number) => void;
   onTap?: (point: PdfViewPoint | null) => void;
   wordHighlight?: PdfViewRect;
+  rangeHighlights?: readonly PdfViewRect[];
+  rangeHandles?: RangeEndpoints;
+  onRangeSelection?: PdfTouchSelection;
   pagePreview?: ReaderPagePreview;
   counter?: string;
   counterShown?: boolean;
@@ -68,7 +74,7 @@ export interface ZoomableImageProps {
   counterBottomInset?: number;
 }
 
-export function ZoomableImage({ uri, accessibilityLabel, style, onSwipe, onTap, wordHighlight, pagePreview, counter, counterShown = true, counterOpacity, counterBottomInset = 0 }: ZoomableImageProps) {
+export function ZoomableImage({ uri, accessibilityLabel, style, onSwipe, onTap, wordHighlight, rangeHighlights, rangeHandles, onRangeSelection, pagePreview, counter, counterShown = true, counterOpacity, counterBottomInset = 0 }: ZoomableImageProps) {
   // Transform driven by Animated values, never React state: a pinch or drag
   // writes straight to the native view without a re-render per frame.
   const scale = useRef(new Animated.Value(MIN_SCALE)).current;
@@ -354,6 +360,33 @@ export function ZoomableImage({ uri, accessibilityLabel, style, onSwipe, onTap, 
     [handleTap],
   );
 
+  const currentHandles = useRef(rangeHandles);
+  currentHandles.current = rangeHandles;
+  const rangeCallback = useRef(onRangeSelection);
+  rangeCallback.current = onRangeSelection;
+  const makeHandlePan = (index: 0 | 1) => {
+    let start: RangeEndpoints | undefined;
+    const update = (dx: number, dy: number, phase: 'move' | 'end') => {
+      if (!start) return;
+      const fit = fittedPdfImage(containerRef.current, naturalRef.current);
+      if (!fit) return;
+      const at = start[index];
+      const target = {
+        x: Math.max(0, Math.min(1, at.x + dx / (fit.width * scaleRef.current))),
+        y: Math.max(0, Math.min(1, at.y + dy / (fit.height * scaleRef.current))),
+      };
+      if (index === 0) rangeCallback.current?.(target, start[1], phase);
+      else rangeCallback.current?.(start[0], target, phase);
+    };
+    return Gesture.Pan().minDistance(1).maxPointers(1).runOnJS(true)
+      .onStart(() => { start = currentHandles.current; })
+      .onUpdate(event => update(event.translationX, event.translationY, 'move'))
+      .onEnd(event => update(event.translationX, event.translationY, 'end'))
+      .onFinalize(() => { start = undefined; });
+  };
+  // Retain the recognizers as updated highlight geometry comes back from PDFKit.
+  const handlePans = useMemo(() => [makeHandlePan(0), makeHandlePan(1)] as const, []); // eslint-disable-line react-hooks/exhaustive-deps
+
   const gesture = useMemo(() => {
     const gestures = Gesture.Simultaneous(pinch, pan);
     if (!onSwipe || !onTap) return Gesture.Exclusive(gestures, tap);
@@ -402,8 +435,32 @@ export function ZoomableImage({ uri, accessibilityLabel, style, onSwipe, onTap, 
         const fit = fittedPdfImage(frame, naturalRef.current);
         onTap(fit ? normalizedPdfTap(event, frame, fit, scaleRef.current, translateRef.current) : null);
       });
-    return Gesture.Exclusive(Gesture.Simultaneous(pinch, pan, swipe), doubleTap, singleTap);
-  }, [pan, pinch, tap, zoomed, handleTap, onSwipe, onTap, pagePreview, pageSlide, resetPageSlide]);
+    const navigation = Gesture.Simultaneous(pinch, pan, swipe);
+    if (!onRangeSelection) return Gesture.Exclusive(navigation, doubleTap, singleTap);
+    let anchor: PdfViewPoint | null = null;
+    let endpoint: PdfViewPoint | null = null;
+    const normalized = (x: number, y: number) => {
+      const frame = containerRef.current;
+      const fit = fittedPdfImage(frame, naturalRef.current);
+      return fit ? normalizedPdfTap({ x, y }, frame, fit, scaleRef.current, translateRef.current) : null;
+    };
+    const select = Gesture.Pan().maxPointers(1).activateAfterLongPress(360).runOnJS(true)
+      .onStart(event => {
+        anchor = normalized(event.x - event.translationX, event.y - event.translationY);
+        endpoint = anchor;
+        if (anchor) onRangeSelection(anchor, anchor, 'begin');
+      })
+      .onUpdate(event => {
+        endpoint = normalized(event.x, event.y) ?? endpoint;
+        if (anchor && endpoint) onRangeSelection(anchor, endpoint, 'move');
+      })
+      .onFinalize(event => {
+        endpoint = normalized(event.x, event.y) ?? endpoint;
+        if (anchor && endpoint) onRangeSelection(anchor, endpoint, 'end');
+        anchor = endpoint = null;
+      });
+    return Gesture.Exclusive(Gesture.Race(navigation, select), doubleTap, singleTap);
+  }, [pan, pinch, tap, zoomed, handleTap, onSwipe, onTap, onRangeSelection, pagePreview, pageSlide, resetPageSlide]);
 
   const transform = useMemo(
     () => ({
@@ -417,6 +474,7 @@ export function ZoomableImage({ uri, accessibilityLabel, style, onSwipe, onTap, 
   );
 
   return (
+    <View className="relative flex-1 overflow-hidden">
     <GestureDetector gesture={gesture}>
       <View
         className="flex-1 overflow-hidden bg-background"
@@ -440,13 +498,13 @@ export function ZoomableImage({ uri, accessibilityLabel, style, onSwipe, onTap, 
               accessibilityRole="image"
               accessibilityLabel={accessibilityLabel}
             />
-            {imageFit && wordHighlight && (
-              <View pointerEvents="none" className="absolute bg-primary/30"
-                style={{ left: imageFit.x + wordHighlight.x * imageFit.width,
-                  top: imageFit.y + wordHighlight.y * imageFit.height,
-                  width: wordHighlight.width * imageFit.width,
-                  height: wordHighlight.height * imageFit.height }} />
-            )}
+            {imageFit && (rangeHighlights ?? (wordHighlight ? [wordHighlight] : [])).map((box, index) => (
+              <View key={index} pointerEvents="none" className="absolute bg-primary/30"
+                style={{ left: imageFit.x + box.x * imageFit.width,
+                  top: imageFit.y + box.y * imageFit.height,
+                  width: box.width * imageFit.width,
+                  height: box.height * imageFit.height }} />
+            ))}
           </Animated.View>
         </Animated.View>
         {counter && (
@@ -459,6 +517,27 @@ export function ZoomableImage({ uri, accessibilityLabel, style, onSwipe, onTap, 
         )}
       </View>
     </GestureDetector>
+    {imageFit && rangeHandles && rangeHighlights?.length ? (
+      <Animated.View pointerEvents="box-none" style={[StyleSheet.absoluteFill, transform]}>
+        {rangeHandles.map((point, index) => {
+          const box = index === 0 ? rangeHighlights[0]! : rangeHighlights[rangeHighlights.length - 1]!;
+          const reversed = rangeHandles[0].y > rangeHandles[1].y + box.height / 2 ||
+            (Math.abs(rangeHandles[0].y - rangeHandles[1].y) <= box.height / 2 && rangeHandles[0].x > rangeHandles[1].x);
+          const edge = reversed ? 1 - index : index;
+          const visibleBox = edge === 0 ? rangeHighlights[0]! : rangeHighlights[rangeHighlights.length - 1]!;
+          const x = visibleBox.x + (edge ? visibleBox.width : 0);
+          const snapX = Number.isFinite(x) ? x : point.x;
+          return <GestureDetector key={index} gesture={handlePans[index]!}>
+            <View testID={index === 0 ? 'pdf-selection-start' : 'pdf-selection-end'} className="absolute size-8 items-center justify-center"
+              style={{ left: imageFit.x + snapX * imageFit.width - 16,
+                top: imageFit.y + (visibleBox.y + visibleBox.height) * imageFit.height - 8 }}>
+              <View className="size-3 rounded-full bg-primary" />
+            </View>
+          </GestureDetector>;
+        })}
+      </Animated.View>
+    ) : null}
+    </View>
   );
 }
 

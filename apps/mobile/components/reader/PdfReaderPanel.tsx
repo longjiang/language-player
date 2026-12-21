@@ -10,7 +10,10 @@ import {
   View,
   useWindowDimensions,
 } from 'react-native';
-import { X } from 'lucide-react-native';
+import { BookOpen, Copy, Square, Volume2, X } from 'lucide-react-native';
+import * as Clipboard from 'expo-clipboard';
+import { useSpeech } from '@/hooks/use-speech';
+import type { PdfTouchSelection } from './ZoomableImage';
 import { Pressable } from '@/components/ui/pressable';
 import { PaginatedReader } from '@/components/reader/PaginatedReader';
 import { OriginalView, ViewSwitch } from '@/components/reader/OriginalView';
@@ -23,7 +26,7 @@ import { useSettingsContext } from '@/contexts/SettingsContext';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useT } from '@/hooks/use-t';
 import { useResponsive } from '@/hooks/use-responsive';
-import { canLookupPdfWord, lookupPdfWord, ocrPdfPage, renderPdfPage, type PdfEmbeddedWord, type PdfOutlineNode } from '@/lib/pdf-reader';
+import { canLookupPdfWord, canSelectPdfRange, lookupPdfWord, ocrPdfPage, renderPdfPage, selectPdfRange, type PdfEmbeddedRange, type PdfEmbeddedWord, type PdfOutlineNode } from '@/lib/pdf-reader';
 import { DictionaryPopup } from '@/components/dictionary/DictionaryPopup';
 import { suppressReaderTap } from '@/lib/reader-tap-guard';
 import { pdfWordContext, type PdfViewPoint } from '@/lib/pdf-page-hit';
@@ -228,13 +231,51 @@ export function PdfReaderPanel({
   const focused = useIsFocused();
   const [wordHit, setWordHit] = useState<(PdfEmbeddedWord & { page: number; uri: string }) | null>(null);
   const wordLookup = useRef(0);
+  type PageRange = PdfEmbeddedRange & { points: [PdfViewPoint, PdfViewPoint]; page: number; uri: string; ready: boolean };
+  const [touchRange, setTouchRange] = useState<PageRange | null>(null);
+  const [phraseLookup, setPhraseLookup] = useState<PageRange | null>(null);
+  const rangeRequest = useRef(0);
+  const lastRangeMove = useRef(0);
+  const { speak, stop, isSpeaking } = useSpeech();
+  const selectedRange = focused && original && touchRange?.uri === uri && touchRange.page === currentPage ? touchRange : null;
+  const selectedRangeRef = useRef(selectedRange);
+  selectedRangeRef.current = selectedRange;
+  const selectedPhrase = focused && original && phraseLookup?.uri === uri && phraseLookup.page === currentPage ? phraseLookup : null;
+  const handleRangeSelection = useCallback<PdfTouchSelection>((first, last, phase) => {
+    if (!focused || !original) return;
+    if (phase === 'begin') {
+      setTouchRange(null);
+      setWordHit(null);
+      setPhraseLookup(null);
+      wordLookup.current += 1;
+    }
+    const now = Date.now();
+    if (phase === 'move' && now - lastRangeMove.current < 80) return;
+    lastRangeMove.current = now;
+    const request = ++rangeRequest.current;
+    const isFinal = phase === 'end';
+    void selectPdfRange(uri, currentPage, first, last).then(range => {
+      if (request !== rangeRequest.current) return;
+      if (range) setTouchRange({ ...range, ready: isFinal, points: [first, last], page: currentPage, uri });
+      else if (isFinal) setTouchRange(previous => previous ? { ...previous, ready: true } : null);
+    }).catch(() => {
+      if (isFinal && request === rangeRequest.current) setTouchRange(previous => previous ? { ...previous, ready: true } : null);
+    });
+  }, [currentPage, focused, original, uri]);
   useLayoutEffect(() => {
     setWordHit(null);
-    return () => { wordLookup.current += 1; };
+    setTouchRange(null);
+    setPhraseLookup(null);
+    return () => { wordLookup.current += 1; rangeRequest.current += 1; };
   }, [uri, currentPage, original, focused]);
   const selectedWord = focused && original && wordHit?.uri === uri && wordHit.page === currentPage ? wordHit : null;
   const handlePageTap = useCallback((point: PdfViewPoint | null) => {
     if (!focused) return;
+    rangeRequest.current += 1;
+    if (selectedRangeRef.current) {
+      setTouchRange(null);
+      return;
+    }
     const request = ++wordLookup.current;
     if (!point || !canLookupPdfWord()) {
       onToggleChrome();
@@ -439,6 +480,25 @@ export function PdfReaderPanel({
           chrome={chromeVisible} overlayShown={overlayShown} overlayOpacity={overlayOpacity}
           toggleChrome={onToggleChrome}
           onPageTap={handlePageTap} wordHighlight={selectedWord?.bounds}
+          onRangeSelection={canSelectPdfRange() ? handleRangeSelection : undefined}
+          rangeHighlights={selectedRange?.bounds ?? selectedPhrase?.bounds}
+          rangeHandles={selectedRange?.points}
+          selectionMenu={selectedRange?.ready ? (
+            <View className="max-w-full flex-row rounded-lg border border-border bg-card p-1" accessibilityRole="toolbar">
+              {([
+                ['action.copy', Copy, () => { void Clipboard.setStringAsync(selectedRange.phrase); }],
+                ['action.read_aloud', isSpeaking ? Square : Volume2, () => isSpeaking ? stop() : speak(selectedRange.phrase, l2Lang.code)],
+                ['action.look_up', BookOpen, () => { setPhraseLookup(selectedRange); setTouchRange(null); }],
+              ] as const).map(([key, Icon, action]) => (
+                <Pressable key={key} testID={'pdf-selection-' + key} onPress={action}
+                  accessibilityRole="button" accessibilityLabel={t(key)}
+                  className="min-h-11 min-w-14 shrink items-center justify-center gap-1 rounded-md px-3 py-1 active:bg-muted">
+                  <Icon size={16} color={ICON_MUTED} />
+                  <Text className="text-center text-xs text-foreground">{t(key)}</Text>
+                </Pressable>
+              ))}
+            </View>
+          ) : undefined}
           carousel={chromeVisible ? pageCarousel : null}
           contents={() => setTocOpen(true)}
         />
@@ -529,10 +589,17 @@ export function PdfReaderPanel({
     );
   })();
 
+  const phraseContext = selectedPhrase && pdfWordContext(selectedPhrase.text, selectedPhrase.phrase.trim().split(/\s+/u)[0] ?? '', selectedPhrase.offset, l2Lang.code);
   const wordContext = selectedWord && pdfWordContext(selectedWord.text, selectedWord.word, selectedWord.offset, l2Lang.code);
   return (
     <View className="flex-1">
       <View className="min-h-0 flex-1">{body}</View>
+      {selectedPhrase && (
+        <DictionaryPopup visible word={selectedPhrase.phrase} extractPhrases
+          context={phraseContext?.text}
+          ctx={{ readerKind: 'pdf', textTitle: `${fileName} — ${t('msg.pdf_page', { page: String(currentPage) })}` }}
+          onClose={() => { suppressReaderTap(); setPhraseLookup(null); }} />
+      )}
       {selectedWord && (
         <DictionaryPopup visible word={selectedWord.word}
           context={wordContext?.text} contextHighlightRange={wordContext?.range}

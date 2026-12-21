@@ -48,6 +48,16 @@ public final class PdfRenderModule: Module {
       return Self.embeddedWord(on: pdfPage, at: CGPoint(x: x, y: y))
     }
 
+    Constant("supportsTextRange") { UIDevice.current.userInterfaceIdiom == .pad }
+
+    AsyncFunction("rangeAtPoints") { (uri: String, page: Int, x1: Double, y1: Double, x2: Double, y2: Double) throws -> [String: Any]? in
+      guard [x1, y1, x2, y2].allSatisfy({ (0...1).contains($0) }),
+            UIDevice.current.userInterfaceIdiom == .pad else { return nil }
+      let doc = try self.document(for: uri)
+      guard page >= 0, page < doc.pageCount, let pdfPage = doc.page(at: page) else { return nil }
+      return Self.embeddedRange(on: pdfPage, from: CGPoint(x: x1, y: y1), to: CGPoint(x: x2, y: y2))
+    }
+
     /// Render one page (0-based) to a JPEG/PNG file in the temporary directory.
     AsyncFunction("render") { (uri: String, page: Int, options: [String: Any]?) throws -> [String: Any] in
       let started = Date()
@@ -187,6 +197,32 @@ public final class PdfRenderModule: Module {
                  "y": (bounds.maxY - rect.maxY) / bounds.height,
                  "width": rect.width / bounds.width, "height": rect.height / bounds.height],
     ]
+  }
+
+  private static func embeddedRange(on page: PDFPage, from start: CGPoint, to end: CGPoint) -> [String: Any]? {
+    guard let first = embeddedWord(on: page, at: start),
+          let last = embeddedWord(on: page, at: end),
+          let firstIndex = first["offset"] as? Int, firstIndex >= 0,
+          let lastIndex = last["offset"] as? Int, lastIndex >= 0,
+          let text = first["text"] as? String else { return nil }
+    let lastWord = (firstIndex > lastIndex ? first : last)["word"] as? NSString
+    let from = min(firstIndex, lastIndex)
+    let through = max(firstIndex, lastIndex) + (lastWord?.length ?? 0)
+    let source = text as NSString
+    guard through > from, through <= source.length,
+          let selection = page.selection(for: NSRange(location: from, length: through - from)) else { return nil }
+    let frame = drawingBounds(for: page)
+    guard !frame.isEmpty else { return nil }
+    let transform = page.transform(for: .mediaBox)
+    let rectangles = selection.selectionsByLine().compactMap { line -> [String: Double]? in
+      let rect = line.bounds(for: page).applying(transform).standardized.intersection(frame)
+      guard !rect.isEmpty else { return nil }
+      return ["x": (rect.minX - frame.minX) / frame.width, "y": (frame.maxY - rect.maxY) / frame.height,
+              "width": rect.width / frame.width, "height": rect.height / frame.height]
+    }
+    guard !rectangles.isEmpty else { return nil }
+    let range = NSRange(location: from, length: through - from)
+    return ["phrase": source.substring(with: range), "text": text, "offset": from, "bounds": rectangles]
   }
 
   private func document(for uri: String) throws -> PDFDocument {

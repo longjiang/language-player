@@ -9,7 +9,7 @@ import { useReaderOverlayForeground } from '@/hooks/use-reader-overlay';
 import { useResponsive } from '@/hooks/use-responsive';
 import { ICON_MUTED } from '@/lib/theme-colors';
 import { useT } from '@/hooks/use-t';
-import { ZoomableImage } from './ZoomableImage';
+import { ZoomableImage, type PdfTouchSelection } from './ZoomableImage';
 import type { PdfViewPoint, PdfViewRect } from '@/lib/pdf-page-hit';
 import { KeyboardHeightSpacer } from '@/components/ui/keyboard-height-spacer';
 
@@ -47,12 +47,16 @@ interface OriginalProps {
   toggleChrome: () => void;
   onPageTap?: (point: PdfViewPoint | null) => void;
   wordHighlight?: PdfViewRect;
+  rangeHighlights?: readonly PdfViewRect[];
+  rangeHandles?: readonly [PdfViewPoint, PdfViewPoint];
+  onRangeSelection?: PdfTouchSelection;
+  selectionMenu?: React.ReactNode;
   pagePreview?: ReaderPagePreview;
 }
 
 export function OriginalView({
   src, alt, page, total, select, chrome, overlayShown, overlayOpacity, failed, carousel, contents,
-  toggleChrome, onPageTap, wordHighlight, pagePreview,
+  toggleChrome, onPageTap, wordHighlight, rangeHighlights, rangeHandles, onRangeSelection, selectionMenu, pagePreview,
 }: OriginalProps) {
   const t = useT();
   const go = useCallback((next: number) => {
@@ -77,12 +81,17 @@ export function OriginalView({
           <Text className="text-destructive">{t('error.something_went_wrong')}</Text>
         </Pressable>
           : src ? <ZoomableImage key={pagePreview ? page : src} uri={src} accessibilityLabel={alt} onSwipe={swipe} onTap={onPageTap ?? toggleChrome} wordHighlight={wordHighlight} pagePreview={pagePreview}
+              rangeHighlights={rangeHighlights} rangeHandles={rangeHandles} onRangeSelection={onRangeSelection}
               counterShown={overlayShown || chrome} counterOpacity={overlayOpacity} counter={`${page} / ${total}`}
               counterBottomInset={Math.max(insets.bottom, chrome ? bottomBarHeight : 0)} />
             : <Pressable className="flex-1 items-center justify-center" onPress={toggleChrome} accessibilityLabel={t('action.show_toolbars')}>
               <ActivityIndicator color={ICON_MUTED} />
             </Pressable>}
       </View>
+      {selectionMenu ? <View pointerEvents="box-none" className="absolute inset-x-0 z-30 items-center px-3"
+        style={{ bottom: Math.max(insets.bottom, chrome ? bottomBarHeight : 0) + 20 }}>
+        {selectionMenu}
+      </View> : null}
       {chrome ? (
         <View className="absolute inset-x-0 bottom-0 z-20 bg-background/95" style={{ paddingBottom: insets.bottom }}
           onLayout={({ nativeEvent }) => setBottomBarHeight(nativeEvent.layout.height)}>
