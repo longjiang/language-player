@@ -143,7 +143,8 @@ export function PdfReaderPanel({
   const [original, setOriginal] = useState(true);
   useEffect(() => onOriginalChange(original), [onOriginalChange, original]);
   const previewPage = original ? currentPage : null;
-  const quickGlossL1 = Platform.OS === 'ios' && Platform.isPad && tokenizedText.quickGloss ? l1Lang.code : undefined;
+  const pdfQuickGlossPlatform = Platform.OS === 'android' || (Platform.OS === 'ios' && Platform.isPad);
+  const quickGlossL1 = pdfQuickGlossPlatform && tokenizedText.quickGloss ? l1Lang.code : undefined;
   const savedWordMarks = usePdfSavedWordMarks(uri, previewPage, l2Lang.code, quickGlossL1, !offline);
   const [previewFailed, setPreviewFailed] = useState(false);
   const [previewUri, setPreviewUri] = useState<string | null>(null);
