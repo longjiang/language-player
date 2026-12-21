@@ -52,6 +52,9 @@ export {
   entryReading,
   entryMatchesSurface,
   savedEntryReading,
+  pdfUsesSavedReading,
+  pdfAllowsSavedReading,
+  pdfSavedReading,
   rubyReading,
 } from './pronunciation';
 export { rawByeonggi, normalizeByeonggi, resolveByeonggi } from './han-script';

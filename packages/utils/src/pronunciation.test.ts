@@ -4,6 +4,9 @@ import {
   entryMatchesSurface,
   entryReading,
   formatPronunciation,
+  pdfAllowsSavedReading,
+  pdfSavedReading,
+  pdfUsesSavedReading,
   rubyReading,
   savedEntryReading,
 } from './pronunciation';
@@ -281,5 +284,22 @@ describe('formatPopupPronunciation', () => {
     expect(formatPopupPronunciation('alenˈtaɾ')).toBe('[alenˈtaɾ]');
     expect(formatPopupPronunciation('[alenˈtaɾ]')).toBe('[alenˈtaɾ]');
     expect(formatPopupPronunciation('[のこりꜜ, nokorí]③')).toBe('[のこりꜜ, nokorí]③');
+  });
+});
+
+
+describe('PDF saved readings', () => {
+  it('uses saved pinyin and Cantonese Jyutping rather than definitions', () => {
+    expect(pdfSavedReading(entry({ head: '空白', pronunciation: 'kòng bái' }), '空白', 'zh-Hans')).toBe('kòng bái');
+    expect(pdfSavedReading(entry({ phonetic_detail: { pinyin: 'zhè ge' } }), '呢個', 'yue')).toBe('ni1 go3');
+    expect(pdfUsesSavedReading('es')).toBe(false);
+  });
+
+  it('shows only hiragana for Japanese surface forms that include kanji', () => {
+    const e = entry({ head: '読書', pronunciation: 'dokusho', phonetic_detail: { kana: 'ドクショ' } });
+    expect(pdfSavedReading(e, '読書', 'ja')).toBe('どくしょ');
+    expect(pdfAllowsSavedReading('どくしょ', 'ja')).toBe(false);
+    expect(pdfAllowsSavedReading('ドクショ', 'ja')).toBe(false);
+    expect(pdfSavedReading(e, '読まない', 'ja')).toBeNull();
   });
 });

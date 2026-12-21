@@ -1,7 +1,7 @@
 'use client';
 
 import { firstGloss, type DictionaryEntry } from '@langplayer/shared';
-import { pickSavedEntry } from '@langplayer/utils';
+import { pdfAllowsSavedReading, pdfSavedReading, pdfUsesSavedReading, pickSavedEntry } from '@langplayer/utils';
 import { getCachedEntryById, getL1CachedEntry } from '@/lib/dictionary-cache';
 import { PYTHON_API_URL } from '@/lib/api-url';
 
@@ -205,10 +205,16 @@ export function PdfReaderPanel({
     const byForm = new Map(Array.from(savedRecordByForm, ([form, record]) =>
       [form.trim().replace(/\s+/gu, ' '), record] as const));
     const pending = new Map<string, Promise<string | null>>();
+    const readingMode = pdfUsesSavedReading(l2.code);
     const resolve = (id: string, text: string) => {
-      const cached = getL1CachedEntry(l2.code, l1.code, id)
-        ?? (l1.code === 'en' ? getCachedEntryById(l2.code, id) : undefined);
-      if (cached?.definitions.length) return Promise.resolve(firstGloss(cached.definitions));
+      if (readingMode && !pdfAllowsSavedReading(text, l2.code)) return Promise.resolve(null);
+      const canonical = getCachedEntryById(l2.code, id);
+      const localized = getL1CachedEntry(l2.code, l1.code, id);
+      const cached = localized ?? (l1.code === 'en' ? canonical : undefined);
+      const label = readingMode
+        ? pdfSavedReading(canonical, text, l2.code) ?? pdfSavedReading(localized, text, l2.code)
+        : cached && firstGloss(cached.definitions);
+      if (label) return Promise.resolve(label);
       if (!online) return Promise.resolve(null);
       const existing = pending.get(id);
       if (existing) return existing;
@@ -219,7 +225,7 @@ export function PdfReaderPanel({
         if (!response.ok) return null;
         const { results } = await response.json() as { results?: DictionaryEntry[] };
         const entry = pickSavedEntry(results ?? [], id, l2.code);
-        return entry ? firstGloss(entry.definitions) : null;
+        return readingMode ? pdfSavedReading(entry, text, l2.code) : entry ? firstGloss(entry.definitions) : null;
       }).catch(() => null);
       pending.set(id, request);
       return request;

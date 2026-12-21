@@ -17,6 +17,7 @@
 import type { DictionaryEntry } from '@langplayer/shared';
 import { formatJapanesePron, circledPattern } from './pitch-accent';
 import { isPhoneticsEligible } from './language';
+import { katakanaToHiragana } from './furigana';
 
 /**
  * Grammatical labels Wiktionary sometimes prepends to a pronunciation field
@@ -237,6 +238,27 @@ export function savedEntryReading({
   // already apply to the lemmatizer pronunciation).
   if (!reading || reading === surface) return null;
   return reading;
+}
+
+/** PDF Quick Gloss uses a reading in these languages instead of a definition. */
+export function pdfUsesSavedReading(l2Code: string): boolean {
+  return ['zh', 'lzh', 'yue', 'ja'].includes(l2Code.split('-')[0]!);
+}
+
+export function pdfAllowsSavedReading(surface: string, l2Code: string): boolean {
+  return pdfUsesSavedReading(l2Code) &&
+    (l2Code.split('-')[0] !== 'ja' || /\p{Script=Han}/u.test(surface));
+}
+
+export function pdfSavedReading(
+  savedEntry: DictionaryEntry | null | undefined, surface: string, l2Code: string,
+): string | null {
+  if (!pdfAllowsSavedReading(surface, l2Code)) return null;
+  const reading = savedEntryReading({ savedEntry, surface, l2Code });
+  if (!reading) return null;
+  if (l2Code.split('-')[0] !== 'ja') return reading;
+  const hiragana = katakanaToHiragana(reading.normalize('NFKC'));
+  return /^[\p{Script=Hiragana}\p{M}ー]+$/u.test(hiragana) ? hiragana : null;
 }
 
 /**

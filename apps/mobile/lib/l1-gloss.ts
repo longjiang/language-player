@@ -1,5 +1,5 @@
 import type { DictionaryEntry } from '@langplayer/shared';
-import { baseCode, pickSavedEntry } from '@langplayer/utils';
+import { baseCode, pdfSavedReading, pickSavedEntry } from '@langplayer/utils';
 import { PYTHON_API_URL } from '@/lib/api-url';
 
 /**
@@ -30,8 +30,9 @@ export function getL1Gloss(
   l1Code: string,
   preferredEntryId?: string,
   exactSavedEntry = false,
+  pdfReading = false,
 ): string[] | null {
-  const key = cacheKey(l2Code, l1Code, text, preferredEntryId) + (exactSavedEntry ? ':exact' : '');
+  const key = cacheKey(l2Code, l1Code, text, preferredEntryId) + (exactSavedEntry ? ':exact' : '') + (pdfReading ? ':pdfReading' : '');
   const value = _cache.get(key);
   return value === undefined ? null : value;
 }
@@ -47,8 +48,9 @@ export function fetchL1Gloss(
   l1Code: string,
   preferredEntryId?: string,
   exactSavedEntry = false,
+  pdfReading = false,
 ): Promise<string[] | null> {
-  const key = cacheKey(l2Code, l1Code, text, preferredEntryId) + (exactSavedEntry ? ':exact' : '');
+  const key = cacheKey(l2Code, l1Code, text, preferredEntryId) + (exactSavedEntry ? ':exact' : '') + (pdfReading ? ':pdfReading' : '');
   const cached = _cache.get(key);
   if (cached !== undefined) return Promise.resolve(cached);
 
@@ -65,7 +67,8 @@ export function fetchL1Gloss(
       const results = (data.results ?? []) as DictionaryEntry[];
       // Prefer the entry the user actually saved over the first match.
       const entry = pickSavedEntry(results, preferredEntryId, baseCode(l2Code)) ?? (exactSavedEntry ? undefined : results[0]);
-      const definitions = entry?.definitions ?? [];
+      const reading = pdfReading ? pdfSavedReading(entry, text, l2Code) : null;
+      const definitions = pdfReading ? (reading ? [reading] : []) : entry?.definitions ?? [];
       _cache.set(key, definitions);
       return definitions;
     })

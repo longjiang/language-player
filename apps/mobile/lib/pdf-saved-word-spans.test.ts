@@ -17,7 +17,7 @@ describe('PDF saved-word spans', () => {
   it('finds repeated saved words inside a Chinese run with exact UTF-16 offsets', () => {
     const source = '📖其中有些格子有数据，有些则是空白。';
     const saved = new Set(['其中', '有些', '数据', '空白']);
-    const spans = pdfSavedWordSpans(source, saved, true);
+    const spans = pdfSavedWordSpans(source, saved, 'han');
     expect(spans.map(span => source.slice(span.start, span.end)))
       .toEqual(['其中', '有些', '数据', '有些', '空白']);
     expect(spans[0]?.start).toBe(2);
@@ -26,9 +26,15 @@ describe('PDF saved-word spans', () => {
 
   it('prefers the longer saved form without joining across punctuation', () => {
     const source = '𠀀数据结构。空，白，清空白页。Inglaterra';
-    const spans = pdfSavedWordSpans(source, new Set(['𠀀', '数据', '数据结构', '空白', 'la']), true);
+    const spans = pdfSavedWordSpans(source, new Set(['𠀀', '数据', '数据结构', '空白', 'la']), 'han');
     expect(spans.map(span => source.slice(span.start, span.end)))
       .toEqual(['𠀀', '数据结构', '空白']);
+  });
+
+  it('locates a saved Japanese form inside unspaced Japanese text', () => {
+    const source = 'これは読み方です。';
+    const spans = pdfSavedWordSpans(source, new Set(['読み方']), 'japanese');
+    expect(spans.map(span => source.slice(span.start, span.end))).toEqual(['読み方']);
   });
 
   it('does not fabricate matches for empty page text or fall back to lemmas', () => {

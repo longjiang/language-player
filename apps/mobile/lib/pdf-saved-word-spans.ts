@@ -7,6 +7,8 @@ const TOKEN = /[\p{L}\p{M}\p{N}]+(?:['’][\p{L}\p{M}\p{N}]+)*/gu;
 const SPACE = /\s+/gu;
 const HAN_FORM = /^(?:\p{Script=Han}\p{M}*)+$/u;
 const HAN_RUN = /(?:\p{Script=Han}\p{M}*)+/gu;
+const JAPANESE_FORM = /^[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{M}ー]+$/u;
+const JAPANESE_RUN = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{M}ー]+/gu;
 
 export type PdfSavedPhrase = PdfEmbeddedRange & { end: number };
 
@@ -17,22 +19,24 @@ export function pdfSavedPhraseAt(phrases: readonly PdfSavedPhrase[], point: PdfV
   ));
 }
 
-export function pdfSavedWordSpans(text: string, forms: ReadonlySet<string>, matchUnspacedChinese = false): PdfPageTextSpan[] {
+export function pdfSavedWordSpans(text: string, forms: ReadonlySet<string>, unspacedScript?: 'han' | 'japanese'): PdfPageTextSpan[] {
   if (!text || forms.size === 0) return [];
   const single = new Set<string>();
   const phrases = new Map<string, string[][]>();
-  const hanByFirst = new Map<string, string[]>();
+  const unspacedForm = unspacedScript === 'japanese' ? JAPANESE_FORM : HAN_FORM;
+  const unspacedRun = unspacedScript === 'japanese' ? JAPANESE_RUN : HAN_RUN;
+  const unspacedByFirst = new Map<string, string[]>();
   for (const form of forms) {
     const normalized = form.trim().toLowerCase();
     const words = normalized.split(SPACE);
     if (!normalized) continue;
-    if (matchUnspacedChinese && HAN_FORM.test(normalized)) {
+    if (unspacedScript && unspacedForm.test(normalized)) {
       // Index by the first UTF-16 code unit. An exact match below still
       // includes the entire form and respects the original PDF offsets.
       const first = normalized[0]!;
-      const bucket = hanByFirst.get(first) ?? [];
+      const bucket = unspacedByFirst.get(first) ?? [];
       bucket.push(normalized);
-      hanByFirst.set(first, bucket);
+      unspacedByFirst.set(first, bucket);
     } else if (words.length === 1) single.add(normalized);
     else {
       const bucket = phrases.get(words[0]!) ?? [];
@@ -63,12 +67,12 @@ export function pdfSavedWordSpans(text: string, forms: ReadonlySet<string>, matc
       spans.push({ start: first.start, end: first.end });
     }
   }
-  if (!hanByFirst.size) return spans;
-  for (const bucket of hanByFirst.values()) bucket.sort((a, b) => b.length - a.length);
-  for (const run of text.matchAll(HAN_RUN)) {
+  if (!unspacedByFirst.size) return spans;
+  for (const bucket of unspacedByFirst.values()) bucket.sort((a, b) => b.length - a.length);
+  for (const run of text.matchAll(unspacedRun)) {
     const offset = run.index!;
     for (let i = 0; i < run[0].length;) {
-      const form = hanByFirst.get(run[0][i]!)?.find(candidate =>
+      const form = unspacedByFirst.get(run[0][i]!)?.find(candidate =>
         run[0].startsWith(candidate, i) &&
         // A saved form without a variation selector must not leave half
         // of a grapheme outside the verified native rectangle.
