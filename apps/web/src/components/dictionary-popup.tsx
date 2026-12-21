@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, useCallback, useMemo, useRef, type CSSProperties } from 'react';
+import { useEffect, useLayoutEffect, useState, useCallback, useMemo, useRef, type CSSProperties } from 'react';
 import { useRouter } from 'next/navigation';
 import type { LemmatizedToken, DictionaryEntry, DictionaryLookupResponse, SavedWordContext } from '@langplayer/shared';
 import { normalizeInstances } from '@/hooks/use-saved-words';
@@ -542,6 +542,17 @@ export function DictionaryPopup({
 
   const choices = popupChoices(mergePopupEntryGroups([resolvedSavedEntries, entries, phraseCards]), t);
   const active = choices.find(item => item.key === activeKey) ?? choices[0];
+  const entryStrip = useRef<HTMLDivElement>(null);
+  const activeChip = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    const strip = entryStrip.current;
+    const chip = activeChip.current;
+    if (!strip || !chip || typeof strip.scrollBy !== 'function') return;
+    const outer = strip.getBoundingClientRect();
+    const inner = chip.getBoundingClientRect();
+    const delta = inner.left < outer.left ? inner.left - outer.left : Math.max(0, inner.right - outer.right);
+    if (delta) strip.scrollBy({ left: delta, behavior: 'instant' });
+  }, [active?.key, choices.length]);
   // A lemma's pronunciation can differ from what the learner actually tapped.
   const exact = choices.find(item => isExactPopupHead(token.text, item.entry.head, l2Code))?.entry;
   const mergeHeader = !!active && choices.length === 1 && exact === active.entry;
@@ -658,10 +669,13 @@ export function DictionaryPopup({
           {active ? (
             <>
               {choices.length > 1 && (
-                <div className="flex flex-wrap gap-1" role="group" aria-label={t('title.dictionary')}>
+                <div ref={entryStrip} data-testid="dictionary-entry-strip"
+                  className="flex min-w-0 max-w-full flex-nowrap gap-1 overflow-x-auto overscroll-x-contain pb-1"
+                  role="group" aria-label={t('title.dictionary')}>
                   {choices.map(({ key, label }) => (
-                    <button type="button" key={key} aria-pressed={key === active.key} title={label}
-                      className="max-w-full truncate rounded-md bg-muted px-3 py-2 text-sm text-muted-foreground aria-pressed:bg-highlight aria-pressed:text-highlight-foreground"
+                    <button type="button" key={key} ref={key === active.key ? activeChip : undefined}
+                      aria-pressed={key === active.key} title={label}
+                      className="max-w-full shrink-0 truncate whitespace-nowrap rounded-md bg-muted px-3 py-2 text-sm text-muted-foreground aria-pressed:bg-highlight aria-pressed:text-highlight-foreground"
                       onClick={() => setActiveKey(key)}>{label}</button>
                   ))}
                 </div>

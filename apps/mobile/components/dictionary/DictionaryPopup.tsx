@@ -1,5 +1,5 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, Animated, useWindowDimensions, Linking } from 'react-native';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { View, Text, ScrollView, Animated, useWindowDimensions, Linking } from 'react-native';
 import { KeyboardAwareScrollView } from '@/components/ui/keyboard-aware-scroll-view';
 import * as Clipboard from 'expo-clipboard';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -632,6 +632,19 @@ export function DictionaryPopup({
 
   const choices = popupChoices(mergePopupEntryGroups([results, phraseCards]), t);
   const active = choices.find(item => item.key === activeKey) ?? choices[0];
+  const entryStrip = useRef<ScrollView>(null);
+  const entryStripViewport = useRef(0);
+  const entryStripOffset = useRef(0);
+  const entryChipPositions = useRef(new Map<string, { x: number; width: number }>());
+  const revealEntryChip = useCallback(() => {
+    const chip = active && entryChipPositions.current.get(active.key);
+    const width = entryStripViewport.current;
+    const offset = entryStripOffset.current;
+    if (!chip || width <= 0) return;
+    const next = chip.x < offset ? chip.x : Math.max(offset, chip.x + chip.width - width);
+    if (next !== offset) entryStrip.current?.scrollTo({ x: next, animated: false });
+  }, [active?.key]); // eslint-disable-line react-hooks/exhaustive-deps
+  useLayoutEffect(revealEntryChip, [revealEntryChip, choices.length]);
   // A lemma's pronunciation can differ from what the learner actually tapped.
   const exact = choices.find(item => isExactPopupHead(word, item.entry.head, l2))?.entry;
   const mergeHeader = !!active && choices.length === 1 && exact === active.entry;
@@ -794,15 +807,24 @@ export function DictionaryPopup({
                 {active ? (
                   <>
                     {choices.length > 1 && (
-                      <View className="mb-2 flex-row flex-wrap gap-1">
+                      <ScrollView ref={entryStrip} horizontal nestedScrollEnabled showsHorizontalScrollIndicator
+                        testID="dictionary-entry-strip" className="mb-2 max-w-full" contentContainerClassName="gap-1 pb-1"
+                        onLayout={({ nativeEvent }) => { entryStripViewport.current = nativeEvent.layout.width; revealEntryChip(); }}
+                        scrollEventThrottle={32}
+                        onScroll={({ nativeEvent }) => { entryStripOffset.current = nativeEvent.contentOffset.x; }}>
                         {choices.map(({ key, label }) => (
-                          <Pressable key={key} accessibilityRole="tab" accessibilityState={{ selected: key === active.key }}
+                          <Pressable key={key} accessibilityRole="tab" accessibilityLabel={label}
+                            accessibilityState={{ selected: key === active.key }}
+                            onLayout={({ nativeEvent }) => {
+                              entryChipPositions.current.set(key, nativeEvent.layout);
+                              if (key === active.key) revealEntryChip();
+                            }}
                             onPress={() => setActiveKey(key)}
-                            className={key === active.key ? 'max-w-full rounded-lg bg-highlight px-3 py-2' : 'max-w-full rounded-lg bg-muted px-3 py-2'}>
-                            <Text numberOfLines={2} className={key === active.key ? 'text-sm font-medium text-highlight-foreground' : 'text-sm text-muted-foreground'}>{label}</Text>
+                            className={key === active.key ? 'max-w-[240px] shrink-0 rounded-lg bg-highlight px-3 py-2' : 'max-w-[240px] shrink-0 rounded-lg bg-muted px-3 py-2'}>
+                            <Text numberOfLines={1} className={key === active.key ? 'text-sm font-medium text-highlight-foreground' : 'text-sm text-muted-foreground'}>{label}</Text>
                           </Pressable>
                         ))}
-                      </View>
+                      </ScrollView>
                     )}
                     <DictionaryEntryCard popup key={active.key} entry={active.entry} headOnlyLink mergedPopupHeader={mergeHeader}
                       onPress={(entry) => handleCardPress(entry, choices.map(item => item.entry))}
