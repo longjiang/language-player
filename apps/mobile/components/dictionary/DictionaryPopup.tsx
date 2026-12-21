@@ -11,7 +11,6 @@ import { useLanguage } from '@/contexts/LanguageContext';
 import { DictionaryEntryCard } from '@/components/dictionary/DictionaryEntryCard';
 import { DictionaryEntryCardSkeleton } from '@/components/dictionary/DictionaryEntryCardSkeleton';
 import { SaveButton } from '@/components/dictionary/SaveButton';
-import { AiExplanation } from '@/components/dictionary/AiExplanation';
 import { DictionaryEntryTabs } from './DictionaryEntryTabs';
 import { SpeakButton } from './SpeakButton';
 import { SearchBar } from './SearchBar';
@@ -33,7 +32,7 @@ import { suppressReaderTap } from '@/lib/reader-tap-guard';
 import { ErrorNotice } from '@/components/ui/error-notice';
 import { TOKENIZER_CONFIG, semanticColorsForMobile, type DictionaryEntry } from '@langplayer/shared';
 import { useColorScheme } from 'nativewind';
-import { baseCode, DEFAULT_AI_FOLLOW_UPS, formatPronunciation, formatPopupPronunciation, popupChoices, popupLemmas, mergePopupEntryGroups, isExactPopupHead } from '@langplayer/utils';
+import { baseCode, formatPronunciation, formatPopupPronunciation, popupChoices, popupLemmas, mergePopupEntryGroups, isExactPopupHead } from '@langplayer/utils';
 import { useRouter } from 'expo-router';
 import { useDictionaryContext } from '@/contexts/DictionaryContext';
 import { useEffectiveOffline } from '@/contexts/SyncStatusContext';
@@ -46,7 +45,6 @@ import { ICON_MUTED } from '@/lib/theme-colors';
 import { TokenizedText } from '@/components/TokenizedText';
 import { TextActionMenu } from '@/components/TextActionMenu';
 import { PopupContextPreview } from './PopupContextPreview';
-import { ExternalSearch } from '@/components/dictionary/ExternalSearch';
 
 const { log } = popupLogger;
 type ContextRange = { start: number; end: number };
@@ -840,19 +838,13 @@ export function DictionaryPopup({
                   </>
                 ) : null}
                 {!active && !loading && !phraseLoading && !error && <Text className="py-3 text-muted-foreground">{t('msg.no_results')}</Text>}
-                {(sentence || (active && !effectiveOffline)) && (
+                {(sentence || (!effectiveOffline && (active || (!loading && !phraseLoading)))) && (
                   <View className="mt-3">
                     <DictionaryEntryTabs entry={effectiveOffline ? undefined : active?.entry} embedded keyboardAwareParent
+                      fallbackTerm={!active && !loading && !phraseLoading && !effectiveOffline ? word : undefined}
                       l2Code={l2} l1Code={l1Lang.code} contextPanel={sentence}
                       contextText={context} contextForm={word} selection={word} />
                   </View>
-                )}
-                {!active && !loading && !phraseLoading && !effectiveOffline && (
-                  <>
-                    <AiExplanation word={word} contextText={context} entryFound={false}
-                      keyboardAwareParent followUpPresets={DEFAULT_AI_FOLLOW_UPS} />
-                    <ExternalSearch term={word} l1Code={l1Lang.code} l2Code={l2Lang.code} l2Name={l2Lang.name} />
-                  </>
                 )}
                 </View>
               </KeyboardAwareScrollView>

@@ -6,7 +6,6 @@ import type { LemmatizedToken, DictionaryEntry, DictionaryLookupResponse, SavedW
 import { normalizeInstances } from '@/hooks/use-saved-words';
 import { X, AlertCircle, AlertTriangle, ExternalLink, Search, ArrowLeft, Copy, Check } from 'lucide-react';
 import { DictionaryEntryCard } from './dictionary-entry-card';
-import { AiExplanation } from './ai-explanation';
 import { TokenizedText } from '@/components/tokenized-text';
 import { TextActionMenu } from '@/components/text-action-menu';
 import { PopupContextPreview } from '@/components/popup-context-preview';
@@ -19,7 +18,7 @@ import { useGlyphLang } from '@/hooks/use-glyph-lang';
 import { useSavedWordsContext } from '@/providers/saved-words-provider';
 import { removeCardFromStorage } from '@/hooks/use-srs';
 import { baseCode, languageName } from '@/lib/language-data';
-import { DEFAULT_AI_FOLLOW_UPS, formatPronunciation, formatPopupPronunciation, popupChoices, popupLemmas, mergePopupEntryGroups, isExactPopupHead, isLatinPhonetic } from '@langplayer/utils';
+import { formatPronunciation, formatPopupPronunciation, popupChoices, popupLemmas, mergePopupEntryGroups, isExactPopupHead, isLatinPhonetic } from '@langplayer/utils';
 import { PYTHON_API_URL } from '@/lib/api-url';
 import { log, logwarn } from '@/lib/logger';
 import { suppressReaderTap } from '@/lib/reader-tap-guard';
@@ -31,7 +30,6 @@ import { SpeakButton } from './speak-button';
 import { SaveButton } from './save-button';
 import { Input } from './ui/input';
 import { Switch } from './ui/switch';
-import { ExternalSearch } from '@/components/dictionary/external-search';
 import { DictionaryEntryCardSkeleton } from '@/components/dictionary/dictionary-entry-card-skeleton';
 import { buildEntryRoute } from '@/lib/entry-route';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
@@ -700,19 +698,12 @@ export function DictionaryPopup({
                 headOnlyLink mergedPopupHeader={mergeHeader} saveContext={entrySaveContext} l2Code={l2Code} />
             </>
           ) : null}
-          {(active || sentence) && (
+          {(active || sentence || (!loading && !phraseLoading)) && (
             <DictionaryEntryTabs entry={active?.entry} embedded
+              fallbackTerm={!active && !loading && !phraseLoading ? token.text : undefined}
               l2Code={l2Code} l1Code={l1Code} contextPanel={sentence}
               contextText={context?.text} contextForm={token.text} selection={token.text} />
           )}
-          {!active && !loading && !phraseLoading && (
-            <>
-              <AiExplanation word={token.text} contextText={context?.text} entryFound={false}
-                followUpPresets={DEFAULT_AI_FOLLOW_UPS} />
-              <ExternalSearch term={token.text} l1Code={l1Code} l2Code={l2Code} />
-            </>
-          )}
-
           {/* Unrecognized saved words (Tier 2 — legacy data) */}
           {!loading && unmatchedSavedWords.length > 0 && unmatchedSavedWords.map((sw) => (
             <div

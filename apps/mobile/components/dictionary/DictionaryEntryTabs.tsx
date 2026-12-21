@@ -21,6 +21,8 @@ interface DictionaryEntryTabsProps {
   /** SPEC-148: context is the initial panel for an in-place lookup. */
   contextPanel?: React.ReactNode;
   selection?: string;
+  /** Lookup surface after the popup finishes without an entry. */
+  fallbackTerm?: string;
   /** Language-specific level label formatter (passed through to DictionaryEntryCard). */
   levelLabel?: (scale: string, value: string | number) => string;
   /** Context for the save/bookmark button (passed through to DictionaryEntryCard). */
@@ -57,6 +59,7 @@ export function DictionaryEntryTabs({
   entry,
   contextPanel,
   selection,
+  fallbackTerm,
   saveContext,
   l2Code,
   l1Code,
@@ -73,7 +76,7 @@ export function DictionaryEntryTabs({
   const { l1Lang, l2Lang } = useLanguage();
   const effectiveL1 = l1Code ?? l1Lang.code;
   const isControlled = controlledTab !== undefined;
-  const initialTab = contextPanel ? 'context' : showDefinitionTab ? 'word' : 'examples';
+  const initialTab = contextPanel ? 'context' : fallbackTerm ? 'external' : showDefinitionTab ? 'word' : 'examples';
   const [internalTab, setInternalTab] = useState<{ entryId?: string; key: string }>();
   const [selectionEntryId, setSelectionEntryId] = useState<string>();
   const entryId = entry?.id;
@@ -96,12 +99,28 @@ export function DictionaryEntryTabs({
   } = useInflectedSearchTerms(tab === 'context' ? null : entry ?? null, l2Code);
 
   const contextTab = { key: 'context', label: t('review.context_label'), icon: () => <BookOpen size={14} color={ICON_MUTED} /> };
-  if (!entry) return contextPanel ? (
-    <TabbedPanel tabs={[contextTab]} activeTab="context" onTabChange={handleTabChange}
-      className={embedded ? 'rounded-none border-0 bg-transparent' : undefined} contentClassName="" fitPopupTabs={embedded}>
-      {[contextPanel]}
-    </TabbedPanel>
-  ) : null;
+  const externalTab = { key: 'external', label: t('action.external_search'), icon: () => <Globe size={14} color={ICON_MUTED} /> };
+  const explainTab = { key: 'deepseek', label: t('action.explain'), icon: () => <Sparkles size={14} color={ICON_MUTED} /> };
+  if (!entry) {
+    const tabs = [...(contextPanel ? [contextTab] : []), ...(fallbackTerm ? [explainTab, externalTab] : [])];
+    const selected = tabs.some(item => item.key === tab) ? tab : tabs[0]?.key;
+    if (!selected) return null;
+    const panels = fallbackTerm ? [
+      <View key="explain" className="pt-4">
+        {selected === 'deepseek' && <AiExplanation key={fallbackTerm} word={fallbackTerm} contextText={contextText}
+          entryFound={false} autoLoad keyboardAwareParent={keyboardAwareParent} followUpPresets={DEFAULT_AI_FOLLOW_UPS} />}
+      </View>,
+      <View key="external" className="pt-4">
+        {selected === 'external' && <ExternalSearch term={fallbackTerm} l1Code={effectiveL1} l2Code={l2Code} l2Name={l2Lang.name} />}
+      </View>,
+    ] : [];
+    return (
+      <TabbedPanel tabs={tabs} activeTab={selected} onTabChange={handleTabChange}
+        className={embedded ? 'rounded-none border-0 bg-transparent' : undefined} contentClassName="" fitPopupTabs={embedded}>
+        {contextPanel ? [contextPanel, ...panels] : panels}
+      </TabbedPanel>
+    );
+  }
 
   // Only languages with an inflection endpoint get the Conjugations tab
   // (e.g. hidden entirely for Chinese, Thai, Vietnamese). For pattern's
@@ -110,7 +129,6 @@ export function DictionaryEntryTabs({
     isInflectable(l2Code) && !impliesNoInflection(l2Code, entry.part_of_speech);
   const inflectionsTab = { key: 'inflections', label: t('title.conjugations'), icon: () => <Binary size={14} color={ICON_MUTED} /> };
   const corpusTab = { key: 'corpus', label: t('title.corpus'), icon: () => <Library size={14} color={ICON_MUTED} /> };
-  const externalTab = { key: 'external', label: t('action.external_search'), icon: () => <Globe size={14} color={ICON_MUTED} /> };
 
   const tabs = showDefinitionTab
     ? [

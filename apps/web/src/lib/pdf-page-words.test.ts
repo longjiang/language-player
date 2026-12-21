@@ -18,6 +18,18 @@ describe('PDF word hit testing', () => {
     expect(pdfWordAt(map, 0.8, 0.26, 'es')).toBeUndefined();
   });
 
+  it('folds visually identical PDF Kangxi radicals before segmenting Chinese hits', () => {
+    const map = buildPdfPageWordMap([
+      run('笑的骑', 0.10, 0.20),
+      run('⼠。意⼤利。', 0.13, 0.20),
+    ], 'zh');
+    expect(map.text).toBe('笑的骑士。意大利。');
+    for (const x of [0.125, 0.135]) {
+      expect(pdfWordAt(map, x, 0.21, 'zh')).toMatchObject({ text: '骑士', offset: 2, sentence: '笑的骑士。' });
+    }
+    expect(pdfWordAt(map, 0.165, 0.21, 'zh')).toMatchObject({ text: '意大利', offset: 5 });
+  });
+
   it('rejoins adjacent fragments without making a space tappable', () => {
     const map = buildPdfPageWordMap([run('compa', 0.1, 0.2), run('ñía civil', 0.15, 0.2)], 'es');
     expect(pdfWordAt(map, 0.16, 0.21, 'es')?.text).toBe('compañía');

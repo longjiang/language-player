@@ -55,8 +55,8 @@ vi.mock('./dictionary-entry-card', () => ({
 }));
 vi.mock('./speak-button', () => ({ SpeakButton: () => null }));
 vi.mock('./save-button', () => ({ SaveButton: () => null }));
-vi.mock('./ai-explanation', () => ({ AiExplanation: () => null }));
-vi.mock('@/components/dictionary/external-search', () => ({ ExternalSearch: () => null }));
+vi.mock('./ai-explanation', () => ({ AiExplanation: ({ word }: { word: string }) => <div>AI for {word}</div> }));
+vi.mock('@/components/dictionary/external-search', () => ({ ExternalSearch: ({ term }: { term: string }) => <div>External for {term}</div> }));
 vi.mock('@/components/dictionary/corpus/corpus-panel', () => ({ CorpusPanel: () => null }));
 vi.mock('@/components/video/subs-search-results', () => ({ SubsSearchResults: () => null }));
 vi.mock('@/components/inflection-table', () => ({ InflectionTable: () => null }));
@@ -169,6 +169,33 @@ it('keeps a 15-match lookup in one scrollable entry row', async () => {
   } finally {
     cache.entries = undefined;
     cache.entry = undefined;
+    view.unmount();
+    vi.unstubAllGlobals();
+  }
+});
+
+it('keeps no-result actions in tabs and starts them only when selected', async () => {
+  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
+  vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, json: async () => ({ results: [] }) })));
+  const view = render(<DictionaryPopup token={{ text: 'notfound', lemmas: [] }} l1Code="en" l2Code="es"
+    context={{ form: 'notfound', text: 'Context for notfound.' }} readerTranslation="Translated context." onClose={() => {}} />);
+  try {
+    const context = view.getByText('Translated context.');
+    expect(view.queryByRole('tab', { name: 'action.explain' })).toBeNull();
+    await act(async () => { cache.finish?.(); });
+    expect(view.getByText('msg.no_dictionary_entry')).toBeTruthy();
+    expect(view.getByText('Translated context.')).toBe(context);
+    expect(view.queryByRole('tab', { name: 'label.videos' })).toBeNull();
+    expect(view.queryByText('AI for notfound')).toBeNull();
+    expect(view.queryByText('External for notfound')).toBeNull();
+    const explain = view.getByRole('tab', { name: 'action.explain' });
+    fireEvent.keyDown(explain, { key: 'Enter' });
+    expect(view.getByText('AI for notfound')).toBeTruthy();
+    const external = view.getByRole('tab', { name: 'action.external_search' });
+    fireEvent.keyDown(external, { key: 'Enter' });
+    expect(view.getByText('External for notfound')).toBeTruthy();
+    expect(view.queryByText('AI for notfound')).toBeNull();
+  } finally {
     view.unmount();
     vi.unstubAllGlobals();
   }
