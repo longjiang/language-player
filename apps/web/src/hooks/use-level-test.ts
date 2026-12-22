@@ -15,6 +15,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useDictionary } from '@langplayer/api-client';
 import {
   LEVEL_TEST_ITEM_COUNT,
+  LevelTestChoiceRejectedError,
   classifyLevelTest,
   createLevelTestState,
   levelTestSourceDefinition,
@@ -49,6 +50,7 @@ export type LevelTestPhase = 'idle' | 'loading' | 'running' | 'paused' | 'finish
 const BLOCK_BANDS = 3;
 const ITEMS_PER_BAND = 2;
 const PREFETCH_ITEMS = 4;
+const MAX_REPLACEMENTS = 3;
 
 export interface LevelTestArgs {
   userId?: string;
@@ -108,6 +110,7 @@ export function useLevelTest(args: LevelTestArgs): LevelTestController {
   const runRef = useRef<LevelTestRunSnapshot | null>(null);
   const failuresRef = useRef(0);
   const busyRef = useRef(false);
+  const failedHeadRef = useRef<string | null>(null);
 
   const scale = resolveLevelTestScale(args.l2);
 
@@ -137,6 +140,7 @@ export function useLevelTest(args: LevelTestArgs): LevelTestController {
       const used = new Set<string>([
         ...run.queue.map((entry) => entry.head),
         ...run.state.responses.map((entry) => entry.head),
+        ...(run.rejectedHeads ?? []),
         ...loadLevelTestExposure(run.l2).map((entry) => entry.head),
       ]);
       const response = await fetchLevelTestItems({
@@ -162,7 +166,7 @@ export function useLevelTest(args: LevelTestArgs): LevelTestController {
   const prepareItem = useCallback(
     async (candidate: LevelTestItem): Promise<LevelTestItem> => {
       const definition = levelTestSourceDefinition(candidate);
-      if (!definition) throw new Error('no definition');
+      if (!definition) throw new LevelTestChoiceRejectedError('no definition');
       const generated = await getLevelTestChoiceManager().generate({
         head: candidate.head,
         pos: candidate.pos,
@@ -233,66 +237,79 @@ export function useLevelTest(args: LevelTestArgs): LevelTestController {
     async (run: LevelTestRunSnapshot) => {
       if (busyRef.current) return;
       busyRef.current = true;
+      let working = run;
       let candidate: LevelTestItem | null = null;
+      let queue = [...working.queue];
+      let replacements = 0;
       try {
         setPhase('loading');
-        const queue = [...run.queue];
-        if (queue.length === 0) {
-          const available = run.ladder.map((rung) => rung.numeric);
-          const nextBand = nextLevelTestBand(run.state, available);
-          const bands = [nextBand, nextBand + 1, nextBand - 1]
-            .filter((band) => available.includes(band))
-            .slice(0, BLOCK_BANDS);
-          const block = await fetchBlock(run, bands);
-          queue.push(...block.items);
-          if (queue.length === 0) throw new Error('no items');
-        }
-
-        candidate = queue.shift() ?? null;
-        if (!candidate) throw new Error('no items');
-        const ready = await prepareItem(candidate);
-        const nextRun: LevelTestRunSnapshot = { ...run, queue };
-        persist(nextRun);
-
-        // Prefetch the next few options while the learner reads this one.
-        void (async () => {
-          for (const entry of queue.slice(0, PREFETCH_ITEMS)) {
-            try {
-              await prepareItem(entry);
-            } catch {
-              // A failed prefetch is not an error: it regenerates on demand.
-            }
+        failedHeadRef.current = null;
+        while (true) {
+          if (queue.length === 0) {
+            const available = working.ladder.map((rung) => rung.numeric);
+            const nextBand = nextLevelTestBand(working.state, available);
+            const bands = [nextBand, nextBand + 1, nextBand - 1]
+              .filter((band) => available.includes(band))
+              .slice(0, BLOCK_BANDS);
+            const block = await fetchBlock(working, bands);
+            queue.push(...block.items);
+            if (queue.length === 0) throw new Error('no items');
           }
-        })();
 
-        failuresRef.current = 0;
-        setError(null);
-        setItem(ready);
-        setPhase('running');
-        log('[LP Web] level-test item', {
-          head: ready.head,
-          band: ready.band,
-          answered: nextRun.state.responses.length,
-        });
+          candidate = queue.shift() ?? null;
+          if (!candidate) throw new Error('no items');
+          let ready: LevelTestItem;
+          try {
+            ready = await prepareItem(candidate);
+          } catch (cause) {
+            if (!(cause instanceof LevelTestChoiceRejectedError)) throw cause;
+            const head = candidate.head;
+            working = { ...working, queue: [...queue], rejectedHeads: [...new Set([...(working.rejectedHeads ?? []), head])] };
+            persist(working);
+            replacements += 1;
+            logwarn('[LP Web] level-test replacing rejected item', { head, reason: cause.message, replacements });
+            candidate = null;
+            if (replacements >= MAX_REPLACEMENTS) throw cause;
+            continue;
+          }
+
+          const nextRun: LevelTestRunSnapshot = { ...working, queue };
+          persist(nextRun);
+          // Prefetch choices, but never score an unusable question.
+          void (async () => {
+            for (const entry of queue.slice(0, PREFETCH_ITEMS)) {
+              try { await prepareItem(entry); }
+              catch { /* Regenerate or replace if needed when served. */ }
+            }
+          })();
+          failuresRef.current = 0;
+          setError(null);
+          setItem(ready);
+          setPhase('running');
+          log('[LP Web] level-test item', {
+            head: ready.head, band: ready.band, answered: nextRun.state.responses.length,
+          });
+          return;
+        }
       } catch (cause) {
         failuresRef.current += 1;
         const message = cause instanceof Error ? cause.message : String(cause);
-        // Put the word back so Retry regenerates *this* item, not the next one.
-        if (candidate && !runRef.current?.queue.some((entry) => entry.id === candidate!.id)) {
-          runRef.current = { ...(runRef.current ?? run), queue: [candidate, ...(runRef.current?.queue ?? [])] };
-          if (runRef.current) saveLevelTestRun(runRef.current, args.userId);
+        // A failed transport can be retried against the same item. Retain the
+        // entire fetched block, even when it was just retrieved from the server.
+        if (candidate) {
+          failedHeadRef.current = candidate.head;
+          persist({ ...working, queue: [candidate, ...queue] });
         }
         logwarn('[LP Web] level-test item failed', {
-          message,
-          failures: failuresRef.current,
+          head: candidate?.head, message, failures: failuresRef.current,
         });
         setError(message);
-        setPhase(failuresRef.current >= 3 ? 'paused' : 'error');
+        setPhase(replacements >= MAX_REPLACEMENTS || failuresRef.current >= 3 ? 'paused' : 'error');
       } finally {
         busyRef.current = false;
       }
     },
-    [fetchBlock, persist, prepareItem, args.userId],
+    [fetchBlock, persist, prepareItem],
   );
 
   const start = useCallback(async () => {
@@ -301,6 +318,7 @@ export function useLevelTest(args: LevelTestArgs): LevelTestController {
     try {
       setError(null);
       setResult(null);
+      runRef.current = null;
       setPhase('loading');
       const startBand = args.startBand ?? 4;
       const run: LevelTestRunSnapshot = {
@@ -406,22 +424,27 @@ export function useLevelTest(args: LevelTestArgs): LevelTestController {
 
   const retryItem = useCallback(() => {
     const run = runRef.current;
-    if (!run) return;
+    if (!run) { void start(); return; }
     setError(null);
     void advance(run);
-  }, [advance]);
+  }, [advance, start]);
 
   const skipItem = useCallback(() => {
     const run = runRef.current;
-    if (!run) return;
-    // Drop the failed word for good and move on; the run replaces it with the
-    // next fetched item, so the 24-item total is preserved.
-    const queue = run.queue.filter((entry) => entry.id !== item?.id);
+    if (!run) { void start(); return; }
+    // A validation rejection was already removed. Only skip an actual failed
+    // or displayed candidate, never the next valid waiting question.
+    const head = failedHeadRef.current ?? item?.head;
+    const next = head ? {
+      ...run,
+      queue: run.queue.filter(entry => entry.head !== head),
+      rejectedHeads: [...new Set([...(run.rejectedHeads ?? []), head])],
+    } : run;
     setError(null);
     setItem(null);
     failuresRef.current = 0;
-    void advance({ ...run, queue });
-  }, [advance, item]);
+    void (async () => { persist(next); await advance(next); })();
+  }, [advance, item, persist, start]);
 
   const quit = useCallback(() => {
     clearLevelTestRun(args.l2, args.userId);

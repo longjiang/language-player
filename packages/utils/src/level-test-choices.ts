@@ -83,6 +83,13 @@ export function buildLevelTestChoicesPrompt(
     `Its definition: ${request.definition}`,
     ``,
   ];
+  if (!needsKey) {
+    const length = optionLength(request.definition);
+    lines.push(
+      `The correct option is the definition above, exactly ${length} characters; do not rewrite it.`,
+      `Make each wrong option approximately ${Math.max(3, Math.ceil(length * 0.85))}–${Math.max(3, Math.ceil(length * 1.15))} characters, in a natural comparable phrase.`,
+    );
+  }
   if (needsKey) {
     lines.push(
       `Also give that definition in ${request.l1Name}, keeping the same sense (this becomes the correct option).`,
@@ -101,7 +108,7 @@ export function buildLevelTestChoicesPrompt(
     `Rules:`,
     `- exactly ${LEVEL_TEST_CONFOUNDER_COUNT} wrong definitions, written in ${request.l1Name}.`,
     `- each one must be wrong for this word but plausible for a word of the same part of speech and register.`,
-    `- never a synonym, hypernym, meronym, inflection or derived form of it, and never another sense of it.`,
+    `- never a synonym, hypernym, meronym, inflection or derived form of it, and never another sense of it. For multiple senses in a gloss, each wrong option must be wrong for every sense; do not paraphrase the same action or outcome.`,
     `- all ${LEVEL_TEST_CONFOUNDER_COUNT + 1} options must be similar in length and precision; none may be the longest or most technical.`,
     `- no proper nouns, no quotation marks, and never repeat the word itself inside an option.`,
   );
@@ -195,7 +202,7 @@ export function validateLevelTestChoices(args: {
   const longestConfounder = lengths[0] ?? 0;
   const correctLength = optionLength(correct);
   if (correctLength > longestConfounder * lengthCueRatio(correct) && longestConfounder > 0) {
-    return { ok: false, reason: 'the correct answer is the longest option' };
+    return { ok: false, reason: `the correct answer is the longest option (key ${correctLength} characters; longest wrong option ${longestConfounder}). Write longer plausible wrong definitions comparable to the key.` };
   }
 
   // The headword must not appear inside an option.
@@ -268,6 +275,14 @@ export interface GeneratedLevelTestChoices {
   keySource: 'entry' | 'model';
 }
 
+/** Deterministically unusable choices; the runner must switch candidates. */
+export class LevelTestChoiceRejectedError extends Error {
+  constructor(reason: string) {
+    super(`level-test choices rejected: ${reason}`);
+    this.name = 'LevelTestChoiceRejectedError';
+  }
+}
+
 /**
  * Single-flight generation with a per-item cache and one automatic retry.
  *
@@ -277,6 +292,7 @@ export interface GeneratedLevelTestChoices {
 export class LevelTestChoiceManager {
   private cache: Record<string, { choices: LevelTestChoice[]; correctChoiceId: string }>;
   private chain: Promise<unknown> = Promise.resolve();
+  private inflight = new Map<string, Promise<GeneratedLevelTestChoices>>();
 
   constructor(
     private readonly transport: LevelTestChoiceTransport,
@@ -303,9 +319,13 @@ export class LevelTestChoiceManager {
       return { ...cached, keySource: needsKey ? 'model' : 'entry' };
     }
 
+    const pending = this.inflight.get(key);
+    if (pending) return pending;
     const run = this.chain.then(() => this.generateOnce(request, needsKey, key));
+    this.inflight.set(key, run);
     this.chain = run.catch(() => undefined);
-    return run;
+    try { return await run; }
+    finally { this.inflight.delete(key); }
   }
 
   private async generateOnce(
@@ -313,10 +333,13 @@ export class LevelTestChoiceManager {
     needsKey: boolean,
     key: string,
   ): Promise<GeneratedLevelTestChoices> {
+    if (!needsKey && optionLength(request.definition) < minimumOptionLength(request.definition)) {
+      throw new LevelTestChoiceRejectedError('fixed definition is too short');
+    }
     let reason: string | undefined;
     for (let attempt = 0; attempt < 2; attempt += 1) {
       const prompt = buildLevelTestChoicesPrompt(request, reason);
-      const raw = await this.transport(prompt, { cache: true, maxTokens: 400 });
+      const raw = await this.transport(prompt, { cache: attempt === 0, maxTokens: 400 });
       const parsed = parseLevelTestChoices(raw);
       const correct = needsKey ? (parsed.correct ?? '') : request.definition;
       const validation = validateLevelTestChoices({
@@ -346,7 +369,7 @@ export class LevelTestChoiceManager {
         reason,
       });
     }
-    throw new Error(`level-test choices rejected: ${reason ?? 'unknown'}`);
+    throw new LevelTestChoiceRejectedError(reason ?? 'unknown');
   }
 
   private remember(

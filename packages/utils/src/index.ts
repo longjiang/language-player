@@ -466,6 +466,7 @@ export type {
 export {
   LEVEL_TEST_CONFOUNDER_COUNT,
   LevelTestChoiceManager,
+  LevelTestChoiceRejectedError,
   assembleLevelTestChoices,
   buildLevelTestChoicesPrompt,
   levelTestChoiceCacheKey,

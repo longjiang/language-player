@@ -1,6 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   assembleLevelTestChoices,
+  LevelTestChoiceManager,
+  LevelTestChoiceRejectedError,
   buildLevelTestChoicesPrompt,
   levelTestNeedsModelKey,
   parseLevelTestChoices,
@@ -95,7 +97,7 @@ describe('validation', () => {
         confounders: ['a boat', 'a cat', 'a rug'],
         head: 'calme',
       }),
-    ).toMatchObject({ ok: false, reason: 'the correct answer is the longest option' });
+    ).toMatchObject({ ok: false, reason: expect.stringContaining('the correct answer is the longest option') });
   });
 
   it('rejects an option that repeats the word', () => {
@@ -146,5 +148,32 @@ describe('assembly', () => {
     expect(choices.map((choice) => choice.text)).toContain('silver');
     expect(choices.filter((choice) => choice.id === correctChoiceId)).toHaveLength(1);
     expect(choices.find((choice) => choice.id === correctChoiceId)?.text).toBe('silver');
+  });
+});
+
+describe('Korean fixed-key recovery', () => {
+  const request = {
+    ...REQUEST, head: '제치다', pos: 'verb', band: 6, l2Name: 'Korean',
+    definition: 'to croquet an opponent`s ball in another direction, take sth out of the way',
+  };
+  const good = ['to lift a heavy object onto one’s shoulders and carry it steadily over a short distance',
+    'to fold a piece of cloth neatly along its edges before storing it away in a drawer',
+    'to loosen the soil around a plant’s roots with a small hand tool before watering'];
+  it('bypasses poisoned server caches on retry and preserves the original dictionary key', async () => {
+    const transport = vi.fn().mockResolvedValueOnce(JSON.stringify({ confounders: ['to jump', 'to fold', 'to wash'] }))
+      .mockResolvedValueOnce(JSON.stringify({ confounders: good }));
+    const manager = new LevelTestChoiceManager(transport, { load: () => ({}), save: vi.fn() });
+    const result = await manager.generate(request);
+    expect(result.choices.find(c => c.id === result.correctChoiceId)?.text).toBe(request.definition);
+    expect(transport.mock.calls[0]?.[0]).toContain('75 characters');
+    expect(transport.mock.calls[0]?.[1]).toMatchObject({ cache: true });
+    expect(transport.mock.calls[1]?.[0]).toContain('key 75 characters; longest wrong option');
+    expect(transport.mock.calls[1]?.[1]).toMatchObject({ cache: false });
+  });
+  it('distinguishes a persistently unusable question from a transient transport error', async () => {
+    const rejected = new LevelTestChoiceManager(vi.fn().mockResolvedValue(JSON.stringify({ confounders: ['to jump', 'to fold', 'to wash'] })), { load: () => ({}), save: vi.fn() });
+    await expect(rejected.generate(request)).rejects.toBeInstanceOf(LevelTestChoiceRejectedError);
+    const offline = new LevelTestChoiceManager(vi.fn().mockRejectedValue(new Error('HTTP 500')), { load: () => ({}), save: vi.fn() });
+    await expect(offline.generate(request)).rejects.toThrow('HTTP 500');
   });
 });

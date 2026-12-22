@@ -137,6 +137,8 @@ export interface LevelTestRunSnapshot {
   state: { startBand: number; responses: LevelTestResponse[] };
   /** Items already fetched and not yet answered. */
   queue: LevelTestItem[];
+  /** Invalid or explicitly skipped candidates, excluded only from this run. */
+  rejectedHeads?: string[];
   startedAt: string;
 }
 

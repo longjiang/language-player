@@ -2,6 +2,7 @@
 import { describe, expect, it, beforeEach, vi } from 'vitest';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { useLevelTest } from '@/hooks/use-level-test';
+import { LevelTestChoiceRejectedError } from '@langplayer/utils';
 
 const mocks = vi.hoisted(() => ({
   levelTestItems: vi.fn(),
@@ -148,4 +149,39 @@ describe('useLevelTest (SPEC-127)', () => {
     await waitFor(() => expect(result.current.phase).toBe('error'), { timeout: 4000 });
     expect(result.current.error).toBe('HTTP 500');
   });
+  it('automatically replaces the rejected Korean word without counting it as answered or exposed', async () => {
+    const valid = { choices: [{ id: 'a', text: 'definition' }], correctChoiceId: 'a', keySource: 'entry' };
+    mocks.levelTestItems.mockResolvedValue({ available: true, l2: 'ko', scale: 'cefr', bands: BANDS,
+      items: [served('제치다', 6), served('다음', 6)] });
+    mocks.generate.mockImplementation(async ({ head }) => {
+      if (head === '제치다') throw new LevelTestChoiceRejectedError('longest');
+      return valid;
+    });
+    const { result } = renderHook(() => useLevelTest({ l2: 'ko', l1: 'en', l2Name: 'Korean', l1Name: 'English', startBand: 6 }));
+    act(() => result.current.start());
+    await waitFor(() => expect(result.current.item?.head).toBe('다음'));
+    expect(result.current.answered).toBe(0);
+    expect(JSON.parse(localStorage.getItem('zthLevelTest:ko:run')!).rejectedHeads).toEqual(['제치다']);
+    expect(localStorage.getItem('zthLevelTestExposure:ko')).toBeNull();
+  });
+
+  it('retries an initial fetch failure and skips the true failed question', async () => {
+    mocks.levelTestItems.mockRejectedValueOnce(new Error('network'));
+    const valid = { choices: [{ id: 'a', text: 'definition' }], correctChoiceId: 'a', keySource: 'entry' };
+    mocks.generate.mockImplementation(async ({ head }) => {
+      if (head === 'calme') throw new Error('transport');
+      return valid;
+    });
+    const { result } = renderHook(() => useLevelTest({ l2: 'fr', l1: 'en', l2Name: 'French', l1Name: 'English' }));
+    act(() => result.current.start());
+    await waitFor(() => expect(result.current.phase).toBe('error'));
+    expect(result.current.error).toBe('network');
+    act(() => result.current.retryItem());
+    await waitFor(() => expect(result.current.error).toBe('transport'));
+    act(() => result.current.skipItem());
+    await waitFor(() => expect(result.current.item?.head).toBe('parc'));
+    expect(result.current.answered).toBe(0);
+    expect(JSON.parse(localStorage.getItem('zthLevelTest:fr:run')!).rejectedHeads).toEqual(['calme']);
+  });
+
 });
