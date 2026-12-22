@@ -1165,6 +1165,7 @@
         "result_range": "على الأرجح {low}–{high}",
         "result_title": "مستواك هو {level}",
         "resume": "تابع اختبارك",
+        "past_scores": "نتائج الاختبارات السابقة",
         "retake": "إعادة الاختبار",
         "see_words": "عرض قائمة كلمات {level}",
         "show_answers": "إظهار الإجابات",

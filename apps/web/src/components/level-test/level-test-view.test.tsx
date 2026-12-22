@@ -47,7 +47,7 @@ describe('Level test history', () => {
 
   it('shows empty history before the first test and returns to the intro', () => {
     render(<LevelTestView />);
-    fireEvent.click(screen.getByRole('button', { name: 'label.history' }));
+    fireEvent.click(screen.getByRole('button', { name: 'level_test.past_scores' }));
     expect(screen.getByText('msg.no_results')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'action.back' }));
     expect(screen.getByRole('button', { name: 'level_test.start' })).toBeTruthy();
@@ -59,7 +59,7 @@ describe('Level test history', () => {
     saveLevelTestResult('es', stored('es', 4, '2026-12-22T10:00:00Z', 'otro'));
     mocks.phase = 'running';
     render(<LevelTestView />);
-    fireEvent.click(screen.getByRole('button', { name: 'label.history' }));
+    fireEvent.click(screen.getByRole('button', { name: 'level_test.past_scores' }));
     const resultRows = screen.getAllByRole('listitem');
     expect(resultRows).toHaveLength(2);
     fireEvent.click(resultRows[0]!.querySelector('button')!);
@@ -78,7 +78,7 @@ describe('Level test history', () => {
     expect(mocks.quit).not.toHaveBeenCalled();
     expect(mocks.setLevel).not.toHaveBeenCalled();
   });
-  it('groups main actions full-width, then an accessible answers disclosure, then quiet history and retake links', () => {
+  it('groups two equal responsive main actions, then an accessible answers disclosure, then quiet history and retake links', () => {
     mocks.phase = 'finished';
     mocks.result = stored('fr', 5, '2026-12-22T10:00:00Z', 'nouveau');
     saveLevelTestResult('fr', mocks.result);
@@ -86,12 +86,17 @@ describe('Level test history', () => {
     const apply = screen.getByRole('button', { name: 'level_test.apply' });
     const words = screen.getByRole('button', { name: 'level_test.see_words' });
     const answers = screen.getByRole('button', { name: 'level_test.show_answers' });
-    const history = screen.getByRole('button', { name: 'label.history' });
+    const history = screen.getByRole('button', { name: 'level_test.past_scores' });
     const retake = screen.getByRole('button', { name: 'level_test.retake' });
     const buttons = screen.getAllByRole('button');
-    expect(buttons).toEqual([apply, words, answers, history, retake]);
+    expect(buttons).toEqual([words, apply, answers, history, retake]);
     expect(apply.classList.contains('w-full')).toBe(true);
     expect(words.classList.contains('w-full')).toBe(true);
+    expect(words.parentElement).toBe(apply.parentElement);
+    expect(words.parentElement?.classList.contains('grid-cols-1')).toBe(true);
+    expect(words.parentElement?.classList.contains('sm:grid-cols-2')).toBe(true);
+    expect(answers.classList.contains('w-full')).toBe(false);
+    expect(answers.parentElement?.parentElement?.classList.contains('border')).toBe(false);
     expect(apply.querySelector('.lucide-check')).not.toBeNull();
     expect(words.querySelector('.lucide-book-text')).not.toBeNull();
     expect(history.classList.contains('text-muted-foreground')).toBe(true);

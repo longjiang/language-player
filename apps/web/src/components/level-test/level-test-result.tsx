@@ -135,38 +135,40 @@ export function LevelTestResultView({
       </div>
 
       {!readOnly && (
-        <div className="space-y-2">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          <Button variant="outline" className="h-auto min-h-12 w-full whitespace-normal px-4 py-3 text-center text-base" onClick={() => onSeeWords(result.level)}>
+            <BookText className="h-4 w-4 shrink-0" aria-hidden />
+            {t('level_test.see_words', { level: label(result.level) })}
+          </Button>
           <Button
             size="lg"
-            className="h-auto min-h-12 w-full whitespace-normal py-3 text-center text-base"
+            className="h-auto min-h-12 w-full whitespace-normal px-4 py-3 text-center text-base"
             onClick={() => onApply(result.level)}
             disabled={alreadyApplied}
           >
             <Check className="h-4 w-4 shrink-0" aria-hidden />
             {alreadyApplied ? t('level_test.applied') : t('level_test.apply', { level: label(result.level) })}
           </Button>
-          <Button variant="outline" className="h-auto min-h-11 w-full whitespace-normal px-4 py-3 text-center" onClick={() => onSeeWords(result.level)}>
-            <BookText className="h-4 w-4 shrink-0" aria-hidden />
-            {t('level_test.see_words', { level: label(result.level) })}
-          </Button>
         </div>
       )}
 
       {rows.length > 0 && (
-        <div className="overflow-hidden rounded-lg border border-border">
+        <div className="space-y-3">
+          <div className="flex justify-center">
           <Button
             variant="ghost"
             aria-expanded={showAnswers}
             aria-controls={answersId}
             onClick={() => setShowAnswers((open) => !open)}
-            className="h-auto min-h-11 w-full justify-between whitespace-normal px-4 py-3 text-start"
+            className="h-auto min-h-11 gap-1.5 whitespace-normal px-3 py-2 text-center"
           >
             {showAnswers ? t('level_test.hide_answers') : t('level_test.show_answers')}
             {showAnswers ? <ChevronUp className="h-4 w-4 shrink-0" aria-hidden /> : <ChevronDown className="h-4 w-4 shrink-0" aria-hidden />}
           </Button>
+          </div>
           <div id={answersId} hidden={!showAnswers}>
             {showAnswers && (
-              <ul className="space-y-1.5 border-t border-border p-2">
+              <ul className="space-y-1.5">
                 {rows.map((row) => (
                   <AnswerRow key={`${row.head}-${row.band}`} head={row.head} chosen={row.chosen} answer={row.answer} correct={row.correct} />
                 ))}
@@ -181,7 +183,7 @@ export function LevelTestResultView({
           {onHistory && (
             <>
               <Button variant="ghost" className="h-auto min-h-11 whitespace-normal px-3 text-center text-muted-foreground hover:text-foreground hover:underline" onClick={onHistory}>
-                {t('label.history')}
+                {t('level_test.past_scores')}
               </Button>
               <span aria-hidden className="text-muted-foreground">·</span>
             </>

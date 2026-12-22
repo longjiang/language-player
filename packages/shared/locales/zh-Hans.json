@@ -1153,6 +1153,7 @@
         "result_range": "可能是 {low}–{high}",
         "result_title": "你的等级是 {level}",
         "resume": "继续测试",
+        "past_scores": "历次测试成绩",
         "retake": "重新测试",
         "see_words": "查看 {level} 词汇表",
         "show_answers": "查看答案",

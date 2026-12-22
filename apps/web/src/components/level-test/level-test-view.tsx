@@ -108,8 +108,8 @@ function LevelTestAccountView({ userId }: { userId?: string }) {
 
   const openHistory = () => setHistory(loadLevelTestHistory(l2Code, userId));
   const historyButton = (
-    <Button variant="outline" size="sm" onClick={openHistory}>
-      {t('label.history')}
+    <Button variant="outline" size="sm" className="h-auto min-h-11 whitespace-normal text-center" onClick={openHistory}>
+      {t('level_test.past_scores')}
     </Button>
   );
 
@@ -121,7 +121,7 @@ function LevelTestAccountView({ userId }: { userId?: string }) {
           <Button variant="ghost" onClick={() => selectedResult ? setSelectedResult(null) : setHistory(null)}>
             {t('action.back')}
           </Button>
-          <h2 className="text-lg font-semibold">{t('label.history')}</h2>
+          <h2 className="text-lg font-semibold">{t('level_test.past_scores')}</h2>
         </div>
         {!selectedResult && userId && canImport && (
           <Button variant="outline" onClick={() => {
