@@ -1355,17 +1355,14 @@ export function SubsSearchResults({
                 />
                 <span className="min-w-0 flex-1 text-sm font-medium">{t('label.shows_to_include')}</span>
               </button>
-              <label className="flex min-h-11 shrink-0 cursor-pointer items-center gap-2 rounded px-3 text-sm text-muted-foreground hover:bg-muted/40"
-                onClick={event => event.stopPropagation()}>
-                <input
-                  type="checkbox"
-                  aria-label={`${t('action.select_all')} · ${t('label.all_shows')}`}
-                  checked={tvShowIds === null}
-                  onChange={() => setTvShowIds(toggleAllSubsSearchOptions)}
-                  ref={input => { if (input) input.indeterminate = tvShowIds !== null && tvShowIds.length > 0; }}
-                />
-                <span>{t('action.select_all')}{tvShowIds !== null && ` (${tvShowIds.length})`}</span>
-              </label>
+              <button
+                type="button"
+                className="inline-flex min-h-11 shrink-0 items-center justify-center rounded px-3 text-sm font-medium text-primary hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                aria-label={`${t(tvShowIds === null ? 'action.deselect_all' : 'action.select_all')} · ${t('label.all_shows')}`}
+                onClick={event => { event.stopPropagation(); setTvShowIds(toggleAllSubsSearchOptions); }}
+              >
+                {t(tvShowIds === null ? 'action.deselect_all' : 'action.select_all')}
+              </button>
             </div>
             {showsExpanded && (
               <div className="max-h-52 overflow-y-auto overflow-x-hidden border-t border-border p-2" onClick={event => event.stopPropagation()}>
@@ -1405,17 +1402,14 @@ export function SubsSearchResults({
                 />
                 <span className="min-w-0 flex-1 text-sm font-medium">{t('label.categories_to_include')}</span>
               </button>
-              <label className="flex min-h-11 shrink-0 cursor-pointer items-center gap-2 rounded px-3 text-sm text-muted-foreground hover:bg-muted/40"
-                onClick={event => event.stopPropagation()}>
-                <input
-                  type="checkbox"
-                  aria-label={`${t('action.select_all')} · ${t('label.all_categories')}`}
-                  checked={categoryIds === null}
-                  onChange={() => setCategoryIds(toggleAllSubsSearchOptions)}
-                  ref={input => { if (input) input.indeterminate = categoryIds !== null && categoryIds.length > 0; }}
-                />
-                <span>{t('action.select_all')}{categoryIds !== null && ` (${categoryIds.length})`}</span>
-              </label>
+              <button
+                type="button"
+                className="inline-flex min-h-11 shrink-0 items-center justify-center rounded px-3 text-sm font-medium text-primary hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                aria-label={`${t(categoryIds === null ? 'action.deselect_all' : 'action.select_all')} · ${t('label.all_categories')}`}
+                onClick={event => { event.stopPropagation(); setCategoryIds(toggleAllSubsSearchOptions); }}
+              >
+                {t(categoryIds === null ? 'action.deselect_all' : 'action.select_all')}
+              </button>
             </div>
             {categoriesExpanded && (
               <div className="max-h-52 overflow-y-auto overflow-x-hidden border-t border-border p-2" onClick={event => event.stopPropagation()}>

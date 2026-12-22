@@ -85,6 +85,7 @@
         "delete_playlist": "Удалить плейлист",
         "delete_selected": "Удалить выбранные ({count})",
         "delete_user": "Удалить пользователя",
+        "deselect_all": "Снять выделение со всех",
         "didnt_know": "Не знал(а)",
         "difficult_expressions": "Трудные выражения",
         "do": "Сделать",

@@ -90,6 +90,7 @@
         "delete_playlist": "Delete Playlist",
         "delete_selected": "Delete {count} selected",
         "delete_user": "Delete user",
+        "deselect_all": "Deselect all",
         "didnt_know": "Didn't know",
         "difficult_expressions": "Difficult expressions",
         "do": "Do",

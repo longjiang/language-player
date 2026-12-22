@@ -972,15 +972,11 @@ export function SubsSearchResults({
             </Pressable>
             <Pressable
               onPress={() => setTvShowIds(toggleAllSubsSearchOptions)}
-              className="min-h-11 shrink-0 flex-row items-center gap-2 rounded px-3 active:bg-muted"
-              accessibilityRole="checkbox"
-              accessibilityLabel={`${t('action.select_all')} · ${t('label.all_shows')}`}
-              accessibilityState={{ checked: tvShowIds === null ? true : tvShowIds.length > 0 ? 'mixed' : false }}
+              className="min-h-11 shrink-0 items-center justify-center rounded px-3 active:bg-muted"
+              accessibilityRole="button"
+              accessibilityLabel={`${t(tvShowIds === null ? 'action.deselect_all' : 'action.select_all')} · ${t('label.all_shows')}`}
             >
-              <View className={`h-4 w-4 items-center justify-center rounded border ${tvShowIds === null || tvShowIds.length > 0 ? 'border-primary bg-primary' : 'border-border'}`}>
-                {(tvShowIds === null || tvShowIds.length > 0) && <Text className="text-[10px] font-bold text-primary-foreground">{tvShowIds === null ? '✓' : '−'}</Text>}
-              </View>
-              <Text className="text-sm text-muted-foreground">{t('action.select_all')}{tvShowIds !== null && ` (${tvShowIds.length})`}</Text>
+              <Text className="text-sm font-medium text-primary">{t(tvShowIds === null ? 'action.deselect_all' : 'action.select_all')}</Text>
             </Pressable>
           </View>
           {showsExpanded && (
@@ -1026,15 +1022,11 @@ export function SubsSearchResults({
             </Pressable>
             <Pressable
               onPress={() => setCategoryIds(toggleAllSubsSearchOptions)}
-              className="min-h-11 shrink-0 flex-row items-center gap-2 rounded px-3 active:bg-muted"
-              accessibilityRole="checkbox"
-              accessibilityLabel={`${t('action.select_all')} · ${t('label.all_categories')}`}
-              accessibilityState={{ checked: categoryIds === null ? true : categoryIds.length > 0 ? 'mixed' : false }}
+              className="min-h-11 shrink-0 items-center justify-center rounded px-3 active:bg-muted"
+              accessibilityRole="button"
+              accessibilityLabel={`${t(categoryIds === null ? 'action.deselect_all' : 'action.select_all')} · ${t('label.all_categories')}`}
             >
-              <View className={`h-4 w-4 items-center justify-center rounded border ${categoryIds === null || categoryIds.length > 0 ? 'border-primary bg-primary' : 'border-border'}`}>
-                {(categoryIds === null || categoryIds.length > 0) && <Text className="text-[10px] font-bold text-primary-foreground">{categoryIds === null ? '✓' : '−'}</Text>}
-              </View>
-              <Text className="text-sm text-muted-foreground">{t('action.select_all')}{categoryIds !== null && ` (${categoryIds.length})`}</Text>
+              <Text className="text-sm font-medium text-primary">{t(categoryIds === null ? 'action.deselect_all' : 'action.select_all')}</Text>
             </Pressable>
           </View>
           {categoriesExpanded && (

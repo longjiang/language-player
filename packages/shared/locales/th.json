@@ -85,6 +85,7 @@
         "delete_playlist": "ลบเพลย์ลิสต์",
         "delete_selected": "ลบ {count} รายการที่เลือก",
         "delete_user": "ลบผู้ใช้",
+        "deselect_all": "ยกเลิกการเลือกทั้งหมด",
         "didnt_know": "ไม่รู้",
         "difficult_expressions": "สำนวนยาก",
         "do": "ทำ",

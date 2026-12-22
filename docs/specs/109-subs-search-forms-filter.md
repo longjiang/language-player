@@ -178,15 +178,16 @@ deferred until forms resolve`, `[subsSearch] forms resolved`,
 ## Advanced search checklist correction (2026-12-22)
 
 - The accordion heading (Shows/Categories to include) only expands or collapses
-  its list. The right-side Select all checkbox (with the selected count when restricted) is a
-  separate sibling control that toggles selection even while the list is
-  collapsed, without changing its expansion. No duplicate master row.
+  its list. The right-side master is a separate text action button (Deselect all when
+  unrestricted, Select all otherwise) that toggles selection even while the
+  list is collapsed, without changing expansion. Only individual options use
+  checkboxes. No duplicate master row.
 - Unrestricted (All) is distinct from an explicit empty selection (None).
-  Clicking All when unrestricted clears every explicit choice and yields zero
-  results, without sending an empty filter to the server. Clicking All when
-  restricted restores unrestricted results and checks every listed row. Clicking
-  an individual row from All deselects only that ID; reselecting the final
-  missing listed row restores unrestricted. Partial selection makes All mixed.
+  Deselect all clears every explicit choice and yields zero results, without
+  sending an empty filter to the server. Select all restores unrestricted
+  results and checks every listed row. Clicking an individual row from All
+  deselects only that ID; reselecting the final missing listed row restores
+  unrestricted. Partial selection shows the Select all action.
   Explicit partial filters include selected known IDs only; unrestricted All
   additionally includes uncategorized or unlisted results. No selection means
   zero results, not an omitted API constraint.

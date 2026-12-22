@@ -85,6 +85,7 @@
         "delete_playlist": "Çalma listesini sil",
         "delete_selected": "Seçili {count} öğeyi sil",
         "delete_user": "Kullanıcıyı sil",
+        "deselect_all": "Tüm seçimleri kaldır",
         "didnt_know": "Bilmiyordum",
         "difficult_expressions": "Zor ifadeler",
         "do": "Yap",

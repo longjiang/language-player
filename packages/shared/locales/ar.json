@@ -85,6 +85,7 @@
         "delete_playlist": "حذف قائمة التشغيل",
         "delete_selected": "حذف {count} المحددة",
         "delete_user": "حذف المستخدم",
+        "deselect_all": "إلغاء تحديد الكل",
         "didnt_know": "لم أكن أعرف",
         "difficult_expressions": "التعبيرات الصعبة",
         "do": "افعل",

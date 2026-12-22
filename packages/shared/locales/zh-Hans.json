@@ -85,6 +85,7 @@
         "delete_playlist": "删除播放列表",
         "delete_selected": "删除所选的 {count} 项",
         "delete_user": "删除用户",
+        "deselect_all": "取消全选",
         "difficult_expressions": "难词短语",
         "do": "做",
         "download": "下载",

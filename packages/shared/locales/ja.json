@@ -85,6 +85,7 @@
         "delete_playlist": "プレイリストを削除",
         "delete_selected": "選択した{count}件を削除",
         "delete_user": "ユーザーを削除",
+        "deselect_all": "すべて選択解除",
         "didnt_know": "知らなかった",
         "difficult_expressions": "難しい表現",
         "do": "する",
