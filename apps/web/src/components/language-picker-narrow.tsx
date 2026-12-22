@@ -9,10 +9,11 @@
 'use client';
 
 import React from 'react';
+import { levelBgClass } from '@/lib/level-colors';
 import { useT } from '@/hooks/use-t';
 import { Search, X, Check, ArrowRight } from 'lucide-react';
 import { languageName, isRTL, flagEmoji } from '@/lib/language-data';
-import { isExperimentalL2 } from '@langplayer/shared';
+import { isExperimentalL2, switcherLevelLabel } from '@langplayer/shared';
 import type {
   LanguageSection,
   UseLanguagePickerReturn,
@@ -30,6 +31,7 @@ interface LanguagePickerNarrowProps extends UseLanguagePickerReturn {
   getNameL1?: (code: string) => string;
   /** Whether the L2 list (translated names) renders RTL — follows the UI locale. */
   l2Rtl?: boolean;
+  storedLevels?: Readonly<Record<string, number>>;
 }
 
 // ── Helpers ───────────────────────────────────
@@ -61,6 +63,7 @@ export function LanguagePickerNarrow(props: LanguagePickerNarrowProps) {
     getName,
     getNameL1,
     l2Rtl,
+    storedLevels,
   } = props;
 
   const t = useT();
@@ -167,6 +170,7 @@ export function LanguagePickerNarrow(props: LanguagePickerNarrowProps) {
                 )}
                 {section.data.map((code) => {
                   const isSelected = code === selectedCode;
+                  const level = isL1 ? undefined : storedLevels?.[code];
                   // L1 tab shows native self-names (RTL per language); L2 tab
                   // shows names translated into the UI locale (follow its direction).
                   const rowRtl = isL1 ? isRTL(code) : (l2Rtl ?? false);
@@ -174,6 +178,7 @@ export function LanguagePickerNarrow(props: LanguagePickerNarrowProps) {
                     <button
                       key={code}
                       onClick={() => handleSelect(code)}
+                      aria-pressed={isSelected}
                       className={`flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${
                         isSelected
                           ? `${accentBg} ${accentText} shadow-sm`
@@ -192,13 +197,18 @@ export function LanguagePickerNarrow(props: LanguagePickerNarrowProps) {
                           {t('label.experimental')}
                         </span>
                       )}
-                      {isSelected ? (
-                        <Check className="h-4 w-4 shrink-0 opacity-80" aria-hidden="true" />
-                      ) : (
-                        <span className="shrink-0 text-xs font-medium text-muted-foreground/70">
+                      {level !== undefined && (
+                        <span className={levelBgClass(level) + " shrink-0 rounded px-1.5 py-0.5 text-[10px] font-semibold text-primary-foreground"}
+                          aria-label={t('label.level') + ': ' + switcherLevelLabel(level, code)}>
+                          {switcherLevelLabel(level, code)}
+                        </span>
+                      )}
+                      {(!isSelected || level !== undefined) && (
+                        <span className={`shrink-0 text-xs font-medium ${isSelected ? "text-primary-foreground/80" : "text-muted-foreground/70"}`}>
                           {code.toUpperCase()}
                         </span>
                       )}
+                      {isSelected && <Check className="h-4 w-4 shrink-0 opacity-80" aria-hidden="true" />}
                     </button>
                   );
                 })}

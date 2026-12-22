@@ -7,6 +7,7 @@
  */
 
 import React from 'react';
+import { levelBgClass } from '@/lib/level-colors';
 import {
   View,
   Text,
@@ -24,7 +25,7 @@ import type {
   LanguageSection,
   UseLanguagePickerReturn,
 } from '@langplayer/shared';
-import { flagEmoji, isExperimentalL2 } from '@langplayer/shared';
+import { flagEmoji, isExperimentalL2, switcherLevelLabel } from '@langplayer/shared';
 
 // ── Props ─────────────────────────────────────
 
@@ -43,6 +44,7 @@ interface LanguagePickerNarrowProps extends UseLanguagePickerReturn {
   getNameL1?: (code: string) => string;
   /** Root container classes. Defaults to `flex-1 bg-background` (fullscreen). */
   containerClassName?: string;
+  storedLevels?: Readonly<Record<string, number>>;
 }
 
 // ── Tab segments ──────────────────────────────
@@ -75,6 +77,7 @@ export function LanguagePickerNarrow(props: LanguagePickerNarrowProps) {
     getName,
     getNameL1,
     containerClassName,
+    storedLevels,
   } = props;
 
   const t = useT();
@@ -97,6 +100,7 @@ export function LanguagePickerNarrow(props: LanguagePickerNarrowProps) {
 
   const renderLanguageItem = ({ item }: { item: string }) => {
     const isSelected = item === selectedCode;
+    const level = isL1 ? undefined : storedLevels?.[item];
     const accentBg = isL1 ? 'bg-primary' : 'bg-accent';
     const accentText = 'text-primary-foreground';
     const resolveName = (code: string) => (isL1 ? getNameL1 ?? getName : getName)(code);
@@ -107,6 +111,8 @@ export function LanguagePickerNarrow(props: LanguagePickerNarrowProps) {
           isSelected ? accentBg : 'bg-card'
         }`}
         onPress={() => handleSelect(item)}
+        accessibilityRole="button"
+        accessibilityState={{ selected: isSelected }}
       >
         {!isL1 && (
           <Text className="mr-2 text-base leading-6">{flagEmoji(item)}</Text>
@@ -121,8 +127,16 @@ export function LanguagePickerNarrow(props: LanguagePickerNarrowProps) {
             {t('label.experimental')}
           </Text>
         )}
+        {level !== undefined && (
+          <View className={levelBgClass(level) + ' shrink-0 rounded px-1.5 py-0.5 mr-2'}>
+            <Text className="text-xs font-semibold text-primary-foreground"
+              accessibilityLabel={t('label.level') + ': ' + switcherLevelLabel(level, item)}>
+              {switcherLevelLabel(level, item)}
+            </Text>
+          </View>
+        )}
         <Text
-          className={`text-xs ${isSelected ? 'text-primary-foreground/70' : 'text-muted-foreground'}`}
+          className={`text-xs shrink-0 ${isSelected ? 'text-primary-foreground/70' : 'text-muted-foreground'}`}
         >
           {item.toUpperCase()}
         </Text>
@@ -213,6 +227,7 @@ export function LanguagePickerNarrow(props: LanguagePickerNarrowProps) {
           sections={sections}
           keyExtractor={(item) => item}
           renderItem={renderLanguageItem}
+          extraData={storedLevels}
           renderSectionHeader={renderSectionHeader}
           stickySectionHeadersEnabled={false}
           keyboardShouldPersistTaps="handled"

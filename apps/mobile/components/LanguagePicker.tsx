@@ -44,6 +44,8 @@ export interface LanguagePickerProps {
    * Defaults to `'fullscreen'`.
    */
   variant?: 'fullscreen' | 'dialog';
+  /** Explicitly stored L2 progress, supplied only by the header switcher. */
+  storedLevels?: Readonly<Record<string, number>>;
 }
 
 // ── Component ─────────────────────────────────
@@ -56,6 +58,7 @@ export function LanguagePicker({
   showTitle = false,
   showClose = false,
   variant = 'fullscreen',
+  storedLevels,
 }: LanguagePickerProps) {
   const t = useT();
   const { isSm } = useResponsive();
@@ -134,6 +137,7 @@ export function LanguagePicker({
     onDismiss: handleDismiss,
     getName,
     getNameL1,
+    storedLevels,
     // In dialog mode the picker sizes to its content; `flex-1` collapses to a
     // sliver inside the centered Dialog.Content wrapper.
     containerClassName: variant === 'dialog' ? 'w-full shrink bg-background' : undefined,

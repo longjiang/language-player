@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { useSession } from 'next-auth/react';
 import { useUserDataColumns } from '@langplayer/api-client';
 import type { ProgressStore, L2Progress } from '@langplayer/shared';
+import { storedLanguageLevels } from '@langplayer/shared';
 import { logwarn } from '@/lib/logger';
 
 const STORAGE_KEY = 'zthProgress'; // match Classic for migration compatibility
@@ -36,6 +37,12 @@ export function readStoredLevel(l2Code: string): number | undefined {
   } catch {
     return undefined;
   }
+}
+
+/** Read all valid levels together for the language switcher. */
+export function readStoredLevels(): Record<string, number> {
+  try { return storedLanguageLevels(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}')); }
+  catch { return {}; }
 }
 
 /**

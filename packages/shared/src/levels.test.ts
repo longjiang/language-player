@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { primaryScale, shouldShowLevel } from './levels';
+import { primaryScale, shouldShowLevel, switcherLevelLabel, storedLanguageLevels } from './levels';
 
 describe('Chinese level scales', () => {
   it('treats Literary Chinese (lzh) like zh', () => {
@@ -19,5 +19,20 @@ describe('Chinese level scales', () => {
   it('shows all scales for non-Chinese languages', () => {
     expect(shouldShowLevel({ scale: 'cefr' }, 'ja')).toBe(true);
     expect(primaryScale('ja')).toBe('jlpt');
+  });
+});
+
+describe('language switcher badges', () => {
+  it('uses compact scale labels and the existing CEFR fallback', () => {
+    expect(switcherLevelLabel(3, 'fr')).toBe('A2');
+    expect(switcherLevelLabel(6, 'ja')).toBe('N1');
+    expect(switcherLevelLabel(2, 'zh')).toBe('HSK 2');
+    expect(switcherLevelLabel(7, 'ja')).toBe('C2');
+    expect(switcherLevelLabel(4, 'ko')).toBe('TOPIK 3');
+  });
+
+  it('includes only stored and valid integer levels', () => {
+    expect(storedLanguageLevels({ fr: { level: 3 }, ja: { level: '6' }, es: { time: 10 }, ko: { level: 8 }, en: { level: true }, zh: { level: 2.5 }, it: null })).toEqual({ fr: 3, ja: 6 });
+    expect(storedLanguageLevels(null)).toEqual({});
   });
 });

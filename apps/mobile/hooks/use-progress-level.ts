@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import * as SecureStore from 'expo-secure-store';
 import { getProgress } from '@langplayer/api-client';
+import { storedLanguageLevels } from '@langplayer/shared';
 
 const STORAGE_KEY = 'zthProgress';
 
@@ -58,6 +59,12 @@ export async function readStoredLevel(l2Code: string): Promise<number | undefine
   } catch {
     return undefined;
   }
+}
+
+/** Read the stored snapshot once, instead of a SecureStore call for every row. */
+export async function readStoredLevels(): Promise<Record<string, number>> {
+  try { return storedLanguageLevels(JSON.parse(await SecureStore.getItemAsync(STORAGE_KEY) ?? '{}')); }
+  catch { return {}; }
 }
 
 /**

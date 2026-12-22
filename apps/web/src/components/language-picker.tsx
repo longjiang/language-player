@@ -46,6 +46,8 @@ export interface LanguagePickerProps {
    * Defaults to `'fullscreen'`.
    */
   variant?: 'fullscreen' | 'dialog';
+  /** Explicitly stored L2 progress, supplied only by the header switcher. */
+  storedLevels?: Readonly<Record<string, number>>;
 }
 
 // ── Breakpoint ────────────────────────────────
@@ -62,6 +64,7 @@ export function LanguagePicker({
   showTitle = false,
   showClose = false,
   variant = 'fullscreen',
+  storedLevels,
 }: LanguagePickerProps) {
   const locale = useLocale();
   const t = useT();
@@ -161,6 +164,7 @@ export function LanguagePicker({
     onDismiss,
     getName,
     getNameL1,
+    storedLevels,
     l2Rtl,
   };
 

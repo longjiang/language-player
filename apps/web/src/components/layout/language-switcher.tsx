@@ -1,11 +1,11 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { usePathname } from 'next/navigation';
 import { useLanguage } from '@/providers/language-provider';
 import { useT } from '@/hooks/use-t';
 import { languageName, pickRedirectTarget } from '@/lib/language-data';
-import { readStoredLevel } from '@/hooks/use-progress';
+import { readStoredLevel, readStoredLevels } from '@/hooks/use-progress';
 import { ChevronDown } from 'lucide-react';
 import { LanguagePicker } from '@/components/language-picker';
 import {
@@ -21,6 +21,14 @@ export function LanguageSwitcher() {
   const { l1, l2, setLanguagePair } = useLanguage();
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
+  const [storedLevels, setStoredLevels] = useState<Record<string, number>>({});
+  useEffect(() => {
+    if (!open) return;
+    const refresh = () => setStoredLevels(readStoredLevels());
+    refresh();
+    window.addEventListener('storage', refresh);
+    return () => window.removeEventListener('storage', refresh);
+  }, [open]);
 
   function handleConfirm(newL1: string, newL2: string) {
     // Content pages fall back to the dashboard; a universal page (Explore,
@@ -54,6 +62,7 @@ export function LanguageSwitcher() {
           initialL2={l2.code}
           onConfirm={handleConfirm}
           variant="dialog"
+          storedLevels={storedLevels}
         />
       </DialogContent>
     </Dialog>

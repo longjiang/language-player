@@ -251,3 +251,22 @@ export function primaryScale(l2Code: string): ScaleId {
   if (base === 'en') return 'ielts';
   return 'cefr';
 }
+
+/** Read the learner's explicitly stored level values from a progress snapshot. */
+export function storedLanguageLevels(store: unknown): Record<string, number> {
+  if (!store || typeof store !== 'object' || Array.isArray(store)) return {};
+  const result: Record<string, number> = Object.create(null);
+  for (const [code, entry] of Object.entries(store)) {
+    const raw = entry?.level;
+    if (typeof raw !== 'number' && typeof raw !== 'string') continue;
+    const level = Number(raw);
+    if (Number.isInteger(level) && level >= 1 && level <= 7) result[code] = level;
+  }
+  return result;
+}
+
+/** Compact level label for a learner's L2 switcher row (not a dictionary proficiency). */
+export function switcherLevelLabel(level: number, l2Code: string): string {
+  const { label, prefix, sourceScaleId } = getLevelLabelWithFallback(level, primaryScale(l2Code));
+  return sourceScaleId === 'cefr' || sourceScaleId === 'jlpt' ? label : prefix + " " + label;
+}

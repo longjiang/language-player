@@ -1,0 +1,38 @@
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, render, screen } from '@testing-library/react';
+import { LanguagePickerNarrow } from './language-picker-narrow';
+
+vi.mock('@/hooks/use-t', () => ({ useT: () => (key: string) => key }));
+
+const picker = {
+  selectedL1: 'en', selectedL2: 'fr', searchL1: '', searchL2: '',
+  activeTab: 'l2' as const, useTraditional: false, isReady: true,
+  filteredL1: [{ title: '', data: ['en', 'fr'] }],
+  filteredL2: [{ title: 'Popular', data: ['fr', 'zh', 'ja', 'es'] }],
+  setSelectedL1: vi.fn(), setSelectedL2: vi.fn(), setSearchL1: vi.fn(), setSearchL2: vi.fn(),
+  setActiveTab: vi.fn(), setUseTraditional: vi.fn(), handleConfirm: vi.fn(), onConfirm: vi.fn(),
+  getName: (code: string) => ({ fr: 'French', zh: 'Chinese', ja: 'Japanese', es: 'Spanish', en: 'English' })[code] ?? code,
+  storedLevels: { fr: 3, zh: 2, ja: 6 },
+};
+
+describe('language picker switcher levels', () => {
+  afterEach(cleanup);
+  it('shows compact levels alongside code for selected and unselected L2 only', () => {
+    render(<LanguagePickerNarrow {...picker} />);
+    for (const [name, level, code] of [['French', 'A2', 'FR'], ['Chinese', 'HSK 2', 'ZH'], ['Japanese', 'N1', 'JA']] as const) {
+      const row = screen.getByRole('button', { name: new RegExp(name) });
+      const badge = screen.getByText(level);
+      expect(row.contains(badge)).toBe(true);
+      expect(row.textContent?.indexOf(level)).toBeLessThan(row.textContent!.lastIndexOf(code));
+    }
+    expect(screen.getByRole('button', { name: /Spanish/ }).querySelector('[aria-label^="label.level"]')).toBeNull();
+  });
+  it('does not add badges to L1 or onboarding lists', () => {
+    const { rerender } = render(<LanguagePickerNarrow {...picker} activeTab="l1" />);
+    expect(screen.queryByText('A2')).toBeNull();
+    rerender(<LanguagePickerNarrow {...picker} storedLevels={undefined} />);
+    expect(screen.queryByText('A2')).toBeNull();
+    expect(screen.queryByText('N1')).toBeNull();
+  });
+});

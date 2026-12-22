@@ -10,7 +10,7 @@ import * as Dialog from '@/components/ui/dialog';
 import { LanguagePicker } from '@/components/LanguagePicker';
 import { ICON_MUTED } from '@/lib/theme-colors';
 import { log } from '@/lib/logger';
-import { readLevelForGate } from '@/hooks/use-progress-level';
+import { readLevelForGate, readStoredLevels } from '@/hooks/use-progress-level';
 
 import { mobileRedirectTarget } from '@/lib/dashboard-navigation';
 
@@ -25,6 +25,13 @@ export function LanguageSwitcher() {
   const segments = useSegments();
   const { isMd } = useResponsive();
   const [open, setOpen] = useState(false);
+  const [storedLevels, setStoredLevels] = useState<Record<string, number>>({});
+  useEffect(() => {
+    if (!open) return;
+    let active = true;
+    void readStoredLevels().then(levels => { if (active) setStoredLevels(levels); });
+    return () => { active = false; };
+  }, [open]);
   const [pickerInitialL1, setPickerInitialL1] = useState(l1Lang.code);
   const spinAnim = useRef(new Animated.Value(0)).current;
 
@@ -77,6 +84,7 @@ export function LanguageSwitcher() {
 
   function handleOpen() {
     setPickerInitialL1(l1Lang.code);
+    setStoredLevels({});
     setOpen(true);
   }
 
@@ -105,6 +113,7 @@ export function LanguageSwitcher() {
                 onDismiss={() => setOpen(false)}
                 showClose
                 variant="dialog"
+                storedLevels={storedLevels}
               />
             </Dialog.Content>
           ) : (
@@ -117,6 +126,7 @@ export function LanguageSwitcher() {
                 onDismiss={() => setOpen(false)}
                 showClose
                 variant="dialog"
+                storedLevels={storedLevels}
               />
             </Dialog.SheetContent>
           )}

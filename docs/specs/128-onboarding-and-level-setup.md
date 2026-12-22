@@ -301,3 +301,7 @@ Every question this spec raised has been answered. What remains is accepted, not
 | Return target | `apps/web/src/lib/level-test.ts` / `apps/mobile/lib/level-test.ts` — `setLevelTestReturnTo` / `takeLevelTestReturnTo` |
 | Picker (both) | `apps/web/src/components/language-picker*.tsx`, `apps/mobile/components/LanguagePicker.tsx` (ADR-0017) |
 | Last-pair fallback | `apps/web/src/lib/last-language-pair.ts` |
+
+### Switcher level badges (2026-12-22)
+
+In the header language switcher's learning-language (L2) list only, display a compact, color-coded badge immediately before the language code (including the selected row), when the learner has a valid stored level for that language. Use the existing language level scale: CEFR and JLPT labels omit the prefix (A2, N1), while numeric exam labels retain the distinguishing prefix (HSK 2, TOPIK 3). For levels outside an exam's supported range use the existing CEFR fallback. Levels are read together from the persisted progress store when the switcher opens; no default, invented or unset level appears, and the L1 list and onboarding picker are unchanged.
