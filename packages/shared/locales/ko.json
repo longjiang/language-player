@@ -2035,6 +2035,7 @@
         "mark_correct": "정답으로 표시",
         "mixed_mode": "혼합 모드",
         "no_definition_available": "이 단어는 사전에서 찾을 수 없습니다.",
+        "recovered_definition": "복원된 AI 정의",
         "rating_undone": "평가를 취소했습니다",
         "recall_mode": "회상 모드",
         "scrabble_mode": "스크래블 모드",

@@ -493,3 +493,5 @@ export { popupContextFocus, popupContextExcerpt, popupNativeContextLines, popupC
 export { popupLookupKey, readPopupResult, storePopupResult, relevantPopupFallback, popupLookupTexts, cachedPopupTranslation, parseContextLemma, parseContextLemmaPos, contextualLemmaInstruction, contextLemmaKey, readContextLemma, storeContextLemma } from "./popup-lookup-cache";
 
 export { SPANISH_MOODS, spanishConjugations, type SpanishMood } from './spanish-conjugations';
+
+export { savedLlmPopupId, findSavedLlmPopupQuery } from './saved-llm-popup-query';

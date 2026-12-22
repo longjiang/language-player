@@ -708,6 +708,8 @@ export interface SavedLexicalItemInstance {
  *    so old clients can still read it. New code should use `normalizeInstances()`. */
 export interface SavedEntrySnapshot {
   l1: string;
+  /** True when the identical generated query was rerun after its cache was missing. */
+  recovered?: boolean;
   entry: DictionaryEntry;
 }
 

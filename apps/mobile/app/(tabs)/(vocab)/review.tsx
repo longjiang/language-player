@@ -30,6 +30,7 @@ import {
   pronunciationReadingOf,
   surfaceFormOf,
   findReviewEntry,
+  findSavedLlmPopupQuery,
   lemmaFormOf,
   pronunciationTargetOf,
   scoreTestAnswer,
@@ -67,7 +68,7 @@ import { toTraditional, toSimplified } from '@/lib/chinese-script';
 import Toast from 'react-native-toast-message';
 import * as Clipboard from 'expo-clipboard';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Bookmark, LayoutDashboard, CheckCircle2, BookOpen, RefreshCw, Brain, ListChecks, Keyboard, ChevronDown, Shuffle, Blocks, Copy, Check } from 'lucide-react-native';
+import { Bookmark, BookmarkCheck, LayoutDashboard, CheckCircle2, BookOpen, RefreshCw, Brain, ListChecks, Keyboard, ChevronDown, Shuffle, Blocks, Copy, Check } from 'lucide-react-native';
 import { MenuView } from '@/components/ui/menu-view';
 import { SavedWordSource } from '@/components/dictionary/SavedWordSource';
 import { FootnoteRuns, FootnoteText } from '@/components/FootnoteText';
@@ -331,7 +332,7 @@ export default function ReviewScreen() {
   const { height: keyboardHeight } = useReanimatedKeyboardAnimation();
   const keyboardSpacerStyle = useAnimatedStyle(() => ({ height: Math.abs(keyboardHeight.value) }));
 
-  const { savedWords, loaded: wordsLoaded, cloudHydrated: savedWordsCloudHydrated, getPendingPutWordIds, rememberEntrySnapshot } = useSavedWords();
+  const { savedWords, loaded: wordsLoaded, cloudHydrated: savedWordsCloudHydrated, getPendingPutWordIds, rememberEntrySnapshot, removeWord } = useSavedWords();
   const {
     store,
     loaded: srsLoaded,
@@ -447,6 +448,7 @@ export default function ReviewScreen() {
   const [resolvedL1Entry, setL1Entry] = useState<DictionaryEntry | null>(null);
   /** Exact saved entry resolved through a text lookup. */
   const [resolvedFallbackEntry, setFallbackEntry] = useState<DictionaryEntry | null>(null);
+  const [recoveredEntryId, setRecoveredEntryId] = useState<string | null>(null);
   /** Tokenized current-card context, used to resolve the true blanked surface
    *  when the record carries only lemma forms (SPEC-066). */
   const [currentTokensForCard, setCurrentTokensForCard] = useState<Array<{ text: string; lemmas?: Array<{ lemma?: string }> }> | null>(null);
@@ -846,6 +848,23 @@ export default function ReviewScreen() {
         }
       } catch {
         // Network failure — fall through to the no-definition state.
+      }
+      if (!cancelled && !l1Resolved && currentDueCard && !offlineMode) {
+        const popup = findSavedLlmPopupQuery(id, baseL2ForEntry, currentDueCard);
+        if (popup) {
+          try {
+            const results = await lookupL1Text(popup.text, l2Code, l1Lang.code, popup.surface);
+            const restored = findReviewEntry(id, baseL2ForEntry, results);
+            if (!cancelled && restored?.dictionary?.id === 'llm') {
+              setFallbackEntry(restored);
+              setRecoveredEntryId(id);
+              const snapshot = createSavedEntrySnapshot(id, baseL2ForEntry, l1Lang.code, restored, true);
+              if (snapshot) rememberEntrySnapshot(l2Code, id, snapshot);
+              l1Resolved = true;
+              anyEntry = true;
+            }
+          } catch { /* keep exact-only fallback */ }
+        }
       }
       if (!cancelled && !l1Resolved) {
         // The saved id may be stale (e.g. the dictionary was updated and the
@@ -2648,6 +2667,9 @@ export default function ReviewScreen() {
             <View className="mb-2">
               {entry ? (
                 <>
+                {(recoveredEntryId === currentCard.word.id || savedSnapshot?.recovered) && (
+                  <Text className="text-xs text-muted-foreground">{t('review.recovered_definition')}</Text>
+                )}
                 {entry === savedSnapshot?.entry && savedSnapshot.l1 !== l1Lang.code && (
                   <Text className="text-xs text-muted-foreground">{savedSnapshot.l1.toUpperCase()}</Text>
                 )}
@@ -2664,6 +2686,12 @@ export default function ReviewScreen() {
               ) : offlineEntryLookupDone[currentCard.word.id] ? (
                 <View className="items-center justify-center py-8">
                   <Text className="text-sm text-muted-foreground">{dictAvailable === false ? t('msg.offline_dictionary_required') : t('msg.no_definition_offline')}</Text>
+                  <Button variant="secondary" size="sm" className="mt-2 gap-1.5"
+                    accessibilityLabel={t('action.remove_from_saved')}
+                    onPress={() => void removeWord(l2Code, currentCard.word.id)}>
+                    <BookmarkCheck size={16} color={ICON_MUTED} />
+                    <Text className={buttonTextClass('secondary')}>{t('label.saved')}</Text>
+                  </Button>
                 </View>
               ) : (
                 <View className="items-center justify-center py-8"><ActivityIndicator size="small" color={ICON_MUTED} /></View>

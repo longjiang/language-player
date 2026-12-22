@@ -81,6 +81,21 @@ each day.
 
 ## Review identity and target isolation (2026-12-22)
 
+### Recovering a missing legacy popup-generated entry
+
+Popup-generated IDs hash the exact Python JSON array
+`["popup-v2", proposed_head, saved_surface]`, not bare word text. For a
+missing generated ID, derive plausible proposal/surface pairs from the saved
+record and retry only the one whose computed hash equals the persisted ID.
+Accept the returned entry only if the API returns that same ID, not the
+ordinary text lookup's different hash. Mark a newly recovered snapshot as a
+regenerated definition of the same saved identity. Never recreate or rebind
+a different vocabulary item. For example, the saved Spanish `fincada` ID
+`es-4a98503a68a2` is reproducible with proposal and surface both `fincada`,
+while plain lookup returns `es-d93278563e48`.
+
+
+
 AI dictionary lookup responses may use the bare language-prefixed hash
 (`es-d93278563e48`) while older clients persist `llm-` plus that ID.
 Resolve both spellings to the same scoped LLM endpoint; retain the original

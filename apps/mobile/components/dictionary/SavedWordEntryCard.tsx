@@ -124,6 +124,7 @@ export function SavedWordEntryCard({
 
   return (
     <View style={FILL_CELL}>
+    {(word.canonicalEntryRecovered || savedSnapshot?.recovered) && <Text className="text-xs text-muted-foreground">{t('review.recovered_definition')}</Text>}
     {fallbackLanguage && <Text className="text-xs text-muted-foreground">{fallbackLanguage.toUpperCase()}</Text>}
     <DictionaryEntryCard
       entry={entryForCard}

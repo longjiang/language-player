@@ -21,6 +21,7 @@ import {
   pronunciationReadingOf,
   surfaceFormOf,
   findReviewEntry,
+  findSavedLlmPopupQuery,
   lemmaFormOf,
   pronunciationTargetOf,
   scoreTestAnswer,
@@ -92,6 +93,7 @@ import {
   Loader2,
   ArrowLeft,
   Bookmark,
+  BookmarkCheck,
   LayoutDashboard,
   CheckCircle2,
   BookOpen,
@@ -238,7 +240,7 @@ async function buildSpellVariants(text: string, l2Code: string): Promise<string[
 export default function ReviewPage() {
   const { data: session, status } = useSession();
   const { l1, l2 } = useLanguage();
-  const { savedWords, loaded: wordsLoaded, cloudHydrated, getPendingPutWordIds, rememberEntrySnapshot } = useSavedWordsContext();
+  const { savedWords, loaded: wordsLoaded, cloudHydrated, getPendingPutWordIds, rememberEntrySnapshot, removeSavedWord } = useSavedWordsContext();
   const { store, loaded: srsLoaded, cloudHydrated: srsCloudHydrated, updateCard, pruneOrphans, reconcileOrphans } = useSrs();
   const { loaded: settingsLoaded, cloudHydrated: settingsCloudHydrated, tokenizedText, review: { dailyNewLimit: dailyLimit, dayStartHour } } = useSettingsContext();
   const srsCardMeta = useMemo(
@@ -340,6 +342,7 @@ export default function ReviewPage() {
   const [resolvedL1Entry, setL1Entry] = useState<DictionaryEntry | null>(null);
   /** Exact saved entry resolved through a text lookup. */
   const [resolvedFallbackEntry, setFallbackEntry] = useState<DictionaryEntry | null>(null);
+  const [recoveredEntryId, setRecoveredEntryId] = useState<string | null>(null);
   /** True while the exact saved entry is being fetched for the back side. */
   const [exactEntryLoading, setExactEntryLoading] = useState<Record<string, boolean>>({});
   /** Track the current card's word ID to detect unsave-triggered card changes. */
@@ -1767,6 +1770,23 @@ export default function ReviewPage() {
         // Network failure — fall through to the text-lookup fallback.
       }
 
+      if (!cancelled && !exactFound) {
+        const popup = findSavedLlmPopupQuery(id, base, sw);
+        if (popup) {
+          try {
+            const results = await lookupL1Text(popup.text, l2Code, l1.code, popup.surface);
+            const restored = findReviewEntry(id, base, results);
+            if (!cancelled && restored?.dictionary?.id === 'llm') {
+              setFallbackEntry(restored);
+              setRecoveredEntryId(id);
+              const snapshot = createSavedEntrySnapshot(id, base, l1.code, restored, true);
+              if (snapshot) rememberEntrySnapshot(l2Code, id, snapshot);
+              exactFound = true;
+            }
+          } catch { /* keep exact-only fallback */ }
+        }
+      }
+
       // The saved id may be stale (e.g. the dictionary was updated and the old
       // EDICT row no longer resolves). Search saved forms only for the exact ID; never substitute another sense.
       if (!cancelled && !exactFound) {
@@ -2491,6 +2511,9 @@ export default function ReviewPage() {
           <div className="mt-4 w-full text-left space-y-3">
             {entry ? (
               <>
+              {(recoveredEntryId === currentCard.word.id || savedSnapshot?.recovered) && (
+                <p className="text-xs text-muted-foreground">{t('review.recovered_definition')}</p>
+              )}
               {entry === savedSnapshot?.entry && savedSnapshot.l1 !== l1.code && (
                 <p className="text-xs text-muted-foreground">{savedSnapshot.l1.toUpperCase()}</p>
               )}
@@ -2509,7 +2532,14 @@ export default function ReviewPage() {
             ) : exactEntryLoading[currentCard.word.id] ? (
               <div className="flex justify-center py-4"><Loader2 className="w-6 h-6 animate-spin text-muted-foreground" /></div>
             ) : (
-              <p className="text-muted-foreground italic text-sm text-center">{t('review.no_definition_available')}</p>
+              <div className="space-y-2 text-center">
+                <p className="text-muted-foreground italic text-sm">{t('review.no_definition_available')}</p>
+                <Button variant="secondary" size="sm" className="gap-1.5"
+                  aria-label={t('action.remove_from_saved')}
+                  onClick={() => removeSavedWord(l2Code, currentCard.word.id)}>
+                  <BookmarkCheck className="size-4" /> {t('label.saved')}
+                </Button>
+              </div>
             )}
           </div>
         )}

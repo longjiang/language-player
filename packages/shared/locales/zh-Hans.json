@@ -2014,6 +2014,7 @@
         "mark_correct": "标记为正确",
         "mixed_mode": "混合模式",
         "no_definition_available": "词典中未找到此单词。",
+        "recovered_definition": "已恢复的 AI 释义",
         "rating_undone": "已撤销评分",
         "recall_mode": "回忆模式",
         "scrabble_mode": "拼字模式",

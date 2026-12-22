@@ -2083,6 +2083,7 @@
         "mark_correct": "Mark as correct",
         "mixed_mode": "Mixed mode",
         "no_definition_available": "This word is not found in our dictionary.",
+        "recovered_definition": "Recovered AI definition",
         "rating_undone": "Rating undone",
         "recall_mode": "Recall mode",
         "scrabble_mode": "Scrabble mode",

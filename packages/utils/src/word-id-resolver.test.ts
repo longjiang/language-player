@@ -45,6 +45,8 @@ describe('durable AI entry snapshot', () => {
     expect(snapshot?.entry.definitions).toEqual(entry.definitions);
     expect(JSON.stringify(snapshot)).not.toContain('private context');
     expect(resolveSavedEntrySnapshot(savedId, 'es', JSON.parse(JSON.stringify(snapshot)))).toEqual(snapshot);
+    const recovered = createSavedEntrySnapshot(savedId, 'es', 'en', entry, true);
+    expect(resolveSavedEntrySnapshot(savedId, 'es', recovered)?.recovered).toBe(true);
   });
 
   it('retains original L1 rather than falsely identifying the fallback as another language', () => {

@@ -1,3 +1,4 @@
+import { findSavedLlmPopupQuery } from '@langplayer/utils';
 import React, { createContext, useContext, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { AppState } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
@@ -35,6 +36,7 @@ export interface SavedWordMeta {
   context?: Record<string, unknown>;
   canonicalEntry?: DictionaryEntry;
   canonicalEntryL1?: string;
+  canonicalEntryRecovered?: boolean;
   entrySnapshot?: SavedEntrySnapshot;
   llmEntry?: LlmGeneratedEntry;
   /** Offline + online enrichment both failed; render without a spinner. */
@@ -426,7 +428,7 @@ export function SavedWordsProvider({ children }: { children: ReactNode }) {
       unresolvable: existing.unresolvable,
     });
 
-    const applyEntry = (entry: DictionaryEntry | null, unresolvable: boolean, entryL1 = l1Code) => {
+    const applyEntry = (entry: DictionaryEntry | null, unresolvable: boolean, entryL1 = l1Code, recovered = false) => {
       // Warm the shared ID cache so the word detail page (and any other
       // entry page) opens instantly from this saved word without re-fetching
       // /dictionary/entry. Cache under both the full l2 code and its base so
@@ -449,6 +451,7 @@ export function SavedWordsProvider({ children }: { children: ReactNode }) {
                       entryId: entry.id ?? scopedId,
                       canonicalEntry: entry,
                       canonicalEntryL1: entryL1,
+                      canonicalEntryRecovered: recovered,
                     }
                   : {}),
                 unresolvable,
@@ -473,7 +476,7 @@ export function SavedWordsProvider({ children }: { children: ReactNode }) {
     // 2. Network (skip entirely in Offline Mode; the gate would reject it).
     if (isOfflineModeEnabled()) {
       const snapshot = resolveSavedEntrySnapshot(wordId, baseL2, existing.entrySnapshot);
-      applyEntry(snapshot?.entry ?? null, !snapshot, snapshot?.l1 ?? l1Code);
+      applyEntry(snapshot?.entry ?? null, !snapshot, snapshot?.l1 ?? l1Code, snapshot?.recovered);
       return;
     }
     try {
@@ -517,9 +520,24 @@ export function SavedWordsProvider({ children }: { children: ReactNode }) {
 
       const snapshot = resolveSavedEntrySnapshot(wordId, baseL2, existing.entrySnapshot);
       if (snapshot) {
-        applyEntry(snapshot.entry, false, snapshot.l1);
+        applyEntry(snapshot.entry, false, snapshot.l1, snapshot.recovered);
         return;
       }
+      const popup = findSavedLlmPopupQuery(wordId, baseL2, existing);
+      if (popup) {
+        try {
+          const response = await apiClient.post('/dictionary/lookup', { ...popup, l2: baseL2, l1: l1Code });
+          const restored = (response as { results?: DictionaryEntry[] }).results?.find(entry =>
+            entry.dictionary?.id === 'llm' && isSameEntryId(wordId, entry.id, baseL2));
+          if (restored) {
+            const saved = createSavedEntrySnapshot(wordId, baseL2, l1Code, restored, true);
+            if (saved) rememberEntrySnapshot(l2Code, wordId, saved);
+            applyEntry(restored.id === wordId ? restored : { ...restored, id: wordId }, false, l1Code, true);
+            return;
+          }
+        } catch { /* continue exact-only fallback */ }
+      }
+
       // Legacy/unrecognized IDs (e.g. LLM words saved without the `llm-`
       // prefix) — find the entry by its head form, matching web's fallback.
       if (existing.head) {

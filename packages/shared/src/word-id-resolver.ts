@@ -119,7 +119,7 @@ export function isSameEntryId(
 /** Keep a bounded original LLM definition, never a text-search replacement or
  * context sentence. Both legacy prefixed and scoped IDs refer to one entry. */
 export function createSavedEntrySnapshot(
-  savedId: string, l2: string, l1: string, entry: DictionaryEntry | null | undefined,
+  savedId: string, l2: string, l1: string, entry: DictionaryEntry | null | undefined, recovered = false,
 ): SavedEntrySnapshot | undefined {
   if (!entry || entry.dictionary?.id !== 'llm' || decomposeWordId(savedId, l2)?.dict !== 'llm' ||
       !isSameEntryId(savedId, entry.id, l2) || typeof entry.head !== 'string' || !entry.head.trim() ||
@@ -139,13 +139,13 @@ export function createSavedEntrySnapshot(
     phonetic_detail: entry.phonetic_detail,
   } as DictionaryEntry;
   if (JSON.stringify(copy).length > 24_000) return undefined;
-  return { l1, entry: copy };
+  return { l1, entry: copy, ...(recovered ? { recovered: true } : {}) };
 }
 
 export function resolveSavedEntrySnapshot(
   savedId: string, l2: string, snapshot: SavedEntrySnapshot | null | undefined,
 ): SavedEntrySnapshot | undefined {
-  return snapshot ? createSavedEntrySnapshot(savedId, l2, snapshot.l1, snapshot.entry) : undefined;
+  return snapshot ? createSavedEntrySnapshot(savedId, l2, snapshot.l1, snapshot.entry, snapshot.recovered === true) : undefined;
 }
 
 

@@ -15,7 +15,7 @@ import { useSavedWordsContext } from '@/providers/saved-words-provider';
 import { removeCardFromStorage } from '@/hooks/use-srs';
 import { normalizeInstances } from '@/hooks/use-saved-words';
 import { decomposeWordId, isSameEntryId, createSavedEntrySnapshot, resolveSavedEntrySnapshot } from '@langplayer/shared';
-import type { SrsReviewStatus } from '@langplayer/utils';
+import { findSavedLlmPopupQuery, type SrsReviewStatus } from '@langplayer/utils';
 import type { DictionaryEntry, SavedLexicalItemRecord, SavedWordContext } from '@langplayer/shared';
 import { DictionaryEntryCard } from '@/components/dictionary-entry-card';
 
@@ -25,6 +25,7 @@ const entryFetchCache = new Map<string, DictionaryEntry | null>();
 /** In-flight requests, keyed by word id — dedupes double mounts (StrictMode)
  *  and the same word rendered twice (hidden + visible sidebar copies). */
 const entryFetchInflight = new Map<string, Promise<DictionaryEntry | null>>();
+const recoveredFetchKeys = new Set<string>();
 const fetchKey = (wordId: string, l1Code: string, l2Code: string) => `${l2Code}:${l1Code}:${wordId}`;
 
 /**
@@ -44,6 +45,7 @@ export async function fetchSavedWordEntry(
   head: string,
   l1Code: string,
   l2Code: string,
+  word?: SavedLexicalItemRecord,
 ): Promise<DictionaryEntry | null> {
   const key = fetchKey(wordId, l1Code, l2Code);
   if (entryFetchCache.has(key)) return entryFetchCache.get(key) ?? null;
@@ -57,7 +59,7 @@ export async function fetchSavedWordEntry(
     log('entry fetches queued behind the concurrency cap', { wordId, ...stats });
   }
 
-  const promise = loadSavedWordEntry(wordId, head, l1Code, l2Code).finally(() => {
+  const promise = loadSavedWordEntry(wordId, head, l1Code, l2Code, word).finally(() => {
     entryFetchInflight.delete(key);
   });
   entryFetchInflight.set(key, promise);
@@ -69,6 +71,7 @@ async function loadSavedWordEntry(
   head: string,
   l1Code: string,
   l2Code: string,
+  word?: SavedLexicalItemRecord,
 ): Promise<DictionaryEntry | null> {
   const decomposed = decomposeWordId(wordId, l2Code);
   let entry: DictionaryEntry | null = null;
@@ -90,6 +93,27 @@ async function loadSavedWordEntry(
       }
     } catch {
       // Fall through to the lookup fallback below
+    }
+  }
+
+  if (!entry) {
+    const popup = findSavedLlmPopupQuery(wordId, l2Code, {
+      head, forms: word?.forms, context: word?.context, instances: word?.instances,
+    });
+    if (popup) {
+      try {
+        const res = await withEntryFetchSlot(() => fetch(`${PYTHON_API_URL}/dictionary/lookup`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ...popup, l2: baseCode(l2Code), l1: l1Code }),
+        }));
+        if (res.ok) {
+          const data = await res.json();
+          entry = (data.results as DictionaryEntry[] | undefined)?.find(e =>
+            e.dictionary?.id === 'llm' && isSameEntryId(wordId, e.id, baseCode(l2Code))) ?? null;
+          if (entry) recoveredFetchKeys.add(fetchKey(wordId, l1Code, l2Code));
+        }
+      } catch { /* continue exact-only recovery */ }
     }
   }
 
@@ -183,7 +207,7 @@ export function SavedWordEntryCard({
       ([e]) => {
         if (e?.isIntersecting && !requestedRef.current) {
           requestedRef.current = true;
-          void fetchSavedWordEntry(word.id, head, l1Code, l2Code).then((result) => {
+          void fetchSavedWordEntry(word.id, head, l1Code, l2Code, word).then((result) => {
             if (!cancelled) setEntry(result);
           });
           observer.disconnect();
@@ -196,7 +220,7 @@ export function SavedWordEntryCard({
   }, [word.id, head, l1Code, l2Code, key]);
 
   useEffect(() => {
-    const exact = createSavedEntrySnapshot(word.id, l2Code, l1Code, entry);
+    const exact = createSavedEntrySnapshot(word.id, l2Code, l1Code, entry, recoveredFetchKeys.has(key));
     if (exact && !word.entrySnapshot) rememberEntrySnapshot(l2Code, word.id, exact);
   }, [entry, word.id, word.entrySnapshot, l1Code, l2Code, rememberEntrySnapshot]);
 
@@ -253,6 +277,7 @@ export function SavedWordEntryCard({
 
   return (
     <div ref={sentinelRef}>
+      {(recoveredFetchKeys.has(key) || snapshot?.recovered) && <p className="text-xs text-muted-foreground">{t('review.recovered_definition')}</p>}
       {fallbackLanguage && <p className="text-xs text-muted-foreground">{fallbackLanguage.toUpperCase()}</p>}
     <DictionaryEntryCard
       entry={displayEntry}

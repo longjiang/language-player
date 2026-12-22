@@ -24,9 +24,10 @@ export function lookupL1Text(
   text: string,
   l2Code: string,
   l1Code: string,
+  surface?: string,
 ): Promise<DictionaryEntry[]> {
   const l2 = baseCode(l2Code);
-  const key = `${l2}:${l1Code}:${text}`;
+  const key = JSON.stringify([l2, l1Code, text, surface ?? ""]);
 
   const existing = inflight.get(key);
   if (existing) return existing;
@@ -34,7 +35,7 @@ export function lookupL1Text(
   const promise = fetch(`${PYTHON_API_URL}/dictionary/lookup`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ text, l2, l1: l1Code }),
+    body: JSON.stringify({ text, l2, l1: l1Code, ...(surface ? { surface } : {}) }),
   })
     .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
     .then((data) => {
