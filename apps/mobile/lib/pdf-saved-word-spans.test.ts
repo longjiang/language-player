@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { pdfSavedPhraseAt, pdfSavedFormsWithCanonicalHeads, pdfSavedWordSpans } from './pdf-saved-word-spans';
+import { pdfSavedPhraseAt, pdfSavedFormsWithCanonicalHeads, pdfSavedWordSpans, pdfVisibleHeadwordCandidates } from './pdf-saved-word-spans';
 
 const selections = (text: string, words: string[]) =>
   pdfSavedWordSpans(text, new Set(words)).map(({ start, end }) => text.slice(start, end));
@@ -64,4 +64,11 @@ it('marks the pinned canonical head when the saved occurrence is inflected', () 
   expect(pdfSavedWordSpans(page, savedFormSet).map(span => page.slice(span.start, span.end))).toEqual(['alcanzar']);
   expect(savedRecordByForm.get('alcanzar')).toBe(saved);
   expect(savedFormSet.has('cargo')).toBe(false);
+});
+
+it('prefetches unique visible canonical candidates without needing to tap the word', () => {
+  const source = 'oportunidad para alcanzar, de manera pacífica. Alcanzar. 27';
+  expect(pdfVisibleHeadwordCandidates(source, new Set(['para', 'de', 'alcanzó']))).toEqual([
+    'oportunidad', 'alcanzar', 'manera', 'pacífica',
+  ]);
 });

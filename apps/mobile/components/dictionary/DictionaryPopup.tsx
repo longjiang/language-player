@@ -10,7 +10,7 @@ import { Pressable } from '@/components/ui/pressable';
 import * as DialogPrimitive from '@rn-primitives/dialog';
 import { useDictionary } from '@langplayer/api-client';
 import { useLanguage } from '@/contexts/LanguageContext';
-import { DictionaryEntryCard } from '@/components/dictionary/DictionaryEntryCard';
+import { DictionaryEntryCard, SavedEntrySrsDot } from '@/components/dictionary/DictionaryEntryCard';
 import { DictionaryEntryCardSkeleton } from '@/components/dictionary/DictionaryEntryCardSkeleton';
 import { SaveButton } from '@/components/dictionary/SaveButton';
 import { DictionaryEntryTabs } from './DictionaryEntryTabs';
@@ -779,7 +779,10 @@ export function DictionaryPopup({
                 </View>
                 <View className="shrink-0 flex-row items-center">
                   {mergeHeader && active && !searching && (
-                      <SaveButton key={active.key} entry={active.entry} context={entrySaveContext} popupIcon />
+                      <>
+                        <SavedEntrySrsDot l2Code={l2Lang.code} entryId={active.entry.id} />
+                        <SaveButton key={active.key} entry={active.entry} context={entrySaveContext} popupIcon />
+                      </>
                     )}
                   <Button variant="ghost" size="icon" onPress={() => setSearching(!searching)}
                     className="h-11 w-11"

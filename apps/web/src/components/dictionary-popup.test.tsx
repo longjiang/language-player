@@ -52,9 +52,10 @@ vi.mock('@/components/text-action-menu', () => ({
 }));
 vi.mock('./dictionary-entry-card', () => ({
   DictionaryEntryCard: ({ entry }: { entry: DictionaryEntry }) => <div>{entry.definitions[0]}</div>,
+  SavedEntrySrsDot: () => <span data-testid="merged-header-srs-dot" />,
 }));
 vi.mock('./speak-button', () => ({ SpeakButton: () => null }));
-vi.mock('./save-button', () => ({ SaveButton: () => null }));
+vi.mock('./save-button', () => ({ SaveButton: () => <button data-testid="merged-header-save" /> }));
 vi.mock('./ai-explanation', () => ({ AiExplanation: ({ word }: { word: string }) => <div>AI for {word}</div> }));
 vi.mock('@/components/dictionary/external-search', () => ({ ExternalSearch: ({ term }: { term: string }) => <div>External for {term}</div> }));
 vi.mock('@/components/dictionary/corpus/corpus-panel', () => ({ CorpusPanel: () => null }));
@@ -86,6 +87,9 @@ it('keeps the translated Context mounted while the dictionary request resolves',
     });
 
     expect(view.getByText('to know')).toBeTruthy();
+    const mergedDot = view.getByTestId('merged-header-srs-dot');
+    expect(mergedDot.parentElement).toBe(view.getByTestId('merged-header-save').parentElement);
+    expect(mergedDot.parentElement?.className).toContain('items-center');
     expect(view.getByRole('tab', { name: 'label.videos' })).toBeTruthy();
     expect(view.getByText('We already know the story.')).toBe(original);
     expect(cache.translate).not.toHaveBeenCalled();

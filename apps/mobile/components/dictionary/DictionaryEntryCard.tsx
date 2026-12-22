@@ -130,6 +130,13 @@ function SrsStatusDotFromHook({ l2Code, entryId }: { l2Code: string; entryId: st
   return <SrsStatusDotView status={getSrsReviewStatus(getCard(l2Code, entryId))} />;
 }
 
+/** Merged popup header owns the status indicator alongside its bookmark. */
+export function SavedEntrySrsDot({ l2Code, entryId }: { l2Code: string; entryId: string }) {
+  const { savedWords } = useSavedWords(l2Code);
+  return (savedWords[l2Code] ?? []).some(word => word.id === entryId)
+    ? <SrsStatusDotFromHook l2Code={l2Code} entryId={entryId} /> : null;
+}
+
 /**
  * Highlights every occurrence of the saved word's surface form inside the
  * context sentence, mirroring the web review page's highlightForm logic.
@@ -277,7 +284,7 @@ export function DictionaryEntryCard({
   // A container that already owns the SRS store passes `srsStatus`, so the
   // card does not mount the hook (and its `GET /srs`) once per card.
   const srsDot =
-    l2Code && savedRecord ? (
+    !mergedPopupHeader && l2Code && savedRecord ? (
       srsStatusProp !== undefined ? (
         <SrsStatusDotView status={srsStatusProp} />
       ) : (

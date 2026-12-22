@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState, useRef, useSyncExternalStore } from 'react';
 import { firstGloss, isSameEntryId, type PdfGlossMode } from '@langplayer/shared';
-import { baseCode, getCacheVersion, subscribeToCache, getCachedEntryById, getL1CachedEntry, pdfAllowsSavedReading, pdfSavedReading, pdfUsesSavedReading, resolvePdfGlossMode } from '@langplayer/utils';
+import { baseCode, getCacheVersion, subscribeToCache, getCachedEntryById, getCachedEntries, setCachedEntries, enqueueLookupWords, getL1CachedEntry, pdfAllowsSavedReading, pdfSavedReading, pdfUsesSavedReading, resolvePdfGlossMode } from '@langplayer/utils';
+import { lookupOfflineManyByL2 } from '@/lib/dictionary-db';
+import { PYTHON_API_URL } from '@/lib/api-url';
 import { fetchL1Gloss, getL1Gloss } from '@/lib/l1-gloss';
 import type { PdfQuickGlossLabel } from '@/lib/pdf-page-hit';
 import { getSavedFormIndex } from '@/hooks/use-highlight-forms';
@@ -8,7 +10,7 @@ import { useSavedWords } from '@/hooks/use-saved-words';
 import {
   canMarkPdfWords, getMarkablePdfPageText, getPdfPageTextSpanBounds, type PdfEmbeddedWord,
 } from '@/lib/pdf-reader';
-import { pdfSavedFormsWithCanonicalHeads, pdfSavedWordSpans, type PdfSavedPhrase } from '@/lib/pdf-saved-word-spans';
+import { pdfSavedFormsWithCanonicalHeads, pdfSavedWordSpans, pdfVisibleHeadwordCandidates, type PdfSavedPhrase } from '@/lib/pdf-saved-word-spans';
 
 const noCacheSubscription = () => () => {};
 
@@ -24,7 +26,7 @@ export function usePdfSavedWordMarks(uri: string, page: number | null, language:
     // A synced record can contain only the surface used when it was saved
     // (e.g. alcanzó). Text View can still recognize alcanzar by entry ID.
     // Include that same verified entry's head in Page View, not unrelated
-    // fuzzy/lemma matches. No additional dictionary requests are needed.
+    // fuzzy/lemma matches. The visible-page hydration below resolves cold IDs.
     const { savedFormSet, savedRecordByForm } = pdfSavedFormsWithCanonicalHeads(
       indexed.savedRecordByForm, records ?? [], record => {
         const entry = record.canonicalEntry
@@ -58,6 +60,41 @@ export function usePdfSavedWordMarks(uri: string, page: number | null, language:
     return () => { stale = true; };
   }, [key, page, uri]);
   const text = key && embedded?.key === key ? embedded.text : '';
+  useEffect(() => {
+    // A synced Spanish save can contain only "alcanzó", with no canonical
+    // entry payload. Page View must recognize its head "alcanzar" before the
+    // first popup tap, as Text View already does via visible batch lookups.
+    // Restrict to the visible page and to exact dictionary hydration; only
+    // entries with the saved ID above can contribute to the underline map.
+    if (!text || base !== 'es' || !records?.some(record =>
+      !(record.canonicalEntry && isSameEntryId(record.id, record.canonicalEntry.id, base))
+      && !getCachedEntryById(base, record.id)
+      && !getCachedEntryById(language, record.id)
+    )) return;
+    const words = pdfVisibleHeadwordCandidates(text, indexed.savedFormSet)
+      .filter(word => !getCachedEntries(base, word));
+    if (!words.length) return;
+    let stale = false;
+    void (async () => {
+      // Chunk the SQLite OR clause and never prefetch neighboring pages.
+      for (let i = 0; i < words.length && !stale; i += 100) {
+        const batch = words.slice(i, i + 100);
+        try {
+          const hits = await lookupOfflineManyByL2(base, batch);
+          if (stale) return;
+          for (const [word, entries] of hits) {
+            if (entries.length && !getCachedEntries(base, word)) setCachedEntries(base, word, entries);
+          }
+        } catch { /* dictionary not downloaded: use existing online queue */ }
+        if (online && !stale) {
+          await enqueueLookupWords(batch.map(word => ({ text: word, l2Code: base })), PYTHON_API_URL)
+            .catch(() => false);
+        }
+      }
+    })();
+    return () => { stale = true; };
+  }, [text, base, language, records, indexed, online]);
+
   const readingMode = resolvePdfGlossMode(base, mode) === 'phonetic';
   const unspacedScript = base === 'ja' ? 'japanese' : pdfUsesSavedReading(base) ? 'han' : undefined;
   const spans = useMemo(() => pdfSavedWordSpans(text, savedFormSet, unspacedScript),

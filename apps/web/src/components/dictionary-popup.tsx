@@ -7,7 +7,7 @@ import { useRouter } from 'next/navigation';
 import type { LemmatizedToken, DictionaryEntry, DictionaryLookupResponse, SavedWordContext } from '@langplayer/shared';
 import { normalizeInstances } from '@/hooks/use-saved-words';
 import { X, AlertCircle, AlertTriangle, ExternalLink, Search, ArrowLeft, Copy, Check } from 'lucide-react';
-import { DictionaryEntryCard } from './dictionary-entry-card';
+import { DictionaryEntryCard, SavedEntrySrsDot } from './dictionary-entry-card';
 import { TokenizedText } from '@/components/tokenized-text';
 import { TextActionMenu } from '@/components/text-action-menu';
 import { PopupContextPreview } from '@/components/popup-context-preview';
@@ -653,8 +653,11 @@ export function DictionaryPopup({
           </div>
           <div className="ms-auto flex shrink-0 items-center">
             {mergeHeader && active && !searching && (
-                <SaveButton key={active.key} wordId={active.entry.id} head={active.entry.head}
-                  partOfSpeech={active.entry.part_of_speech} context={entrySaveContext} size="popup-icon" />
+                <>
+                  <SavedEntrySrsDot l2Code={l2Code} entryId={active.entry.id} />
+                  <SaveButton key={active.key} wordId={active.entry.id} head={active.entry.head}
+                    partOfSpeech={active.entry.part_of_speech} context={entrySaveContext} size="popup-icon" />
+                </>
               )}
             <button type="button" className={headerAction}
               aria-label={t(searching ? 'action.back' : 'action.search')} onClick={() => setSearching(!searching)}>

@@ -115,6 +115,14 @@ describe('DictionaryEntryCard phonetic row', () => {
     expect(useSrsMock).toHaveBeenCalled();
   });
 
+  it('does not render a duplicate SRS dot in the merged body', () => {
+    savedWordIds = [FROISSEMENT.id];
+    useSrsMock.mockClear();
+    const view = render(<DictionaryEntryCard entry={FROISSEMENT} popup mergedPopupHeader l2Code="fr" srsStatus="review" />);
+    expect(view.queryByLabelText('msg.srs_status_review')).toBeNull();
+    expect(useSrsMock).not.toHaveBeenCalled();
+  });
+
   it('keeps a kana reading on its script stack and only appends the IPA face', () => {
     // A Latin-only face has no kana, so ja readings take the tail class instead
     // (SPEC-131 R3). This is the other half of the isLatinPhonetic() decision.

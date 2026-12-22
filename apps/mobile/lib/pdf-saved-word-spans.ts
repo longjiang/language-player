@@ -103,3 +103,16 @@ export function pdfSavedFormsWithCanonicalHeads<T>(
   }
   return { savedFormSet: new Set(byForm.keys()), savedRecordByForm: byForm };
 }
+
+/** Unique visible headword candidates for bounded exact dictionary hydration.
+ * Keep this independent from stemming or matching so only confirmed saved IDs
+ * can contribute canonical forms. Numbers/punctuation are not dictionary
+ * candidates. Page text itself is never modified. */
+export function pdfVisibleHeadwordCandidates(text: string, known: ReadonlySet<string>): string[] {
+  const candidates = new Set<string>();
+  for (const match of text.matchAll(TOKEN)) {
+    const word = match[0].toLowerCase();
+    if (/\p{L}/u.test(word) && !known.has(word)) candidates.add(word);
+  }
+  return [...candidates];
+}

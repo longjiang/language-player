@@ -149,6 +149,13 @@ function SrsStatusDotFromHook({ l2Code, entryId }: { l2Code: string; entryId: st
   return <SrsStatusDotView status={getSrsReviewStatus(getCard(l2Code, entryId))} />;
 }
 
+/** Merged popup header owns the status indicator alongside its bookmark. */
+export function SavedEntrySrsDot({ l2Code, entryId }: { l2Code: string; entryId: string }) {
+  const { getSavedWords } = useSavedWordsContext();
+  return getSavedWords(l2Code).some(word => word.id === entryId)
+    ? <SrsStatusDotFromHook l2Code={l2Code} entryId={entryId} /> : null;
+}
+
 function SrsStatusDotView({ status }: { status: SrsReviewStatus }) {
   const t = useT();
   if (!status) return null;
@@ -301,7 +308,7 @@ export function DictionaryEntryCard({
   // with an SRS card). Uses the shared getSrsReviewStatus and matches the
   // review page's blue/red/green deck-count indicator. Rendered beside the
   // level badges in BOTH compact and full mode.
-  const srsDot = l2Code && savedRecord ? (
+  const srsDot = !mergedPopupHeader && l2Code && savedRecord ? (
     <SrsStatusDot l2Code={l2Code} entryId={entry.id} srsStatus={srsStatusProp} />
   ) : null;
 
@@ -438,7 +445,7 @@ export function DictionaryEntryCard({
             )}
             {popup && badges}
           </div>
-          {(!mergedPopupHeader || srsDot) && (
+          {!mergedPopupHeader && (
             <div className="ms-auto flex shrink-0 items-center gap-2">
               {!popup && badges}
               {srsDot}
