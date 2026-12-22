@@ -5,7 +5,8 @@
  * instead of duplicating inline arrays.
  */
 
-import { baseLanguageCode, supportsWordList } from './word-list';
+import { baseLanguageCode } from './word-list';
+import { supportsLevelTest } from './level-test';
 
 /** Legacy combined list used by both L1 and L2 pickers. Prefer
  *  `POPULAR_L1S` / `POPULAR_L2S` so each column can be ordered independently. */
@@ -133,7 +134,7 @@ export function nativeLanguageName(code: string): string {
 /**
  * Table C — experimental L2s with no dedicated server tokenizer (regex
  * fallback only). ARCH-025 Table C and its 2026-12-22 Hebrew verification.
- * Preserve this tokenizer-only inventory; the picker also checks level data.
+ * Preserve this tokenizer-only inventory; the picker also checks valid vocabulary assessment coverage.
  */
 export const EXPERIMENTAL_L2S: readonly string[] = [
   'af', 'am', 'ami', 'as', 'ase', 'az', 'be', 'bn', 'br', 'ceb',
@@ -145,9 +146,9 @@ export const EXPERIMENTAL_L2S: readonly string[] = [
 
 const EXPERIMENTAL_L2_SET: ReadonlySet<string> = new Set(EXPERIMENTAL_L2S);
 
-/** Experimental when either a dedicated tokenizer or validated word levels are missing. */
+/** Experimental when either a dedicated tokenizer or valid vocabulary assessment is missing. */
 export function isExperimentalL2(code: string): boolean {
-  return EXPERIMENTAL_L2_SET.has(baseLanguageCode(code)) || !supportsWordList(code);
+  return EXPERIMENTAL_L2_SET.has(baseLanguageCode(code)) || !supportsLevelTest(code);
 }
 
 /**

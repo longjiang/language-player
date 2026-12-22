@@ -10,7 +10,7 @@
  * itself is in `@langplayer/utils` (`level-test.ts`) and is pure.
  */
 
-import { supportsWordList } from './word-list';
+import { baseLanguageCode, supportsWordList } from './word-list';
 
 /** One rung of the count ladder: a band, its headwords, and the cumulative count. */
 export interface LevelTestBandCount {
@@ -165,9 +165,9 @@ export interface LevelTestItemsResponse {
   items: LevelTestServedItem[];
 }
 
-/** An L2 has a Level Test exactly when it has a Word List — the same index. */
+/** A Word List is necessary, but modern HSK is not a Literary Chinese test. */
 export function supportsLevelTest(l2: string): boolean {
-  return supportsWordList(l2);
+  return baseLanguageCode(l2) !== 'lzh' && supportsWordList(l2);
 }
 
 /** The scale the item endpoint should serve for an L2 and an optional choice. */

@@ -90,4 +90,4 @@ the experimental label with foreground text on a muted background.
 
 ## Experimental L2 badge rule (2026-12-22)
 
-All L2 pickers and the public supported-language list use the shared experimental predicate: missing dedicated tokenizer **or** missing validated vocabulary-level data (SPEC-124 and SPEC-126; HSK counts as level data). A badge does not disable the language's available features. Do not show this L2 completeness badge for L1. See ARCH-025 for the tokenizer inventory, the Norwegian lexical alias and coverage examples.
+All L2 pickers and the public supported-language list use the shared experimental predicate: missing dedicated tokenizer **or** missing validated vocabulary-level assessment coverage (SPEC-124, SPEC-126 and SPEC-127; HSK counts for modern Chinese, but Literary Chinese remains experimental because it has only reference vocabulary, not a valid placement test). A badge does not disable the language's available features. Do not show this L2 completeness badge for L1. See ARCH-025 for the tokenizer inventory, the Norwegian lexical alias and coverage examples.

@@ -14,7 +14,7 @@ describe('tracked serving-band rollout', () => {
     expect(defaultWordListScale(l2)).toBe('cefr');
     expect(levelTestScale(l2)).toBe('cefr');
   });
-  it.each(['zh', 'zh-Hant', 'lzh'])('preserves HSK for %s', (l2) => {
+  it.each(['zh', 'zh-Hant'])('preserves HSK for %s', (l2) => {
     expect(supportsWordList(l2)).toBe(true);
     expect(supportsLevelTest(l2)).toBe(true);
     expect(defaultWordListScale(l2)).toBe('hsk_2025');
@@ -37,4 +37,10 @@ it('preserves the app identity in requests, and does not expose Nynorsk', () => 
   expect(new URLSearchParams(levelTestItemsQuery({l2:'no', scale:'cefr', l1:'en', bands:[1], perBand:1, seed:'sample'})).get('l2')).toBe('no');
   expect(supportsWordList('nn')).toBe(false);
   expect(supportsLevelTest('nn')).toBe(false);
+});
+
+it.each(['lzh', 'lzh-Hant'])('retains the HSK reference Word List but disables placement tests for %s', (l2) => {
+  expect(supportsWordList(l2)).toBe(true);
+  expect(defaultWordListScale(l2)).toBe('hsk_2025');
+  expect(supportsLevelTest(l2)).toBe(false);
 });

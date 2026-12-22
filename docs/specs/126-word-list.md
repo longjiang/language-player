@@ -449,3 +449,7 @@ Production `GET /dictionary/word-list?scale=cefr&limit=1` was verified for each 
 ### Norwegian route compatibility (2026-12-22)
 
 As specified in SPEC-124, the `no` app language and `nb` lexical alias both expose the same validated Bokmål CEFR dataset. The Word List route, filters, counts, card entries and offline sidecar use that data; the `no` URL and response identity do not become `nb`. No second serving CSV or language migration.
+
+### Literary Chinese reference-only vocabulary coverage (2026-12-22)
+
+The shared Word List gate continues to expose HSK rosters for Literary Chinese (`lzh`) as reference vocabulary; its separate Level Test gate excludes `lzh` (SPEC-127), because modern Mandarin HSK does not support valid historical-language placement. Dictionary, reference lists, HSK labels, manual learner level and previous data remain unchanged.

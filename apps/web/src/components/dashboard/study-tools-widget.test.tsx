@@ -59,6 +59,13 @@ describe('StudyToolsWidget (SPEC-146)', () => {
     expect(screen.getByRole('link', { name: 'title.apps' }).getAttribute('href')).toBe('/get-apps');
   });
 
+  it('keeps the Literary Chinese Word List but hides the Level Test', () => {
+    state.l2 = 'lzh';
+    render(<StudyToolsWidget />);
+    expect(screen.getByRole('link', { name: 'title.word_list' }).getAttribute('href')).toBe('/en/lzh/word-list');
+    expect(screen.queryByRole('link', { name: 'title.level_test' })).toBeNull();
+  });
+
   it('omits Word List and Level Test when the shared navigation gate hides them', () => {
     state.l2 = 'sw';
     render(<StudyToolsWidget />);

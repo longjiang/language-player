@@ -1,5 +1,6 @@
 import { GET_APPS_URL } from './platforms';
 import { baseLanguageCode, supportsWordList } from './word-list';
+import { supportsLevelTest } from './level-test';
 
 /**
  * The product navigation, defined once for web and mobile.
@@ -76,6 +77,8 @@ export interface NavLink {
    * `zh`/`lzh`, CEFR bands for `WORD_LIST_BAND_L2S`.
    */
   requiresWordList?: boolean;
+  /** Only available for L2s with a valid vocabulary placement test (SPEC-127). */
+  requiresLevelTest?: boolean;
 }
 
 export interface NavGroup {
@@ -113,7 +116,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
       { key: 'title.dictionary', route: 'dictionary' },
       { key: 'title.grammar', route: 'grammar', requiresChinese: true },
       { key: 'title.word_list', route: 'word-list', requiresWordList: true },
-      { key: 'title.level_test', route: 'level-test', requiresWordList: true },
+      { key: 'title.level_test', route: 'level-test', requiresLevelTest: true },
       { key: 'title.learning_path', route: 'learning-path' },
       { key: 'title.review', route: 'review' },
       { key: 'title.tasks', route: 'tasks', requiresTextbook: true },
@@ -222,6 +225,7 @@ export function navGroupsFor({ l2, platform, hasTextbook }: NavQuery): NavGroupR
       if (link.requiresTextbook && !hasTextbook) return links;
       if (link.requiresChinese && !isChinese) return links;
       if (link.requiresWordList && !hasWordList) return links;
+      if (link.requiresLevelTest && !supportsLevelTest(l2)) return links;
 
       const href = routes[link.route];
       // Defensive: a platform that declares the item but has no path would

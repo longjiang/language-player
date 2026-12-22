@@ -236,12 +236,10 @@ discrimination), and polysemy (a learner who knows one sense is marked wrong).
 
 | L2 | Item source | Band ladder | Item pool |
 |---|---|---|---|
-| `zh`, `lzh` | `hsk_2025` (default) or `hsk_2010` roster × CEDICT entry | the roster's levels 1–6 and 7-9 | 10 959 (2025) / 4 989 (2010) cards |
+| `zh` | `hsk_2025` (default) or `hsk_2010` roster × CEDICT entry | the roster's levels 1–6 and 7-9 | 10 959 (2025) / 4 989 (2010) cards |
 | All 36 `WORD_LIST_BAND_L2S` languages (SPEC-126 § Tracked serving-ladder rollout) | `word_band` slice (`cov-2026-12` ladder) | the seven CEFR bands | 1,104 (bn) – 26,949 (ko) dictionary-resolved headwords, before test-item eligibility filtering |
 
-Gated exactly like Word List: `supportsWordList(l2)` in `@langplayer/shared`. An L2 with no level
-index has no Level Test — the nav item is hidden and the route 404s, the same rule as `/grammar`
-and `/word-list`.
+Gated by `supportsLevelTest(l2)` in `@langplayer/shared`: an L2 needs Word List data and a valid assessment scope. Literary Chinese (`lzh`) is excluded because modern Mandarin HSK is not a valid placement test for the historical language. A disabled test is absent from Study navigation, the dashboard and level selectors; the web route 404s, stale mobile links redirect to Word List for `lzh`, and the item endpoint reports unavailable. Existing attempts and learner levels are not deleted or relabelled.
 
 ### Item eligibility
 
@@ -598,7 +596,7 @@ shared interface above.
 |---|---|
 | Route (web) | `apps/web/src/app/[l1]/[l2]/level-test/page.tsx` |
 | Level step (web) | `apps/web/src/components/level-setup.tsx`, used by `apps/web/src/app/(public)/language-select/language-select-flow.tsx` (onboarding, step 2) and `apps/web/src/app/[l1]/[l2]/level-setup/page.tsx` (after switching) |
-| Nav entry | `apps/web/src/components/layout/header.tsx` — Study group, `title.level_test`, gated on `supportsWordList` |
+| Nav entry | `apps/web/src/components/layout/header.tsx` — Study group, `title.level_test`, gated on `supportsLevelTest` |
 | Intro / start screen | `apps/web/src/components/level-test/level-test-intro.tsx` |
 | Item card | `apps/web/src/components/level-test/level-test-item.tsx` |
 | Result | `apps/web/src/components/level-test/level-test-result.tsx` |
@@ -606,7 +604,7 @@ shared interface above.
 | Engine | `packages/utils/src/level-test.ts` — pure: selection, posterior, classification |
 | Prompt + validator | `packages/utils/src/level-test-choices.ts` |
 | Choice manager | `packages/utils/src/level-test-manager.ts` |
-| Types + gate | `packages/shared/src/level-test.ts` (`supportsLevelTest` = `supportsWordList`) |
+| Types + gate | `packages/shared/src/level-test.ts` (`supportsLevelTest` uses `supportsWordList` but excludes `lzh`) |
 | Mobile screens | `apps/mobile/app/(tabs)/(vocab)/level-test.tsx` (one file — all four phases: intro, running/item, result, paused/error), `apps/mobile/app/level-setup.tsx` |
 | Level step (mobile) | `apps/mobile/components/settings/LevelPicker.tsx`, used by `select-language.tsx`, `level-setup.tsx` and the profile |
 | Mobile components | *none* — the mobile port renders each phase inline in the screen above; there is no `apps/mobile/components/level-test/` directory |
@@ -921,3 +919,7 @@ An initial evidence-grounded prompt excluded 12 of 24 reported Spanish heads, in
 ### Norwegian route compatibility (2026-12-22)
 
 SPEC-124 defines `no` → `nb` for lexical data only. The same seven-band Bokmål Word List supplies Norwegian Level Test candidates, with existing `nb` compatibility. Keep `no` in test attempts, exposure, progress, routes and history. The alias does not relabel prior results or merge accounts' language histories.
+
+### Literary Chinese assessment exception (2026-12-22)
+
+Retain Literary Chinese CEDICT lookup, HSK reference Word List, level selection and existing saved/test history, but disable new Level Tests: the modern-Mandarin HSK vocabulary rosters do not establish a valid historical-language placement. The `supportsLevelTest` gate, not the Word List gate, controls all entry points. Direct `/dictionary/level-test/items` requests for `lzh` (including locale suffixes) return `available: false`, empty bands and no items. Existing history sync/storage remain unchanged. Modern Chinese (`zh` and its script variants) continues to support HSK tests.

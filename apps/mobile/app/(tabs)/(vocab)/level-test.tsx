@@ -1,8 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { View, Text, ScrollView, ActivityIndicator } from 'react-native';
-import { useRouter } from 'expo-router';
+import { Redirect, useRouter } from 'expo-router';
 import { BookText, Check, ChevronDown, ChevronLeft, ChevronUp, X } from 'lucide-react-native';
-import { formatNumericLevel, getLevelLabelWithFallback, primaryScale } from '@langplayer/shared';
+import { formatNumericLevel, getLevelLabelWithFallback, primaryScale, supportsLevelTest, supportsWordList } from '@langplayer/shared';
 import { baseCode } from '@langplayer/utils';
 import Toast from 'react-native-toast-message';
 import { subscribeConnectivity } from '@/lib/connectivity';
@@ -35,6 +35,9 @@ export default function LevelTestScreen() {
   const { user, loading } = useAuth();
   const { l2Lang } = useLanguage();
   if (loading) return <ActivityIndicator />;
+  if (!supportsLevelTest(l2Lang.code)) {
+    return <Redirect href={supportsWordList(l2Lang.code) ? '/(tabs)/(vocab)/word-list' : '/(tabs)/(vocab)'} />;
+  }
   return <LevelTestAccountScreen key={JSON.stringify([user?.id, l2Lang.code])} userId={user?.id} />;
 }
 function LevelTestAccountScreen({ userId }: { userId?: string }) {

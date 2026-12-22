@@ -13,7 +13,13 @@ describe('experimental L2 coverage badge', () => {
     expect(EXPERIMENTAL_L2S).not.toContain(l2);
     expect(isExperimentalL2(l2)).toBe(true);
   });
-  it.each(['no', 'no-NO', 'nb', 'zh', 'zh-Hant', 'lzh', 'en', 'es', 'fr', 'sv'])('does not mark %s with both kinds of support', (l2) => {
+  it('marks Literary Chinese experimental despite its HSK reference list and tokenizer', () => {
+    expect(supportsWordList('lzh')).toBe(true);
+    expect(EXPERIMENTAL_L2S).not.toContain('lzh');
+    expect(isExperimentalL2('lzh')).toBe(true);
+    expect(isExperimentalL2('lzh-Hant')).toBe(true);
+  });
+  it.each(['no', 'no-NO', 'nb', 'zh', 'zh-Hant', 'en', 'es', 'fr', 'sv'])('does not mark %s with both kinds of support', (l2) => {
     expect(isExperimentalL2(l2)).toBe(false);
   });
 });

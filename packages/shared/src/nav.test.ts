@@ -109,6 +109,14 @@ describe('navGroupsFor', () => {
     }
   });
 
+  it('keeps Literary Chinese Word List and omits its Level Test on both platforms', () => {
+    for (const platform of ['web', 'mobile'] as const) {
+      expect(studyKeys('lzh', platform)).toContain('title.word_list');
+      expect(studyKeys('lzh', platform)).not.toContain('title.level_test');
+      expect(studyKeys('zh', platform)).toContain('title.level_test');
+    }
+  });
+
   it('hides Tasks unless the L2 has a textbook', () => {
     expect(studyKeys('zh', 'mobile', false)).not.toContain('title.tasks');
   });
