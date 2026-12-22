@@ -10,7 +10,7 @@
 
 import React from 'react';
 import { useT } from '@/hooks/use-t';
-import { Search, Globe, BookOpen, ArrowRight, Check, X } from 'lucide-react';
+import { Search, Globe, BookOpen, ArrowRight, Check, X, FlaskConical } from 'lucide-react';
 import { languageName, isRTL, flagEmoji } from '@/lib/language-data';
 import { isExperimentalL2 } from '@langplayer/shared';
 import type {
@@ -146,9 +146,9 @@ function LanguagePanel({
                     )}
                     <span className="min-w-0 flex-1 truncate">{getName(code)}</span>
                     {!isPrimary && isExperimentalL2(code) && (
-                      <span className="shrink-0 rounded-full border border-warm-500/30 bg-warm-500/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-warm-600 dark:text-warm-400">
-                        {t('label.experimental')}
-                      </span>
+                      <span role="img" aria-label={t('label.experimental')} title={t('label.experimental')} className={"shrink-0 " + ("text-muted-foreground/70")}>
+                          <FlaskConical size={14} aria-hidden="true" />
+                        </span>
                     )}
                     {isSelected ? (
                       <Check className="h-4 w-4 shrink-0 opacity-80" aria-hidden="true" />

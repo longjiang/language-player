@@ -7,6 +7,7 @@
  */
 
 import React from 'react';
+import { useColorScheme } from 'nativewind';
 import { levelBgClass } from '@/lib/level-colors';
 import {
   View,
@@ -17,7 +18,7 @@ import {
 import { Pressable } from '@/components/ui/pressable';
 import { Button, buttonTextClass } from '@/components/ui/button';
 import { SearchBar } from '@/components/ui/search-bar';
-import { X, ArrowRight } from 'lucide-react-native';
+import { X, ArrowRight, FlaskConical } from 'lucide-react-native';
 import { useT } from '@/hooks/use-t';
 import { ICON_MUTED, ICON_ON_PRIMARY, ICON_ON_ACCENT } from '@/lib/theme-colors';
 import { e2e } from '@/lib/e2e';
@@ -25,7 +26,7 @@ import type {
   LanguageSection,
   UseLanguagePickerReturn,
 } from '@langplayer/shared';
-import { flagEmoji, isExperimentalL2, switcherLevelLabel } from '@langplayer/shared';
+import { darkSemantic, lightSemantic, hslToHex, flagEmoji, isExperimentalL2, switcherLevelLabel } from '@langplayer/shared';
 
 // ── Props ─────────────────────────────────────
 
@@ -83,6 +84,7 @@ export function LanguagePickerNarrow(props: LanguagePickerNarrowProps) {
   } = props;
 
   const t = useT();
+  const palette = useColorScheme().colorScheme === "dark" ? darkSemantic : lightSemantic;
 
   const isL1 = activeTab === 'l1';
   const search = isL1 ? searchL1 : searchL2;
@@ -115,6 +117,7 @@ export function LanguagePickerNarrow(props: LanguagePickerNarrowProps) {
         onPress={() => handleSelect(item)}
         accessibilityRole="button"
         accessibilityState={{ selected: isSelected }}
+        accessibilityHint={!isL1 && isExperimentalL2(item) ? t("label.experimental") : undefined}
       >
         {!isL1 && (
           <Text className="mr-2 text-base leading-6">{flagEmoji(item)}</Text>
@@ -125,9 +128,9 @@ export function LanguagePickerNarrow(props: LanguagePickerNarrowProps) {
           {resolveName(item)}
         </Text>
         {!isL1 && isExperimentalL2(item) && (
-          <Text className="mr-2 rounded-full border border-border bg-muted px-2 py-0.5 text-xs font-semibold text-foreground">
-            {t('label.experimental')}
-          </Text>
+          <View className="mr-2 shrink-0" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+                  <FlaskConical size={14} color={hslToHex(isSelected ? palette.primaryForeground : palette.mutedForeground)} opacity={isSelected ? 0.7 : 1} />
+                </View>
         )}
         {level !== undefined && (
           <View className={levelBgClass(level) + ' shrink-0 rounded px-1.5 py-0.5 mr-2'}>

@@ -240,3 +240,5 @@ Header
 ### Dialog refinement (2026-12-22)
 
 In the header language switcher on web and mobile, use row accent highlighting (and accessible selected state) alone for the selected language; no trailing checkmark. Always retain the language code. Remove the outer bordered/card footer panel in the switcher; the localized Start Learning action (and Next on L1) is a prominent full-width button with at least 48 px height and wraps long labels if needed. Chinese script controls remain usable above the button. The separate onboarding layout is unchanged.
+
+Experimental learning languages use a small outline flask icon in the same muted color as the language code, without a border, background or visible label. The existing localized Experimental label remains as the web tooltip and accessibility name (mobile accessibility hint); classification and selection rules are unchanged. Show the icon in L2 only on narrow and wide pickers.

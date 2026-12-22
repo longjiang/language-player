@@ -11,7 +11,7 @@
 import React from 'react';
 import { levelBgClass } from '@/lib/level-colors';
 import { useT } from '@/hooks/use-t';
-import { Search, X, Check, ArrowRight } from 'lucide-react';
+import { Search, X, Check, ArrowRight, FlaskConical } from 'lucide-react';
 import { languageName, isRTL, flagEmoji } from '@/lib/language-data';
 import { isExperimentalL2, switcherLevelLabel } from '@langplayer/shared';
 import type {
@@ -195,8 +195,8 @@ export function LanguagePickerNarrow(props: LanguagePickerNarrowProps) {
                       )}
                       <span className="min-w-0 flex-1 truncate">{resolveName(code)}</span>
                       {!isL1 && isExperimentalL2(code) && (
-                        <span className="shrink-0 rounded-full border border-warm-500/30 bg-warm-500/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-warm-600 dark:text-warm-400">
-                          {t('label.experimental')}
+                        <span role="img" aria-label={t('label.experimental')} title={t('label.experimental')} className={"shrink-0 " + (isSelected ? "text-primary-foreground/80" : "text-muted-foreground/70")}>
+                          <FlaskConical size={14} aria-hidden="true" />
                         </span>
                       )}
                       {level !== undefined && (

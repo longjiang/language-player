@@ -53,4 +53,16 @@ describe('language picker switcher levels', () => {
     expect(selectedL1.textContent).toContain('EN');
     expect(screen.getByRole('button', { name: 'action.next' }).classList.contains('w-full')).toBe(true);
   });
+  it('shows an accessible outline flask, without the old badge chrome, only for experimental L2', () => {
+    const filteredL2 = [{ title: 'All', data: ['af', 'fr'] }];
+    const { rerender } = render(<LanguagePickerNarrow {...picker} filteredL2={filteredL2} isSwitcher />);
+    const experimental = screen.getByRole('img', { name: 'label.experimental' });
+    expect(experimental.getAttribute('title')).toBe('label.experimental');
+    expect(experimental.querySelector('.lucide-flask-conical')).not.toBeNull();
+    expect(experimental.className).toContain('text-muted-foreground');
+    expect(experimental.className).not.toMatch(/border|bg-/);
+    expect(screen.getByRole('button', { name: /French/ }).querySelector('.lucide-flask-conical')).toBeNull();
+    rerender(<LanguagePickerNarrow {...picker} activeTab="l1" filteredL1={filteredL2} isSwitcher />);
+    expect(screen.queryByRole('img', { name: 'label.experimental' })).toBeNull();
+  });
 });

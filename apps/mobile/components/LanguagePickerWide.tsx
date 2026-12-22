@@ -7,6 +7,7 @@
  */
 
 import React from 'react';
+import { useColorScheme } from 'nativewind';
 import {
   View,
   Text,
@@ -15,14 +16,14 @@ import {
 import { Pressable } from '@/components/ui/pressable';
 import { Button, buttonTextClass } from '@/components/ui/button';
 import { SearchBar } from '@/components/ui/search-bar';
-import { ArrowRight } from 'lucide-react-native';
+import { ArrowRight, FlaskConical } from 'lucide-react-native';
 import { useT } from '@/hooks/use-t';
 import { ICON_ON_PRIMARY } from '@/lib/theme-colors';
 import type {
   LanguageSection,
   UseLanguagePickerReturn,
 } from '@langplayer/shared';
-import { flagEmoji, isExperimentalL2 } from '@langplayer/shared';
+import { darkSemantic, lightSemantic, hslToHex, flagEmoji, isExperimentalL2 } from '@langplayer/shared';
 
 // ── Props ─────────────────────────────────────
 
@@ -64,6 +65,7 @@ function LanguagePanel({
   showSearch = true,
 }: LanguagePanelProps) {
   const t = useT();
+  const palette = useColorScheme().colorScheme === "dark" ? darkSemantic : lightSemantic;
   const allItems = sections.reduce<string[]>((acc, s) => {
     acc.push(...s.data);
     return acc;
@@ -111,6 +113,9 @@ function LanguagePanel({
                   : 'bg-card'
               }`}
               onPress={() => onSelect(item)}
+              accessibilityRole="button"
+              accessibilityState={{ selected: isSelected }}
+              accessibilityHint={!isL1 && isExperimentalL2(item) ? t("label.experimental") : undefined}
             >
               {!isL1 && (
                 <Text className="mr-2 text-base leading-6">{flagEmoji(item)}</Text>
@@ -123,9 +128,9 @@ function LanguagePanel({
                 {getName(item)}
               </Text>
               {!isL1 && isExperimentalL2(item) && (
-                <Text className="mr-2 rounded-full border border-border bg-muted px-2 py-0.5 text-xs font-semibold text-foreground">
-                  {t('label.experimental')}
-                </Text>
+                <View className="mr-2 shrink-0" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+                  <FlaskConical size={14} color={hslToHex(isSelected ? palette.primaryForeground : palette.mutedForeground)} opacity={isSelected ? 0.7 : 1} />
+                </View>
               )}
               <Text
                 className={`text-xs ${
