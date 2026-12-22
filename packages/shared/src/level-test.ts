@@ -58,7 +58,7 @@ export interface LevelTestItem {
   /** Four options, already shuffled. The app owns `correctChoiceId`. */
   choices?: LevelTestChoice[];
   correctChoiceId?: string;
-  /** Where the key came from. English L1 uses the entry's own definition (D6). */
+  /** Legacy entries may use a literal key; new model phrasing is verified against the dictionary. */
   keySource?: 'entry' | 'model';
   /** The entry the item was built from (kept so a resumed run can regenerate). */
   entry?: LevelTestEntrySummary | null;

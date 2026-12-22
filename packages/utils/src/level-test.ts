@@ -328,7 +328,7 @@ export function classifyLevelTest(
 // ── Item text helpers (shared by web and mobile) ──────────────────────────
 
 /**
- * The entry's first definition, cut to one clause.
+ * Legacy literal-key formatter. New questions use the complete authoritative gloss.
  *
  * A dictionary definition is often a list of senses ("to be; to have"), which
  * would make the key the longest option and trip the length guard for a reason
@@ -349,5 +349,8 @@ export function trimLevelTestDefinition(raw: string | undefined): string {
 export function levelTestSourceDefinition(item: { entry?: LevelTestEntrySummary | null }): string {
   const definitions = item.entry?.definitions;
   const first = Array.isArray(definitions) ? definitions[0] : undefined;
-  return trimLevelTestDefinition(first);
+  const source = String(first ?? '').trim().replace(/\s+/g, ' ');
+  // Do not discard sense separators or parenthetical qualifiers. Exceptionally
+  // long entries are replaced instead of truncating authoritative meaning.
+  return source.length <= 1000 ? source : '';
 }

@@ -8,6 +8,7 @@ import {
   levelInterval,
   levelTestCorrectProbability,
   levelTestPosterior,
+  levelTestSourceDefinition,
   nextLevelTestBand,
   recordLevelTestResponse,
 } from './level-test';
@@ -238,4 +239,10 @@ describe('simulation', () => {
     expect(straddleRate).toBeGreaterThan(0.6);
     expect(straddleRate).toBeLessThan(1);
   });
+});
+
+it('retains distinct senses and qualifiers in the selected dictionary gloss for verification', () => {
+  const definition = 'to remove (from a competition); to put something aside';
+  expect(levelTestSourceDefinition({ entry: { definitions: [definition, 'unrelated secondary entry'] } })).toBe(definition);
+  expect(levelTestSourceDefinition({ entry: { definitions: ['a'.repeat(1001)] } })).toBe('');
 });

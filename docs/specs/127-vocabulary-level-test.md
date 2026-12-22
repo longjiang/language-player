@@ -36,7 +36,7 @@ is the weakest input the app takes.
 This spec adds a **measured** replacement: a 24-item adaptive vocabulary test, in the same
 Study family as Word List and Review. Each item is one headword drawn from the level index; the
 learner sees the word and picks the one definition out of four that gives its meaning, where the
-three wrong options are LLM-generated plausible-but-wrong confounds. One tap per item, so it
+four options are LLM-phrased against an authoritative dictionary meaning and independently checked; the three wrong options are plausible-but-wrong confounds. One tap per item, so it
 survives a phone and a distraction.
 
 The test is **adaptive in content, fixed in length**: 24 items for everyone, with the band each
@@ -315,8 +315,7 @@ mutated (the Word List reads it too).
 
 - The question text is **app-owned and localized** (`level_test.choose_prompt`, `{word}`), never
   model-generated — the same rule as SPEC-066's pronunciation and offline definition prompts.
-- The correct option is the entry's own primary definition, trimmed and L1-localized. The model
-  supplies **three confounders only**; the app inserts the key, so the key can never be mislabelled.
+- The dictionary entry's primary definition is authoritative. The model phrases the key and three confounds in parallel, in the learner's L1. A separate blinded semantic verifier must independently identify the one equivalent option before the app binds its key ID.
 - Options are shuffled per item; order is not preserved from the model.
 - One tap answers and advances. No "Check" button: a test should not let the learner probe.
 - There is **no second format.** The recall card this spec first proposed (headword → reveal →
@@ -454,14 +453,14 @@ already equals `L̂`.
 
 ## Confound generation
 
-The one model dependency. It reuses the existing `/chatgpt` transport
+The writer and verifier reuse the existing `/chatgpt` transport
 (`packages/api-client/src/chat.ts`) and the contract shape of SPEC-066's definition test.
 
 **Prompt contract** (`buildLevelTestChoicesPrompt`, shared, L1-aware):
 
 | Directive | Reason |
 |---|---|
-| Return exactly three definitions, JSON `{ "confounders": [string, string, string] }` | The app owns the key (D6) |
+| Return one equivalent definition and exactly three wrong ones, JSON `{ "correct": string, "confounders": [string, string, string] }` | The dictionary owns the meaning, and the verifier independently selects the key |
 | Same part of speech and same register as the headword | POS is a competing predictor of item difficulty ([Hiebert et al. 2019](https://doi.org/10.3390/educsci9010008)) |
 | Plausible for a word at the given frequency band, not for the given word | Distractors from the wrong band are trivially eliminable and the 25 % floor stops being real |
 | Never a synonym, hypernym, meronym, inflection or derivative of the target; never another sense of the target | Turns a knowledge item into a semantic-discrimination or polysemy trap |
@@ -469,19 +468,11 @@ The one model dependency. It reuses the existing `/chatgpt` transport
 | Options in the learner's L1, concrete, no proper nouns, no headword quoted inside an option | — |
 | Language-specific line: short, naming the L2 | Terse prompts beat rules salad (SPEC-066's lesson) |
 
-**Deviation — the key's source depends on the learner's L1.** "The app owns the key" holds when
-the learner reads English: the key is the entry's own first definition, and the model supplies
-confounders only. The dictionary's definitions are English for every L2, so for the other 17
-interface languages the key cannot be the entry's text without a second translation call per item
-(the run already makes 24). Those runs therefore ask the model for the key *and* the confounders
-(`{"correct", "confounders"}`) and mark the item `keySource: 'model'`. The validator is unchanged,
-and the result screen never distinguishes the two — but a model-rendered key can drift from the
-entry's sense in a way an entry-owned key cannot. Recorded as a limitation, not a design choice.
+**Verified generated key (2026-12-22).** The previous English-only literal key is superseded. For every L1 the writer must phrase all four options consistently. A separate blinded verifier receives the authoritative gloss and shuffled choices, returns the sole correct choice ID and explicit equivalent-meaning, definitively-wrong-distractors and style flags. The app checks these against the writer's proposed key ID; disagreement or incomplete verification rejects the question. Both writer and verifier are probabilistic, so this is a quality guard rather than a formal guarantee of true semantic equivalence.
 
 **Validation** (`validateLevelTestChoices`, shared, pure): 3 distinct confounders after
 normalization; none equal to, containing, or contained by the correct answer; none a transcript
-variant of the headword (`scriptVariants`); length-mix guard rejecting a unique-longest correct
-answer; no duplicate stems.
+variant of the headword (`scriptVariants`); length-mix guard rejecting a conspicuously long or short key and excessively mixed option lengths; no duplicate choices. Semantic review rejects other senses and inconsistent grammar/style.
 
 **Option lengths are script-aware.** A two-character Chinese gloss (记者, 编辑) *is* a definition,
 and counting characters against the alphabetic minimum rejected valid items in the live pass; the
@@ -493,12 +484,10 @@ request), then the item is **replaced** (D6).
 
 **Cache** — `LevelTestChoiceManager` (shared), mirroring `SrsTestManager`: single-flight priority
 queue (user-initiated retry > current item > prefetch of the next 3), per-item cache keyed
-`l2:l1:head:band:keyHash` in `localStorage` / `AsyncStorage`, 180-day TTL, one-shot automatic
-retry. A separate manager rather than an extension of `SrsTestManager`, whose keys and prefetch
+`verified-v2:l2:l1:head:band:sourceHash` in `localStorage` / `AsyncStorage`, up to 400 verified items, one-shot automatic retry with server cache bypass. A separate manager rather than an extension of `SrsTestManager`, whose keys and prefetch
 are card-based; generalizing the two is a follow-up if a third caller appears.
 
-**Cost** — 24 calls per run, of which the prefetch hides ~20 behind answering; a
-180-day cache makes a retest nearly free. Logged as `level-test llm` with item id, attempts and
+**Cost** — typically 48 model calls per 24-item uncached run (one writer and one verifier each); at most two writer/verifier attempts per candidate before run-local replacement. Prefetch hides work behind answering and previously verified choices are reused. Logged as `level-test llm` with item id, attempts and
 latency so `/chatgpt` cost is observable.
 
 ## Data model
@@ -561,7 +550,7 @@ Storage keys (device-local, D8):
 | `zthLevelTest:<l2>:run` | the in-progress run (items, responses, posterior summary) |
 | `zthLevelTest:<l2>:history` | last 20 `LevelTestResult`, newest first |
 | `zthLevelTestExposure:<l2>` | `{ head: testedAt }[]`, pruned at 180 days, capped at 2 000 |
-| `zthLevelTestChoices` | the confounder cache (D6), keyed per item, 180-day TTL |
+| `zthLevelTestChoices` | the verified choice cache (D6), keyed per item, up to 400 |
 
 `LevelTestResult` holds no PII — heads tested are vocabulary, not identity — which is what makes
 the sign-out row above acceptable rather than a leak.
@@ -783,8 +772,7 @@ does not collect (D8). That work is not planned here.
 7. Items come only from the level index, are single-token dictionary headwords with an L1
    definition, exclude the learner's saved words and the last 180 days' exposure, and never
    repeat within a run.
-8. Confounds are model-generated, validated client-side (length mix, no synonyms/other senses,
-   no duplicate stems, correct option = the entry's definition), retried **once** with the
+8. All choices are model-phrased, validated client-side for length and duplicates, and independently semantically checked against the authoritative dictionary definition. The writer and verifier may retry **once** with the
    rejection reason, and the item is replaced on failure — there is no programmatic fallback.
 9. A retake can be started at any time; no cooldown is enforced and no countdown is shown.
 9b. Onboarding asks for the level once, after the language pair and only when that L2 has none;
@@ -906,3 +894,7 @@ A pre-sync in-progress device test can be resumed explicitly using Resume test f
 ### Rejected questions must not stall a test (2026-12-22)
 
 Korean band 6 candidate 제치다 exposed a long immutable English dictionary definition (roughly 75 characters). Both generated sets contained far shorter options; the length-cue validator correctly rejected them, but the model's rejected responses were cached and Retry replayed them indefinitely. Give the writer the approximate target length of the fixed English key, include measured lengths on rejection, and bypass the server cache on the automatic second generation. Retain the existing validity checks and canonical English key. A twice-rejected question is never shown or counted: persist its head as a run-local exclusion and replace it from the queue or refill, with at most three automatic replacements in one advance before pausing. A transient API failure retries the same candidate; Skip explicitly discards it and excludes it for the duration of the run. If initial item fetching failed before a run was persisted, Retry starts the fetch again. Rejected heads are not added to the learner's exposure/history. The question count, scoring and previous answers remain unchanged.
+
+### Consistent phrasing with a verified answer key (2026-12-22)
+
+The learner should not identify the correct option by its dictionary-style formatting: e.g. 수취인 previously showed “beneficiary, payee, receiver” among three verbose “a person who…” options. Both English and non-English L1s now use one generation request to phrase all four answer choices in the same grammatical construction, length, register and degree of precision. The supplied selected primary dictionary gloss remains authoritative, without truncating punctuation-separated senses or parenthetical qualifiers (overlong glosses are replaced rather than truncated); the writer may rephrase or translate it, never substitute a new sense, add a restriction, or omit a distinct sense. A separate blinded model verification request receives the original gloss and shuffled anonymous choices, not the proposed correct ID. Accept only if it identifies exactly one matching choice, confirms equivalent meaning including all distinct senses, consistent language/style/POS, and that every other option is definitely wrong for the headword. Its sole match must equal the writer's proposed key. Require a complete structured verdict (no guessing on malformed or unavailable validation); use the existing two-attempt/replacement budget and never display an unverified rewritten key. Deterministic length, duplication and headword guards remain, with symmetric short/long key and whole-set length checks. Version the local generation cache to prevent older unverified option sets from being reused; cache only validated questions. Existing completed test answer records, profile level and SRS records are not rewritten.

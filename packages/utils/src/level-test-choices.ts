@@ -1,17 +1,6 @@
-/**
- * Level Test confounds (SPEC-127 § Confound generation).
- *
- * The test's only model dependency: for one headword, write three definitions
- * that are plausible-but-wrong for it. The app owns the key whenever it can
- * (English L1 = the entry's own definition); for any other L1 the model must
- * also render the key, because the dictionary's definitions are English and a
- * second translation call per item would double the run's cost and latency.
- *
- * The split is one field: `keySource: 'entry' | 'model'` on the item, and the
- * result screen never shows it. Both paths go through the same validator.
- */
-
+/** SPEC-127: phrase four parallel vocabulary choices and independently verify the dictionary key. */
 import type { LevelTestChoice } from '@langplayer/shared';
+import { md5 } from './md5';
 
 /** What one generation request needs to know. */
 export interface LevelTestChoiceRequest {
@@ -19,7 +8,7 @@ export interface LevelTestChoiceRequest {
   pos?: string;
   /** 1–7, used only to describe the word to the model. */
   band: number;
-  /** The entry's definition (English), the key when the learner's L1 is English. */
+  /** Authoritative dictionary gloss (English), independent of displayed phrasing. */
   definition: string;
   /** Display names, e.g. "French" / "English". */
   l2Name: string;
@@ -28,10 +17,8 @@ export interface LevelTestChoiceRequest {
   l1Code: string;
 }
 
-/** The model must also render the key when the L1 is not English. */
-export function levelTestNeedsModelKey(l1Code: string): boolean {
-  return ((l1Code || 'en').split('-')[0] ?? 'en').toLowerCase() !== 'en';
-}
+/** Every L1 now requires a verified model rendering of the dictionary key. */
+export function levelTestNeedsModelKey(_l1Code: string): boolean { return true; }
 
 export const LEVEL_TEST_CONFOUNDER_COUNT = 3;
 /** Minimum characters for a spaced (alphabetic) script. */
@@ -68,33 +55,16 @@ export function buildLevelTestChoicesPrompt(
   request: LevelTestChoiceRequest,
   retryReason?: string,
 ): string {
-  const needsKey = levelTestNeedsModelKey(request.l1Code);
-  // A banded index without POS data reports "other"; do not offer it to the
-  // model as if it were a grammatical class.
   const pos = request.pos && request.pos !== 'other' ? ` (${request.pos})` : '';
-  const shape = needsKey
-    ? '{"correct": "...", "confounders": ["...", "...", "..."]}'
-    : '{"confounders": ["...", "...", "..."]}';
   const lines = [
-    `You write the wrong answer options for a ${request.l2Name} vocabulary placement test.`,
-    `The learner reads ${request.l1Name}. The word is a level-${request.band} ${request.l2Name} word${pos}.`,
-    ``,
+    `Write four parallel answer options for a ${request.l2Name} vocabulary placement test.`,
+    `The learner reads ${request.l1Name}. This is a level-${request.band} word${pos}.`,
     `Word: ${request.head}`,
-    `Its definition: ${request.definition}`,
-    ``,
+    `Authoritative dictionary definition (English): ${request.definition}`,
+    '',
+    `First phrase or translate the correct definition in ${request.l1Name}, retaining every distinct sense and its precision. Do not add restrictions, broaden the meaning, or choose another sense.`,
+    `Use the same grammatical construction for all four options (e.g. all concise noun phrases or all infinitive phrases). Use one natural coherent definition phrase per option rather than comma-separated synonym lists; when truly distinct senses must be retained, connect them naturally with “or”. Preserve meaning even when several senses make a longer phrase necessary.`,
   ];
-  if (!needsKey) {
-    const length = optionLength(request.definition);
-    lines.push(
-      `The correct option is the definition above, exactly ${length} characters; do not rewrite it.`,
-      `Make each wrong option approximately ${Math.max(3, Math.ceil(length * 0.85))}–${Math.max(3, Math.ceil(length * 1.15))} characters, in a natural comparable phrase.`,
-    );
-  }
-  if (needsKey) {
-    lines.push(
-      `Also give that definition in ${request.l1Name}, keeping the same sense (this becomes the correct option).`,
-    );
-  }
   if (retryReason) {
     lines.push(
       ``,
@@ -104,12 +74,12 @@ export function buildLevelTestChoicesPrompt(
   }
   lines.push(
     ``,
-    `Return JSON only, exactly this shape: ${shape}`,
+    `Return JSON only, exactly this shape: {"correct":"...","confounders":["...","...","..."]}`,
     `Rules:`,
-    `- exactly ${LEVEL_TEST_CONFOUNDER_COUNT} wrong definitions, written in ${request.l1Name}.`,
-    `- each one must be wrong for this word but plausible for a word of the same part of speech and register.`,
-    `- never a synonym, hypernym, meronym, inflection or derived form of it, and never another sense of it. For multiple senses in a gloss, each wrong option must be wrong for every sense; do not paraphrase the same action or outcome.`,
-    `- all ${LEVEL_TEST_CONFOUNDER_COUNT + 1} options must be similar in length and precision; none may be the longest or most technical.`,
+    `- exactly ${LEVEL_TEST_CONFOUNDER_COUNT} wrong definitions and one correct definition, all written in ${request.l1Name}.`,
+    `- each wrong option must be wrong for this word but plausible for a word of the same part of speech and register.`,
+    `- wrong options must never be synonyms, hypernyms, meronyms, inflections or derived forms of the headword, nor another sense of it. Prefer clearly different actions or roles, not subtle variations of the key. For multiple senses in a gloss, each wrong option must be wrong for every sense; do not paraphrase the same action or outcome.`,
+    `- all ${LEVEL_TEST_CONFOUNDER_COUNT + 1} options must be comparable in length, construction, precision and register, with no conspicuous short or long key; no padded filler or synonym lists on only one option.`,
     `- no proper nouns, no quotation marks, and never repeat the word itself inside an option.`,
   );
   return lines.join('\n');
@@ -141,6 +111,47 @@ export function parseLevelTestChoices(raw: string): {
       ? record.correct.trim()
       : undefined;
   return { correct, confounders };
+}
+
+/** Blind review: no hint which option the writer proposed as correct. */
+export function buildLevelTestVerificationPrompt(
+  request: LevelTestChoiceRequest,
+  choices: LevelTestChoice[],
+): string {
+  return [
+    'Independently grade this vocabulary question. Do not rewrite options or guess.',
+    `Language: ${request.l2Name}; answers in ${request.l1Name}; POS: ${request.pos || 'unspecified'}.`,
+    `Headword: ${request.head}`,
+    `Authoritative dictionary definition (English): ${request.definition}`,
+    'Options (ID and text):',
+    JSON.stringify(choices),
+    'Determine which options are genuinely correct for this word. To pass, exactly one must express the supplied dictionary definition equivalently, retaining all distinct senses and precision (no extra restrictions or broader meaning). All other options must be unambiguously wrong for the word, including alternative senses. All four must use the requested language, equivalent grammatical construction/POS, register, comparable length and detail. Be strict; when uncertain reject.',
+    'Return JSON only: {"matchingIds":["<option ID>"],"equivalent":true,"wrongOptionsDefinitelyWrong":true,"consistentStyle":true,"reason":""}. matchingIds must list every genuinely correct option, not just the best; use false for any failed or uncertain requirement and give a short reason.',
+  ].join('\n');
+}
+export function validateLevelTestVerification(
+  raw: string,
+  correctChoiceId: string,
+  choices: LevelTestChoice[],
+): LevelTestChoiceValidation {
+  const text = String(raw ?? '').trim();
+  let verdict: Record<string, unknown>;
+  try {
+    const start = text.indexOf('{'), end = text.lastIndexOf('}');
+    if (start < 0 || end <= start) throw new Error('no verdict');
+    verdict = JSON.parse(text.slice(start, end + 1));
+    if (!verdict || typeof verdict !== 'object' || Array.isArray(verdict)) throw new Error('invalid verdict');
+  } catch { return { ok: false, reason: 'semantic verification was malformed' }; }
+  const ids = verdict.matchingIds;
+  const reason = typeof verdict.reason === 'string' ? verdict.reason.trim().slice(0, 240) : '';
+  if (!Array.isArray(ids) || ids.some(id => !choices.some(c => c.id === id))) {
+    return { ok: false, reason: 'semantic verification did not return valid option IDs' };
+  }
+  if (ids.length !== 1 || ids[0] !== correctChoiceId || verdict.equivalent !== true ||
+    verdict.wrongOptionsDefinitelyWrong !== true || verdict.consistentStyle !== true) {
+    return { ok: false, reason: 'semantic verification rejected the question' + (reason ? ': ' + reason : '') };
+  }
+  return { ok: true };
 }
 
 function normalize(text: string): string {
@@ -205,10 +216,20 @@ export function validateLevelTestChoices(args: {
     return { ok: false, reason: `the correct answer is the longest option (key ${correctLength} characters; longest wrong option ${longestConfounder}). Write longer plausible wrong definitions comparable to the key.` };
   }
 
+  const shortestConfounder = lengths[lengths.length - 1] ?? 0;
+  if (shortestConfounder > correctLength * lengthCueRatio(correct)) {
+    return { ok: false, reason: 'the correct answer is conspicuously shorter than every wrong option; use parallel phrasing' };
+  }
+  const allLengths = options.map(optionLength);
+  const min = Math.min(...allLengths), max = Math.max(...allLengths);
+  if (max > min * (CJK_OR_KANA.test(correct) ? 3 : 2.6)) {
+    return { ok: false, reason: 'the four options are too uneven in length; use parallel concise phrasing' };
+  }
+
   // The headword must not appear inside an option.
   const head = normalize(args.head);
   if (head.length >= 3) {
-    for (const option of args.confounders) {
+    for (const option of options) {
       if (normalize(option).includes(head)) {
         return { ok: false, reason: 'an option repeats the word' };
       }
@@ -231,8 +252,9 @@ export function levelTestChoiceCacheKey(args: {
   head: string;
   band: number;
   correct: string;
+  pos?: string;
 }): string {
-  return `${args.l2}:${args.l1}:${args.head}:${args.band}:${levelTestChoiceHash(args.correct)}`;
+  return `verified-v2:${args.l2}:${args.l1}:${args.head}:${args.band}:${md5(JSON.stringify([args.pos ?? "", args.correct]))}`;
 }
 
 /** Shuffle the four options; returns the options and which one is the key. */
@@ -306,22 +328,22 @@ export class LevelTestChoiceManager {
   }
 
   async generate(request: LevelTestChoiceRequest): Promise<GeneratedLevelTestChoices> {
-    const needsKey = levelTestNeedsModelKey(request.l1Code);
     const key = levelTestChoiceCacheKey({
       l2: request.l2Name,
       l1: request.l1Code,
       head: request.head,
       band: request.band,
       correct: request.definition,
+      pos: request.pos,
     });
     const cached = this.cache[key];
     if (cached) {
-      return { ...cached, keySource: needsKey ? 'model' : 'entry' };
+      return { ...cached, keySource: 'model' };
     }
 
     const pending = this.inflight.get(key);
     if (pending) return pending;
-    const run = this.chain.then(() => this.generateOnce(request, needsKey, key));
+    const run = this.chain.then(() => this.generateOnce(request, key));
     this.inflight.set(key, run);
     this.chain = run.catch(() => undefined);
     try { return await run; }
@@ -330,38 +352,36 @@ export class LevelTestChoiceManager {
 
   private async generateOnce(
     request: LevelTestChoiceRequest,
-    needsKey: boolean,
     key: string,
   ): Promise<GeneratedLevelTestChoices> {
-    if (!needsKey && optionLength(request.definition) < minimumOptionLength(request.definition)) {
-      throw new LevelTestChoiceRejectedError('fixed definition is too short');
-    }
+    if (!request.definition.trim()) throw new LevelTestChoiceRejectedError('missing authoritative definition');
     let reason: string | undefined;
     for (let attempt = 0; attempt < 2; attempt += 1) {
       const prompt = buildLevelTestChoicesPrompt(request, reason);
       const raw = await this.transport(prompt, { cache: attempt === 0, maxTokens: 400 });
       const parsed = parseLevelTestChoices(raw);
-      const correct = needsKey ? (parsed.correct ?? '') : request.definition;
+      const correct = parsed.correct ?? '';
       const validation = validateLevelTestChoices({
         correct,
         confounders: parsed.confounders,
         head: request.head,
       });
       if (validation.ok) {
-        const { choices, correctChoiceId } = assembleLevelTestChoices(
-          correct,
-          parsed.confounders,
+        const { choices, correctChoiceId } = assembleLevelTestChoices(correct, parsed.confounders);
+        const verificationRaw = await this.transport(
+          buildLevelTestVerificationPrompt(request, choices),
+          { cache: attempt === 0, maxTokens: 300 },
         );
-        this.remember(key, { choices, correctChoiceId });
-        this.options.onLog?.('choices-generated', {
-          head: request.head,
-          band: request.band,
-          attempts: attempt + 1,
-          keySource: needsKey ? 'model' : 'entry',
-        });
-        return { choices, correctChoiceId, keySource: needsKey ? 'model' : 'entry' };
-      }
-      reason = validation.reason;
+        const verification = validateLevelTestVerification(verificationRaw, correctChoiceId, choices);
+        if (verification.ok) {
+          this.remember(key, { choices, correctChoiceId });
+          this.options.onLog?.('choices-generated', {
+            head: request.head, band: request.band, attempts: attempt + 1, keySource: 'model',
+          });
+          return { choices, correctChoiceId, keySource: 'model' };
+        }
+        reason = verification.reason;
+      } else reason = validation.reason;
       this.options.onLog?.('choices-rejected', {
         head: request.head,
         band: request.band,

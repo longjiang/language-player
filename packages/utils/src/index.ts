@@ -469,6 +469,8 @@ export {
   LevelTestChoiceRejectedError,
   assembleLevelTestChoices,
   buildLevelTestChoicesPrompt,
+  buildLevelTestVerificationPrompt,
+  validateLevelTestVerification,
   levelTestChoiceCacheKey,
   levelTestChoiceHash,
   levelTestNeedsModelKey,

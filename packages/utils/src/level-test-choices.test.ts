@@ -3,6 +3,9 @@ import {
   assembleLevelTestChoices,
   LevelTestChoiceManager,
   LevelTestChoiceRejectedError,
+  buildLevelTestVerificationPrompt,
+  validateLevelTestVerification,
+  levelTestChoiceCacheKey,
   buildLevelTestChoicesPrompt,
   levelTestNeedsModelKey,
   parseLevelTestChoices,
@@ -20,19 +23,19 @@ const REQUEST = {
 };
 
 describe('prompt', () => {
-  it('asks for confounders only when the L1 is English (the app owns the key)', () => {
+  it('asks for a parallel model-rendered key when L1 is English', () => {
     const prompt = buildLevelTestChoicesPrompt(REQUEST);
     expect(prompt).toContain('"confounders"');
-    expect(prompt).not.toContain('"correct"');
+    expect(prompt).toContain('"correct"');
     expect(prompt).toContain('Word: calme');
-    expect(prompt).toContain('Its definition: calm');
+    expect(prompt).toContain('Authoritative dictionary definition (English): calm');
   });
 
   it('also asks for the key when the L1 is not English', () => {
     const prompt = buildLevelTestChoicesPrompt({ ...REQUEST, l1Code: 'zh-Hans', l1Name: 'Chinese' });
     expect(prompt).toContain('"correct"');
     expect(levelTestNeedsModelKey('zh-Hans')).toBe(true);
-    expect(levelTestNeedsModelKey('en')).toBe(false);
+    expect(levelTestNeedsModelKey('en')).toBe(true);
   });
 
   it('carries a rejection reason into the retry', () => {
@@ -100,6 +103,10 @@ describe('validation', () => {
     ).toMatchObject({ ok: false, reason: expect.stringContaining('the correct answer is the longest option') });
   });
 
+  it('rejects a conspicuously short key even when wrong options are all plausible', () => {
+    expect(validateLevelTestChoices({correct:'receiver',confounders:['a person who approves a transfer','a person who records a transaction','a person who submits a payment'],head:'수취인'}).reason).toContain('shorter');
+  });
+
   it('rejects an option that repeats the word', () => {
     expect(
       validateLevelTestChoices({
@@ -151,29 +158,86 @@ describe('assembly', () => {
   });
 });
 
-describe('Korean fixed-key recovery', () => {
+describe('verified parallel choices', () => {
   const request = {
-    ...REQUEST, head: '제치다', pos: 'verb', band: 6, l2Name: 'Korean',
-    definition: 'to croquet an opponent`s ball in another direction, take sth out of the way',
+    ...REQUEST, head: '수취인', pos: 'noun', band: 6, l2Name: 'Korean',
+    definition: 'beneficiary, payee, receiver',
   };
-  const good = ['to lift a heavy object onto one’s shoulders and carry it steadily over a short distance',
-    'to fold a piece of cloth neatly along its edges before storing it away in a drawer',
-    'to loosen the soil around a plant’s roots with a small hand tool before watering'];
-  it('bypasses poisoned server caches on retry and preserves the original dictionary key', async () => {
-    const transport = vi.fn().mockResolvedValueOnce(JSON.stringify({ confounders: ['to jump', 'to fold', 'to wash'] }))
-      .mockResolvedValueOnce(JSON.stringify({ confounders: good }));
-    const manager = new LevelTestChoiceManager(transport, { load: () => ({}), save: vi.fn() });
+  const correct = 'a person who receives a payment or benefit';
+  const wrong = ['a person who sends a payment or package',
+    'a person who guarantees another’s payment', 'a person who checks the records of a bank'];
+  const draft = JSON.stringify({ correct, confounders: wrong });
+  const response = (prompt: string, which: 'accept' | 'wrong' | 'multiple' = 'accept') => {
+    const options = JSON.parse(prompt.split('Options (ID and text):\n')[1]!.split('\n')[0]!) as {id:string,text:string}[];
+    const actual = options.find(option => option.text === correct)!.id;
+    const other = options.find(option => option.id !== actual)!.id;
+    return JSON.stringify({matchingIds: which === 'accept' ? [actual] : which === 'wrong' ? [other] : [actual,other],
+      equivalent: true, wrongOptionsDefinitelyWrong: true, consistentStyle: true, reason: ''});
+  };
+  it('accepts a rewritten key only when blinded verifier independently identifies it', async () => {
+    const transport = vi.fn(async (prompt: string) => prompt.startsWith('Independently') ? response(prompt) : draft);
+    const save = vi.fn();
+    const manager = new LevelTestChoiceManager(transport, { load: () => ({}), save });
     const result = await manager.generate(request);
-    expect(result.choices.find(c => c.id === result.correctChoiceId)?.text).toBe(request.definition);
-    expect(transport.mock.calls[0]?.[0]).toContain('75 characters');
-    expect(transport.mock.calls[0]?.[1]).toMatchObject({ cache: true });
-    expect(transport.mock.calls[1]?.[0]).toContain('key 75 characters; longest wrong option');
-    expect(transport.mock.calls[1]?.[1]).toMatchObject({ cache: false });
+    expect(result.choices.find(c => c.id === result.correctChoiceId)?.text).toBe(correct);
+    expect(result.keySource).toBe('model');
+    expect(transport).toHaveBeenCalledTimes(2);
+    expect(transport.mock.calls[1]?.[0]).not.toContain('correctChoiceId');
+    expect(save).toHaveBeenCalledOnce();
+    expect(Object.keys(save.mock.calls[0]![0])[0]).toMatch(/^verified-v2:/);
+    await manager.generate(request);
+    expect(transport).toHaveBeenCalledTimes(2);
   });
-  it('distinguishes a persistently unusable question from a transient transport error', async () => {
-    const rejected = new LevelTestChoiceManager(vi.fn().mockResolvedValue(JSON.stringify({ confounders: ['to jump', 'to fold', 'to wash'] })), { load: () => ({}), save: vi.fn() });
-    await expect(rejected.generate(request)).rejects.toBeInstanceOf(LevelTestChoiceRejectedError);
-    const offline = new LevelTestChoiceManager(vi.fn().mockRejectedValue(new Error('HTTP 500')), { load: () => ({}), save: vi.fn() });
-    await expect(offline.generate(request)).rejects.toThrow('HTTP 500');
+  it('rejects a mismatched verifier key and reruns both calls without cache', async () => {
+    let verifies = 0;
+    const transport = vi.fn(async (prompt: string, _options: unknown) => prompt.startsWith('Independently')
+      ? response(prompt, verifies++ === 0 ? 'wrong' : 'accept') : draft);
+    const manager = new LevelTestChoiceManager(transport, { load: () => ({}), save: vi.fn() });
+    expect((await manager.generate(request)).choices).toHaveLength(4);
+    expect(transport).toHaveBeenCalledTimes(4);
+    expect(transport.mock.calls[2]?.[0]).toContain('semantic verification rejected');
+    expect(transport.mock.calls[2]?.[1]).toMatchObject({cache:false});
+    expect(transport.mock.calls[3]?.[1]).toMatchObject({cache:false});
+  });
+  it('never stores a question with two plausible correct answers or a malformed verdict', async () => {
+    for (const mode of ['multiple','malformed'] as const) {
+      const transport = vi.fn(async (prompt: string) => prompt.startsWith('Independently')
+        ? mode === 'multiple' ? response(prompt,'multiple') : '{"equivalent":true}' : draft);
+      const save = vi.fn();
+      const manager = new LevelTestChoiceManager(transport, { load: () => ({}), save });
+      await expect(manager.generate(request)).rejects.toBeInstanceOf(LevelTestChoiceRejectedError);
+      expect(transport).toHaveBeenCalledTimes(4);
+      expect(save).not.toHaveBeenCalled();
+    }
+  });
+  it('requires strict affirmative equivalence, style and unambiguous distractors', () => {
+    const choices = [{id:'c0',text:'a factual phrase'}, {id:'c1',text:'an incorrect phrase'}];
+    const valid = {matchingIds:['c0'],equivalent:true,wrongOptionsDefinitelyWrong:true,consistentStyle:true,reason:''};
+    expect(validateLevelTestVerification(JSON.stringify(valid),'c0',choices).ok).toBe(true);
+    for(const verdict of [{...valid,equivalent:false},{...valid,consistentStyle:false},{...valid,wrongOptionsDefinitelyWrong:false},
+      {...valid,equivalent:'true'}, {...valid,matchingIds:['unknown']}]) {
+      expect(validateLevelTestVerification(JSON.stringify(verdict),'c0',choices).ok).toBe(false);
+    }
+    const prompt = buildLevelTestVerificationPrompt(request,choices);
+    expect(prompt).toContain(request.definition);
+    expect(prompt).not.toContain('correctChoiceId');
+  });
+  it('fails closed if the verifier transport is unavailable', async () => {
+    const save = vi.fn();
+    const transport = vi.fn(async (prompt:string) => {
+      if (prompt.startsWith('Independently')) throw new Error('HTTP 500');
+      return draft;
+    });
+    const manager = new LevelTestChoiceManager(transport,{load:()=>({}),save});
+    await expect(manager.generate(request)).rejects.toThrow('HTTP 500');
+    expect(save).not.toHaveBeenCalled();
+  });
+  it('does not use the old unverified cached English options', async () => {
+    const key = levelTestChoiceCacheKey({ l2: request.l2Name, l1:request.l1Code, head:request.head, band:request.band, correct:request.definition, pos:request.pos });
+    expect(key).toContain('verified-v2:');
+    const transport = vi.fn(async (prompt:string) => prompt.startsWith('Independently') ? response(prompt) : draft);
+    const manager = new LevelTestChoiceManager(transport, {load:()=>({[key.replace('verified-v2:','')]:{choices:[],correctChoiceId:'c0'}}), save:vi.fn()});
+    expect((await manager.generate(request)).choices).toHaveLength(4);
+    expect(transport).toHaveBeenCalledTimes(2);
   });
 });
