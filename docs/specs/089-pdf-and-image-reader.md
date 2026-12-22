@@ -732,3 +732,11 @@ pages, preserve blank taps, zoom, swipes and Show clean text.
 Both results are from development builds, not releases. Native page-wide
 translation and caching remain out of scope; image-only and unsupported
 pages retain Show clean text.
+
+### Screenshot feedback (2026-12-22) — regression requirements
+
+- Saved-word marks in original Page View must match the same canonical saved word in Clean Text View, including Spanish single-word targets (e.g. *alcanzar* on Villalpando printed page 27). Preserve original glyph positions and existing phrase/CJK boundary rules.
+- Tapping a saved word in Clean Text View while toolbars are hidden must open the same dictionary without changing toolbar/thumbnail visibility. Only an actual blank-area toolbar gesture should toggle it.
+- Investigate the Diego PDF page 20 screenshot where tappable text and saved marks exist but rendered text is almost invisible. Distinguish a source-PDF rendering defect from an app regression; do not modify the original document.
+
+**Diego page 20 diagnosis (2026-12-22):** PDFKit independently reproduced errors decoding the page’s JBIG2 text region while preserving selectable word geometry; Poppler renders the same file legibly. A locally normalized, separate test copy replacing only page 20 rendered correctly in PDFKit, preserved all 44 pages and their extracted text, and retained exact word selection for *gises*. The existing mobile renderers do not provide a second offline PDF decoder; adding one is a separate architecture decision. Keep the original file and reading progress unchanged.

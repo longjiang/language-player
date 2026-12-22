@@ -34,20 +34,29 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('StudyToolsWidget (SPEC-146)', () => {
-  it('offers the four shortcuts for a word-list L2 and has neither header link nor carousel', () => {
+  it('offers five shortcuts for a word-list L2 and has neither header link nor carousel', () => {
     render(<StudyToolsWidget profileLevel={4} />);
     for (const [name, href] of [
       ['title.dictionary', '/en/es/dictionary'],
       ['title.word_list', '/en/es/word-list'],
       ['title.learning_path', '/en/es/learning-path'],
       ['title.level_test', '/en/es/level-test'],
+      ['title.apps', '/get-apps'],
     ]) {
       expect(screen.getByRole('link', { name })).toBeTruthy();
       expect(screen.getByRole('link', { name }).getAttribute('href')).toBe(href);
     }
+    expect(screen.queryByRole('link', { name: 'title.grammar' })).toBeNull();
     expect(screen.queryByRole('link', { name: /dashboard\.open_section/ })).toBeNull();
     expect(screen.queryAllByRole('button')).toHaveLength(0);
     expect(screen.getByText('CEFR B1')).toBeTruthy();
+  });
+
+  it('shows Grammar for Chinese and Apps points to the public page', () => {
+    state.l2 = 'zh';
+    render(<StudyToolsWidget />);
+    expect(screen.getByRole('link', { name: 'title.grammar' }).getAttribute('href')).toBe('/en/zh/grammar');
+    expect(screen.getByRole('link', { name: 'title.apps' }).getAttribute('href')).toBe('/get-apps');
   });
 
   it('omits Word List and Level Test when the shared navigation gate hides them', () => {
@@ -55,6 +64,8 @@ describe('StudyToolsWidget (SPEC-146)', () => {
     render(<StudyToolsWidget />);
     expect(screen.getByRole('link', { name: 'title.dictionary' })).toBeTruthy();
     expect(screen.getByRole('link', { name: 'title.learning_path' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'title.apps' })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'title.grammar' })).toBeNull();
     expect(screen.queryByRole('link', { name: 'title.word_list' })).toBeNull();
     expect(screen.queryByRole('link', { name: 'title.level_test' })).toBeNull();
     // No level was supplied: no level badge is rendered.

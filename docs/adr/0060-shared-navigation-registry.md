@@ -47,7 +47,7 @@ navigation:
 ### What stays per-platform
 
 - Icon components and the menu widgets themselves.
-- The URL prefixing: web prepends `/{l1}/{l2}/`, mobile pushes the href as-is.
+- The URL prefixing: web prepends `/{l1}/{l2}/` for language-scoped routes and preserves absolute public paths (Apps → `/get-apps`); mobile pushes internal hrefs and opens the existing HTTPS destination for Apps.
 - The textbook predicate: `hasTextbookForL2` lives in `@langplayer/textbooks`,
   which `packages/shared` must not depend on, so the caller passes
   `hasTextbook` in. Word-list support is already shared and is applied inside.

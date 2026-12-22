@@ -353,7 +353,7 @@ only page the carousel.
 | **Notes**             | 2×1  | Recent note previews for the current L2, showing title and a one-line excerpt. Tap opens that note.                                                                                                                                                                                                           | **Start a note** → the Notes reader in its new-note flow.                                                                                           |
 | **AI Chat**           | 2×1  | Recent conversations, most recently updated first, with title and a short subtitle. Tap opens the conversation.                                                                                                                                                                                               | **Start a chat** when allowed. Signed-out learners get sign-in; learners without Pro get the existing upgrade path instead of a new-chat promise.   |
 | **Saved Words**       | 2×1  | Up to six saved words per page, with their level badges where a level is known. Show the saved count in the title. Tap a word to open its dictionary entry.                                                                                                                                                   | **Save words from Explore** → Explore.                                                                                                              |
-| **Study Tools**       | 2×1  | Four direct shortcuts: **Dictionary**, **Word List** (Study > Word List; "Vocab List" in the sketch), **Learning Path**, and **Level Test**, each with its recognizable icon and localized label. Show the current level label as an optional badge in the title. There is no header chevron and no carousel. | None; these are actions rather than content. Omit a shortcut when its existing shared-navigation gate says that feature is unavailable for this L2. |
+| **Study Tools**       | 2×1  | Direct shortcuts: **Dictionary**, **Word List** (Study > Word List; "Vocab List" in the sketch), **Learning Path**, **Level Test**, **Apps** (Where to study), and **Grammar** (Chinese only), each with its recognizable icon and localized label. Show the current level label as an optional badge in the title. There is no header chevron and no carousel. | None; these are actions rather than content. Omit a shortcut when its existing shared-navigation gate says that feature is unavailable for this L2. |
 
 Rules shared by the catalogue:
 
@@ -648,7 +648,7 @@ turning it back on immediately places it again. Its content is never deleted.
     Media uses the same feed and saved filters as Explore. Channels place
     subscribed channels first with a checkmark badge. Saved Words shows the
     saved count and level badges. Study Tools maps to Dictionary, Word List,
-    Learning Path and Level Test and applies the shared gating.
+    Learning Path, Level Test, Apps (Where to study), and Grammar (Chinese only), and applies the shared gating.
 12. All widget bodies, item links, title links, empty actions, sign-in/gated
     states, settings labels and accessible labels are localized in all 18
     interface locales. RTL mirrors the layout and controls. Keyboard focus is

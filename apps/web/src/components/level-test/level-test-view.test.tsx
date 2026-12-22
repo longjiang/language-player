@@ -1,0 +1,77 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { StoredLevelTestResult } from '@langplayer/shared';
+import { saveLevelTestResult } from '@/lib/level-test';
+import { LevelTestView } from './level-test-view';
+
+const mocks = vi.hoisted(() => ({
+  phase: 'idle',
+  start: vi.fn(), resume: vi.fn(), answer: vi.fn(), setLevel: vi.fn(), quit: vi.fn(),
+}));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }));
+vi.mock('@/providers/language-provider', () => ({
+  useLanguage: () => ({ l1: { code: 'en', name: 'English' }, l2: { code: 'fr', name: 'French' } }),
+}));
+vi.mock('@/hooks/use-progress', () => ({ useProgress: () => ({ level: 4, setLevel: mocks.setLevel }) }));
+vi.mock('@/hooks/use-t', () => ({ useT: () => (key: string) => key }));
+vi.mock('@/hooks/use-level-test', () => ({
+  useLevelTest: () => ({
+    phase: mocks.phase, start: mocks.start, resume: mocks.resume, answer: mocks.answer,
+    quit: mocks.quit, hasSavedRun: false, total: 24, answered: 1, result: null,
+    item: { id: 'active', head: 'active', choices: [{ id: 'a', text: 'Active answer' }] },
+  }),
+}));
+
+function stored(l2: string, level: number, completedAt: string, head: string): StoredLevelTestResult {
+  return {
+    engine: 'level-test-2pl-v1', l2, scale: 'cefr', theta: 0, se: 0.2,
+    level, levelLow: level, levelHigh: level, bands: [],
+    responses: [{ head, band: level, correct: false, chosen: 'Wrong', answer: 'Right' }],
+    answered: 24, startedAt: completedAt, completedAt, durationMs: 120000,
+    ladder: [],
+  };
+}
+
+describe('Level test history', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    mocks.phase = 'idle';
+    vi.clearAllMocks();
+  });
+  afterEach(cleanup);
+
+  it('shows empty history before the first test and returns to the intro', () => {
+    render(<LevelTestView />);
+    fireEvent.click(screen.getByRole('button', { name: 'label.history' }));
+    expect(screen.getByText('msg.no_results')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'action.back' }));
+    expect(screen.getByRole('button', { name: 'level_test.start' })).toBeTruthy();
+  });
+
+  it('opens the original stored result, exposes saved answers, and does not change the level or current test', () => {
+    saveLevelTestResult('fr', stored('fr', 3, '2026-12-20T10:00:00Z', 'ancien'));
+    saveLevelTestResult('fr', stored('fr', 5, '2026-12-21T10:00:00Z', 'nouveau'));
+    saveLevelTestResult('es', stored('es', 4, '2026-12-22T10:00:00Z', 'otro'));
+    mocks.phase = 'running';
+    render(<LevelTestView />);
+    fireEvent.click(screen.getByRole('button', { name: 'label.history' }));
+    const resultRows = screen.getAllByRole('listitem');
+    expect(resultRows).toHaveLength(2);
+    fireEvent.click(resultRows[0]!.querySelector('button')!);
+    fireEvent.click(screen.getByRole('button', { name: 'level_test.show_answers' }));
+    expect(screen.getByText('nouveau')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'level_test.apply' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'level_test.retake' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'action.back' }));
+    fireEvent.click(screen.getAllByRole('listitem')[1]!.querySelector('button')!);
+    fireEvent.click(screen.getByRole('button', { name: 'level_test.show_answers' }));
+    expect(screen.getByText('ancien')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'action.back' }));
+    fireEvent.click(screen.getByRole('button', { name: 'action.back' }));
+    expect(screen.getByRole('radio', { name: /Active answer/ })).toBeTruthy();
+    expect(mocks.start).not.toHaveBeenCalled();
+    expect(mocks.quit).not.toHaveBeenCalled();
+    expect(mocks.setLevel).not.toHaveBeenCalled();
+  });
+});

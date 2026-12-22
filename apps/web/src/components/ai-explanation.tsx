@@ -1,4 +1,5 @@
 'use client';
+import { parseContextLemma, parseContextLemmaPos, contextualLemmaInstruction } from '@langplayer/utils';
 
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useLanguage } from '@/providers/language-provider';
@@ -84,6 +85,7 @@ interface ChatMessage {
 }
 
 interface AiExplanationProps {
+  onContextLemma?: (lemma: string, pos?: string) => void;
   /** The word being looked up (lemma/dictionary form). */
   word: string;
   /** The surrounding context sentence (the subtitle line). */
@@ -240,7 +242,7 @@ function clearPersistedMessages(storageKey: string): void {
  * history so the model keeps the word/context grounding without re-assembling
  * a flat prompt.
  */
-export function AiExplanation({ word, contextText, contextForm, entryFound, autoLoad = false, searchTerms, followUpPresets = [], readerContent, initialPreset, quoteChips = false, onQuotePress, demandMode = false, storageKey, onTimestampPress }: AiExplanationProps) {
+export function AiExplanation({ onContextLemma, word, contextText, contextForm, entryFound, autoLoad = false, searchTerms, followUpPresets = [], readerContent, initialPreset, quoteChips = false, onQuotePress, demandMode = false, storageKey, onTimestampPress }: AiExplanationProps) {
   const { l1, l2 } = useLanguage();
   const t = useT();
   const { isPro, loaded: subLoaded } = useSubscriptionContext();
@@ -441,6 +443,7 @@ export function AiExplanation({ word, contextText, contextForm, entryFound, auto
   // Build the prompt: succinct explanation of the word in context, then 2
   // examples with translations. The backtick instruction is appended so L2
   // strings render as interactive tokenized text in MarkdownExplanation.
+  const includeContextLemma = Boolean(onContextLemma);
   const buildPrompt = useCallback((): string => {
     // L2 name in the L1 language (e.g., "Japanese" for en, "日语" for zh-Hans)
     const l2Name = languageName(l2.code, l1.code);
@@ -462,8 +465,8 @@ export function AiExplanation({ word, contextText, contextForm, entryFound, auto
       contextForm,
       context: contextText,
       l2Code: l2.code,
-    });
-  }, [t, l1.code, l2.code, word, contextText, contextForm]);
+    }) + (includeContextLemma && contextText ? contextualLemmaInstruction : "");
+  }, [t, l1.code, l2.code, word, contextText, contextForm, includeContextLemma]);
 
   const buildPresetPrompt = useCallback((preset: AiFollowUpPreset & { kind: 'prompt' }): string => {
     const l1Name = languageName(l1.code, l1.code);
@@ -966,6 +969,16 @@ export function AiExplanation({ word, contextText, contextForm, entryFound, auto
     updateMessage(streamingId, { text: explanation });
   }, [explanation, streamingId, updateMessage]);
 
+  const deliveredLemma = useRef<string | null>(null);
+  useEffect(() => {
+    if (loading || !onContextLemma) return;
+    const first = messages.find(message => message.role === 'assistant');
+    const lemma = parseContextLemma(first?.text ?? '');
+    if (lemma && deliveredLemma.current !== lemma) {
+      deliveredLemma.current = lemma;
+      onContextLemma(lemma,parseContextLemmaPos(first?.text ?? ""));
+    }
+  }, [loading, messages, onContextLemma]);
   const wasLoadingRef = useRef(false);
   useEffect(() => {
     if (loading) {

@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
-import { firstGloss, type PdfGlossMode } from '@langplayer/shared';
-import { baseCode, getCachedEntryById, getL1CachedEntry, pdfAllowsSavedReading, pdfSavedReading, pdfUsesSavedReading, resolvePdfGlossMode } from '@langplayer/utils';
+import { useEffect, useMemo, useState, useRef, useSyncExternalStore } from 'react';
+import { firstGloss, isSameEntryId, type PdfGlossMode } from '@langplayer/shared';
+import { baseCode, getCacheVersion, subscribeToCache, getCachedEntryById, getL1CachedEntry, pdfAllowsSavedReading, pdfSavedReading, pdfUsesSavedReading, resolvePdfGlossMode } from '@langplayer/utils';
 import { fetchL1Gloss, getL1Gloss } from '@/lib/l1-gloss';
 import type { PdfQuickGlossLabel } from '@/lib/pdf-page-hit';
 import { getSavedFormIndex } from '@/hooks/use-highlight-forms';
@@ -8,12 +8,44 @@ import { useSavedWords } from '@/hooks/use-saved-words';
 import {
   canMarkPdfWords, getMarkablePdfPageText, getPdfPageTextSpanBounds, type PdfEmbeddedWord,
 } from '@/lib/pdf-reader';
-import { pdfSavedWordSpans, type PdfSavedPhrase } from '@/lib/pdf-saved-word-spans';
+import { pdfSavedFormsWithCanonicalHeads, pdfSavedWordSpans, type PdfSavedPhrase } from '@/lib/pdf-saved-word-spans';
+
+const noCacheSubscription = () => () => {};
 
 /** Layout stays local; hold at most the active page's text and geometry. */
 export function usePdfSavedWordMarks(uri: string, page: number | null, language: string, glossLanguage?: string, online = false, mode?: PdfGlossMode) {
   const { savedWords } = useSavedWords();
-  const { savedFormSet, savedRecordByForm } = getSavedFormIndex(savedWords[language]);
+  const base = baseCode(language);
+  const records = savedWords[language];
+  const indexed = getSavedFormIndex(records);
+  const cacheVersion = useSyncExternalStore(page === null ? noCacheSubscription : subscribeToCache, getCacheVersion);
+  const previousForms = useRef<typeof indexed | null>(null);
+  const { savedFormSet, savedRecordByForm } = useMemo(() => {
+    // A synced record can contain only the surface used when it was saved
+    // (e.g. alcanzó). Text View can still recognize alcanzar by entry ID.
+    // Include that same verified entry's head in Page View, not unrelated
+    // fuzzy/lemma matches. No additional dictionary requests are needed.
+    const { savedFormSet, savedRecordByForm } = pdfSavedFormsWithCanonicalHeads(
+      indexed.savedRecordByForm, records ?? [], record => {
+        const entry = record.canonicalEntry
+          && isSameEntryId(record.id, record.canonicalEntry.id, base)
+          ? record.canonicalEntry
+          : getCachedEntryById(base, record.id) ?? getCachedEntryById(language, record.id);
+        return entry && isSameEntryId(record.id, entry.id, base) ? entry.head : undefined;
+      },
+    );
+    // Keep geometry effects stable when unrelated dictionary entries arrive.
+    const previous = previousForms.current;
+    if (previous && previous.savedRecordByForm.size === savedRecordByForm.size
+      && [...savedRecordByForm].every(([form, record]) => previous.savedRecordByForm.get(form) === record)) {
+      return previous;
+    }
+    const next = { ...indexed, savedFormSet, savedRecordByForm };
+    previousForms.current = next;
+    return next;
+    // Cache writes can recover an entry's canonical head.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [indexed, records, language, base, cacheVersion]);
   const key = canMarkPdfWords() && page !== null && savedFormSet.size > 0
     ? JSON.stringify([uri, page, language]) : null;
   const [embedded, setEmbedded] = useState<{ key: string; text: string }>();
@@ -26,7 +58,6 @@ export function usePdfSavedWordMarks(uri: string, page: number | null, language:
     return () => { stale = true; };
   }, [key, page, uri]);
   const text = key && embedded?.key === key ? embedded.text : '';
-  const base = baseCode(language);
   const readingMode = resolvePdfGlossMode(base, mode) === 'phonetic';
   const unspacedScript = base === 'ja' ? 'japanese' : pdfUsesSavedReading(base) ? 'han' : undefined;
   const spans = useMemo(() => pdfSavedWordSpans(text, savedFormSet, unspacedScript),

@@ -89,3 +89,17 @@ export function pdfSavedWordSpans(text: string, forms: ReadonlySet<string>, unsp
   }
   return spans.sort((a, b) => a.start - b.start);
 }
+
+/** Match the same pinned canonical head used by Text View, even when a synced
+ * saved record lists only an inflected form. The caller resolves and validates
+ * entry identity; this helper never guesses stems or expands fuzzy matches. */
+export function pdfSavedFormsWithCanonicalHeads<T>(
+  source: ReadonlyMap<string, T>, records: readonly T[], canonicalHead: (record: T) => string | undefined,
+) {
+  const byForm = new Map(source);
+  for (const record of records) {
+    const form = canonicalHead(record)?.trim().toLowerCase();
+    if (form && !byForm.has(form)) byForm.set(form, record);
+  }
+  return { savedFormSet: new Set(byForm.keys()), savedRecordByForm: byForm };
+}

@@ -1,3 +1,5 @@
+import { ExplanationLookupContext } from './ExplanationLookupContext';
+import { popupLookupKey, contextLemmaKey, readContextLemma, storeContextLemma, readPopupResult, storePopupResult, cachedPopupTranslation, relevantPopupFallback, popupLookupTexts } from '@langplayer/utils';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, ScrollView, Animated, useWindowDimensions, Linking } from 'react-native';
 import { KeyboardAwareScrollView } from '@/components/ui/keyboard-aware-scroll-view';
@@ -68,17 +70,14 @@ function ContextSentenceSection({ context, surface, highlightRange, l2Code, l1Co
   useEffect(() => {
     if (!shown || !canTranslate || offline || readerTranslation !== undefined || translation !== undefined) return;
     let active = true;
-    const controller = new AbortController();
-    void fetch(`${PYTHON_API_URL}/translate`, {
+    void cachedPopupTranslation(context,l1Code,l2Code,()=>fetch(`${PYTHON_API_URL}/translate`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ text: context, l1: l1Code, l2: l2Code }),
-      signal: controller.signal,
-    }).then(res => res.ok ? res.json() : null).then(data => {
-      const tr = data?.translated_text ?? data?.translation ?? data?.text;
-      if (active) setTranslation(typeof tr === 'string' ? tr : null);
+      }).then(res => res.ok ? res.json() : null).then(data => data?.translated_text ?? data?.translation ?? data?.text)).then(tr => {
+      if (active) setTranslation(tr);
     }).catch(() => { if (active) setTranslation(null); });
-    return () => { active = false; controller.abort(); };
+    return () => { active = false; };
   }, [shown, canTranslate, offline, readerTranslation, context, l1Code, l2Code, translation]);
   const line = readerTranslation ?? (readerTranslation === null || translation === undefined
     ? t('msg.loading') : translation || t('error.loading_failed'));
@@ -244,6 +243,22 @@ export function DictionaryPopup({
   const popupShownLoggedRef = useRef(false);
   const popupRenderStartLoggedRef = useRef(false);
 
+  const contextualLookupRef = useRef('');
+  contextualLookupRef.current = JSON.stringify([word, context, l2, l1Lang.code]);
+  const addContextLemma = useCallback(async (head: string, pos?: string) => {
+    const identity = contextualLookupRef.current;
+    const key = contextLemmaKey(l2,l1Lang.code,word,context ?? '');
+    const local = await lookupOfflineManyByL2(l2,[head]);
+    const localEntries = (local.get(head) ?? []).filter(e=>isExactPopupHead(head,e.head,l2));
+    if (!localEntries.length) await bulkLookupWords([{text: head,l2Code:l2}],PYTHON_API_URL);
+    const exact = localEntries.length ? localEntries : (getCachedEntries(l2,head) ?? []).filter(e=>isExactPopupHead(head,e.head,l2));
+    exact.sort((a,b)=>Number(b.part_of_speech===pos)-Number(a.part_of_speech===pos));
+    storeContextLemma(key,{lemma:head,pos,entries:exact});
+    if (identity !== contextualLookupRef.current) return;
+    setRecovered(previous => [...new Set([head,...(previous ?? lemmas ?? (lemma ? [lemma] : []))])]);
+    if (exact.length) setResults(previous => mergePopupEntryGroups([exact,previous]));
+  },[l2,lemmas,lemma,word,context,l1Lang.code]);
+
   // ── Phrase extraction (selection popup — SPEC-084 Task 5) ──
   // Ask the LLM for the canonical forms of the main words/phrases in the
   // selected snippet, then look each phrase up through the standard dictionary
@@ -256,8 +271,7 @@ export function DictionaryPopup({
   const replaceContextLookup = useCallback((nextWord: string, nextLemmas: string[], pronunciation: string | null, phrase: boolean, range?: ContextRange | null) => {
     if (range || contextHighlightRange) setInPlaceHighlight({ context, range: range ?? null });
     else setInPlaceHighlight(null);
-    if (word === nextWord && tokenPron === pronunciation && phrase === extractPhrases
-        && JSON.stringify(lemmas ?? (lemma ? [lemma] : [])) === JSON.stringify(nextLemmas)) return;
+    if (word === nextWord && phrase === extractPhrases) return;
     setContextLookup({ word: nextWord, lemmas: nextLemmas, pronunciation, phrase });
     setResults(null);
     setPhraseCards([]);
@@ -355,12 +369,22 @@ export function DictionaryPopup({
     const lemmaTexts = (lemmas && lemmas.length > 0 ? lemmas : lemma ? [lemma] : [])
       .filter((t, i, a) => !!t && a.indexOf(t) === i);
     const primaryText = lemmaTexts[0] ?? word;
-    const textBatch = [...lemmaTexts, word].filter((t, i, a) => a.indexOf(t) === i);
+    const textBatch = popupLookupTexts(l2,word,lemmaTexts);
     // The clicked surface form gets its own group when the primary analysis
     // is a lemma (SPEC-125).
     const alsoLookupSurface = primaryText !== word;
 
     // Check cache first — show instantly if all texts are cached
+    const popupKey = popupLookupKey(l2,l1,word,lemmaTexts,context);
+    const prior = readPopupResult(popupKey);
+    const contextualKey = contextLemmaKey(l2,l1,word,context ?? "");
+    const withContext = (entries:DictionaryEntry[]) => mergePopupEntryGroups([readContextLemma(contextualKey)?.entries,entries]);
+    const withLemma = (heads:string[]|null) => {
+      const current = readContextLemma(contextualKey);
+      return current ? [...new Set([current.lemma,...(heads ?? lemmaTexts)])] : heads;
+    };
+    let recoveredLemmas: string[] | null = null;
+    if (prior) { setResults(withContext(prior.entries)); setRecovered(withLemma(prior.recovered)); return; }
     const allCached = !!getCachedEntries(l2, primaryText)?.length
       && textBatch.every((t) => getCachedEntries(l2, t) !== undefined);
 
@@ -374,7 +398,7 @@ export function DictionaryPopup({
         // Rich responses already contain L1 definitions. Only translate
         // actual batch hits, since a miss would start generation again.
         const translated = await applyL1Translations(merged, sources, l2, l1, dictRef.current.lookup);
-        if (!cancelled) setResults(translated);
+        if (!cancelled) { setResults(withContext(translated)); storePopupResult(popupKey, { entries: translated, recovered: recoveredLemmas }); }
       } catch {
         // Keep the English results.
       }
@@ -389,7 +413,7 @@ export function DictionaryPopup({
     // second lemma analysis (SPEC-132) and a homograph surface form
     // (SPEC-125) both appear below the primary card.
     const publishResults = (groups: DictionaryEntry[][], source: string) => {
-      const merged = mergePopupEntryGroups(groups);
+      const merged = relevantPopupFallback(mergePopupEntryGroups(groups),l2);
       for (const e of merged) if (e.id) setCachedEntryById(l2, e);
       if (!cancelled) {
         const describe = (g: DictionaryEntry[] | undefined) =>
@@ -398,7 +422,8 @@ export function DictionaryPopup({
         if (popupLookupStartRef.current !== null) {
           log(`[DictionaryPopup] ⏱ LOOKUP-READY ${source} latency=${Date.now() - popupLookupStartRef.current}ms entries=${merged.length}`);
         }
-        setResults(merged);
+        setResults(withContext(merged)); setRecovered(withLemma(recoveredLemmas));
+        storePopupResult(popupKey, { entries: merged, recovered: recoveredLemmas });
       }
       const sources = textBatch.filter((_, i) => groups[i]?.length && !rich.has(i));
       void translateInBackground(merged, sources);
@@ -459,7 +484,7 @@ export function DictionaryPopup({
         // entry cards. Secondary analyses stay exact-only — running the rich
         // chain for each of them would add LLM cards (and calls) for readings
         // the learner did not ask about.
-        const indices = alsoLookupSurface ? [0, textBatch.indexOf(word)] : [0];
+        const indices = groups.some(group=>group.length) ? [] : alsoLookupSurface ? [0, textBatch.indexOf(word)] : [0];
         await fillPopupGroups(groups, indices, async index => {
           if (didRecover) return [];
           const term = textBatch[index]!;
@@ -468,9 +493,10 @@ export function DictionaryPopup({
           rich.add(index);
           if (response.recovery) {
             didRecover = true;
-            setRecovered(popupLemmas(lemmaTexts, response.recovery));
+            recoveredLemmas = popupLemmas(lemmaTexts, response.recovery);
+            setRecovered(recoveredLemmas);
           }
-          const entries = response.results ?? [];
+          const entries = relevantPopupFallback(response.results ?? [],l2);
           if (!didRecover && (entries.length || index !== 0)) setCachedEntries(l2, term, entries);
           if (l1 !== 'en') {
             for (const entry of entries) setL1CachedEntry(l2, l1, entry);
@@ -537,7 +563,7 @@ export function DictionaryPopup({
             found.push(...cached);
             continue;
           }
-          const offline = await lookupOfflineByL2(l2, phrase).then((r) => r ?? []);
+          const offline = await lookupOfflineByL2(l2, phrase, true).then((r) => r ?? []);
           if (offline.length > 0) {
             setCachedEntries(l2, phrase, offline);
             found.push(...offline);
@@ -547,7 +573,7 @@ export function DictionaryPopup({
           let entries = getCachedEntries(l2, phrase) ?? [];
           if (entries.length === 0) {
             const rich = await dictRef.current.lookup(phrase, l2, l1Lang.code);
-            entries = rich.results ?? [];
+            entries = (rich.results ?? []).filter(e=>isExactPopupHead(phrase,e.head,l2));
             if (entries.length > 0) setCachedEntries(l2, phrase, entries);
           }
           found.push(...entries);
@@ -626,7 +652,7 @@ export function DictionaryPopup({
   }, [onClose]);
 
   const shouldRender = visible || wasVisible;
-  const choices = shouldRender ? popupChoices(mergePopupEntryGroups([results, phraseCards]), t) : [];
+  const choices = shouldRender ? popupChoices(mergePopupEntryGroups([phraseCards,results]), t) : [];
   const active = choices.find(item => item.key === activeKey) ?? choices[0];
   const activeEntryKey = active?.key;
   const entryStrip = useRef<ScrollView>(null);
@@ -840,10 +866,12 @@ export function DictionaryPopup({
                 {!active && !loading && !phraseLoading && !error && <Text className="py-3 text-muted-foreground">{t('msg.no_results')}</Text>}
                 {(sentence || (!effectiveOffline && (active || (!loading && !phraseLoading)))) && (
                   <View className="mt-3">
-                    <DictionaryEntryTabs entry={effectiveOffline ? undefined : active?.entry} embedded keyboardAwareParent
+                    <ExplanationLookupContext.Provider value={lookupContextWord}>
+              <DictionaryEntryTabs entry={effectiveOffline ? undefined : active?.entry} embedded keyboardAwareParent
                       fallbackTerm={!active && !loading && !phraseLoading && !effectiveOffline ? word : undefined}
                       l2Code={l2} l1Code={l1Lang.code} contextPanel={sentence}
-                      contextText={context} contextForm={word} selection={word} />
+                      contextText={context} contextForm={word} selection={word} onContextLemma={(head,pos) => { void addContextLemma(head,pos).catch(() => {}); }} />
+            </ExplanationLookupContext.Provider>
                   </View>
                 )}
                 </View>

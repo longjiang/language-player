@@ -3,7 +3,18 @@ import { languageNameFromCode, isPhoneticsEligible } from './language';
 import { katakanaToHiragana } from './furigana';
 import { mergePhraseTokens } from './merge-phrase-tokens';
 import type { SrsCardState } from './fsrs-scheduler';
-import type { LemmatizedToken } from '@langplayer/shared';
+import { isSameEntryId, type LemmatizedToken } from '@langplayer/shared';
+
+/** Review is tied to the exact saved sense; text search ranking cannot replace it. */
+export function findReviewEntry<T extends { id: string }>(
+  savedId: string,
+  l2: string,
+  entries: readonly T[],
+): T | undefined {
+  const match = entries.find((entry) => entry.id === savedId)
+    ?? entries.find((entry) => isSameEntryId(savedId, entry.id, l2));
+  return match && (match.id === savedId ? match : { ...match, id: savedId });
+}
 
 export type TestQuestionKind = 'definition' | 'pronunciation';
 

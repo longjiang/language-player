@@ -234,3 +234,9 @@ different head. Show each lemma once and deduplicate entries by ID.
 Test missing analyses (deshecha), an invented primary (embisteír),
 unchanged valid heads, non-Latin forms, malformed responses and cache hits.
 Exact primary hits, autocomplete and offline behavior remain unchanged.
+
+## Contextual explanation and exact-match recovery (2026-12-22)
+
+When the learner explicitly requests DeepSeek Explain, its first response must include a dictionary headword (and part of speech where available) for the selected surface in its original context, including when the initial dictionary lookup found an exact surface or other candidate. Offer the contextual head as an additional candidate and resolve the corresponding exact local/online dictionary record when possible. Scope the analysis to the selection and original sentence: do not overwrite generic lemma tables or automatically save a word. Retain independent valid senses. Repeated lookup of the same surface/context should expose consistent candidates. Never present arbitrary substring/compound matches as if they were valid analyses for a single tapped word. Where a multiword selection is inflected, seek its canonical phrase before unrelated component entries.
+
+Examples: *velas* → *vela* (noun, candles); *gises* → *gis* (noun, chalk) rather than *antiflogístico*; *silvestres* → *silvestre* (adjective, wild), not *reducidor silvestre*; *estaba por* → *estar por*; *atenta* → *atento* (adjective) where warranted by the sentence.

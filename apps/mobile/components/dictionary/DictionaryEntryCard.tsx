@@ -361,7 +361,7 @@ export function DictionaryEntryCard({
     <>
       {/* Saved metadata — date · source type + title · context sentence (form highlighted) */}
       {savedRecord && (
-        <View className="mt-2 gap-1" testID="dictionary-saved-context">
+        <View className={popup ? "mt-1 gap-0.5" : "mt-2 gap-1"} testID="dictionary-saved-context">
           <View className="flex-row items-start gap-1">
             <BookmarkCheck size={12} color={ICON_MUTED} style={{ marginTop: 2 }} />
             {/* A playable video context gets a dedicated tappable source row
@@ -390,7 +390,7 @@ export function DictionaryEntryCard({
                     {hasVideoSource ? <Video size={12} color={ICON_MUTED} /> : <ReaderSourceIcon kind={savedCtx?.readerKind} />}
                   </View>
                 )}
-                <Text className="flex-1 text-xs text-muted-foreground" numberOfLines={3}>
+                <Text className="flex-1 text-xs text-muted-foreground" numberOfLines={popup ? 2 : 3}>
                   {saveDateStr
                     ? <Text className="text-muted-foreground">{saveDateStr}</Text>
                     : null}
@@ -449,11 +449,11 @@ export function DictionaryEntryCard({
         {...(isHeadOnly
           ? {}
           : { onPress: () => { onPress?.(entry); } })}
-        className={mergedPopupHeader ? '' : `rounded-xl border border-border bg-card px-4 pt-4 pb-2${isHeadOnly ? '' : ' active:bg-muted'}`}
+        className={mergedPopupHeader ? '' : `rounded-xl border border-border bg-card px-4 pt-1 pb-2${isHeadOnly ? '' : ' active:bg-muted'}`}
         style={rootStyle}
       >
         {/* Head + alt + pronunciation + badges */}
-        <View className="flex-row items-start">
+        <View className={popup ? "flex-row items-center" : "flex-row items-start"}>
           <View className={`min-w-0 flex-1 flex-row flex-wrap items-center gap-2 ${popup && !mergedPopupHeader && saveButton ? 'min-h-11 content-center' : ''}`}>
             {!mergedPopupHeader && (isHeadOnly ? (
               <Pressable
@@ -490,7 +490,7 @@ export function DictionaryEntryCard({
         </View>
 
         {popup ? (
-          <View className="mt-2 gap-1">
+          <View className="mt-1 gap-1">
             <DictionaryInlineDefinitions key={entry.id} definitions={compactDefs} partOfSpeech={popupPartOfSpeech(pos, t)} moreLabel={t('action.show_more')} lessLabel={t('action.show_less')} />
           </View>
         ) : (pos || compactDefs.length > 0) && (

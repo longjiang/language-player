@@ -2,7 +2,7 @@ import React from 'react';
 import { View, Text, Platform } from 'react-native';
 import { MenuView } from '@/components/ui/menu-view';
 import { Pressable } from '@/components/ui/pressable';
-import { router } from 'expo-router';
+import { navigateStudyHref } from '@/lib/study-navigation';
 import { useT } from '@/hooks/use-t';
 import { e2e } from '@/lib/e2e';
 import { ChevronDown, Menu } from 'lucide-react-native';
@@ -35,6 +35,7 @@ const SF_SYMBOLS: Partial<Record<NavRouteId, string>> = {
   review: 'arrow.clockwise',
   tasks: 'checklist',
   'ai-chat': 'bubble.left',
+  apps: 'square.grid.2x2',
 };
 
 /**
@@ -62,7 +63,7 @@ export function NavBar({ compact = false }: { compact?: boolean }) {
     // open->close->reopen loop where a book could never be opened. The escape
     // hatches for leaving the reader are its own chromeless close button and
     // the back stack; the nav item is a plain navigation.
-    router.push(href as any);
+    navigateStudyHref(href);
   };
 
   const groups = navGroups.map(group => ({

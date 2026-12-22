@@ -97,11 +97,11 @@ export function PopupContextPreview({ source, surface, target, translation, l2Co
           {measureSupported && <div aria-hidden ref={sourceProbe} lang={glyphLang} dir="auto"
             className="pointer-events-none invisible absolute inset-x-0 top-0 whitespace-pre-wrap break-words">{source}</div>}
           <div ref={sourceSlot} className="min-w-0">
-            {children(excerpt, start, clipped && !expanded, previewFocus)}
+            {children((!expanded && sourceRange && start > 0 ? '…' : '') + excerpt + (!expanded && sourceRange && sourceRange.end < source.length ? '…' : ''), start - (!expanded && start > 0 ? 1 : 0), clipped && !expanded, previewFocus)}
           </div>
         </div>,
       )}
-      {translation !== undefined && (
+      {translation !== undefined && (!clipped || expanded) && (
         <div className="relative min-w-0">
           {measureSupported && <p aria-hidden ref={translationProbe} dir="auto"
             className="pointer-events-none invisible absolute inset-x-0 top-0 break-words text-sm leading-relaxed">{translation}</p>}

@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, ActivityIndicator } from 'react-native';
+import { View, Text, ActivityIndicator, Pressable } from 'react-native';
 import { useInflection } from '@langplayer/api-client';
 import type { InflectedForm } from '@langplayer/shared';
-import { impliesNoInflection } from '@langplayer/utils';
+import { impliesNoInflection, spanishConjugations, SPANISH_MOODS, type SpanishMood } from '@langplayer/utils';
 import { useT } from '@/hooks/use-t';
 import { useResponsive } from '@/hooks/use-responsive';
 import { localizedError } from '@/lib/errors';
@@ -63,6 +63,7 @@ export function InflectionTable({ head, l2Code, partOfSpeech, embedded = false }
   const inflection = useInflection();
   const t = useT();
   const { isSm } = useResponsive();
+  const [mood, setMood] = useState<SpanishMood>('Indicativo');
   const [forms, setForms] = useState<InflectedForm[] | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -77,6 +78,7 @@ export function InflectionTable({ head, l2Code, partOfSpeech, embedded = false }
     if (!isSupported || fabricated || !head) return;
 
     let cancelled = false;
+    setMood('Indicativo');
     setLoading(true);
     setError(null);
 
@@ -141,8 +143,11 @@ export function InflectionTable({ head, l2Code, partOfSpeech, embedded = false }
   if (!forms || forms.length <= 1) return null;
 
   // ── Group by table ──
+  const moods = l2Code.split('-')[0] === 'es' ? spanishConjugations(forms) : undefined;
+  const availableMoods = moods ? SPANISH_MOODS.filter(key => moods[key].length > 0) : [];
+  const selectedMood = availableMoods.includes(mood) ? mood : availableMoods[0];
   const groups: Record<string, InflectedForm[]> = {};
-  for (const f of forms) {
+  for (const f of moods && selectedMood ? moods[selectedMood] : forms) {
     const key = f.table;
     if (!groups[key]) groups[key] = [];
     groups[key]!.push(f);
@@ -171,6 +176,12 @@ export function InflectionTable({ head, l2Code, partOfSpeech, embedded = false }
         <Text className="mb-3 text-base font-semibold text-foreground">{t('title.conjugations')}</Text>
       )}
 
+      {availableMoods.length > 1 && <View className="mb-2 flex-row flex-wrap gap-1">
+        {availableMoods.map(key => <Pressable key={key} accessibilityRole="tab" accessibilityState={{selected: key === selectedMood}}
+          onPress={() => setMood(key)} className={key === selectedMood ? 'rounded-md bg-highlight px-3 py-2' : 'rounded-md bg-muted px-3 py-2'}>
+          <Text className={key === selectedMood ? 'text-xs text-highlight-foreground' : 'text-xs text-muted-foreground'}>{key}</Text>
+        </Pressable>)}
+      </View>}
       {tableNames.map((table) => {
         const group = groups[table];
         if (!group || group.length === 0) return null;

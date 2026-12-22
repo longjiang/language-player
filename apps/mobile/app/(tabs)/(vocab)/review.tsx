@@ -29,6 +29,7 @@ import {
   getTestKinds,
   pronunciationReadingOf,
   surfaceFormOf,
+  findReviewEntry,
   lemmaFormOf,
   pronunciationTargetOf,
   scoreTestAnswer,
@@ -361,6 +362,8 @@ export default function ReviewScreen() {
   const webReviewUrl = `${PLATFORM_LINKS.web}/${encodeURIComponent(l1Lang.code)}/${encodeURIComponent(l2Code)}/review`;
   const dictAvailable = useOfflineDictionaryAvailable(l2Code);
   const l2SavedWords = useMemo(() => savedWords[l2Code] ?? [], [savedWords, l2Code]);
+  const savedIdsRef = useRef(new Set<string>());
+  savedIdsRef.current = new Set(l2SavedWords.map((word) => word.id));
 
   // ── Dictionary levels for today's new-card candidates ──
   // The blue deck is selected and served most-frequent-first (SPEC-066
@@ -439,9 +442,9 @@ export default function ReviewScreen() {
   const [contextTranslation, setContextTranslation] = useState<string | null>(null);
   const [showTabs, setShowTabs] = useState(false);
   /** L1-translated dictionary entry, fetched on reveal for non-English L1. */
-  const [l1Entry, setL1Entry] = useState<DictionaryEntry | null>(null);
-  /** Best text-lookup entry when the exact saved id is stale/unresolvable. */
-  const [fallbackEntry, setFallbackEntry] = useState<DictionaryEntry | null>(null);
+  const [resolvedL1Entry, setL1Entry] = useState<DictionaryEntry | null>(null);
+  /** Exact saved entry resolved through a text lookup. */
+  const [resolvedFallbackEntry, setFallbackEntry] = useState<DictionaryEntry | null>(null);
   /** Tokenized current-card context, used to resolve the true blanked surface
    *  when the record carries only lemma forms (SPEC-066). */
   const [currentTokensForCard, setCurrentTokensForCard] = useState<Array<{ text: string; lemmas?: Array<{ lemma?: string }> }> | null>(null);
@@ -712,6 +715,11 @@ export default function ReviewScreen() {
 
   // ── Derive entry for the current card from the reactive ID cache ──
   const currentDueCard = dueCards[currentIndex]?.word;
+  const activeEntryId = currentDueCard?.id;
+  // A card change renders before batched state-clearing effects run.
+  // Do not display or grade against the previous card's entry in that render.
+  const l1Entry = resolvedL1Entry?.id === activeEntryId ? resolvedL1Entry : null;
+  const fallbackEntry = resolvedFallbackEntry?.id === activeEntryId ? resolvedFallbackEntry : null;
   const wordForm = currentDueCard ? firstLookupForm(currentDueCard) : '';
   // The ID cache stores entries by their raw `entry.id` from the dictionary
   // API response — EDICT entries use bare numeric IDs ("73458"), LLM entries
@@ -726,7 +734,10 @@ export default function ReviewScreen() {
     isSameEntryId(currentDueCard.id, currentDueCard.canonicalEntry.id, baseL2ForEntry)
       ? currentDueCard.canonicalEntry
       : null;
-  const currentEntry = exactCachedEntry ?? exactCanonicalEntry ?? null;
+  const currentEntry = useMemo(() => currentDueCard
+    ? findReviewEntry(currentDueCard.id, baseL2ForEntry,
+        [exactCachedEntry, exactCanonicalEntry].filter((entry): entry is DictionaryEntry => !!entry)) ?? null
+    : null, [currentDueCard?.id, baseL2ForEntry, exactCachedEntry, exactCanonicalEntry]);
 
   // A single-char scrabble card waits for its entry's phonetics before the
   // scramble runs; the exact-id fetch (the only path to an LLM entry) must fire
@@ -752,7 +763,7 @@ export default function ReviewScreen() {
   // Old cards often have no shared-cache entry (they were never enriched
   // online). On reveal, try offline first, then the exact /dictionary/entry
   // fetch by the saved id (with the user's L1, so definitions are
-  // translated); only then fall back to a translated text-lookup entry.
+  // translated); only then search text for the exact same ID.
   useEffect(() => {
     const id = currentDueCard?.id;
     if (!id || (!showTabs && !currentScrabbleSingleChar) || fallbackEntry || l1Entry?.id === id) return;
@@ -780,8 +791,8 @@ export default function ReviewScreen() {
       });
       try {
         const entry = await getOfflineEntryById(baseL2, scopedId);
-        if (!cancelled && entry) {
-          setCachedEntryById(l2Code, entry);
+        if (!cancelled && entry && isSameEntryId(id, entry.id, baseL2ForEntry)) {
+          setCachedEntryById(l2Code, entry.id === id ? entry : { ...entry, id });
           anyEntry = true;
         }
       } catch { /* no offline dict / corrupt — try network */ }
@@ -823,16 +834,11 @@ export default function ReviewScreen() {
       }
       if (!cancelled && !l1Resolved) {
         // The saved id may be stale (e.g. the dictionary was updated and the
-        // old EDICT row no longer resolves). Fall back to the best text-lookup
-        // entry for the same head so the back side still shows a translated
-        // definition.
+        // old EDICT row no longer resolves). Search saved forms only for the exact ID; never substitute another sense.
         const base = baseL2ForEntry;
         const form = currentDueCard ? firstLookupForm(currentDueCard) : id;
         const pickBest = (results: DictionaryEntry[]): DictionaryEntry | undefined =>
-          results.find((e) => isSameEntryId(id, e.id, base))
-          ?? results.find((e) => e.head === form)
-          ?? results.find((e) => e.match_type === 'exact')
-          ?? results[0];
+          findReviewEntry(id, base, results);
         try {
           const candidates = [
             ...new Set([
@@ -847,7 +853,7 @@ export default function ReviewScreen() {
             if (cancelled) break;
             const results = await lookupL1Text(candidate, l2Code, l1Lang.code);
             const fallback = pickBest(results);
-            if (fallback) {
+            if (!cancelled && fallback) {
               setFallbackEntry(fallback);
               anyEntry = true;
               break;
@@ -1083,7 +1089,7 @@ export default function ReviewScreen() {
     // the same word (pronunciationTargetOf — SPEC-066 fix 2026-09-02).
     const targetWord = kind === 'pronunciation'
       ? pronunciationTargetOf(card.word, wordForm, entryForQuestion)
-      : wordForm;
+      : surfaceFormOf(card.word, wordForm);
     setTestSlots((prev) => {
       if (!prev[index]) return prev;
       const next = [...prev];
@@ -1226,9 +1232,9 @@ export default function ReviewScreen() {
       // then form cache) and use ITS headword as the pronunciation target —
       // the ground truth below is that entry's reading (SPEC-066 fix).
       const prefetchExact = getCachedEntryById(l2Code, card.word.id);
-      const prefetchEntry = prefetchExact
-        ?? getCachedEntries(baseCode(l2Code), word)?.find((e) => e.id === card.word.id)
-        ?? getCachedEntries(baseCode(l2Code), word)?.[0];
+      const prefetchEntry = prefetchExact && isSameEntryId(card.word.id, prefetchExact.id, baseCode(l2Code))
+        ? prefetchExact
+        : findReviewEntry(card.word.id, baseCode(l2Code), getCachedEntries(baseCode(l2Code), word) ?? []);
       const lemma = pronunciationTargetOf(card.word, word, prefetchEntry);
       const kinds: TestQuestionKind[] = getTestKinds(l2Code, surfaceFormOf(card.word, word));
       for (const kind of kinds) {
@@ -1237,7 +1243,7 @@ export default function ReviewScreen() {
           priority: 'prefetch',
           input: {
             kind,
-            wordForm: kind === 'pronunciation' ? lemma : word,
+            wordForm: kind === 'pronunciation' ? lemma : surfaceFormOf(card.word, word),
             context,
             l1Code: baseCode(l1Lang.code),
             l2Code,
@@ -1561,7 +1567,7 @@ export default function ReviewScreen() {
     setSpellResult(null);
 
     const card = cards[currentIndex];
-    if (!card) {
+    if (!card || !savedIdsRef.current.has(card.word.id)) {
       setRated(false);
       return;
     }
@@ -1636,7 +1642,7 @@ export default function ReviewScreen() {
   /** Undo the most recent rating — restores the card's previous SRS state. */
   const handleUndo = useCallback(() => {
     const state = undoRef.current;
-    if (!state) return;
+    if (!state || !savedIdsRef.current.has(state.wordId)) return;
 
     log('[srs] undo', { wordId: state.wordId, head: state.head });
     updateCard(l2Code, state.wordId, {
@@ -2393,6 +2399,7 @@ export default function ReviewScreen() {
                     ].filter((v): v is string => !!v),
                   ))}
                   highlightEntryIds={[savedWord.id]}
+                  highlightSaved={false}
                   phoneticsOnHighlight={showTabs}
                   // Spell/scrabble ask for the written form, not the meaning: the
                   // context translation is already shown pre-test by design, so the
@@ -2628,7 +2635,7 @@ export default function ReviewScreen() {
                   l2Code={l2Lang.code}
                   saveContext={displayInstance?.context}
                   contextText={displayInstance?.context?.text}
-                  contextForm={wordForm}
+                  contextForm={displayInstance?.form || wordForm}
                 />
               ) : offlineEntryLookupDone[currentCard.word.id] ? (
                 <View className="items-center justify-center py-8">

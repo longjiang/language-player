@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { NAV_GROUPS, NAV_ROUTES, navGroupsFor, type NavPlatform } from './nav';
+import { NAV_GROUPS, NAV_ROUTES, navGroupsFor, webNavHref, type NavPlatform } from './nav';
 
 /**
  * The nav registry (ADR-0060) must stay complete for both platforms.
@@ -65,6 +65,7 @@ describe('navGroupsFor', () => {
       'title.learning_path',
       'title.review',
       'title.ai_chat',
+      'title.apps',
     ]);
   });
 
@@ -78,6 +79,7 @@ describe('navGroupsFor', () => {
       'title.review',
       'title.tasks',
       'title.ai_chat',
+      'title.apps',
     ]);
   });
 
@@ -95,6 +97,7 @@ describe('navGroupsFor', () => {
       'title.learning_path',
       'title.review',
       'title.ai_chat',
+      'title.apps',
     ]);
   });
 
@@ -109,8 +112,12 @@ describe('navGroupsFor', () => {
     expect(web.dictionary).toBe('dictionary');
     expect(mobile.dictionary).toBe('/(tabs)/(vocab)');
     // Web adds the /{l1}/{l2}/ prefix itself, so its hrefs are bare segments.
-    expect(Object.values(web).every((href) => !href.startsWith('/'))).toBe(true);
-    expect(Object.values(mobile).every((href) => href.startsWith('/(tabs)/'))).toBe(true);
+    expect(Object.values(web).filter((href) => href !== '/get-apps').every((href) => !href.startsWith('/'))).toBe(true);
+    expect(web.apps).toBe('/get-apps');
+    expect(webNavHref(web.apps!, 'en', 'fr')).toBe('/get-apps');
+    expect(webNavHref(web.dictionary!, 'en', 'fr')).toBe('/en/fr/dictionary');
+    expect(mobile.apps).toBe('https://languageplayer.io/get-apps');
+    expect(Object.values(mobile).filter((href) => href !== mobile.apps).every((href) => href.startsWith('/(tabs)/'))).toBe(true);
   });
 
   it('keeps Media and Reading identical across platforms and languages', () => {

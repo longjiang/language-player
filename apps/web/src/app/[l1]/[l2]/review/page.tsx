@@ -20,6 +20,7 @@ import {
   getTestKinds,
   pronunciationReadingOf,
   surfaceFormOf,
+  findReviewEntry,
   lemmaFormOf,
   pronunciationTargetOf,
   scoreTestAnswer,
@@ -334,9 +335,9 @@ export default function ReviewPage() {
   /** Per-card L1-translated dictionary entry (fetched on reveal for non-English L1 users).
    *  Batch lookup returns English-only definitions for speed; this provides the
    *  translated version when the user actually interacts with a card. */
-  const [l1Entry, setL1Entry] = useState<DictionaryEntry | null>(null);
-  /** Best text-lookup entry when the exact saved id is stale/unresolvable. */
-  const [fallbackEntry, setFallbackEntry] = useState<DictionaryEntry | null>(null);
+  const [resolvedL1Entry, setL1Entry] = useState<DictionaryEntry | null>(null);
+  /** Exact saved entry resolved through a text lookup. */
+  const [resolvedFallbackEntry, setFallbackEntry] = useState<DictionaryEntry | null>(null);
   /** True while the exact saved entry is being fetched for the back side. */
   const [exactEntryLoading, setExactEntryLoading] = useState<Record<string, boolean>>({});
   /** Track the current card's word ID to detect unsave-triggered card changes. */
@@ -368,6 +369,8 @@ export default function ReviewPage() {
 
   const l2Code = baseCode(l2.code);
   const l2SavedWords = useMemo(() => savedWords[l2Code] ?? [], [savedWords, l2Code]);
+  const savedIdsRef = useRef(new Set<string>());
+  savedIdsRef.current = new Set(l2SavedWords.map((word) => word.id));
 
   // ── Dictionary levels for today's new-card candidates ──
   // The blue deck is selected and served most-frequent-first (SPEC-066
@@ -623,6 +626,11 @@ export default function ReviewPage() {
 
   // ── Derive entry for the current card from the reactive cache ──
   const currentDueCard = dueCards[currentIndex];
+  const activeEntryId = currentDueCard?.word?.id;
+  // A card change renders before batched state-clearing effects run.
+  // Do not display or grade against the previous card's entry in that render.
+  const l1Entry = resolvedL1Entry?.id === activeEntryId ? resolvedL1Entry : null;
+  const fallbackEntry = resolvedFallbackEntry?.id === activeEntryId ? resolvedFallbackEntry : null;
   const wordForm = currentDueCard?.word ? firstLookupForm(currentDueCard.word) : '';
   const allCachedEntries = useEntryCache(l2Code, wordForm);
   const exactCachedEntry = useEntryByIdCache(l2Code, currentDueCard?.word.id ?? '');
@@ -631,17 +639,18 @@ export default function ReviewPage() {
   const cachedEntry = useMemo(() => {
     const sw = currentDueCard?.word;
     if (!sw) return null;
-    if (exactCachedEntry) return exactCachedEntry;
+    const exact = findReviewEntry(sw.id, baseCode(l2Code), exactCachedEntry ? [exactCachedEntry] : []);
+    if (exact) return exact;
     // Try each form (including kana/kanji variants) to find a cache match
     for (const form of sw.forms) {
       const entries = getCachedEntries(l2Code, form);
       if (entries) {
-        const match = entries.find((e) => e.id === sw.id);
+        const match = findReviewEntry(sw.id, baseCode(l2Code), entries);
         if (match) return match;
       }
     }
     // Fall back to the reactive hook value for forms[0]
-    return allCachedEntries?.find((e) => e.id === sw.id) ?? null;
+    return findReviewEntry(sw.id, baseCode(l2Code), allCachedEntries ?? []) ?? null;
   }, [currentDueCard?.word?.id, currentDueCard?.word?.forms, exactCachedEntry, l2Code, wordForm, allCachedEntries]);
 
   const currentEntry = useMemo((): DictionaryEntry | null => {
@@ -716,7 +725,7 @@ export default function ReviewPage() {
     setSpellResult(null);
 
     const card = cards[currentIndex];
-    if (!card) {
+    if (!card || !savedIdsRef.current.has(card.word.id)) {
       setRated(false);
       return;
     }
@@ -777,7 +786,7 @@ export default function ReviewPage() {
   /** Undo the most recent rating — restores the card's previous SRS state. */
   const handleUndo = useCallback(() => {
     const state = undoRef.current;
-    if (!state) return;
+    if (!state || !savedIdsRef.current.has(state.wordId)) return;
 
     updateCard(l2Code, state.wordId, {
       ...state.prevSrs,
@@ -828,7 +837,7 @@ export default function ReviewPage() {
     // the same word (pronunciationTargetOf — SPEC-066 fix 2026-09-02).
     const targetWord = kind === 'pronunciation'
       ? pronunciationTargetOf(card.word, wordForm, entryForQuestion)
-      : wordForm;
+      : surfaceFormOf(card.word, wordForm);
     setTestSlots((prev) => {
       if (!prev[index]) return prev;
       const next = [...prev];
@@ -973,7 +982,7 @@ export default function ReviewPage() {
           priority: 'prefetch',
           input: {
             kind,
-            wordForm: kind === 'pronunciation' ? lemma : word,
+            wordForm: kind === 'pronunciation' ? lemma : surfaceFormOf(card.word, word),
             context,
             l1Code: baseCode(l1.code),
             l2Code,
@@ -1307,7 +1316,7 @@ export default function ReviewPage() {
     // The first card is not a change. The auto-loader effect runs before this
     // effect on the initial render, so invalidating here would discard the
     // first request and leave its spinner stuck on a stale response.
-    if (lastCardIdRef.current === null) {
+    if (lastCardIdRef.current === null && savedIdsRef.current.has(currentId)) {
       lastCardIdRef.current = currentId;
       return;
     }
@@ -1742,16 +1751,10 @@ export default function ReviewPage() {
       }
 
       // The saved id may be stale (e.g. the dictionary was updated and the old
-      // EDICT row no longer resolves). Fall back to the best text-lookup entry
-      // for the same head so the back side still shows a definition. The
-      // bookmark reflects the current entry id, so it won't falsely show as
-      // saved.
+      // EDICT row no longer resolves). Search saved forms only for the exact ID; never substitute another sense.
       if (!cancelled && !exactFound) {
         const pickBest = (results: DictionaryEntry[]): DictionaryEntry | undefined =>
-          results.find((e) => isSameEntryId(id, e.id, base))
-          ?? results.find((e) => e.head === form)
-          ?? results.find((e) => e.match_type === 'exact')
-          ?? results[0];
+          findReviewEntry(id, base, results);
 
         const candidates = [
           ...new Set([
@@ -1784,7 +1787,7 @@ export default function ReviewPage() {
                 results: results.map((r) => ({ id: r.id, head: r.head, match_type: r.match_type })),
               });
               const found = pickBest(results);
-              if (found) {
+              if (!cancelled && found) {
                 setFallbackEntry(found);
                 break;
               }
@@ -2160,6 +2163,7 @@ export default function ReviewPage() {
                 highlightForm={wordCtx.form}
                 highlightForms={highlightForms}
                 highlightEntryIds={targetHighlightEntryIds}
+                highlightSaved={false}
                 phoneticsOnHighlight={showDefinition}
                 // Spell/scrabble modes ask for the written form, not the meaning:
                 // the context translation is already shown pre-test by design, so
@@ -2470,7 +2474,7 @@ export default function ReviewPage() {
                 embedded
                 l2Code={l2Code}
                 l1Code={baseCode(l1.code)}
-                saveContext={{ form: wordForm, text: wordCtx.text, youtube_id: wordCtx.youtube_id, videoTitle: wordCtx.videoTitle }}
+                saveContext={{ form: wordCtx.form || wordForm, text: wordCtx.text, youtube_id: wordCtx.youtube_id, videoTitle: wordCtx.videoTitle }}
                 contextText={wordCtx.text}
                 contextForm={wordCtx.form}
                 onCardClick={(e) => { const dictId = e.dictionary?.id ?? 'llm'; router.push(buildEntryRoute(l1.code, l2.code, dictId, e.id)); }}

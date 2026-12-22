@@ -21,6 +21,7 @@ interface DictionaryEntryTabsProps {
   /** SPEC-148: context is the initial panel for an in-place lookup. */
   contextPanel?: React.ReactNode;
   selection?: string;
+  onContextLemma?: (lemma: string, pos?: string) => void;
   /** Lookup surface after the popup finishes without an entry. */
   fallbackTerm?: string;
   /** Context for the save/bookmark button (passed through to DictionaryEntryCard). */
@@ -57,6 +58,7 @@ export function DictionaryEntryTabs({
   entry,
   contextPanel,
   selection,
+  onContextLemma,
   fallbackTerm,
   saveContext,
   l2Code,
@@ -73,15 +75,17 @@ export function DictionaryEntryTabs({
   const isControlled = controlledTab !== undefined;
   const initialTab = contextPanel ? 'context' : fallbackTerm ? 'external' : showDefinitionTab ? 'word' : 'examples';
   const [internalTab, setInternalTab] = useState<{ entryId?: string; key: string }>();
-  const [selectionEntryId, setSelectionEntryId] = useState<string>();
+  const [scopeOverride, setScopeOverride] = useState<{ entryId: string; selection: string | undefined; useSelection: boolean }>();
   const entryId = entry?.id;
-  const useSelection = !!entryId && selectionEntryId === entryId;
-  const setUseSelection = (value: boolean) => setSelectionEntryId(value ? entryId : undefined);
-  const tab = controlledTab ?? (internalTab?.entryId === entryId ? internalTab?.key : undefined) ?? initialTab;
+  const tabIdentity = embedded && selection ? selection : entryId;
+  const useSelection = !!entryId && (scopeOverride?.entryId === entryId && scopeOverride.selection === selection
+    ? scopeOverride.useSelection : !!selection && selection !== entry?.head);
+  const setUseSelection = (value: boolean) => { if (entryId) setScopeOverride({ entryId, selection, useSelection: value }); };
+  const tab = controlledTab ?? (internalTab?.entryId === tabIdentity ? internalTab?.key : undefined) ?? initialTab;
 
   const handleTabChange = (key: string) => {
     if (onTabChange) onTabChange(key);
-    if (!isControlled) setInternalTab({ entryId, key });
+    if (!isControlled) setInternalTab({ entryId: tabIdentity, key });
   };
 
   // Traditional-script form for CJK-friendly sources (e.g. Moedict in the
@@ -124,7 +128,7 @@ export function DictionaryEntryTabs({
           className={panelClass} contentClassName={panelPadding} fitPopupTabs={embedded}>
           {selected === 'context' && contextPanel}
           {selected === 'deepseek' && fallbackTerm && <AiExplanation key={fallbackTerm} word={fallbackTerm}
-            contextText={contextText} entryFound={false} autoLoad followUpPresets={DEFAULT_AI_FOLLOW_UPS} />}
+            contextText={contextText} onContextLemma={onContextLemma} entryFound={false} autoLoad followUpPresets={DEFAULT_AI_FOLLOW_UPS} />}
           {selected === 'external' && fallbackTerm && <ExternalSearch term={fallbackTerm} l1Code={l1Code ?? 'en'} l2Code={l2Code} />}
         </TabbedPanel>
       </div>
@@ -184,10 +188,10 @@ export function DictionaryEntryTabs({
         {effectiveTab === 'context' && contextPanel}
         {(effectiveTab === 'deepseek' || effectiveTab === 'external') && selection && selection !== entry.head && (
           <div className="mb-2 flex flex-wrap gap-2">
-            {[entry.head, selection].map((term, i) => (
-              <button key={term} type="button" aria-pressed={useSelection === !!i}
+            {[selection, entry.head].map((term, i) => (
+              <button key={term} type="button" aria-pressed={useSelection === !i}
                 className="rounded-md bg-muted px-3 py-2 text-sm aria-pressed:bg-highlight aria-pressed:text-highlight-foreground"
-                onClick={() => setUseSelection(!!i)}>{term}</button>
+                onClick={() => setUseSelection(!i)}>{term}</button>
             ))}
           </div>
         )}
@@ -205,6 +209,7 @@ export function DictionaryEntryTabs({
         {effectiveTab === 'deepseek' && (
           <AiExplanation key={String(useSelection)}
             word={useSelection && selection ? selection : entry.head}
+        onContextLemma={!selection || useSelection || selection === entry.head ? onContextLemma : undefined}
             contextText={contextText}
             contextForm={useSelection ? undefined : contextForm}
             entryFound={true}

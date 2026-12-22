@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { pdfSavedPhraseAt, pdfSavedWordSpans } from './pdf-saved-word-spans';
+import { pdfSavedPhraseAt, pdfSavedFormsWithCanonicalHeads, pdfSavedWordSpans } from './pdf-saved-word-spans';
 
 const selections = (text: string, words: string[]) =>
   pdfSavedWordSpans(text, new Set(words)).map(({ start, end }) => text.slice(start, end));
@@ -51,4 +51,17 @@ it('opens the saved phrase from either line, not the whitespace between lines', 
   expect(pdfSavedPhraseAt([phrase], { x: 0.6, y: 0.12 })).toBe(phrase);
   expect(pdfSavedPhraseAt([phrase], { x: 0.2, y: 0.22 })).toBe(phrase);
   expect(pdfSavedPhraseAt([phrase], { x: 0.3, y: 0.18 })).toBeUndefined();
+});
+
+it('marks the pinned canonical head when the saved occurrence is inflected', () => {
+  const saved = { id: 'w123', form: 'alcanzó' };
+  const unrelated = { id: 'w456', form: 'cargos' };
+  const { savedFormSet, savedRecordByForm } = pdfSavedFormsWithCanonicalHeads(
+    new Map([[saved.form, saved], [unrelated.form, unrelated]]),
+    [saved, unrelated], record => record.id === saved.id ? 'alcanzar' : undefined,
+  );
+  const page = 'oportunidad para alcanzar, de manera pacífica';
+  expect(pdfSavedWordSpans(page, savedFormSet).map(span => page.slice(span.start, span.end))).toEqual(['alcanzar']);
+  expect(savedRecordByForm.get('alcanzar')).toBe(saved);
+  expect(savedFormSet.has('cargo')).toBe(false);
 });

@@ -1,0 +1,51 @@
+import type { DictionaryEntry } from '@langplayer/shared';
+type PopupResult = { entries: DictionaryEntry[]; recovered: string[] | null };
+const results = new Map<string, PopupResult>();
+const contextual = new Map<string,{lemma:string;pos?:string;entries:DictionaryEntry[]}>();
+export const contextLemmaKey = (l2:string,l1:string,surface:string,context:string) => JSON.stringify([l2,l1,surface,context]);
+export const readContextLemma = (key:string) => contextual.get(key);
+export function storeContextLemma(key:string,value:{lemma:string;pos?:string;entries:DictionaryEntry[]}) { boundedSet(contextual,key,value); }
+const translations = new Map<string, Promise<string | null>>();
+export const popupLookupKey = (l2:string,l1:string,word:string,lemmas:string[],context?:string) => JSON.stringify([l2,l1,word,lemmas,context ?? ""]);
+function boundedSet<T>(map:Map<string,T>,key:string,value:T) {
+  if (map.size >= 256 && !map.has(key)) map.delete(map.keys().next().value!);
+  map.set(key,value);
+}
+export const readPopupResult = (key:string) => results.get(key);
+export function storePopupResult(key:string,value:PopupResult) {
+  if (value.entries.length) boundedSet(results,key,value);
+}
+export function cachedPopupTranslation(context:string,l1:string,l2:string,load:()=>Promise<string|null|undefined>) {
+  const key = JSON.stringify([context,l1,l2]);
+  const saved=translations.get(key);
+  if (saved) return saved;
+  const request=Promise.resolve().then(load).then(value=>{
+    if (!value || value===context) { translations.delete(key); return null; }
+    return value;
+  },()=>{translations.delete(key);return null;});
+  boundedSet(translations,key,request);
+  return request;
+}
+/** The machine-readable first line of a contextual Explain response. */
+export function parseContextLemma(text:string):string|null {
+  const match=text.match(/^\s*LEMMA:\s*([^\r\n]+)\r?\n/i);
+  const lemma=match?.[1]?.split("|")[0]?.trim().replace(/^[`*"']+|[`*"']+$/g,'').trim();
+  return lemma && lemma.length<=100 && /^[\p{L}\p{M}][\p{L}\p{M}\s'’.-]*$/u.test(lemma) ? lemma : null;
+}
+export function parseContextLemmaPos(text:string):string|undefined {
+  const match = text.match(/^\s*LEMMA:[^\r\n|]+\|\s*([a-z ]+)\r?\n/i);
+  return match?.[1]?.trim().toLowerCase();
+}
+export const contextualLemmaInstruction = '\n\nStart the response with one plain-text line exactly in the format LEMMA: <dictionary citation form of the selected word or expression IN THIS SENTENCE> | <English part of speech, e.g. noun, adjective, verb, phrase>. For a plural noun use its singular, for an inflected verb its infinitive, for a fixed phrase its canonical phrase. Ignore a proposed dictionary head if it does not fit the selected text. Do not translate the lemma. Then explain normally.';
+
+/** The fallback endpoint may return substring-only guesses for spaced languages. */
+export function relevantPopupFallback(entries:DictionaryEntry[],l2:string) {
+  return ['zh','lzh','ja','th','lo','km','my'].includes(l2.split('-')[0]!) ? entries : entries.filter(e=>e.match_type!=='fuzzy');
+}
+/** Exact-head tests only. Spanish plural forms may have lost the final e in
+ * automatic stemming. Check both possible singulars without accepting fuzzy hits. */
+export function popupLookupTexts(l2:string,surface:string,lemmas:string[]) {
+  const variants = l2.split('-')[0]==='es' && /^\p{L}{4,}s$/u.test(surface) && lemmas.some(l=>l===surface.slice(0,-2))
+    ? [surface.slice(0,-1)] : [];
+  return [...new Set([...lemmas,...variants,surface])];
+}

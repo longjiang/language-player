@@ -887,3 +887,7 @@ Three implementation notes belong here rather than in the body:
    skipped), so `tête` no longer asks about "a bright spark". It is still one sense, and a learner
    who knows a different one is marked wrong — "any listed sense counts" needs answer-capture UI
    and is deferred.
+
+### Result history access (2026-12-22)
+
+Expose a History action on the Study → Level Test screen in every phase, including the intro before a test and any in-progress assessment. Show the existing device-local saved results for the selected L2 newest first, identified by completion date/time and level. Selecting a result displays its original score, range, band chart and saved answers without applying a level, starting a retake or altering the current assessment. Back returns to the history list, then to the unchanged current screen. Show an empty state when no result is stored. Preserve the existing per-L2 twenty-result retention; do not fabricate results or introduce server sync.

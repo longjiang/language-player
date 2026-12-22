@@ -21,6 +21,7 @@ interface DictionaryEntryTabsProps {
   /** SPEC-148: context is the initial panel for an in-place lookup. */
   contextPanel?: React.ReactNode;
   selection?: string;
+  onContextLemma?: (lemma: string, pos?: string) => void;
   /** Lookup surface after the popup finishes without an entry. */
   fallbackTerm?: string;
   /** Language-specific level label formatter (passed through to DictionaryEntryCard). */
@@ -59,6 +60,7 @@ export function DictionaryEntryTabs({
   entry,
   contextPanel,
   selection,
+  onContextLemma,
   fallbackTerm,
   saveContext,
   l2Code,
@@ -78,15 +80,17 @@ export function DictionaryEntryTabs({
   const isControlled = controlledTab !== undefined;
   const initialTab = contextPanel ? 'context' : fallbackTerm ? 'external' : showDefinitionTab ? 'word' : 'examples';
   const [internalTab, setInternalTab] = useState<{ entryId?: string; key: string }>();
-  const [selectionEntryId, setSelectionEntryId] = useState<string>();
+  const [scopeOverride, setScopeOverride] = useState<{ entryId: string; selection: string | undefined; useSelection: boolean }>();
   const entryId = entry?.id;
-  const useSelection = !!entryId && selectionEntryId === entryId;
-  const setUseSelection = (value: boolean) => setSelectionEntryId(value ? entryId : undefined);
-  const tab = controlledTab ?? (internalTab?.entryId === entryId ? internalTab?.key : undefined) ?? initialTab;
+  const tabIdentity = embedded && selection ? selection : entryId;
+  const useSelection = !!entryId && (scopeOverride?.entryId === entryId && scopeOverride.selection === selection
+    ? scopeOverride.useSelection : !!selection && selection !== entry?.head);
+  const setUseSelection = (value: boolean) => { if (entryId) setScopeOverride({ entryId, selection, useSelection: value }); };
+  const tab = controlledTab ?? (internalTab?.entryId === tabIdentity ? internalTab?.key : undefined) ?? initialTab;
 
   const handleTabChange = (key: string) => {
     if (onTabChange) onTabChange(key);
-    if (!isControlled) setInternalTab({ entryId, key });
+    if (!isControlled) setInternalTab({ entryId: tabIdentity, key });
   };
 
   // ── Inflected search terms (SPEC-109: groups + loading feed the forms filter) ──
@@ -108,7 +112,7 @@ export function DictionaryEntryTabs({
     const panels = fallbackTerm ? [
       <View key="explain" className="pt-4">
         {selected === 'deepseek' && <AiExplanation key={fallbackTerm} word={fallbackTerm} contextText={contextText}
-          entryFound={false} autoLoad keyboardAwareParent={keyboardAwareParent} followUpPresets={DEFAULT_AI_FOLLOW_UPS} />}
+          onContextLemma={onContextLemma} entryFound={false} autoLoad keyboardAwareParent={keyboardAwareParent} followUpPresets={DEFAULT_AI_FOLLOW_UPS} />}
       </View>,
       <View key="external" className="pt-4">
         {selected === 'external' && <ExternalSearch term={fallbackTerm} l1Code={effectiveL1} l2Code={l2Code} l2Name={l2Lang.name} />}
@@ -165,11 +169,11 @@ export function DictionaryEntryTabs({
   // Tab content panels — order must match the tabs array above
   const scope = selection && selection !== entry.head ? (
     <View className="flex-row flex-wrap gap-2">
-      {[entry.head, selection].map((term, i) => (
-        <Pressable key={term} accessibilityRole="button" accessibilityState={{selected: useSelection === !!i}}
-          className={useSelection === !!i ? 'rounded-md bg-highlight p-2' : 'rounded-md bg-muted p-2'}
-          onPress={() => setUseSelection(!!i)}>
-          <Text className={useSelection === !!i ? 'text-highlight-foreground' : 'text-foreground'}>{term}</Text>
+      {[selection, entry.head].map((term, i) => (
+        <Pressable key={term} accessibilityRole="button" accessibilityState={{selected: useSelection === !i}}
+          className={useSelection === !i ? 'rounded-md bg-highlight p-2' : 'rounded-md bg-muted p-2'}
+          onPress={() => setUseSelection(!i)}>
+          <Text className={useSelection === !i ? 'text-highlight-foreground' : 'text-foreground'}>{term}</Text>
         </Pressable>
       ))}
     </View>
@@ -201,6 +205,7 @@ export function DictionaryEntryTabs({
       <AiExplanation key={String(useSelection)}
         keyboardAwareParent={keyboardAwareParent}
         word={useSelection && selection ? selection : entry.head}
+        onContextLemma={!selection || useSelection || selection === entry.head ? onContextLemma : undefined}
         contextText={contextText}
         contextForm={useSelection ? undefined : contextForm}
         entryFound={true}

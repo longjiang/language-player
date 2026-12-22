@@ -1,4 +1,6 @@
 'use client';
+import { ExplanationLookupContext } from '@/components/explanation-lookup-context';
+import { popupLookupKey, contextLemmaKey, readContextLemma, storeContextLemma, readPopupResult, storePopupResult, cachedPopupTranslation, relevantPopupFallback, popupLookupTexts } from '@langplayer/utils';
 
 import { useEffect, useLayoutEffect, useState, useCallback, useMemo, useRef, type CSSProperties } from 'react';
 import { useRouter } from 'next/navigation';
@@ -87,7 +89,7 @@ function ContextSentenceSection({ context, surface, highlightRange, l2Code, l1Co
   useEffect(() => {
     if (!shown || !canTranslate || !online || readerTranslation !== undefined || translation !== undefined) return;
     let active = true;
-    const request = loadReaderTranslation?.() ?? translateText(context, l1Code, l2Code);
+    const request = cachedPopupTranslation(context,l1Code,l2Code,()=>loadReaderTranslation?.() ?? translateText(context,l1Code,l2Code));
     void request.then(tr => {
       if (active) setTranslation(!tr || tr === context ? null : tr);
     }).catch(() => { if (active) setTranslation(null); });
@@ -158,9 +160,7 @@ export function DictionaryPopup({
   const [copied, setCopied] = useState(false);
 
   const replaceContextLookup = useCallback((next: LemmatizedToken, phrase: boolean, range?: PopupContextRange) => {
-    if (phrase === extractPhrases && (next === token || (next.text === token.text
-        && next.pronunciation === token.pronunciation
-        && JSON.stringify(next.lemmas) === JSON.stringify(token.lemmas)))) {
+    if (phrase === extractPhrases && (next === token || (next.text === token.text))) {
       if (range) setContextLookup(previous => ({ token: previous?.token ?? next, phrase, range }));
       return;
     }
@@ -247,6 +247,21 @@ export function DictionaryPopup({
     }
   }, [l1Code, l2Code]);
 
+  const contextualLookupRef = useRef('');
+  contextualLookupRef.current = JSON.stringify([token.text, context?.text, l2Code,l1Code]);
+  const addContextLemma = useCallback(async (head: string, pos?: string) => {
+    const identity = contextualLookupRef.current;
+    const base = baseCode(l2Code);
+    const key = contextLemmaKey(base,l1Code,token.text,context?.text ?? "");
+    await bulkLookupWords([{text:head,l2Code:base}],PYTHON_API_URL);
+    const exact = (getCachedEntries(base,head) ?? []).filter(e=>isExactPopupHead(head,e.head,base));
+    exact.sort((a,b)=>Number(b.part_of_speech===pos)-Number(a.part_of_speech===pos));
+    storeContextLemma(key,{lemma:head,pos,entries:exact});
+    if (identity !== contextualLookupRef.current) return;
+    setRecovered(previous=>[...new Set([head,...(previous ?? token.lemmas.map(l=>l.lemma))])]);
+    if (exact.length) setEntries(previous=>mergePopupEntryGroups([exact,previous]));
+  },[l2Code,l1Code,token.text,token.lemmas,context?.text]);
+
   // ── Phrase extraction (selection popup) ──
   // Ask the LLM for the canonical forms of the main words/phrases in the
   // selected snippet, then look each phrase up through the standard dictionary
@@ -289,7 +304,7 @@ export function DictionaryPopup({
             results.push(...cached);
             continue;
           }
-          const found = (await lookupWord(phrase, controller.signal))?.results ?? [];
+          const found = ((await lookupWord(phrase, controller.signal))?.results ?? []).filter(e=>isExactPopupHead(phrase,e.head,l2Code));
           if (cancelled) break;
           if (found.length > 0) {
             setCachedEntries(l2Code, phrase, found);
@@ -341,9 +356,19 @@ export function DictionaryPopup({
         .filter((t, i, a) => t && a.indexOf(t) === i);
       // Lemma order is the tokenizer's ranking (lemma[0] is the primary
       // analysis), so it is also the card order. The surface form comes last.
-      const texts = [...lemmaTexts, token.text].filter((t, i, a) => a.indexOf(t) === i);
+      const texts = popupLookupTexts(l2Code,token.text,lemmaTexts);
 
       const base = baseCode(l2Code);
+      const popupKey = popupLookupKey(base,l1Code,token.text,lemmaTexts,context?.text);
+      const prior = readPopupResult(popupKey);
+      const contextualKey = contextLemmaKey(base,l1Code,token.text,context?.text ?? "");
+      const withContext = (entries:DictionaryEntry[]) => mergePopupEntryGroups([readContextLemma(contextualKey)?.entries,entries]);
+      const withLemma = (heads:string[]|null) => {
+        const current = readContextLemma(contextualKey);
+        return current ? [...new Set([current.lemma,...(heads ?? lemmaTexts)])] : heads;
+      };
+      let recoveredLemmas: string[] | null = null;
+      if (prior) { setEntries(withContext(prior.entries)); setRecovered(withLemma(prior.recovered)); setLoading(false); return; }
       // The batch cache is keyed by the base L2 code (TokenizedText enqueues
       // baseCode(l2Code)); the mounted code is checked too so a regional code
       // such as "zh-Hans" still reads what the batch wrote.
@@ -397,16 +422,16 @@ export function DictionaryPopup({
       // for each of them would add LLM cards (and calls) for readings the
       // learner did not ask about.
       const primaryText = lemmaTexts[0] ?? token.text;
-      if (!groups.has(primaryText)) {
+      if (!groups.size) {
         setLoading(true);
         const response = await lookupWord(primaryText, controller.signal, token.text);
-        const results = response?.results ?? [];
+        const results = relevantPopupFallback(response?.results ?? [],l2Code);
         if (cancelled) return;
         if (results.length > 0) {
           for (const e of results) {
             if (!e.match_type) e.match_type = primaryText === token.text ? 'exact' : 'lemma';
           }
-          if (response?.recovery) setRecovered(popupLemmas(lemmaTexts, response.recovery));
+          if (response?.recovery) { recoveredLemmas = popupLemmas(lemmaTexts, response.recovery); setRecovered(recoveredLemmas); }
           else setCachedEntries(l2Code, primaryText, results);
           // lookupWord always sends l1 — when non-English, the results are
           // already L1-translated; index them by id so the review back side
@@ -422,8 +447,9 @@ export function DictionaryPopup({
       const surfaceEntries = groups.get(token.text) ?? [];
 
       if (!cancelled) {
-        const merged = mergePopupEntryGroups(texts.map((t) => groups.get(t) ?? []));
-        setEntries(merged);
+        const merged = relevantPopupFallback(mergePopupEntryGroups(texts.map((t) => groups.get(t) ?? [])),l2Code);
+        setEntries(withContext(merged)); setRecovered(withLemma(recoveredLemmas));
+        storePopupResult(popupKey,{entries:merged,recovered: recoveredLemmas});
         setLoading(false);
         log(`🎙 POPUP-LOOKUP word=${JSON.stringify(token.text)} lemma=${JSON.stringify(token.lemmas[0]?.lemma ?? null)} lemmas=${JSON.stringify(lemmaTexts)} pron=${JSON.stringify(token.pronunciation ?? null)} primary=${JSON.stringify(primaryText)} groups=${JSON.stringify(texts.map((t) => ({ text: t, heads: (groups.get(t) ?? []).map((e) => e.head), ids: (groups.get(t) ?? []).map((e) => e.id) })))} entries=${JSON.stringify(merged.map((e) => ({ id: e.id, head: e.head })))} surface=${JSON.stringify(surfaceEntries.map((e) => ({ id: e.id, head: e.head })))}`);
 
@@ -461,7 +487,9 @@ export function DictionaryPopup({
           // Swap in L1-translated versions of the displayed entries; keep any
           // entry the lookup didn't translate.
           if (!cancelled && byId.size > 0) {
-            setEntries(merged.map((e) => byId.get(e.id) ?? e));
+            const translated = merged.map((e) => byId.get(e.id) ?? e);
+            setEntries(withContext(translated));
+            storePopupResult(popupKey,{entries: translated,recovered: recoveredLemmas});
           }
         }
       }
@@ -478,7 +506,7 @@ export function DictionaryPopup({
       cancelled = true;
       controller.abort();
     };
-  }, [token, lookupWord, l2Code, l1Code]);
+  }, [token, lookupWord, l2Code, l1Code, context?.text]);
 
   // IDs loaded for this token: the standard lookup results plus any phrase
   // cards. A word saved from the /extract-phrases "Phrases" section carries the
@@ -554,7 +582,7 @@ export function DictionaryPopup({
     });
   }, [unmatchedSavedWords, token.text, entries, phraseCards]);
 
-  const choices = popupChoices(mergePopupEntryGroups([resolvedSavedEntries, entries, phraseCards]), t);
+  const choices = popupChoices(mergePopupEntryGroups([resolvedSavedEntries, phraseCards, entries]), t);
   const active = choices.find(item => item.key === activeKey) ?? choices[0];
   const entryStrip = useRef<HTMLDivElement>(null);
   const activeChip = useRef<HTMLButtonElement>(null);
@@ -699,10 +727,12 @@ export function DictionaryPopup({
             </>
           ) : null}
           {(active || sentence || (!loading && !phraseLoading)) && (
-            <DictionaryEntryTabs entry={active?.entry} embedded
+            <ExplanationLookupContext.Provider value={lookupContextToken}>
+              <DictionaryEntryTabs entry={active?.entry} embedded
               fallbackTerm={!active && !loading && !phraseLoading ? token.text : undefined}
               l2Code={l2Code} l1Code={l1Code} contextPanel={sentence}
-              contextText={context?.text} contextForm={token.text} selection={token.text} />
+              contextText={context?.text} contextForm={token.text} selection={token.text} onContextLemma={(head,pos) => { void addContextLemma(head,pos).catch(() => {}); }} />
+            </ExplanationLookupContext.Provider>
           )}
           {/* Unrecognized saved words (Tier 2 — legacy data) */}
           {!loading && unmatchedSavedWords.length > 0 && unmatchedSavedWords.map((sw) => (

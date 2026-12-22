@@ -29,6 +29,7 @@ import {
   spellSurfaceInContext,
   stringSimilarity,
   surfaceFormOf,
+  findReviewEntry,
   validateSrsDefinitionChoices,
   validateSrsPronunciationChoices,
 } from './srs-test-mode';
@@ -909,5 +910,24 @@ describe('formatDefinitionList (spell/scrabble card-front definitions line)', ()
     expect(formatDefinitionList([], 'zh')).toBe('');
     expect(formatDefinitionList(undefined, 'zh')).toBe('');
     expect(formatDefinitionList(null, 'zh')).toBe('');
+  });
+});
+
+describe('review entry identity', () => {
+  it('does not replace a missing saved sense with a different lookup match', () => {
+    const alternate = { id: 'fincar-verb', head: 'fincar' };
+    expect(findReviewEntry('llm-es-123', 'es', [alternate])).toBeUndefined();
+    const saved = { id: 'llm-es-123', head: 'fincada' };
+    expect(findReviewEntry(saved.id, 'es', [alternate, saved])).toBe(saved);
+  });
+
+  it('normalizes a scoped API entry without changing its saved identity', () => {
+    expect(findReviewEntry('llm-es-123', 'es', [{ id: 'es-123', head: 'fincada' }]))
+      .toEqual({ id: 'llm-es-123', head: 'fincada' });
+  });
+
+  it('tests the contextual inflection rather than the first canonical form', () => {
+    expect(surfaceFormOf({ forms: ['fincar', 'fincada'], context: { form: 'fincada' } }, 'fincar'))
+      .toBe('fincada');
   });
 });

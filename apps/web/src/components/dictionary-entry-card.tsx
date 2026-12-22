@@ -401,13 +401,13 @@ export function DictionaryEntryCard({
   if (!isFull) {
     return (
       <div
-        className={`flex flex-col text-sm ${mergedPopupHeader ? '' : 'rounded-lg border bg-card p-3 shadow-sm'} ${
+        className={`flex flex-col text-sm ${mergedPopupHeader ? '' : popup ? 'rounded-lg border bg-card px-3 pt-1 pb-2 shadow-sm' : 'rounded-lg border bg-card p-3 shadow-sm'} ${
           onClick && !headOnlyLink ? 'transition-colors hover:bg-muted/30 cursor-pointer' : ''
         }`}
         onClick={!headOnlyLink ? () => onClick?.(entry) : undefined}
       >
         {/* Header */}
-        <div className="flex items-start gap-2">
+        <div className={popup ? "flex items-center gap-2" : "flex items-start gap-2"}>
           <div className={`flex min-w-0 flex-1 flex-wrap items-center gap-2 ${popup && !mergedPopupHeader && saveContext ? 'min-h-11 content-center' : ''}`}>
             {!mergedPopupHeader && (headOnlyLink && onClick ? (
               /* Popup mode: only the head word navigates to the detail page. */
@@ -448,7 +448,7 @@ export function DictionaryEntryCard({
         </div>
 
         {popup ? (
-          <div className="mt-2">
+          <div className="mt-1">
             <DictionaryInlineDefinitions key={entry.id} definitions={entry.definitions} partOfSpeech={popupPartOfSpeech(entry.part_of_speech, t)} moreLabel={t('action.show_more')} lessLabel={t('action.show_less')} />
           </div>
         ) : (entry.part_of_speech || entry.definitions.length > 0) && (
@@ -499,8 +499,8 @@ export function DictionaryEntryCard({
 
         {/* Saved metadata — date, context sentence, source type + title */}
         {savedRecord && (
-          <div className="mt-2 text-xs text-muted-foreground">
-            <p className="line-clamp-3" lang={glyphLang}>
+          <div className={popup ? "mt-1 text-xs text-muted-foreground" : "mt-2 text-xs text-muted-foreground"}>
+            <p className={popup ? "line-clamp-2" : "line-clamp-3"} lang={glyphLang}>
               <BookmarkCheck className="inline h-3 w-3 align-[-2px]" />
               {' '}
               <span className="whitespace-nowrap">{saveDateStr}</span>

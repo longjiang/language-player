@@ -1,3 +1,4 @@
+import { ExplanationLookupContext } from '@/components/dictionary/ExplanationLookupContext';
 import React, { Suspense, useMemo } from 'react';
 import { View, Text, Image, useWindowDimensions } from 'react-native';
 import type { ContentBlock, FormatRange, TextBlock } from '@langplayer/shared';
@@ -402,6 +403,7 @@ function TokenizedCodeSpans({
   textScale: number;
   lineHeightScale: number;
 }) {
+  const lookup = React.useContext(ExplanationLookupContext);
   const segments = useMemo(
     () => splitByCodeFormats(block.text, block.formats),
     [block.text, block.formats],
@@ -425,6 +427,7 @@ function TokenizedCodeSpans({
               byeonggi={false}
               mode="normal"
               bold
+              onWordLookup={lookup ? (word, lemmas, pronunciation) => lookup(word, lemmas, pronunciation) : undefined}
               onOpenLink={onOpenLink}
               textScale={textScale}
             />

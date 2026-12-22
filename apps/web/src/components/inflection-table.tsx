@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useInflection } from '@langplayer/api-client';
 import { isInflectable, type InflectedForm } from '@langplayer/shared';
-import { impliesNoInflection } from '@langplayer/utils';
+import { impliesNoInflection, spanishConjugations, SPANISH_MOODS, type SpanishMood } from '@langplayer/utils';
 import { Loader2 } from 'lucide-react';
 import { useT } from '@/hooks/use-t';
 import { useGlyphLang } from '@/hooks/use-glyph-lang';
@@ -64,6 +64,7 @@ export function InflectionTable({ head, l2Code, partOfSpeech, embedded = false }
   const inflection = useInflection();
   const t = useT();
   const glyphLang = useGlyphLang(l2Code);
+  const [mood, setMood] = useState<SpanishMood>('Indicativo');
   const [forms, setForms] = useState<InflectedForm[] | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -78,6 +79,7 @@ export function InflectionTable({ head, l2Code, partOfSpeech, embedded = false }
     if (!isSupported || fabricated || !head) return;
 
     let cancelled = false;
+    setMood('Indicativo');
     setLoading(true);
     setError(null);
 
@@ -145,8 +147,11 @@ export function InflectionTable({ head, l2Code, partOfSpeech, embedded = false }
   if (!forms || forms.length <= 1) return null;
 
   // ── Group by table ──
+  const moods = l2Code.split('-')[0] === 'es' ? spanishConjugations(forms) : undefined;
+  const availableMoods = moods ? SPANISH_MOODS.filter(key => moods[key].length > 0) : [];
+  const selectedMood = availableMoods.includes(mood) ? mood : availableMoods[0];
   const groups: Record<string, InflectedForm[]> = {};
-  for (const f of forms) {
+  for (const f of moods && selectedMood ? moods[selectedMood] : forms) {
     const key = f.table;
     if (!groups[key]) groups[key] = [];
     groups[key]!.push(f);
@@ -173,6 +178,10 @@ export function InflectionTable({ head, l2Code, partOfSpeech, embedded = false }
     <section className={embedded ? 'space-y-4' : 'space-y-4 rounded-lg border border-border bg-card p-4'}>
       {!embedded && <h2 className="text-base font-semibold">{t('title.conjugations')}</h2>}
 
+      {availableMoods.length > 1 && <div role="tablist" className="flex flex-wrap gap-1">
+        {availableMoods.map(key => <button key={key} role="tab" type="button" aria-selected={key === selectedMood} onClick={() => setMood(key)}
+          className="rounded-md bg-muted px-3 py-2 text-xs aria-selected:bg-highlight aria-selected:text-highlight-foreground">{key}</button>)}
+      </div>}
       <div className="space-y-4">
         {tableNames.map((table) => {
         const group = groups[table];

@@ -193,6 +193,7 @@ export {
   validateSrsDefinitionChoices,
   validateSrsPronunciationChoices,
   surfaceFormOf,
+  findReviewEntry,
   lemmaFormOf,
   pronunciationTargetOf,
   stringSimilarity,
@@ -488,3 +489,7 @@ export { resolveSavedEntries } from './saved-entries';
 
 export { createPopupTranslationPreference, POPUP_TRANSLATION_KEY } from './popup-translation-preference';
 export { popupContextFocus, popupContextExcerpt, popupNativeContextLines, type PopupContextRange } from './popup-context-preview';
+
+export { popupLookupKey, readPopupResult, storePopupResult, relevantPopupFallback, popupLookupTexts, cachedPopupTranslation, parseContextLemma, parseContextLemmaPos, contextualLemmaInstruction, contextLemmaKey, readContextLemma, storeContextLemma } from "./popup-lookup-cache";
+
+export { SPANISH_MOODS, spanishConjugations, type SpanishMood } from './spanish-conjugations';

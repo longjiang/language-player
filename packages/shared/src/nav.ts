@@ -1,3 +1,4 @@
+import { GET_APPS_URL } from './platforms';
 import { baseLanguageCode, supportsWordList } from './word-list';
 
 /**
@@ -43,7 +44,8 @@ export type NavRouteId =
   | 'learning-path'
   | 'review'
   | 'tasks'
-  | 'ai-chat';
+  | 'ai-chat'
+  | 'apps';
 
 export type NavPlatform = 'web' | 'mobile';
 
@@ -116,6 +118,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
       { key: 'title.review', route: 'review' },
       { key: 'title.tasks', route: 'tasks', requiresTextbook: true },
       { key: 'title.ai_chat', route: 'ai-chat' },
+      { key: 'title.apps', route: 'apps' },
     ],
   },
 ];
@@ -126,9 +129,9 @@ export type NavRoutes = Partial<Record<NavRouteId, string>>;
 /**
  * Where each route lives on each platform.
  *
- * Web paths are the segment after `/{l1}/{l2}/` — `Header` prefixes the pair.
+ * Web paths are segments after `/{l1}/{l2}/` or absolute public paths.
  * Mobile paths are absolute expo-router hrefs including the tab groups, which is
- * why they cannot be derived from the web segments.
+ * why they cannot be derived from the web segments; the Apps destination is an HTTPS URL.
  *
  * Adding a link to `NAV_GROUPS` that no platform resolves fails
  * `nav.test.ts`, so a new item cannot ship half-wired.
@@ -153,6 +156,7 @@ export const NAV_ROUTES: Record<NavPlatform, NavRoutes> = {
     review: 'review',
     tasks: 'tasks',
     'ai-chat': 'ai-chat',
+    apps: '/get-apps',
   },
   mobile: {
     dashboard: '/(tabs)/(media)/dashboard',
@@ -173,6 +177,7 @@ export const NAV_ROUTES: Record<NavPlatform, NavRoutes> = {
     review: '/(tabs)/(vocab)/review',
     tasks: '/(tabs)/(vocab)/tasks',
     'ai-chat': '/(tabs)/(vocab)/ai-chat',
+    apps: GET_APPS_URL,
   },
 };
 
@@ -227,4 +232,9 @@ export function navGroupsFor({ l2, platform, hasTextbook }: NavQuery): NavGroupR
       return links;
     }, []),
   }));
+}
+
+/** Resolve a web destination without prefixing a public site path. */
+export function webNavHref(href: string, l1: string, l2: string): string {
+  return href.startsWith('/') ? href : `/${l1}/${l2}/${href}`;
 }

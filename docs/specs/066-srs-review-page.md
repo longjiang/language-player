@@ -69,6 +69,17 @@ when the next review will be. Free users can review up to a daily limit before
 being invited to upgrade, and learners control how many new words join the deck
 each day.
 
+## Review identity and target isolation (2026-12-22)
+
+The review card owns the saved dictionary entry ID, not whichever text
+lookup result ranks first for its inflected surface. Use matching canonical
+or exact-ID entries; if the ID cannot be resolved, show the missing-definition
+state rather than an unrelated entry. A contextual surface remains the
+question target even when the chosen entry has a different lemma. Other
+saved words in that sentence have no saved-word highlighting on review.
+An unsave of the active exact ID advances the frozen session deck; rating
+and undo must not recreate an unsaved entry. Other senses remain intact.
+
 ## Intended SRS Algorithm
 
 The scheduling target is FSRS (Free Spaced Repetition Scheduler) — Anki's
@@ -786,9 +797,9 @@ previously required both fields and dropped the title, showing the date alone
   LLM-generated entries), it is fetched by its id
   (`GET /dictionary/entry?dict=&id=`) and cached; the back side shows a
   spinner until the exact entry arrives instead of a mismatched one.
-- If the exact saved id no longer resolves (stale EDICT row after a
-  dictionary update), the back side falls back to the best text-lookup entry
-  for the same head; the bookmark reflects the current entry id.
+- If the exact saved ID no longer resolves after a dictionary update,
+  preserve the saved identity and show the missing-definition state; do not
+  substitute an unrelated or unverified text-lookup entry.
 - For non-English L1, the card back additionally fetches an L1-translated
   entry via `lookupL1Text` (deduped and cached per entry id).
 - If no entry is available, show `review.no_definition_available`.
@@ -2574,3 +2585,8 @@ test suite green.
   immediately before and after it, and manually exercise card front → reveal →
   rate → undo, empty states, the free cap, translation toggle, and legacy-data
   migration on both apps.
+
+### Review screenshot feedback (2026-12-22)
+
+- Only the word or phrase being tested is highlighted in the distinctive target color (e.g. *misa*, not unrelated saved *permiso* in the same sentence). Keep other context text tappable.
+- The revealed definition must match the saved entry ID and the question’s contextual form; do not silently substitute an unrelated lemma or sense. Distinguish a different unsaved candidate in an in-place popup from the actual saved review record. If that exact reviewed record is unsaved, remove it from future/current review without deleting another sense or resetting other cards' progress. Maintain the session-isolation rules.

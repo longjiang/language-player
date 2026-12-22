@@ -1,3 +1,4 @@
+import { parseContextLemma, parseContextLemmaPos, contextualLemmaInstruction } from '@langplayer/utils';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, ActivityIndicator, TextInput, KeyboardAvoidingView, Platform } from 'react-native';
 import { Pressable } from '@/components/ui/pressable';
@@ -72,6 +73,7 @@ function firstMatchingForm(line: string, terms: string[]): string | undefined {
 }
 
 interface AiExplanationProps {
+  onContextLemma?: (lemma: string, pos?: string) => void;
   /** The word being looked up (surface form). */
   word: string;
   /** The inflected form as it appears in context (may differ from word). */
@@ -204,7 +206,7 @@ async function clearPersistedMessages(storageKey: string): Promise<void> {
   }
 }
 
-export function AiExplanation({ word, contextForm, contextText, entryFound, autoLoad = false, searchTerms, followUpPresets = [], readerContent, initialPreset, quoteChips = false, onQuotePress, demandMode = false, storageKey, onTimestampPress, keyboardAwareParent = false }: AiExplanationProps) {
+export function AiExplanation({ onContextLemma, word, contextForm, contextText, entryFound, autoLoad = false, searchTerms, followUpPresets = [], readerContent, initialPreset, quoteChips = false, onQuotePress, demandMode = false, storageKey, onTimestampPress, keyboardAwareParent = false }: AiExplanationProps) {
   const { isPro, loaded: subLoaded } = useSubscription();
   const { l1Lang, l2Lang } = useLanguage();
   const t = useT();
@@ -449,6 +451,7 @@ export function AiExplanation({ word, contextForm, contextText, entryFound, auto
     );
   }, []);
 
+  const includeContextLemma = Boolean(onContextLemma);
   const buildPrompt = useCallback((): string => {
     const l2Name = l2NameRef.current;
     const code = l2CodeRef.current;
@@ -470,8 +473,8 @@ export function AiExplanation({ word, contextForm, contextText, entryFound, auto
       contextForm,
       context: contextText,
       l2Code: code,
-    });
-  }, [t, word, contextText, contextForm]);
+    }) + (includeContextLemma && contextText ? contextualLemmaInstruction : "");
+  }, [t, word, contextText, contextForm, includeContextLemma]);
 
   const buildPresetPrompt = useCallback((preset: AiFollowUpPreset & { kind: 'prompt' }): string => {
     const l1Name = l1NameRef.current;
@@ -1035,6 +1038,16 @@ export function AiExplanation({ word, contextForm, contextText, entryFound, auto
   }, [explanation, streamingId, updateMessage]);
 
   // Clear streamingId when the stream finishes.
+  const deliveredLemma = useRef<string | null>(null);
+  useEffect(() => {
+    if (loading || !onContextLemma) return;
+    const first = messages.find(message => message.role === 'assistant');
+    const lemma = parseContextLemma(first?.text ?? '');
+    if (lemma && deliveredLemma.current !== lemma) {
+      deliveredLemma.current = lemma;
+      onContextLemma(lemma,parseContextLemmaPos(first?.text ?? ""));
+    }
+  }, [loading, messages, onContextLemma]);
   const wasLoadingRef = useRef(false);
   useEffect(() => {
     if (loading) {

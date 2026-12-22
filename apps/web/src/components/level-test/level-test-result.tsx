@@ -24,6 +24,7 @@ interface LevelTestResultProps {
   onApply: (level: number) => void;
   onSeeWords: (level: number) => void;
   onRetake: () => void;
+  readOnly?: boolean;
 }
 
 /** One row of the review list. */
@@ -72,6 +73,7 @@ export function LevelTestResultView({
   onApply,
   onSeeWords,
   onRetake,
+  readOnly = false,
 }: LevelTestResultProps) {
   const t = useT();
   const [showAnswers, setShowAnswers] = useState(false);
@@ -129,7 +131,7 @@ export function LevelTestResultView({
         </p>
       </div>
 
-      <div className="flex flex-col gap-2 sm:flex-row">
+      {!readOnly && <div className="flex flex-col gap-2 sm:flex-row">
         <Button
           className="flex-1"
           onClick={() => onApply(result.level)}
@@ -140,7 +142,7 @@ export function LevelTestResultView({
         <Button variant="outline" className="flex-1" onClick={() => onSeeWords(result.level)}>
           {t('level_test.see_words', { level: label(result.level) })}
         </Button>
-      </div>
+      </div>}
 
       {rows.length > 0 && (
         <div className="space-y-3">
@@ -173,9 +175,9 @@ export function LevelTestResultView({
       )}
 
       <div className="flex flex-col items-center gap-1">
-        <Button variant="ghost" onClick={onRetake}>
+        {!readOnly && <Button variant="ghost" onClick={onRetake}>
           {t('level_test.retake')}
-        </Button>
+        </Button>}
         <p className="text-center text-xs text-muted-foreground">{t('level_test.disclaimer')}</p>
         <p className="text-center text-xs text-muted-foreground">
           {result.scale === 'cefr'

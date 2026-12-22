@@ -1,11 +1,12 @@
 'use client';
 
-import { useMemo } from 'react';
+import { useContext, useMemo } from 'react';
 import ReactMarkdown from 'react-markdown';
 import type { Components } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { Quote, ChevronRight } from 'lucide-react';
 import { cleanAiQuote, parseTimestampToken, formatTimestamp } from '@langplayer/utils';
+import { ExplanationLookupContext } from './explanation-lookup-context';
 import { TokenizedText } from '@/components/tokenized-text';
 import { useT } from '@/hooks/use-t';
 
@@ -240,6 +241,7 @@ function remarkReaderQuote(config?: { quoteChips?: boolean; timestampChips?: boo
  *      bold, no chip background.
  */
 export function MarkdownExplanation({ text, l2Code, streaming = false, quoteChips, timestampChips }: MarkdownExplanationProps) {
+  const lookup = useContext(ExplanationLookupContext);
   const t = useT();
   // Memoize the renderers so their identity is stable across re-renders. An
   // inline components object would be recreated on every render, and React
@@ -316,12 +318,13 @@ export function MarkdownExplanation({ text, l2Code, streaming = false, quoteChip
             quickGloss={false}
             showDefinition={false}
             byeonggi={false}
+            onWordLookup={lookup ? token => lookup(token) : undefined}
           />
         </span>
       );
     };
     return renderers as Components;
-  }, [streaming, l2Code, quoteChips, timestampChips, t]);
+  }, [streaming, l2Code, quoteChips, timestampChips, t, lookup]);
 
   const remarkPlugins = useMemo(
     () => [remarkGfm, () => remarkReaderQuote({ quoteChips: !!quoteChips, timestampChips: !!timestampChips })],

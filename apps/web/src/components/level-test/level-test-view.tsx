@@ -20,7 +20,7 @@ import { useProgress } from '@/hooks/use-progress';
 import { useT } from '@/hooks/use-t';
 import { useLevelTest } from '@/hooks/use-level-test';
 import { LevelTestResultView } from './level-test-result';
-import { takeLevelTestReturnTo } from '@/lib/level-test';
+import { loadLevelTestHistory, takeLevelTestReturnTo, type StoredLevelTestResult } from '@/lib/level-test';
 
 export function LevelTestView() {
   const { l1, l2 } = useLanguage();
@@ -36,6 +36,9 @@ export function LevelTestView() {
     startBand: appliedLevel,
   });
   const [confirmQuit, setConfirmQuit] = useState(false);
+  const [history, setHistory] = useState<StoredLevelTestResult[] | null>(null);
+  const [selectedResult, setSelectedResult] = useState<StoredLevelTestResult | null>(null);
+  useEffect(() => { setHistory(null); setSelectedResult(null); }, [l2Code]);
   const itemStartedAt = useRef<number>(Date.now());
   const answeredRef = useRef<string | null>(null);
 
@@ -79,9 +82,58 @@ export function LevelTestView() {
     [controller.result, l1.code, l2.code, router],
   );
 
+  const historyButton = (
+    <Button variant="outline" size="sm" onClick={() => setHistory(loadLevelTestHistory(l2Code))}>
+      {t('label.history')}
+    </Button>
+  );
+
+  if (history !== null) {
+    const currentHistory = history.filter((result) => result.l2 === l2Code);
+    return (
+      <div className="mx-auto w-full max-w-2xl space-y-4 py-6">
+        <div className="flex items-center justify-between">
+          <Button variant="ghost" onClick={() => selectedResult ? setSelectedResult(null) : setHistory(null)}>
+            {t('action.back')}
+          </Button>
+          <h2 className="text-lg font-semibold">{t('label.history')}</h2>
+        </div>
+        {selectedResult && selectedResult.l2 === l2Code ? (
+          <div>
+          <p className="text-center text-xs text-muted-foreground">{new Date(selectedResult.completedAt).toLocaleString(l1.code)}</p>
+          <LevelTestResultView
+            key={selectedResult.completedAt}
+            result={selectedResult}
+            l2Code={l2Code}
+            l1Code={l1.code}
+            appliedLevel={appliedLevel}
+            onApply={onApply}
+            onSeeWords={onSeeWords}
+            onRetake={controller.start}
+            readOnly
+          />
+          </div>
+        ) : currentHistory.length ? (
+          <ul className="space-y-2">
+            {currentHistory.map((result, index) => (
+              <li key={result.completedAt + index}>
+                <Button variant="outline" className="h-auto w-full justify-between gap-2 whitespace-normal py-3" onClick={() => setSelectedResult(result)}>
+                  <span>{new Date(result.completedAt).toLocaleString(l1.code)}</span>
+                  <span>{label(result.level)}</span>
+                </Button>
+              </li>
+            ))}
+          </ul>
+        ) : <p className="text-center text-muted-foreground">{t('msg.no_results')}</p>}
+      </div>
+    );
+  }
+
   // ── Result ──
   if (controller.phase === 'finished' && controller.result) {
     return (
+      <div>
+      <div className="flex justify-end">{historyButton}</div>
       <LevelTestResultView
         result={controller.result}
         l2Code={l2Code}
@@ -91,6 +143,7 @@ export function LevelTestView() {
         onSeeWords={onSeeWords}
         onRetake={controller.start}
       />
+      </div>
     );
   }
 
@@ -115,6 +168,7 @@ export function LevelTestView() {
           >
             {controller.hasSavedRun ? t('level_test.start_over') : t('level_test.start')}
           </Button>
+          {historyButton}
         </div>
       </div>
     );
@@ -133,6 +187,7 @@ export function LevelTestView() {
             {t('action.skip')}
           </Button>
         </div>
+        {historyButton}
       </div>
     );
   }
@@ -141,6 +196,7 @@ export function LevelTestView() {
   const progress = Math.min(controller.total, controller.answered + 1);
   return (
     <div className="mx-auto w-full max-w-xl space-y-6 py-6">
+      <div className="flex justify-end">{historyButton}</div>
       <div className="space-y-2">
         <div className="flex items-center justify-between text-xs text-muted-foreground">
           <span>{t('level_test.progress', { current: progress, total: controller.total })}</span>

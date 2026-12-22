@@ -11,8 +11,8 @@ import { ReviewButton } from './review-button';
 import { UserMenu } from './user-menu';
 import { Logo } from '@/components/ui/logo';
 import { hasTextbookForL2 } from '@langplayer/textbooks';
-import { navGroupsFor, type NavGroupResolved, type NavRouteId } from '@langplayer/shared';
-import { BookMarked, BookOpen, BookText, ChevronDown, Gauge, Clapperboard, ClipboardCheck, Compass, FileText, Globe, ImageIcon, Languages, LayoutDashboard, Menu, Route, MessageCircle, RotateCcw, Search, Tv, Upload, X, Youtube } from 'lucide-react';
+import { navGroupsFor, webNavHref, type NavGroupResolved, type NavRouteId } from '@langplayer/shared';
+import { BookMarked, BookOpen, BookText, ChevronDown, Gauge, Grid2X2, Clapperboard, ClipboardCheck, Compass, FileText, Globe, ImageIcon, Languages, LayoutDashboard, Menu, Route, MessageCircle, RotateCcw, Search, Tv, Upload, X, Youtube } from 'lucide-react';
 
 // The nav list, its per-L2 gating and the web paths live in
 // `@langplayer/shared` (ADR-0060); only the icons and rendering are web-specific.
@@ -33,6 +33,7 @@ const NAV_ICONS: Record<NavRouteId, React.ReactNode> = {
   'learning-path': <Route className="h-4 w-4" />,
   review: <RotateCcw className="h-4 w-4" />,
   tasks: <ClipboardCheck className="h-4 w-4" />,
+  apps: <Grid2X2 className="h-4 w-4" />,
   'ai-chat': <MessageCircle className="h-4 w-4" />,
   'local-media': <Upload className="h-4 w-4" />,
 };
@@ -93,7 +94,7 @@ function NavDropdown({ group, l1Code, l2Code, onNavItemClick }: { group: NavGrou
           {group.links.map((link) => (
             <Link
               key={link.href}
-              href={`/${l1Code}/${l2Code}/${link.href}`}
+              href={webNavHref(link.href, l1Code, l2Code)}
               onClick={(e) => { setOpen(false); onNavItemClick?.(link.href, e); }}
               className="flex items-center gap-2.5 rounded-md px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
             >
@@ -213,7 +214,7 @@ export function Header() {
                     {group.links.map((link) => (
                       <Link
                         key={link.href}
-                        href={`/${l1.code}/${l2.code}/${link.href}`}
+                        href={webNavHref(link.href, l1.code, l2.code)}
                         onClick={(e) => { setMobileOpen(false); handleNavItemClick(link.href, e); }}
                         className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                       >

@@ -5,9 +5,9 @@ import {
 } from 'react-native';
 import { Pressable } from '@/components/ui/pressable';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { router } from 'expo-router';
+import { navigateStudyHref } from '@/lib/study-navigation';
 import { useT } from '@/hooks/use-t';
-import { BookMarked, BookOpen, BookText, Clapperboard, Gauge, ClipboardCheck, Compass, FileText, Globe, ImageIcon, Languages, LayoutDashboard, MessageCircle, RotateCcw, Route, Tv, Upload } from 'lucide-react-native';
+import { BookMarked, BookOpen, BookText, Clapperboard, Gauge, Grid2X2, ClipboardCheck, Compass, FileText, Globe, ImageIcon, Languages, LayoutDashboard, MessageCircle, RotateCcw, Route, Tv, Upload } from 'lucide-react-native';
 import { ICON_MUTED } from '@/lib/theme-colors';
 import { SIDEBAR_EDGE_MARGIN } from '@/components/ui/sidebar';
 import { useLanguage } from '@/contexts/LanguageContext';
@@ -40,6 +40,7 @@ const NAV_ICONS: Partial<Record<NavRouteId, React.JSX.Element>> = {
   'learning-path': <Route size={16} color={ICON_COLOR} />,
   review: <RotateCcw size={16} color={ICON_COLOR} />,
   tasks: <ClipboardCheck size={16} color={ICON_COLOR} />,
+  apps: <Grid2X2 size={16} color={ICON_COLOR} />,
   'ai-chat': <MessageCircle size={16} color={ICON_COLOR} />,
 };
 
@@ -135,7 +136,7 @@ export function HamburgerDrawer({ open, onClose, headerHeight }: HamburgerDrawer
                     // reopen loop where a book could never be opened. The nav
                     // item is a plain navigation. Leaving the reader is the
                     // reader's own chromeless close button / back stack.
-                    router.push(link.href as any);
+                    navigateStudyHref(link.href);
                   }}
                 >
                   <View className="opacity-100">{NAV_ICONS[link.route]}</View>

@@ -54,10 +54,10 @@ export function PopupContextPreview({ source, surface, target, translation, l2Co
           className="absolute inset-x-0 top-0 opacity-0">
           <Text lang={lang} style={{ fontSize, fontFamily, lineHeight }} textBreakStrategy="simple" onTextLayout={onSourceLayout}>{source}</Text>
         </View>
-        {children(excerpt, start, collapsed)}
+        {children((collapsed && start > 0 ? '…' : '') + excerpt + (collapsed && range.end < source.length ? '…' : ''), start - (collapsed && start > 0 ? 1 : 0), collapsed)}
       </View>,
     )}
-    {translation !== undefined && (
+    {translation !== undefined && (!clipped || expanded) && (
       <View className="relative mt-2">
         <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
           className="absolute inset-x-0 top-0 opacity-0">

@@ -1,9 +1,9 @@
 'use client';
 
 import Link from 'next/link';
-import { BookMarked, BookText, Gauge, GraduationCap, Route, type LucideIcon } from 'lucide-react';
+import { BookMarked, BookText, Gauge, GraduationCap, Grid2X2, Languages, Route, type LucideIcon } from 'lucide-react';
 import { hasTextbookForL2 } from '@langplayer/textbooks';
-import { navGroupsFor, type NavRouteId } from '@langplayer/shared';
+import { navGroupsFor, webNavHref, type NavRouteId } from '@langplayer/shared';
 import { useLanguage } from '@/providers/language-provider';
 import { useT } from '@/hooks/use-t';
 import { baseCode } from '@/lib/language-data';
@@ -11,16 +11,18 @@ import { DashboardWidgetShell } from './widget-shell';
 import { DashboardLevelBadge } from './level-badge';
 import type { DashboardWidgetProps } from './widget-types';
 
-const SHORTCUT_ORDER: NavRouteId[] = ['dictionary', 'word-list', 'learning-path', 'level-test'];
+const SHORTCUT_ORDER: NavRouteId[] = ['dictionary', 'word-list', 'learning-path', 'level-test', 'apps', 'grammar'];
 const SHORTCUT_ICONS: Partial<Record<NavRouteId, LucideIcon>> = {
   dictionary: BookMarked,
   'word-list': BookText,
   'learning-path': Route,
   'level-test': Gauge,
+  apps: Grid2X2,
+  grammar: Languages,
 };
 
 /**
- * Study Tools — four direct shortcuts, gated by the shared navigation registry
+ * Study Tools — direct shortcuts, gated by the shared navigation registry
  * (SPEC-146). It is an action widget, not a content widget: no header chevron,
  * no carousel and no empty/loading state.
  */
@@ -52,13 +54,13 @@ export function StudyToolsWidget({
       badgeInline
       bodyClassName="px-1.5 pb-1.5"
     >
-      <div className="grid min-h-0 flex-1 grid-cols-4 gap-1">
+      <div className="grid min-h-0 flex-1 gap-1" style={{ gridTemplateColumns: `repeat(${shortcuts.length}, minmax(0, 1fr))` }}>
         {shortcuts.map((shortcut) => {
           const Icon = shortcut.icon;
           return (
             <Link
               key={shortcut.route}
-              href={`/${l1.code}/${l2.code}/${shortcut.href}`}
+              href={webNavHref(shortcut.href, l1.code, l2.code)}
               className="flex min-h-11 min-w-0 flex-col items-center justify-center gap-1 rounded-lg px-1 py-1 text-center text-xs font-medium leading-snug text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <Icon aria-hidden="true" className="h-6 w-6 shrink-0 text-primary" />

@@ -13,7 +13,8 @@ import { PageContainer } from '@/components/layout/PageContainer';
 import { Button, buttonTextClass } from '@/components/ui/button';
 import { Pressable } from '@/components/ui/pressable';
 import { ICON_MUTED } from '@/lib/theme-colors';
-import { takeLevelTestReturnTo } from '@/lib/level-test';
+import { loadLevelTestHistory, takeLevelTestReturnTo } from '@/lib/level-test';
+import type { StoredLevelTestResult } from '@langplayer/shared';
 
 /** Page padding for every phase of the screen: 16px top (the title must clear
  *  the app header rule), 16px sides (PageContainer is a width cap, not an
@@ -41,6 +42,18 @@ export default function LevelTestScreen() {
     startBand: appliedLevel,
   });
   const [confirmQuit, setConfirmQuit] = useState(false);
+  const [history, setHistory] = useState<StoredLevelTestResult[] | null>(null);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [selectedResult, setSelectedResult] = useState<StoredLevelTestResult | null>(null);
+  useEffect(() => { setHistoryOpen(false); setHistory(null); setSelectedResult(null); }, [l2Code]);
+  useEffect(() => {
+    if (!historyOpen) return;
+    let active = true;
+    void loadLevelTestHistory(l2Code).then((results) => {
+      if (active) setHistory(results);
+    });
+    return () => { active = false; };
+  }, [historyOpen, l2Code, controller.result]);
   const [showAnswers, setShowAnswers] = useState(false);
   const itemStartedAt = useRef<number>(Date.now());
   const answeredRef = useRef<string | null>(null);
@@ -93,13 +106,52 @@ export default function LevelTestScreen() {
       <Pressable onPress={() => router.back()} accessibilityRole="button" className="p-1">
         <ChevronLeft size={22} color={ICON_MUTED} />
       </Pressable>
-      <Text className="text-lg font-semibold text-foreground">{t('title.level_test')}</Text>
+      <Text className="flex-1 text-lg font-semibold text-foreground">{t('title.level_test')}</Text>
+      <Button variant="outline" size="sm" onPress={() => { setHistory(null); setHistoryOpen(true); }}>
+        <Text className={buttonTextClass('outline')}>{t('label.history')}</Text>
+      </Button>
     </View>
   );
 
+  const historyHeader = (
+    <View className="mb-4 flex-row items-center justify-between gap-2">
+      <Button variant="ghost" onPress={() => {
+        if (selectedResult) { setSelectedResult(null); setShowAnswers(false); }
+        else setHistoryOpen(false);
+      }}>
+        <Text className={buttonTextClass('ghost')}>{t('action.back')}</Text>
+      </Button>
+      <Text className="text-lg font-semibold text-foreground">{t('label.history')}</Text>
+    </View>
+  );
+
+  if (historyOpen && (!selectedResult || selectedResult.l2 !== l2Code)) {
+    const currentHistory = history?.filter(result => result.l2 === l2Code);
+    return (
+      <PageContainer>
+        <ScrollView contentContainerStyle={PAGE_PADDING}>
+          {historyHeader}
+          {currentHistory === undefined ? <ActivityIndicator /> : currentHistory.length ? (
+            <View className="gap-2">
+              {currentHistory.map((result, index) => (
+                <Pressable key={result.completedAt + index} accessibilityRole="button"
+                  onPress={() => { setSelectedResult(result); setShowAnswers(false); }}
+                  className="flex-row items-center justify-between gap-3 rounded-lg border border-border bg-card p-4">
+                  <Text className="flex-1 text-sm text-foreground">{new Date(result.completedAt).toLocaleString(l1Lang.code)}</Text>
+                  <Text className="text-sm font-medium text-foreground">{label(result.level)}</Text>
+                </Pressable>
+              ))}
+            </View>
+          ) : <Text className="text-center text-muted-foreground">{t('msg.no_results')}</Text>}
+        </ScrollView>
+      </PageContainer>
+    );
+  }
+
   // ── Result ──
-  if (controller.phase === 'finished' && controller.result) {
-    const result = controller.result;
+  const visibleResult = historyOpen ? selectedResult : controller.phase === 'finished' ? controller.result : null;
+  if (visibleResult) {
+    const result = visibleResult;
     const alreadyApplied = appliedLevel === result.level;
     return (
       <PageContainer>
@@ -108,7 +160,8 @@ export default function LevelTestScreen() {
             PageContainer adds no inset of its own) the buttons run
             edge-to-edge. 16px matches the sibling vocab screens (px-4 pt-4). */}
         <ScrollView contentContainerStyle={PAGE_PADDING}>
-          {header}
+          {historyOpen ? historyHeader : header}
+          {historyOpen && <Text className="mb-2 text-center text-xs text-muted-foreground">{new Date(result.completedAt).toLocaleString(l1Lang.code)}</Text>}
           <View className="items-center gap-1">
             <Text className="text-2xl font-semibold text-foreground">
               {t('level_test.result_title', { level: label(result.level) })}
@@ -152,7 +205,7 @@ export default function LevelTestScreen() {
             {/* React Native renders NOTHING for a bare string child of a
                 `Button` (its root is a Pressable/View) — every label must be a
                 `<Text>` with the variant's text color (buttonTextClass). */}
-            <Button onPress={() => onApply(result.level)} disabled={alreadyApplied}>
+            {!historyOpen && <><Button onPress={() => onApply(result.level)} disabled={alreadyApplied}>
               <Text className={buttonTextClass('default')}>
                 {alreadyApplied ? t('level_test.applied') : t('level_test.apply', { level: label(result.level) })}
               </Text>
@@ -161,7 +214,7 @@ export default function LevelTestScreen() {
               <Text className={buttonTextClass('outline')}>
                 {t('level_test.see_words', { level: label(result.level) })}
               </Text>
-            </Button>
+            </Button></>}
             {result.responses && result.responses.length > 0 && (
               <Button variant="ghost" onPress={() => setShowAnswers((open) => !open)}>
                 <View className="flex-row items-center gap-1">
@@ -172,9 +225,9 @@ export default function LevelTestScreen() {
                 </View>
               </Button>
             )}
-            <Button variant="ghost" onPress={controller.start}>
+            {!historyOpen && <Button variant="ghost" onPress={controller.start}>
               <Text className={buttonTextClass('ghost')}>{t('level_test.retake')}</Text>
-            </Button>
+            </Button>}
           </View>
 
           {showAnswers && result.responses && (

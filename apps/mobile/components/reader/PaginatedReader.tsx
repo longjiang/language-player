@@ -1,4 +1,4 @@
-import { suppressReaderTap } from '@/lib/reader-tap-guard';
+import { deferReaderBlankTap, suppressReaderTap } from '@/lib/reader-tap-guard';
 import { MenuView } from '@/components/ui/menu-view';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -330,6 +330,9 @@ export function PaginatedReader({
     let handler = tokenPressHandlersRef.current.get(globalIdx);
     if (!handler) {
       handler = (range) => {
+        // Native paragraph tap callbacks can race the enclosing RN Pressable.
+        // A word lookup owns this touch even if its range could not be recovered.
+        suppressReaderTap();
         const blk = blocksRef.current?.[globalIdx];
         if (!range || !blk || blk.kind !== 'text') {
           if (activeSentenceRef.current) setActiveSentence(null);
@@ -1193,9 +1196,15 @@ function TapSurfaceView({
   style?: StyleProp<ViewStyle>;
   children: React.ReactNode;
 }) {
+  const cancelBlankTap = useRef<(() => void) | null>(null);
+  useEffect(() => () => cancelBlankTap.current?.(), [tapSurface, onPress]);
+  const handleBlankTap = useCallback(() => {
+    cancelBlankTap.current?.();
+    if (onPress) cancelBlankTap.current = deferReaderBlankTap(onPress);
+  }, [onPress]);
   if (tapSurface) {
     return (
-      <Pressable onPress={onPress} className="flex-1 flex-col active:bg-transparent" style={style}>
+      <Pressable onPress={handleBlankTap} className="flex-1 flex-col active:bg-transparent" style={style}>
         {children}
       </Pressable>
     );
