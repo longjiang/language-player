@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { View, Text, ScrollView, ActivityIndicator } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Check, ChevronDown, ChevronLeft, ChevronUp, X } from 'lucide-react-native';
+import { BookText, Check, ChevronDown, ChevronLeft, ChevronUp, X } from 'lucide-react-native';
 import { formatNumericLevel, primaryScale } from '@langplayer/shared';
 import { baseCode } from '@langplayer/utils';
 import Toast from 'react-native-toast-message';
@@ -14,7 +14,7 @@ import { useLevelTest } from '@/hooks/use-level-test';
 import { PageContainer } from '@/components/layout/PageContainer';
 import { Button, buttonTextClass } from '@/components/ui/button';
 import { Pressable } from '@/components/ui/pressable';
-import { ICON_MUTED } from '@/lib/theme-colors';
+import { ICON_MUTED, ICON_ON_PRIMARY } from '@/lib/theme-colors';
 import { loadLevelTestHistory, canImportLevelTestHistory, importLevelTestHistory, refreshLevelTestHistory, takeLevelTestReturnTo } from '@/lib/level-test';
 import type { StoredLevelTestResult } from '@langplayer/shared';
 
@@ -78,6 +78,7 @@ function LevelTestAccountScreen({ userId }: { userId?: string }) {
     return () => { active = false; };
   }, [historyOpen, l2Code, userId, controller.result]);
   const [showAnswers, setShowAnswers] = useState(false);
+  useEffect(() => setShowAnswers(false), [controller.result?.completedAt]);
   const itemStartedAt = useRef<number>(Date.now());
   const answeredRef = useRef<string | null>(null);
 
@@ -124,15 +125,16 @@ function LevelTestAccountScreen({ userId }: { userId?: string }) {
     [controller.result, router],
   );
 
+  const openHistory = () => { setHistory(null); setHistoryOpen(true); };
   const header = (
     <View className="mb-4 flex-row items-center gap-2">
-      <Pressable onPress={() => router.back()} accessibilityRole="button" className="p-1">
+      <Pressable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel={t('action.back')} className="p-1">
         <ChevronLeft size={22} color={ICON_MUTED} />
       </Pressable>
       <Text className="flex-1 text-lg font-semibold text-foreground">{t('title.level_test')}</Text>
-      <Button variant="outline" size="sm" onPress={() => { setHistory(null); setHistoryOpen(true); }}>
+      {controller.phase !== "finished" && <Button variant="outline" size="sm" onPress={openHistory}>
         <Text className={buttonTextClass('outline')}>{t('label.history')}</Text>
-      </Button>
+      </Button>}
     </View>
   );
 
@@ -230,55 +232,61 @@ function LevelTestAccountScreen({ userId }: { userId?: string }) {
             {t('level_test.measured_on', { count: String(result.answered) })}
           </Text>
 
-          <View className="mt-6 gap-2">
-            {/* React Native renders NOTHING for a bare string child of a
-                `Button` (its root is a Pressable/View) — every label must be a
-                `<Text>` with the variant's text color (buttonTextClass). */}
-            {!historyOpen && <><Button onPress={() => onApply(result.level)} disabled={alreadyApplied}>
-              <Text className={buttonTextClass('default')}>
-                {alreadyApplied ? t('level_test.applied') : t('level_test.apply', { level: label(result.level) })}
-              </Text>
-            </Button>
-            <Button variant="outline" onPress={() => onSeeWords(result.level)}>
-              <Text className={buttonTextClass('outline')}>
-                {t('level_test.see_words', { level: label(result.level) })}
-              </Text>
-            </Button></>}
-            {result.responses && result.responses.length > 0 && (
-              <Button variant="ghost" onPress={() => setShowAnswers((open) => !open)}>
-                <View className="flex-row items-center gap-1">
-                  <Text className="text-sm font-medium text-foreground">
-                    {showAnswers ? t('level_test.hide_answers') : t('level_test.show_answers')}
-                  </Text>
-                  {showAnswers ? <ChevronUp size={16} color={ICON_MUTED} /> : <ChevronDown size={16} color={ICON_MUTED} />}
-                </View>
+          {!historyOpen && (
+            <View className="mt-6 gap-2">
+              <Button onPress={() => onApply(result.level)} disabled={alreadyApplied} accessibilityRole="button" accessibilityState={{disabled: alreadyApplied}}
+                className="h-auto min-h-12 w-full py-3">
+                <Check size={16} color={ICON_ON_PRIMARY} />
+                <Text className={buttonTextClass('default') + ' flex-shrink text-center text-base'}>
+                  {alreadyApplied ? t('level_test.applied') : t('level_test.apply', {level: label(result.level)})}
+                </Text>
               </Button>
-            )}
-            {!historyOpen && <Button variant="ghost" onPress={controller.start}>
-              <Text className={buttonTextClass('ghost')}>{t('level_test.retake')}</Text>
-            </Button>}
-          </View>
+              <Button variant="outline" accessibilityRole="button" className="h-auto min-h-11 w-full px-4 py-3" onPress={() => onSeeWords(result.level)}>
+                <BookText size={16} color={ICON_MUTED} />
+                <Text className={buttonTextClass('outline') + ' flex-shrink text-center'}>{t('level_test.see_words', {level: label(result.level)})}</Text>
+              </Button>
+            </View>
+          )}
 
-          {showAnswers && result.responses && (
-            <View className="mt-4 gap-1.5">
-              {result.responses.map((row) => (
-                <View
-                  key={`${row.head}-${row.band}`}
-                  className="flex-row gap-3 rounded-lg border border-border bg-card px-3 py-2.5"
-                >
-                  {row.correct ? <Check size={16} color={ICON_MUTED} /> : <X size={16} color={ICON_MUTED} />}
-                  <View className="min-w-0 flex-1 gap-0.5">
-                    <Text className="text-sm font-medium text-foreground">{row.head}</Text>
-                    <Text className="text-sm text-muted-foreground">{row.chosen ?? '—'}</Text>
-                    {!row.correct && (
-                      <Text className="text-sm text-foreground">
-                        <Text className="text-muted-foreground">{t('level_test.answer_key')}: </Text>
-                        {row.answer}
-                      </Text>
-                    )}
-                  </View>
+          {result.responses && result.responses.length > 0 && (
+            <View className="mt-6 overflow-hidden rounded-lg border border-border">
+              <Button variant="ghost" accessibilityRole="button" accessibilityState={{expanded: showAnswers}}
+                className="h-auto min-h-11 w-full justify-between px-4 py-3" onPress={() => setShowAnswers(open => !open)}>
+                <Text className="flex-1 text-sm font-medium text-foreground">
+                  {showAnswers ? t('level_test.hide_answers') : t('level_test.show_answers')}
+                </Text>
+                {showAnswers ? <ChevronUp size={16} color={ICON_MUTED} /> : <ChevronDown size={16} color={ICON_MUTED} />}
+              </Button>
+              {showAnswers && (
+                <View className="gap-1.5 border-t border-border p-2">
+                  {result.responses.map((row) => (
+                    <View key={`${row.head}-${row.band}`} className="flex-row gap-3 rounded-lg border border-border bg-card px-3 py-2.5">
+                      {row.correct ? <Check size={16} color={ICON_MUTED} /> : <X size={16} color={ICON_MUTED} />}
+                      <View className="min-w-0 flex-1 gap-0.5">
+                        <Text className="text-sm font-medium text-foreground">{row.head}</Text>
+                        <Text className="text-sm text-muted-foreground">{row.chosen ?? '—'}</Text>
+                        {!row.correct && (
+                          <Text className="text-sm text-foreground">
+                            <Text className="text-muted-foreground">{t('level_test.answer_key')}: </Text>{row.answer}
+                          </Text>
+                        )}
+                      </View>
+                    </View>
+                  ))}
                 </View>
-              ))}
+              )}
+            </View>
+          )}
+
+          {!historyOpen && (
+            <View className="mt-4 flex-row flex-wrap items-center justify-center">
+              <Pressable accessibilityRole="button" className="min-h-11 justify-center px-3 py-2" onPress={openHistory}>
+                <Text className="text-center text-sm text-muted-foreground">{t('label.history')}</Text>
+              </Pressable>
+              <Text accessible={false} accessibilityElementsHidden className="text-muted-foreground">·</Text>
+              <Pressable accessibilityRole="button" className="min-h-11 justify-center px-3 py-2" onPress={controller.start}>
+                <Text className="text-center text-sm text-muted-foreground">{t('level_test.retake')}</Text>
+              </Pressable>
             </View>
           )}
 

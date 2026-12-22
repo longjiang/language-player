@@ -9,8 +9,8 @@
  * versions or dates.
  */
 
-import { useState } from 'react';
-import { Check, ChevronDown, ChevronUp, X } from 'lucide-react';
+import { useId, useState } from 'react';
+import { BookText, Check, ChevronDown, ChevronUp, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useT } from '@/hooks/use-t';
 import { formatNumericLevel, primaryScale } from '@langplayer/shared';
@@ -24,6 +24,7 @@ interface LevelTestResultProps {
   onApply: (level: number) => void;
   onSeeWords: (level: number) => void;
   onRetake: () => void;
+  onHistory?: () => void;
   readOnly?: boolean;
 }
 
@@ -73,10 +74,12 @@ export function LevelTestResultView({
   onApply,
   onSeeWords,
   onRetake,
+  onHistory,
   readOnly = false,
 }: LevelTestResultProps) {
   const t = useT();
   const [showAnswers, setShowAnswers] = useState(false);
+  const answersId = useId();
 
   // Labels are per level, on the L2's own scale, with CEFR standing in only
   // where that scale has no label (JLPT level 7 → C2, hence "N1–C2"). That mix
@@ -131,53 +134,64 @@ export function LevelTestResultView({
         </p>
       </div>
 
-      {!readOnly && <div className="flex flex-col gap-2 sm:flex-row">
-        <Button
-          className="flex-1"
-          onClick={() => onApply(result.level)}
-          disabled={alreadyApplied}
-        >
-          {alreadyApplied ? t('level_test.applied') : t('level_test.apply', { level: label(result.level) })}
-        </Button>
-        <Button variant="outline" className="flex-1" onClick={() => onSeeWords(result.level)}>
-          {t('level_test.see_words', { level: label(result.level) })}
-        </Button>
-      </div>}
-
-      {rows.length > 0 && (
-        <div className="space-y-3">
-          <div className="flex justify-center">
-            <Button
-              variant="ghost"
-              size="sm"
-              aria-expanded={showAnswers}
-              onClick={() => setShowAnswers((open) => !open)}
-              className="gap-1.5"
-            >
-              {showAnswers ? t('level_test.hide_answers') : t('level_test.show_answers')}
-              {showAnswers ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
-            </Button>
-          </div>
-          {showAnswers && (
-            <ul className="space-y-1.5">
-              {rows.map((row) => (
-                <AnswerRow
-                  key={`${row.head}-${row.band}`}
-                  head={row.head}
-                  chosen={row.chosen}
-                  answer={row.answer}
-                  correct={row.correct}
-                />
-              ))}
-            </ul>
-          )}
+      {!readOnly && (
+        <div className="space-y-2">
+          <Button
+            size="lg"
+            className="h-auto min-h-12 w-full whitespace-normal py-3 text-center text-base"
+            onClick={() => onApply(result.level)}
+            disabled={alreadyApplied}
+          >
+            <Check className="h-4 w-4 shrink-0" aria-hidden />
+            {alreadyApplied ? t('level_test.applied') : t('level_test.apply', { level: label(result.level) })}
+          </Button>
+          <Button variant="outline" className="h-auto min-h-11 w-full whitespace-normal px-4 py-3 text-center" onClick={() => onSeeWords(result.level)}>
+            <BookText className="h-4 w-4 shrink-0" aria-hidden />
+            {t('level_test.see_words', { level: label(result.level) })}
+          </Button>
         </div>
       )}
 
+      {rows.length > 0 && (
+        <div className="overflow-hidden rounded-lg border border-border">
+          <Button
+            variant="ghost"
+            aria-expanded={showAnswers}
+            aria-controls={answersId}
+            onClick={() => setShowAnswers((open) => !open)}
+            className="h-auto min-h-11 w-full justify-between whitespace-normal px-4 py-3 text-start"
+          >
+            {showAnswers ? t('level_test.hide_answers') : t('level_test.show_answers')}
+            {showAnswers ? <ChevronUp className="h-4 w-4 shrink-0" aria-hidden /> : <ChevronDown className="h-4 w-4 shrink-0" aria-hidden />}
+          </Button>
+          <div id={answersId} hidden={!showAnswers}>
+            {showAnswers && (
+              <ul className="space-y-1.5 border-t border-border p-2">
+                {rows.map((row) => (
+                  <AnswerRow key={`${row.head}-${row.band}`} head={row.head} chosen={row.chosen} answer={row.answer} correct={row.correct} />
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
+      )}
+
+      {!readOnly && (
+        <div className="flex flex-wrap items-center justify-center gap-x-1">
+          {onHistory && (
+            <>
+              <Button variant="ghost" className="h-auto min-h-11 whitespace-normal px-3 text-center text-muted-foreground hover:text-foreground hover:underline" onClick={onHistory}>
+                {t('label.history')}
+              </Button>
+              <span aria-hidden className="text-muted-foreground">·</span>
+            </>
+          )}
+          <Button variant="ghost" className="h-auto min-h-11 whitespace-normal px-3 text-center text-muted-foreground hover:text-foreground hover:underline" onClick={onRetake}>
+            {t('level_test.retake')}
+          </Button>
+        </div>
+      )}
       <div className="flex flex-col items-center gap-1">
-        {!readOnly && <Button variant="ghost" onClick={onRetake}>
-          {t('level_test.retake')}
-        </Button>}
         <p className="text-center text-xs text-muted-foreground">{t('level_test.disclaimer')}</p>
         <p className="text-center text-xs text-muted-foreground">
           {result.scale === 'cefr'

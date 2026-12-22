@@ -7,10 +7,12 @@ import { LevelTestView } from './level-test-view';
 
 const mocks = vi.hoisted(() => ({
   phase: 'idle',
+  result: null as StoredLevelTestResult | null,
+  push: vi.fn(),
   start: vi.fn(), resume: vi.fn(), answer: vi.fn(), setLevel: vi.fn(), quit: vi.fn(),
 }));
 vi.mock('next-auth/react', () => ({ useSession: () => ({ status: 'unauthenticated', data: null }) }));
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: mocks.push, replace: vi.fn() }) }));
 vi.mock('@/providers/language-provider', () => ({
   useLanguage: () => ({ l1: { code: 'en', name: 'English' }, l2: { code: 'fr', name: 'French' } }),
 }));
@@ -19,7 +21,7 @@ vi.mock('@/hooks/use-t', () => ({ useT: () => (key: string) => key }));
 vi.mock('@/hooks/use-level-test', () => ({
   useLevelTest: () => ({
     phase: mocks.phase, start: mocks.start, resume: mocks.resume, answer: mocks.answer,
-    quit: mocks.quit, hasSavedRun: false, total: 24, answered: 1, result: null,
+    quit: mocks.quit, hasSavedRun: false, total: 24, answered: 1, result: mocks.result,
     item: { id: 'active', head: 'active', choices: [{ id: 'a', text: 'Active answer' }] },
   }),
 }));
@@ -38,6 +40,7 @@ describe('Level test history', () => {
   beforeEach(() => {
     localStorage.clear();
     mocks.phase = 'idle';
+    mocks.result = null;
     vi.clearAllMocks();
   });
   afterEach(cleanup);
@@ -75,4 +78,38 @@ describe('Level test history', () => {
     expect(mocks.quit).not.toHaveBeenCalled();
     expect(mocks.setLevel).not.toHaveBeenCalled();
   });
+  it('groups main actions full-width, then an accessible answers disclosure, then quiet history and retake links', () => {
+    mocks.phase = 'finished';
+    mocks.result = stored('fr', 5, '2026-12-22T10:00:00Z', 'nouveau');
+    saveLevelTestResult('fr', mocks.result);
+    render(<LevelTestView />);
+    const apply = screen.getByRole('button', { name: 'level_test.apply' });
+    const words = screen.getByRole('button', { name: 'level_test.see_words' });
+    const answers = screen.getByRole('button', { name: 'level_test.show_answers' });
+    const history = screen.getByRole('button', { name: 'label.history' });
+    const retake = screen.getByRole('button', { name: 'level_test.retake' });
+    const buttons = screen.getAllByRole('button');
+    expect(buttons).toEqual([apply, words, answers, history, retake]);
+    expect(apply.classList.contains('w-full')).toBe(true);
+    expect(words.classList.contains('w-full')).toBe(true);
+    expect(apply.querySelector('.lucide-check')).not.toBeNull();
+    expect(words.querySelector('.lucide-book-text')).not.toBeNull();
+    expect(history.classList.contains('text-muted-foreground')).toBe(true);
+    expect(retake.classList.contains('text-muted-foreground')).toBe(true);
+    expect(answers.getAttribute('aria-expanded')).toBe('false');
+    expect(document.getElementById(answers.getAttribute('aria-controls')!)?.hidden).toBe(true);
+    fireEvent.click(answers);
+    expect(answers.getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getByText('nouveau')).toBeTruthy();
+    fireEvent.click(apply);
+    expect(mocks.setLevel).toHaveBeenCalledWith(5);
+    fireEvent.click(words);
+    expect(mocks.push).toHaveBeenCalledWith('/en/fr/word-list?');
+    fireEvent.click(history);
+    expect(screen.getAllByRole('listitem')).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', {name:'action.back'}));
+    fireEvent.click(screen.getByRole('button', {name:'level_test.retake'}));
+    expect(mocks.start).toHaveBeenCalledOnce();
+  });
+
 });

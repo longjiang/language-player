@@ -106,8 +106,9 @@ function LevelTestAccountView({ userId }: { userId?: string }) {
     [controller.result, l1.code, l2.code, router],
   );
 
+  const openHistory = () => setHistory(loadLevelTestHistory(l2Code, userId));
   const historyButton = (
-    <Button variant="outline" size="sm" onClick={() => setHistory(loadLevelTestHistory(l2Code, userId))}>
+    <Button variant="outline" size="sm" onClick={openHistory}>
       {t('label.history')}
     </Button>
   );
@@ -162,8 +163,6 @@ function LevelTestAccountView({ userId }: { userId?: string }) {
   // ── Result ──
   if (controller.phase === 'finished' && controller.result) {
     return (
-      <div>
-      <div className="flex justify-end">{historyButton}</div>
       <LevelTestResultView
         result={controller.result}
         l2Code={l2Code}
@@ -172,8 +171,8 @@ function LevelTestAccountView({ userId }: { userId?: string }) {
         onApply={onApply}
         onSeeWords={onSeeWords}
         onRetake={controller.start}
+        onHistory={openHistory}
       />
-      </div>
     );
   }
 
