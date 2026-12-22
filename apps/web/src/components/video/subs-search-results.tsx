@@ -1,6 +1,6 @@
 'use client';
 
-import { toggleAllSubsSearchOptions, toggleSubsSearchOption, subsSearchAdvancedScope, mergeSubsSearchCategories, uniqueSubsSearchForms, subsSearchFormOptions, subsSearchFormGroupChecked, toggleSubsSearchFormGroup, commitSubsSearchForms, type SubsSearchFormOption, type SubsSearchHanForms, type SubsSearchSelection, type SubsSearchCategoryOption } from '@langplayer/utils';
+import { toggleAllSubsSearchOptions, isSubsSearchOptionChecked, toggleSubsSearchOption, subsSearchAdvancedScope, mergeSubsSearchCategories, uniqueSubsSearchForms, subsSearchFormOptions, subsSearchFormGroupChecked, toggleSubsSearchFormGroup, commitSubsSearchForms, type SubsSearchFormOption, type SubsSearchHanForms, type SubsSearchSelection, type SubsSearchCategoryOption } from '@langplayer/utils';
 import { useEffect, useState, useRef, useCallback, useMemo } from 'react';
 import { toast } from 'sonner';
 import { useLanguage } from '@/providers/language-provider';
@@ -1290,9 +1290,9 @@ export function SubsSearchResults({
     youTubeCategoryLabel(id, t, (n) => t('label.category_n', { n }));
 
   const toggleShow = (id: number) =>
-    setTvShowIds((prev) => toggleSubsSearchOption(prev, id));
+    setTvShowIds((prev) => toggleSubsSearchOption(prev, id, shows.map(show => show.id)));
   const toggleCategory = (id: number) =>
-    setCategoryIds((prev) => toggleSubsSearchOption(prev, id));
+    setCategoryIds((prev) => toggleSubsSearchOption(prev, id, poolCategories.map(category => category.id)));
 
   const resetAdvanced = () => {
     setCustomTerms('');
@@ -1379,7 +1379,7 @@ export function SubsSearchResults({
                     >
                       <input
                         type="checkbox"
-                        checked={(tvShowIds?.includes(show.id) ?? false)}
+                        checked={isSubsSearchOptionChecked(tvShowIds, show.id)}
                         onChange={() => toggleShow(show.id)}
                       />
                       <span className="min-w-0 flex-1 break-words">{show.title}</span>
@@ -1429,7 +1429,7 @@ export function SubsSearchResults({
                     >
                       <input
                         type="checkbox"
-                        checked={(categoryIds?.includes(id) ?? false)}
+                        checked={isSubsSearchOptionChecked(categoryIds, id)}
                         onChange={() => toggleCategory(id)}
                       />
                       <span className="min-w-0 flex-1 break-words">{categoryLabel(id)}</span>

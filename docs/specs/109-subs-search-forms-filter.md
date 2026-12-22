@@ -184,9 +184,12 @@ deferred until forms resolve`, `[subsSearch] forms resolved`,
 - Unrestricted (All) is distinct from an explicit empty selection (None).
   Clicking All when unrestricted clears every explicit choice and yields zero
   results, without sending an empty filter to the server. Clicking All when
-  restricted restores unrestricted results. An individual option selects only
-  that option from the unrestricted state (the existing one-tap quick filter);
-  subsequent options toggle explicit IDs. Partial selection makes All mixed.
+  restricted restores unrestricted results and checks every listed row. Clicking
+  an individual row from All deselects only that ID; reselecting the final
+  missing listed row restores unrestricted. Partial selection makes All mixed.
+  Explicit partial filters include selected known IDs only; unrestricted All
+  additionally includes uncategorized or unlisted results. No selection means
+  zero results, not an omitted API constraint.
 - Applying/resetting a filter may never reuse cached results fetched under a
   different show, category, exclusion, learning language, entry or result limit.
   Checklist category options stay available while the result pool is narrowed.

@@ -1,13 +1,21 @@
 import { describe, expect, it } from 'vitest';
-import { mergeSubsSearchCategories, subsSearchAdvancedScope, toggleAllSubsSearchOptions, toggleSubsSearchOption, subsSearchHanForms, subsSearchFormOptions, subsSearchFormGroupChecked, toggleSubsSearchFormGroup, commitSubsSearchForms } from './subs-search-advanced';
+import { mergeSubsSearchCategories, subsSearchAdvancedScope, toggleAllSubsSearchOptions, isSubsSearchOptionChecked, toggleSubsSearchOption, subsSearchHanForms, subsSearchFormOptions, subsSearchFormGroupChecked, toggleSubsSearchFormGroup, commitSubsSearchForms } from './subs-search-advanced';
 
 describe('advanced subtitle-search checklists (both apps)', () => {
   it('distinguishes unrestricted, none and individual selection', () => {
     expect(toggleAllSubsSearchOptions(null)).toEqual([]);
     expect(toggleAllSubsSearchOptions([])).toBeNull();
-    expect(toggleSubsSearchOption(null, 12)).toEqual([12]);
-    expect(toggleSubsSearchOption([12], 3)).toEqual([3, 12]);
-    expect(toggleSubsSearchOption([12], 12)).toEqual([]);
+    const available = [3, 12, 15];
+    expect(available.every(id => isSubsSearchOptionChecked(null, id))).toBe(true);
+    expect(available.some(id => isSubsSearchOptionChecked([], id))).toBe(false);
+    const afterDeselect = toggleSubsSearchOption(null, 12, available);
+    expect(afterDeselect).toEqual([3, 15]);
+    expect(isSubsSearchOptionChecked(afterDeselect, 12)).toBe(false);
+    expect(isSubsSearchOptionChecked(afterDeselect, 3)).toBe(true);
+    expect(toggleSubsSearchOption(afterDeselect, 12, available)).toBeNull();
+    expect(toggleSubsSearchOption([], 12, available)).toEqual([12]);
+    expect(toggleSubsSearchOption([12], 3, available)).toEqual([3, 12]);
+    expect(toggleSubsSearchOption([12], 12, available)).toEqual([]);
     expect(toggleAllSubsSearchOptions([12])).toBeNull();
   });
 

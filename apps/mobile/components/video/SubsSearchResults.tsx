@@ -1,4 +1,4 @@
-import { toggleAllSubsSearchOptions, toggleSubsSearchOption, subsSearchAdvancedScope, mergeSubsSearchCategories, uniqueSubsSearchForms, subsSearchFormOptions, subsSearchFormGroupChecked, toggleSubsSearchFormGroup, commitSubsSearchForms, type SubsSearchFormOption, type SubsSearchHanForms, type SubsSearchSelection, type SubsSearchCategoryOption } from '@langplayer/utils';
+import { toggleAllSubsSearchOptions, isSubsSearchOptionChecked, toggleSubsSearchOption, subsSearchAdvancedScope, mergeSubsSearchCategories, uniqueSubsSearchForms, subsSearchFormOptions, subsSearchFormGroupChecked, toggleSubsSearchFormGroup, commitSubsSearchForms, type SubsSearchFormOption, type SubsSearchHanForms, type SubsSearchSelection, type SubsSearchCategoryOption } from '@langplayer/utils';
 import { KeyboardHeightSpacer } from '@/components/ui/keyboard-height-spacer';
 import React, { useEffect, useState, useRef, useCallback, useMemo } from 'react';
 import { View, Text, FlatList, ScrollView, ActivityIndicator, useWindowDimensions } from 'react-native';
@@ -908,9 +908,9 @@ export function SubsSearchResults({
     youTubeCategoryLabel(id, t, (n) => t('label.category_n', { n }));
 
   const toggleShow = (id: number) =>
-    setTvShowIds((prev) => toggleSubsSearchOption(prev, id));
+    setTvShowIds((prev) => toggleSubsSearchOption(prev, id, shows.map(show => show.id)));
   const toggleCategory = (id: number) =>
-    setCategoryIds((prev) => toggleSubsSearchOption(prev, id));
+    setCategoryIds((prev) => toggleSubsSearchOption(prev, id, poolCategories.map(category => category.id)));
 
   const resetAdvanced = () => {
     setCustomTerms('');
@@ -994,10 +994,10 @@ export function SubsSearchResults({
                     onPress={() => toggleShow(show.id)}
                     className="flex-row items-center gap-2 rounded px-2 py-1.5 active:bg-muted"
                     accessibilityRole="checkbox"
-                    accessibilityState={{ checked: (tvShowIds?.includes(show.id) ?? false) }}
+                    accessibilityState={{ checked: isSubsSearchOptionChecked(tvShowIds, show.id) }}
                   >
-                    <View className={`h-4 w-4 items-center justify-center rounded border ${(tvShowIds?.includes(show.id) ?? false) ? 'border-primary bg-primary' : 'border-border'}`}>
-                      {(tvShowIds?.includes(show.id) ?? false) && <Text className="text-[10px] font-bold text-primary-foreground">✓</Text>}
+                    <View className={`h-4 w-4 items-center justify-center rounded border ${isSubsSearchOptionChecked(tvShowIds, show.id) ? 'border-primary bg-primary' : 'border-border'}`}>
+                      {isSubsSearchOptionChecked(tvShowIds, show.id) && <Text className="text-[10px] font-bold text-primary-foreground">✓</Text>}
                     </View>
                     <Text className="min-w-0 flex-1 text-sm text-foreground">{show.title}</Text>
                   </Pressable>
@@ -1048,10 +1048,10 @@ export function SubsSearchResults({
                     onPress={() => toggleCategory(id)}
                     className="flex-row items-center gap-2 rounded px-2 py-1.5 active:bg-muted"
                     accessibilityRole="checkbox"
-                    accessibilityState={{ checked: (categoryIds?.includes(id) ?? false) }}
+                    accessibilityState={{ checked: isSubsSearchOptionChecked(categoryIds, id) }}
                   >
-                    <View className={`h-4 w-4 items-center justify-center rounded border ${(categoryIds?.includes(id) ?? false) ? 'border-primary bg-primary' : 'border-border'}`}>
-                      {(categoryIds?.includes(id) ?? false) && <Text className="text-[10px] font-bold text-primary-foreground">✓</Text>}
+                    <View className={`h-4 w-4 items-center justify-center rounded border ${isSubsSearchOptionChecked(categoryIds, id) ? 'border-primary bg-primary' : 'border-border'}`}>
+                      {isSubsSearchOptionChecked(categoryIds, id) && <Text className="text-[10px] font-bold text-primary-foreground">✓</Text>}
                     </View>
                     <Text className="min-w-0 flex-1 text-sm text-foreground">{categoryLabel(id)}</Text>
                     <Text className="text-xs text-muted-foreground">{count}</Text>

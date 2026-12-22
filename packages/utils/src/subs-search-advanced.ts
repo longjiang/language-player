@@ -6,10 +6,22 @@ export function toggleAllSubsSearchOptions(previous: SubsSearchSelection): SubsS
   return previous === null ? [] : null;
 }
 
-/** Preserve the one-tap quick filter: from unrestricted, an ID includes only itself. */
-export function toggleSubsSearchOption(previous: SubsSearchSelection, id: number): number[] {
-  const selected = previous ?? [];
-  return (selected.includes(id) ? selected.filter(value => value !== id) : [...selected, id]).sort((a, b) => a - b);
+/** Unrestricted All represents every listed choice as checked. */
+export function isSubsSearchOptionChecked(selection: SubsSearchSelection, id: number): boolean {
+  return selection === null || selection.includes(id);
+}
+
+/** Toggle one listed ID, preserving the remaining listed choices. Rechecking
+ * the last omitted choice restores the unrestricted (no server filter) state.
+ * A restricted selection is an explicit include list: results with unknown or
+ * absent IDs are present only under unrestricted All, not a partial list. */
+export function toggleSubsSearchOption(previous: SubsSearchSelection, id: number, availableIds: readonly number[]): SubsSearchSelection {
+  const known = [...new Set([...availableIds, id])];
+  const selected = new Set(previous ?? known);
+  if (selected.has(id)) selected.delete(id);
+  else selected.add(id);
+  if (known.every(value => selected.has(value))) return null;
+  return [...selected].sort((a, b) => a - b);
 }
 
 export function subsSearchAdvancedScope(owner: string, categories: SubsSearchSelection, shows: SubsSearchSelection, excludeTerms: string, limit: number, explicitForms?: readonly string[] | null) {

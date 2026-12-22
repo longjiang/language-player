@@ -52,17 +52,24 @@ it('opens Advanced with one icon, toggles All independently from accordion, and 
   const allShows = list.getByRole('checkbox',{name:/label.all_shows/}) as HTMLInputElement;
   expect(allShows.checked).toBe(true);
   expect(showsHeading.getAttribute('aria-expanded')).toBe('true');
-  await list.findByRole('checkbox',{name:'Show one'});
+  const showOne = await list.findByRole('checkbox',{name:'Show one'}) as HTMLInputElement;
+  const showTwo = list.getByRole('checkbox',{name:'Show two'}) as HTMLInputElement;
+  expect(showOne.checked).toBe(true);
+  expect(showTwo.checked).toBe(true);
   const showsMaster = within(allShows.parentElement as HTMLElement);
   // Regression: the user clicks the visible right-hand summary, not the input.
   fireEvent.click(showsMaster.getByText('action.select_all'));
   await waitFor(()=>expect(allShows.checked).toBe(false));
   expect(showsHeading.getAttribute('aria-expanded')).toBe('true');
   expect(requested.length).toBe(1); // none must not query unfiltered results
+  expect(showOne.checked).toBe(false);
+  expect(showTwo.checked).toBe(false);
   expect(view.queryByText('Video one')).toBeNull();
   fireEvent.click(list.getByRole('checkbox',{name:'Show one'}));
   await waitFor(()=>expect(requested.at(-1)?.searchParams.get('tv_show')).toBe('101'));
   expect(allShows.indeterminate).toBe(true);
+  expect(showOne.checked).toBe(true);
+  expect(showTwo.checked).toBe(false);
   await view.findByText('Video one');
   expect(view.queryByText('Video two')).toBeNull();
   const allCategories = list.getByRole('checkbox',{name:/label.all_categories/}) as HTMLInputElement;
@@ -75,7 +82,13 @@ it('opens Advanced with one icon, toggles All independently from accordion, and 
   expect(list.getByRole('checkbox',{name:/Category 25/})).toBeTruthy();
   fireEvent.click(categoriesMaster.getByText('action.select_all (0)'));
   await view.findByText('Video one');
-  fireEvent.click(list.getByRole('checkbox',{name:/Category 10/}));
+  const category10 = list.getByRole('checkbox',{name:/Category 10/}) as HTMLInputElement;
+  const category25 = list.getByRole('checkbox',{name:/Category 25/}) as HTMLInputElement;
+  expect(category10.checked).toBe(true);
+  expect(category25.checked).toBe(true);
+  fireEvent.click(category25); // from All, deselect only 25
+  expect(category10.checked).toBe(true);
+  expect(category25.checked).toBe(false);
   await waitFor(()=>expect(requested.at(-1)?.searchParams.get('category')).toBe('10'));
   expect(requested.at(-1)?.searchParams.get('tv_show')).toBe('101');
   // Collapse independently, then the numeric selected-count summary remains a
@@ -194,4 +207,44 @@ it('uses preferred headword script and independently queries both Chinese writin
   fireEvent.click(view.getByRole('button',{name:'msg.all_forms'}));
   await waitFor(()=>expect(requests.at(-1)?.searchParams.get('terms')).toBe('感觉,感覺'));
   await view.findByText('Traditional video');
+});
+
+
+it('Select all checks each row, deselecting one from All preserves the others, and selecting the final missing row restores unrestricted', async () => {
+  const {view,requested}=setup();
+  await view.findByText('Video one');
+  fireEvent.click(view.getByRole('button',{name:'action.advanced_search'}));
+  const modal=within(view.getByRole('dialog',{name:'action.advanced_search'}));
+  const one=await modal.findByRole('checkbox',{name:'Show one'}) as HTMLInputElement;
+  const two=modal.getByRole('checkbox',{name:'Show two'}) as HTMLInputElement;
+  const allShows=modal.getByRole('checkbox',{name:/label.all_shows/}) as HTMLInputElement;
+  const category10=modal.getByRole('checkbox',{name:/Category 10/}) as HTMLInputElement;
+  const category25=modal.getByRole('checkbox',{name:/Category 25/}) as HTMLInputElement;
+  const allCategories=modal.getByRole('checkbox',{name:/label.all_categories/}) as HTMLInputElement;
+  expect([one,two,allShows,category10,category25,allCategories].every(input=>input.checked)).toBe(true);
+
+  fireEvent.click(one);
+  expect([one.checked,two.checked,allShows.checked,allShows.indeterminate]).toEqual([false,true,false,true]);
+  await waitFor(()=>expect(requested.at(-1)?.searchParams.get('tv_show')).toBe('102'));
+  await view.findByText('Video two');
+  expect(view.queryByText('Video one')).toBeNull();
+  fireEvent.click(one);
+  expect([one,two,allShows].every(input=>input.checked)).toBe(true);
+  await waitFor(()=>expect(requested.at(-1)?.searchParams.has('tv_show')).toBe(false));
+  await view.findByText('Video one');
+
+  fireEvent.click(category10);
+  expect([category10.checked,category25.checked,allCategories.checked,allCategories.indeterminate]).toEqual([false,true,false,true]);
+  await waitFor(()=>expect(requested.at(-1)?.searchParams.get('category')).toBe('25'));
+  await view.findByText('Video two');
+  const categoriesMaster = within(allCategories.parentElement as HTMLElement);
+  fireEvent.click(categoriesMaster.getByText('action.select_all (1)'));
+  expect([category10,category25,allCategories].every(input=>input.checked)).toBe(true);
+  await waitFor(()=>expect(requested.at(-1)?.searchParams.has('category')).toBe(false));
+  fireEvent.click(categoriesMaster.getByText('action.select_all'));
+  expect([category10,category25,allCategories].some(input=>input.checked)).toBe(false);
+  await waitFor(()=>expect(view.queryByText('Video one')).toBeNull());
+  fireEvent.click(categoriesMaster.getByText('action.select_all (0)'));
+  expect([category10,category25,allCategories].every(input=>input.checked)).toBe(true);
+  await view.findByText('Video one');
 });
