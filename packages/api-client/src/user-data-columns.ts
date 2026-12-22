@@ -30,7 +30,7 @@ export interface UserSettingsResponse {
 export const getProgress = () =>
   apiClient.get<ProgressResponse>('/progress');
 
-export const putProgress = (l2: string, progress: Partial<L2Progress>) =>
+export const putProgress = (l2: string, progress: Partial<L2Progress> & { clearLevel?: boolean }) =>
   apiClient.put<{ success: boolean }>('/progress', { l2, progress });
 
 export const getSrs = () =>

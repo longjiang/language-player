@@ -10,6 +10,7 @@ interface LanguageLevelSelectProps {
   l2Code: string;
   value: number | undefined;
   onChange: (level: number) => void;
+  unsetLabel?: string;
 }
 
 /**
@@ -22,7 +23,7 @@ interface LanguageLevelSelectProps {
  *   Korean → "TOPIK 2 — Beginner III"
  *   Others → "CEFR A2 — Beginner III"
  */
-export function LanguageLevelSelect({ l2Code, value, onChange }: LanguageLevelSelectProps) {
+export function LanguageLevelSelect({ l2Code, value, onChange, unsetLabel }: LanguageLevelSelectProps) {
   const t = useT();
   const scaleId = primaryScale(l2Code);
 
@@ -42,14 +43,14 @@ export function LanguageLevelSelect({ l2Code, value, onChange }: LanguageLevelSe
 
   return (
     <Select
-      value={value != null ? String(value) : undefined}
+      value={value != null ? String(value) : ""}
       onValueChange={(v) => {
         const num = Number(v);
         if (num >= 1 && num <= 7) onChange(num);
       }}
     >
       <SelectTrigger className="w-full">
-        <SelectValue placeholder={t('placeholder.select_level')}>
+        <SelectValue placeholder={unsetLabel ?? t('placeholder.select_level')}>
           {currentLabel}
         </SelectValue>
       </SelectTrigger>

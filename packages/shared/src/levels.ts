@@ -270,3 +270,14 @@ export function switcherLevelLabel(level: number, l2Code: string): string {
   const { label, prefix, sourceScaleId } = getLevelLabelWithFallback(level, primaryScale(l2Code));
   return sourceScaleId === 'cefr' || sourceScaleId === 'jlpt' ? label : prefix + " " + label;
 }
+
+/** A server null is an explicit absence, not a cue to revive stale local data. */
+export function mergeStoredLevel(cloud: unknown, local: unknown): number | null | undefined {
+  if (cloud === null) return null;
+  const valid = (raw: unknown): number | undefined => {
+    if (typeof raw !== 'string' && typeof raw !== 'number') return undefined;
+    const n = Number(raw);
+    return Number.isInteger(n) && n >= 1 && n <= 7 ? n : undefined;
+  };
+  return valid(cloud) ?? (local === null ? null : valid(local));
+}

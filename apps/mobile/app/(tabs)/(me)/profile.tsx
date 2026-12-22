@@ -185,16 +185,23 @@ export default function ProfileScreen() {
           <Text className="text-sm text-muted-foreground mb-3">
             {t('msg.set_level_for_recommendations', { l2: l2Lang.name })}
           </Text>
-          <LevelPicker l2Code={l2Code} value={userLevel} onChange={setLevel} t={t} />
+          <LevelPicker l2Code={l2Code} value={userLevel} onChange={setLevel} unsetLabel={t("label.no_level")} t={t} />
+          <View className="mt-3 flex-row flex-wrap items-center justify-between gap-2">
           {supportsLevelTest(l2Code) ? (
             <Pressable
               onPress={() => router.push('/(tabs)/(vocab)/level-test' as never)}
-              className="mt-3"
+              className="py-1"
               accessibilityRole="button"
             >
               <Text className="text-sm text-primary underline">{t('level_test.cta_profile')}</Text>
             </Pressable>
           ) : null}
+          {userLevel !== undefined && (
+            <Pressable onPress={() => setLevel(undefined)} accessibilityRole="button" className="py-1">
+              <Text className="text-sm text-muted-foreground underline">{t('action.clear_level')}</Text>
+            </Pressable>
+          )}
+          </View>
         </View>
       </View>
 

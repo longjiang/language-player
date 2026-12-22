@@ -3,6 +3,7 @@ import * as SecureStore from 'expo-secure-store';
 import { invalidateLevelCache } from './use-progress-level';
 import { useAuth } from '@/contexts/AuthContext';
 import { useUserDataColumns } from '@langplayer/api-client';
+import { mergeStoredLevel } from '@langplayer/shared';
 import { syncLogger } from '@/lib/logger';
 import { enqueueSyncOp, subscribeEntity } from '@/lib/sync-engine';
 import { getEntityCacheRow } from '@/lib/sync-db';
@@ -13,8 +14,9 @@ const STORAGE_KEY = 'zthProgress'; // match Classic for migration compatibility
 const SYNC_DEBOUNCE_MS = 3000;
 
 interface L2Progress {
-  level?: number | string;
+  level?: number | string | null;
   time?: number;
+  hours?: number;
   weeklyHours?: number;
 }
 
@@ -45,6 +47,7 @@ export function useProgress(l2Code: string) {
   const syncTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const cloudLoadedUserId = useRef<string | null>(null);
   const prevUserIdRef = useRef<string | null | undefined>(undefined);
+  const locallyEditedLevel = useRef(false);
 
   const syncToCloud = useCallback(async () => {
     try {
@@ -59,8 +62,10 @@ export function useProgress(l2Code: string) {
           op: 'upsert',
           payload: {
             l2: l2Code,
-            level: parseLevel(entry.level),
+            level: entry.level === null ? null : parseLevel(entry.level),
+            ...(entry.level === null ? { clearLevel: true } : {}),
             time: entry.time,
+            hours: entry.hours,
             weeklyHours: entry.weeklyHours,
           },
           updatedAt: Date.now(),
@@ -85,8 +90,9 @@ export function useProgress(l2Code: string) {
           if (!row) return;
           const payload = JSON.parse(row.payload) as {
             l2?: string;
-            level?: number;
+            level?: number | null;
             time?: number;
+            hours?: number;
             weeklyHours?: number;
           };
           if (payload.l2 !== l2Code) return;
@@ -96,12 +102,15 @@ export function useProgress(l2Code: string) {
             delete store[l2Code];
           } else {
             store[l2Code] = {
-              level: parseLevel(payload.level),
-              time: payload.time,
-              weeklyHours: payload.weeklyHours,
+              ...store[l2Code],
+              level: mergeStoredLevel(payload.level, store[l2Code]?.level),
+              time: payload.time ?? store[l2Code]?.time,
+              hours: payload.hours ?? store[l2Code]?.hours,
+              weeklyHours: payload.weeklyHours ?? store[l2Code]?.weeklyHours,
             };
           }
           await SecureStore.setItemAsync(STORAGE_KEY, JSON.stringify(store));
+          invalidateLevelCache(l2Code);
           const current = store[l2Code];
           setProgress(current ? { ...current, level: parseLevel(current.level) } : {});
         } catch {
@@ -146,12 +155,14 @@ export function useProgress(l2Code: string) {
           if (!cloudEntry) continue;
           const localEntry = local[code];
           merged[code] = {
-            level: parseLevel(cloudEntry.level) ?? parseLevel(localEntry?.level),
+            level: code === l2Code && locallyEditedLevel.current ? localEntry?.level : mergeStoredLevel(cloudEntry.level, localEntry?.level),
             time: Math.max(cloudEntry.time ?? 0, localEntry?.time ?? 0),
+            hours: cloudEntry.hours ?? localEntry?.hours,
             weeklyHours: cloudEntry.weeklyHours ?? localEntry?.weeklyHours,
           };
         }
         await SecureStore.setItemAsync(STORAGE_KEY, JSON.stringify(merged));
+        invalidateLevelCache();
         const currentEntry = merged[l2Code];
         if (currentEntry) {
           setProgress({ ...currentEntry, level: parseLevel(currentEntry.level) });
@@ -172,6 +183,7 @@ export function useProgress(l2Code: string) {
     if (prev === undefined) return; // initial boot — keep locally loaded state
     if (prev !== next) {
       cloudLoadedUserId.current = null;
+      locallyEditedLevel.current = false;
       setProgress({});
       if (syncTimer.current) clearTimeout(syncTimer.current);
     }
@@ -185,6 +197,7 @@ export function useProgress(l2Code: string) {
         const store: ProgressStore = raw ? JSON.parse(raw) : {};
         store[l2Code] = { ...store[l2Code], ...updates };
         await SecureStore.setItemAsync(STORAGE_KEY, JSON.stringify(store));
+        if ("level" in updates) invalidateLevelCache(l2Code);
         setProgress((prev) => ({ ...prev, ...updates }));
       } catch {}
     })();
@@ -195,10 +208,9 @@ export function useProgress(l2Code: string) {
   }, [l2Code, user, syncToCloud]);
 
   const setLevel = useCallback((level: number | undefined) => {
-    if (level !== undefined) {
-      invalidateLevelCache(l2Code);
-      persist({ level });
-    }
+    locallyEditedLevel.current = true;
+    invalidateLevelCache(l2Code);
+    persist({ level: level ?? null });
   }, [persist, l2Code]);
 
   const setTime = useCallback((time: number) => persist({ time }), [persist]);

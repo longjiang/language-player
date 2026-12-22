@@ -83,6 +83,12 @@ export async function readLevelForGate(
 ): Promise<{ level: number | undefined; source: 'local' | 'cloud' | 'none' }> {
   const local = await readStoredLevel(l2Code);
   if (local !== undefined) return { level: local, source: 'local' };
+  // Explicitly cleared is not the same as an unhydrated cache. Do not fetch
+  // the former server value while a local clear is being synchronized.
+  try {
+    const raw = await SecureStore.getItemAsync(STORAGE_KEY);
+    if (raw && JSON.parse(raw)?.[l2Code]?.level === null) return { level: undefined, source: 'local' };
+  } catch { /* unavailable cache */ }
   // Signed out (and before a session exists) there is nothing to ask.
   if (!authenticated) return { level: undefined, source: 'none' };
 

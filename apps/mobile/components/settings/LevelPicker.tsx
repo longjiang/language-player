@@ -14,11 +14,13 @@ export function LevelPicker({
   l2Code,
   value,
   onChange,
+  unsetLabel,
   t,
 }: {
   l2Code: string;
   value: number | undefined;
   onChange: (level: number) => void;
+  unsetLabel?: string;
   t: (key: string) => string;
 }) {
   const scaleId = primaryScale(l2Code);
@@ -47,7 +49,7 @@ export function LevelPicker({
     >
       <Pressable className="flex-row items-center justify-between rounded-lg border border-border bg-card px-3 py-2.5">
         <Text className={`text-sm ${selectedLabel ? 'text-foreground' : 'text-muted-foreground'}`}>
-          {selectedLabel ?? t('msg.select_your_level')}
+          {selectedLabel ?? (unsetLabel ?? t('msg.select_your_level'))}
         </Text>
         <ChevronDown size={16} color={ICON_MUTED} />
       </Pressable>

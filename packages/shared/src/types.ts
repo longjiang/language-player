@@ -741,7 +741,7 @@ export type SavedLexicalItemStore = Record<string, SavedLexicalItemRecord[]>;
 /** Per-L2 learning progress entry. Mirrors Classic's zthProgress shape. */
 export interface L2Progress {
   /** Proficiency level (1–7 numeric). Stored as number but some legacy data uses strings (e.g. `"4"`). */
-  level?: number | string;
+  level?: number | string | null;
   /** Total time studying this language, in milliseconds. */
   time?: number;
   /** Hours studied (rare — mostly from very old Classic data). */

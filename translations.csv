@@ -2463,3 +2463,5 @@ error.not_authorized,You do not have access to this console.,,,,,,,,,,,,,,,,,
 msg.admin_affiliate_hint,Sign in with an administrator or affiliate account.,,,,,,,,,,,,,,,,,
 label.dashboard,Dashboard,,,,,,,,,,,,,,,,,
 msg.coupon_usd_only,This coupon applies to the USD card checkout only.,,,,,,,,,,,,,,,,,
+label.no_level,No level selected,未设置等级,未設定等級,لم يتم تحديد المستوى,Keine Stufe ausgewählt,No se ha seleccionado nivel,Aucun niveau sélectionné,Level belum dipilih,Nessun livello selezionato,レベル未設定,레벨 미선택,Geen niveau geselecteerd,Nie wybrano poziomu,Nenhum nível selecionado,Уровень не выбран,ยังไม่ได้เลือกระดับ,Seviye seçilmedi,Chưa chọn trình độ
+action.clear_level,Clear level,清除等级,清除等級,مسح المستوى,Stufe löschen,Borrar nivel,Effacer le niveau,Hapus level,Cancella livello,レベルをクリア,레벨 지우기,Niveau wissen,Wyczyść poziom,Limpar nível,Сбросить уровень,ล้างระดับ,Seviyeyi temizle,Xóa trình độ

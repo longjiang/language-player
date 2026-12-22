@@ -305,3 +305,7 @@ Every question this spec raised has been answered. What remains is accepted, not
 ### Switcher level badges (2026-12-22)
 
 In the header language switcher's learning-language (L2) list only, display a compact, color-coded badge immediately before the language code (including the selected row), when the learner has a valid stored level for that language. Use the existing language level scale: CEFR and JLPT labels omit the prefix (A2, N1), while numeric exam labels retain the distinguishing prefix (HSK 2, TOPIK 3). For levels outside an exam's supported range use the existing CEFR fallback. Levels are read together from the persisted progress store when the switcher opens; no default, invented or unset level appears, and the L1 list and onboarding picker are unchanged.
+
+### Remove a stored level (2026-12-22)
+
+Profile exposes a localized Clear level link next to the test link when an explicit level is stored; the dropdown displays No level selected after clearing. The action clears only the current learning language's preference, retaining study time, goals, test history and other languages. Persist an explicit null locally and send an explicit clearLevel flag with the progress update (ordinary missing/legacy null levels still mean leave unchanged on write). Server reads include null for an unset level, so other updated clients do not resurrect the stale value. A cleared level removes the switcher badge and uses the normal recommendation fallback; it remains genuinely unset for the existing level-setup gate.

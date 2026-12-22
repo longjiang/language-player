@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { primaryScale, shouldShowLevel, switcherLevelLabel, storedLanguageLevels } from './levels';
+import { primaryScale, shouldShowLevel, switcherLevelLabel, storedLanguageLevels, mergeStoredLevel } from './levels';
 
 describe('Chinese level scales', () => {
   it('treats Literary Chinese (lzh) like zh', () => {
@@ -35,4 +35,12 @@ describe('language switcher badges', () => {
     expect(storedLanguageLevels({ fr: { level: 3 }, ja: { level: '6' }, es: { time: 10 }, ko: { level: 8 }, en: { level: true }, zh: { level: 2.5 }, it: null })).toEqual({ fr: 3, ja: 6 });
     expect(storedLanguageLevels(null)).toEqual({});
   });
+});
+
+it('retains an authoritative null instead of resurrecting a stale level', () => {
+  expect(mergeStoredLevel(null, 3)).toBeNull();
+  expect(mergeStoredLevel(4, null)).toBe(4);
+  expect(mergeStoredLevel(undefined, null)).toBeNull();
+  expect(mergeStoredLevel(undefined, '3')).toBe(3);
+  expect(storedLanguageLevels({ tr: { level: null }, fr: { level: 3 } })).toEqual({ fr: 3 });
 });

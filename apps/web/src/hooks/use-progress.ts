@@ -4,7 +4,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { useSession } from 'next-auth/react';
 import { useUserDataColumns } from '@langplayer/api-client';
 import type { ProgressStore, L2Progress } from '@langplayer/shared';
-import { storedLanguageLevels } from '@langplayer/shared';
+import { mergeStoredLevel, storedLanguageLevels } from '@langplayer/shared';
 import { logwarn } from '@/lib/logger';
 
 const STORAGE_KEY = 'zthProgress'; // match Classic for migration compatibility
@@ -92,6 +92,7 @@ export function useProgress(l2Code: string) {
   const syncTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isSyncing = useRef(false);
   const cloudLoaded = useRef(false);
+  const locallyEditedLevel = useRef(false);
 
   const syncToCloud = useCallback(async () => {
     if (isSyncing.current) return;
@@ -103,7 +104,8 @@ export function useProgress(l2Code: string) {
       const entry = store[l2Code];
       if (entry) {
         await putProgress(l2Code, {
-          level: parseLevel(entry.level),
+          level: entry.level === null ? null : parseLevel(entry.level),
+          ...(entry.level === null ? { clearLevel: true } : {}),
           time: entry.time,
           hours: entry.hours,
           weeklyHours: entry.weeklyHours,
@@ -148,8 +150,9 @@ export function useProgress(l2Code: string) {
           if (!cloudEntry) continue;
           const localEntry = local[code];
           merged[code] = {
-            level: parseLevel(cloudEntry.level) ?? (localEntry ? parseLevel(localEntry.level) : undefined),
+            level: code === l2Code && locallyEditedLevel.current ? localEntry?.level : mergeStoredLevel(cloudEntry.level, localEntry?.level),
             time: Math.max(cloudEntry.time ?? 0, localEntry?.time ?? 0),
+            hours: cloudEntry.hours ?? localEntry?.hours,
             weeklyHours: cloudEntry.weeklyHours ?? localEntry?.weeklyHours,
           };
         }
@@ -185,7 +188,8 @@ export function useProgress(l2Code: string) {
 
   const setLevel = useCallback(
     (level: number | undefined) => {
-      if (level !== undefined) persist({ level });
+      locallyEditedLevel.current = true;
+      persist({ level: level ?? null });
     },
     [persist],
   );

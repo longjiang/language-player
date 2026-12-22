@@ -194,7 +194,9 @@ export default function ProfilePage() {
               l2Code={baseCode(l2.code)}
               value={userLevel}
               onChange={setLevel}
+              unsetLabel={t("label.no_level")}
             />
+            <div className="flex flex-wrap items-center justify-between gap-2">
             {supportsLevelTest(l2.code) && (
               <Link
                 href={`/${l1.code}/${l2.code}/level-test`}
@@ -203,6 +205,12 @@ export default function ProfilePage() {
                 {t('level_test.cta_profile')}
               </Link>
             )}
+            {userLevel !== undefined && (
+              <button type="button" onClick={() => setLevel(undefined)} className="text-sm text-muted-foreground underline-offset-2 hover:underline">
+                {t('action.clear_level')}
+              </button>
+            )}
+            </div>
           </div>
         </div>
       </section>
