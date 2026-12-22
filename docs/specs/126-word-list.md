@@ -60,7 +60,7 @@ checkbox** — this is a browsing surface, not a course tracker.
 |---|---|---|---|
 | HSK 2025 | `zh`, `lzh` | `data/dictionaries/hsk_3.0_2025.csv` (the syllabus roster: head, pinyin, level, POS), each word matched to its CEDICT entry | 11,000 syllabus rows → 10,959 cards (300 at level 1 … 5,578 at 7-9) |
 | HSK 2010 | `zh`, `lzh` | `data/dictionaries/hsk_2010.csv` (same roster role), each word matched to its CEDICT entry | 5,000 rows → 4,989 cards (levels 1–6 only) |
-| CEFR | `fr`, `de`, `es`, `it`, `pt`, `en`, `ru`, `ja`, `ko` | `word_band` in `data/word_frequency.db` (serving ladder `cov-2026-12`), collapsed to the easiest band per lemma | 15,670 (ru) – 26,949 (ko) after the dictionary-headword filter (verified against production 2026-12-11; the earlier 9,482–22,134 figures predate the pruned serving population) |
+| CEFR | 36 languages: `ar`, `bg`, `bn`, `ca`, `cs`, `da`, `de`, `el`, `en`, `es`, `fa`, `fi`, `fr`, `he`, `hu`, `id`, `is`, `it`, `ja`, `ko`, `lt`, `lv`, `mk`, `ms`, `nb`, `nl`, `pl`, `pt`, `ro`, `ru`, `sk`, `sl`, `sv`, `tr`, `uk`, `vi` | `word_band` in `data/word_frequency.db` (serving ladder `cov-2026-12`), collapsed to the easiest band per lemma | 1,104 (bn) – 26,949 (ko) after the dictionary-headword filter |
 
 Two deliberate data decisions:
 
@@ -251,8 +251,8 @@ Two findings from the same run:
    ladder has band slices for 39 languages (`ar`, `bg`, `nl`, `tr`, `vi`, … —
    all `available: true` with real rows, e.g. `nl` 16,108, `tr` 7,068, `ar`
    7,860, `vi` 9,936), but `WORD_LIST_BAND_L2S` only rolls out nine, so the nav
-   item and the route stay hidden (and the route 404s) for the rest. That is
-   acceptable while rollout is incomplete, but the shared registry's comment
+   item and the route stayed hidden (and the route 404ed) for the rest. This
+   is a historical finding (superseded by the 2026-12-22 rollout below); the shared registry's comment
    claimed it was "kept in step" with the database — corrected in
    `packages/shared/src/word-list.ts`. Widening the list is a product decision,
    not a data one.
@@ -386,7 +386,7 @@ both mobile surfaces (drawer on phones, persistent header nav at ≥768) from th
 
 | # | Question | Decision |
 |---|---|---|
-| 1 | Which languages? | **All languages that have level data**: HSK for `zh`/`lzh`, CEFR bands for every language with a band slice. No placeholder pages. *(2026-12-11: the serving band table now carries slices for 39 languages while the shipped rollout list is the nine in `WORD_LIST_BAND_L2S`; widening it is a separate product decision — see § Production verification.)* |
+| 1 | Which languages? | **All languages that have level data**: HSK for `zh`/`lzh`, CEFR bands for every language with a band slice. No placeholder pages. *(2026-12-22: all 36 CEFR slices in the tracked serving-band artifact are enabled; Chinese continues to use HSK for `zh` and `lzh`. Untracked or not-yet-validated slices remain out of scope.)* |
 | 2 | Where does the card change apply? | **The compact word card only** (saved-words grid + Word List). The full entry page and search results keep the dictionary name and both image links. |
 | 3 | Route? | `/[l1]/[l2]/word-list` under Study, next to Grammar. |
 | 4 | Category source? | **HSK 2025 POS column, first POS only**, localised. HSK 2010 has no POS, so no category view there. |
@@ -431,11 +431,17 @@ None blocking.
 - **The endpoint serves more languages than the app offers.** The serving band
   table holds slices for 39 languages (sampled on production: `ar`, `bg`, `nl`,
   `tr`, `vi` all answer `available: true` with rows), while
-  `WORD_LIST_BAND_L2S` rolls out nine; for the others the nav item is hidden and
-  the route 404s. That gap is a product decision, not a bug — see
-  § Production verification for the totals and the corrected registry comment.
+  `WORD_LIST_BAND_L2S` originally rolled out nine. The 2026-12-22 product
+  rollout closes that gap for all tracked CEFR slices; other languages still
+  require validated serving data before being exposed.
 - **CEFR lists are top-heavy.** Most words land in C2 (7,785 of 15,693 French,
   verified 2026-12-11), which is correct for a frequency tail but makes "C2"
   the least useful pill. A sub-banding of C2 is a data question, not a UI one.
 - **The dictionary name is gone from saved-words.** A learner who wants to know
   which dictionary a definition came from must open the entry page.
+
+## Tracked serving-ladder rollout (2026-12-22)
+
+Enable all 27 remaining CEFR languages with a tracked `serving_band_cov-2026-12_<l2>.csv` slice: `ar`, `bg`, `bn`, `ca`, `cs`, `da`, `el`, `fa`, `fi`, `he`, `hu`, `id`, `is`, `lt`, `lv`, `mk`, `ms`, `nb`, `nl`, `pl`, `ro`, `sk`, `sl`, `sv`, `tr`, `uk`, `vi`. Together with the original nine this gives 36 CEFR languages; the 37th tracked slice is Chinese, which continues to offer the HSK rosters (also available to literary Chinese `lzh`). This is a registry rollout, not a re-band, migration, or claim that all catalog languages have validated data.
+
+Production `GET /dictionary/word-list?scale=cefr&limit=1` was verified for each new language: all returned `available: true`, an actual dictionary entry and totals matching the tracked CSVs. Counts: ar 7,860; bg 5,081; bn 1,104; ca 11,797; cs 15,007; da 9,227; el 13,893; fa 5,106; fi 16,418; he 6,154; hu 14,314; id 5,014; is 3,845; lt 2,613; lv 4,870; mk 5,089; ms 2,583; nb 15,174; nl 16,108; pl 15,941; ro 13,571; sk 2,407; sl 2,663; sv 18,745; tr 7,068; uk 5,466; vi 9,936. All seven band levels were represented. The same shared registry drives routes, Study navigation, dashboard shortcuts and mobile offline gating.

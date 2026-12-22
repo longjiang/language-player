@@ -237,7 +237,7 @@ discrimination), and polysemy (a learner who knows one sense is marked wrong).
 | L2 | Item source | Band ladder | Item pool |
 |---|---|---|---|
 | `zh`, `lzh` | `hsk_2025` (default) or `hsk_2010` roster × CEDICT entry | the roster's levels 1–6 and 7-9 | 10 959 (2025) / 4 989 (2010) cards |
-| `de`, `en`, `es`, `fr`, `it`, `ja`, `ko`, `pt`, `ru` | `word_band` slice (`cov-2026-12` ladder) | the seven CEFR bands | 9 482 (ko) – 22 134 (fr) |
+| All 36 `WORD_LIST_BAND_L2S` languages (SPEC-126 § Tracked serving-ladder rollout) | `word_band` slice (`cov-2026-12` ladder) | the seven CEFR bands | 1,104 (bn) – 26,949 (ko) dictionary-resolved headwords, before test-item eligibility filtering |
 
 Gated exactly like Word List: `supportsWordList(l2)` in `@langplayer/shared`. An L2 with no level
 index has no Level Test — the nav item is hidden and the route 404s, the same rule as `/grammar`
@@ -891,3 +891,7 @@ Three implementation notes belong here rather than in the body:
 ### Result history access (2026-12-22)
 
 Expose a History action on the Study → Level Test screen in every phase, including the intro before a test and any in-progress assessment. Show the existing device-local saved results for the selected L2 newest first, identified by completion date/time and level. Selecting a result displays its original score, range, band chart and saved answers without applying a level, starting a retake or altering the current assessment. Back returns to the history list, then to the unchanged current screen. Show an empty state when no result is stored. Preserve the existing per-L2 twenty-result retention; do not fabricate results or introduce server sync.
+
+## Expanded CEFR rollout (2026-12-22)
+
+Enable the level test with the Word List for the 27 additional tracked CEFR languages in SPEC-126. Verify the existing production `/dictionary/level-test/items` endpoint without generating any AI choices: one English-L1 sample of up to five eligible items per band from all seven bands for each language. All 27 returned available with seven band rungs and at least 30 eligible items: 25 languages returned 35; Bengali returned 31 (4 Pre-A1, 2 A1, 5 each higher band); Slovenian returned 30 (1 Pre-A1, 4 A1, 5 each higher band). These are capped sample counts, not calibrated bank sizes or evidence of successful end-to-end tests. Both sparse samples exceed the 24-item baseline, but especially at the easiest bands and on retakes the eligible pool may exhaust. Keep the existing exposure and no-repeat guards; do not manufacture items or claim precision unsupported by the actual responses.

@@ -101,6 +101,14 @@ describe('navGroupsFor', () => {
     ]);
   });
 
+  it.each(['ar', 'bg', 'bn', 'ca', 'cs', 'da', 'el', 'fa', 'fi', 'he', 'hu', 'id', 'is', 'lt', 'lv', 'mk', 'ms', 'nb', 'nl', 'pl', 'ro', 'sk', 'sl', 'sv', 'tr', 'uk', 'vi'])('offers Word List and Level Test for rolled-out %s on both platforms', (l2) => {
+    for (const platform of ['web', 'mobile'] as const) {
+      expect(studyKeys(l2, platform)).toContain('title.word_list');
+      expect(studyKeys(l2, platform)).toContain('title.level_test');
+      expect(studyKeys(l2, platform)).not.toContain('title.grammar');
+    }
+  });
+
   it('hides Tasks unless the L2 has a textbook', () => {
     expect(studyKeys('zh', 'mobile', false)).not.toContain('title.tasks');
   });

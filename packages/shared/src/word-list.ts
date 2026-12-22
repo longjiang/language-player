@@ -77,31 +77,49 @@ export interface WordListResponse {
 export const WORD_LIST_HSK_L2S = ['zh', 'lzh'] as const;
 
 /**
- * Languages whose Word List is the CEFR frequency bands (SPEC-124) — the
- * *rolled-out* set, which is deliberately smaller than what the backend can
- * serve.
- *
- * The serving ladder in `zerotohero-python-server/data/word_frequency.db` holds
- * band slices for many more languages (39 on 2026-12-11, e.g. `ar`, `bg`, `nl`,
- * `tr`, `vi`), and `GET /dictionary/word-list` answers `available: true` with
- * rows for them. They are hidden here because the nav item and the page's 404
- * both read this list — so adding a language is a product rollout decision, and
- * the endpoint's `available: true` is not the gate.
- *
- * When a language is rolled out, add it here after confirming the dictionary
- * headwords resolve (the endpoint's `total` is the card count) — SPEC-126
- * § Production verification records the method.
+ * Languages whose Word List is the CEFR frequency bands (SPEC-124).
+ * The product rolls out all 36 non-Chinese tracked cov-2026-12 serving-band
+ * slices, verified against the production Word List endpoint on 2026-12-22
+ * (SPEC-126). Chinese and literary Chinese use HSK instead. Languages whose
+ * serving data has not been validated stay hidden from navigation and routes.
  */
 export const WORD_LIST_BAND_L2S = [
+  'ar',
+  'bg',
+  'bn',
+  'ca',
+  'cs',
+  'da',
   'de',
+  'el',
   'en',
   'es',
+  'fa',
+  'fi',
   'fr',
+  'he',
+  'hu',
+  'id',
+  'is',
   'it',
   'ja',
   'ko',
+  'lt',
+  'lv',
+  'mk',
+  'ms',
+  'nb',
+  'nl',
+  'pl',
   'pt',
+  'ro',
   'ru',
+  'sk',
+  'sl',
+  'sv',
+  'tr',
+  'uk',
+  'vi',
 ] as const;
 
 /** POS keys the Word List groups by, in display order. */

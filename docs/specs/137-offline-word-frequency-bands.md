@@ -724,3 +724,7 @@ more). The server-side parity tests cover the data; the device pass covers the U
   `apps/mobile/components/OfflineFeatureNotice.tsx` — offline Word List adapter and notices.
 - `packages/shared` — `DictionaryEntry` / `ProficiencyLevel` (the overlay writes the same shapes the
   server serves).
+
+## Tracked-language rollout (2026-12-22)
+
+SPEC-126 expands the Word List registry from nine to all 36 tracked CEFR slices, alongside HSK for Chinese and literary Chinese. The mobile offline Word List already consults the shared `supportsWordList` gate and actual installed sidecar metadata (`hasBands`, or `hasHsk` for the rosters), not a separate language allowlist. Do not promise offline availability without the downloaded dictionary and current sidecar; a missing artifact uses the existing update/connection state. No sidecar database migration or offline Level Test is part of this rollout; the latter still uses the online item and choice-generation endpoints.
