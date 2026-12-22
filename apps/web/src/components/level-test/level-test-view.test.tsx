@@ -7,6 +7,7 @@ import { LevelTestView } from './level-test-view';
 
 const mocks = vi.hoisted(() => ({
   phase: 'idle',
+  hasSavedRun: false,
   result: null as StoredLevelTestResult | null,
   push: vi.fn(),
   start: vi.fn(), resume: vi.fn(), answer: vi.fn(), setLevel: vi.fn(), quit: vi.fn(),
@@ -21,7 +22,7 @@ vi.mock('@/hooks/use-t', () => ({ useT: () => (key: string) => key }));
 vi.mock('@/hooks/use-level-test', () => ({
   useLevelTest: () => ({
     phase: mocks.phase, start: mocks.start, resume: mocks.resume, answer: mocks.answer,
-    quit: mocks.quit, hasSavedRun: false, total: 24, answered: 1, result: mocks.result,
+    quit: mocks.quit, hasSavedRun: mocks.hasSavedRun, total: 24, answered: 1, result: mocks.result,
     item: { id: 'active', head: 'active', choices: [{ id: 'a', text: 'Active answer' }] },
   }),
 }));
@@ -40,6 +41,7 @@ describe('Level test history', () => {
   beforeEach(() => {
     localStorage.clear();
     mocks.phase = 'idle';
+    mocks.hasSavedRun = false;
     mocks.result = null;
     vi.clearAllMocks();
   });
@@ -53,11 +55,11 @@ describe('Level test history', () => {
     expect(screen.getByRole('button', { name: 'level_test.start' })).toBeTruthy();
   });
 
-  it('opens the original stored result, exposes saved answers, and does not change the level or current test', () => {
+  it('opens the original stored result, exposes saved answers, and does not disturb a resumable test', () => {
+    mocks.hasSavedRun = true;
     saveLevelTestResult('fr', stored('fr', 3, '2026-12-20T10:00:00Z', 'ancien'));
     saveLevelTestResult('fr', stored('fr', 5, '2026-12-21T10:00:00Z', 'nouveau'));
     saveLevelTestResult('es', stored('es', 4, '2026-12-22T10:00:00Z', 'otro'));
-    mocks.phase = 'running';
     render(<LevelTestView />);
     fireEvent.click(screen.getByRole('button', { name: 'level_test.past_scores' }));
     const resultRows = screen.getAllByRole('listitem');
@@ -73,8 +75,9 @@ describe('Level test history', () => {
     expect(screen.getByText('ancien')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'action.back' }));
     fireEvent.click(screen.getByRole('button', { name: 'action.back' }));
-    expect(screen.getByRole('radio', { name: /Active answer/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'level_test.resume' })).toBeTruthy();
     expect(mocks.start).not.toHaveBeenCalled();
+    expect(mocks.resume).not.toHaveBeenCalled();
     expect(mocks.quit).not.toHaveBeenCalled();
     expect(mocks.setLevel).not.toHaveBeenCalled();
   });
@@ -115,6 +118,14 @@ describe('Level test history', () => {
     fireEvent.click(screen.getByRole('button', {name:'action.back'}));
     fireEvent.click(screen.getByRole('button', {name:'level_test.retake'}));
     expect(mocks.start).toHaveBeenCalledOnce();
+  });
+
+  it.each(['running', 'loading', 'paused', 'error'])('hides Past scores while the test is %s', (phase) => {
+    mocks.phase = phase;
+    render(<LevelTestView />);
+    expect(screen.queryByRole('button', {name:'level_test.past_scores'})).toBeNull();
+    if (phase === 'running') expect(screen.getByRole('radio', {name:/Active answer/})).toBeTruthy();
+    if (phase === 'paused' || phase === 'error') expect(screen.getByRole('button', {name:'action.retry'})).toBeTruthy();
   });
 
 });

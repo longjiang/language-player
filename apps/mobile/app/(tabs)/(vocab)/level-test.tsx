@@ -134,7 +134,7 @@ function LevelTestAccountScreen({ userId }: { userId?: string }) {
         <ChevronLeft size={22} color={ICON_MUTED} />
       </Pressable>
       <Text className="flex-1 text-lg font-semibold text-foreground">{t('title.level_test')}</Text>
-      {controller.phase !== "finished" && <Button variant="outline" size="sm" className="h-auto min-h-11 max-w-[45%] px-2 py-2" onPress={openHistory}>
+      {controller.phase === "idle" && <Button variant="outline" size="sm" className="h-auto min-h-11 max-w-[45%] px-2 py-2" onPress={openHistory}>
         <Text className={buttonTextClass('outline') + ' flex-shrink text-center'}>{t('level_test.past_scores')}</Text>
       </Button>}
     </View>

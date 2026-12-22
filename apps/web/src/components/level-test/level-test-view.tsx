@@ -221,7 +221,6 @@ function LevelTestAccountView({ userId }: { userId?: string }) {
             {t('action.skip')}
           </Button>
         </div>
-        {historyButton}
       </div>
     );
   }
@@ -230,7 +229,6 @@ function LevelTestAccountView({ userId }: { userId?: string }) {
   const progress = Math.min(controller.total, controller.answered + 1);
   return (
     <div className="mx-auto w-full max-w-xl space-y-6 py-6">
-      <div className="flex justify-end">{historyButton}</div>
       <div className="space-y-2">
         <div className="flex items-center justify-between text-xs text-muted-foreground">
           <span>{t('level_test.progress', { current: progress, total: controller.total })}</span>
