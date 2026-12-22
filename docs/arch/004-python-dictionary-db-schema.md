@@ -587,3 +587,7 @@ The `/dictionary/download` endpoint (proposed in ADR-0008) needs to:
 3. Return pre-normalized `DictionaryEntry[]` JSON
 
 For dedicated dictionaries (cedict, edict, kengdic, cccanto, klingonska), queries are single-table SELECTs. For Wiktionary languages, queries filter by `lang_code`.
+
+### Norwegian (`no`) lexical alias (2026-12-22)
+
+The app's generic Norwegian content code is `no`, but its primary lexical dataset is Wiktionary `nob` (Bokmål), serving-band code `nb`; see SPEC-124. Dictionary load/search and offline export use the primary dataset; exact `no` entry-ID retrieval falls back to the old `nor` table for legacy IDs only. No global language-code normalization or database migration is performed.

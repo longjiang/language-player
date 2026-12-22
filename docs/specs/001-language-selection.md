@@ -87,3 +87,7 @@ the experimental label with foreground text on a muted background.
 - Use `next-intl` or custom i18n? (Leaning next-intl for App Router compatibility)
 - Cookie vs URL params for persistence? (Use URL as source of truth, cookie as fallback)
 - How to handle L1/L2 that aren't in SUPPORTED_L1S/SUPPORTED_L2S but have content?
+
+## Experimental L2 badge rule (2026-12-22)
+
+All L2 pickers and the public supported-language list use the shared experimental predicate: missing dedicated tokenizer **or** missing validated vocabulary-level data (SPEC-124 and SPEC-126; HSK counts as level data). A badge does not disable the language's available features. Do not show this L2 completeness badge for L1. See ARCH-025 for the tokenizer inventory, the Norwegian lexical alias and coverage examples.

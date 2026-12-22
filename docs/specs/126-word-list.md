@@ -445,3 +445,7 @@ None blocking.
 Enable all 27 remaining CEFR languages with a tracked `serving_band_cov-2026-12_<l2>.csv` slice: `ar`, `bg`, `bn`, `ca`, `cs`, `da`, `el`, `fa`, `fi`, `he`, `hu`, `id`, `is`, `lt`, `lv`, `mk`, `ms`, `nb`, `nl`, `pl`, `ro`, `sk`, `sl`, `sv`, `tr`, `uk`, `vi`. Together with the original nine this gives 36 CEFR languages; the 37th tracked slice is Chinese, which continues to offer the HSK rosters (also available to literary Chinese `lzh`). This is a registry rollout, not a re-band, migration, or claim that all catalog languages have validated data.
 
 Production `GET /dictionary/word-list?scale=cefr&limit=1` was verified for each new language: all returned `available: true`, an actual dictionary entry and totals matching the tracked CSVs. Counts: ar 7,860; bg 5,081; bn 1,104; ca 11,797; cs 15,007; da 9,227; el 13,893; fa 5,106; fi 16,418; he 6,154; hu 14,314; id 5,014; is 3,845; lt 2,613; lv 4,870; mk 5,089; ms 2,583; nb 15,174; nl 16,108; pl 15,941; ro 13,571; sk 2,407; sl 2,663; sv 18,745; tr 7,068; uk 5,466; vi 9,936. All seven band levels were represented. The same shared registry drives routes, Study navigation, dashboard shortcuts and mobile offline gating.
+
+### Norwegian route compatibility (2026-12-22)
+
+As specified in SPEC-124, the `no` app language and `nb` lexical alias both expose the same validated Bokmål CEFR dataset. The Word List route, filters, counts, card entries and offline sidecar use that data; the `no` URL and response identity do not become `nb`. No second serving CSV or language migration.

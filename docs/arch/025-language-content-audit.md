@@ -707,3 +707,7 @@ All user-facing language-count strings use `CONTENT_L2_COUNT` (110):
 - [ARCH-023 — L1 / Interface Language Usage Analysis](023-l1-interface-language-analysis.md)
 - [SPEC-044 — Subs-Search DB Optimizations](../specs/044-subs-search-db-optimizations.md)
 - [ADR-0026 — Continua Subs-Search Indexing](../adr/0026-continua-subs-search-indexing.md)
+
+## Experimental picker badge: tokenizer and vocabulary coverage (2026-12-22)
+
+Table C remains the historical tokenizer-gap audit. Picker/landing language badges now mark a language Experimental when it lacks either a registered dedicated tokenizer or a validated Word List vocabulary-band dataset (HSK rosters count). The shared `isExperimentalL2()` combines the existing tokenizer-only `EXPERIMENTAL_L2S` set with `supportsWordList()`, rather than introducing a second band-language list. Bengali (banded but no tokenizer) and Hebrew (banded but no registered tokenizer) remain experimental. Hindi, Thai and Cantonese have tokenization support but lack a validated vocabulary ladder, so they are also experimental. Norwegian (`no`) uses Bokmål (`nb`) lexical data and the existing Simplemma engine, so it is not experimental; Chinese and Literary Chinese have Han tokenization and HSK data, so they are not experimental. Badges remain L2-only; no language is removed, hidden or renamed by this policy.

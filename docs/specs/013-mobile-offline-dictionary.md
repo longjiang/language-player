@@ -690,3 +690,7 @@ register-aware band computed at serve time. That changes what a downloaded entry
 4. **Offline-only mode?** Should there be a global "offline mode" toggle that suppresses all network requests? This is a broader feature beyond dictionary. **Decision: Out of scope for this spec.**
 
 5. **Pre-bundled dictionary?** Should we ship a small "starter" dictionary (top 1,000 words) bundled with the app so users have immediate offline capability without downloading? **Decision: Defer. The download UX (banner + prompt) is sufficient for initial implementation.**
+
+### Norwegian lexical data (2026-12-22)
+
+Follow SPEC-124's `no` content-code → `nb` Bokmål lexical data alias for dictionary lookup, English definitions, frequency badges, manifest and offline export. Keep `no` as the app language and download/storage key. The server's exact-ID lookup for `no` also accepts existing generic Norwegian `nor` entry IDs as a compatibility fallback; no saved vocabulary is silently rewritten. Refresh the downloaded Norwegian dictionary and band sidecar through the existing update path for full offline coverage.

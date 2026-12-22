@@ -728,3 +728,7 @@ more). The server-side parity tests cover the data; the device pass covers the U
 ## Tracked-language rollout (2026-12-22)
 
 SPEC-126 expands the Word List registry from nine to all 36 tracked CEFR slices, alongside HSK for Chinese and literary Chinese. The mobile offline Word List already consults the shared `supportsWordList` gate and actual installed sidecar metadata (`hasBands`, or `hasHsk` for the rosters), not a separate language allowlist. Do not promise offline availability without the downloaded dictionary and current sidecar; a missing artifact uses the existing update/connection state. No sidecar database migration or offline Level Test is part of this rollout; the latter still uses the online item and choice-generation endpoints.
+
+### Norwegian sidecar alias (2026-12-22)
+
+SPEC-124's narrow `no` → `nb` lexical data alias reuses the tracked Bokmål CSV and its resolved dictionary entry IDs for the `no` sidecar, whose own metadata and filename stay `no`. The Norwegian dictionary manifest/download advertises and serves the corresponding Bokmål dictionary; an old generic Norwegian dictionary needs the normal update before the new sidecar can cover all entries. The manifest/export cache identity changes for the affected `no` dataset; `nb` compatibility is retained.

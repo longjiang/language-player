@@ -170,7 +170,11 @@ export function isHskWordListL2(l2: string): boolean {
  * gated on this; an unsupported L2 404s exactly like `/grammar` does.
  */
 export function supportsWordList(l2: string): boolean {
-  const code = base(l2);
+  // Norwegian is exposed as `no` in the application picker. Its tracked
+  // lexical dataset is Bokmål (`nb`); only availability is normalized here.
+  // Keep `no` in routes, endpoint requests, progress and test history.
+  const raw = base(l2);
+  const code = raw === 'no' ? 'nb' : raw;
   return (
     (WORD_LIST_HSK_L2S as readonly string[]).includes(code) ||
     (WORD_LIST_BAND_L2S as readonly string[]).includes(code)

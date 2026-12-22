@@ -5,6 +5,8 @@
  * instead of duplicating inline arrays.
  */
 
+import { baseLanguageCode, supportsWordList } from './word-list';
+
 /** Legacy combined list used by both L1 and L2 pickers. Prefer
  *  `POPULAR_L1S` / `POPULAR_L2S` so each column can be ordered independently. */
 export const POPULAR_LANGUAGES: readonly string[] = [
@@ -130,12 +132,12 @@ export function nativeLanguageName(code: string): string {
 
 /**
  * Table C — experimental L2s with no dedicated server tokenizer (regex
- * fallback only). ARCH-025 Table C (2026-08-11). Pickers show a badge for
- * these languages.
+ * fallback only). ARCH-025 Table C and its 2026-12-22 Hebrew verification.
+ * Preserve this tokenizer-only inventory; the picker also checks level data.
  */
 export const EXPERIMENTAL_L2S: readonly string[] = [
   'af', 'am', 'ami', 'as', 'ase', 'az', 'be', 'bn', 'br', 'ceb',
-  'ckb', 'cnr', 'eo', 'eu', 'fo', 'grc', 'gsw', 'gu', 'hsh', 'ins',
+  'ckb', 'cnr', 'eo', 'eu', 'fo', 'grc', 'gsw', 'gu', 'he', 'hsh', 'ins',
   'jv', 'kac', 'kk', 'kn', 'ku', 'ky', 'mg', 'mi', 'ml', 'mn',
   'mr', 'mt', 'nsl', 'pa', 'qu', 'sa', 'si', 'sm', 'so', 'su',
   'svk', 'ta', 'te', 'tlh', 'tt', 'ur', 'uz', 'wo', 'yo',
@@ -143,9 +145,9 @@ export const EXPERIMENTAL_L2S: readonly string[] = [
 
 const EXPERIMENTAL_L2_SET: ReadonlySet<string> = new Set(EXPERIMENTAL_L2S);
 
-/** True when an L2 is experimental (Table C, no dedicated tokenizer). */
+/** Experimental when either a dedicated tokenizer or validated word levels are missing. */
 export function isExperimentalL2(code: string): boolean {
-  return EXPERIMENTAL_L2_SET.has(code.split('-')[0]!);
+  return EXPERIMENTAL_L2_SET.has(baseLanguageCode(code)) || !supportsWordList(code);
 }
 
 /**
