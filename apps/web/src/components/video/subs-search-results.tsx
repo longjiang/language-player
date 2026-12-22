@@ -1,5 +1,6 @@
 'use client';
 
+import { toggleAllSubsSearchOptions, toggleSubsSearchOption, subsSearchAdvancedScope, mergeSubsSearchCategories, uniqueSubsSearchForms, subsSearchFormOptions, subsSearchFormGroupChecked, toggleSubsSearchFormGroup, commitSubsSearchForms, type SubsSearchFormOption, type SubsSearchSelection, type SubsSearchCategoryOption } from '@langplayer/utils';
 import { useEffect, useState, useRef, useCallback, useMemo } from 'react';
 import { toast } from 'sonner';
 import { useLanguage } from '@/providers/language-provider';
@@ -18,13 +19,11 @@ import {
   buildAiPayload,
   buildAiPrompt,
   buildAiOrderedVideos,
-  buildFormSearchTerms,
   contextChar,
   durationToSeconds,
   subsSearchPanelState,
   parseAiResponse,
   type AiGroupingResult,
-  type SearchFormGroup,
   type SubsSearchSortKey,
 } from '@langplayer/utils';
 import {
@@ -63,6 +62,8 @@ interface SubsSearchResultsProps {
   kanaTerm?: string | null;
   /** Conjugated forms + corpus-discovered surface forms (SPEC-109). */
   inflectedTerms?: string[];
+  /** Raw written variants, before query optimization. */
+  writtenTerms?: string[];
   /** True while the form list is still being generated. */
   formsLoading?: boolean;
   /** When true, removes outer card styling so the component fills its parent container. */
@@ -116,6 +117,7 @@ export function SubsSearchResults({
   headTerm = '',
   kanaTerm = null,
   inflectedTerms = [],
+  writtenTerms,
   formsLoading = false,
   embedded = false,
 }: SubsSearchResultsProps) {
@@ -162,40 +164,33 @@ export function SubsSearchResults({
   const [videoFilter, setVideoFilter] = useState<VideoFilterKey>('all');
 
   // ── Forms filter (SPEC-109) ──
-  // Category-list semantics: an empty selection means All forms. The dialog
-  // edits a draft; only Apply commits it to the selection that drives search.
-  const [selectedForms, setSelectedForms] = useState<SearchFormGroup[]>([]);
+  // null uses the optimized default; [] means explicitly none. The dialog
+  // edits literal form draft terms; only Apply commits its selection.
+  const [selectedForms, setSelectedForms] = useState<string[] | null>(null);
   const [formsDialogOpen, setFormsDialogOpen] = useState(false);
-  const [draftForms, setDraftForms] = useState<SearchFormGroup[]>([]);
+  const [expandedFormGroups, setExpandedFormGroups] = useState<SubsSearchFormOption['key'][]>([]);
+  const [draftForms, setDraftForms] = useState<string[]>([]);
 
   // ── Advanced search (custom terms / exclude terms / shows / categories) ──
-  // Empty tvShowIds / categoryIds mean "all". `customTerms` replaces the
+  // Null tvShowIds / categoryIds mean unrestricted; [] means none. `customTerms` replaces the
   // auto-derived term string when non-empty.
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [customTerms, setCustomTerms] = useState('');
   const [excludeTerms, setExcludeTerms] = useState('');
-  const [tvShowIds, setTvShowIds] = useState<number[]>([]);
-  const [categoryIds, setCategoryIds] = useState<number[]>([]);
+  const [tvShowIds, setTvShowIds] = useState<SubsSearchSelection>(null);
+  const [categoryIds, setCategoryIds] = useState<SubsSearchSelection>(null);
   // TV show checklist data (fetched once from /tv-shows when the modal opens).
   const [shows, setShows] = useState<Array<{ id: number; title: string }>>([]);
   const [showsExpanded, setShowsExpanded] = useState(true);
   const [categoriesExpanded, setCategoriesExpanded] = useState(true);
+  const [categoryOptions, setCategoryOptions] = useState<{ owner: string; options: SubsSearchCategoryOption[] }>({ owner: '', options: [] });
 
-  // Form groups + the terms they contribute for the current selection.
+  // null follows the dynamic optimized default; explicit terms are not pruned.
   // "All forms" (empty selection) uses `allTerms`, which already includes
   // written variants and corpus-discovered forms.
-  const formGroups = useMemo(
-    () => ({ head: headTerm, kana: kanaTerm, inflected: inflectedTerms }),
-    [headTerm, kanaTerm, inflectedTerms],
-  );
-  const formTerms = useMemo(
-    () => buildFormSearchTerms(allTerms, formGroups, selectedForms),
-    [allTerms, formGroups, selectedForms],
-  );
-
-  // A new word starts from All forms (selection is per-entry, not persisted).
+  const formTerms = useMemo(() => selectedForms ?? uniqueSubsSearchForms(allTerms), [allTerms, selectedForms]);
   useEffect(() => {
-    setSelectedForms([]);
+    setSelectedForms(null);
     setFormsDialogOpen(false);
   }, [headTerm]);
 
@@ -203,11 +198,12 @@ export function SubsSearchResults({
   // form selection. Everything below (highlighting, matching, grouping,
   // AI analysis) uses this effective term.
   const searchTerm = customTerms.trim() ? customTerms : formTerms.join(',');
+  const lookupKey = JSON.stringify([l2.code, headTerm || allTerms[0] || '']);
   const isAdvancedActive =
     customTerms.trim().length > 0 ||
     excludeTerms.trim().length > 0 ||
-    tvShowIds.length > 0 ||
-    categoryIds.length > 0;
+    tvShowIds !== null ||
+    categoryIds !== null;
 
   // Load the TV-show checklist for this L2 when the modal first opens.
   const [showsLoaded, setShowsLoaded] = useState(false);
@@ -491,8 +487,9 @@ export function SubsSearchResults({
     // Remember which word this pool answers, so a same-word refresh can keep
     // the list on screen (see the loading branch below).
     poolHeadRef.current = headTermRef.current;
+    setCategoryOptions(previous => ({ owner: lookupKey, options: mergeSubsSearchCategories(previous.owner === lookupKey ? previous.options : [], all) }));
     setPool(all);
-  }, []);
+  }, [lookupKey]);
 
   // ── Fetch ────────────────────────────────────
 
@@ -500,9 +497,17 @@ export function SubsSearchResults({
   // narrower form selection can be filtered locally instead of re-querying.
   const cachedVideosRef = useRef<SubsSearchVideo[]>([]);
   const cachedTermRef = useRef('');
+  const cachedScopeRef = useRef('');
 
   useEffect(() => {
-    if (!searchTerm) return;
+    if (!searchTerm) {
+      applyVideos([]);
+      setCurrentIndex(0);
+      setLoading(false);
+      setError(null);
+      setVideoOpen(false);
+      return;
+    }
 
     const searchForms = searchTerm.split(',').map((t) => t.trim().toLowerCase()).filter(Boolean);
 
@@ -516,6 +521,17 @@ export function SubsSearchResults({
         term: searchTerm,
         terms: searchForms.length,
       });
+      return;
+    }
+
+    const limit = search.expandSubsSearch && isPro ? 500 : 50;
+    const { empty, categoryQuery, tvShowQuery, scope } = subsSearchAdvancedScope(lookupKey, categoryIds, tvShowIds, excludeTerms, limit);
+    if (empty) {
+      applyVideos([]);
+      setCurrentIndex(0);
+      setVideoOpen(false);
+      setLoading(false);
+      setError(null);
       return;
     }
 
@@ -547,6 +563,7 @@ export function SubsSearchResults({
       .map((t) => t.trim().toLowerCase())
       .filter(Boolean);
     const isSubset =
+      cachedScopeRef.current === scope &&
       searchForms.length > 0 &&
       cachedForms.length > 0 &&
       searchForms.every((f) => cachedForms.includes(f));
@@ -582,8 +599,8 @@ export function SubsSearchResults({
     // Advanced filters: category / tv_show narrow server-side; exclude terms
     // drop matching videos client-side after the fetch.
     const advancedParams: string[] = [];
-    if (categoryIds.length > 0) advancedParams.push(`category=${encodeURIComponent(categoryIds.join(','))}`);
-    if (tvShowIds.length > 0) advancedParams.push(`tv_show=${encodeURIComponent(tvShowIds.join(','))}`);
+    if (categoryQuery) advancedParams.push(`category=${encodeURIComponent(categoryQuery)}`);
+    if (tvShowQuery) advancedParams.push(`tv_show=${encodeURIComponent(tvShowQuery)}`);
     const advancedQuery = advancedParams.length > 0 ? `&${advancedParams.join('&')}` : '';
     const excludeList = excludeTerms
       .split(',')
@@ -640,6 +657,7 @@ export function SubsSearchResults({
         applyVideos(parsed);
         cachedVideosRef.current = parsed;
         cachedTermRef.current = searchTerm;
+        cachedScopeRef.current = scope;
         if (isEnrichment) {
           // Restore the selection once the new pool has rendered (below).
           anchorYoutubeIdRef.current = selectedYoutubeIdRef.current;
@@ -667,7 +685,7 @@ export function SubsSearchResults({
     return () => {
       cancelled = true;
     };
-  }, [searchTerm, formsLoading, l2.code, search.expandSubsSearch, isPro, categoryIds, tvShowIds, excludeTerms]);
+  }, [searchTerm, formsLoading, l2.code, search.expandSubsSearch, isPro, categoryIds, tvShowIds, excludeTerms, lookupKey, applyVideos]);
 
   // An enrichment refresh replaces the whole pool, and the added matches can
   // re-rank it. Put the selection back on the video the learner was on instead
@@ -1092,7 +1110,7 @@ export function SubsSearchResults({
             setVideoFilter(pill.key);
             setCurrentIndex(0);
           }}
-          className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium transition-colors ${
+          className={`rounded-full px-1.5 py-0.5 text-[11px] font-medium transition-colors ${
             videoFilter === pill.key
               ? 'bg-primary/10 text-primary'
               : 'text-muted-foreground hover:text-foreground'
@@ -1111,96 +1129,65 @@ export function SubsSearchResults({
     <button
       type="button"
       onClick={() => setAdvancedOpen(true)}
-      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-medium transition-colors ${
+      className={`inline-flex h-8 w-8 items-center justify-center rounded-full transition-colors ${
         isAdvancedActive
           ? 'bg-primary/10 text-primary'
           : 'text-muted-foreground hover:text-foreground'
       }`}
       title={t('action.advanced_search')}
+      aria-label={t('action.advanced_search')}
+      aria-haspopup="dialog"
+      aria-pressed={isAdvancedActive}
     >
-      <Settings2 className="h-3 w-3" />
-      {t('action.advanced_search')}
+      <Settings2 className="h-4 w-4" />
     </button>
   );
 
   // ── Forms filter (SPEC-109) ──
   // Groups offered by the dialog: lemma, kana (Japanese only, when it differs
   // from the head), then conjugated forms (only when the language has any).
-  const formOptions = useMemo(() => {
-    const options: { key: SearchFormGroup; labelKey: string; count: number }[] = [
-      { key: 'head', labelKey: 'label.lemma', count: 1 },
-    ];
-    if (kanaTerm && kanaTerm !== headTerm) {
-      options.push({ key: 'kana', labelKey: 'word.kana', count: 1 });
-    }
-    if (inflectedTerms.length > 0) {
-      options.push({
-        key: 'inflected',
-        labelKey: 'title.conjugations',
-        count: inflectedTerms.length,
-      });
-    }
-    return options;
-  }, [kanaTerm, headTerm, inflectedTerms]);
+  const formOptions = useMemo(() => subsSearchFormOptions(allTerms, headTerm, kanaTerm, inflectedTerms, writtenTerms),
+    [allTerms, headTerm, kanaTerm, inflectedTerms, writtenTerms]);
 
-  const hasFormsFilter = allTerms.length > 1 && !formsLoading;
-  const lemmaSelected = selectedForms.length === 1 && selectedForms[0] === 'head';
-  const customFormsSelected = selectedForms.length > 0 && !lemmaSelected;
-  const lemmaLabel = headTerm || allTerms[0] || '';
+  const availableForms = formOptions[0]?.key === 'all' ? formOptions[0].terms : [];
+  const hasFormsFilter = availableForms.length > 1 && !formsLoading;
+  const customFormsSelected = selectedForms !== null;
 
   const openFormsDialog = () => {
-    setDraftForms(selectedForms);
+    setDraftForms(selectedForms ?? availableForms);
     setFormsDialogOpen(true);
   };
 
-  const toggleDraftForm = (group: SearchFormGroup) => {
-    setDraftForms((prev) => {
-      const next = prev.includes(group)
-        ? prev.filter((g) => g !== group)
-        : [...prev, group];
-      // Category-list semantics: checking every available group means "all".
-      const allKeys = formOptions.map((o) => o.key);
-      return allKeys.length > 0 && allKeys.every((k) => next.includes(k)) ? [] : next;
-    });
-  };
+  const toggleDraftForm = (terms: string[]) => setDraftForms(previous => toggleSubsSearchFormGroup(previous, terms));
+  const toggleFormGroupExpansion = (key: SubsSearchFormOption['key']) =>
+    setExpandedFormGroups(previous => previous.includes(key) ? previous.filter(group => group !== key) : [...previous, key]);
 
   const applyDraftForms = () => {
-    setSelectedForms(draftForms);
+    setSelectedForms(commitSubsSearchForms(draftForms, availableForms));
     setFormsDialogOpen(false);
   };
 
   const resetDraftForms = () => {
     // Reset restores All forms immediately (explicit action, like the
     // advanced-search Reset), while Apply commits the other checkboxes.
-    setDraftForms([]);
-    setSelectedForms([]);
+    setDraftForms(availableForms);
+    setSelectedForms(null);
   };
 
-  // The quick forms filter: All forms, the lemma itself, and "…" for the
-  // multi-select dialog. "All forms" is first per SPEC-109.
+  // All forms stays visible; individual forms live in the existing checklist.
   const formsFilterGroup = hasFormsFilter ? (
     <div className="inline-flex items-center rounded-full bg-muted p-0.5">
       <button
-        onClick={() => setSelectedForms([])}
-        className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium transition-colors ${
+        onClick={() => setSelectedForms(null)}
+        className={`rounded-full px-1.5 py-0.5 text-[11px] font-medium transition-colors ${
           !customFormsSelected
             ? 'bg-primary/10 text-primary'
             : 'text-muted-foreground hover:text-foreground'
         }`}
-        title={t('msg.exact_match_searching', { n: allTerms.length })}
+        title={t('msg.all_forms')}
+        aria-pressed={!customFormsSelected}
       >
         {t('msg.all_forms')}
-      </button>
-      <button
-        onClick={() => setSelectedForms(['head'])}
-        className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium transition-colors ${
-          lemmaSelected
-            ? 'bg-primary/10 text-primary'
-            : 'text-muted-foreground hover:text-foreground'
-        }`}
-        title={t('msg.exact_match_searching_only', { term: lemmaLabel, n: allTerms.length })}
-      >
-        {lemmaLabel}
       </button>
       <button
         onClick={openFormsDialog}
@@ -1213,6 +1200,7 @@ export function SubsSearchResults({
         aria-label={t('label.forms_to_include')}
         aria-haspopup="dialog"
         aria-expanded={formsDialogOpen}
+        aria-pressed={customFormsSelected}
       >
         <MoreHorizontal className="h-3.5 w-3.5" />
       </button>
@@ -1224,7 +1212,7 @@ export function SubsSearchResults({
       open={formsDialogOpen}
       onOpenChange={(open) => {
         // Closing without Apply discards the draft.
-        if (!open) setDraftForms(selectedForms);
+        if (!open) setDraftForms(selectedForms ?? availableForms);
         setFormsDialogOpen(open);
       }}
     >
@@ -1236,30 +1224,38 @@ export function SubsSearchResults({
           </DialogTitle>
         </DialogHeader>
 
-        <div className="mt-2 space-y-1">
-          <label className="flex cursor-pointer items-center gap-2 rounded px-2 py-1 text-sm hover:bg-muted/40">
-            <input
-              type="checkbox"
-              checked={draftForms.length === 0}
-              onChange={() => setDraftForms([])}
-            />
-            <span className="min-w-0 flex-1 break-words">{t('msg.all_forms')}</span>
-            <span className="text-xs text-muted-foreground">{allTerms.length}</span>
-          </label>
-          {formOptions.map((option) => (
-            <label
-              key={option.key}
-              className="flex cursor-pointer items-center gap-2 rounded px-2 py-1 text-sm hover:bg-muted/40"
-            >
-              <input
-                type="checkbox"
-                checked={draftForms.includes(option.key)}
-                onChange={() => toggleDraftForm(option.key)}
-              />
-              <span className="min-w-0 flex-1 break-words">{t(option.labelKey)}</span>
-              <span className="text-xs text-muted-foreground">{option.count}</span>
-            </label>
-          ))}
+        <div className="mt-2 max-h-[60dvh] space-y-2 overflow-y-auto">
+          {formOptions.map(option => {
+            const checked = subsSearchFormGroupChecked(draftForms, option.terms);
+            const expanded = expandedFormGroups.includes(option.key);
+            const direct = option.key === 'head' || option.key === 'kana';
+            const label = direct ? option.terms[0]! : t(option.labelKey);
+            if (direct) return <label key={option.key} className="flex cursor-pointer items-center gap-2 rounded-lg border border-border px-3 py-3 text-sm hover:bg-muted/40">
+              <input type="checkbox" aria-label={label} checked={checked === true} onChange={() => toggleDraftForm(option.terms)} />
+              <span className="min-w-0 flex-1 break-words">{label}</span>
+              <span className="text-xs text-muted-foreground">{option.terms.length}</span>
+            </label>;
+            return <div key={option.key} className="rounded-lg border border-border">
+              <div className="flex items-center gap-2 px-3 py-1">
+                <input type="checkbox" aria-label={label} checked={checked === true}
+                  ref={input => { if (input) input.indeterminate = checked === 'mixed'; }}
+                  onChange={() => toggleDraftForm(option.terms)} />
+                <button type="button" aria-expanded={expanded} aria-label={label}
+                  onClick={() => toggleFormGroupExpansion(option.key)}
+                  className="flex min-w-0 flex-1 items-center gap-2 py-2 text-start text-sm font-medium">
+                  <span className="min-w-0 flex-1">{label}</span>
+                  <span className="text-xs text-muted-foreground">{option.terms.length}</span>
+                  <ChevronDown className={`h-4 w-4 shrink-0 text-muted-foreground ${expanded ? '' : '-rotate-90'}`} />
+                </button>
+              </div>
+              {expanded && <div className="border-t border-border px-3 py-1">
+                {option.terms.map(term => <label key={term} className="flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-sm hover:bg-muted/40">
+                  <input type="checkbox" checked={draftForms.includes(term)} onChange={() => toggleDraftForm([term])} />
+                  <span className="min-w-0 flex-1 break-words">{term}</span>
+                </label>)}
+              </div>}
+            </div>;
+          })}
         </div>
 
         <DialogFooter className="mt-4 flex items-center justify-between gap-2">
@@ -1278,30 +1274,21 @@ export function SubsSearchResults({
   // Distinct categories present in the current result pool — the checklist
   // source for "categories to include". Known categories get real names;
   // the rest fall back to "Category {n}".
-  const poolCategories = useMemo(() => {
-    const seen = new Map<number, number>();
-    for (const v of pool) {
-      if (v.category == null) continue;
-      seen.set(v.category, (seen.get(v.category) ?? 0) + 1);
-    }
-    return Array.from(seen.entries())
-      .sort((a, b) => b[1] - a[1])
-      .map(([id, count]) => ({ id, count }));
-  }, [pool]);
+  const poolCategories = categoryOptions.owner === lookupKey ? categoryOptions.options : [];
 
   const categoryLabel = (id: number) =>
     youTubeCategoryLabel(id, t, (n) => t('label.category_n', { n }));
 
   const toggleShow = (id: number) =>
-    setTvShowIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+    setTvShowIds((prev) => toggleSubsSearchOption(prev, id));
   const toggleCategory = (id: number) =>
-    setCategoryIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+    setCategoryIds((prev) => toggleSubsSearchOption(prev, id));
 
   const resetAdvanced = () => {
     setCustomTerms('');
     setExcludeTerms('');
-    setTvShowIds([]);
-    setCategoryIds([]);
+    setTvShowIds(null);
+    setCategoryIds(null);
   };
 
   const advancedDialog = (
@@ -1347,7 +1334,9 @@ export function SubsSearchResults({
           <div className="rounded-lg border border-border">
             <button
               type="button"
-              onClick={() => setShowsExpanded((v) => !v)}
+              onClick={(event) => { event.stopPropagation(); setShowsExpanded((v) => !v); }}
+              aria-label={t('label.shows_to_include')}
+              aria-expanded={showsExpanded}
               className="flex w-full items-center gap-2 px-3 py-2 text-left"
             >
               <ChevronDown
@@ -1355,16 +1344,17 @@ export function SubsSearchResults({
               />
               <span className="flex-1 text-sm font-medium">{t('label.shows_to_include')}</span>
               <span className="text-xs text-muted-foreground">
-                {tvShowIds.length === 0 ? t('label.all_shows') : `${tvShowIds.length}`}
+                {tvShowIds === null ? t('filter.all') : `${tvShowIds.length}`}
               </span>
             </button>
             {showsExpanded && (
-              <div className="max-h-52 overflow-y-auto overflow-x-hidden border-t border-border p-2">
+              <div className="max-h-52 overflow-y-auto overflow-x-hidden border-t border-border p-2" onClick={event => event.stopPropagation()}>
                 <label className="flex cursor-pointer items-center gap-2 rounded px-2 py-1 text-sm hover:bg-muted/40">
                   <input
                     type="checkbox"
-                    checked={tvShowIds.length === 0}
-                    onChange={() => setTvShowIds([])}
+                    checked={tvShowIds === null}
+                    onChange={() => setTvShowIds(toggleAllSubsSearchOptions)}
+                    ref={input => { if (input) input.indeterminate = tvShowIds !== null && tvShowIds.length > 0; }}
                   />
                   {t('label.all_shows')}
                 </label>
@@ -1378,7 +1368,7 @@ export function SubsSearchResults({
                     >
                       <input
                         type="checkbox"
-                        checked={tvShowIds.includes(show.id)}
+                        checked={(tvShowIds?.includes(show.id) ?? false)}
                         onChange={() => toggleShow(show.id)}
                       />
                       <span className="min-w-0 flex-1 break-words">{show.title}</span>
@@ -1393,7 +1383,9 @@ export function SubsSearchResults({
           <div className="rounded-lg border border-border">
             <button
               type="button"
-              onClick={() => setCategoriesExpanded((v) => !v)}
+              onClick={(event) => { event.stopPropagation(); setCategoriesExpanded((v) => !v); }}
+              aria-label={t('label.categories_to_include')}
+              aria-expanded={categoriesExpanded}
               className="flex w-full items-center gap-2 px-3 py-2 text-left"
             >
               <ChevronDown
@@ -1401,16 +1393,17 @@ export function SubsSearchResults({
               />
               <span className="flex-1 text-sm font-medium">{t('label.categories_to_include')}</span>
               <span className="text-xs text-muted-foreground">
-                {categoryIds.length === 0 ? t('label.all_categories') : `${categoryIds.length}`}
+                {categoryIds === null ? t('filter.all') : `${categoryIds.length}`}
               </span>
             </button>
             {categoriesExpanded && (
-              <div className="max-h-52 overflow-y-auto overflow-x-hidden border-t border-border p-2">
+              <div className="max-h-52 overflow-y-auto overflow-x-hidden border-t border-border p-2" onClick={event => event.stopPropagation()}>
                 <label className="flex cursor-pointer items-center gap-2 rounded px-2 py-1 text-sm hover:bg-muted/40">
                   <input
                     type="checkbox"
-                    checked={categoryIds.length === 0}
-                    onChange={() => setCategoryIds([])}
+                    checked={categoryIds === null}
+                    onChange={() => setCategoryIds(toggleAllSubsSearchOptions)}
+                    ref={input => { if (input) input.indeterminate = categoryIds !== null && categoryIds.length > 0; }}
                   />
                   {t('label.all_categories')}
                 </label>
@@ -1424,7 +1417,7 @@ export function SubsSearchResults({
                     >
                       <input
                         type="checkbox"
-                        checked={categoryIds.includes(id)}
+                        checked={(categoryIds?.includes(id) ?? false)}
                         onChange={() => toggleCategory(id)}
                       />
                       <span className="min-w-0 flex-1 break-words">{categoryLabel(id)}</span>
@@ -1470,7 +1463,7 @@ export function SubsSearchResults({
       <div className={panelClassName} data-testid="subs-search-panel">
         {/* Nav bar — pills are clickable while loading; forms group appears
             once the form list resolves */}
-        <div className="flex flex-wrap items-center justify-center gap-2 py-2">
+        <div className="flex flex-wrap items-center justify-center gap-1 py-2">
           {formsFilterGroup}
           {filterPills}
           {advancedButton}
@@ -1502,7 +1495,7 @@ export function SubsSearchResults({
     return (
       <div className={panelClassName} data-testid="subs-search-panel">
         {/* Nav bar — keep forms filter + pills accessible even when empty */}
-        <div className="flex flex-wrap items-center justify-center gap-2 py-2">
+        <div className="flex flex-wrap items-center justify-center gap-1 py-2">
           {formsFilterGroup}
           {filterPills}
           {advancedButton}
@@ -1527,7 +1520,7 @@ export function SubsSearchResults({
   return (
     <div className={panelClassName} data-testid="subs-search-panel">
       {/* ── Nav bar (above list) — forms filter + content-filter pills ── */}
-      <div className="flex flex-wrap items-center justify-center gap-2 py-2">
+      <div className="flex flex-wrap items-center justify-center gap-1 py-2">
         {formsFilterGroup}
         {filterPills}
         {advancedButton}

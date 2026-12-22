@@ -28,6 +28,8 @@ export interface UseInflectedSearchTermsResult {
   kanaTerm: string | null;
   /** Conjugated + corpus-discovered surface forms (SPEC-109). */
   inflectedTerms: string[];
+  /** Raw written forms, including terms omitted by query optimization. */
+  writtenTerms: string[];
 }
 
 // The inflection endpoint map lives in @langplayer/utils so web and mobile
@@ -207,6 +209,7 @@ export function useInflectedSearchTerms(
     [entry, base],
   );
 
+  const writtenTerms = useMemo(() => entry ? writtenFormVariants(entry, base) : [], [entry, base]);
   const inflectedTerms = useMemo(() => {
     const seen = new Set<string>();
     const out: string[] = [];
@@ -223,6 +226,7 @@ export function useInflectedSearchTerms(
     headTerm,
     kanaTerm,
     inflectedTerms,
+    writtenTerms,
     loading,
     formCount: mergedTerms.length,
   };

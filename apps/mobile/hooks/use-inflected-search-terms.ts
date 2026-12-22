@@ -130,6 +130,7 @@ export function useInflectedSearchTerms(entry: DictionaryEntry | null, l2Code: s
     headTerm,
     kanaTerm,
     inflectedTerms,
+    writtenTerms: variants,
     loading,
     formCount: allTerms.length,
   };

@@ -101,6 +101,7 @@ export function DictionaryEntryTabs({
     headTerm,
     kanaTerm,
     inflectedTerms,
+    writtenTerms,
     loading: inflectionsLoading,
   } = useInflectedSearchTerms(tab === 'context' ? null : entry ?? null, l2Code);
   // Stable id array so TokenizedText's highlightEntryIdSet memo doesn't churn.
@@ -236,6 +237,7 @@ export function DictionaryEntryTabs({
               headTerm={headTerm}
               kanaTerm={kanaTerm}
               inflectedTerms={inflectedTerms}
+              writtenTerms={writtenTerms}
               formsLoading={inflectionsLoading}
               embedded
             />

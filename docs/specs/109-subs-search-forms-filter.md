@@ -173,3 +173,39 @@ deferred until forms resolve`, `[subsSearch] forms resolved`,
 
 ## Open Questions
 - None.
+
+
+## Advanced search checklist correction (2026-12-22)
+
+- The accordion heading (Shows/Categories to include) only expands or collapses
+  its list. Its master All checkbox is a separate operable row; the heading's
+  compact summary must not duplicate the checkbox label.
+- Unrestricted (All) is distinct from an explicit empty selection (None).
+  Clicking All when unrestricted clears every explicit choice and yields zero
+  results, without sending an empty filter to the server. Clicking All when
+  restricted restores unrestricted results. An individual option selects only
+  that option from the unrestricted state (the existing one-tap quick filter);
+  subsequent options toggle explicit IDs. Partial selection makes All mixed.
+- Applying/resetting a filter may never reuse cached results fetched under a
+  different show, category, exclusion, learning language, entry or result limit.
+  Checklist category options stay available while the result pool is narrowed.
+- Keep the forms/content pills compact and Advanced as an accessible icon-only
+  button with an active indicator; wrap naturally on narrower layouts.
+- Keep only All forms and the ellipsis in the visible forms group; Lemma, kana, and conjugations remain in the existing checklist with count badges. The ellipsis indicates any restricted form selection.
+
+
+## Individual form selection (2026-12-22)
+
+This revision supersedes the original group-only selection semantics and inline lemma pill above.
+
+- The visible "All forms" count is the actual unique literal forms available,
+  including forms optimized out of the default substring query. The optimized
+  default remains an internal detail. Use the actual headword instead of "Lemma".
+- Accordion groups expose actual form checkboxes. Group master checkboxes
+  union/remove the group's terms (mixed when partially selected); overlapping
+  strings share selection state. Apply sends the explicitly selected literal
+  strings exactly once rather than pruning them. Subtitle matching remains
+  the endpoint's existing substring matching.
+- Reset or the toolbar default restores the dynamic optimized set. No selected
+  literal forms means zero results/no query, not a hidden fallback to default.
+  Closing without Apply discards the draft, as before.

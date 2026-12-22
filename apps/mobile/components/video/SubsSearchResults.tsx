@@ -1,3 +1,4 @@
+import { toggleAllSubsSearchOptions, toggleSubsSearchOption, subsSearchAdvancedScope, mergeSubsSearchCategories, uniqueSubsSearchForms, subsSearchFormOptions, subsSearchFormGroupChecked, toggleSubsSearchFormGroup, commitSubsSearchForms, type SubsSearchFormOption, type SubsSearchSelection, type SubsSearchCategoryOption } from '@langplayer/utils';
 import { KeyboardHeightSpacer } from '@/components/ui/keyboard-height-spacer';
 import React, { useEffect, useState, useRef, useCallback, useMemo } from 'react';
 import { View, Text, FlatList, ScrollView, ActivityIndicator, useWindowDimensions } from 'react-native';
@@ -40,7 +41,7 @@ import { SubsSearchRow } from './SubsSearchRow';
 import { SubsSearchPlaybackModal } from './SubsSearchPlaybackModal';
 import { ProBanner } from '@/components/pro-banner';
 import { isOfflineModeError } from '@/lib/offline-mode';
-import { baseCode, buildFormSearchTerms, type SearchFormGroup } from '@langplayer/utils';
+import { baseCode } from '@langplayer/utils';
 import { ICON_MUTED, ICON_PRIMARY } from '@/lib/theme-colors';
 import { X, ChevronDown, ChevronRight, MoreHorizontal, ArrowUpDown, SlidersHorizontal } from 'lucide-react-native';
 
@@ -53,6 +54,8 @@ interface SubsSearchResultsProps {
   kanaTerm?: string | null;
   /** Conjugated forms + corpus-discovered surface forms (SPEC-109). */
   inflectedTerms?: string[];
+  /** Raw written variants, before query optimization. */
+  writtenTerms?: string[];
   /** True while the form list is still being generated. */
   formsLoading?: boolean;
 }
@@ -103,6 +106,7 @@ export function SubsSearchResults({
   headTerm = '',
   kanaTerm = null,
   inflectedTerms = [],
+  writtenTerms,
   formsLoading = false,
 }: SubsSearchResultsProps) {
   const { l1Lang, l2Lang } = useLanguage();
@@ -133,11 +137,12 @@ export function SubsSearchResults({
   // Content filter pill (All / TV Shows / Entertainment / Other) — SPEC-082 Task 6.
   const [videoFilter, setVideoFilter] = useState<VideoFilterKey>('all');
   // ── Forms filter (SPEC-109) ──
-  // Category-list semantics: an empty selection means All forms. The dialog
-  // edits a draft; only Apply commits it to the selection that drives search.
-  const [selectedForms, setSelectedForms] = useState<SearchFormGroup[]>([]);
+  // null uses the optimized default; [] means explicitly none. The dialog
+  // edits literal form draft terms; only Apply commits its selection.
+  const [selectedForms, setSelectedForms] = useState<string[] | null>(null);
   const [formsDialogOpen, setFormsDialogOpen] = useState(false);
-  const [draftForms, setDraftForms] = useState<SearchFormGroup[]>([]);
+  const [expandedFormGroups, setExpandedFormGroups] = useState<SubsSearchFormOption['key'][]>([]);
+  const [draftForms, setDraftForms] = useState<string[]>([]);
   // List: text filter + sort (SPEC-082 Task 8).
   const [listSearch, setListSearch] = useState('');
   const [listSort, setListSort] = useState<SubsSearchSortKey>('views');
@@ -145,30 +150,24 @@ export function SubsSearchResults({
   const [listFirstVisible, setListFirstVisible] = useState(0);
 
   // ── Advanced search (custom terms / exclude terms / shows / categories) ──
-  // Empty tvShowIds / categoryIds mean "all". `customTerms` replaces the
+  // Null tvShowIds / categoryIds mean unrestricted; [] means none. `customTerms` replaces the
   // auto-derived term string when non-empty (web parity).
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [customTerms, setCustomTerms] = useState('');
   const [excludeTerms, setExcludeTerms] = useState('');
-  const [tvShowIds, setTvShowIds] = useState<number[]>([]);
-  const [categoryIds, setCategoryIds] = useState<number[]>([]);
+  const [tvShowIds, setTvShowIds] = useState<SubsSearchSelection>(null);
+  const [categoryIds, setCategoryIds] = useState<SubsSearchSelection>(null);
   const [shows, setShows] = useState<Array<{ id: number; title: string }>>([]);
   const [showsExpanded, setShowsExpanded] = useState(true);
   const [categoriesExpanded, setCategoriesExpanded] = useState(true);
+  const [categoryOptions, setCategoryOptions] = useState<{ owner: string; options: SubsSearchCategoryOption[] }>({ owner: '', options: [] });
 
-  // Form groups + the terms they contribute for the current selection.
+  // null follows the dynamic optimized default; explicit terms are not pruned.
   // "All forms" (empty selection) uses `allTerms`, which already includes
   // written variants. A new word starts from All forms.
-  const formGroups = useMemo(
-    () => ({ head: headTerm, kana: kanaTerm, inflected: inflectedTerms }),
-    [headTerm, kanaTerm, inflectedTerms],
-  );
-  const formTerms = useMemo(
-    () => buildFormSearchTerms(allTerms, formGroups, selectedForms),
-    [allTerms, formGroups, selectedForms],
-  );
+  const formTerms = useMemo(() => selectedForms ?? uniqueSubsSearchForms(allTerms), [allTerms, selectedForms]);
   useEffect(() => {
-    setSelectedForms([]);
+    setSelectedForms(null);
     setFormsDialogOpen(false);
   }, [headTerm]);
 
@@ -181,8 +180,8 @@ export function SubsSearchResults({
   const isAdvancedActive =
     customTerms.trim().length > 0 ||
     excludeTerms.trim().length > 0 ||
-    tvShowIds.length > 0 ||
-    categoryIds.length > 0;
+    tvShowIds !== null ||
+    categoryIds !== null;
 
   // Load the TV-show checklist for this L2 when the modal first opens.
   const [showsLoaded, setShowsLoaded] = useState(false);
@@ -506,6 +505,7 @@ export function SubsSearchResults({
 
   const applyVideos = useCallback((all: SubsSearchVideo[], owner: string) => {
     poolLookupRef.current = owner;
+    setCategoryOptions(previous => ({ owner, options: mergeSubsSearchCategories(previous.owner === owner ? previous.options : [], all) }));
     setTotalHits(all.length);
     // A new search starts with a clean skip list.
     const freshSkips = new Set<string>();
@@ -630,7 +630,15 @@ export function SubsSearchResults({
   const cachedScopeRef = useRef('');
 
   useEffect(() => {
-    if (!searchTerm || waitingForForms) return;
+    if (waitingForForms) return;
+    if (!searchTerm) {
+      applyVideos([], lookupKey);
+      setRequestedLookup(lookupKey);
+      setLoading(false);
+      setError(null);
+      setVideoOpen(false);
+      return;
+    }
     let cancelled = false;
     setRequestedLookup(lookupKey);
     setLoading(true);
@@ -638,10 +646,15 @@ export function SubsSearchResults({
 
     const searchForms = searchTerm.split(',').map((t) => t.trim().toLowerCase()).filter(Boolean);
 
-    const categoryQuery = categoryIds.length > 0 ? categoryIds.join(',') : undefined;
-    const tvShowQuery = tvShowIds.length > 0 ? tvShowIds.join(',') : undefined;
     const limit = search.expandSubsSearch && isPro ? 500 : 50;
-    const scope = JSON.stringify([lookupKey, categoryQuery, tvShowQuery, excludeTerms, limit]);
+    const { empty, categoryQuery, tvShowQuery, scope } = subsSearchAdvancedScope(lookupKey, categoryIds, tvShowIds, excludeTerms, limit);
+    if (empty) {
+      applyVideos([], lookupKey);
+      setCurrentIndex(0);
+      setVideoOpen(false);
+      setLoading(false);
+      return;
+    }
 
     // Subset switch: every selected form already appeared in the cached fetch,
     // so those results contain all candidate videos — filter them locally.
@@ -884,30 +897,21 @@ export function SubsSearchResults({
   // ── Advanced search modal content ──
   // Distinct categories present in the current result pool — the checklist
   // source for "categories to include" (known categories get real names).
-  const poolCategories = useMemo(() => {
-    const seen = new Map<number, number>();
-    for (const v of pool) {
-      if (v.category == null) continue;
-      seen.set(v.category, (seen.get(v.category) ?? 0) + 1);
-    }
-    return Array.from(seen.entries())
-      .sort((a, b) => b[1] - a[1])
-      .map(([id, count]) => ({ id, count }));
-  }, [pool]);
+  const poolCategories = categoryOptions.owner === lookupKey ? categoryOptions.options : [];
 
   const categoryLabel = (id: number) =>
     youTubeCategoryLabel(id, t, (n) => t('label.category_n', { n }));
 
   const toggleShow = (id: number) =>
-    setTvShowIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+    setTvShowIds((prev) => toggleSubsSearchOption(prev, id));
   const toggleCategory = (id: number) =>
-    setCategoryIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+    setCategoryIds((prev) => toggleSubsSearchOption(prev, id));
 
   const resetAdvanced = () => {
     setCustomTerms('');
     setExcludeTerms('');
-    setTvShowIds([]);
-    setCategoryIds([]);
+    setTvShowIds(null);
+    setCategoryIds(null);
   };
 
   const advancedModalContent = (
@@ -948,6 +952,8 @@ export function SubsSearchResults({
         <View className="mb-3 overflow-hidden rounded-lg border border-border">
           <Pressable
             onPress={() => setShowsExpanded((v) => !v)}
+            accessibilityLabel={t('label.shows_to_include')}
+            accessibilityState={{ expanded: showsExpanded }}
             className="flex-row items-center gap-2 px-3 py-2"
             accessibilityRole="button"
           >
@@ -958,19 +964,19 @@ export function SubsSearchResults({
             )}
             <Text className="flex-1 text-sm font-medium text-foreground">{t('label.shows_to_include')}</Text>
             <Text className="text-xs text-muted-foreground">
-              {tvShowIds.length === 0 ? t('label.all_shows') : String(tvShowIds.length)}
+              {tvShowIds === null ? t('filter.all') : String(tvShowIds.length)}
             </Text>
           </Pressable>
           {showsExpanded && (
             <View className="max-h-52 border-t border-border p-2">
               <Pressable
-                onPress={() => setTvShowIds([])}
+                onPress={() => setTvShowIds(toggleAllSubsSearchOptions)}
                 className="flex-row items-center gap-2 rounded px-2 py-1.5 active:bg-muted"
                 accessibilityRole="checkbox"
-                accessibilityState={{ checked: tvShowIds.length === 0 }}
+                accessibilityState={{ checked: tvShowIds === null ? true : tvShowIds.length > 0 ? 'mixed' : false }}
               >
-                <View className={`h-4 w-4 items-center justify-center rounded border ${tvShowIds.length === 0 ? 'border-primary bg-primary' : 'border-border'}`}>
-                  {tvShowIds.length === 0 && <Text className="text-[10px] font-bold text-primary-foreground">✓</Text>}
+                <View className={`h-4 w-4 items-center justify-center rounded border ${tvShowIds === null || tvShowIds.length > 0 ? 'border-primary bg-primary' : 'border-border'}`}>
+                  {(tvShowIds === null || tvShowIds.length > 0) && <Text className="text-[10px] font-bold text-primary-foreground">{tvShowIds === null ? '✓' : '−'}</Text>}
                 </View>
                 <Text className="text-sm text-foreground">{t('label.all_shows')}</Text>
               </Pressable>
@@ -983,10 +989,10 @@ export function SubsSearchResults({
                     onPress={() => toggleShow(show.id)}
                     className="flex-row items-center gap-2 rounded px-2 py-1.5 active:bg-muted"
                     accessibilityRole="checkbox"
-                    accessibilityState={{ checked: tvShowIds.includes(show.id) }}
+                    accessibilityState={{ checked: (tvShowIds?.includes(show.id) ?? false) }}
                   >
-                    <View className={`h-4 w-4 items-center justify-center rounded border ${tvShowIds.includes(show.id) ? 'border-primary bg-primary' : 'border-border'}`}>
-                      {tvShowIds.includes(show.id) && <Text className="text-[10px] font-bold text-primary-foreground">✓</Text>}
+                    <View className={`h-4 w-4 items-center justify-center rounded border ${(tvShowIds?.includes(show.id) ?? false) ? 'border-primary bg-primary' : 'border-border'}`}>
+                      {(tvShowIds?.includes(show.id) ?? false) && <Text className="text-[10px] font-bold text-primary-foreground">✓</Text>}
                     </View>
                     <Text className="min-w-0 flex-1 text-sm text-foreground">{show.title}</Text>
                   </Pressable>
@@ -1000,6 +1006,8 @@ export function SubsSearchResults({
         <View className="mb-3 overflow-hidden rounded-lg border border-border">
           <Pressable
             onPress={() => setCategoriesExpanded((v) => !v)}
+            accessibilityLabel={t('label.categories_to_include')}
+            accessibilityState={{ expanded: categoriesExpanded }}
             className="flex-row items-center gap-2 px-3 py-2"
             accessibilityRole="button"
           >
@@ -1010,19 +1018,19 @@ export function SubsSearchResults({
             )}
             <Text className="flex-1 text-sm font-medium text-foreground">{t('label.categories_to_include')}</Text>
             <Text className="text-xs text-muted-foreground">
-              {categoryIds.length === 0 ? t('label.all_categories') : String(categoryIds.length)}
+              {categoryIds === null ? t('filter.all') : String(categoryIds.length)}
             </Text>
           </Pressable>
           {categoriesExpanded && (
             <View className="max-h-52 border-t border-border p-2">
               <Pressable
-                onPress={() => setCategoryIds([])}
+                onPress={() => setCategoryIds(toggleAllSubsSearchOptions)}
                 className="flex-row items-center gap-2 rounded px-2 py-1.5 active:bg-muted"
                 accessibilityRole="checkbox"
-                accessibilityState={{ checked: categoryIds.length === 0 }}
+                accessibilityState={{ checked: categoryIds === null ? true : categoryIds.length > 0 ? 'mixed' : false }}
               >
-                <View className={`h-4 w-4 items-center justify-center rounded border ${categoryIds.length === 0 ? 'border-primary bg-primary' : 'border-border'}`}>
-                  {categoryIds.length === 0 && <Text className="text-[10px] font-bold text-primary-foreground">✓</Text>}
+                <View className={`h-4 w-4 items-center justify-center rounded border ${categoryIds === null || categoryIds.length > 0 ? 'border-primary bg-primary' : 'border-border'}`}>
+                  {(categoryIds === null || categoryIds.length > 0) && <Text className="text-[10px] font-bold text-primary-foreground">{categoryIds === null ? '✓' : '−'}</Text>}
                 </View>
                 <Text className="text-sm text-foreground">{t('label.all_categories')}</Text>
               </Pressable>
@@ -1035,10 +1043,10 @@ export function SubsSearchResults({
                     onPress={() => toggleCategory(id)}
                     className="flex-row items-center gap-2 rounded px-2 py-1.5 active:bg-muted"
                     accessibilityRole="checkbox"
-                    accessibilityState={{ checked: categoryIds.includes(id) }}
+                    accessibilityState={{ checked: (categoryIds?.includes(id) ?? false) }}
                   >
-                    <View className={`h-4 w-4 items-center justify-center rounded border ${categoryIds.includes(id) ? 'border-primary bg-primary' : 'border-border'}`}>
-                      {categoryIds.includes(id) && <Text className="text-[10px] font-bold text-primary-foreground">✓</Text>}
+                    <View className={`h-4 w-4 items-center justify-center rounded border ${(categoryIds?.includes(id) ?? false) ? 'border-primary bg-primary' : 'border-border'}`}>
+                      {(categoryIds?.includes(id) ?? false) && <Text className="text-[10px] font-bold text-primary-foreground">✓</Text>}
                     </View>
                     <Text className="min-w-0 flex-1 text-sm text-foreground">{categoryLabel(id)}</Text>
                     <Text className="text-xs text-muted-foreground">{count}</Text>
@@ -1073,86 +1081,52 @@ export function SubsSearchResults({
   // ── Forms filter (SPEC-109) ──
   // Groups offered by the dialog: lemma, kana (Japanese only, when it differs
   // from the head), then conjugated forms (only when the language has any).
-  const formOptions = useMemo(() => {
-    const options: { key: SearchFormGroup; labelKey: string; count: number }[] = [
-      { key: 'head', labelKey: 'label.lemma', count: 1 },
-    ];
-    if (kanaTerm && kanaTerm !== headTerm) {
-      options.push({ key: 'kana', labelKey: 'word.kana', count: 1 });
-    }
-    if (inflectedTerms.length > 0) {
-      options.push({
-        key: 'inflected',
-        labelKey: 'title.conjugations',
-        count: inflectedTerms.length,
-      });
-    }
-    return options;
-  }, [kanaTerm, headTerm, inflectedTerms]);
+  const formOptions = useMemo(() => subsSearchFormOptions(allTerms, headTerm, kanaTerm, inflectedTerms, writtenTerms),
+    [allTerms, headTerm, kanaTerm, inflectedTerms, writtenTerms]);
 
-  const hasFormsFilter = allTerms.length > 1 && !formsLoading;
-  const lemmaSelected = selectedForms.length === 1 && selectedForms[0] === 'head';
-  const customFormsSelected = selectedForms.length > 0 && !lemmaSelected;
-  const lemmaLabel = headTerm || allTerms[0] || '';
+  const availableForms = formOptions[0]?.key === 'all' ? formOptions[0].terms : [];
+  const hasFormsFilter = availableForms.length > 1 && !formsLoading;
+  const customFormsSelected = selectedForms !== null;
 
   const openFormsDialog = () => {
-    setDraftForms(selectedForms);
+    setDraftForms(selectedForms ?? availableForms);
     setFormsDialogOpen(true);
   };
 
-  const toggleDraftForm = (group: SearchFormGroup) => {
-    setDraftForms((prev) => {
-      const next = prev.includes(group)
-        ? prev.filter((g) => g !== group)
-        : [...prev, group];
-      // Category-list semantics: checking every available group means "all".
-      const allKeys = formOptions.map((o) => o.key);
-      return allKeys.length > 0 && allKeys.every((k) => next.includes(k)) ? [] : next;
-    });
-  };
+  const toggleDraftForm = (terms: string[]) => setDraftForms(previous => toggleSubsSearchFormGroup(previous, terms));
+  const toggleFormGroupExpansion = (key: SubsSearchFormOption['key']) =>
+    setExpandedFormGroups(previous => previous.includes(key) ? previous.filter(group => group !== key) : [...previous, key]);
 
   const applyDraftForms = () => {
-    setSelectedForms(draftForms);
+    setSelectedForms(commitSubsSearchForms(draftForms, availableForms));
     setFormsDialogOpen(false);
   };
 
   const resetDraftForms = () => {
     // Reset restores All forms immediately (like the advanced-search Reset).
-    setDraftForms([]);
-    setSelectedForms([]);
+    setDraftForms(availableForms);
+    setSelectedForms(null);
   };
 
-  // The quick forms filter: All forms, the lemma itself, and "…" for the
-  // multi-select dialog. "All forms" is first per SPEC-109.
+  // All forms stays visible; individual forms live in the existing checklist.
   const formsFilterGroup = hasFormsFilter ? (
     <View className="flex-row items-center rounded-full bg-muted p-0.5">
       <Pressable
-        onPress={() => setSelectedForms([])}
-        className={`rounded-full px-2.5 py-0.5 ${!customFormsSelected ? 'bg-primary/10' : ''}`}
+        onPress={() => setSelectedForms(null)}
+        className={`rounded-full px-1.5 py-0.5 ${!customFormsSelected ? 'bg-primary/10' : ''}`}
         accessibilityRole="button"
         accessibilityState={{ selected: !customFormsSelected }}
-        accessibilityLabel={t('msg.exact_match_searching', { n: allTerms.length })}
+        accessibilityLabel={t('msg.all_forms')}
       >
         <Text className={`text-[11px] font-medium ${!customFormsSelected ? 'text-primary' : 'text-muted-foreground'}`}>
           {t('msg.all_forms')}
         </Text>
       </Pressable>
       <Pressable
-        onPress={() => setSelectedForms(['head'])}
-        className={`rounded-full px-2.5 py-0.5 ${lemmaSelected ? 'bg-primary/10' : ''}`}
-        accessibilityRole="button"
-        accessibilityState={{ selected: lemmaSelected }}
-        accessibilityLabel={t('msg.exact_match_searching_only', { term: lemmaLabel, n: allTerms.length })}
-      >
-        <Text className={`text-[11px] font-medium ${lemmaSelected ? 'text-primary' : 'text-muted-foreground'}`}>
-          {lemmaLabel}
-        </Text>
-      </Pressable>
-      <Pressable
         onPress={openFormsDialog}
         className={`rounded-full px-2 py-0.5 ${customFormsSelected ? 'bg-primary/10' : ''}`}
         accessibilityRole="button"
-        accessibilityState={{ expanded: formsDialogOpen }}
+        accessibilityState={{ expanded: formsDialogOpen, selected: customFormsSelected }}
         accessibilityLabel={t('label.forms_to_include')}
       >
         <MoreHorizontal size={14} color={customFormsSelected ? ICON_PRIMARY : ICON_MUTED} />
@@ -1173,36 +1147,48 @@ export function SubsSearchResults({
       </View>
 
       <ScrollView className="max-h-[60vh] p-4">
-        <Pressable
-          onPress={() => setDraftForms([])}
-          className="flex-row items-center gap-2 rounded px-2 py-1.5 active:bg-muted"
-          accessibilityRole="checkbox"
-          accessibilityState={{ checked: draftForms.length === 0 }}
-        >
-          <View className={`h-4 w-4 items-center justify-center rounded border ${draftForms.length === 0 ? 'border-primary bg-primary' : 'border-border'}`}>
-            {draftForms.length === 0 && <Text className="text-[10px] font-bold text-primary-foreground">✓</Text>}
-          </View>
-          <Text className="min-w-0 flex-1 text-sm text-foreground">{t('msg.all_forms')}</Text>
-          <Text className="text-xs text-muted-foreground">{allTerms.length}</Text>
-        </Pressable>
-
-        {formOptions.map((option) => {
-          const checked = draftForms.includes(option.key);
-          return (
-            <Pressable
-              key={option.key}
-              onPress={() => toggleDraftForm(option.key)}
-              className="flex-row items-center gap-2 rounded px-2 py-1.5 active:bg-muted"
-              accessibilityRole="checkbox"
-              accessibilityState={{ checked }}
-            >
-              <View className={`h-4 w-4 items-center justify-center rounded border ${checked ? 'border-primary bg-primary' : 'border-border'}`}>
-                {checked && <Text className="text-[10px] font-bold text-primary-foreground">✓</Text>}
-              </View>
-              <Text className="min-w-0 flex-1 text-sm text-foreground">{t(option.labelKey)}</Text>
-              <Text className="text-xs text-muted-foreground">{option.count}</Text>
-            </Pressable>
-          );
+        {formOptions.map(option => {
+          const checked = subsSearchFormGroupChecked(draftForms, option.terms);
+          const expanded = expandedFormGroups.includes(option.key);
+          const direct = option.key === 'head' || option.key === 'kana';
+          const label = direct ? option.terms[0]! : t(option.labelKey);
+          if (direct) return <Pressable key={option.key} onPress={() => toggleDraftForm(option.terms)}
+            accessibilityRole="checkbox" accessibilityState={{checked}} accessibilityLabel={label}
+            className="mb-2 flex-row items-center gap-2 rounded-lg border border-border px-4 py-3 active:bg-muted">
+            <View className={`h-4 w-4 items-center justify-center rounded border ${checked ? 'border-primary bg-primary' : 'border-border'}`}>
+              {checked && <Text className="text-[10px] font-bold text-primary-foreground">✓</Text>}
+            </View>
+            <Text className="flex-1 text-sm text-foreground">{label}</Text>
+            <Text className="text-xs text-muted-foreground">{option.terms.length}</Text>
+          </Pressable>;
+          return <View key={option.key} className="mb-2 rounded-lg border border-border">
+            <View className="flex-row items-center gap-2 px-2 py-1">
+              <Pressable onPress={() => toggleDraftForm(option.terms)} accessibilityRole="checkbox"
+                accessibilityState={{ checked }} accessibilityLabel={label} className="h-9 w-9 items-center justify-center">
+                <View className={`h-4 w-4 items-center justify-center rounded border ${checked ? 'border-primary bg-primary' : 'border-border'}`}>
+                  {checked && <Text className="text-[10px] font-bold text-primary-foreground">{checked === true ? '✓' : '−'}</Text>}
+                </View>
+              </Pressable>
+              <Pressable onPress={() => toggleFormGroupExpansion(option.key)} accessibilityRole="button"
+                accessibilityLabel={label} accessibilityState={{ expanded }} className="min-w-0 flex-1 flex-row items-center gap-2 py-2">
+                <Text className="min-w-0 flex-1 text-sm font-medium text-foreground">{label}</Text>
+                <Text className="text-xs text-muted-foreground">{option.terms.length}</Text>
+                {expanded ? <ChevronDown size={14} color={ICON_MUTED} /> : <ChevronRight size={14} color={ICON_MUTED} />}
+              </Pressable>
+            </View>
+            {expanded && <View className="border-t border-border px-3 py-1">
+              {option.terms.map(term => {
+                const active = draftForms.includes(term);
+                return <Pressable key={term} accessibilityRole="checkbox" accessibilityState={{ checked: active }}
+                  onPress={() => toggleDraftForm([term])} className="flex-row items-center gap-2 rounded px-2 py-1.5 active:bg-muted">
+                  <View className={`h-4 w-4 items-center justify-center rounded border ${active ? 'border-primary bg-primary' : 'border-border'}`}>
+                    {active && <Text className="text-[10px] font-bold text-primary-foreground">✓</Text>}
+                  </View>
+                  <Text className="flex-1 text-sm text-foreground">{term}</Text>
+                </Pressable>;
+              })}
+            </View>}
+          </View>;
         })}
       </ScrollView>
 
@@ -1229,7 +1215,7 @@ export function SubsSearchResults({
     <View className="my-3 px-3" testID="subs-search-panel">
       {/* Nav bar — forms filter + content-filter pills on one line (web
           parity; wraps only when the row is too narrow) */}
-      <View className={isMd ? 'mb-2 flex-row flex-wrap items-center justify-center gap-2' : 'mb-2 items-start gap-2'}>
+      <View className="mb-2 flex-row flex-wrap items-center justify-center gap-1">
         {formsFilterGroup}
 
         {/* Content-filter pills (All / TV Shows / Entertainment / Other) — same
@@ -1245,7 +1231,7 @@ export function SubsSearchResults({
                   // The list may shrink — reset to the first result (web parity).
                   setCurrentIndex(0);
                 }}
-                className={`rounded-full px-2.5 py-0.5 ${active ? 'bg-primary/10' : ''}`}
+                className={`rounded-full px-1.5 py-0.5 ${active ? 'bg-primary/10' : ''}`}
                 accessibilityRole="button"
                 accessibilityState={{ selected: active }}
               >
@@ -1261,15 +1247,12 @@ export function SubsSearchResults({
             shows / categories), highlighted while any setting is active. */}
         <Pressable
           onPress={() => setAdvancedOpen(true)}
-          className={`flex-row items-center gap-1 rounded-full px-2.5 py-0.5 ${isAdvancedActive ? 'bg-primary/10' : ''}`}
+          className={`h-8 w-8 items-center justify-center rounded-full ${isAdvancedActive ? 'bg-primary/10' : ''}`}
           accessibilityRole="button"
           accessibilityState={{ selected: isAdvancedActive }}
           accessibilityLabel={t('action.advanced_search')}
         >
-          <SlidersHorizontal size={12} color={isAdvancedActive ? ICON_PRIMARY : ICON_MUTED} />
-          <Text className={`text-[11px] font-medium ${isAdvancedActive ? 'text-primary' : 'text-muted-foreground'}`}>
-            {t('action.advanced_search')}
-          </Text>
+          <SlidersHorizontal size={16} color={isAdvancedActive ? ICON_PRIMARY : ICON_MUTED} />
         </Pressable>
       </View>
 
@@ -1436,7 +1419,7 @@ export function SubsSearchResults({
         open={formsDialogOpen}
         onOpenChange={(open) => {
           // Closing without Apply discards the draft.
-          if (!open) setDraftForms(selectedForms);
+          if (!open) setDraftForms(selectedForms ?? availableForms);
           setFormsDialogOpen(open);
         }}
       >
