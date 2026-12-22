@@ -173,7 +173,7 @@ export function formatProficiencyLevel(
   const scaleId: ScaleId = known ? (level.scale as ScaleId) : fallbackScaleId;
   const numeric = level.numeric ?? _reverseLabels(SCALES[scaleId]).get(String(level.value));
   const { label, prefix, sourceScaleId } = getLevelLabelWithFallback(numeric ?? 0, scaleId);
-  const version = known?.version;
+  const version = scaleId === 'hsk_2010' && sourceScaleId === 'hsk_2025' ? SCALES.hsk_2025.version : known?.version;
   return {
     short: version ? `${prefix}:${version} ${label}` : `${prefix} ${label}`,
     long: `${SCALES[sourceScaleId].longPrefix} ${label}`,
@@ -212,8 +212,8 @@ export function shouldShowLevel(level: { scale: string }, l2Code: string): boole
 /**
  * Get the display label for a numeric level (1–7) in a given scale.
  *
- * If the scale does not have a label for this level, falls back to the CEFR
- * label. This ensures every language shows all 7 levels — even when the
+ * If the scale does not have a label for this level, use HSK 2025 for
+ * Chinese level 7 (HSK 2010 has no seventh exam), otherwise fall back to CEFR. This ensures every language shows all 7 levels — even when the
  * primary exam only covers a subset (e.g. JLPT only has N5–N1 → levels 2–6,
  * so level 7 shows "C2").
  *
@@ -229,6 +229,13 @@ export function getLevelLabelWithFallback(
 
   if (label !== undefined) {
     return { label, prefix: scale.shortPrefix, sourceScaleId: scaleId };
+  }
+
+  // Chinese always displays the seventh proficiency band as HSK 7-9.
+  // Keep the old HSK 2010 roster and scale metadata at six levels.
+  if (scaleId === 'hsk_2010' && numeric === 7) {
+    const currentHsk = SCALES.hsk_2025;
+    return { label: currentHsk.labels[7]!, prefix: currentHsk.shortPrefix, sourceScaleId: 'hsk_2025' };
   }
 
   // Fall back to CEFR

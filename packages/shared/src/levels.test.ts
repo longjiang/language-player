@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { primaryScale, shouldShowLevel, switcherLevelLabel, storedLanguageLevels, mergeStoredLevel } from './levels';
+import { SCALES, formatNumericLevel, formatProficiencyLevel, getLevelLabelWithFallback, primaryScale, shouldShowLevel, switcherLevelLabel, storedLanguageLevels, mergeStoredLevel } from './levels';
 
 describe('Chinese level scales', () => {
   it('treats Literary Chinese (lzh) like zh', () => {
@@ -43,4 +43,22 @@ it('retains an authoritative null instead of resurrecting a stale level', () => 
   expect(mergeStoredLevel(undefined, null)).toBeNull();
   expect(mergeStoredLevel(undefined, '3')).toBe(3);
   expect(storedLanguageLevels({ tr: { level: null }, fr: { level: 3 } })).toEqual({ fr: 3 });
+});
+
+describe('Chinese level 7 display', () => {
+  it.each(['zh', 'zh-Hans', 'zh-Hant', 'lzh'])('uses HSK 7-9 for %s across the common numeric and switcher labels', (l2) => {
+    expect(formatNumericLevel(7, primaryScale(l2))).toMatchObject({ short: 'HSK 7-9', long: 'HSK (2025) 7-9', numeric: 7 });
+    expect(switcherLevelLabel(7, l2)).toBe('HSK 7-9');
+    expect(formatNumericLevel(6, primaryScale(l2)).long).toBe('HSK (2010) 6');
+  });
+  it('does not invent a seventh 2010 syllabus band or alter other languages', () => {
+    expect(SCALES.hsk_2010.labels[7]).toBeUndefined();
+    expect(SCALES.hsk_2025.labels[7]).toBe('7-9');
+    expect(getLevelLabelWithFallback(7, 'hsk_2010')).toEqual({ label: '7-9', prefix: 'HSK', sourceScaleId: 'hsk_2025' });
+    expect(formatProficiencyLevel({ scale: 'hsk_2010', value: 7, numeric: 7 }).short).toBe('HSK:2025 7-9');
+    expect(formatNumericLevel(7, primaryScale('ja')).short).toBe('CEFR C2');
+    expect(formatNumericLevel(7, primaryScale('fr')).short).toBe('CEFR C2');
+    expect(formatNumericLevel(7, primaryScale('ko')).short).toBe('TOPIK 6');
+    expect(formatNumericLevel(7, primaryScale('en')).short).toBe('IELTS 9');
+  });
 });

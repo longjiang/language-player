@@ -122,20 +122,20 @@ dictionary, grammar browser, word list and explore page already exist for browsi
 
 ## Decisions
 
-### D1 — Seven stops for every scale; the 2010 route ends at C2
+### D1 — Seven stops for every scale; Chinese level 7 displays HSK 7-9
 
 The app's proficiency scale is 1–7 everywhere (level picker, Level Test, video
 filter), so the route is always seven stops. For Chinese under HSK 2010 the seventh
-stop has no HSK label and falls back to CEFR **C2** via
+stop has no 2010 HSK label and uses the newer **HSK 7-9 (2025)** display label via
 `getLevelLabelWithFallback(7, 'hsk_2010')` — exactly what `LanguageLevelSelect`
-already shows for level 7. It also has no milestone, because HSK 2010 has no level 7
+shows for level 7. It still has no 2010 milestone, because HSK 2010 has no level 7
 exam.
 
 Under HSK 2025 the seventh stop is **HSK 7-9 (2025)**
 (`SCALES.hsk_2025.labels[7]` plus the scale's version).
 
 Keeping the geometry identical at seven stops means the pulse always lands on a
-stop, and a level-7 learner under HSK 2010 is placed at C2 rather than falling off
+stop, and a level-7 learner under HSK 2010 is placed at HSK 7-9 rather than falling off
 the end of the map.
 
 ### D2 — The scale switch is for modern Chinese only, default 2025
@@ -156,7 +156,7 @@ The labels come from the existing scale registry
 (`formatNumericLevel` / `getLevelLabelWithFallback`), not from new strings. For
 Chinese the label carries the year so the two syllabi never look alike:
 **`HSK 3 (2025)`**, **`HSK 3 (2010)`**, **`HSK 7-9 (2025)`**. The 2010 seventh stop
-is the CEFR fallback and reads **`C2`** (no year — it is not an HSK level). Other
+uses the 2025 display fallback and reads **`HSK 7-9 (2025)`**, without inventing a 2010 level or exam. Other
 languages use the scale prefix (`JLPT N5`, `TOPIK 2`, `IELTS 6.5`), with CEFR shown
 bare (`B1`).
 
@@ -164,7 +164,7 @@ bare (`B1`).
 
 The hour figures are a property of the **language**, not of the HSK revision: both
 syllabi describe the same road from zero to C2. Changing the syllabus therefore
-changes the stop labels (`HSK 7-9 (2025)` vs `C2`) and the milestone rows, but not
+changes the edition-specific stop labels for levels 1–6 and the milestone rows, but not
 the hours. Per-scale hours would need per-scale word/grammar counts and a second
 estimate; that is a separate decision.
 
@@ -189,7 +189,7 @@ path works offline.
 
 The DB `exams` table is **kept** because Classic still reads it; the `scale` column
 and the 2025 rows added in the first pass remain but are no longer read by this
-feature. Stops with no definition (most non-Chinese L2s, and the 2010 C2 stop) show
+feature. Stops with no definition (most non-Chinese L2s, and the 2010 seventh stop) show
 no milestone line — no placeholder, no "no exam" copy.
 
 ### D5 — "You are here" is the learner's level, and it is not the only cue
@@ -354,7 +354,7 @@ Cumulatively, stops 1–6 therefore sum to exactly `W × 35` = the FSI time to 3
 | 4 | HSK 4 (2025) / HSK 4 (2010) | 385 | 390 | 300–500 h |
 | 5 | HSK 5 (2025) / HSK 5 (2010) | 770 | 770 | 700–900 h |
 | 6 | HSK 6 (2025) / HSK 6 (2010) | 1,540 | 1,540 | 1,000–3,000 h |
-| 7 | HSK 7-9 (2025) / C2 | 3,080 | 3,080 | 2,000–4,000 h |
+| 7 | HSK 7-9 (2025) | 3,080 | 3,080 | 2,000–4,000 h |
 | total | — | 6,160 | — | 5,000–7,000 h |
 
 Notes:
@@ -434,7 +434,7 @@ are separate from the learning-path rail palette.
 For the route's stop label, start from
 `getLevelLabelWithFallback(numeric, scaleId).label` → `"3"`, `"7-9"`, `"C2"`, `"B1"`,
 `"N3"`. For Chinese, compose it with the scale's `version`: `HSK 3 (2025)`,
-`HSK 3 (2010)`, `HSK 7-9 (2025)`; the 2010 seventh stop is `C2`. For other languages
+`HSK 3 (2010)`, `HSK 7-9 (2025)`; the 2010 seventh stop also uses `HSK 7-9 (2025)`. For other languages
 use the scale's short prefix (`JLPT N3`, `TOPIK 2`, `IELTS 6.5`), except CEFR, which is
 shown bare (`B1`) — matching the level picker's labels. The stop title reads
 `Beginner I — HSK 1 (2025)`.
@@ -628,11 +628,11 @@ time) and `scripts/sync-translations.mjs csv-to-json`:
 | `path.set_level` | Set your level to see where you are |
 | `path.total` | From zero to {l2} mastery: {low}–{high} hours |
 | `path.note_2025` | HSK 2025 is the new syllabus: levels 1–6 plus the advanced 7–9 band. |
-| `path.note_2010` | HSK 2010 has six levels. Level 7 is C2 mastery beyond HSK 6, with no HSK exam. |
+| `path.note_2010` | HSK 2010 has six levels. The final stop uses HSK 7-9 (2025); there is no level 7 exam in the 2010 edition. |
 | `path.hsk_definition` | HSK (汉语水平考试, hànyǔ shuǐpíng kǎoshì) is the Chinese Proficiency Test. |
 
 `{category}` is passed already-localised from `t('level.name', { level })`; `{level}`
-is the stop's label (`HSK 3 (2025)`, `HSK 3 (2010)`, `C2`, `B1`, `JLPT N4`). `{low}`
+is the stop's label (`HSK 3 (2025)`, `HSK 3 (2010)`, `HSK 7-9 (2025)`, `B1`, `JLPT N4`). `{low}`
 and `{high}` are the range endpoints (D8).
 
 The footer's methodology note is the one English-source string that is **not** a
@@ -675,7 +675,7 @@ guarantee.
 
 | Case | Behaviour |
 |---|---|
-| `level` 7 under HSK 2010 | Pulse on the C2 stop; no milestone; footnote explains |
+| `level` 7 under HSK 2010 | Pulse on the HSK 7-9 (2025) stop; no milestone; footnote explains |
 | `level` 7 under HSK 2025 | Pulse on HSK 7-9; milestone "…Level 7-9 (2025)" |
 | No level | No pulse; prompt; map still complete |
 | Guest with a local level | Pulse works (localStorage/SecureStore) |
@@ -697,11 +697,11 @@ guarantee.
      total `5,000–7,000`;
    - activity split for stop 1 `50/25/25` and stop 4 `100/100/190`;
    - labels: `HSK 3 (2025)`, `HSK 3 (2010)`, 2025 stop 7 `HSK 7-9 (2025)`,
-     2010 stop 7 `C2`;
+     2010 stop 7 `HSK 7-9 (2025)`;
    - other languages (ja → N-labels, en → C2 with Cambridge milestone mapping);
    - unknown L2 → Category III (44 weeks, 770 base).
 2. **Exams in code**: the shared table has 7 HSK 2025 + 6 HSK 2010 entries, the
-   level lookup handles the 2010 C2 stop, and JLPT/Cambridge stops resolve to their
+   level lookup handles the 2010 seventh stop, and JLPT/Cambridge stops resolve to their
    name keys. No network call is made (offline-safe).
 3. **Web**: component test for pulse target given `level` and scale; manual pass at
    `/en/zh/learning-path` and `/en/ja/learning-path`, with and without a level.

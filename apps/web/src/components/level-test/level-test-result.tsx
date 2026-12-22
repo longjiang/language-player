@@ -13,7 +13,7 @@ import { useId, useState } from 'react';
 import { BookText, Check, ChevronDown, ChevronUp, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useT } from '@/hooks/use-t';
-import { formatNumericLevel, primaryScale } from '@langplayer/shared';
+import { formatNumericLevel, getLevelLabelWithFallback, primaryScale } from '@langplayer/shared';
 import type { StoredLevelTestResult } from '@/lib/level-test';
 
 interface LevelTestResultProps {
@@ -112,7 +112,6 @@ export function LevelTestResultView({
       <div className="space-y-2">
         <div className="flex items-end justify-between gap-1" aria-hidden>
           {result.bands.map((band) => {
-            const rung = result.ladder.find((entry) => entry.numeric === band.numeric);
             const active = band.numeric >= result.levelLow && band.numeric <= result.levelHigh;
             return (
               <div key={band.numeric} className="flex flex-1 flex-col items-center gap-1">
@@ -123,7 +122,7 @@ export function LevelTestResultView({
                   />
                 </div>
                 <span className={active ? 'text-xs font-medium text-foreground' : 'text-xs text-muted-foreground'}>
-                  {rung ? formatNumericLevel(band.numeric, scaleId).short.split(' ').slice(-1)[0] : band.numeric}
+                  {getLevelLabelWithFallback(band.numeric, scaleId).label}
                 </span>
               </div>
             );

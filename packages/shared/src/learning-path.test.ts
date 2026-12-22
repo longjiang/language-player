@@ -84,12 +84,13 @@ describe('learning path labels', () => {
     expect(learningPathLevelLabel('zh', 3, '2025')).toBe('HSK 3 (2025)');
     expect(learningPathLevelLabel('zh', 3, '2010')).toBe('HSK 3 (2010)');
     expect(learningPathLevelLabel('zh', 7, '2025')).toBe('HSK 7-9 (2025)');
-    expect(learningPathLevelLabel('zh', 7, '2010')).toBe('C2');
+    expect(learningPathLevelLabel('zh', 7, '2010')).toBe('HSK 7-9 (2025)');
     expect(learningPathLevelLabel('zh-Hans', 1, '2010')).toBe('HSK 1 (2010)');
   });
 
   it('keeps the label suffix-free for lzh and uses scale prefixes elsewhere', () => {
     expect(learningPathLevelLabel('lzh', 3, '2010')).toBe('HSK 3');
+    expect(learningPathLevelLabel('lzh', 7, '2010')).toBe('HSK 7-9');
     expect(learningPathLevelLabel('ja', 2)).toBe('JLPT N5');
     expect(learningPathLevelLabel('en', 5)).toBe('IELTS 6.5');
     expect(learningPathLevelLabel('fr', 4)).toBe('B1');

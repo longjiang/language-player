@@ -66,6 +66,8 @@ describe('mobile dashboard level badges', () => {
   it('uses HSK 2025 labels for Chinese saved words (web parity)', () => {
     expect(shortLevelLabel(3, 'zh')).toBe('HSK 3');
     expect(shortLevelLabel(7, 'zh')).toBe('HSK 7-9');
+    expect(dashboardLevelBadge(7, 'zh')).toBe('HSK 7-9');
+    expect(dashboardLevelBadge(7, 'lzh')).toBe('HSK 7-9');
     expect(shortLevelLabel(3, 'lzh')).toBe('HSK 3');
   });
 

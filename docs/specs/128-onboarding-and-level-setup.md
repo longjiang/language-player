@@ -109,7 +109,7 @@ which door it came through.
 |---|---|
 | Title | `level_setup.title` — "What's your level?" |
 | Body | `msg.set_level_for_recommendations` — "Set your current {l2} level for personalized video recommendations." |
-| Select | `LanguageLevelSelect`, all seven levels, the L2's primary scale (HSK / JLPT / TOPIK / IELTS / CEFR) with CEFR fallback |
+| Select | `LanguageLevelSelect`, all seven levels, the L2's primary scale (HSK / JLPT / TOPIK / IELTS / CEFR) with CEFR fallback (Chinese level 7 uses HSK 7-9 instead) |
 | Test offer | `level_test.cta_profile` — "Not sure? Test my level" → `/[l1]/[l2]/level-test`; **rendered only when `supportsLevelTest(l2)`**, because the test route 404s otherwise. Clicking it records `/[l1]/[l2]/explore` as the return target (one-shot session key, 30-minute TTL), so applying a level at the end of the test finishes the step instead of stranding the learner on the result |
 | Primary | `action.continue` — enabled only once a level is chosen; writes `progress[l2].level` on selection, so Skip never undoes a choose-then-change |
 | Secondary | `action.skip` — always available, writes nothing |
@@ -304,7 +304,7 @@ Every question this spec raised has been answered. What remains is accepted, not
 
 ### Switcher level badges (2026-12-22)
 
-In the header language switcher's learning-language (L2) list only, display a compact, color-coded badge immediately before the language code (including the selected row), when the learner has a valid stored level for that language. Use the existing language level scale: CEFR and JLPT labels omit the prefix (A2, N1), while numeric exam labels retain the distinguishing prefix (HSK 2, TOPIK 3). For levels outside an exam's supported range use the existing CEFR fallback. Levels are read together from the persisted progress store when the switcher opens; no default, invented or unset level appears, and the L1 list and onboarding picker are unchanged.
+In the header language switcher's learning-language (L2) list only, display a compact, color-coded badge immediately before the language code (including the selected row), when the learner has a valid stored level for that language. Use the existing language level scale: CEFR and JLPT labels omit the prefix (A2, N1), while numeric exam labels retain the distinguishing prefix (HSK 2, TOPIK 3). For levels outside an exam's supported range use the existing CEFR fallback, except Chinese level 7, which is always HSK 7-9 (using the 2025 display fallback without altering the numeric value or 2010 syllabus). Levels are read together from the persisted progress store when the switcher opens; no default, invented or unset level appears, and the L1 list and onboarding picker are unchanged.
 
 ### Remove a stored level (2026-12-22)
 

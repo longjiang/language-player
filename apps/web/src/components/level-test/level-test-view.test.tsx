@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { StoredLevelTestResult } from '@langplayer/shared';
 import { saveLevelTestResult } from '@/lib/level-test';
@@ -7,6 +7,7 @@ import { LevelTestView } from './level-test-view';
 
 const mocks = vi.hoisted(() => ({
   phase: 'idle',
+  l2: 'fr',
   hasSavedRun: false,
   result: null as StoredLevelTestResult | null,
   push: vi.fn(),
@@ -15,7 +16,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock('next-auth/react', () => ({ useSession: () => ({ status: 'unauthenticated', data: null }) }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: mocks.push, replace: vi.fn() }) }));
 vi.mock('@/providers/language-provider', () => ({
-  useLanguage: () => ({ l1: { code: 'en', name: 'English' }, l2: { code: 'fr', name: 'French' } }),
+  useLanguage: () => ({ l1: { code: 'en', name: 'English' }, l2: { code: mocks.l2, name: mocks.l2 === 'zh' ? 'Chinese' : 'French' } }),
 }));
 vi.mock('@/hooks/use-progress', () => ({ useProgress: () => ({ level: 4, setLevel: mocks.setLevel }) }));
 vi.mock('@/hooks/use-t', () => ({ useT: () => (key: string) => key }));
@@ -41,6 +42,7 @@ describe('Level test history', () => {
   beforeEach(() => {
     localStorage.clear();
     mocks.phase = 'idle';
+    mocks.l2 = 'fr';
     mocks.hasSavedRun = false;
     mocks.result = null;
     vi.clearAllMocks();
@@ -118,6 +120,27 @@ describe('Level test history', () => {
     fireEvent.click(screen.getByRole('button', {name:'action.back'}));
     fireEvent.click(screen.getByRole('button', {name:'level_test.retake'}));
     expect(mocks.start).toHaveBeenCalledOnce();
+  });
+
+  it('renders HSK 7-9 in Chinese history and the chart, while the Word List still receives the stored band value', async () => {
+    mocks.l2 = 'zh';
+    const result = { ...stored('zh', 7, '2026-12-22T10:00:00Z', '词'), scale: 'hsk_2025',
+      ladder: [{ value: '7-9', numeric: 7 }],
+      bands: [{ numeric: 7, p: 0.9, items: 3, correct: 3 }] } as StoredLevelTestResult;
+    saveLevelTestResult('zh', result);
+    mocks.phase = 'finished';
+    mocks.result = result;
+    render(<LevelTestView />);
+    expect(screen.getByText('7-9')).toBeTruthy();
+    expect(screen.queryByText('C2')).toBeNull();
+    fireEvent.click(screen.getByRole('button', {name: 'level_test.see_words'}));
+    expect(mocks.push).toHaveBeenCalledWith('/en/zh/word-list?level=7-9');
+    fireEvent.click(screen.getByRole('button', {name: 'level_test.apply'}));
+    expect(mocks.setLevel).toHaveBeenCalledWith(7);
+    fireEvent.click(screen.getByRole('button', {name: 'level_test.past_scores'}));
+    await waitFor(() => expect(screen.getByText('HSK 7-9')).toBeTruthy());
+    fireEvent.click(screen.getByRole('button', {name: /HSK 7-9/}));
+    expect(screen.getByText('7-9')).toBeTruthy();
   });
 
   it.each(['running', 'loading', 'paused', 'error'])('hides Past scores while the test is %s', (phase) => {

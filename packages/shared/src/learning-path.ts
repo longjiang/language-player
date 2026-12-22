@@ -49,8 +49,8 @@ export function learningPathScaleId(
 }
 
 /**
- * A stop's exam label: `HSK 3 (2025)`, `HSK 3 (2010)`, `C2` (the 2010 seventh
- * stop), `JLPT N5`, `IELTS 6.5`, or a bare CEFR label (`B1`). The year is only
+ * A stop's exam label: `HSK 3 (2025)`, `HSK 3 (2010)`, `HSK 7-9 (2025)` (both seventh
+ * stops), `JLPT N5`, `IELTS 6.5`, or a bare CEFR label (`B1`). The year is only
  * appended for Chinese, and only when the level came from an HSK scale.
  */
 export function learningPathLevelLabel(

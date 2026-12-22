@@ -409,7 +409,7 @@ chose and, when it was wrong, the key. It is the run's own record, not a second 
   stored result for diagnostics, never on screen.
 - **Labels are per level, not one scale per screen.** Each level is formatted on the L2's own scale
   (`formatNumericLevel(n, primaryScale(l2))`), and CEFR stands in **only where that scale has no
-  label** — so a Japanese result whose top level is 7 reads "JLPT N1–CEFR C2" and its strip ends
+  label**, except for Chinese level 7 which uses HSK 7-9 (2025) as the display fallback — so a Japanese result whose top level is 7 reads "JLPT N1–CEFR C2" and its strip ends
   `… N1, C2`. That mix is intended (D10): the far end genuinely has no JLPT equivalent, and
   switching the whole screen to CEFR to avoid the mix would relabel levels that JLPT *does* name.
   Recorded after the first implementation got this wrong (2026-12-05).
@@ -911,3 +911,7 @@ Past scores is available from the start/resume screen and the completed result s
 ### Adaptive pool implementation (2026-12-22)
 
 The earlier client consumed ordered six-question FIFO blocks before recalculating and could exceed the five-question band cap through adjacent-band entries. A 4,000-learner seeded comparison per scenario using the existing estimator and actual FIFO ordering found within-one-level accuracy of 99.5% vs 99.2% for near-correct priors, 91.1% vs 93.7% for arbitrary start levels, 41.7% vs 74.8% for a Pre-A1 learner starting at C1, and 65.2% vs 84.3% for a C2 learner starting at A1 (FIFO vs per-answer adaptive pool). Pure guessers starting at C1 landed at Pre-A1/A1 in 60.0% vs 93.0% of simulations. This supports faster adaptation without altering scoring or the prior; extreme starting-level errors still impair calibration. The local Russian endpoint served 35 candidates in roughly 0.33–0.38 s (47 KB) versus six in 0.15–0.19 s (9 KB). The pool eliminates typical repeat dictionary fetches, not model verification calls.
+
+## Chinese level-label consistency (2026-12-22)
+
+Chinese and Literary Chinese numeric level 7 always displays **HSK 7-9**, including level-test result titles, interval, past scores, answer review, actions, and the compact chart label `7-9`. The learner's stored level remains integer 7, and historical results retain their original scale, ladder band values, scoring, and provenance. The 2010 syllabus still has only six levels: the display fallback comes from the 2025 scale and does not invent a seventh 2010 roster or exam. Other languages keep their own current labels, including CEFR C2 and the Japanese level-7 CEFR fallback.

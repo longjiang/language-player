@@ -17,8 +17,9 @@ interface LanguageLevelSelectProps {
  * Dropdown for selecting the user's language proficiency level.
  *
  * Shows all 7 levels (1–7). When the language's primary exam scale does not
- * cover a level, it falls back to CEFR labels. For example:
- *   Chinese → "HSK 3 — Beginner III" / "CEFR C2 — Advanced II" (level 7)
+ * cover a level, it uses the shared display fallback (HSK 2025 for Chinese
+ * level 7, otherwise CEFR). For example:
+ *   Chinese → "HSK 3 — Beginner III" / "HSK 7-9 — Advanced II" (level 7)
  *   Japanese → "JLPT N4 — Beginner III" / "CEFR C2 — Advanced II" (level 7)
  *   Korean → "TOPIK 2 — Beginner III"
  *   Others → "CEFR A2 — Beginner III"

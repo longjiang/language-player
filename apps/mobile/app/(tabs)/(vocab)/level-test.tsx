@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { View, Text, ScrollView, ActivityIndicator } from 'react-native';
 import { useRouter } from 'expo-router';
 import { BookText, Check, ChevronDown, ChevronLeft, ChevronUp, X } from 'lucide-react-native';
-import { formatNumericLevel, primaryScale } from '@langplayer/shared';
+import { formatNumericLevel, getLevelLabelWithFallback, primaryScale } from '@langplayer/shared';
 import { baseCode } from '@langplayer/utils';
 import Toast from 'react-native-toast-message';
 import { subscribeConnectivity } from '@/lib/connectivity';
@@ -224,7 +224,7 @@ function LevelTestAccountScreen({ userId }: { userId?: string }) {
                     />
                   </View>
                   <Text className={active ? 'text-xs font-medium text-foreground' : 'text-xs text-muted-foreground'}>
-                    {label(band.numeric).split(' ').slice(-1)[0]}
+                    {getLevelLabelWithFallback(band.numeric, scaleId).label}
                   </Text>
                 </View>
               );
