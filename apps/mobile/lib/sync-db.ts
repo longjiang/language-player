@@ -162,6 +162,24 @@ export async function mergePulledSavedWord(
   return result.changes > 0;
 }
 
+/** Merge a definition-only enrichment without touching saved membership or
+ * timestamps. A prior/later unsave must always win over this enrichment. */
+export async function mergePulledSavedWordSnapshot(
+  entityId: string, wordId: string, snapshot: string,
+): Promise<boolean> {
+  const db = await openSyncDB();
+  const result = await db.runAsync(
+    `UPDATE entity_cache
+      SET payload = json_set(payload, '$.word.entrySnapshot', json(?))
+      WHERE entity = 'saved_word' AND entity_id = ? AND deleted_at IS NULL
+        AND json_extract(payload, '$.word.id') = ?
+        AND (json_type(payload, '$.word.entrySnapshot') IS NULL
+             OR json_type(payload, '$.word.entrySnapshot') = 'null')`,
+    [snapshot, entityId, wordId],
+  );
+  return result.changes > 0;
+}
+
 export async function setEntityCacheDeleted(
   entity: string,
   entityId: string,

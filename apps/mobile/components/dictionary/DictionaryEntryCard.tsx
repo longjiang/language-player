@@ -1,3 +1,4 @@
+import { createSavedEntrySnapshot, findSavedEntryId } from '@langplayer/shared';
 import { DictionaryInlineDefinitions } from './DictionaryInlineDefinitions';
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, type StyleProp, type ViewStyle } from 'react-native';
@@ -184,7 +185,7 @@ export function DictionaryEntryCard({
   // works everywhere and matches the app's dialog-content pattern.
   const t = useT();
   const { user, loading: authLoading } = useAuth();
-  const { l2Lang } = useLanguage();
+  const { l1Lang, l2Lang } = useLanguage();
   // Which engine's image search the sheet is showing, if any (SPEC-094: both
   // Bing and Google are offered, each scoped to the target language).
   const [imageSearch, setImageSearch] = useState<{ url: string; titleKey: string } | null>(null);
@@ -210,12 +211,12 @@ export function DictionaryEntryCard({
 
   // Sync wordSaved with the async SecureStore load
   React.useEffect(() => {
-    setWordSaved(hasWord(l2Lang.code, entry.id));
+    setWordSaved(!!findSavedEntryId(savedWords[l2Lang.code] ?? [], entry.id, l2Lang.code));
   }, [hasWord, savedWords, l2Lang.code, entry.id]);
 
   const toggleSave = React.useCallback(() => {
     if (wordSaved) {
-      removeWord(l2Lang.code, entry.id);
+      removeWord(l2Lang.code, findSavedEntryId(savedWords[l2Lang.code] ?? [], entry.id, l2Lang.code) ?? entry.id);
       setWordSaved(false);
     } else {
       if (authLoading) return;
@@ -225,6 +226,7 @@ export function DictionaryEntryCard({
       }
       saveWord(l2Lang.code, {
         id: entry.id,
+        entrySnapshot: createSavedEntrySnapshot(entry.id, l2Lang.code, l1Lang.code, entry),
         head: entry.head,
         dictionaryId: entry.dictionary?.id ?? '',
         entryId: entry.id,
@@ -237,7 +239,10 @@ export function DictionaryEntryCard({
     }
   }, [
     wordSaved,
+    savedWords,
     l2Lang.code,
+    l1Lang.code,
+    entry,
     entry.id,
     entry.head,
     entry.dictionary?.id,

@@ -1,3 +1,4 @@
+import { resolveSavedEntrySnapshot, type SavedEntrySnapshot } from '@langplayer/shared';
 /**
  * SPEC-053 Phase 2 — durable outbox sync engine.
  *
@@ -40,6 +41,7 @@ import {
   listPendingOutbox,
   markOutboxError,
   mergePulledSavedWord,
+  mergePulledSavedWordSnapshot,
   setEntityCacheDeleted,
   setSyncMeta,
   upsertEntityCache,
@@ -331,6 +333,14 @@ async function mergeChange(change: {
   deleted: boolean;
 }): Promise<'applied' | 'skipped'> {
   const { entity, entity_id: entityId, updated_at: updatedAt, deleted } = change;
+  if (entity === 'saved_word_snapshot') {
+    const { l2, wordId, entrySnapshot } = change.payload ?? {};
+    if (deleted || typeof l2 !== 'string' || typeof wordId !== 'string' || entityId !== `${l2}::${wordId}`) return 'skipped';
+    const snapshot = resolveSavedEntrySnapshot(wordId, l2, entrySnapshot as SavedEntrySnapshot | undefined);
+    if (!snapshot || !await mergePulledSavedWordSnapshot(entityId, wordId, JSON.stringify(snapshot))) return 'skipped';
+    notifyEntity('saved_word', entityId);
+    return 'applied';
+  }
   if (entity === 'saved_word') {
     const changed = await mergePulledSavedWord(
       entityId, JSON.stringify(change.payload ?? {}), updatedAt, deleted,

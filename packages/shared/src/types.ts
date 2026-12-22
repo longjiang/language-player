@@ -706,9 +706,16 @@ export interface SavedLexicalItemInstance {
  *  - `instances[]` is the source of truth for occurrences (each with its own form + context).
  *  - `context` is kept for backward compatibility — written as `instances[0].context`
  *    so old clients can still read it. New code should use `normalizeInstances()`. */
+export interface SavedEntrySnapshot {
+  l1: string;
+  entry: DictionaryEntry;
+}
+
 export interface SavedLexicalItemRecord {
   /** Dictionary entry ID (e.g., "cedict-0", "llm-zh-abc123") */
   id: string;
+  /** Original exact AI entry, independent of the mutable dictionary cache. */
+  entrySnapshot?: SavedEntrySnapshot;
   /** All forms of the word — head form + all inflected/conjugated forms.
    *  Populated at save time via the /inflect-* Python endpoints.
    *  Global across instances — used for word-highlighting lookup. */

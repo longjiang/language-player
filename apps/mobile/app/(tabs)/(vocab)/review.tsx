@@ -92,6 +92,8 @@ import { lookupL1Text } from '@/lib/l1-lookup';
 import {
   decomposeWordId,
   isSameEntryId,
+  createSavedEntrySnapshot,
+  resolveSavedEntrySnapshot,
   type DictionaryEntry,
   type LemmatizedToken,
   type SavedWordContext,
@@ -329,7 +331,7 @@ export default function ReviewScreen() {
   const { height: keyboardHeight } = useReanimatedKeyboardAnimation();
   const keyboardSpacerStyle = useAnimatedStyle(() => ({ height: Math.abs(keyboardHeight.value) }));
 
-  const { savedWords, loaded: wordsLoaded, cloudHydrated: savedWordsCloudHydrated, getPendingPutWordIds } = useSavedWords();
+  const { savedWords, loaded: wordsLoaded, cloudHydrated: savedWordsCloudHydrated, getPendingPutWordIds, rememberEntrySnapshot } = useSavedWords();
   const {
     store,
     loaded: srsLoaded,
@@ -716,6 +718,10 @@ export default function ReviewScreen() {
   // ── Derive entry for the current card from the reactive ID cache ──
   const currentDueCard = dueCards[currentIndex]?.word;
   const activeEntryId = currentDueCard?.id;
+  const savedSnapshot = useMemo(() => {
+    const liveWord = l2SavedWords.find(word => word.id === activeEntryId);
+    return activeEntryId ? resolveSavedEntrySnapshot(activeEntryId, l2Code, liveWord?.entrySnapshot) : undefined;
+  }, [activeEntryId, l2Code, l2SavedWords]);
   // A card change renders before batched state-clearing effects run.
   // Do not display or grade against the previous card's entry in that render.
   const l1Entry = resolvedL1Entry?.id === activeEntryId ? resolvedL1Entry : null;
@@ -735,9 +741,9 @@ export default function ReviewScreen() {
       ? currentDueCard.canonicalEntry
       : null;
   const currentEntry = useMemo(() => currentDueCard
-    ? findReviewEntry(currentDueCard.id, baseL2ForEntry,
+    ? savedSnapshot?.entry ?? findReviewEntry(currentDueCard.id, baseL2ForEntry,
         [exactCachedEntry, exactCanonicalEntry].filter((entry): entry is DictionaryEntry => !!entry)) ?? null
-    : null, [currentDueCard?.id, baseL2ForEntry, exactCachedEntry, exactCanonicalEntry]);
+    : null, [currentDueCard?.id, baseL2ForEntry, exactCachedEntry, exactCanonicalEntry, savedSnapshot]);
 
   // A single-char scrabble card waits for its entry's phonetics before the
   // scramble runs; the exact-id fetch (the only path to an LLM entry) must fire
@@ -768,7 +774,14 @@ export default function ReviewScreen() {
     const id = currentDueCard?.id;
     if (!id || (!showTabs && !currentScrabbleSingleChar) || fallbackEntry || l1Entry?.id === id) return;
     const l1CacheL2 = baseCode(l2Code);
-    if (getL1CachedEntry(l1CacheL2, l1Lang.code, id)) return;
+    const cachedL1 = getL1CachedEntry(l1CacheL2, l1Lang.code, id);
+    if (cachedL1 && isSameEntryId(id, cachedL1.id, baseL2ForEntry)) {
+      const normalized = cachedL1.id === id ? cachedL1 : { ...cachedL1, id };
+      setL1Entry(normalized);
+      const snapshot = createSavedEntrySnapshot(id, baseL2ForEntry, l1Lang.code, normalized);
+      if (snapshot) rememberEntrySnapshot(l2Code, id, snapshot);
+      return;
+    }
     // Seed the English id cache from the canonical entry when present, but
     // keep going — the exact L1 fetch below is what translates the defs.
     if (
@@ -825,6 +838,8 @@ export default function ReviewScreen() {
             // L1, so it is already translated — promote it to the L1 entry.
             setL1CachedEntry(l1CacheL2, l1Lang.code, normalized);
             setL1Entry(normalized);
+            const snapshot = createSavedEntrySnapshot(id, baseL2ForEntry, l1Lang.code, normalized);
+            if (snapshot) rememberEntrySnapshot(l2Code, id, snapshot);
             l1Resolved = true;
             anyEntry = true;
           }
@@ -855,6 +870,8 @@ export default function ReviewScreen() {
             const fallback = pickBest(results);
             if (!cancelled && fallback) {
               setFallbackEntry(fallback);
+              const snapshot = createSavedEntrySnapshot(id, baseL2ForEntry, l1Lang.code, fallback);
+              if (snapshot) rememberEntrySnapshot(l2Code, id, snapshot);
               anyEntry = true;
               break;
             }
@@ -1921,6 +1938,8 @@ export default function ReviewScreen() {
           const normalized = match.id === sw.id ? match : { ...match, id: sw.id };
           setL1CachedEntry(l2BaseForL1, l1Lang.code, normalized);
           setL1Entry(normalized);
+          const snapshot = createSavedEntrySnapshot(sw.id, l2BaseForL1, l1Lang.code, normalized);
+          if (snapshot) rememberEntrySnapshot(l2Code, sw.id, snapshot);
           return;
         }
       }
@@ -2628,6 +2647,10 @@ export default function ReviewScreen() {
           {showTabs && (
             <View className="mb-2">
               {entry ? (
+                <>
+                {entry === savedSnapshot?.entry && savedSnapshot.l1 !== l1Lang.code && (
+                  <Text className="text-xs text-muted-foreground">{savedSnapshot.l1.toUpperCase()}</Text>
+                )}
                 <DictionaryEntryTabs
                   entry={entry}
                   showDefinitionTab
@@ -2637,6 +2660,7 @@ export default function ReviewScreen() {
                   contextText={displayInstance?.context?.text}
                   contextForm={displayInstance?.form || wordForm}
                 />
+                </>
               ) : offlineEntryLookupDone[currentCard.word.id] ? (
                 <View className="items-center justify-center py-8">
                   <Text className="text-sm text-muted-foreground">{dictAvailable === false ? t('msg.offline_dictionary_required') : t('msg.no_definition_offline')}</Text>

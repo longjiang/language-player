@@ -4,12 +4,12 @@ import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
 import { Bookmark, BookmarkCheck, Loader2 } from 'lucide-react';
-import type { SavedWordContext } from '@langplayer/shared';
+import type { DictionaryEntry, SavedWordContext } from '@langplayer/shared';
 import { useSavedWordsContext } from '@/providers/saved-words-provider';
 import { removeCardFromStorage } from '@/hooks/use-srs';
 import { useLanguage } from '@/providers/language-provider';
 import { useT } from '@/hooks/use-t';
-import { isInflectable, isWordSaved } from '@langplayer/shared';
+import { isInflectable, createSavedEntrySnapshot, findSavedEntryId } from '@langplayer/shared';
 import { baseCode } from '@/lib/language-data';
 import { dedupeSearchTerms } from '@/lib/mutually-exclusive';
 import { PYTHON_API_URL } from '@/lib/api-url';
@@ -56,6 +56,7 @@ interface SaveButtonProps {
   wordId: string;
   /** Canonical head form */
   head: string;
+  entry?: DictionaryEntry;
   partOfSpeech?: string | null;
   /** Context: where/how the word is being saved */
   context: SavedWordContext;
@@ -72,20 +73,21 @@ interface SaveButtonProps {
  * On save, automatically fetches all inflected/conjugated forms from the
  * Python backend so that every form of the word highlights as saved.
  */
-export function SaveButton({ wordId, head, partOfSpeech, context, forms, size = 'icon' }: SaveButtonProps) {
+export function SaveButton({ wordId, head, entry, partOfSpeech, context, forms, size = 'icon' }: SaveButtonProps) {
   const { data: session, status } = useSession();
   const router = useRouter();
-  const { hasSavedWord, saveWord, removeSavedWord } = useSavedWordsContext();
-  const { l2 } = useLanguage();
+  const { savedWords, saveWord, removeSavedWord } = useSavedWordsContext();
+  const { l1, l2 } = useLanguage();
   const t = useT();
   const l2Code = l2.code;
-  const saved = isWordSaved(hasSavedWord, l2Code, wordId);
+  const persistedId = findSavedEntryId(savedWords[l2Code] ?? [], wordId, l2Code);
+  const saved = !!persistedId;
   const [saving, setSaving] = useState(false);
 
   const handleToggle = async () => {
     if (saved) {
-      removeSavedWord(l2Code, wordId);
-      removeCardFromStorage(l2Code, wordId);
+      removeSavedWord(l2Code, persistedId!);
+      removeCardFromStorage(l2Code, persistedId!);
       return;
     }
 
@@ -110,6 +112,7 @@ export function SaveButton({ wordId, head, partOfSpeech, context, forms, size = 
     const surfaceForm = context.form || head;
     saveWord(l2Code, {
       id: wordId,
+      entrySnapshot: createSavedEntrySnapshot(wordId, l2Code, l1.code, entry),
       forms: allForms,
       date: Date.now(),
       context,

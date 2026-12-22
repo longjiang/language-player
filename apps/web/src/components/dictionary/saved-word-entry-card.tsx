@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { MouseEvent } from 'react';
 import { BookmarkCheck, Loader2 } from 'lucide-react';
 import { useT } from '@/hooks/use-t';
@@ -14,7 +14,7 @@ import {
 import { useSavedWordsContext } from '@/providers/saved-words-provider';
 import { removeCardFromStorage } from '@/hooks/use-srs';
 import { normalizeInstances } from '@/hooks/use-saved-words';
-import { decomposeWordId } from '@langplayer/shared';
+import { decomposeWordId, isSameEntryId, createSavedEntrySnapshot, resolveSavedEntrySnapshot } from '@langplayer/shared';
 import type { SrsReviewStatus } from '@langplayer/utils';
 import type { DictionaryEntry, SavedLexicalItemRecord, SavedWordContext } from '@langplayer/shared';
 import { DictionaryEntryCard } from '@/components/dictionary-entry-card';
@@ -25,6 +25,7 @@ const entryFetchCache = new Map<string, DictionaryEntry | null>();
 /** In-flight requests, keyed by word id — dedupes double mounts (StrictMode)
  *  and the same word rendered twice (hidden + visible sidebar copies). */
 const entryFetchInflight = new Map<string, Promise<DictionaryEntry | null>>();
+const fetchKey = (wordId: string, l1Code: string, l2Code: string) => `${l2Code}:${l1Code}:${wordId}`;
 
 /**
  * Fetch the full dictionary entry for a saved word and cache it module-wide.
@@ -44,9 +45,10 @@ export async function fetchSavedWordEntry(
   l1Code: string,
   l2Code: string,
 ): Promise<DictionaryEntry | null> {
-  if (entryFetchCache.has(wordId)) return entryFetchCache.get(wordId) ?? null;
+  const key = fetchKey(wordId, l1Code, l2Code);
+  if (entryFetchCache.has(key)) return entryFetchCache.get(key) ?? null;
 
-  const inFlight = entryFetchInflight.get(wordId);
+  const inFlight = entryFetchInflight.get(key);
   if (inFlight) return inFlight;
 
   const stats = getEntryFetchQueueStats();
@@ -56,9 +58,9 @@ export async function fetchSavedWordEntry(
   }
 
   const promise = loadSavedWordEntry(wordId, head, l1Code, l2Code).finally(() => {
-    entryFetchInflight.delete(wordId);
+    entryFetchInflight.delete(key);
   });
-  entryFetchInflight.set(wordId, promise);
+  entryFetchInflight.set(key, promise);
   return promise;
 }
 
@@ -80,7 +82,8 @@ async function loadSavedWordEntry(
       const res = await withEntryFetchSlot(() => fetch(url));
       if (res.ok) {
         const data = await res.json();
-        entry = (data.entry as DictionaryEntry | undefined) ?? null;
+        const candidate = (data.entry as DictionaryEntry | undefined) ?? null;
+        entry = candidate && isSameEntryId(wordId, candidate.id, baseCode(l2Code)) ? candidate : null;
         resolved = true;
       } else if (res.status === 404) {
         resolved = true;
@@ -102,8 +105,8 @@ async function loadSavedWordEntry(
       if (res.ok) {
         const data = await res.json();
         const results: DictionaryEntry[] = data.results ?? [];
-        // Prefer an exact match; otherwise take the first result.
-        entry = results.find((e) => e.match_type === 'exact') ?? results[0] ?? null;
+        // Text lookup is only recovery for the exact saved ID.
+        entry = results.find(e => isSameEntryId(wordId, e.id, baseCode(l2Code))) ?? null;
         resolved = true;
       }
     } catch {
@@ -113,11 +116,11 @@ async function loadSavedWordEntry(
 
   if (entry) {
     const normalized = entry.id === wordId ? entry : { ...entry, id: wordId };
-    entryFetchCache.set(wordId, normalized);
+    entryFetchCache.set(fetchKey(wordId, l1Code, l2Code), normalized);
     return normalized;
   }
   // Only cache definitive misses — transient failures should be retried.
-  if (resolved) entryFetchCache.set(wordId, null);
+  if (resolved) entryFetchCache.set(fetchKey(wordId, l1Code, l2Code), null);
   return null;
 }
 
@@ -147,25 +150,32 @@ export function SavedWordEntryCard({
   onClick,
 }: SavedWordEntryCardProps) {
   const t = useT();
-  const { removeSavedWord } = useSavedWordsContext();
+  const { removeSavedWord, rememberEntrySnapshot } = useSavedWordsContext();
 
   const insts = normalizeInstances(word);
   const latest = insts[insts.length - 1];
   const head = word.forms?.[0] ?? latest?.context.form ?? word.context?.form ?? '?';
 
+  const key = fetchKey(word.id, l1Code, l2Code);
+  const snapshot = useMemo(() => resolveSavedEntrySnapshot(word.id, l2Code, word.entrySnapshot), [word.id, l2Code, word.entrySnapshot]);
   const [entry, setEntry] = useState<DictionaryEntry | null | undefined>(
-    () => entryFetchCache.get(word.id),
+    () => entryFetchCache.get(key),
   );
+  const displayEntry = entry ?? snapshot?.entry;
+  const fallbackLanguage = !entry && snapshot && snapshot.l1 !== l1Code ? snapshot.l1 : null;
   const sentinelRef = useRef<HTMLDivElement>(null);
   const requestedRef = useRef(entry !== undefined);
 
   useEffect(() => {
     // Already fetched by this page session (e.g. after filtering).
-    if (entryFetchCache.has(word.id)) {
-      setEntry(entryFetchCache.get(word.id) ?? null);
+    if (entryFetchCache.has(key)) {
+      setEntry(entryFetchCache.get(key) ?? null);
       return;
     }
 
+    setEntry(undefined);
+    requestedRef.current = false;
+    let cancelled = false;
     const el = sentinelRef.current;
     if (!el) return;
 
@@ -174,7 +184,7 @@ export function SavedWordEntryCard({
         if (e?.isIntersecting && !requestedRef.current) {
           requestedRef.current = true;
           void fetchSavedWordEntry(word.id, head, l1Code, l2Code).then((result) => {
-            setEntry(result);
+            if (!cancelled) setEntry(result);
           });
           observer.disconnect();
         }
@@ -182,8 +192,13 @@ export function SavedWordEntryCard({
       { rootMargin: '300px' },
     );
     observer.observe(el);
-    return () => observer.disconnect();
-  }, [word.id, head, l1Code, l2Code]);
+    return () => { cancelled = true; observer.disconnect(); };
+  }, [word.id, head, l1Code, l2Code, key]);
+
+  useEffect(() => {
+    const exact = createSavedEntrySnapshot(word.id, l2Code, l1Code, entry);
+    if (exact && !word.entrySnapshot) rememberEntrySnapshot(l2Code, word.id, exact);
+  }, [entry, word.id, word.entrySnapshot, l1Code, l2Code, rememberEntrySnapshot]);
 
   const handleRemove = (e: MouseEvent<HTMLButtonElement>) => {
     e.stopPropagation();
@@ -192,7 +207,7 @@ export function SavedWordEntryCard({
   };
 
   // Still loading — fetch not yet triggered or in flight.
-  if (entry === undefined) {
+  if (!displayEntry && entry === undefined) {
     return (
       <div ref={sentinelRef} className="rounded-lg border bg-card p-3 text-sm shadow-sm">
         <div className="flex items-center gap-2">
@@ -205,7 +220,7 @@ export function SavedWordEntryCard({
 
   // Unresolvable legacy record — show head + remove, mirroring the popup's
   // "unrecognized saved word" treatment.
-  if (!entry) {
+  if (!displayEntry) {
     return (
       <div
         className="cursor-pointer rounded-lg border bg-card p-3 text-sm shadow-sm transition-colors hover:bg-muted/30"
@@ -237,8 +252,10 @@ export function SavedWordEntryCard({
     : { form: head, text: head, textTitle: '' };
 
   return (
+    <div ref={sentinelRef}>
+      {fallbackLanguage && <p className="text-xs text-muted-foreground">{fallbackLanguage.toUpperCase()}</p>}
     <DictionaryEntryCard
-      entry={entry}
+      entry={displayEntry}
       variant="compact"
       onClick={onClick}
       saveContext={safeCtx}
@@ -248,5 +265,6 @@ export function SavedWordEntryCard({
       hideGoogleImages
       srsStatus={srsStatus}
     />
+    </div>
   );
 }

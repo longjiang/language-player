@@ -43,6 +43,7 @@ const SECURE_KEYS = [
   'zthProgress',               // learning progress
   SRS_PROGRESS_KEY,            // SRS cards + daily limit
   'zthSavedWords',             // saved words
+  'lpSavedWordsOwner',         // saved words backup owner
   'zthSavedWordsPendingOps',   // legacy saved-word queue
   'zthSpeechSettings',         // speech settings
 ];

@@ -64,6 +64,8 @@ import { clampTranslationSize } from '@/lib/reader-text-size';
 import {
   decomposeWordId,
   isSameEntryId,
+  createSavedEntrySnapshot,
+  resolveSavedEntrySnapshot,
   type SrsFields,
   type DictionaryEntry,
   type SavedLexicalItemRecord,
@@ -236,7 +238,7 @@ async function buildSpellVariants(text: string, l2Code: string): Promise<string[
 export default function ReviewPage() {
   const { data: session, status } = useSession();
   const { l1, l2 } = useLanguage();
-  const { savedWords, loaded: wordsLoaded, cloudHydrated, getPendingPutWordIds } = useSavedWordsContext();
+  const { savedWords, loaded: wordsLoaded, cloudHydrated, getPendingPutWordIds, rememberEntrySnapshot } = useSavedWordsContext();
   const { store, loaded: srsLoaded, cloudHydrated: srsCloudHydrated, updateCard, pruneOrphans, reconcileOrphans } = useSrs();
   const { loaded: settingsLoaded, cloudHydrated: settingsCloudHydrated, tokenizedText, review: { dailyNewLimit: dailyLimit, dayStartHour } } = useSettingsContext();
   const srsCardMeta = useMemo(
@@ -627,6 +629,10 @@ export default function ReviewPage() {
   // ── Derive entry for the current card from the reactive cache ──
   const currentDueCard = dueCards[currentIndex];
   const activeEntryId = currentDueCard?.word?.id;
+  const savedSnapshot = useMemo(() => {
+    const liveWord = l2SavedWords.find(word => word.id === activeEntryId);
+    return activeEntryId ? resolveSavedEntrySnapshot(activeEntryId, l2Code, liveWord?.entrySnapshot) : undefined;
+  }, [activeEntryId, l2Code, l2SavedWords]);
   // A card change renders before batched state-clearing effects run.
   // Do not display or grade against the previous card's entry in that render.
   const l1Entry = resolvedL1Entry?.id === activeEntryId ? resolvedL1Entry : null;
@@ -654,8 +660,8 @@ export default function ReviewPage() {
   }, [currentDueCard?.word?.id, currentDueCard?.word?.forms, exactCachedEntry, l2Code, wordForm, allCachedEntries]);
 
   const currentEntry = useMemo((): DictionaryEntry | null => {
-    return cachedEntry;
-  }, [cachedEntry]);
+    return savedSnapshot?.entry ?? cachedEntry;
+  }, [cachedEntry, savedSnapshot]);
 
   // ── Merge due cards with the reactive entry ──
   const cards: ReviewCard[] = useMemo(
@@ -1678,6 +1684,8 @@ export default function ReviewPage() {
           const normalized = match.id === sw.id ? match : { ...match, id: sw.id };
           setL1CachedEntry(l2Code, l1.code, normalized);
           setL1Entry(normalized);
+          const snapshot = createSavedEntrySnapshot(sw.id, baseCode(l2.code), l1.code, normalized);
+          if (snapshot) rememberEntrySnapshot(l2Code, sw.id, snapshot);
           return;
         }
       }
@@ -1701,7 +1709,14 @@ export default function ReviewPage() {
     const id = sw.id;
     // An English cache hit must not block the L1 fetch — the whole point of
     // this effect is to replace the English definitions with translated ones.
-    if (getL1CachedEntry(l2Code, l1.code, id)) return;
+    const cachedL1 = getL1CachedEntry(l2Code, l1.code, id);
+    if (cachedL1 && isSameEntryId(id, cachedL1.id, baseCode(l2.code))) {
+      const normalized = cachedL1.id === id ? cachedL1 : { ...cachedL1, id };
+      setL1Entry(normalized);
+      const snapshot = createSavedEntrySnapshot(id, baseCode(l2.code), l1.code, normalized);
+      if (snapshot) rememberEntrySnapshot(l2Code, id, snapshot);
+      return;
+    }
 
     let cancelled = false;
     setExactEntryLoading((prev) => ({ ...prev, [id]: true }));
@@ -1742,6 +1757,8 @@ export default function ReviewPage() {
               // L1, so it is already translated — promote it to the L1 entry.
               setL1CachedEntry(l2Code, l1.code, normalized);
               setL1Entry(normalized);
+              const snapshot = createSavedEntrySnapshot(id, base, l1.code, normalized);
+              if (snapshot) rememberEntrySnapshot(l2Code, id, snapshot);
               exactFound = true;
             }
           }
@@ -1765,7 +1782,7 @@ export default function ReviewPage() {
           ].filter((f): f is string => typeof f === 'string' && !!f && f !== '?')),
         ];
         let cacheFound: DictionaryEntry | undefined;
-        for (const candidate of candidates) {
+        for (const candidate of baseCode(l1.code) === 'en' ? candidates : []) {
           const fromCache = pickBest(getCachedEntries(base, candidate) ?? []);
           if (fromCache) {
             cacheFound = fromCache;
@@ -1775,6 +1792,9 @@ export default function ReviewPage() {
         if (cacheFound) {
           log('[review] fallback cache hit', { id, candidate: cacheFound.id, head: cacheFound.head });
           setFallbackEntry(cacheFound);
+          // Batch cache definitions are English; only persist them as English.
+          const snapshot = createSavedEntrySnapshot(id, base, 'en', cacheFound);
+          if (snapshot) rememberEntrySnapshot(l2Code, id, snapshot);
         } else {
           try {
             for (const candidate of candidates) {
@@ -1789,6 +1809,8 @@ export default function ReviewPage() {
               const found = pickBest(results);
               if (!cancelled && found) {
                 setFallbackEntry(found);
+                const snapshot = createSavedEntrySnapshot(id, base, l1.code, found);
+                if (snapshot) rememberEntrySnapshot(l2Code, id, snapshot);
                 break;
               }
             }
@@ -2468,6 +2490,10 @@ export default function ReviewPage() {
         {showDefinition && (
           <div className="mt-4 w-full text-left space-y-3">
             {entry ? (
+              <>
+              {entry === savedSnapshot?.entry && savedSnapshot.l1 !== l1.code && (
+                <p className="text-xs text-muted-foreground">{savedSnapshot.l1.toUpperCase()}</p>
+              )}
               <DictionaryEntryTabs
                 entry={entry}
                 showDefinitionTab
@@ -2479,6 +2505,7 @@ export default function ReviewPage() {
                 contextForm={wordCtx.form}
                 onCardClick={(e) => { const dictId = e.dictionary?.id ?? 'llm'; router.push(buildEntryRoute(l1.code, l2.code, dictId, e.id)); }}
               />
+              </>
             ) : exactEntryLoading[currentCard.word.id] ? (
               <div className="flex justify-center py-4"><Loader2 className="w-6 h-6 animate-spin text-muted-foreground" /></div>
             ) : (

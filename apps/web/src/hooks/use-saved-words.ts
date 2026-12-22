@@ -2,7 +2,8 @@
 
 import { useState, useCallback, useEffect, useRef } from 'react';
 import { useSession } from 'next-auth/react';
-import type { SavedLexicalItemRecord, SavedLexicalItemStore, SavedLexicalItemInstance } from '@langplayer/shared';
+import { resolveSavedEntrySnapshot } from '@langplayer/shared';
+import type { SavedEntrySnapshot, SavedLexicalItemRecord, SavedLexicalItemStore, SavedLexicalItemInstance } from '@langplayer/shared';
 import { useSavedWordApi } from '@langplayer/api-client';
 import { enqueuePendingOp, flushPendingOps, type PendingSavedWordOp } from '@langplayer/utils';
 import { mergeAnonymousSavedWordsEnabled } from '@/lib/saved-words-feature';
@@ -10,6 +11,8 @@ import { log, logwarn } from '@/lib/logger';
 
 const STORAGE_KEY = 'zthSavedWords'; // match Classic for migration compatibility
 const PENDING_OPS_KEY = 'zthSavedWordsPendingOps';
+const STORAGE_OWNER_KEY = 'lpSavedWordsOwner';
+const PENDING_OWNER_KEY = 'lpSavedWordsPendingOwner';
 const ANON_MERGED_KEY = 'lpSavedWordsAnonMerged';
 
 /** Compact per-language counts for debug logs — never logs word content. */
@@ -32,9 +35,11 @@ function storeCounts(store: SavedLexicalItemStore | undefined | null): Record<st
  */
 export function useSavedWords() {
   const { data: session, status } = useSession();
-  const { getSavedWords: fetchSavedWordRows, putSavedWord, deleteSavedWord } = useSavedWordApi();
+  const { getSavedWords: fetchSavedWordRows, putSavedWord, deleteSavedWord, rememberEntrySnapshot: persistEntrySnapshot } = useSavedWordApi();
   const mergeAnon = mergeAnonymousSavedWordsEnabled();
   const [savedWords, setSavedWords] = useState<SavedLexicalItemStore>({});
+  const liveWordsRef = useRef(savedWords);
+  liveWordsRef.current = savedWords;
   const [loaded, setLoaded] = useState(false);
   /** True once the authenticated row-API hydration completed (or failed). */
   const [cloudHydrated, setCloudHydrated] = useState(false);
@@ -54,14 +59,25 @@ export function useSavedWords() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) return {};
-      const parsed = JSON.parse(raw);
-      return typeof parsed === 'object' && parsed !== null ? parsed : {};
+      const parsed = JSON.parse(raw) as SavedLexicalItemStore;
+      const owner = localStorage.getItem(STORAGE_OWNER_KEY);
+      const activeOwner = sessionRef.current?.user?.id ?? '';
+      if (owner && owner !== activeOwner) return {};
+      if (!parsed || typeof parsed !== 'object') return {};
+      // Old caches have no owner marker and predate snapshots.
+      if (!owner) for (const words of Object.values(parsed)) if (Array.isArray(words)) {
+        for (const word of words) delete word.entrySnapshot;
+      }
+      return parsed;
     } catch { /* corrupted data */ }
     return {};
   }, []);
 
   const writeLocalStore = useCallback((words: SavedLexicalItemStore) => {
     try {
+      const owner = sessionRef.current?.user?.id ?? '';
+      if (localStorage.getItem(STORAGE_OWNER_KEY) !== owner) localStorage.removeItem(STORAGE_KEY);
+      localStorage.setItem(STORAGE_OWNER_KEY, owner);
       localStorage.setItem(STORAGE_KEY, JSON.stringify(words));
     } catch { /* quota exceeded — ignore */ }
   }, []);
@@ -71,8 +87,11 @@ export function useSavedWords() {
     try {
       const raw = localStorage.getItem(PENDING_OPS_KEY);
       if (!raw) return [];
+      const owner = localStorage.getItem(PENDING_OWNER_KEY);
+      if (owner !== null && owner !== (sessionRef.current?.user?.id ?? '')) return [];
       const parsed = JSON.parse(raw);
       if (!Array.isArray(parsed)) return [];
+      if (owner === null) for (const op of parsed) if (op?.word) delete op.word.entrySnapshot;
       return parsed.filter(
         (op): op is PendingSavedWordOp =>
           !!op && (op.type === 'put' || op.type === 'delete')
@@ -85,6 +104,9 @@ export function useSavedWords() {
   const savePendingOps = useCallback((ops: PendingSavedWordOp[]) => {
     pendingOpsRef.current = ops;
     try {
+      const owner = sessionRef.current?.user?.id ?? '';
+      if (localStorage.getItem(PENDING_OWNER_KEY) !== owner) localStorage.removeItem(PENDING_OPS_KEY);
+      localStorage.setItem(PENDING_OWNER_KEY, owner);
       localStorage.setItem(PENDING_OPS_KEY, JSON.stringify(ops));
     } catch { /* quota exceeded — queue stays in memory */ }
   }, []);
@@ -125,14 +147,25 @@ export function useSavedWords() {
     if (changed) {
       hydratedUserId.current = null;
       setCloudHydrated(false);
+      liveWordsRef.current = {};
+      pendingOpsRef.current = loadPendingOps();
       setSavedWords({});
     }
-  }, [session?.user?.id]);
+  }, [session?.user?.id, loadPendingOps]);
 
   // ── Flush pending ops, then hydrate from the server ──
   const flushPending = useCallback(async () => {
     if (!sessionRef.current) return;
-    const remaining = await flushPendingOps(pendingOpsRef.current, { putSavedWord, deleteSavedWord });
+    const owner = sessionRef.current.user?.id;
+    const attempted = pendingOpsRef.current;
+    const guardOwner = () => {
+      if (sessionRef.current?.user?.id !== owner) throw new Error('Saved words account changed');
+    };
+    const remaining = await flushPendingOps(attempted, {
+      putSavedWord: (l2, word) => { guardOwner(); return putSavedWord(l2, word); },
+      deleteSavedWord: (l2, id) => { guardOwner(); return deleteSavedWord(l2, id); },
+    });
+    if (sessionRef.current?.user?.id !== owner) return;
     if (remaining.length > 0) {
       logwarn('[savedWords] Pending ops remain after flush:', remaining.length);
       if (!pendingRetryTimer.current) {
@@ -250,7 +283,7 @@ export function useSavedWords() {
   }, [writeLocalStore]);
 
   const queueRowOp = useCallback((op: PendingSavedWordOp) => {
-    if (!session) return;
+    if (!session || session.user?.id !== sessionRef.current?.user?.id) return;
     savePendingOps(enqueuePendingOp(pendingOpsRef.current, op));
     void flushPending();
   }, [session, savePendingOps, flushPending]);
@@ -276,6 +309,7 @@ export function useSavedWords() {
         }
         langWords[existingIdx] = {
           ...existing,
+          entrySnapshot: resolveSavedEntrySnapshot(word.id, l2Code, existing.entrySnapshot) ?? resolveSavedEntrySnapshot(word.id, l2Code, word.entrySnapshot),
           instances: mergedInsts,
           forms: [...new Set([...(existing.forms ?? []), ...(word.forms ?? [])])],
           date: Math.max(existing.date ?? 0, word.date ?? 0),
@@ -295,7 +329,32 @@ export function useSavedWords() {
     queueRowOp({ type: 'put', l2: l2Code, wordId: word.id, word, updatedAt: Date.now() });
   }, [persist, queueRowOp]);
 
+  // Enrich an existing saved row without creating a new save occurrence.
+  const snapshotRequests = useRef(new Set<string>());
+  const rememberEntrySnapshot = useCallback((l2: string, id: string, snapshot: SavedEntrySnapshot) => {
+    const valid = resolveSavedEntrySnapshot(id, l2, snapshot);
+    const current = liveWordsRef.current[l2]?.find(word => word.id === id);
+    const owner = sessionRef.current?.user?.id;
+    const key = owner + '\0' + l2 + '\0' + id;
+    if (!valid || !current || current.entrySnapshot || !owner || !cloudHydrated ||
+        hydratedUserId.current !== owner || snapshotRequests.current.has(key)) return;
+    snapshotRequests.current.add(key);
+    // PATCH only enriches an existing server row, unlike a queued PUT which
+    // could resurrect a word removed concurrently on another device.
+    void persistEntrySnapshot(l2, id, valid).then(res => {
+      if (sessionRef.current?.user?.id !== owner) return;
+      const confirmed = resolveSavedEntrySnapshot(id, l2, res.entrySnapshot);
+      if (!confirmed || !liveWordsRef.current[l2]?.some(word => word.id === id)) return;
+      setSavedWords(prev => {
+        const next = { ...prev, [l2]: (prev[l2] ?? []).map(word => word.id === id && !word.entrySnapshot ? { ...word, entrySnapshot: confirmed } : word) };
+        persist(next);
+        return next;
+      });
+    }).catch(() => {}).finally(() => snapshotRequests.current.delete(key));
+  }, [persist, persistEntrySnapshot, cloudHydrated]);
+
   const removeSavedWord = useCallback((l2Code: string, wordId: string) => {
+    liveWordsRef.current = { ...liveWordsRef.current, [l2Code]: (liveWordsRef.current[l2Code] ?? []).filter(w => w.id !== wordId) };
     setSavedWords(prev => {
       const langWords = (prev[l2Code] ?? []).filter(w => w.id !== wordId);
       const next = { ...prev, [l2Code]: langWords };
@@ -314,6 +373,7 @@ export function useSavedWords() {
   }, [savedWords]);
 
   const clearSavedWords = useCallback((l2Code: string) => {
+    liveWordsRef.current = { ...liveWordsRef.current, [l2Code]: [] };
     const current = savedWords[l2Code] ?? [];
     setSavedWords(prev => {
       const next = { ...prev, [l2Code]: [] };
@@ -343,6 +403,7 @@ export function useSavedWords() {
     loaded,
     cloudHydrated,
     saveWord,
+    rememberEntrySnapshot,
     removeSavedWord,
     hasSavedWord,
     getSavedWords,
@@ -408,6 +469,7 @@ function sanitizeStore(store: SavedLexicalItemStore): void {
     store[l2] = words.filter(w => {
       if (!w.id) return false;
       sanitizeForms(w);
+      w.entrySnapshot = resolveSavedEntrySnapshot(w.id, l2, w.entrySnapshot);
       sanitizeContext(w);
       if (typeof w.date !== 'number') w.date = Date.now();
       return true;
@@ -450,6 +512,7 @@ export function mergeSavedWords(local: SavedLexicalItemStore, cloud: SavedLexica
         if (typeof cw.date !== 'number') cw.date = Date.now();
         localWords.push(cw);
       } else {
+        lw.entrySnapshot = resolveSavedEntrySnapshot(lw.id, l2, cw.entrySnapshot) ?? resolveSavedEntrySnapshot(lw.id, l2, lw.entrySnapshot);
         lw.instances = mergeInstances(normalizeInstances(lw), normalizeInstances(cw));
         lw.forms = [...new Set([...(lw.forms ?? []), ...(cw.forms ?? [])])];
         lw.date = Math.max(lw.date, cw.date);

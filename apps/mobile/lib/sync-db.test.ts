@@ -101,3 +101,32 @@ it('keeps the newest saved-word change under delayed pull echoes, with deletes w
     database.close();
   }
 });
+
+it('snapshot-only pulls enrich existing saved rows but never resurrect tombstones', async () => {
+  const { DatabaseSync } = require('node:sqlite');
+  const database = new DatabaseSync(':memory:');
+  try {
+    openDatabaseAsync.mockResolvedValue({
+      execAsync: (sql: string) => database.exec(sql),
+      runAsync: (sql: string, params: unknown[]) => database.prepare(sql).run(...params),
+      getFirstAsync: (sql: string, params: unknown[]) => database.prepare(sql).get(...params),
+    });
+    const { mergePulledSavedWord, mergePulledSavedWordSnapshot, getEntityCacheRow } = await loadSyncDb();
+    const wordId = 'es-d93278563e48';
+    const id = 'es::' + wordId;
+    const snapshot = { l1: 'en', entry: { id: wordId, definitions: ['based'] } };
+    const enrich = () => mergePulledSavedWordSnapshot(id, wordId, JSON.stringify(snapshot));
+    expect(await enrich()).toBe(false); // missing membership
+    await mergePulledSavedWord(id, JSON.stringify({ word: { id: wordId, forms: ['fincada'] } }), 20, false);
+    expect(await enrich()).toBe(true);
+    const row = await getEntityCacheRow('saved_word', id);
+    expect(JSON.parse(row!.payload).word.entrySnapshot).toEqual(snapshot);
+    expect(row!.updated_at).toBe(20);
+    expect(await enrich()).toBe(false); // immutable first snapshot
+    await mergePulledSavedWord(id, '{}', 21, true);
+    expect(await enrich()).toBe(false);
+    expect((await getEntityCacheRow('saved_word', id))?.deleted_at).toBe(21);
+  } finally {
+    database.close();
+  }
+});

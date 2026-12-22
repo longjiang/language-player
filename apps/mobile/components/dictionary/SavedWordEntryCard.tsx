@@ -2,7 +2,7 @@ import React, { useEffect, useMemo } from 'react';
 import { View, Text, ActivityIndicator } from 'react-native';
 import { Pressable } from '@/components/ui/pressable';
 import { useT } from '@/hooks/use-t';
-import type { DictionaryEntry, SavedWordContext } from '@langplayer/shared';
+import { resolveSavedEntrySnapshot, type DictionaryEntry, type SavedWordContext } from '@langplayer/shared';
 import type { SavedWordMeta } from '@/contexts/SavedWordsContext';
 import { DictionaryEntryCard } from '@/components/dictionary/DictionaryEntryCard';
 import { BookmarkCheck } from 'lucide-react-native';
@@ -60,7 +60,10 @@ export function SavedWordEntryCard({
   }, [word.id]);
 
   const head = word.head || word.forms?.[0] || word.id;
-  const entry = word.canonicalEntry ?? null;
+  const savedSnapshot = useMemo(() => resolveSavedEntrySnapshot(word.id, l2Code, word.entrySnapshot), [word.id, l2Code, word.entrySnapshot]);
+  const entry = word.canonicalEntry ?? savedSnapshot?.entry ?? null;
+  const entryL1 = word.canonicalEntry ? word.canonicalEntryL1 : savedSnapshot?.l1;
+  const fallbackLanguage = entryL1 && entryL1 !== l1Code ? entryL1 : null;
 
   // Normalize the enriched entry's id to the saved word's id so the card's
   // bookmark state + saved-metadata lookup (keyed on entry.id) stay tied to
@@ -120,6 +123,8 @@ export function SavedWordEntryCard({
   }
 
   return (
+    <View style={FILL_CELL}>
+    {fallbackLanguage && <Text className="text-xs text-muted-foreground">{fallbackLanguage.toUpperCase()}</Text>}
     <DictionaryEntryCard
       entry={entryForCard}
       variant="compact"
@@ -132,5 +137,6 @@ export function SavedWordEntryCard({
       srsStatus={srsStatus}
       rootStyle={FILL_CELL}
     />
+    </View>
   );
 }

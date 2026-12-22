@@ -1,5 +1,15 @@
 # SPEC-066 — SRS Review Page (Web + Mobile)
 
+When a saved AI entry has a validated snapshot, it is used as the exact
+saved-ID card if the dictionary cache cannot resolve that entry. The Saved
+bookmark reflects and removes the actual persisted ID, even when the response
+uses an equivalent scoped hash spelling. It never bookmarks a regenerated ID. Current-L1
+exact dictionary responses still take priority; if the original snapshot is
+the only available definition in another L1, show its original language code
+rather than presenting it as a translation. Existing records without snapshots
+still use exact lookup and cannot be silently mapped to another sense.
+
+
 ## Metadata
 
 - **Spec ID**: SPEC-066
@@ -70,6 +80,12 @@ being invited to upgrade, and learners control how many new words join the deck
 each day.
 
 ## Review identity and target isolation (2026-12-22)
+
+AI dictionary lookup responses may use the bare language-prefixed hash
+(`es-d93278563e48`) while older clients persist `llm-` plus that ID.
+Resolve both spellings to the same scoped LLM endpoint; retain the original
+saved ID for bookmark actions and SRS history. Never infer equivalence
+between two different hashes merely from their shared headword.
 
 The review card owns the saved dictionary entry ID, not whichever text
 lookup result ranks first for its inflected surface. Use matching canonical

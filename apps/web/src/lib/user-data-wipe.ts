@@ -12,6 +12,8 @@ const USER_LOCAL_KEYS = [
   'zthSavedWords',             // saved words
   'zthGrammarComplete',        // grammar study progress (device copy)
   'zthSavedWordsPendingOps',   // legacy saved-word queue
+  'lpSavedWordsOwner',
+  'lpSavedWordsPendingOwner',
   'lpSavedWordsAnonMerged',    // anonymous → account merge flag
   // Legacy Classic settings keys (migrated into lp_settings):
   'lp_show_translation',

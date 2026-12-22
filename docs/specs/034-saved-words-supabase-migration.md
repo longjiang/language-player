@@ -1,5 +1,22 @@
 # SPEC-034: Saved Words — Supabase Row-Level Migration (Complete)
 
+## Durable AI-generated definition snapshot (2026-12-22)
+
+A saved LLM entry carries an optional `entrySnapshot` containing its original
+definition language and a bounded dictionary-entry payload. Capture it on
+save from the displayed entry only when the ID matches the saved ID (including
+the scoped hash alias). Store it in the authoritative saved-word row JSONB;
+old clients may omit it and must never erase an existing snapshot. GET, PUT,
+offline sync and local hydration preserve it. Legacy enrichment uses a
+conditional authenticated PATCH on the existing row and a snapshot-only
+sync event: it cannot recreate a deleted word or outrank a local tombstone. The first valid snapshot wins;
+unsaving the exact word removes it with the saved row. No raw contextual
+sentences or model prompts are copied into the snapshot. The generated
+dictionary cache is a convenience, not the authoritative saved definition.
+Migration is additive and deployments without the new column retain the
+legacy read/write behavior until migration is applied.
+
+
 ## Metadata
 - **Spec ID**: SPEC-034
 - **Feature**: Move saved-words storage from the Directus `user_data.saved_words` JSON blob to normalized `user_saved_words` tables in Supabase, with row-level CRUD through Flask on all three apps and a Directus blob mirror/reconciler for legacy Nuxt/Classic browser bundles

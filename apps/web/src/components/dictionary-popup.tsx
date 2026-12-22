@@ -655,7 +655,7 @@ export function DictionaryPopup({
             {mergeHeader && active && !searching && (
                 <>
                   <SavedEntrySrsDot l2Code={l2Code} entryId={active.entry.id} />
-                  <SaveButton key={active.key} wordId={active.entry.id} head={active.entry.head}
+                  <SaveButton key={active.key} wordId={active.entry.id} entry={active.entry} head={active.entry.head}
                     partOfSpeech={active.entry.part_of_speech} context={entrySaveContext} size="popup-icon" />
                 </>
               )}

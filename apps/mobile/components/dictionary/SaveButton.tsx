@@ -9,7 +9,7 @@ import { useLanguage } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { useT } from '@/hooks/use-t';
 import { useColorScheme } from 'nativewind';
-import { semanticColorsForMobile } from '@langplayer/shared';
+import { semanticColorsForMobile, createSavedEntrySnapshot, findSavedEntryId } from '@langplayer/shared';
 
 interface SaveButtonProps {
   entry: DictionaryEntry;
@@ -21,10 +21,11 @@ export function SaveButton({ entry, context, popupIcon = false }: SaveButtonProp
   const router = useRouter();
   const t = useT();
   const { user, loading: authLoading } = useAuth();
-  const { l2Lang } = useLanguage();
-  const { hasWord, saveWord, removeWord, loaded } = useSavedWords();
+  const { l1Lang, l2Lang } = useLanguage();
+  const { savedWords, saveWord, removeWord, loaded } = useSavedWords();
   const [pending, startTransition] = useTransition();
-  const [saved, showSaved] = useOptimistic(hasWord(l2Lang.code, entry.id));
+  const persistedId = findSavedEntryId(savedWords[l2Lang.code] ?? [], entry.id, l2Lang.code);
+  const [saved, showSaved] = useOptimistic(!!persistedId);
   const disabled = pending || authLoading || !loaded;
   const variant = popupIcon ? 'ghost' : saved ? 'secondary' : 'outline';
   const Icon = saved ? BookmarkCheck : Bookmark;
@@ -42,11 +43,12 @@ export function SaveButton({ entry, context, popupIcon = false }: SaveButtonProp
     startTransition(async () => {
       showSaved(!saved);
       if (saved) {
-        await removeWord(l2Lang.code, entry.id);
+        await removeWord(l2Lang.code, persistedId ?? entry.id);
         return;
       }
       await saveWord(l2Lang.code, {
         id: entry.id,
+        entrySnapshot: createSavedEntrySnapshot(entry.id, l2Lang.code, l1Lang.code, entry),
         head: entry.head,
         dictionaryId: entry.dictionary?.id ?? '',
         entryId: entry.id,

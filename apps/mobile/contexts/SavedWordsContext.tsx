@@ -6,6 +6,9 @@ import { useSavedWordApi } from '@langplayer/api-client';
 import {
   decomposeWordId,
   isSameEntryId,
+  resolveSavedEntrySnapshot,
+  createSavedEntrySnapshot,
+  type SavedEntrySnapshot,
   type DictionaryEntry,
   type LlmGeneratedEntry,
   type SavedLexicalItemRecord,
@@ -18,7 +21,7 @@ import { getEntityCacheRow, listOutbox } from '@/lib/sync-db';
 import { getOfflineEntryById } from '@/lib/dictionary-db';
 import { setCachedEntryById } from '@/lib/dictionary-cache';
 import { isOfflineModeEnabled } from '@/lib/offline-mode';
-import { savedWordBackup, SAVED_WORDS_KEY as STORAGE_KEY } from '@/lib/saved-word-backup';
+import { savedWordBackup, SAVED_WORDS_OWNER_KEY, SAVED_WORDS_KEY as STORAGE_KEY } from '@/lib/saved-word-backup';
 const LEGACY_PENDING_OPS_KEY = 'zthSavedWordsPendingOps';
 
 export interface SavedWordMeta {
@@ -31,6 +34,8 @@ export interface SavedWordMeta {
   date?: number;
   context?: Record<string, unknown>;
   canonicalEntry?: DictionaryEntry;
+  canonicalEntryL1?: string;
+  entrySnapshot?: SavedEntrySnapshot;
   llmEntry?: LlmGeneratedEntry;
   /** Offline + online enrichment both failed; render without a spinner. */
   unresolvable?: boolean;
@@ -49,16 +54,19 @@ function toServerRecord(meta: SavedWordMeta): SavedLexicalItemRecord {
   if (!Number.isFinite(date)) date = Date.now();
   return {
     id: meta.id,
+    entrySnapshot: meta.entrySnapshot,
     forms,
     date,
     context: meta.context as SavedWordContext | undefined,
+    instances: meta.instances,
   };
 }
 
 /** Map a server SavedLexicalItemRecord back to a mobile SavedWordMeta. */
-function toLocalMeta(record: SavedLexicalItemRecord): SavedWordMeta {
+function toLocalMeta(record: SavedLexicalItemRecord, l2?: string): SavedWordMeta {
   return {
     id: record.id,
+    entrySnapshot: l2 ? resolveSavedEntrySnapshot(record.id, l2, record.entrySnapshot) : record.entrySnapshot,
     head: record.forms?.[0] ?? record.context?.form,
     forms: record.forms,
     date: record.date,
@@ -74,7 +82,7 @@ function toLocalMeta(record: SavedLexicalItemRecord): SavedWordMeta {
 function storeToLocal(server: SavedLexicalItemStore): SavedWordsStore {
   const out: SavedWordsStore = {};
   for (const [l2, records] of Object.entries(server)) {
-    out[l2] = records.map(toLocalMeta);
+    out[l2] = records.map(record => toLocalMeta(record, l2));
   }
   return out;
 }
@@ -85,6 +93,7 @@ interface SavedWordsContextValue {
   /** True once the authenticated row-API hydration completed (or failed). */
   cloudHydrated: boolean;
   saveWord: (l2Code: string, meta: SavedWordMeta) => Promise<void>;
+  rememberEntrySnapshot: (l2: string, id: string, snapshot: SavedEntrySnapshot) => void;
   removeWord: (l2Code: string, wordId: string) => Promise<void>;
   hasWord: (l2Code: string, wordId: string) => boolean;
   clearAll: (l2Code: string) => void;
@@ -99,8 +108,12 @@ const SavedWordsContext = createContext<SavedWordsContextValue | null>(null);
 
 export function SavedWordsProvider({ children }: { children: ReactNode }) {
   const { user, loading } = useAuth();
-  const { getSavedWords: fetchSavedWordRows } = useSavedWordApi();
+  const { getSavedWords: fetchSavedWordRows, rememberEntrySnapshot: persistEntrySnapshot } = useSavedWordApi();
   const [savedWords, setSavedWords] = useState<SavedWordsStore>({});
+  const liveWordsRef = useRef(savedWords);
+  const activeUserRef = useRef(user?.id);
+  activeUserRef.current = user?.id;
+  liveWordsRef.current = savedWords;
   const [loaded, setLoaded] = useState(false);
   const [cloudHydrated, setCloudHydrated] = useState(false);
   const hydratedUserId = useRef<string | null>(null);
@@ -112,7 +125,7 @@ export function SavedWordsProvider({ children }: { children: ReactNode }) {
     if (!loaded || loading || !user || prevUserIdRef.current !== user.id ||
         savedWords === lastQueuedSnapshot.current) return;
     lastQueuedSnapshot.current = savedWords;
-    savedWordBackup.schedule(savedWords);
+    savedWordBackup.schedule({ owner: user.id, words: savedWords });
   }, [loaded, loading, savedWords, user]);
 
   useEffect(() => {
@@ -126,21 +139,27 @@ export function SavedWordsProvider({ children }: { children: ReactNode }) {
   }, []);
 
 
-  // Load from SecureStore on mount
+  // Load from SecureStore after authentication is restored.
   useEffect(() => {
+    if (loaded || loading) return;
     let cancelled = false;
     (async () => {
       try {
-        const raw = await SecureStore.getItemAsync(STORAGE_KEY);
+        const owner = await SecureStore.getItemAsync(SAVED_WORDS_OWNER_KEY);
+        const sameOwner = owner === null || owner === (user?.id ?? '');
+        const raw = sameOwner ? await SecureStore.getItemAsync(STORAGE_KEY) : null;
         if (raw) {
           const parsed = JSON.parse(raw) as SavedWordsStore;
+          if (owner === null) for (const words of Object.values(parsed)) if (Array.isArray(words)) {
+            for (const word of words) delete word.entrySnapshot;
+          }
           if (!cancelled) {
             lastQueuedSnapshot.current = parsed;
             setSavedWords(parsed);
           }
         }
         // Migrate the pre-Phase-2 pending-op queue into the durable outbox.
-        const legacyRaw = await SecureStore.getItemAsync(LEGACY_PENDING_OPS_KEY);
+        const legacyRaw = sameOwner ? await SecureStore.getItemAsync(LEGACY_PENDING_OPS_KEY) : null;
         if (legacyRaw) {
           const legacy = JSON.parse(legacyRaw) as Array<{
             type: 'put' | 'delete';
@@ -193,7 +212,7 @@ export function SavedWordsProvider({ children }: { children: ReactNode }) {
       }
     })();
     return () => { cancelled = true; };
-  }, []);
+  }, [loaded, loading, user?.id]);
 
   // ── User change (logout/login): drop the previous user's in-memory state ──
   useEffect(() => {
@@ -205,6 +224,7 @@ export function SavedWordsProvider({ children }: { children: ReactNode }) {
     if (prev !== next) {
       hydratedUserId.current = null;
       setCloudHydrated(false);
+      liveWordsRef.current = {};
       setSavedWords({});
     }
   }, [user?.id, loading]);
@@ -249,9 +269,15 @@ export function SavedWordsProvider({ children }: { children: ReactNode }) {
         setSavedWords(prev => {
           const list = prev[l2] ?? [];
           const exists = list.some(item => item.id === id);
+          if (word && exists) {
+            const incoming = resolveSavedEntrySnapshot(id, l2, word.entrySnapshot);
+            const current = list.find(item => item.id === id);
+            if (!incoming || current?.entrySnapshot) return prev;
+            return { ...prev, [l2]: list.map(item => item.id === id ? { ...item, entrySnapshot: incoming } : item) };
+          }
           if (!!word === exists) return prev;
           return { ...prev, [l2]: word
-            ? [...list, toLocalMeta(word)]
+            ? [...list, toLocalMeta(word, l2)]
             : list.filter(item => item.id !== id) };
         });
       } catch (e) {
@@ -294,14 +320,36 @@ export function SavedWordsProvider({ children }: { children: ReactNode }) {
     };
     setSavedWords((prev) => {
       const langWords = prev[l2Code] ?? [];
-      if (langWords.some((w) => w.id === meta.id)) return prev;
+      const existing = langWords.find(w => w.id === meta.id);
+      if (existing) {
+        if (existing.entrySnapshot || !saved.entrySnapshot) return prev;
+        return { ...prev, [l2Code]: langWords.map(w => w.id === meta.id ? { ...w, entrySnapshot: saved.entrySnapshot } : w) };
+      }
       const next = { ...prev, [l2Code]: [...langWords, saved] };
       return next;
     });
     return queueRowOp({ type: 'put', l2: l2Code, wordId: meta.id, word: toServerRecord(saved), updatedAt: Date.now() });
   }, [queueRowOp]);
 
+  const snapshotRequests = useRef(new Set<string>());
+  const rememberEntrySnapshot = useCallback((l2: string, id: string, snapshot: SavedEntrySnapshot) => {
+    const valid = resolveSavedEntrySnapshot(id, l2, snapshot);
+    const current = liveWordsRef.current[l2]?.find(word => word.id === id);
+    const owner = activeUserRef.current;
+    const key = owner + '\0' + l2 + '\0' + id;
+    if (!valid || !current || current.entrySnapshot || !owner || !cloudHydrated ||
+        hydratedUserId.current !== owner || snapshotRequests.current.has(key)) return;
+    snapshotRequests.current.add(key);
+    void persistEntrySnapshot(l2, id, valid).then(res => {
+      if (activeUserRef.current !== owner) return;
+      const confirmed = resolveSavedEntrySnapshot(id, l2, res.entrySnapshot);
+      if (!confirmed || !liveWordsRef.current[l2]?.some(word => word.id === id)) return;
+      setSavedWords(prev => ({ ...prev, [l2]: (prev[l2] ?? []).map(word => word.id === id && !word.entrySnapshot ? { ...word, entrySnapshot: confirmed } : word) }));
+    }).catch(() => {}).finally(() => snapshotRequests.current.delete(key));
+  }, [persistEntrySnapshot, cloudHydrated]);
+
   const removeWord = useCallback((l2Code: string, wordId: string) => {
+    liveWordsRef.current = { ...liveWordsRef.current, [l2Code]: (liveWordsRef.current[l2Code] ?? []).filter(w => w.id !== wordId) };
     // Diagnostic at LOG_LEVEL=3, paired with the saved-word card's mount /
     // unmount lines: unsaving must not remount the cards below it.
     log('[SavedWords] remove start', { l2Code, wordId });
@@ -317,6 +365,7 @@ export function SavedWordsProvider({ children }: { children: ReactNode }) {
   }, [savedWords]);
 
   const clearAll = useCallback((l2Code: string) => {
+    liveWordsRef.current = { ...liveWordsRef.current, [l2Code]: [] };
     const current = savedWords[l2Code] ?? [];
     setSavedWords((prev) => {
       const next = { ...prev, [l2Code]: [] };
@@ -358,7 +407,7 @@ export function SavedWordsProvider({ children }: { children: ReactNode }) {
     // word) makes the review back side show an entry as "not saved".
     const canonicalMatches =
       !!existing.canonicalEntry && isSameEntryId(wordId, existing.canonicalEntry.id, l2Code);
-    const hasExactEntry = canonicalMatches || !!existing.llmEntry;
+    const hasExactEntry = (canonicalMatches && (!existing.canonicalEntryL1 || existing.canonicalEntryL1 === l1Code || isOfflineModeEnabled())) || !!existing.llmEntry;
     if (existing.head && hasExactEntry) return;
     if (existing.unresolvable && isOfflineModeEnabled()) return;
 
@@ -377,7 +426,7 @@ export function SavedWordsProvider({ children }: { children: ReactNode }) {
       unresolvable: existing.unresolvable,
     });
 
-    const applyEntry = (entry: DictionaryEntry | null, unresolvable: boolean) => {
+    const applyEntry = (entry: DictionaryEntry | null, unresolvable: boolean, entryL1 = l1Code) => {
       // Warm the shared ID cache so the word detail page (and any other
       // entry page) opens instantly from this saved word without re-fetching
       // /dictionary/entry. Cache under both the full l2 code and its base so
@@ -399,6 +448,7 @@ export function SavedWordsProvider({ children }: { children: ReactNode }) {
                       dictionaryId: entry.dictionary?.id ?? dictId,
                       entryId: entry.id ?? scopedId,
                       canonicalEntry: entry,
+                      canonicalEntryL1: entryL1,
                     }
                   : {}),
                 unresolvable,
@@ -413,7 +463,7 @@ export function SavedWordsProvider({ children }: { children: ReactNode }) {
     //    network round-trip for downloaded languages.
     try {
       const offline = await getOfflineEntryById(baseL2, scopedId);
-      if (offline) {
+      if (offline && isSameEntryId(wordId, offline.id, baseL2)) {
         log('[SavedWordsContext] offline entry hit — l2:', baseL2, 'wordId:', wordId, 'head:', offline.head);
         applyEntry(offline, false);
         return;
@@ -422,7 +472,8 @@ export function SavedWordsProvider({ children }: { children: ReactNode }) {
 
     // 2. Network (skip entirely in Offline Mode; the gate would reject it).
     if (isOfflineModeEnabled()) {
-      applyEntry(null, true);
+      const snapshot = resolveSavedEntrySnapshot(wordId, baseL2, existing.entrySnapshot);
+      applyEntry(snapshot?.entry ?? null, !snapshot, snapshot?.l1 ?? l1Code);
       return;
     }
     try {
@@ -444,8 +495,10 @@ export function SavedWordsProvider({ children }: { children: ReactNode }) {
             head: entry?.head,
             kind: (entry as any)?.kind,
           });
-          if (entry) {
-            applyEntry(entry, false);
+          if (entry && isSameEntryId(wordId, entry.id, baseL2)) {
+            const snapshot = createSavedEntrySnapshot(wordId, baseL2, l1Code, entry);
+            if (snapshot) rememberEntrySnapshot(l2Code, wordId, snapshot);
+            applyEntry(entry.id === wordId ? entry : { ...entry, id: wordId }, false);
             return;
           }
         }
@@ -462,6 +515,11 @@ export function SavedWordsProvider({ children }: { children: ReactNode }) {
         );
       }
 
+      const snapshot = resolveSavedEntrySnapshot(wordId, baseL2, existing.entrySnapshot);
+      if (snapshot) {
+        applyEntry(snapshot.entry, false, snapshot.l1);
+        return;
+      }
       // Legacy/unrecognized IDs (e.g. LLM words saved without the `llm-`
       // prefix) — find the entry by its head form, matching web's fallback.
       if (existing.head) {
@@ -473,7 +531,7 @@ export function SavedWordsProvider({ children }: { children: ReactNode }) {
           });
           const results = (lookupRes as any)?.results as DictionaryEntry[] | undefined;
           const fallbackEntry =
-            results?.find((e) => e.match_type === 'exact') ?? results?.[0] ?? null;
+            results?.find((e) => isSameEntryId(wordId, e.id, baseL2)) ?? null;
           log('[SavedWordsContext] entry enrichment fallback response', {
             wordId,
             baseURL,
@@ -483,6 +541,8 @@ export function SavedWordsProvider({ children }: { children: ReactNode }) {
             kind: (fallbackEntry as any)?.kind,
           });
           if (fallbackEntry) {
+            const snapshot = createSavedEntrySnapshot(wordId, baseL2, l1Code, fallbackEntry);
+            if (snapshot) rememberEntrySnapshot(l2Code, wordId, snapshot);
             applyEntry(fallbackEntry, false);
             return;
           }
@@ -513,10 +573,10 @@ export function SavedWordsProvider({ children }: { children: ReactNode }) {
     }
     // Unresolvable — stop the spinner rather than hanging forever.
     applyEntry(null, true);
-  }, [savedWords]);
+  }, [savedWords, rememberEntrySnapshot]);
 
   return (
-    <SavedWordsContext.Provider value={{ savedWords, loaded, cloudHydrated, saveWord, removeWord, hasWord, clearAll, refreshEntry, getPendingPutWordIds }}>
+    <SavedWordsContext.Provider value={{ savedWords, loaded, cloudHydrated, saveWord, rememberEntrySnapshot, removeWord, hasWord, clearAll, refreshEntry, getPendingPutWordIds }}>
       {children}
     </SavedWordsContext.Provider>
   );

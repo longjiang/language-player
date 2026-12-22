@@ -1,5 +1,5 @@
 import { apiClient } from './client';
-import type { SavedLexicalItemRecord, SavedLexicalItemStore } from '@langplayer/shared';
+import type { SavedEntrySnapshot, SavedLexicalItemRecord, SavedLexicalItemStore } from '@langplayer/shared';
 
 export interface SavedWordsResponse {
   /** Words grouped by L2 code (matches SavedLexicalItemStore). */
@@ -23,6 +23,9 @@ const _putSavedWord = (l2: string, word: SavedLexicalItemRecord) =>
     updatedAt: Date.now(),
   });
 
+const _rememberEntrySnapshot = (l2: string, wordId: string, entrySnapshot: SavedEntrySnapshot) =>
+  apiClient.patch<{ entrySnapshot: SavedEntrySnapshot | null }>('/saved-words/entry-snapshot', { l2, wordId, entrySnapshot });
+
 const _deleteSavedWord = (l2: string, wordId: string) =>
   apiClient.delete<{ success: boolean }>(
     `/saved-words/${encodeURIComponent(l2)}/${encodeURIComponent(wordId)}`,
@@ -36,6 +39,7 @@ export function useSavedWordApi() {
   return {
     getSavedWords: _getSavedWords,
     putSavedWord: _putSavedWord,
+    rememberEntrySnapshot: _rememberEntrySnapshot,
     deleteSavedWord: _deleteSavedWord,
   };
 }

@@ -1,7 +1,7 @@
 'use client';
 
 import React, { createContext, useContext, ReactNode } from 'react';
-import type { SavedLexicalItemRecord, SavedLexicalItemStore, SavedWordContext } from '@langplayer/shared';
+import type { SavedEntrySnapshot, SavedLexicalItemRecord, SavedLexicalItemStore, SavedWordContext } from '@langplayer/shared';
 import { useSavedWords } from '@/hooks/use-saved-words';
 
 interface SavedWordsContextValue {
@@ -10,6 +10,7 @@ interface SavedWordsContextValue {
   /** True once the authenticated row-API hydration completed (or failed). */
   cloudHydrated: boolean;
   saveWord: (l2Code: string, word: SavedLexicalItemRecord) => void;
+  rememberEntrySnapshot: (l2: string, id: string, snapshot: SavedEntrySnapshot) => void;
   removeSavedWord: (l2Code: string, wordId: string) => void;
   hasSavedWord: (l2Code: string, wordId: string) => boolean;
   getSavedWords: (l2Code: string) => SavedLexicalItemRecord[];
