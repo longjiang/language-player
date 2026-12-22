@@ -1543,6 +1543,19 @@ function renderBlock(
       ? (block.depth === 1 ? 1.5 : block.depth === 2 ? 1.25 : block.depth === 3 ? 1.125 : 1)
       : 1;
     const tokenEl = (
+        // The native paragraph handles selection and taps with UIKit/Android
+        // recognizers, not RN Pressability. Claim touches at the L2 paragraph
+        // boundary, before either recognizer dispatches its eventual event.
+        // This prevents the full-area blank Pressable from interpreting a
+        // saved-word touch as blank even during a slow dictionary popup open.
+        // Keep the margins, inter-column gap and empty area outside this
+        // paragraph as blank-tap surfaces.
+        <View
+          onTouchStart={selectionDictionary ? () => suppressReaderTap() : undefined}
+          onTouchEnd={selectionDictionary ? () => suppressReaderTap() : undefined}
+          onTouchCancel={selectionDictionary ? () => suppressReaderTap() : undefined}
+          collapsable={false}
+        >
           <TokenizedText
             text={block.text}
             l2Code={l2Code}
@@ -1569,6 +1582,7 @@ function renderBlock(
             selectionDictionary={selectionDictionary}
             ctx={ctx}
           />
+        </View>
     );
     // SPEC-082 Task 4: when a translation sentence is active for this block,
     // tint the paired translation sentence's char range.

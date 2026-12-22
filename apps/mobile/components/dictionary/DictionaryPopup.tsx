@@ -95,11 +95,12 @@ function ContextSentenceSection({ context, surface, highlightRange, l2Code, l1Co
             }} accessibilityLabel={t('action.translation')} />
           </View>
         )}>
-        {(excerpt, start, collapsed) => {
+        {(excerpt, start, collapsed, onRenderedLineCount) => {
           const absoluteRange = (range?: ContextRange | null) => range && { start: range.start + start, end: range.end + start };
           const visibleRange = highlightRange && highlightRange.end > start && highlightRange.start < start + excerpt.length
             ? { start: Math.max(0, highlightRange.start - start), end: Math.min(excerpt.length, highlightRange.end - start) } : undefined;
-          return <TokenizedText text={excerpt} l2Code={l2Code} textScale={1}
+          return <TokenizedText key={excerpt} text={excerpt} l2Code={l2Code} textScale={1}
+            onLineGrid={onRenderedLineCount ? grid => onRenderedLineCount(grid.length) : undefined}
             highlightTerms={highlightRange === undefined ? [surface] : undefined} highlightSourceRange={visibleRange}
             onWordLookup={(word, lemmas, pron, range) => onWordLookup(word, lemmas, pron, absoluteRange(range))}
             selectionDictionary onSelectionLookup={(selection, range) => onSelectionLookup(selection, absoluteRange(range))}

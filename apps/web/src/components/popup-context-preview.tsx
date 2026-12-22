@@ -1,7 +1,7 @@
 'use client';
 
 import { useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { popupContextExcerpt, popupContextFocus, type PopupContextRange } from '@langplayer/utils';
+import { popupContextExcerpt, popupContextFocus, popupContextShrinkOverflow, type PopupContextRange } from '@langplayer/utils';
 import { useGlyphLang } from '@/hooks/use-glyph-lang';
 import { useT } from '@/hooks/use-t';
 
@@ -68,7 +68,25 @@ export function PopupContextPreview({ source, surface, target, translation, l2Co
         }
         const lines = measureLines(node);
         if (lines?.length) {
-          const range = popupContextExcerpt(source, lines, previewFocus);
+          let range = popupContextExcerpt(source, lines, previewFocus);
+          if (range.start > 0 || range.end < source.length) {
+            // The two original lines may wrap again after the literal markers
+            // are inserted. Measure the decorated candidate and trim edge
+            // context (never the focus) until it fits.
+            const probeText = node.firstChild as Text;
+            try {
+              while (true) {
+                probeText.data = (range.start > 0 ? '…' : '') + source.slice(range.start, range.end) + (range.end < source.length ? '…' : '');
+                const candidateLines = measureLines(node);
+                if (!candidateLines || candidateLines.length <= 2) break;
+                const nextRange = popupContextShrinkOverflow(source, range, previewFocus);
+                if (nextRange.start === range.start && nextRange.end === range.end) break;
+                range = nextRange;
+              }
+            } finally {
+              probeText.data = source;
+            }
+          }
           setSourceRange(previous => previous?.start === range.start && previous.end === range.end ? previous : range);
         }
       }

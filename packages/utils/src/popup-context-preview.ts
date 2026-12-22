@@ -45,3 +45,38 @@ export function popupNativeContextLines(text: string, lines: readonly string[]):
   }
   return /\S/u.test(text.slice(cursor)) ? undefined : result;
 }
+
+/** Remove one edge token when the decorated excerpt actually wraps to a third
+ * line. Never cut the measured focused word/phrase; preserve source offsets. */
+export function popupContextShrinkOverflow(text: string, range: PopupContextRange, focus?: PopupContextRange): PopupContextRange {
+  if (focus && (focus.end <= range.start || focus.start >= range.end)) focus = undefined;
+  const protectedStart = focus ? Math.max(range.start, focus.start) : range.start;
+  const protectedEnd = focus ? Math.min(range.end, focus.end) : range.start + (Array.from(text.slice(range.start, range.end))[0]?.length ?? 1);
+  const before = Math.max(0, protectedStart - range.start);
+  const after = Math.max(0, range.end - protectedEnd);
+  if (!before && !after) return range;
+
+  const trimEnd = () => {
+    const tail = text.slice(protectedEnd, range.end);
+    if (!tail) return range;
+    const trailingWord = /\s+\S+\s*$/u.exec(tail);
+    const last = Array.from(tail.trimEnd()).at(-1);
+    // Drop a complete edge word in spaced writing systems, one codepoint in
+    // unspaced scripts (or an edge fragment already clipped by line wrapping).
+    const newEnd = trailingWord && !/^[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}]+$/u.test(trailingWord[0].trim())
+      ? protectedEnd + trailingWord.index
+      : last ? protectedEnd + tail.trimEnd().length - last.length : protectedEnd;
+    return { start: range.start, end: Math.max(protectedEnd, newEnd) };
+  };
+  const trimStart = () => {
+    const head = text.slice(range.start, protectedStart);
+    if (!head) return range;
+    const leadingWord = /^\s*\S+\s+/u.exec(head);
+    const first = Array.from(head.trimStart())[0];
+    const newStart = leadingWord && !/^[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}]+$/u.test(leadingWord[0].trim())
+      ? range.start + leadingWord[0].length
+      : first ? protectedStart - head.trimStart().length + first.length : protectedStart;
+    return { start: Math.min(protectedStart, newStart), end: range.end };
+  };
+  return after && after >= before ? trimEnd() : trimStart();
+}

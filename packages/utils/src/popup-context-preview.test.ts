@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { popupContextFocus, popupContextExcerpt, popupNativeContextLines } from './popup-context-preview';
+import { popupContextFocus, popupContextExcerpt, popupNativeContextLines, popupContextShrinkOverflow } from './popup-context-preview';
 
 describe('popup Context preview', () => {
   const source = 'First sentence line.\nAnother line.\nThe late target is here.\nThe last line.';
@@ -34,5 +34,40 @@ describe('popup Context preview', () => {
     expect(popupContextExcerpt('hello', [{ start: 0, end: 5 }])).toEqual({ start: 0, end: 5 });
     expect(popupNativeContextLines('safe ABC other', ['ABC', 'other'])).toBeUndefined();
     expect(popupNativeContextLines('before\n  selected', ['before', 'selected'])).toEqual([{ start: 0, end: 6 }, { start: 9, end: 17 }]);
+  });
+});
+
+describe('overflow after adding Context ellipses', () => {
+  it('trims trailing words without touching the focus or changing its absolute position', () => {
+    const source = 'vimos llegar a alcanzar otro pueblo lejano';
+    const range = { start: source.indexOf('alcanzar'), end: source.length };
+    const focus = { start: range.start, end: range.start + 'alcanzar'.length };
+    const next = popupContextShrinkOverflow(source, range, focus);
+    expect(source.slice(next.start, next.end)).toBe('alcanzar otro pueblo');
+    expect(next.start).toBe(focus.start);
+    expect(next.end).toBeLessThan(source.length);
+  });
+
+  it('trims leading words instead when the focused word is already last', () => {
+    const source = 'vimos llegar a alcanzar';
+    const focus = { start: source.indexOf('alcanzar'), end: source.length };
+    const range = popupContextShrinkOverflow(source, { start: 0, end: source.length }, focus);
+    expect(source.slice(range.start, range.end)).toBe('llegar a alcanzar');
+    expect(range.end).toBe(focus.end);
+  });
+
+  it('makes progress on unspaced text without splitting emoji or cutting the focus', () => {
+    const source = '前後中文😀';
+    const focus = { start: 2, end: 4 };
+    let range = { start: 0, end: source.length };
+    while (range.start < focus.start || range.end > focus.end) {
+      const next = popupContextShrinkOverflow(source, range, focus);
+      expect(next.end - next.start).toBeLessThan(range.end - range.start);
+      expect(next.start).toBeLessThanOrEqual(focus.start);
+      expect(next.end).toBeGreaterThanOrEqual(focus.end);
+      range = next;
+    }
+    expect(source.slice(range.start, range.end)).toBe('中文');
+    expect(popupContextShrinkOverflow(source, range, focus)).toEqual(range);
   });
 });

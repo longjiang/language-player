@@ -26,7 +26,7 @@ it('adds both truncation markers and hides the full translation until expanded',
     translation="Translation of the full sentence." wrapSource={node => node}>
     {(snippet, start) => <span data-testid="excerpt" data-start={start}>{snippet}</span>}
   </PopupContextPreview>);
-  expect(result.getByTestId('excerpt').textContent).toBe('…captando__abcdefghij…');
+  expect(result.getByTestId('excerpt').textContent).toBe('…captando__abcdefgh…');
   expect(result.getByTestId('excerpt').getAttribute('data-start')).toBe('19');
   expect(result.queryByText('Translation of the full sentence.')).toBeNull();
   fireEvent.click(result.getByRole('button', { name: 'action.show_more' }));
