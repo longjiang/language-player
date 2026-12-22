@@ -236,3 +236,7 @@ Header
 ## Related Specs
 - **SPEC-001** — Language selection & routing
 - **Archive**: `docs/specs/archive/011-language-switcher-ui.md` — previous design (L1 + L2 + swap in header, inline dropdowns)
+
+### Dialog refinement (2026-12-22)
+
+In the header language switcher on web and mobile, use row accent highlighting (and accessible selected state) alone for the selected language; no trailing checkmark. Always retain the language code. Remove the outer bordered/card footer panel in the switcher; the localized Start Learning action (and Next on L1) is a prominent full-width button with at least 48 px height and wraps long labels if needed. Chinese script controls remain usable above the button. The separate onboarding layout is unchanged.

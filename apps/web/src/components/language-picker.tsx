@@ -165,6 +165,7 @@ export function LanguagePicker({
     getName,
     getNameL1,
     storedLevels,
+    isSwitcher: variant === 'dialog',
     l2Rtl,
   };
 

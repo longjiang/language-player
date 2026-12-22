@@ -35,4 +35,22 @@ describe('language picker switcher levels', () => {
     expect(screen.queryByText('A2')).toBeNull();
     expect(screen.queryByText('N1')).toBeNull();
   });
+  it('keeps selected rows highlighted without a check and uses an unboxed full-width switcher action', () => {
+    const { rerender } = render(<LanguagePickerNarrow {...picker} isSwitcher />);
+    const selected = screen.getByRole('button', { name: /French/ });
+    expect(selected.getAttribute('aria-pressed')).toBe('true');
+    expect(selected.classList.contains('bg-accent')).toBe(true);
+    expect(selected.querySelector('.lucide-check')).toBeNull();
+    expect(selected.textContent).toContain('FR');
+    const action = screen.getByRole('button', { name: 'action.start_learning_lang' });
+    expect(action.classList.contains('w-full')).toBe(true);
+    expect(action.classList.contains('min-h-12')).toBe(true);
+    expect(action.parentElement?.parentElement?.classList.contains('border')).toBe(false);
+    rerender(<LanguagePickerNarrow {...picker} isSwitcher activeTab="l1" />);
+    const selectedL1 = screen.getByRole('button', { name: /English/ });
+    expect(selectedL1.getAttribute('aria-pressed')).toBe('true');
+    expect(selectedL1.querySelector('.lucide-check')).toBeNull();
+    expect(selectedL1.textContent).toContain('EN');
+    expect(screen.getByRole('button', { name: 'action.next' }).classList.contains('w-full')).toBe(true);
+  });
 });

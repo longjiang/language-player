@@ -32,6 +32,7 @@ interface LanguagePickerNarrowProps extends UseLanguagePickerReturn {
   /** Whether the L2 list (translated names) renders RTL — follows the UI locale. */
   l2Rtl?: boolean;
   storedLevels?: Readonly<Record<string, number>>;
+  isSwitcher?: boolean;
 }
 
 // ── Helpers ───────────────────────────────────
@@ -64,6 +65,7 @@ export function LanguagePickerNarrow(props: LanguagePickerNarrowProps) {
     getNameL1,
     l2Rtl,
     storedLevels,
+    isSwitcher = false,
   } = props;
 
   const t = useT();
@@ -203,12 +205,12 @@ export function LanguagePickerNarrow(props: LanguagePickerNarrowProps) {
                           {switcherLevelLabel(level, code)}
                         </span>
                       )}
-                      {(!isSelected || level !== undefined) && (
+                      {(isSwitcher || !isSelected || level !== undefined) && (
                         <span className={`shrink-0 text-xs font-medium ${isSelected ? "text-primary-foreground/80" : "text-muted-foreground/70"}`}>
                           {code.toUpperCase()}
                         </span>
                       )}
-                      {isSelected && <Check className="h-4 w-4 shrink-0 opacity-80" aria-hidden="true" />}
+                      {!isSwitcher && isSelected && <Check className="h-4 w-4 shrink-0 opacity-80" aria-hidden="true" />}
                     </button>
                   );
                 })}
@@ -223,7 +225,7 @@ export function LanguagePickerNarrow(props: LanguagePickerNarrowProps) {
       </div>
 
       {/* Summary bar */}
-      <div className="rounded-xl border border-border bg-card px-4 py-3">
+      <div className={isSwitcher ? "space-y-2" : "rounded-xl border border-border bg-card px-4 py-3"}>
         {/* Script toggle for Chinese */}
         {selectedL2 === 'zh' && (
           <div className="mb-2 flex rounded-lg border border-border bg-muted p-0.5">
@@ -255,20 +257,20 @@ export function LanguagePickerNarrow(props: LanguagePickerNarrowProps) {
           {activeTab === 'l1' && (
             <button
               onClick={() => setActiveTab('l2')}
-              className="inline-flex max-w-full items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-left text-sm font-bold text-primary-foreground shadow-sm transition-colors whitespace-normal hover:bg-primary/90 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+              className={`inline-flex max-w-full items-center gap-1.5 rounded-lg bg-primary px-4 font-bold text-primary-foreground shadow-sm transition-colors whitespace-normal hover:bg-primary/90 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${isSwitcher ? "w-full min-h-12 justify-center py-3 text-center text-base" : "py-2 text-left text-sm"}`}
             >
               {t('action.next')}
-              <ArrowRight className="h-4 w-4" />
+              <ArrowRight className="h-4 w-4 shrink-0" />
             </button>
           )}
 
           {activeTab === 'l2' && selectedL2 && (
             <button
               onClick={onConfirm}
-              className="inline-flex max-w-full items-center gap-1.5 rounded-lg bg-accent px-4 py-2 text-left text-sm font-bold text-accent-foreground shadow-sm transition-colors whitespace-normal hover:bg-accent/90 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+              className={`inline-flex max-w-full items-center gap-1.5 rounded-lg bg-accent px-4 font-bold text-accent-foreground shadow-sm transition-colors whitespace-normal hover:bg-accent/90 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${isSwitcher ? "w-full min-h-12 justify-center py-3 text-center text-base" : "py-2 text-left text-sm"}`}
             >
               {t('action.start_learning_lang', { name: getName(selectedL2) })}
-              <ArrowRight className="h-4 w-4" />
+              <ArrowRight className="h-4 w-4 shrink-0" />
             </button>
           )}
         </div>

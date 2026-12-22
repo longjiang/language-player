@@ -45,6 +45,7 @@ interface LanguagePickerNarrowProps extends UseLanguagePickerReturn {
   /** Root container classes. Defaults to `flex-1 bg-background` (fullscreen). */
   containerClassName?: string;
   storedLevels?: Readonly<Record<string, number>>;
+  isSwitcher?: boolean;
 }
 
 // ── Tab segments ──────────────────────────────
@@ -78,6 +79,7 @@ export function LanguagePickerNarrow(props: LanguagePickerNarrowProps) {
     getNameL1,
     containerClassName,
     storedLevels,
+    isSwitcher = false,
   } = props;
 
   const t = useT();
@@ -234,8 +236,8 @@ export function LanguagePickerNarrow(props: LanguagePickerNarrowProps) {
         />
       </View>
 
-      {/* Summary bar (bordered panel) — always visible */}
-      <View className="mx-6 mb-4 rounded-xl border border-border bg-card px-4 py-3">
+      {/* Bottom actions — always visible; no card wrapper in the switcher. */}
+      <View className={isSwitcher ? "mx-6 mb-4" : "mx-6 mb-4 rounded-xl border border-border bg-card px-4 py-3"}>
         {/* Script toggle for Chinese */}
         {selectedL2 === 'zh' && (
           <View className="flex-row rounded-lg border border-border bg-muted p-0.5 mb-2">
@@ -278,9 +280,10 @@ export function LanguagePickerNarrow(props: LanguagePickerNarrowProps) {
             <Button
               onPress={() => setActiveTab('l2')}
               variant="default"
+              className={isSwitcher ? "w-full h-auto min-h-12 py-3" : undefined}
               {...e2e('picker-next-button')}
             >
-              <Text className={buttonTextClass('default')}>
+              <Text className={buttonTextClass('default') + (isSwitcher ? ' text-base text-center flex-shrink' : '')}>
                 {t('action.next')}
               </Text>
               <ArrowRight size={16} color={ICON_ON_PRIMARY} />
@@ -290,10 +293,10 @@ export function LanguagePickerNarrow(props: LanguagePickerNarrowProps) {
           {activeTab === 'l2' && selectedL2 && (
             <Pressable
               onPress={onConfirm}
-              className="bg-accent px-4 py-2 rounded-lg flex-row flex-wrap items-center gap-1.5 max-w-full"
+              className={`bg-accent px-4 rounded-lg flex-row flex-wrap items-center gap-1.5 max-w-full ${isSwitcher ? "w-full min-h-12 justify-center py-3" : "py-2"}`}
               {...e2e('picker-confirm-button')}
             >
-              <Text className="text-accent-foreground font-bold text-sm flex-shrink">
+              <Text className={`text-accent-foreground font-bold flex-shrink ${isSwitcher ? "text-base text-center" : "text-sm"}`}>
                 {t('action.start_learning_lang', { name: getName(selectedL2) })}
               </Text>
               <ArrowRight size={16} color={ICON_ON_ACCENT} />
