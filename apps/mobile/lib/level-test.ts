@@ -10,9 +10,10 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getConnectivity } from './connectivity';
 import { isOfflineModeEnabled } from './offline-mode';
-import { LevelTestChoiceManager, mergeLevelTestHistory, levelTestHistoryKey } from '@langplayer/utils';
+import { LevelTestChoiceManager, LevelTestCognateScreenManager, type LevelTestCognatePair, type LevelTestChoiceTransport, mergeLevelTestHistory, levelTestHistoryKey } from '@langplayer/utils';
 import type {
   LevelTestChoice,
+  LevelTestItem,
   LevelTestRunSnapshot,
   StoredLevelTestResult,
 } from '@langplayer/shared';
@@ -29,6 +30,7 @@ const CLAIM_KEY = (l2: string) => `zthLevelTest:${l2}:legacyClaim`;
 const GUEST_KEY = (l2: string) => `zthLevelTest:${l2}:guestHistory`;
 const EXPOSURE_KEY = (l2: string) => `zthLevelTestExposure:${l2}`;
 const CHOICES_KEY = 'zthLevelTestChoices';
+const COGNATE_KEY = 'zthLevelTestCognates';
 const RETURN_KEY = 'zthLevelTest:returnTo';
 const RETURN_TTL_MS = 30 * 60 * 1000;
 
@@ -159,6 +161,43 @@ export async function levelTestExcludeHeads(l2: string): Promise<string[]> {
 
 type ChoiceCache = Record<string, { choices: LevelTestChoice[]; correctChoiceId: string }>;
 
+
+const levelTestModelTransport: LevelTestChoiceTransport = async (prompt, options) => {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 25_000);
+  let response: Response;
+  try {
+    response = await fetch(`${PYTHON_API_URL}/chatgpt`, {
+      method: 'POST',
+      cache: options.cache ? 'default' : 'no-store',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(options.cache ? {} : { 'Cache-Control': 'no-cache', Pragma: 'no-cache' }),
+      },
+      body: JSON.stringify({ prompt, cache: options.cache, max_tokens: options.maxTokens }),
+      signal: controller.signal,
+    });
+  } finally {
+    clearTimeout(timer);
+  }
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  const payload = await response.json();
+  return String(payload?.response ?? '');
+};
+
+let cognateManagerPromise: Promise<LevelTestCognateScreenManager> | null = null;
+export async function screenLevelTestCandidates(pair: LevelTestCognatePair, items: LevelTestItem[]) {
+  if (!cognateManagerPromise) {
+    cognateManagerPromise = (async () => {
+      const entries = await readJson<Record<string, boolean>>(COGNATE_KEY, {});
+      return new LevelTestCognateScreenManager(levelTestModelTransport, {
+        load: () => entries, save: next => writeJson(COGNATE_KEY, next),
+      });
+    })();
+  }
+  return (await cognateManagerPromise).screen(pair, items);
+}
+
 let managerPromise: Promise<LevelTestChoiceManager> | null = null;
 
 /**
@@ -170,28 +209,7 @@ export function getLevelTestChoiceManager(): Promise<LevelTestChoiceManager> {
     managerPromise = (async () => {
       const entries = await readJson<ChoiceCache>(CHOICES_KEY, {});
       return new LevelTestChoiceManager(
-        async (prompt, options) => {
-          const controller = new AbortController();
-          const timer = setTimeout(() => controller.abort(), 25_000);
-          let response: Response;
-          try {
-            response = await fetch(`${PYTHON_API_URL}/chatgpt`, {
-              method: 'POST',
-              cache: options.cache ? 'default' : 'no-store',
-              headers: {
-                'Content-Type': 'application/json',
-                ...(options.cache ? {} : { 'Cache-Control': 'no-cache', Pragma: 'no-cache' }),
-              },
-              body: JSON.stringify({ prompt, cache: options.cache, max_tokens: options.maxTokens }),
-              signal: controller.signal,
-            });
-          } finally {
-            clearTimeout(timer);
-          }
-          if (!response.ok) throw new Error(`HTTP ${response.status}`);
-          const payload = await response.json();
-          return String(payload?.response ?? '');
-        },
+        levelTestModelTransport,
         {
           load: () => entries,
           save: (next) => {

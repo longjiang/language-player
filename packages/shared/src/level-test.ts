@@ -60,6 +60,8 @@ export interface LevelTestItem {
   correctChoiceId?: string;
   /** Legacy entries may use a literal key; new model phrasing is verified against the dictionary. */
   keySource?: 'entry' | 'model';
+  /** Pair/source/version key of this candidate's accepted cognate screening. */
+  cognateScreenKey?: string;
   /** The entry the item was built from (kept so a resumed run can regenerate). */
   entry?: LevelTestEntrySummary | null;
 }

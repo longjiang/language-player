@@ -19,6 +19,7 @@ import {
   nextLevelTestBand,
   eligibleLevelTestBands,
   levelTestPrefetchCandidate,
+  levelTestCognateKey,
   recordLevelTestResponse,
 } from '@langplayer/utils';
 import type {
@@ -34,6 +35,7 @@ import {
   claimDeviceLevelTestRun,
   createLevelTestRunId,
   getLevelTestChoiceManager,
+  screenLevelTestCandidates,
   levelTestExcludeHeads,
   loadLevelTestExposure,
   loadLevelTestRun,
@@ -151,6 +153,16 @@ export function useLevelTest(args: LevelTestArgs): LevelTestController {
     [args.l1],
   );
 
+  const screenCandidates = useCallback(async (items: LevelTestItem[]) => {
+    const pair = { l1: args.l1, l2: args.l2, l1Name: args.l1Name, l2Name: args.l2Name };
+    // Verified pool snapshots carry a versioned pair/source marker; old
+    // snapshots are screened lazily without touching answered/current cards.
+    if (items.every(item => item.cognateScreenKey === levelTestCognateKey(pair, item))) {
+      return { items, rejectedHeads: [] as string[] };
+    }
+    return screenLevelTestCandidates(pair, items);
+  }, [args.l1, args.l2, args.l1Name, args.l2Name]);
+
   const prepareItem = useCallback(
     async (candidate: LevelTestItem): Promise<LevelTestItem> => {
       if (candidate.choices?.length && candidate.correctChoiceId) return candidate;
@@ -231,26 +243,52 @@ export function useLevelTest(args: LevelTestArgs): LevelTestController {
       const exhausted = new Set(working.exhaustedBands ?? []);
       let queue = [...working.queue];
       let replacements = 0;
+      const screenedEmptyAttempts = new Map<number, number>();
+      let emptyScreenRefills = 0;
       try {
         setPhase('loading');
         failedHeadRef.current = null;
+        // Screen unshown legacy/initial candidates in one batch. A ready
+        // current question was already shown and remains immutable.
+        const alreadyShown = candidate?.choices?.length && candidate.correctChoiceId;
+        if (!alreadyShown) {
+          const unshownCurrent = candidate;
+          const screening = await screenCandidates(unshownCurrent ? [unshownCurrent, ...queue] : queue);
+          if (screening.rejectedHeads.length) log('[LP Mobile] level-test cognates screened', { rejected: screening.rejectedHeads.length, accepted: screening.items.length });
+          queue = screening.items.filter(entry => entry.id !== unshownCurrent?.id);
+          if (unshownCurrent) candidate = screening.items.find(entry => entry.id === unshownCurrent.id) ?? null;
+          working = { ...working, queue: [...queue], currentItem: candidate ?? undefined,
+            rejectedHeads: [...new Set([...(working.rejectedHeads ?? []), ...screening.rejectedHeads])] };
+          await persist(working);
+        }
         while (true) {
           if (!candidate) {
             const available = eligibleLevelTestBands(working.state, working.ladder.map(rung => rung.numeric))
-              .filter(band => !exhausted.has(band));
+              .filter(band => !exhausted.has(band) && (emptyScreenRefills < 4 || queue.some(entry => entry.band === band)));
             if (!available.length) throw new Error('no eligible items remain');
             const nextBand = nextLevelTestBand(working.state, available);
             let index = queue.findIndex(entry => entry.band === nextBand);
             if (index < 0) {
               const block = await fetchBlock({ ...working, queue }, [nextBand]);
-              queue.push(...block.items);
+              const screened = await screenCandidates(block.items);
+              queue.push(...screened.items);
+              working = { ...working, rejectedHeads: [...new Set([...(working.rejectedHeads ?? []), ...screened.rejectedHeads])] };
               // Keep candidates already fetched even if the desired band has
               // no eligible stock; don't hammer the same empty band this advance.
               working = { ...working, queue: [...queue] };
               index = queue.findIndex(entry => entry.band === nextBand);
               if (index < 0) {
-                exhausted.add(nextBand);
-                working = { ...working, exhaustedBands: [...exhausted] };
+                if (block.items.length > 0) {
+                  emptyScreenRefills += 1;
+                  const count = (screenedEmptyAttempts.get(nextBand) ?? 0) + 1;
+                  screenedEmptyAttempts.set(nextBand, count);
+                  // Refill again using the rejected heads as exclusions;
+                  // after two all-transparent batches try another band.
+                  if (count >= 2) exhausted.add(nextBand);
+                } else {
+                  exhausted.add(nextBand);
+                  working = { ...working, exhaustedBands: [...new Set([...(working.exhaustedBands ?? []), nextBand])] };
+                }
                 await persist(working);
                 continue;
               }
@@ -281,7 +319,8 @@ export function useLevelTest(args: LevelTestArgs): LevelTestController {
           // Prefetch only if the correct and incorrect branches agree on the
           // next candidate. Never generate model options for the whole pool.
           const next = levelTestPrefetchCandidate(nextRun.state, nextRun.ladder.map(rung => rung.numeric).filter(band => !exhausted.has(band)), queue, ready);
-          if (next) void prepareItem(next).catch(() => undefined);
+          const pair = { l1: args.l1, l2: args.l2, l1Name: args.l1Name, l2Name: args.l2Name };
+          if (next && next.cognateScreenKey === levelTestCognateKey(pair, next)) void prepareItem(next).catch(() => undefined);
           failuresRef.current = 0;
           setError(null);
           setItem(ready);
@@ -309,7 +348,7 @@ export function useLevelTest(args: LevelTestArgs): LevelTestController {
         busyRef.current = false;
       }
     },
-    [fetchBlock, persist, prepareItem],
+    [fetchBlock, persist, prepareItem, screenCandidates, args.l1, args.l2, args.l1Name, args.l2Name],
   );
 
   const start = useCallback(async () => {

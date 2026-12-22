@@ -1,6 +1,7 @@
 /** SPEC-127: phrase four parallel vocabulary choices and independently verify the dictionary key. */
 import type { LevelTestChoice } from '@langplayer/shared';
 import { md5 } from './md5';
+import { levelTestTransparentLatin } from './level-test-cognates';
 
 /** What one generation request needs to know. */
 export interface LevelTestChoiceRequest {
@@ -126,7 +127,8 @@ export function buildLevelTestVerificationPrompt(
     'Options (ID and text):',
     JSON.stringify(choices),
     'Determine which options are genuinely correct for this word. To pass, exactly one must express the supplied dictionary definition equivalently, retaining all distinct senses and precision (no extra restrictions or broader meaning). All other options must be unambiguously wrong for the word, including alternative senses. All four must use the requested language, equivalent grammatical construction/POS, register, comparable length and detail. Be strict; when uncertain reject.',
-    'Return JSON only: {"matchingIds":["<option ID>"],"equivalent":true,"wrongOptionsDefinitelyWrong":true,"consistentStyle":true,"reason":""}. matchingIds must list every genuinely correct option, not just the best; use false for any failed or uncertain requirement and give a short reason.',
+    'Check lexical transparency independently of semantic correctness. If the correct option contains a recognizable cognate, sound-alike, transliteration or loanword that reveals the meaning, it fails even if it is the only semantically correct option. Put the exact clue phrase in transparentAnswerClue and set noTransparentAnswerClue=false. If there is no such clue, set transparentAnswerClue to an empty string and noTransparentAnswerClue=true. Historical etymology alone is not a clue; knowledge of grammar/morphology is not automatic exclusion.',
+    'Return JSON only: {"matchingIds":["<option ID>"],"equivalent":true,"wrongOptionsDefinitelyWrong":true,"consistentStyle":true,"transparentAnswerClue":"","noTransparentAnswerClue":true,"reason":""}. matchingIds must list every genuinely correct option, not just the best; use false for any failed or uncertain requirement and give a short reason.',
   ].join('\n');
 }
 export function validateLevelTestVerification(
@@ -147,8 +149,9 @@ export function validateLevelTestVerification(
   if (!Array.isArray(ids) || ids.some(id => !choices.some(c => c.id === id))) {
     return { ok: false, reason: 'semantic verification did not return valid option IDs' };
   }
+  if (verdict.noTransparentAnswerClue === false || (typeof verdict.transparentAnswerClue === 'string' && verdict.transparentAnswerClue.trim())) return { ok: false, reason: 'transparent answer clue' + (reason ? ': ' + reason : '') };
   if (ids.length !== 1 || ids[0] !== correctChoiceId || verdict.equivalent !== true ||
-    verdict.wrongOptionsDefinitelyWrong !== true || verdict.consistentStyle !== true) {
+    verdict.wrongOptionsDefinitelyWrong !== true || verdict.consistentStyle !== true || verdict.noTransparentAnswerClue !== true || verdict.transparentAnswerClue !== '') {
     return { ok: false, reason: 'semantic verification rejected the question' + (reason ? ': ' + reason : '') };
   }
   return { ok: true };
@@ -254,7 +257,7 @@ export function levelTestChoiceCacheKey(args: {
   correct: string;
   pos?: string;
 }): string {
-  return `verified-v3:${args.l2}:${args.l1}:${args.head}:${args.band}:${md5(JSON.stringify([args.pos ?? "", args.correct]))}`;
+  return `verified-v4:${args.l2}:${args.l1}:${args.head}:${args.band}:${md5(JSON.stringify([args.pos ?? "", args.correct]))}`;
 }
 
 /** Shuffle the four options; returns the options and which one is the key. */
@@ -315,6 +318,7 @@ export class LevelTestChoiceManager {
   private cache: Record<string, { choices: LevelTestChoice[]; correctChoiceId: string }>;
   private chain: Promise<unknown> = Promise.resolve();
   private inflight = new Map<string, Promise<GeneratedLevelTestChoices>>();
+  private intrinsicRejections = new Map<string, string>();
 
   constructor(
     private readonly transport: LevelTestChoiceTransport,
@@ -336,6 +340,8 @@ export class LevelTestChoiceManager {
       correct: request.definition,
       pos: request.pos,
     });
+    const rejection = this.intrinsicRejections.get(key);
+    if (rejection) throw new LevelTestChoiceRejectedError(rejection);
     const cached = this.cache[key];
     if (cached) {
       return { ...cached, keySource: 'model' };
@@ -367,6 +373,13 @@ export class LevelTestChoiceManager {
         head: request.head,
       });
       if (validation.ok) {
+        // A visible spelling clue can defeat the probabilistic verifier.
+        if (levelTestTransparentLatin(request.head, correct)) {
+          const clue = 'transparent answer clue: recognizable spelling in the correct option';
+          this.intrinsicRejections.set(key, clue);
+          if (this.intrinsicRejections.size > 400) this.intrinsicRejections.delete(this.intrinsicRejections.keys().next().value!);
+          throw new LevelTestChoiceRejectedError(clue);
+        }
         const { choices, correctChoiceId } = assembleLevelTestChoices(correct, parsed.confounders);
         const verificationRaw = await this.transport(
           buildLevelTestVerificationPrompt(request, choices),
@@ -381,6 +394,11 @@ export class LevelTestChoiceManager {
           return { choices, correctChoiceId, keySource: 'model' };
         }
         reason = verification.reason;
+        if (reason?.startsWith('transparent answer clue')) {
+          this.intrinsicRejections.set(key, reason);
+          if (this.intrinsicRejections.size > 400) this.intrinsicRejections.delete(this.intrinsicRejections.keys().next().value!);
+          throw new LevelTestChoiceRejectedError(reason);
+        }
       } else reason = validation.reason;
       this.options.onLog?.('choices-rejected', {
         head: request.head,

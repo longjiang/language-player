@@ -9,13 +9,14 @@
  */
 
 import {
-  LevelTestChoiceManager,
+  LevelTestChoiceManager, LevelTestCognateScreenManager, type LevelTestCognatePair, type LevelTestChoiceTransport,
   mergeLevelTestHistory, levelTestHistoryKey,
   levelTestSourceDefinition,
   type LevelTestState,
 } from '@langplayer/utils';
 import type {
   LevelTestChoice,
+  LevelTestItem,
   LevelTestItemsResponse,
   LevelTestRunSnapshot,
   StoredLevelTestResult,
@@ -35,6 +36,7 @@ const CLAIM_KEY = (l2: string) => `zthLevelTest:${l2}:legacyClaim`;
 const GUEST_KEY = (l2: string) => `zthLevelTest:${l2}:guestHistory`;
 const EXPOSURE_KEY = (l2: string) => `zthLevelTestExposure:${l2}`;
 const CHOICES_KEY = 'zthLevelTestChoices';
+const COGNATE_KEY = 'zthLevelTestCognates';
 
 // ── Types ─────────────────────────────────────────────────────────────────
 
@@ -202,34 +204,48 @@ const choiceStorage = {
   },
 };
 
+
+const levelTestModelTransport: LevelTestChoiceTransport = async (prompt, options) => {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 25_000);
+  let response: Response;
+  try {
+    response = await fetch(`${PYTHON_API_URL}/chatgpt`, {
+      method: 'POST',
+      cache: options.cache ? 'default' : 'no-store',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(options.cache ? {} : { 'Cache-Control': 'no-cache', Pragma: 'no-cache' }),
+      },
+      body: JSON.stringify({ prompt, cache: options.cache, max_tokens: options.maxTokens }),
+      signal: controller.signal,
+    });
+  } finally {
+    clearTimeout(timer);
+  }
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  const payload = await response.json();
+  return String(payload?.response ?? '');
+};
+
+let cognateManager: LevelTestCognateScreenManager | null = null;
+export async function screenLevelTestCandidates(pair: LevelTestCognatePair, items: LevelTestItem[]) {
+  if (!cognateManager) {
+    cognateManager = new LevelTestCognateScreenManager(levelTestModelTransport, {
+      load: () => readJson<Record<string, boolean>>(COGNATE_KEY, {}),
+      save: next => writeJson(COGNATE_KEY, next),
+    });
+  }
+  return cognateManager.screen(pair, items);
+}
+
 let manager: LevelTestChoiceManager | null = null;
 
 /** Lazy singleton — call from effects/handlers, never during render. */
 export function getLevelTestChoiceManager(): LevelTestChoiceManager {
   if (!manager) {
     manager = new LevelTestChoiceManager(
-      async (prompt, options) => {
-        const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), 25_000);
-        let response: Response;
-        try {
-          response = await fetch(`${PYTHON_API_URL}/chatgpt`, {
-            method: 'POST',
-            cache: options.cache ? 'default' : 'no-store',
-            headers: {
-              'Content-Type': 'application/json',
-              ...(options.cache ? {} : { 'Cache-Control': 'no-cache', Pragma: 'no-cache' }),
-            },
-            body: JSON.stringify({ prompt, cache: options.cache, max_tokens: options.maxTokens }),
-            signal: controller.signal,
-          });
-        } finally {
-          clearTimeout(timer);
-        }
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        const payload = await response.json();
-        return String(payload?.response ?? '');
-      },
+      levelTestModelTransport,
       choiceStorage,
       { onLog: (event, data) => log(`[LP Web] level-test ${event}`, data) },
     );

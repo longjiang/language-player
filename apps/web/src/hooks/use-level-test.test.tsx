@@ -5,11 +5,12 @@ import { useLevelTest as webHook } from '@/hooks/use-level-test';
 // Import for the runtime parity harness without pulling mobile's separate
 // @/ module alias into the web TypeScript project.
 const { useLevelTest: mobileHook } = await vi.importActual<{useLevelTest: typeof webHook}>('../../../mobile/hooks/use-level-test');
-import { LevelTestChoiceRejectedError, createLevelTestState, nextLevelTestBand, recordLevelTestResponse, eligibleLevelTestBands } from '@langplayer/utils';
+import { LevelTestChoiceRejectedError, createLevelTestState, nextLevelTestBand, recordLevelTestResponse, eligibleLevelTestBands, levelTestCognateKey } from '@langplayer/utils';
 
 const mocks = vi.hoisted(() => ({
   levelTestItems: vi.fn(),
   generate: vi.fn(),
+  screen: vi.fn(),
 }));
 
 vi.mock('@langplayer/api-client', () => ({
@@ -22,6 +23,7 @@ vi.mock('@/lib/level-test', async (importOriginal) => {
     ...actual,
     getLevelTestChoiceManager: () => ({ generate: mocks.generate }),
     levelTestExcludeHeads: () => [],
+    screenLevelTestCandidates: mocks.screen,
   };
 });
 
@@ -53,6 +55,7 @@ describe.each([['web', webHook], ['mobile', mobileHook]] as const)('useLevelTest
   beforeEach(() => {
     vi.clearAllMocks();
     localStorage.clear();
+    mocks.screen.mockImplementation(async (pair,items)=>({items:items.map((item:any)=>({...item,cognateScreenKey:levelTestCognateKey(pair,item)})),rejectedHeads:[]}));
     mocks.levelTestItems.mockResolvedValue({
       available: true,
       l2: 'fr',
@@ -261,6 +264,64 @@ describe.each([['web', webHook], ['mobile', mobileHook]] as const)('useLevelTest
     expect(result.current.item?.band).toBe(nextLevelTestBand(state,[1,2,3,5,6,7]));
     expect(JSON.parse(localStorage.getItem('zthLevelTest:fr:run')!).state.responses).toEqual(state.responses);
     expect(mocks.levelTestItems).not.toHaveBeenCalled();
+  });
+
+  it('screens initial pool and refills before generating any clue-bearing candidate', async () => {
+    mocks.levelTestItems.mockResolvedValueOnce({available:true,l2:'fr',scale:'cefr',bands:BANDS,items:[served('transparent',3),served('other',5)]})
+      .mockResolvedValueOnce({available:true,l2:'fr',scale:'cefr',bands:BANDS,items:[served('transparent-again',3)]})
+      .mockResolvedValueOnce({available:true,l2:'fr',scale:'cefr',bands:BANDS,items:[served('opaque',3)]});
+    mocks.screen.mockImplementation(async(pair,items)=>{
+      const rejected=items.filter((x:any)=>x.head.startsWith('transparent'));
+      return {items:items.filter((x:any)=>!x.head.startsWith('transparent')).map((item:any)=>({...item,cognateScreenKey:levelTestCognateKey(pair,item)})),rejectedHeads:rejected.map((x:any)=>x.head)};
+    });
+    const {result}=renderHook(()=>useLevelTest({l2:'fr',l1:'en',l2Name:'French',l1Name:'English',startBand:4}));
+    act(()=>result.current.start());
+    await waitFor(()=>expect(result.current.item?.head).toBe('opaque'));
+    expect(mocks.screen).toHaveBeenCalledTimes(3);
+    expect(mocks.levelTestItems.mock.calls[2]?.[0].exclude).toEqual(expect.arrayContaining(['transparent','transparent-again','other']));
+    expect(mocks.generate.mock.calls.some(([req])=>req.head.startsWith('transparent'))).toBe(false);
+    expect(result.current.answered).toBe(0);
+    expect(JSON.parse(localStorage.getItem('zthLevelTest:fr:run')!).rejectedHeads).toEqual(['transparent','transparent-again']);
+  });
+
+  it('pauses before generation on screen failure and retries the saved raw pool',async()=>{
+    mocks.screen.mockRejectedValueOnce(new Error('screen offline'));
+    mocks.levelTestItems.mockResolvedValue({available:true,l2:'fr',scale:'cefr',bands:BANDS,items:[served('low',3),served('mid',4),served('high',5)]});
+    const {result}=renderHook(()=>useLevelTest({l2:'fr',l1:'en',l2Name:'French',l1Name:'English',startBand:4}));
+    act(()=>result.current.start());
+    await waitFor(()=>expect(result.current.error).toBe('screen offline'));
+    expect(mocks.generate).not.toHaveBeenCalled();
+    expect(JSON.parse(localStorage.getItem('zthLevelTest:fr:run')!).queue).toHaveLength(3);
+    act(()=>result.current.retryItem());
+    await waitFor(()=>expect(result.current.phase).toBe('running'));
+    expect(mocks.levelTestItems).toHaveBeenCalledTimes(1);
+    expect(result.current.answered).toBe(0);
+  });
+
+  it('restores an already shown legacy question offline even if its remaining pool has not been screened', async()=>{
+    const prior={id:'4:calme',head:'calme',band:4,choices:[{id:'c0',text:'calm'}],correctChoiceId:'c0',entry:{definitions:['calm']}};
+    localStorage.setItem('zthLevelTest:fr:run',JSON.stringify({id:'old-current',l2:'fr',scale:'cefr',ladder:BANDS,state:createLevelTestState(4),currentItem:prior,queue:[{id:'4:parc',head:'parc',band:4,entry:{definitions:['park']}}],startedAt:new Date().toISOString()}));
+    mocks.screen.mockRejectedValue(new Error('offline'));
+    const {result}=renderHook(()=>useLevelTest({l2:'fr',l1:'en',l2Name:'French',l1Name:'English',startBand:4}));
+    act(()=>result.current.resume());
+    await waitFor(()=>expect(result.current.phase).toBe('running'));
+    expect(result.current.item).toEqual(prior);
+    expect(mocks.screen).not.toHaveBeenCalled();
+    expect(mocks.generate).not.toHaveBeenCalled();
+  });
+
+  it('bounds entirely transparent refills and leaves a retryable unscored run',async()=>{
+    mocks.levelTestItems.mockResolvedValueOnce({available:true,l2:'fr',scale:'cefr',bands:BANDS,items:[served('first3',3),served('first5',5)]});
+    let serial=0;
+    mocks.levelTestItems.mockImplementation(async ({bands})=>({available:true,l2:'fr',scale:'cefr',bands:BANDS,items:[served('refill'+serial++,bands[0])]}));
+    mocks.screen.mockImplementation(async (_pair,items)=>({items:[],rejectedHeads:items.map((i:any)=>i.head)}));
+    const {result}=renderHook(()=>useLevelTest({l2:'fr',l1:'en',l2Name:'French',l1Name:'English',startBand:4}));
+    act(()=>result.current.start());
+    await waitFor(()=>expect(result.current.phase).toBe('error'));
+    expect(mocks.levelTestItems).toHaveBeenCalledTimes(5);
+    expect(mocks.generate).not.toHaveBeenCalled();
+    expect(result.current.answered).toBe(0);
+    expect(JSON.parse(localStorage.getItem('zthLevelTest:fr:run')!).rejectedHeads).toHaveLength(6);
   });
 
 });

@@ -503,3 +503,6 @@ export { savedLlmPopupId, findSavedLlmPopupQuery } from './saved-llm-popup-query
 
 export { withLevelTestAttemptId, mergeLevelTestHistory, levelTestHistoryKey } from "./level-test-history";
 export { toggleAllSubsSearchOptions, isSubsSearchOptionChecked, toggleSubsSearchOption, subsSearchAdvancedScope, mergeSubsSearchCategories, uniqueSubsSearchForms, subsSearchHanForms, subsSearchFormOptions, subsSearchFormGroupChecked, toggleSubsSearchFormGroup, commitSubsSearchForms, type SubsSearchFormOption, type SubsSearchHanForms, type SubsSearchSelection, type SubsSearchCategoryOption } from './subs-search-advanced';
+
+export { LevelTestCognateScreenManager, levelTestCognateKey, buildLevelTestCognatePrompt, parseLevelTestCognateVerdicts, levelTestTransparentLatin } from "./level-test-cognates";
+export type { LevelTestCognatePair, LevelTestCognateStorage } from "./level-test-cognates";
