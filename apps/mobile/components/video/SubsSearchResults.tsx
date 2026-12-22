@@ -955,36 +955,36 @@ export function SubsSearchResults({
 
         {/* Shows to include */}
         <View className="mb-3 overflow-hidden rounded-lg border border-border">
-          <Pressable
-            onPress={() => setShowsExpanded((v) => !v)}
-            accessibilityLabel={t('label.shows_to_include')}
-            accessibilityState={{ expanded: showsExpanded }}
-            className="flex-row items-center gap-2 px-3 py-2"
-            accessibilityRole="button"
-          >
-            {showsExpanded ? (
-              <ChevronDown size={14} color={ICON_MUTED} />
-            ) : (
-              <ChevronRight size={14} color={ICON_MUTED} />
-            )}
-            <Text className="flex-1 text-sm font-medium text-foreground">{t('label.shows_to_include')}</Text>
-            <Text className="text-xs text-muted-foreground">
-              {tvShowIds === null ? t('filter.all') : String(tvShowIds.length)}
-            </Text>
-          </Pressable>
+          <View className="flex-row items-center gap-1 px-3 py-1">
+            <Pressable
+              onPress={() => setShowsExpanded((v) => !v)}
+              accessibilityLabel={t('label.shows_to_include')}
+              accessibilityState={{ expanded: showsExpanded }}
+              className="min-w-0 flex-1 flex-row items-center gap-2 py-2"
+              accessibilityRole="button"
+            >
+              {showsExpanded ? (
+                <ChevronDown size={14} color={ICON_MUTED} />
+              ) : (
+                <ChevronRight size={14} color={ICON_MUTED} />
+              )}
+              <Text className="min-w-0 flex-1 text-sm font-medium text-foreground">{t('label.shows_to_include')}</Text>
+            </Pressable>
+            <Pressable
+              onPress={() => setTvShowIds(toggleAllSubsSearchOptions)}
+              className="min-h-11 shrink-0 flex-row items-center gap-2 rounded px-3 active:bg-muted"
+              accessibilityRole="checkbox"
+              accessibilityLabel={`${t('action.select_all')} · ${t('label.all_shows')}`}
+              accessibilityState={{ checked: tvShowIds === null ? true : tvShowIds.length > 0 ? 'mixed' : false }}
+            >
+              <View className={`h-4 w-4 items-center justify-center rounded border ${tvShowIds === null || tvShowIds.length > 0 ? 'border-primary bg-primary' : 'border-border'}`}>
+                {(tvShowIds === null || tvShowIds.length > 0) && <Text className="text-[10px] font-bold text-primary-foreground">{tvShowIds === null ? '✓' : '−'}</Text>}
+              </View>
+              <Text className="text-sm text-muted-foreground">{t('action.select_all')}{tvShowIds !== null && ` (${tvShowIds.length})`}</Text>
+            </Pressable>
+          </View>
           {showsExpanded && (
             <View className="max-h-52 border-t border-border p-2">
-              <Pressable
-                onPress={() => setTvShowIds(toggleAllSubsSearchOptions)}
-                className="flex-row items-center gap-2 rounded px-2 py-1.5 active:bg-muted"
-                accessibilityRole="checkbox"
-                accessibilityState={{ checked: tvShowIds === null ? true : tvShowIds.length > 0 ? 'mixed' : false }}
-              >
-                <View className={`h-4 w-4 items-center justify-center rounded border ${tvShowIds === null || tvShowIds.length > 0 ? 'border-primary bg-primary' : 'border-border'}`}>
-                  {(tvShowIds === null || tvShowIds.length > 0) && <Text className="text-[10px] font-bold text-primary-foreground">{tvShowIds === null ? '✓' : '−'}</Text>}
-                </View>
-                <Text className="text-sm text-foreground">{t('label.all_shows')}</Text>
-              </Pressable>
               {shows.length === 0 ? (
                 <Text className="px-2 py-2 text-xs text-muted-foreground">{t('msg.no_results')}</Text>
               ) : (
@@ -1009,36 +1009,36 @@ export function SubsSearchResults({
 
         {/* Categories to include */}
         <View className="mb-3 overflow-hidden rounded-lg border border-border">
-          <Pressable
-            onPress={() => setCategoriesExpanded((v) => !v)}
-            accessibilityLabel={t('label.categories_to_include')}
-            accessibilityState={{ expanded: categoriesExpanded }}
-            className="flex-row items-center gap-2 px-3 py-2"
-            accessibilityRole="button"
-          >
-            {categoriesExpanded ? (
-              <ChevronDown size={14} color={ICON_MUTED} />
-            ) : (
-              <ChevronRight size={14} color={ICON_MUTED} />
-            )}
-            <Text className="flex-1 text-sm font-medium text-foreground">{t('label.categories_to_include')}</Text>
-            <Text className="text-xs text-muted-foreground">
-              {categoryIds === null ? t('filter.all') : String(categoryIds.length)}
-            </Text>
-          </Pressable>
+          <View className="flex-row items-center gap-1 px-3 py-1">
+            <Pressable
+              onPress={() => setCategoriesExpanded((v) => !v)}
+              accessibilityLabel={t('label.categories_to_include')}
+              accessibilityState={{ expanded: categoriesExpanded }}
+              className="min-w-0 flex-1 flex-row items-center gap-2 py-2"
+              accessibilityRole="button"
+            >
+              {categoriesExpanded ? (
+                <ChevronDown size={14} color={ICON_MUTED} />
+              ) : (
+                <ChevronRight size={14} color={ICON_MUTED} />
+              )}
+              <Text className="min-w-0 flex-1 text-sm font-medium text-foreground">{t('label.categories_to_include')}</Text>
+            </Pressable>
+            <Pressable
+              onPress={() => setCategoryIds(toggleAllSubsSearchOptions)}
+              className="min-h-11 shrink-0 flex-row items-center gap-2 rounded px-3 active:bg-muted"
+              accessibilityRole="checkbox"
+              accessibilityLabel={`${t('action.select_all')} · ${t('label.all_categories')}`}
+              accessibilityState={{ checked: categoryIds === null ? true : categoryIds.length > 0 ? 'mixed' : false }}
+            >
+              <View className={`h-4 w-4 items-center justify-center rounded border ${categoryIds === null || categoryIds.length > 0 ? 'border-primary bg-primary' : 'border-border'}`}>
+                {(categoryIds === null || categoryIds.length > 0) && <Text className="text-[10px] font-bold text-primary-foreground">{categoryIds === null ? '✓' : '−'}</Text>}
+              </View>
+              <Text className="text-sm text-muted-foreground">{t('action.select_all')}{categoryIds !== null && ` (${categoryIds.length})`}</Text>
+            </Pressable>
+          </View>
           {categoriesExpanded && (
             <View className="max-h-52 border-t border-border p-2">
-              <Pressable
-                onPress={() => setCategoryIds(toggleAllSubsSearchOptions)}
-                className="flex-row items-center gap-2 rounded px-2 py-1.5 active:bg-muted"
-                accessibilityRole="checkbox"
-                accessibilityState={{ checked: categoryIds === null ? true : categoryIds.length > 0 ? 'mixed' : false }}
-              >
-                <View className={`h-4 w-4 items-center justify-center rounded border ${categoryIds === null || categoryIds.length > 0 ? 'border-primary bg-primary' : 'border-border'}`}>
-                  {(categoryIds === null || categoryIds.length > 0) && <Text className="text-[10px] font-bold text-primary-foreground">{categoryIds === null ? '✓' : '−'}</Text>}
-                </View>
-                <Text className="text-sm text-foreground">{t('label.all_categories')}</Text>
-              </Pressable>
               {poolCategories.length === 0 ? (
                 <Text className="px-2 py-2 text-xs text-muted-foreground">{t('msg.no_results')}</Text>
               ) : (

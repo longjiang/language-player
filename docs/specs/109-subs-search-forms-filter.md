@@ -178,8 +178,9 @@ deferred until forms resolve`, `[subsSearch] forms resolved`,
 ## Advanced search checklist correction (2026-12-22)
 
 - The accordion heading (Shows/Categories to include) only expands or collapses
-  its list. Its master All checkbox is a separate operable row; the heading's
-  compact summary must not duplicate the checkbox label.
+  its list. The right-side Select all checkbox (with the selected count when restricted) is a
+  separate sibling control that toggles selection even while the list is
+  collapsed, without changing its expansion. No duplicate master row.
 - Unrestricted (All) is distinct from an explicit empty selection (None).
   Clicking All when unrestricted clears every explicit choice and yields zero
   results, without sending an empty filter to the server. Clicking All when

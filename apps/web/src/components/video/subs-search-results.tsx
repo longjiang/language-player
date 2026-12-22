@@ -1342,32 +1342,33 @@ export function SubsSearchResults({
 
           {/* Shows to include */}
           <div className="rounded-lg border border-border">
-            <button
-              type="button"
-              onClick={(event) => { event.stopPropagation(); setShowsExpanded((v) => !v); }}
-              aria-label={t('label.shows_to_include')}
-              aria-expanded={showsExpanded}
-              className="flex w-full items-center gap-2 px-3 py-2 text-left"
-            >
-              <ChevronDown
-                className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${showsExpanded ? '' : '-rotate-90'}`}
-              />
-              <span className="flex-1 text-sm font-medium">{t('label.shows_to_include')}</span>
-              <span className="text-xs text-muted-foreground">
-                {tvShowIds === null ? t('filter.all') : `${tvShowIds.length}`}
-              </span>
-            </button>
+            <div className="flex items-center gap-1 px-3 py-1">
+              <button
+                type="button"
+                onClick={(event) => { event.stopPropagation(); setShowsExpanded((v) => !v); }}
+                aria-label={t('label.shows_to_include')}
+                aria-expanded={showsExpanded}
+                className="flex min-w-0 flex-1 items-center gap-2 py-2 text-left"
+              >
+                <ChevronDown
+                  className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${showsExpanded ? '' : '-rotate-90'}`}
+                />
+                <span className="min-w-0 flex-1 text-sm font-medium">{t('label.shows_to_include')}</span>
+              </button>
+              <label className="flex min-h-11 shrink-0 cursor-pointer items-center gap-2 rounded px-3 text-sm text-muted-foreground hover:bg-muted/40"
+                onClick={event => event.stopPropagation()}>
+                <input
+                  type="checkbox"
+                  aria-label={`${t('action.select_all')} · ${t('label.all_shows')}`}
+                  checked={tvShowIds === null}
+                  onChange={() => setTvShowIds(toggleAllSubsSearchOptions)}
+                  ref={input => { if (input) input.indeterminate = tvShowIds !== null && tvShowIds.length > 0; }}
+                />
+                <span>{t('action.select_all')}{tvShowIds !== null && ` (${tvShowIds.length})`}</span>
+              </label>
+            </div>
             {showsExpanded && (
               <div className="max-h-52 overflow-y-auto overflow-x-hidden border-t border-border p-2" onClick={event => event.stopPropagation()}>
-                <label className="flex cursor-pointer items-center gap-2 rounded px-2 py-1 text-sm hover:bg-muted/40">
-                  <input
-                    type="checkbox"
-                    checked={tvShowIds === null}
-                    onChange={() => setTvShowIds(toggleAllSubsSearchOptions)}
-                    ref={input => { if (input) input.indeterminate = tvShowIds !== null && tvShowIds.length > 0; }}
-                  />
-                  {t('label.all_shows')}
-                </label>
                 {shows.length === 0 ? (
                   <p className="px-2 py-2 text-xs text-muted-foreground">{t('msg.no_results')}</p>
                 ) : (
@@ -1391,32 +1392,33 @@ export function SubsSearchResults({
 
           {/* Categories to include */}
           <div className="rounded-lg border border-border">
-            <button
-              type="button"
-              onClick={(event) => { event.stopPropagation(); setCategoriesExpanded((v) => !v); }}
-              aria-label={t('label.categories_to_include')}
-              aria-expanded={categoriesExpanded}
-              className="flex w-full items-center gap-2 px-3 py-2 text-left"
-            >
-              <ChevronDown
-                className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${categoriesExpanded ? '' : '-rotate-90'}`}
-              />
-              <span className="flex-1 text-sm font-medium">{t('label.categories_to_include')}</span>
-              <span className="text-xs text-muted-foreground">
-                {categoryIds === null ? t('filter.all') : `${categoryIds.length}`}
-              </span>
-            </button>
+            <div className="flex items-center gap-1 px-3 py-1">
+              <button
+                type="button"
+                onClick={(event) => { event.stopPropagation(); setCategoriesExpanded((v) => !v); }}
+                aria-label={t('label.categories_to_include')}
+                aria-expanded={categoriesExpanded}
+                className="flex min-w-0 flex-1 items-center gap-2 py-2 text-left"
+              >
+                <ChevronDown
+                  className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${categoriesExpanded ? '' : '-rotate-90'}`}
+                />
+                <span className="min-w-0 flex-1 text-sm font-medium">{t('label.categories_to_include')}</span>
+              </button>
+              <label className="flex min-h-11 shrink-0 cursor-pointer items-center gap-2 rounded px-3 text-sm text-muted-foreground hover:bg-muted/40"
+                onClick={event => event.stopPropagation()}>
+                <input
+                  type="checkbox"
+                  aria-label={`${t('action.select_all')} · ${t('label.all_categories')}`}
+                  checked={categoryIds === null}
+                  onChange={() => setCategoryIds(toggleAllSubsSearchOptions)}
+                  ref={input => { if (input) input.indeterminate = categoryIds !== null && categoryIds.length > 0; }}
+                />
+                <span>{t('action.select_all')}{categoryIds !== null && ` (${categoryIds.length})`}</span>
+              </label>
+            </div>
             {categoriesExpanded && (
               <div className="max-h-52 overflow-y-auto overflow-x-hidden border-t border-border p-2" onClick={event => event.stopPropagation()}>
-                <label className="flex cursor-pointer items-center gap-2 rounded px-2 py-1 text-sm hover:bg-muted/40">
-                  <input
-                    type="checkbox"
-                    checked={categoryIds === null}
-                    onChange={() => setCategoryIds(toggleAllSubsSearchOptions)}
-                    ref={input => { if (input) input.indeterminate = categoryIds !== null && categoryIds.length > 0; }}
-                  />
-                  {t('label.all_categories')}
-                </label>
                 {poolCategories.length === 0 ? (
                   <p className="px-2 py-2 text-xs text-muted-foreground">{t('msg.no_results')}</p>
                 ) : (

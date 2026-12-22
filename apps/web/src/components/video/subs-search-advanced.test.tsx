@@ -49,11 +49,13 @@ it('opens Advanced with one icon, toggles All independently from accordion, and 
   const dialog = view.getByRole('dialog',{name:'action.advanced_search'});
   const list = within(dialog);
   const showsHeading = list.getByRole('button',{name:'label.shows_to_include'});
-  const allShows = list.getByRole('checkbox',{name:'label.all_shows'}) as HTMLInputElement;
+  const allShows = list.getByRole('checkbox',{name:/label.all_shows/}) as HTMLInputElement;
   expect(allShows.checked).toBe(true);
   expect(showsHeading.getAttribute('aria-expanded')).toBe('true');
   await list.findByRole('checkbox',{name:'Show one'});
-  fireEvent.click(allShows.parentElement as HTMLElement); // row, not just input
+  const showsMaster = within(allShows.parentElement as HTMLElement);
+  // Regression: the user clicks the visible right-hand summary, not the input.
+  fireEvent.click(showsMaster.getByText('action.select_all'));
   await waitFor(()=>expect(allShows.checked).toBe(false));
   expect(showsHeading.getAttribute('aria-expanded')).toBe('true');
   expect(requested.length).toBe(1); // none must not query unfiltered results
@@ -63,18 +65,31 @@ it('opens Advanced with one icon, toggles All independently from accordion, and 
   expect(allShows.indeterminate).toBe(true);
   await view.findByText('Video one');
   expect(view.queryByText('Video two')).toBeNull();
-  const allCategories = list.getByRole('checkbox',{name:'label.all_categories'}) as HTMLInputElement;
+  const allCategories = list.getByRole('checkbox',{name:/label.all_categories/}) as HTMLInputElement;
   const categoryHeading = list.getByRole('button',{name:'label.categories_to_include'});
   expect(categoryHeading.getAttribute('aria-expanded')).toBe('true');
-  fireEvent.click(allCategories);
+  const categoriesMaster = within(allCategories.parentElement as HTMLElement);
+  fireEvent.click(categoriesMaster.getByText('action.select_all'));
   await waitFor(()=>expect(view.queryByText('Video one')).toBeNull());
   expect(categoryHeading.getAttribute('aria-expanded')).toBe('true');
   expect(list.getByRole('checkbox',{name:/Category 25/})).toBeTruthy();
-  fireEvent.click(allCategories);
+  fireEvent.click(categoriesMaster.getByText('action.select_all (0)'));
   await view.findByText('Video one');
   fireEvent.click(list.getByRole('checkbox',{name:/Category 10/}));
   await waitFor(()=>expect(requested.at(-1)?.searchParams.get('category')).toBe('10'));
   expect(requested.at(-1)?.searchParams.get('tv_show')).toBe('101');
+  // Collapse independently, then the numeric selected-count summary remains a
+  // working master control without reopening or closing the accordion.
+  fireEvent.click(categoryHeading);
+  expect(categoryHeading.getAttribute('aria-expanded')).toBe('false');
+  expect(list.queryByRole('checkbox',{name:/Category 25/})).toBeNull();
+  fireEvent.click(categoriesMaster.getByText('action.select_all (1)'));
+  expect(categoryHeading.getAttribute('aria-expanded')).toBe('false');
+  expect(allCategories.checked).toBe(true);
+  await waitFor(()=>expect(requested.at(-1)?.searchParams.has('category')).toBe(false));
+  fireEvent.click(categoryHeading);
+  expect(categoryHeading.getAttribute('aria-expanded')).toBe('true');
+  expect(list.getByRole('checkbox',{name:/Category 25/})).toBeTruthy();
   fireEvent.click(list.getByRole('button',{name:'action.reset'}));
   await waitFor(()=>expect(requested.at(-1)?.searchParams.has('category')).toBe(false));
   expect(requested.at(-1)?.searchParams.has('tv_show')).toBe(false);
