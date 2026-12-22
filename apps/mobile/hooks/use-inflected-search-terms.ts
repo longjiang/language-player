@@ -9,6 +9,7 @@ import {
   impliesNoInflection,
   reduceSearchTerms,
   writtenFormVariants,
+  subsSearchHanForms,
 } from '@langplayer/utils';
 import { PYTHON_API_URL } from '@/lib/api-url';
 import { log } from '@/lib/logger';
@@ -131,6 +132,7 @@ export function useInflectedSearchTerms(entry: DictionaryEntry | null, l2Code: s
     kanaTerm,
     inflectedTerms,
     writtenTerms: variants,
+    hanForms: entry ? subsSearchHanForms(entry, base) : {},
     loading,
     formCount: allTerms.length,
   };

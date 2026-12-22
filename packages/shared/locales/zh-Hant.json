@@ -812,6 +812,7 @@
         "word_freq": "詞頻",
         "words": "{count, plural, other {# 個詞}}",
         "writing": "寫作",
+        "writing_variants": "書寫變體",
         "year": "年份",
         "you_play": "你扮演",
         "youtube_id": "YouTube ID",

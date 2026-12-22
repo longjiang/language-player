@@ -8,6 +8,8 @@ import { baseCode } from '@/lib/language-data';
 import {
   reduceSearchTerms,
   writtenFormVariants,
+  subsSearchHanForms,
+  type SubsSearchHanForms,
   entryKanaForm,
   inflectionEndpoint,
   inflectionQuery,
@@ -26,10 +28,12 @@ export interface UseInflectedSearchTermsResult {
   formCount: number;
   /** Kana reading of the head form (Japanese only), or null. */
   kanaTerm: string | null;
-  /** Conjugated + corpus-discovered surface forms (SPEC-109). */
+  /** Actual conjugated/inflected forms from the inflection endpoint. */
   inflectedTerms: string[];
   /** Raw written forms, including terms omitted by query optimization. */
   writtenTerms: string[];
+  discoveredTerms: string[];
+  hanForms: SubsSearchHanForms;
 }
 
 // The inflection endpoint map lives in @langplayer/utils so web and mobile
@@ -213,13 +217,13 @@ export function useInflectedSearchTerms(
   const inflectedTerms = useMemo(() => {
     const seen = new Set<string>();
     const out: string[] = [];
-    for (const f of [...inflectedForms, ...extraForms]) {
+    for (const f of inflectedForms) {
       if (!f || f.length <= 1 || f === headTerm || f === kanaTerm || seen.has(f)) continue;
       seen.add(f);
       out.push(f);
     }
     return out;
-  }, [inflectedForms, extraForms, headTerm, kanaTerm]);
+  }, [inflectedForms, headTerm, kanaTerm]);
 
   return {
     allTerms: mergedTerms.length > 0 ? mergedTerms : headTerm ? [headTerm] : [],
@@ -227,6 +231,8 @@ export function useInflectedSearchTerms(
     kanaTerm,
     inflectedTerms,
     writtenTerms,
+    discoveredTerms: extraForms,
+    hanForms: entry ? subsSearchHanForms(entry, base) : {},
     loading,
     formCount: mergedTerms.length,
   };

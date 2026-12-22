@@ -824,6 +824,7 @@
         "word_freq": "Kelime sıklığı",
         "words": "{count, plural, one {# word} other {# words}}",
         "writing": "Yazma",
+        "writing_variants": "Yazım biçimleri",
         "year": "Yıl",
         "you_play": "Sen oynuyorsun",
         "youtube_id": "YouTube kimliği",

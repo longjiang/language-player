@@ -209,3 +209,19 @@ This revision supersedes the original group-only selection semantics and inline 
 - Reset or the toolbar default restores the dynamic optimized set. No selected
   literal forms means zero results/no query, not a hidden fallback to default.
   Closing without Apply discards the draft, as before.
+
+
+## Script variant grouping (2026-12-22)
+
+- A written variant is not a conjugation. The headword checkbox follows the current display-script preference.
+  An expandable Writing variants group underneath provides the actual simplified
+  and traditional spellings, labelled by script when dictionary metadata (or
+  canonical CEDICT/CC-Canto fields) identifies them. Default includes both. Identical spellings are represented
+  once because they are the same literal subtitle term.
+- Other actual written variants and Japanese kana are direct spellings;
+  only the inflection endpoint's forms belong in Conjugations. Corpus-only
+  discoveries that aren't known script variants or inflections are Other.
+- A restricted literal-form selection is a separate cache scope. Selecting
+  感觉 alone or 感覺 alone sends only that spelling and gets its own result
+  limit, while All forms searches both. Backend continua n-gram matching and
+  literal line recheck preserve the characters without script conversion.

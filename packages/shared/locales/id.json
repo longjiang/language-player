@@ -824,6 +824,7 @@
         "word_freq": "Frekuensi kata",
         "words": "{count, plural, one {# word} other {# words}}",
         "writing": "Menulis",
+        "writing_variants": "Varian penulisan",
         "year": "Tahun",
         "you_play": "Kamu berperan",
         "youtube_id": "ID YouTube",

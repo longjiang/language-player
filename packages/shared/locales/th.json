@@ -824,6 +824,7 @@
         "word_freq": "ความถี่คำ",
         "words": "{count, plural, one {# word} other {# words}}",
         "writing": "การเขียน",
+        "writing_variants": "รูปแบบการเขียน",
         "year": "ปี",
         "you_play": "คุณรับบทเป็น",
         "youtube_id": "รหัส YouTube",

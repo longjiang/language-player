@@ -1,6 +1,6 @@
 'use client';
 
-import { toggleAllSubsSearchOptions, toggleSubsSearchOption, subsSearchAdvancedScope, mergeSubsSearchCategories, uniqueSubsSearchForms, subsSearchFormOptions, subsSearchFormGroupChecked, toggleSubsSearchFormGroup, commitSubsSearchForms, type SubsSearchFormOption, type SubsSearchSelection, type SubsSearchCategoryOption } from '@langplayer/utils';
+import { toggleAllSubsSearchOptions, toggleSubsSearchOption, subsSearchAdvancedScope, mergeSubsSearchCategories, uniqueSubsSearchForms, subsSearchFormOptions, subsSearchFormGroupChecked, toggleSubsSearchFormGroup, commitSubsSearchForms, type SubsSearchFormOption, type SubsSearchHanForms, type SubsSearchSelection, type SubsSearchCategoryOption } from '@langplayer/utils';
 import { useEffect, useState, useRef, useCallback, useMemo } from 'react';
 import { toast } from 'sonner';
 import { useLanguage } from '@/providers/language-provider';
@@ -64,6 +64,9 @@ interface SubsSearchResultsProps {
   inflectedTerms?: string[];
   /** Raw written variants, before query optimization. */
   writtenTerms?: string[];
+  /** Structured Chinese script identities and corpus-only surface discoveries. */
+  hanForms?: SubsSearchHanForms;
+  discoveredTerms?: string[];
   /** True while the form list is still being generated. */
   formsLoading?: boolean;
   /** When true, removes outer card styling so the component fills its parent container. */
@@ -118,6 +121,8 @@ export function SubsSearchResults({
   kanaTerm = null,
   inflectedTerms = [],
   writtenTerms,
+  hanForms,
+  discoveredTerms,
   formsLoading = false,
   embedded = false,
 }: SubsSearchResultsProps) {
@@ -525,7 +530,7 @@ export function SubsSearchResults({
     }
 
     const limit = search.expandSubsSearch && isPro ? 500 : 50;
-    const { empty, categoryQuery, tvShowQuery, scope } = subsSearchAdvancedScope(lookupKey, categoryIds, tvShowIds, excludeTerms, limit);
+    const { empty, categoryQuery, tvShowQuery, scope } = subsSearchAdvancedScope(lookupKey, categoryIds, tvShowIds, excludeTerms, limit, customTerms.trim() ? null : selectedForms);
     if (empty) {
       applyVideos([]);
       setCurrentIndex(0);
@@ -685,7 +690,7 @@ export function SubsSearchResults({
     return () => {
       cancelled = true;
     };
-  }, [searchTerm, formsLoading, l2.code, search.expandSubsSearch, isPro, categoryIds, tvShowIds, excludeTerms, lookupKey, applyVideos]);
+  }, [searchTerm, formsLoading, l2.code, search.expandSubsSearch, isPro, categoryIds, tvShowIds, excludeTerms, lookupKey, applyVideos, selectedForms, customTerms]);
 
   // An enrichment refresh replaces the whole pool, and the added matches can
   // re-rank it. Put the selection back on the video the learner was on instead
@@ -1146,8 +1151,9 @@ export function SubsSearchResults({
   // ── Forms filter (SPEC-109) ──
   // Groups offered by the dialog: lemma, kana (Japanese only, when it differs
   // from the head), then conjugated forms (only when the language has any).
-  const formOptions = useMemo(() => subsSearchFormOptions(allTerms, headTerm, kanaTerm, inflectedTerms, writtenTerms),
-    [allTerms, headTerm, kanaTerm, inflectedTerms, writtenTerms]);
+  const preferTraditional = getL2(l2.code).display.traditional ?? false;
+  const formOptions = useMemo(() => subsSearchFormOptions(allTerms, headTerm, kanaTerm, inflectedTerms, writtenTerms, hanForms, discoveredTerms, preferTraditional),
+    [allTerms, headTerm, kanaTerm, inflectedTerms, writtenTerms, hanForms, discoveredTerms, preferTraditional]);
 
   const availableForms = formOptions[0]?.key === 'all' ? formOptions[0].terms : [];
   const hasFormsFilter = availableForms.length > 1 && !formsLoading;
@@ -1228,7 +1234,7 @@ export function SubsSearchResults({
           {formOptions.map(option => {
             const checked = subsSearchFormGroupChecked(draftForms, option.terms);
             const expanded = expandedFormGroups.includes(option.key);
-            const direct = option.key === 'head' || option.key === 'kana';
+            const direct = option.direct;
             const label = direct ? option.terms[0]! : t(option.labelKey);
             if (direct) return <label key={option.key} className="flex cursor-pointer items-center gap-2 rounded-lg border border-border px-3 py-3 text-sm hover:bg-muted/40">
               <input type="checkbox" aria-label={label} checked={checked === true} onChange={() => toggleDraftForm(option.terms)} />
@@ -1249,10 +1255,14 @@ export function SubsSearchResults({
                 </button>
               </div>
               {expanded && <div className="border-t border-border px-3 py-1">
-                {option.terms.map(term => <label key={term} className="flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-sm hover:bg-muted/40">
-                  <input type="checkbox" checked={draftForms.includes(term)} onChange={() => toggleDraftForm([term])} />
-                  <span className="min-w-0 flex-1 break-words">{term}</span>
-                </label>)}
+                {option.terms.map(term => {
+                  const scriptLabels = option.termScriptLabelKeys?.[term]?.map(key => { const label = t(key); return label && label !== key ? label : key === 'setting.simplified' ? '简体' : '繁體'; });
+                  const formLabel = [term, ...(scriptLabels ?? [])].join(' · ');
+                  return <label key={term} className="flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-sm hover:bg-muted/40">
+                    <input type="checkbox" checked={draftForms.includes(term)} onChange={() => toggleDraftForm([term])} />
+                    <span className="min-w-0 flex-1 break-words">{formLabel}</span>
+                  </label>;
+                })}
               </div>}
             </div>;
           })}

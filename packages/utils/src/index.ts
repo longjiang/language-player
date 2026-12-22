@@ -497,4 +497,4 @@ export { SPANISH_MOODS, spanishConjugations, type SpanishMood } from './spanish-
 export { savedLlmPopupId, findSavedLlmPopupQuery } from './saved-llm-popup-query';
 
 export { withLevelTestAttemptId, mergeLevelTestHistory, levelTestHistoryKey } from "./level-test-history";
-export { toggleAllSubsSearchOptions, toggleSubsSearchOption, subsSearchAdvancedScope, mergeSubsSearchCategories, uniqueSubsSearchForms, subsSearchFormOptions, subsSearchFormGroupChecked, toggleSubsSearchFormGroup, commitSubsSearchForms, type SubsSearchFormOption, type SubsSearchSelection, type SubsSearchCategoryOption } from './subs-search-advanced';
+export { toggleAllSubsSearchOptions, toggleSubsSearchOption, subsSearchAdvancedScope, mergeSubsSearchCategories, uniqueSubsSearchForms, subsSearchHanForms, subsSearchFormOptions, subsSearchFormGroupChecked, toggleSubsSearchFormGroup, commitSubsSearchForms, type SubsSearchFormOption, type SubsSearchHanForms, type SubsSearchSelection, type SubsSearchCategoryOption } from './subs-search-advanced';

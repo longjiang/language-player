@@ -824,6 +824,7 @@
         "word_freq": "تكرار الكلمات",
         "words": "{count, plural, one {# word} other {# words}}",
         "writing": "الكتابة",
+        "writing_variants": "أشكال الكتابة",
         "year": "السنة",
         "you_play": "أنت تلعب دور",
         "youtube_id": "معرف يوتيوب",

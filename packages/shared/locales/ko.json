@@ -824,6 +824,7 @@
         "word_freq": "단어 빈도",
         "words": "{count, plural, other {# 단어}}",
         "writing": "쓰기",
+        "writing_variants": "표기 변형",
         "year": "연도",
         "you_play": "당신 역할",
         "youtube_id": "YouTube ID",

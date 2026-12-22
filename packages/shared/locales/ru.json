@@ -824,6 +824,7 @@
         "word_freq": "Частотность слов",
         "words": "{count, plural, one {# word} other {# words}}",
         "writing": "Письмо",
+        "writing_variants": "Варианты написания",
         "year": "Год",
         "you_play": "Вы играете",
         "youtube_id": "YouTube ID",

@@ -824,6 +824,7 @@
         "word_freq": "Frequenza delle parole",
         "words": "{count, plural, one {# word} other {# words}}",
         "writing": "Scrittura",
+        "writing_variants": "Varianti di scrittura",
         "year": "Anno",
         "you_play": "Tu interpreti",
         "youtube_id": "ID YouTube",

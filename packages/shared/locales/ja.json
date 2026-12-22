@@ -824,6 +824,7 @@
         "word_freq": "語頻度",
         "words": "{count, plural, other {# 語}}",
         "writing": "ライティング",
+        "writing_variants": "表記のバリエーション",
         "year": "年",
         "you_play": "あなたの役",
         "youtube_id": "YouTube ID",

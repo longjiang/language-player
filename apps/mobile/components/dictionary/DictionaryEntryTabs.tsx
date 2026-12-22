@@ -100,6 +100,7 @@ export function DictionaryEntryTabs({
     kanaTerm,
     inflectedTerms,
     writtenTerms,
+    hanForms,
     loading: formsLoading,
   } = useInflectedSearchTerms(tab === 'context' ? null : entry ?? null, l2Code);
 
@@ -198,6 +199,7 @@ export function DictionaryEntryTabs({
       kanaTerm={kanaTerm}
       inflectedTerms={inflectedTerms}
       writtenTerms={writtenTerms}
+      hanForms={hanForms}
       formsLoading={formsLoading}
     />
   );

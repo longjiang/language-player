@@ -824,6 +824,7 @@
         "word_freq": "Woordfrequentie",
         "words": "{count, plural, one {# word} other {# words}}",
         "writing": "Schrijven",
+        "writing_variants": "Schrijfvarianten",
         "year": "Jaar",
         "you_play": "Jij speelt",
         "youtube_id": "YouTube-ID",

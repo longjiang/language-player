@@ -812,6 +812,7 @@
         "word_freq": "词频",
         "words": "{count, plural, other {# 个词}}",
         "writing": "写作",
+        "writing_variants": "书写变体",
         "year": "年份",
         "you_play": "你扮演",
         "youtube_id": "YouTube ID",

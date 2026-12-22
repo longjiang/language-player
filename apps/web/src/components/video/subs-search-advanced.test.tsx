@@ -4,8 +4,9 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { fireEvent, render, waitFor, within } from '@testing-library/react';
 import type { SubsSearchVideo } from '@langplayer/shared';
 
-vi.mock('@/providers/language-provider', () => ({ useLanguage: () => ({l1: {code:'en'}, l2:{code:'es'}}) }));
-vi.mock('@/providers/settings-provider', () => ({ useSettingsContext: () => ({getL2: () => ({display:{translation:false}}), search:{expandSubsSearch:false}}) }));
+const language = vi.hoisted(() => ({code:'es', traditional:false}));
+vi.mock('@/providers/language-provider', () => ({ useLanguage: () => ({l1: {code:'en'}, l2:{code:language.code}}) }));
+vi.mock('@/providers/settings-provider', () => ({ useSettingsContext: () => ({getL2: () => ({display:{translation:false,traditional:language.traditional}}), search:{expandSubsSearch:false}}) }));
 vi.mock('@/providers/subscription-provider', () => ({ useSubscriptionContext: () => ({isPro:true}) }));
 vi.mock('@/hooks/use-t', () => ({ useT: () => (key: string, values?: Record<string, string | number>) => key === 'label.category_n' ? `Category ${values?.n}` : key }));
 vi.mock('@/hooks/use-subtitle-translation', () => ({ useSubtitleTranslation: () => ({translatedLines: [], loading:false}) }));
@@ -18,7 +19,7 @@ vi.mock('./subs-search-playback-modal', () => ({SubsSearchPlaybackModal: () => n
 
 import { SubsSearchResults } from './subs-search-results';
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => { vi.unstubAllGlobals(); language.code='es'; language.traditional=false; });
 const rows = [
   {id:1, title:'Video one', youtube_id:'x', category:10, tv_show:101, subs_l2:'starttime,line\n0,noticia especial'},
   {id:2, title:'Video two', youtube_id:'y', category:25, tv_show:102, subs_l2:'starttime,line\n0,unas noticias'},
@@ -126,4 +127,56 @@ it('counts actual literal forms and selects specific conjugations through indepe
   fireEvent.click(view.getByRole('button',{name:'msg.all_forms'}));
   await waitFor(()=>expect(requested.at(-1)?.searchParams.get('terms')).toBe('noticia'));
   await view.findByText('Video one');
+});
+
+
+it('uses preferred headword script and independently queries both Chinese writing variants', async () => {
+  language.code='zh';
+  language.traditional=true;
+  const requests: URL[] = [];
+  const videos = [
+    {id:1, title:'Simplified video', youtube_id:'s', category:10, tv_show:null, subs_l2:'starttime,line\n0,我感觉很好'},
+    {id:2, title:'Traditional video', youtube_id:'t', category:10, tv_show:null, subs_l2:'starttime,line\n0,我感覺很好'},
+  ];
+  vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+    const parsed = new URL(url);
+    requests.push(parsed);
+    const terms=parsed.searchParams.get('terms')?.split(',') ?? [];
+    return {ok:true,json:async()=>videos.filter(row=>terms.some(term=>row.subs_l2.includes(term)))};
+  }));
+  vi.stubGlobal('IntersectionObserver', class {observe(){} disconnect(){}});
+  const view=render(<SubsSearchResults allTerms={['感觉','感覺']} headTerm="感觉" writtenTerms={['感觉','感覺']}
+    hanForms={{simplified:'感觉',traditional:'感覺'}} discoveredTerms={['感覺']} inflectedTerms={['感覺']}/>);
+  await view.findByText('Simplified video');
+  await view.findByText('Traditional video');
+  expect(requests[0]?.searchParams.get('terms')).toBe('感觉,感覺');
+  fireEvent.click(view.getByRole('button',{name:'label.forms_to_include'}));
+  let modal=within(view.getByRole('dialog',{name:'label.forms_to_include'}));
+  expect(modal.getByRole('checkbox',{name:'感覺'})).toBeTruthy(); // preferred traditional head
+  expect(modal.queryByRole('checkbox',{name:'title.conjugations'})).toBeNull();
+  expect(modal.getByRole('button',{name:'msg.all_forms'}).textContent).toContain('2');
+  fireEvent.click(modal.getByRole('button',{name:'label.writing_variants'}));
+  const simplified=modal.getByRole('checkbox',{name:'感觉 · 简体'}) as HTMLInputElement;
+  const traditional=modal.getByRole('checkbox',{name:'感覺 · 繁體'}) as HTMLInputElement;
+  expect(simplified.checked && traditional.checked).toBe(true);
+  fireEvent.click(simplified);
+  expect((modal.getByRole('checkbox',{name:'感覺'}) as HTMLInputElement).checked).toBe(true);
+  fireEvent.click(modal.getByRole('button',{name:'action.apply'}));
+  await waitFor(()=>expect(requests.at(-1)?.searchParams.get('terms')).toBe('感覺'));
+  await view.findByText('Traditional video');
+  expect(view.queryByText('Simplified video')).toBeNull();
+
+  fireEvent.click(view.getByRole('button',{name:'label.forms_to_include'}));
+  modal=within(view.getByRole('dialog',{name:'label.forms_to_include'}));
+  fireEvent.click(modal.getByRole('checkbox',{name:'感觉 · 简体'}));
+  fireEvent.click(modal.getByRole('checkbox',{name:'感覺 · 繁體'}));
+  expect((modal.getByRole('checkbox',{name:'感覺'}) as HTMLInputElement).checked).toBe(false);
+  fireEvent.click(modal.getByRole('button',{name:'action.apply'}));
+  await waitFor(()=>expect(requests.at(-1)?.searchParams.get('terms')).toBe('感觉'));
+  await view.findByText('Simplified video');
+  expect(view.queryByText('Traditional video')).toBeNull();
+
+  fireEvent.click(view.getByRole('button',{name:'msg.all_forms'}));
+  await waitFor(()=>expect(requests.at(-1)?.searchParams.get('terms')).toBe('感觉,感覺'));
+  await view.findByText('Traditional video');
 });

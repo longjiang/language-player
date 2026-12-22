@@ -824,6 +824,7 @@
         "word_freq": "Częstotliwość słów",
         "words": "{count, plural, one {# word} other {# words}}",
         "writing": "Pisanie",
+        "writing_variants": "Warianty zapisu",
         "year": "Rok",
         "you_play": "Ty grasz",
         "youtube_id": "ID YouTube",

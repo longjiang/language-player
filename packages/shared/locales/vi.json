@@ -824,6 +824,7 @@
         "word_freq": "Tần suất từ",
         "words": "{count, plural, one {# word} other {# words}}",
         "writing": "Viết",
+        "writing_variants": "Biến thể chữ viết",
         "year": "Năm",
         "you_play": "Bạn đóng vai",
         "youtube_id": "ID YouTube",
