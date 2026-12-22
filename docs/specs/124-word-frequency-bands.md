@@ -1023,3 +1023,22 @@ Recorded so the analysis is not repeated from scratch.
   `apps/web/src/hooks/use-new-card-levels.ts`
 - Offline dictionary export (`get_download_entries`) and its versioned band sidecar
   ([SPEC-137](137-offline-word-frequency-bands.md); reuses `routes/word_list.py::build_cefr_index`)
+
+## Product rollout and next-language plan (2026-12-22)
+
+The 37 tracked serving tables include Chinese (`zh`) and 36 frequency-banded languages. SPEC-126/127/137 now expose the Word List and Level Test for all 36, plus the existing Chinese HSK rosters (`zh`/`lzh`). The 27 newly enabled languages were checked against the production Word List and Level Test candidate endpoints; all returned entries. This is a client registry rollout, not a new corpus ingestion or database migration. Dictionary bands remain provisional frequency-derived evidence, not certified exam levels. Bengali and Slovenian have smaller beginner candidate pools; preserve cooldown relaxation and the minimum item-count guard rather than fabricating questions or ratings.
+
+### The six languages in the existing frequency-band pipeline that remain unserved
+
+| Language(s) | Evidence and blocker | Next action |
+|---|---|---|
+| Croatian (`hr`), Bosnian (`bs`) | Existing band tables: 41,291 and 19,994 raw rows respectively. The dictionary contains 59,655 `hbs` rows / 57,290 unique heads, but no separate `hrv`/`bos` rows. | Design the shared Serbo-Croatian dictionary alias with explicit dialect/orthography rules; validate headword, script, entry-ID and saved-word behavior independently for each language. Rebuild the pruned serving CSVs and verify all seven bands. Do not silently copy Croatian bands to Bosnian or Serbian. |
+| Hindi (`hi`) | 675,322 OpenSubtitles words is below the 1 M guard; 14,384 distinct dictionary heads; existing Zipf CSV. Cached Sketch Engine `hitenten17_siv` has 1.228 B words with a tagset. | Probe lemma/POS/document-frequency support and paging, prefer a usable tagged broad-web corpus, calibrate web-only bands, then map Zipf tail. |
+| Tamil (`ta`), Urdu (`ur`) | Small subtitle corpora (132,055 and 229,947 words); 4,105 and 3,853 distinct dictionary heads; existing Zipf lists. Large cached web alternatives: `tatenten21_rft` 823.8 M and `urtenten21_rft1` 328.8 M words. | Probe `lempos` or a validated tokenization/lemma fold, then calibrate and report the small reachable dictionary headword population rather than assuming a 16k ladder. |
+| Armenian (`hy`) | 24,216 subtitle words, 292,821 platform tokens, 16,433 distinct dictionary heads; no Zipf CSV. Cached `hywiki20` (51.3 M words) and `trends_hy` (48.1 M) are candidates, not verified lemma evidence. | Validate or build Armenian lemmatization and dispersion, choose a broad corpus, create a reproducible compatible Zipf input or explicitly leave the tail unclassified. |
+
+### High-potential languages beyond the original corpus batch
+
+Use the cached Sketch Engine catalog and local dictionary head counts as discovery evidence only, not acceptance. Candidate priorities (OpenSubtitles words / distinct dictionary heads): Estonian 107.4 M / 10,021; Thai 33.2 M / 14,523; Albanian 15.7 M / 6,961; Galician 1.57 M / 31,113; Georgian 1.16 M / 16,736; Basque 3.92 M / 4,304. Estonian already has a tagged subtitle corpus, and Thai/Albanian have large tagged web alternatives (`thtenten18`, `sqtenten20_tnp`). Georgian also has `katenten24` (869.9 M words), tag/lemma behavior unverified. Serbian has a 480 M-word subtitle corpus but shares the unresolved `hbs` dictionary family; it is not automatically covered by Croatian/Bosnian. Sinhala and Malayalam subtitle corpora cross the 1 M floor, but their current dictionaries are too thin for a general 24-question placement test without additional validation (258 / 1,329 heads).
+
+For each candidate: check actual corpus access and sustainable paging; check the corpus register/lemma/POS/document-frequency attributes or validate a local lemmatizer; include the full platform register when the supported engine can process it; calibrate the seven-band doubling ladder against reachable dictionary heads; backfill the Zipf tail only from evidenced frequency lists; review representative low/mid/high bands and proper nouns, run the concept-pivot consistency check, export the versioned pruned serving CSV and offline sidecar, verify Word List facets and eligible Level Test items, then enable the shared client registry. Avoid new paid corpus usage or full-catalog ingestion until the chosen next-wave batch is agreed.
