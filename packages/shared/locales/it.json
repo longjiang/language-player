@@ -1147,6 +1147,8 @@
         "generating": "Scrittura delle opzioni…",
         "generating_failed": "Impossibile generare questa domanda.",
         "hide_answers": "Nascondi risposte",
+        "resume_device_test": "Riprendi il test da questo dispositivo",
+        "import_device_history": "Importa i risultati da questo dispositivo",
         "intro_body": "Ventiquattro domande veloci, una parola alla volta. Alla fine ottieni il tuo livello e quante parole conosci.",
         "intro_meta": "24 domande · circa 4 minuti",
         "measured_on": "Misurato su {count} elementi",

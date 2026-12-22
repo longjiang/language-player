@@ -143,6 +143,8 @@ export interface LevelTestRunSnapshot {
 /** A stored result plus the band labels history needs without the endpoint. */
 export interface StoredLevelTestResult extends LevelTestResult {
   ladder: Pick<LevelTestBandCount, 'value' | 'numeric'>[];
+  /** Stable completed attempt identity; optional only for pre-sync local results. */
+  attemptId?: string;
 }
 
 /** `GET /dictionary/level-test/items` payload. */

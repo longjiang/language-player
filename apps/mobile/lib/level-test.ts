@@ -8,22 +8,25 @@
  */
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { LevelTestChoiceManager } from '@langplayer/utils';
+import { getConnectivity } from './connectivity';
+import { isOfflineModeEnabled } from './offline-mode';
+import { LevelTestChoiceManager, mergeLevelTestHistory, levelTestHistoryKey } from '@langplayer/utils';
 import type {
   LevelTestChoice,
   LevelTestRunSnapshot,
   StoredLevelTestResult,
 } from '@langplayer/shared';
+import { syncLevelTestHistory } from '@langplayer/api-client';
 import { PYTHON_API_URL } from '@/lib/api-url';
 import { log, logwarn } from '@/lib/logger';
 
 export const LEVEL_TEST_EXPOSURE_DAYS = 180;
 const EXPOSURE_LIMIT = 2000;
-const HISTORY_LIMIT = 20;
 const EXCLUDE_LIMIT = 400;
 
-const RUN_KEY = (l2: string) => `zthLevelTest:${l2}:run`;
-const HISTORY_KEY = (l2: string) => `zthLevelTest:${l2}:history`;
+const RUN_KEY = (l2: string, userId?: string) => userId ? `zthLevelTest:${l2}:account:${encodeURIComponent(userId)}:run` : `zthLevelTest:${l2}:run`;
+const CLAIM_KEY = (l2: string) => `zthLevelTest:${l2}:legacyClaim`;
+const GUEST_KEY = (l2: string) => `zthLevelTest:${l2}:guestHistory`;
 const EXPOSURE_KEY = (l2: string) => `zthLevelTestExposure:${l2}`;
 const CHOICES_KEY = 'zthLevelTestChoices';
 const RETURN_KEY = 'zthLevelTest:returnTo';
@@ -50,38 +53,83 @@ export function createLevelTestRunId(): string {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
-export async function loadLevelTestRun(l2: string): Promise<LevelTestRunSnapshot | null> {
-  const run = await readJson<LevelTestRunSnapshot | null>(RUN_KEY(l2), null);
+export async function loadLevelTestRun(l2: string, userId?: string): Promise<LevelTestRunSnapshot | null> {
+  const run = await readJson<LevelTestRunSnapshot | null>(RUN_KEY(l2, userId), null);
   return run && run.l2 === l2 && Array.isArray(run.queue) ? run : null;
 }
 
-export async function saveLevelTestRun(run: LevelTestRunSnapshot): Promise<void> {
-  await writeJson(RUN_KEY(run.l2), run);
+export async function saveLevelTestRun(run: LevelTestRunSnapshot, userId?: string): Promise<void> {
+  await writeJson(RUN_KEY(run.l2, userId), run);
 }
 
-export async function clearLevelTestRun(l2: string): Promise<void> {
+export async function clearLevelTestRun(l2: string, userId?: string): Promise<void> {
   try {
-    await AsyncStorage.removeItem(RUN_KEY(l2));
+    await AsyncStorage.removeItem(RUN_KEY(l2, userId));
   } catch {
     // Nothing to do: the run is already gone or storage is unavailable.
   }
 }
 
-export async function loadLevelTestHistory(l2: string): Promise<StoredLevelTestResult[]> {
-  return readJson<StoredLevelTestResult[]>(HISTORY_KEY(l2), []);
+/** Explicitly adopt a legacy unowned in-progress test, never another account's. */
+export async function claimDeviceLevelTestRun(l2: string, userId: string): Promise<LevelTestRunSnapshot | null> {
+  if (await loadLevelTestRun(l2, userId)) return null;
+  const legacy = await loadLevelTestRun(l2);
+  if (!legacy) return null;
+  await saveLevelTestRun(legacy, userId);
+  const saved = await loadLevelTestRun(l2, userId);
+  if (!saved || saved.id !== legacy.id) return null;
+  await clearLevelTestRun(l2);
+  return saved;
 }
 
-export async function latestLevelTestResult(l2: string): Promise<StoredLevelTestResult | null> {
-  const history = await loadLevelTestHistory(l2);
-  return history[0] ?? null;
+async function historyKey(l2: string, userId?: string): Promise<string> {
+  return !userId && await readJson<string | null>(CLAIM_KEY(l2), null) ? GUEST_KEY(l2) : levelTestHistoryKey(l2, userId);
 }
-
-export async function saveLevelTestResult(
-  l2: string,
-  result: StoredLevelTestResult,
-): Promise<void> {
-  const history = [result, ...(await loadLevelTestHistory(l2))].slice(0, HISTORY_LIMIT);
-  await writeJson(HISTORY_KEY(l2), history);
+export async function loadLevelTestHistory(l2: string, userId?: string): Promise<StoredLevelTestResult[]> {
+  return mergeLevelTestHistory(l2, await readJson<StoredLevelTestResult[]>(await historyKey(l2, userId), []));
+}
+export async function latestLevelTestResult(l2: string, userId?: string): Promise<StoredLevelTestResult | null> {
+  return (await loadLevelTestHistory(l2, userId))[0] ?? null;
+}
+let historyWrites = Promise.resolve();
+function writeHistory<T>(fn: () => Promise<T>): Promise<T> {
+  const result = historyWrites.then(fn);
+  historyWrites = result.then(() => {}, () => {});
+  return result;
+}
+export async function saveLevelTestResult(l2: string, result: StoredLevelTestResult, userId?: string): Promise<void> {
+  await writeHistory(async () => {
+    const history = mergeLevelTestHistory(l2, [result], await loadLevelTestHistory(l2, userId));
+    await writeJson(await historyKey(l2, userId), history);
+  });
+  if (userId) void refreshLevelTestHistory(l2, userId);
+}
+export async function canImportLevelTestHistory(l2: string): Promise<boolean> {
+  return !await readJson<string | null>(CLAIM_KEY(l2), null) && (await readJson<StoredLevelTestResult[]>(levelTestHistoryKey(l2), [])).length > 0;
+}
+export async function importLevelTestHistory(l2: string, userId: string): Promise<StoredLevelTestResult[]> {
+  await writeHistory(async () => {
+    if (await canImportLevelTestHistory(l2)) {
+      const legacy = await loadLevelTestHistory(l2);
+      const merged = mergeLevelTestHistory(l2, await loadLevelTestHistory(l2, userId), legacy);
+      await writeJson(await historyKey(l2, userId), merged);
+      if ((await loadLevelTestHistory(l2, userId)).length === merged.length) await writeJson(CLAIM_KEY(l2), userId);
+    }
+  });
+  return refreshLevelTestHistory(l2, userId);
+}
+export async function refreshLevelTestHistory(l2: string, userId?: string): Promise<StoredLevelTestResult[]> {
+  const cached = await loadLevelTestHistory(l2, userId);
+  if (!userId || isOfflineModeEnabled() || getConnectivity() === "offline") return cached;
+  try {
+    const remote = await syncLevelTestHistory(userId, l2, cached);
+    if (remote.accountId !== userId) throw new Error('history account mismatch');
+    return await writeHistory(async () => {
+      const merged = mergeLevelTestHistory(l2, remote.results, await loadLevelTestHistory(l2, userId));
+      await writeJson(await historyKey(l2, userId), merged);
+      return merged;
+    });
+  } catch { return loadLevelTestHistory(l2, userId); }
 }
 
 interface ExposureEntry {

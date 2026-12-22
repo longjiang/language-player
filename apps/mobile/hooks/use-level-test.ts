@@ -28,6 +28,7 @@ import type {
 import { log, logwarn } from '@/lib/logger';
 import {
   clearLevelTestRun,
+  claimDeviceLevelTestRun,
   createLevelTestRunId,
   getLevelTestChoiceManager,
   levelTestExcludeHeads,
@@ -46,6 +47,7 @@ const ITEMS_PER_BAND = 2;
 const PREFETCH_ITEMS = 4;
 
 export interface LevelTestArgs {
+  userId?: string;
   l2: string;
   l1: string;
   l2Name: string;
@@ -62,6 +64,8 @@ export interface LevelTestController {
   result: StoredLevelTestResult | null;
   error: string | null;
   hasSavedRun: boolean;
+  hasDeviceRun: boolean;
+  resumeDevice: () => void;
   start: () => void;
   resume: () => void;
   answer: (choiceId: string, elapsedMs: number) => void;
@@ -82,6 +86,7 @@ export function useLevelTest(args: LevelTestArgs): LevelTestController {
   const [result, setResult] = useState<StoredLevelTestResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [hasSavedRun, setHasSavedRun] = useState(false);
+  const [hasDeviceRun, setHasDeviceRun] = useState(false);
 
   const runRef = useRef<LevelTestRunSnapshot | null>(null);
   const failuresRef = useRef(0);
@@ -91,16 +96,18 @@ export function useLevelTest(args: LevelTestArgs): LevelTestController {
 
   useEffect(() => {
     void (async () => {
-      setHasSavedRun(Boolean(await loadLevelTestRun(args.l2)));
+      const saved = await loadLevelTestRun(args.l2, args.userId);
+      setHasSavedRun(Boolean(saved));
+      setHasDeviceRun(!!args.userId && !saved && !!await loadLevelTestRun(args.l2));
     })();
-  }, [args.l2]);
+  }, [args.l2, args.userId]);
 
   const persist = useCallback(async (next: LevelTestRunSnapshot) => {
     runRef.current = next;
     setLadder(next.ladder);
     setAnswered(next.state.responses.length);
-    await saveLevelTestRun(next);
-  }, []);
+    await saveLevelTestRun(next, args.userId);
+  }, [args.userId]);
 
   const fetchBlock = useCallback(
     async (
@@ -168,6 +175,7 @@ export function useLevelTest(args: LevelTestArgs): LevelTestController {
       const classification = classifyLevelTest(run.state, run.ladder);
       const stored: StoredLevelTestResult = {
         engine: 'level-test-2pl-v1',
+        attemptId: run.id,
         l2: run.l2,
         scale: run.scale,
         scaleVersion: run.scaleVersion,
@@ -190,8 +198,8 @@ export function useLevelTest(args: LevelTestArgs): LevelTestController {
         durationMs: Date.now() - Date.parse(run.startedAt),
         ladder: run.ladder.map((rung) => ({ value: rung.value, numeric: rung.numeric })),
       };
-      await saveLevelTestResult(run.l2, stored);
-      await clearLevelTestRun(run.l2);
+      await saveLevelTestResult(run.l2, stored, args.userId);
+      await clearLevelTestRun(run.l2, args.userId);
       runRef.current = null;
       setResult(stored);
       setItem(null);
@@ -205,7 +213,7 @@ export function useLevelTest(args: LevelTestArgs): LevelTestController {
         answered: stored.answered,
       });
     },
-    [],
+    [args.userId],
   );
 
   const advance = useCallback(
@@ -252,7 +260,7 @@ export function useLevelTest(args: LevelTestArgs): LevelTestController {
         if (candidate && !runRef.current?.queue.some((entry) => entry.id === candidate!.id)) {
           const base = runRef.current ?? run;
           runRef.current = { ...base, queue: [candidate, ...base.queue] };
-          await saveLevelTestRun(runRef.current);
+          await saveLevelTestRun(runRef.current, args.userId);
         }
         logwarn('[LP Mobile] level-test item failed', {
           message,
@@ -264,7 +272,7 @@ export function useLevelTest(args: LevelTestArgs): LevelTestController {
         busyRef.current = false;
       }
     },
-    [fetchBlock, persist, prepareItem],
+    [fetchBlock, persist, prepareItem, args.userId],
   );
 
   const start = useCallback(async () => {
@@ -315,13 +323,25 @@ export function useLevelTest(args: LevelTestArgs): LevelTestController {
   }, [advance, args.l2, args.startBand, fetchBlock, persist, scale]);
 
   const resume = useCallback(async () => {
-    const saved = await loadLevelTestRun(args.l2);
+    const saved = await loadLevelTestRun(args.l2, args.userId);
     if (!saved) return;
     runRef.current = saved;
     setLadder(saved.ladder);
     setAnswered(saved.state.responses.length);
     await advance(saved);
-  }, [advance, args.l2]);
+  }, [advance, args.l2, args.userId]);
+
+  const resumeDevice = useCallback(async () => {
+    if (!args.userId || busyRef.current) return;
+    const saved = await claimDeviceLevelTestRun(args.l2, args.userId);
+    if (!saved) return;
+    setHasDeviceRun(false);
+    setHasSavedRun(true);
+    runRef.current = saved;
+    setLadder(saved.ladder);
+    setAnswered(saved.state.responses.length);
+    await advance(saved);
+  }, [advance, args.l2, args.userId]);
 
   const answer = useCallback(
     (choiceId: string, elapsedMs: number) => {
@@ -380,14 +400,14 @@ export function useLevelTest(args: LevelTestArgs): LevelTestController {
   }, [advance, item]);
 
   const quit = useCallback(() => {
-    void clearLevelTestRun(args.l2);
+    void clearLevelTestRun(args.l2, args.userId);
     runRef.current = null;
     setItem(null);
     setAnswered(0);
     setPhase('idle');
     setHasSavedRun(false);
     setError(null);
-  }, [args.l2]);
+  }, [args.l2, args.userId]);
 
   return useMemo(
     () => ({
@@ -399,6 +419,8 @@ export function useLevelTest(args: LevelTestArgs): LevelTestController {
       result,
       error,
       hasSavedRun,
+      hasDeviceRun,
+      resumeDevice: () => void resumeDevice(),
       start: () => void start(),
       resume: () => void resume(),
       answer,
@@ -411,6 +433,8 @@ export function useLevelTest(args: LevelTestArgs): LevelTestController {
       answer,
       error,
       hasSavedRun,
+      hasDeviceRun,
+      resumeDevice,
       item,
       ladder,
       phase,

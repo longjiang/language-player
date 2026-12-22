@@ -495,3 +495,5 @@ export { popupLookupKey, readPopupResult, storePopupResult, relevantPopupFallbac
 export { SPANISH_MOODS, spanishConjugations, type SpanishMood } from './spanish-conjugations';
 
 export { savedLlmPopupId, findSavedLlmPopupQuery } from './saved-llm-popup-query';
+
+export { withLevelTestAttemptId, mergeLevelTestHistory, levelTestHistoryKey } from "./level-test-history";

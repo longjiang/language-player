@@ -1147,6 +1147,8 @@
         "generating": "Antworten werden erstellt…",
         "generating_failed": "Diese Frage konnte nicht erstellt werden.",
         "hide_answers": "Antworten ausblenden",
+        "resume_device_test": "Test von diesem Gerät fortsetzen",
+        "import_device_history": "Ergebnisse von diesem Gerät importieren",
         "intro_body": "Vierundzwanzig kurze Fragen, jeweils ein Wort. Am Ende bekommst du dein Niveau und die Zahl der Wörter, die du kennst.",
         "intro_meta": "24 Fragen · etwa 4 Minuten",
         "measured_on": "Gemessen an {count} Aufgaben",

@@ -1135,6 +1135,8 @@
         "generating": "正在生成选项…",
         "generating_failed": "无法生成这个问题。",
         "hide_answers": "收起答案",
+        "resume_device_test": "继续此设备上的测试",
+        "import_device_history": "导入此设备上的结果",
         "intro_body": "二十四个小问题，每次一个词。结束后你会得到自己的等级和认识的单词数量。",
         "intro_meta": "24 题 · 约 4 分钟",
         "measured_on": "根据 {count} 个题目的结果",

@@ -1147,6 +1147,8 @@
         "generating": "Rédaction des choix…",
         "generating_failed": "Cette question n'a pas pu être générée.",
         "hide_answers": "Masquer les réponses",
+        "resume_device_test": "Reprendre le test de cet appareil",
+        "import_device_history": "Importer les résultats de cet appareil",
         "intro_body": "Vingt-quatre questions rapides, un mot à la fois. À la fin, vous obtenez votre niveau et le nombre de mots que vous connaissez.",
         "intro_meta": "24 questions · environ 4 minutes",
         "measured_on": "Mesuré sur {count} items",

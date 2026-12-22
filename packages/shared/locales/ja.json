@@ -1147,6 +1147,8 @@
         "generating": "選択肢を作成中…",
         "generating_failed": "この問題を作成できませんでした。",
         "hide_answers": "回答を隠す",
+        "resume_device_test": "このデバイスのテストを再開",
+        "import_device_history": "このデバイスの結果をインポート",
         "intro_body": "24問の短い質問に、1語ずつ答えていきます。最後にレベルと、覚えている単語の数がわかります。",
         "intro_meta": "24問 · 約4分",
         "measured_on": "{count} 問の結果",

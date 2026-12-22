@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   phase: 'idle',
   start: vi.fn(), resume: vi.fn(), answer: vi.fn(), setLevel: vi.fn(), quit: vi.fn(),
 }));
+vi.mock('next-auth/react', () => ({ useSession: () => ({ status: 'unauthenticated', data: null }) }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }));
 vi.mock('@/providers/language-provider', () => ({
   useLanguage: () => ({ l1: { code: 'en', name: 'English' }, l2: { code: 'fr', name: 'French' } }),

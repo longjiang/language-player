@@ -1147,6 +1147,8 @@
         "generating": "Escribiendo las opciones…",
         "generating_failed": "No se pudo escribir esta pregunta.",
         "hide_answers": "Ocultar respuestas",
+        "resume_device_test": "Reanudar la prueba de este dispositivo",
+        "import_device_history": "Importar resultados de este dispositivo",
         "intro_body": "Veinticuatro preguntas rápidas, una palabra cada vez. Al final verás tu nivel y cuántas palabras conoces.",
         "intro_meta": "24 preguntas · unos 4 minutos",
         "measured_on": "Medido con {count} ítems",

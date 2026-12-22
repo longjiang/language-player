@@ -1147,6 +1147,8 @@
         "generating": "Menyusun pilihan…",
         "generating_failed": "Pertanyaan ini gagal dibuat.",
         "hide_answers": "Sembunyikan jawaban",
+        "resume_device_test": "Lanjutkan tes dari perangkat ini",
+        "import_device_history": "Impor hasil dari perangkat ini",
         "intro_body": "Dua puluh empat pertanyaan singkat, satu kata setiap kali. Di akhir kamu mendapat level dan jumlah kata yang kamu kenal.",
         "intro_meta": "24 pertanyaan · sekitar 4 menit",
         "measured_on": "Diukur dari {count} butir",

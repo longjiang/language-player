@@ -8,6 +8,7 @@ export type { SavedWordsResponse, SavedWordUpsertResponse } from './saved-words'
 export { useUserLibrary } from './user-library';
 export {
   getProgress,
+  syncLevelTestHistory,
   putProgress,
   getSrs,
   putSrsCard,

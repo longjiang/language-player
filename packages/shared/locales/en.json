@@ -1180,6 +1180,8 @@
         "generating": "Writing the choices…",
         "generating_failed": "This question could not be written.",
         "hide_answers": "Hide answers",
+        "resume_device_test": "Resume test from this device",
+        "import_device_history": "Import results from this device",
         "intro_body": "Twenty-four quick questions, one word at a time. At the end you get your level and how many words you know.",
         "intro_meta": "24 questions · about 4 minutes",
         "measured_on": "Measured on {count} items",

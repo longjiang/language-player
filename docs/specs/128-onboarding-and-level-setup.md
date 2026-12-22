@@ -309,3 +309,5 @@ In the header language switcher's learning-language (L2) list only, display a co
 ### Remove a stored level (2026-12-22)
 
 Profile exposes a localized Clear level link next to the test link when an explicit level is stored; the dropdown displays No level selected after clearing. The action clears only the current learning language's preference, retaining study time, goals, test history and other languages. Persist an explicit null locally and send an explicit clearLevel flag with the progress update (ordinary missing/legacy null levels still mean leave unchanged on write). Server reads include null for an unset level, so other updated clients do not resurrect the stale value. A cleared level removes the switcher badge and uses the normal recommendation fallback; it remains genuinely unset for the existing level-setup gate.
+
+Completed-test history sync (SPEC-127) is independent of the stored profile level: clearing the preference does not remove completed attempts or change the user's history on any device.

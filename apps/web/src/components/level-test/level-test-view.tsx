@@ -9,6 +9,7 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { formatNumericLevel, primaryScale } from '@langplayer/shared';
@@ -20,15 +21,23 @@ import { useProgress } from '@/hooks/use-progress';
 import { useT } from '@/hooks/use-t';
 import { useLevelTest } from '@/hooks/use-level-test';
 import { LevelTestResultView } from './level-test-result';
-import { loadLevelTestHistory, takeLevelTestReturnTo, type StoredLevelTestResult } from '@/lib/level-test';
+import { loadLevelTestHistory, canImportLevelTestHistory, importLevelTestHistory, refreshLevelTestHistory, takeLevelTestReturnTo, type StoredLevelTestResult } from '@/lib/level-test';
 
 export function LevelTestView() {
+  const { data, status } = useSession();
+  const { l2 } = useLanguage();
+  if (status === 'loading') return null;
+  const userId = data?.user?.id;
+  return <LevelTestAccountView key={JSON.stringify([userId, l2.code])} userId={userId} />;
+}
+function LevelTestAccountView({ userId }: { userId?: string }) {
   const { l1, l2 } = useLanguage();
   const t = useT();
   const router = useRouter();
   const l2Code = baseCode(l2.code);
   const { level: appliedLevel, setLevel } = useProgress(l2Code);
   const controller = useLevelTest({
+    userId,
     l2: l2Code,
     l1: l1.code,
     l2Name: l2.name,
@@ -38,6 +47,21 @@ export function LevelTestView() {
   const [confirmQuit, setConfirmQuit] = useState(false);
   const [history, setHistory] = useState<StoredLevelTestResult[] | null>(null);
   const [selectedResult, setSelectedResult] = useState<StoredLevelTestResult | null>(null);
+  const [canImport, setCanImport] = useState(false);
+  const historyOpen = history !== null;
+  useEffect(() => {
+    if (!userId) return;
+    const retry = () => { void refreshLevelTestHistory(l2Code, userId).then(results => setHistory(previous => previous === null ? null : results)); };
+    window.addEventListener('online', retry);
+    return () => window.removeEventListener('online', retry);
+  }, [l2Code, userId]);
+  useEffect(() => {
+    if (!historyOpen) return;
+    let active = true;
+    setCanImport(!!userId && canImportLevelTestHistory(l2Code));
+    void refreshLevelTestHistory(l2Code, userId).then(results => { if (active) setHistory(results); });
+    return () => { active = false; };
+  }, [historyOpen, l2Code, userId, controller.result]);
   useEffect(() => { setHistory(null); setSelectedResult(null); }, [l2Code]);
   const itemStartedAt = useRef<number>(Date.now());
   const answeredRef = useRef<string | null>(null);
@@ -83,7 +107,7 @@ export function LevelTestView() {
   );
 
   const historyButton = (
-    <Button variant="outline" size="sm" onClick={() => setHistory(loadLevelTestHistory(l2Code))}>
+    <Button variant="outline" size="sm" onClick={() => setHistory(loadLevelTestHistory(l2Code, userId))}>
       {t('label.history')}
     </Button>
   );
@@ -98,6 +122,12 @@ export function LevelTestView() {
           </Button>
           <h2 className="text-lg font-semibold">{t('label.history')}</h2>
         </div>
+        {!selectedResult && userId && canImport && (
+          <Button variant="outline" onClick={() => {
+            setCanImport(false);
+            void importLevelTestHistory(l2Code, userId).then(results => setHistory(previous => previous === null ? null : results));
+          }}>{t('level_test.import_device_history')}</Button>
+        )}
         {selectedResult && selectedResult.l2 === l2Code ? (
           <div>
           <p className="text-center text-xs text-muted-foreground">{new Date(selectedResult.completedAt).toLocaleString(l1.code)}</p>
@@ -156,6 +186,11 @@ export function LevelTestView() {
         <p className="text-xs text-muted-foreground">{t('level_test.intro_meta')}</p>
 
         <div className="flex flex-col gap-2">
+          {controller.hasDeviceRun && !controller.hasSavedRun && (
+            <Button size="lg" variant="outline" onClick={controller.resumeDevice}>
+              {t('level_test.resume_device_test')}
+            </Button>
+          )}
           {controller.hasSavedRun && (
             <Button size="lg" onClick={controller.resume}>
               {t('level_test.resume')}

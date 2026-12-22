@@ -10,6 +10,7 @@
 
 import {
   LevelTestChoiceManager,
+  mergeLevelTestHistory, levelTestHistoryKey,
   levelTestSourceDefinition,
   type LevelTestState,
 } from '@langplayer/utils';
@@ -19,6 +20,7 @@ import type {
   LevelTestRunSnapshot,
   StoredLevelTestResult,
 } from '@langplayer/shared';
+import { syncLevelTestHistory } from '@langplayer/api-client';
 import { PYTHON_API_URL } from '@/lib/api-url';
 import { log, logwarn } from '@/lib/logger';
 
@@ -26,11 +28,11 @@ import { log, logwarn } from '@/lib/logger';
 
 export const LEVEL_TEST_EXPOSURE_DAYS = 180;
 const EXPOSURE_LIMIT = 2000;
-const HISTORY_LIMIT = 20;
 const EXCLUDE_LIMIT = 400;
 
-const RUN_KEY = (l2: string) => `zthLevelTest:${l2}:run`;
-const HISTORY_KEY = (l2: string) => `zthLevelTest:${l2}:history`;
+const RUN_KEY = (l2: string, userId?: string) => userId ? `zthLevelTest:${l2}:account:${encodeURIComponent(userId)}:run` : `zthLevelTest:${l2}:run`;
+const CLAIM_KEY = (l2: string) => `zthLevelTest:${l2}:legacyClaim`;
+const GUEST_KEY = (l2: string) => `zthLevelTest:${l2}:guestHistory`;
 const EXPOSURE_KEY = (l2: string) => `zthLevelTestExposure:${l2}`;
 const CHOICES_KEY = 'zthLevelTestChoices';
 
@@ -63,31 +65,68 @@ export function createLevelTestRunId(): string {
 
 export type { StoredLevelTestResult };
 
-export function loadLevelTestRun(l2: string): LevelTestRunSnapshot | null {
-  const run = readJson<LevelTestRunSnapshot | null>(RUN_KEY(l2), null);
+export function loadLevelTestRun(l2: string, userId?: string): LevelTestRunSnapshot | null {
+  const run = readJson<LevelTestRunSnapshot | null>(RUN_KEY(l2, userId), null);
   return run && run.l2 === l2 && Array.isArray(run.queue) ? run : null;
 }
 
-export function saveLevelTestRun(run: LevelTestRunSnapshot): void {
-  writeJson(RUN_KEY(run.l2), run);
+export function saveLevelTestRun(run: LevelTestRunSnapshot, userId?: string): void {
+  writeJson(RUN_KEY(run.l2, userId), run);
 }
 
-export function clearLevelTestRun(l2: string): void {
+export function clearLevelTestRun(l2: string, userId?: string): void {
   if (typeof window === 'undefined') return;
-  window.localStorage.removeItem(RUN_KEY(l2));
+  window.localStorage.removeItem(RUN_KEY(l2, userId));
 }
 
-export function loadLevelTestHistory(l2: string): StoredLevelTestResult[] {
-  return readJson<StoredLevelTestResult[]>(HISTORY_KEY(l2), []);
+/** An old unowned in-progress test is only moved on explicit Resume device test. */
+export function claimDeviceLevelTestRun(l2: string, userId: string): LevelTestRunSnapshot | null {
+  if (loadLevelTestRun(l2, userId)) return null;
+  const legacy = loadLevelTestRun(l2);
+  if (!legacy) return null;
+  saveLevelTestRun(legacy, userId);
+  const saved = loadLevelTestRun(l2, userId);
+  if (!saved || saved.id !== legacy.id) return null;
+  clearLevelTestRun(l2);
+  return saved;
 }
 
-export function latestLevelTestResult(l2: string): StoredLevelTestResult | null {
-  return loadLevelTestHistory(l2)[0] ?? null;
+function historyKey(l2: string, userId?: string): string {
+  return !userId && readJson<string | null>(CLAIM_KEY(l2), null) ? GUEST_KEY(l2) : levelTestHistoryKey(l2, userId);
 }
-
-export function saveLevelTestResult(l2: string, result: StoredLevelTestResult): void {
-  const history = [result, ...loadLevelTestHistory(l2)].slice(0, HISTORY_LIMIT);
-  writeJson(HISTORY_KEY(l2), history);
+export function loadLevelTestHistory(l2: string, userId?: string): StoredLevelTestResult[] {
+  return mergeLevelTestHistory(l2, readJson<StoredLevelTestResult[]>(historyKey(l2, userId), []));
+}
+export function latestLevelTestResult(l2: string, userId?: string): StoredLevelTestResult | null {
+  return loadLevelTestHistory(l2, userId)[0] ?? null;
+}
+export function saveLevelTestResult(l2: string, result: StoredLevelTestResult, userId?: string): void {
+  const history = mergeLevelTestHistory(l2, [result], loadLevelTestHistory(l2, userId));
+  writeJson(historyKey(l2, userId), history);
+  if (userId) void refreshLevelTestHistory(l2, userId);
+}
+export function canImportLevelTestHistory(l2: string): boolean {
+  return !readJson<string | null>(CLAIM_KEY(l2), null) && readJson<StoredLevelTestResult[]>(levelTestHistoryKey(l2), []).length > 0;
+}
+export async function importLevelTestHistory(l2: string, userId: string): Promise<StoredLevelTestResult[]> {
+  if (canImportLevelTestHistory(l2)) {
+    const legacy = loadLevelTestHistory(l2);
+    const merged = mergeLevelTestHistory(l2, loadLevelTestHistory(l2, userId), legacy);
+    writeJson(historyKey(l2, userId), merged);
+    if (loadLevelTestHistory(l2, userId).length === merged.length) writeJson(CLAIM_KEY(l2), userId);
+  }
+  return refreshLevelTestHistory(l2, userId);
+}
+export async function refreshLevelTestHistory(l2: string, userId?: string): Promise<StoredLevelTestResult[]> {
+  const cached = loadLevelTestHistory(l2, userId);
+  if (!userId) return cached;
+  try {
+    const remote = await syncLevelTestHistory(userId, l2, cached);
+    if (remote.accountId !== userId) throw new Error('history account mismatch');
+    const merged = mergeLevelTestHistory(l2, remote.results, loadLevelTestHistory(l2, userId));
+    writeJson(historyKey(l2, userId), merged);
+    return merged;
+  } catch { return loadLevelTestHistory(l2, userId); }
 }
 
 // ── Exposure (item hygiene) ───────────────────────────────────────────────

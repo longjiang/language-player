@@ -1147,6 +1147,8 @@
         "generating": "Antwoorden worden geschreven…",
         "generating_failed": "Deze vraag kon niet worden gemaakt.",
         "hide_answers": "Antwoorden verbergen",
+        "resume_device_test": "Test van dit apparaat hervatten",
+        "import_device_history": "Resultaten van dit apparaat importeren",
         "intro_body": "Vierentwintig korte vragen, één woord per keer. Aan het eind zie je je niveau en hoeveel woorden je kent.",
         "intro_meta": "24 vragen · ongeveer 4 minuten",
         "measured_on": "Gemeten op {count} items",

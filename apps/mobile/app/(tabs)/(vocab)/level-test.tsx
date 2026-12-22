@@ -5,6 +5,8 @@ import { Check, ChevronDown, ChevronLeft, ChevronUp, X } from 'lucide-react-nati
 import { formatNumericLevel, primaryScale } from '@langplayer/shared';
 import { baseCode } from '@langplayer/utils';
 import Toast from 'react-native-toast-message';
+import { subscribeConnectivity } from '@/lib/connectivity';
+import { useAuth } from '@/contexts/AuthContext';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useProgress } from '@/hooks/use-progress';
 import { useT } from '@/hooks/use-t';
@@ -13,7 +15,7 @@ import { PageContainer } from '@/components/layout/PageContainer';
 import { Button, buttonTextClass } from '@/components/ui/button';
 import { Pressable } from '@/components/ui/pressable';
 import { ICON_MUTED } from '@/lib/theme-colors';
-import { loadLevelTestHistory, takeLevelTestReturnTo } from '@/lib/level-test';
+import { loadLevelTestHistory, canImportLevelTestHistory, importLevelTestHistory, refreshLevelTestHistory, takeLevelTestReturnTo } from '@/lib/level-test';
 import type { StoredLevelTestResult } from '@langplayer/shared';
 
 /** Page padding for every phase of the screen: 16px top (the title must clear
@@ -29,12 +31,19 @@ const PAGE_PADDING = { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 40 
  * estimator. The only platform differences are the chrome and AsyncStorage.
  */
 export default function LevelTestScreen() {
+  const { user, loading } = useAuth();
+  const { l2Lang } = useLanguage();
+  if (loading) return <ActivityIndicator />;
+  return <LevelTestAccountScreen key={JSON.stringify([user?.id, l2Lang.code])} userId={user?.id} />;
+}
+function LevelTestAccountScreen({ userId }: { userId?: string }) {
   const { l1Lang, l2Lang } = useLanguage();
   const t = useT();
   const router = useRouter();
   const l2Code = baseCode(l2Lang.code);
   const { level: appliedLevel, setLevel } = useProgress(l2Code);
   const controller = useLevelTest({
+    userId,
     l2: l2Code,
     l1: l1Lang.code,
     l2Name: l2Lang.name,
@@ -45,15 +54,29 @@ export default function LevelTestScreen() {
   const [history, setHistory] = useState<StoredLevelTestResult[] | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [selectedResult, setSelectedResult] = useState<StoredLevelTestResult | null>(null);
+  const [canImport, setCanImport] = useState(false);
+  useEffect(() => {
+    if (!userId) return;
+    return subscribeConnectivity(state => {
+      if (state === 'online') void refreshLevelTestHistory(l2Code, userId).then(results => setHistory(previous => previous === null ? null : results));
+    });
+  }, [l2Code, userId]);
   useEffect(() => { setHistoryOpen(false); setHistory(null); setSelectedResult(null); }, [l2Code]);
   useEffect(() => {
     if (!historyOpen) return;
     let active = true;
-    void loadLevelTestHistory(l2Code).then((results) => {
-      if (active) setHistory(results);
-    });
+    void (async () => {
+      const cached = await loadLevelTestHistory(l2Code, userId);
+      if (active) setHistory(cached);
+      if (userId) {
+        const available = await canImportLevelTestHistory(l2Code);
+        if (active) setCanImport(available);
+        const results = await refreshLevelTestHistory(l2Code, userId);
+        if (active) setHistory(results);
+      }
+    })();
     return () => { active = false; };
-  }, [historyOpen, l2Code, controller.result]);
+  }, [historyOpen, l2Code, userId, controller.result]);
   const [showAnswers, setShowAnswers] = useState(false);
   const itemStartedAt = useRef<number>(Date.now());
   const answeredRef = useRef<string | null>(null);
@@ -131,6 +154,12 @@ export default function LevelTestScreen() {
       <PageContainer>
         <ScrollView contentContainerStyle={PAGE_PADDING}>
           {historyHeader}
+          {userId && canImport && (
+            <Button variant="outline" onPress={() => {
+              setCanImport(false);
+              void importLevelTestHistory(l2Code, userId).then(results => setHistory(previous => previous === null ? null : results));
+            }}><Text className={buttonTextClass('outline')}>{t('level_test.import_device_history')}</Text></Button>
+          )}
           {currentHistory === undefined ? <ActivityIndicator /> : currentHistory.length ? (
             <View className="gap-2">
               {currentHistory.map((result, index) => (
@@ -282,6 +311,11 @@ export default function LevelTestScreen() {
               {t('level_test.intro_meta')}
             </Text>
             <View className="w-full gap-2 pt-2">
+              {controller.hasDeviceRun && !controller.hasSavedRun && (
+                <Button variant="outline" onPress={controller.resumeDevice}>
+                  <Text className={buttonTextClass('outline')}>{t('level_test.resume_device_test')}</Text>
+                </Button>
+              )}
               {controller.hasSavedRun && (
                 <Button onPress={controller.resume}>
                   <Text className={buttonTextClass('default')}>{t('level_test.resume')}</Text>

@@ -1,5 +1,5 @@
 import { apiClient } from './client';
-import type { L2Progress, SrsFields, SettingsV2 } from '@langplayer/shared';
+import type { L2Progress, SrsFields, SettingsV2, StoredLevelTestResult } from '@langplayer/shared';
 
 /**
  * SPEC-039 5.2 — row-level endpoints for progress, SRS, and settings
@@ -133,3 +133,7 @@ export function useUserDataColumns() {
     putUserSettings,
   };
 }
+
+/** Account-bound, idempotent merge of completed level test attempts (SPEC-127). */
+export const syncLevelTestHistory = (accountId: string, l2: string, attempts: StoredLevelTestResult[]) =>
+  apiClient.post<{ accountId: string; results: StoredLevelTestResult[] }>('/level-test/history', { accountId, l2, attempts });

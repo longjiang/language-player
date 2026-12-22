@@ -1135,6 +1135,8 @@
         "generating": "正在產生選項…",
         "generating_failed": "無法產生這個問題。",
         "hide_answers": "收起答案",
+        "resume_device_test": "繼續此裝置上的測試",
+        "import_device_history": "匯入此裝置上的結果",
         "intro_body": "二十四個小問題，每次一個詞。結束後你會得到自己的等級和認識的單詞數量。",
         "intro_meta": "24 題 · 約 4 分鐘",
         "measured_on": "根據 {count} 個題目的結果",

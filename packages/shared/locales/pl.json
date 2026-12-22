@@ -1147,6 +1147,8 @@
         "generating": "Tworzenie opcji…",
         "generating_failed": "Nie udało się utworzyć pytania.",
         "hide_answers": "Ukryj odpowiedzi",
+        "resume_device_test": "Wznów test z tego urządzenia",
+        "import_device_history": "Importuj wyniki z tego urządzenia",
         "intro_body": "Dwadzieścia cztery krótkie pytania, jedno słowo na raz. Na końcu zobaczysz swój poziom i liczbę znanych słów.",
         "intro_meta": "24 pytania · około 4 minut",
         "measured_on": "Zmierzone na {count} pytaniach",
