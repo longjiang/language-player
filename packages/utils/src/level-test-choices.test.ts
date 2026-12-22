@@ -29,6 +29,9 @@ describe('prompt', () => {
     expect(prompt).toContain('"correct"');
     expect(prompt).toContain('Word: calme');
     expect(prompt).toContain('Authoritative dictionary definition (English): calm');
+    expect(prompt).toContain('Prefer short, natural everyday equivalents or translations');
+    expect(prompt).toContain('same compact length and grammatical format');
+    expect(prompt).toContain('preserving every distinct sense and its precision');
   });
 
   it('also asks for the key when the L1 is not English', () => {
@@ -184,7 +187,7 @@ describe('verified parallel choices', () => {
     expect(transport).toHaveBeenCalledTimes(2);
     expect(transport.mock.calls[1]?.[0]).not.toContain('correctChoiceId');
     expect(save).toHaveBeenCalledOnce();
-    expect(Object.keys(save.mock.calls[0]![0])[0]).toMatch(/^verified-v2:/);
+    expect(Object.keys(save.mock.calls[0]![0])[0]).toMatch(/^verified-v3:/);
     await manager.generate(request);
     expect(transport).toHaveBeenCalledTimes(2);
   });
@@ -234,9 +237,9 @@ describe('verified parallel choices', () => {
   });
   it('does not use the old unverified cached English options', async () => {
     const key = levelTestChoiceCacheKey({ l2: request.l2Name, l1:request.l1Code, head:request.head, band:request.band, correct:request.definition, pos:request.pos });
-    expect(key).toContain('verified-v2:');
+    expect(key).toContain('verified-v3:');
     const transport = vi.fn(async (prompt:string) => prompt.startsWith('Independently') ? response(prompt) : draft);
-    const manager = new LevelTestChoiceManager(transport, {load:()=>({[key.replace('verified-v2:','')]:{choices:[],correctChoiceId:'c0'}}), save:vi.fn()});
+    const manager = new LevelTestChoiceManager(transport, {load:()=>({[key.replace('verified-v3:','verified-v2:')]:{choices:[],correctChoiceId:'c0'}}), save:vi.fn()});
     expect((await manager.generate(request)).choices).toHaveLength(4);
     expect(transport).toHaveBeenCalledTimes(2);
   });

@@ -63,7 +63,7 @@ export function buildLevelTestChoicesPrompt(
     `Authoritative dictionary definition (English): ${request.definition}`,
     '',
     `First phrase or translate the correct definition in ${request.l1Name}, retaining every distinct sense and its precision. Do not add restrictions, broaden the meaning, or choose another sense.`,
-    `Use the same grammatical construction for all four options (e.g. all concise noun phrases or all infinitive phrases). Use one natural coherent definition phrase per option rather than comma-separated synonym lists; when truly distinct senses must be retained, connect them naturally with “or”. Preserve meaning even when several senses make a longer phrase necessary.`,
+    `Prefer short, natural everyday equivalents or translations over dictionary-style explanatory prose whenever possible. Use roughly the same compact length and grammatical format for all four options, preserving every distinct sense and its precision.`,
   ];
   if (retryReason) {
     lines.push(
@@ -254,7 +254,7 @@ export function levelTestChoiceCacheKey(args: {
   correct: string;
   pos?: string;
 }): string {
-  return `verified-v2:${args.l2}:${args.l1}:${args.head}:${args.band}:${md5(JSON.stringify([args.pos ?? "", args.correct]))}`;
+  return `verified-v3:${args.l2}:${args.l1}:${args.head}:${args.band}:${md5(JSON.stringify([args.pos ?? "", args.correct]))}`;
 }
 
 /** Shuffle the four options; returns the options and which one is the key. */

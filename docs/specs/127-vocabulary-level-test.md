@@ -464,11 +464,13 @@ The writer and verifier reuse the existing `/chatgpt` transport
 | Same part of speech and same register as the headword | POS is a competing predictor of item difficulty ([Hiebert et al. 2019](https://doi.org/10.3390/educsci9010008)) |
 | Plausible for a word at the given frequency band, not for the given word | Distractors from the wrong band are trivially eliminable and the 25 % floor stops being real |
 | Never a synonym, hypernym, meronym, inflection or derivative of the target; never another sense of the target | Turns a knowledge item into a semantic-discrimination or polysemy trap |
-| Every option comparable in length and precision (±30 %); no option may be the unique longest or most technical | Answer-length cueing is the classic MC giveaway (SPEC-066 adopted the same rule after its own experience) |
+| Prefer short natural everyday equivalents/translations to explanatory dictionary prose when possible; all four options use roughly the same compact length and grammatical format and preserve the authoritative meaning | Reduces unnecessarily verbose definitions and conspicuous length cues without rejecting all legitimately longest keys |
 | Options in the learner's L1, concrete, no proper nouns, no headword quoted inside an option | — |
 | Language-specific line: short, naming the L2 | Terse prompts beat rules salad (SPEC-066's lesson) |
 
 **Verified generated key (2026-12-22).** The previous English-only literal key is superseded. For every L1 the writer must phrase all four options consistently. A separate blinded verifier receives the authoritative gloss and shuffled choices, returns the sole correct choice ID and explicit equivalent-meaning, definitively-wrong-distractors and style flags. The app checks these against the writer's proposed key ID; disagreement or incomplete verification rejects the question. Both writer and verifier are probabilistic, so this is a quality guard rather than a formal guarantee of true semantic equivalence.
+
+**Compact wording (2026-12-22).** Prefer short, natural equivalents over dictionary-style explanations while retaining every distinct sense and precision. In a paired synthetic live sample (20 curated heads across Russian, Korean, Spanish, French and Japanese, plus 21 seed-selected Russian dictionary entries balanced across seven bands; English L1), the original prompt accepted 39/41 first attempts and the compact prompt accepted 40/41 with the unchanged validator and blinded verifier. Mean accepted key/distractor lengths fell from 47.8/48.1 to 29.4/28.2 characters. Strict-longest keys occurred in 7/39 (18%) and 12/40 (30%) respectively; tied-longest keys occurred in 5/39 and 4/40. This is evidence of brevity, not proven improvement in rank bias against the original prompt; a separate observed learner run had 15/24 strict-longest keys. Do not reject every longest key, which would make length a reverse cue. Keep the existing conspicuous-length guard and semantic verifier, and measure future samples before stronger rank mitigation.
 
 **Validation** (`validateLevelTestChoices`, shared, pure): 3 distinct confounders after
 normalization; none equal to, containing, or contained by the correct answer; none a transcript
@@ -484,7 +486,7 @@ request), then the item is **replaced** (D6).
 
 **Cache** — `LevelTestChoiceManager` (shared), mirroring `SrsTestManager`: single-flight priority
 queue (user-initiated retry > current item > prefetch of the next 3), per-item cache keyed
-`verified-v2:l2:l1:head:band:sourceHash` in `localStorage` / `AsyncStorage`, up to 400 verified items, one-shot automatic retry with server cache bypass. A separate manager rather than an extension of `SrsTestManager`, whose keys and prefetch
+`verified-v3:l2:l1:head:band:sourceHash` in `localStorage` / `AsyncStorage`, up to 400 verified items; pre-compact generated-cache entries are not reused, but existing active-run choices and completed history snapshots remain unchanged; one-shot automatic retry with server cache bypass. A separate manager rather than an extension of `SrsTestManager`, whose keys and prefetch
 are card-based; generalizing the two is a follow-up if a third caller appears.
 
 **Cost** — typically 48 model calls per 24-item uncached run (one writer and one verifier each); at most two writer/verifier attempts per candidate before run-local replacement. Prefetch hides work behind answering and previously verified choices are reused. Logged as `level-test llm` with item id, attempts and
