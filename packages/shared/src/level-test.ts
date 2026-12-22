@@ -135,8 +135,12 @@ export interface LevelTestRunSnapshot {
   ladder: LevelTestBandCount[];
   /** Structurally `LevelTestState` from `@langplayer/utils`. */
   state: { startBand: number; responses: LevelTestResponse[] };
-  /** Items already fetched and not yet answered. */
+  /** Unordered candidate pool; old FIFO snapshots remain readable. */
   queue: LevelTestItem[];
+  /** Selected candidate, including verified options once shown; retained across resume/retry. */
+  currentItem?: LevelTestItem;
+  /** Bands whose candidate stock was exhausted; explicit Retry rechecks them. */
+  exhaustedBands?: number[];
   /** Invalid or explicitly skipped candidates, excluded only from this run. */
   rejectedHeads?: string[];
   startedAt: string;

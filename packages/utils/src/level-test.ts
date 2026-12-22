@@ -19,6 +19,7 @@ import type {
   LevelTestBandCount,
   LevelTestBandOutcome,
   LevelTestEntrySummary,
+  LevelTestItem,
   LevelTestResponse,
 } from '@langplayer/shared';
 
@@ -247,6 +248,33 @@ export function nextLevelTestBand(
   });
 
   return ranked.find(unCapped) ?? ranked[0]!;
+}
+
+/** Bands still eligible under the cap, including backward-compatible runs
+ * whose previous FIFO scheduler already exceeded a band cap. */
+export function eligibleLevelTestBands(state: LevelTestState, bands: number[]): number[] {
+  return bands.filter(band => state.responses.filter(response => response.band === band).length < LEVEL_TEST_MAX_PER_BAND);
+}
+
+/** Predict a single guaranteed next candidate; never prepare both branches. */
+export function levelTestPrefetchCandidate(
+  state: LevelTestState,
+  availableBands: number[],
+  pool: LevelTestItem[],
+  current: LevelTestItem,
+): LevelTestItem | undefined {
+  if (state.responses.length + 1 >= LEVEL_TEST_ITEM_COUNT) return undefined;
+  const target = (correct: boolean) => {
+    const next = recordLevelTestResponse(state, {
+      itemId: current.id, head: current.head, band: current.band, correct,
+      choiceId: '', elapsedMs: 0, answeredAt: '',
+    });
+    const bands = eligibleLevelTestBands(next, availableBands);
+    return bands.length ? nextLevelTestBand(next, bands) : undefined;
+  };
+  const correctBand = target(true);
+  return correctBand !== undefined && correctBand === target(false)
+    ? pool.find(item => item.band === correctBand) : undefined;
 }
 
 // ── Classification ────────────────────────────────────────────────────────

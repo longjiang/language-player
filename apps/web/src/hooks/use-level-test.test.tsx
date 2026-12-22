@@ -1,8 +1,11 @@
 // @vitest-environment jsdom
 import { describe, expect, it, beforeEach, vi } from 'vitest';
 import { act, renderHook, waitFor } from '@testing-library/react';
-import { useLevelTest } from '@/hooks/use-level-test';
-import { LevelTestChoiceRejectedError } from '@langplayer/utils';
+import { useLevelTest as webHook } from '@/hooks/use-level-test';
+// Import for the runtime parity harness without pulling mobile's separate
+// @/ module alias into the web TypeScript project.
+const { useLevelTest: mobileHook } = await vi.importActual<{useLevelTest: typeof webHook}>('../../../mobile/hooks/use-level-test');
+import { LevelTestChoiceRejectedError, createLevelTestState, nextLevelTestBand, recordLevelTestResponse, eligibleLevelTestBands } from '@langplayer/utils';
 
 const mocks = vi.hoisted(() => ({
   levelTestItems: vi.fn(),
@@ -18,6 +21,7 @@ vi.mock('@/lib/level-test', async (importOriginal) => {
   return {
     ...actual,
     getLevelTestChoiceManager: () => ({ generate: mocks.generate }),
+    levelTestExcludeHeads: () => [],
   };
 });
 
@@ -45,7 +49,7 @@ function served(head: string, numeric: number) {
   };
 }
 
-describe('useLevelTest (SPEC-127)', () => {
+describe.each([['web', webHook], ['mobile', mobileHook]] as const)('useLevelTest %s (SPEC-127)', (_platform, useLevelTest) => {
   beforeEach(() => {
     vi.clearAllMocks();
     localStorage.clear();
@@ -88,8 +92,7 @@ describe('useLevelTest (SPEC-127)', () => {
     expect(result.current.item?.head).toBe('calme');
     expect(result.current.item?.choices).toHaveLength(4);
     expect(result.current.answered).toBe(0);
-    // The first call builds the item on screen; the rest are the prefetch of
-    // the queue behind it, which is why the count is not exactly 1.
+    // One generated item and at most one outcome-invariant prefetch.
     expect(mocks.generate).toHaveBeenCalled();
     expect(mocks.generate.mock.calls[0]?.[0]).toMatchObject({ head: 'calme', band: 4 });
     const heads = mocks.generate.mock.calls.map((call) => (call[0] as { head: string }).head);
@@ -182,6 +185,82 @@ describe('useLevelTest (SPEC-127)', () => {
     await waitFor(() => expect(result.current.item?.head).toBe('parc'));
     expect(result.current.answered).toBe(0);
     expect(JSON.parse(localStorage.getItem('zthLevelTest:fr:run')!).rejectedHeads).toEqual(['calme']);
+  });
+
+  it.each([['low learner / high prior', 6, false], ['high learner / low prior', 2, true]] as const)('adapts every response for %s over one 35-candidate request', async (_scenario, startBand, correct) => {
+    const items = BANDS.flatMap(band => Array.from({length:5}, (_, i) => served(`b${band.numeric}-${i}`, band.numeric)));
+    mocks.levelTestItems.mockResolvedValue({ available:true, l2:'fr', scale:'cefr', bands:BANDS, items });
+    const {result} = renderHook(() => useLevelTest({ l2:'fr', l1:'en', l2Name:'French', l1Name:'English', startBand }));
+    act(() => result.current.start());
+    let expected = createLevelTestState(startBand);
+    const seen = new Set<string>(); const selectedBands: number[] = [];
+    for (let i=0;i<24;i++) {
+      await waitFor(() => expect(result.current.item).not.toBeNull());
+      const item = result.current.item!;
+      expect(item.band).toBe(nextLevelTestBand(expected, eligibleLevelTestBands(expected, [1,2,3,4,5,6,7])));
+      expect(seen.has(item.head)).toBe(false);
+      seen.add(item.head); selectedBands.push(item.band);
+      expected = recordLevelTestResponse(expected, { itemId:item.id, head:item.head, band:item.band, correct, choiceId:correct?'c0':'c1', elapsedMs:500, answeredAt:'' });
+      act(() => result.current.answer(correct?'c0':'c1', 500));
+      await waitFor(() => expect(result.current.answered).toBe(i+1));
+      if (i<23) await waitFor(() => expect(result.current.item?.id).not.toBe(item.id));
+    }
+    await waitFor(() => expect(result.current.phase).toBe('finished'));
+    expect(result.current.result?.answered).toBe(24);
+    expect(result.current.result?.responses).toHaveLength(24);
+    expect(result.current.result?.bands.every(b => b.items <= 5)).toBe(true);
+    expect(selectedBands.slice(0,2)).toEqual([startBand-1,startBand+1]);
+    expect(selectedBands.slice(0,12).some(b=>correct?b>=5:b<=2)).toBe(true);
+    expect(mocks.levelTestItems).toHaveBeenCalledTimes(1);
+    expect(mocks.levelTestItems.mock.calls[0]?.[0]).toMatchObject({ bands:[1,2,3,4,5,6,7], perBand:5 });
+    expect(new Set(mocks.generate.mock.calls.map(([req]) => req.head))).toEqual(seen);
+  }, 15000);
+
+  it('refills only a selected band after rejection; retains the existing pool', async () => {
+    mocks.levelTestItems.mockResolvedValueOnce({available:true,l2:'fr',scale:'cefr',bands:BANDS,items:[served('reject',3),served('other',5)]})
+      .mockResolvedValueOnce({available:true,l2:'fr',scale:'cefr',bands:BANDS,items:[served('replacement',3)]});
+    mocks.generate.mockImplementation(async ({head}) => {
+      if (head==='reject') throw new LevelTestChoiceRejectedError('bad choices');
+      return {choices:[{id:'c0',text:'correct'}],correctChoiceId:'c0',keySource:'model'};
+    });
+    const {result}=renderHook(()=>useLevelTest({l2:'fr',l1:'en',l2Name:'French',l1Name:'English',startBand:4}));
+    act(()=>result.current.start());
+    await waitFor(()=>expect(result.current.item?.head).toBe('replacement'));
+    expect(mocks.levelTestItems.mock.calls[1]?.[0]).toMatchObject({bands:[3],perBand:5});
+    expect(mocks.levelTestItems.mock.calls[1]?.[0].exclude).toEqual(expect.arrayContaining(['reject','other']));
+    const run=JSON.parse(localStorage.getItem('zthLevelTest:fr:run')!);
+    expect(run.queue.map((x:any)=>x.head)).toContain('other');
+    expect(run.rejectedHeads).toEqual(['reject']);
+    expect(run.state.responses).toHaveLength(0);
+  });
+
+  it('resumes the identical verified question without spending model calls on it', async () => {
+    const first=renderHook(()=>useLevelTest({l2:'fr',l1:'en',l2Name:'French',l1Name:'English',startBand:4}));
+    act(()=>first.result.current.start());
+    await waitFor(()=>expect(first.result.current.phase).toBe('running'));
+    const current=first.result.current.item;
+    first.unmount();
+    mocks.generate.mockClear();
+    const resumed=renderHook(()=>useLevelTest({l2:'fr',l1:'en',l2Name:'French',l1Name:'English',startBand:4}));
+    act(()=>resumed.result.current.resume());
+    await waitFor(()=>expect(resumed.result.current.phase).toBe('running'));
+    expect(resumed.result.current.item).toEqual(current);
+    expect(mocks.generate.mock.calls.some(([req])=>req.head===current?.head)).toBe(false);
+    expect(resumed.result.current.answered).toBe(0);
+  });
+
+  it('adopts an old FIFO snapshot without discarding answered questions or repeating capped bands', async () => {
+    const state=createLevelTestState(4);
+    for(let i=0;i<6;i++) state.responses.push({itemId:'old'+i,head:'old'+i,band:4,correct:false,choiceId:'c1',elapsedMs:500,answeredAt:''});
+    const candidate=(head:string,band:number)=>({id:`${band}:${head}`,head,band,entry:{definitions:['meaning']}});
+    localStorage.setItem('zthLevelTest:fr:run',JSON.stringify({id:'legacy',l2:'fr',scale:'cefr',ladder:BANDS,state,queue:[candidate('capped',4),...BANDS.filter(b=>b.numeric!==4).map(b=>candidate('b'+b.numeric,b.numeric))],startedAt:new Date().toISOString()}));
+    const {result}=renderHook(()=>useLevelTest({l2:'fr',l1:'en',l2Name:'French',l1Name:'English',startBand:4}));
+    act(()=>result.current.resume());
+    await waitFor(()=>expect(result.current.phase).toBe('running'));
+    expect(result.current.answered).toBe(6);
+    expect(result.current.item?.band).toBe(nextLevelTestBand(state,[1,2,3,5,6,7]));
+    expect(JSON.parse(localStorage.getItem('zthLevelTest:fr:run')!).state.responses).toEqual(state.responses);
+    expect(mocks.levelTestItems).not.toHaveBeenCalled();
   });
 
 });

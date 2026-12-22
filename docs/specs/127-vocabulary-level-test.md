@@ -345,9 +345,8 @@ likelihood:   P(correct | θ, band L) = ∫ p3( a·(θ − (b_L + ε)) ) φ(ε; 
   waste a block of items on the wrong band. The simulation assumes the start band is within one
   level of truth; a learner who self-reports two levels off loses ~1 point of exact-level accuracy
   and still lands within ±1 level 98.8 % of the time.
-- **Exhaustion** — if no eligible headword remains in the chosen band, widen to the nearest band
-  with stock; if three consecutive bands are empty, end the run early and report the SE actually
-  achieved rather than padding with repeats.
+- **Candidate pool and exhaustion** — initially fetch up to five eligible headwords per available band (up to 35, one dictionary request). Recompute the next band after every scored answer, choose a candidate from that band in the pool, and enforce the five-answered-items cap. If that band is empty, refill it excluding the entire pool, answers, rejected and recently exposed heads; if the response is empty, widen via the same ranking to another uncapped band. If none remains, surface a retryable shortage rather than repeating a word, exceeding the cap, or claiming a completed 24-answer run. A transport failure retains the selected candidate and pool; a rejected candidate is replaced without scoring. Saved pre-pool runs keep all prior answers and remaining candidates, and transition to adaptive selection when resumed. Newly displayed items persist their verified choice snapshot until answered or skipped.
+- **Adaptive prefetch** — do not generate options for the whole dictionary pool. Prepare only the selected candidate; prefetch at most one next candidate when both possible outcomes of the current question select the same available band. No speculative model calls for alternative branches.
 - **Ties** break toward the band the run has used least, then toward the lower band.
 
 No maximum-information search, no a-stratification, no Sympson–Hetter exposure control: with a
@@ -485,7 +484,7 @@ carries the rejection reason back to the model (the SPEC-066 lesson: a retry mus
 request), then the item is **replaced** (D6).
 
 **Cache** — `LevelTestChoiceManager` (shared), mirroring `SrsTestManager`: single-flight priority
-queue (user-initiated retry > current item > prefetch of the next 3), per-item cache keyed
+queue (current item before optional single outcome-invariant next-item prefetch), per-item cache keyed
 `verified-v3:l2:l1:head:band:sourceHash` in `localStorage` / `AsyncStorage`, up to 400 verified items; pre-compact generated-cache entries are not reused, but existing active-run choices and completed history snapshots remain unchanged; one-shot automatic retry with server cache bypass. A separate manager rather than an extension of `SrsTestManager`, whose keys and prefetch
 are card-based; generalizing the two is a follow-up if a third caller appears.
 
@@ -719,10 +718,10 @@ No L2 content is a key: headwords and definitions are data. No hardcoded English
 | Path | Budget |
 |---|---|
 | Intro → first item | < 1.5 s warm, < 4 s cold (one endpoint call) |
-| Item → next item | < 100 ms (queue pre-filled) |
-| Confounds | 24 `/chatgpt` calls per run, ~20 hidden by prefetch; < 300 ms per cached item |
+| Item → next item | < 100 ms when the outcome-invariant next candidate was prefetched; otherwise model generation takes time |
+| Confounds | Typically 48 `/chatgpt` calls for 24 uncached verified questions (writer + verifier); do not generate choices for unused pool candidates |
 | Run | 24 × ~8–10 s ≈ 3.5–4 min |
-| Endpoint | 6 items per call (3 bands × `perBand=2`), 4 calls + prefetch; each row carries its entry, so no N+1 |
+| Endpoint | Up to 35 candidates in one call (7 bands × `perBand=5`); refill only on selected-band shortage; each row carries its entry, so no N+1 |
 
 ## Testing
 
@@ -732,7 +731,7 @@ No L2 content is a key: headwords and definitions are data. No hardcoded English
 | Choices (unit) | Every validation rejection path; retry carries the reason; length guard; no duplicate/stem distractors; the correct option is always the entry's definition |
 | Manager (unit) | Single-flight ordering; cache TTL; prefetch cancels on item change; one-shot retry |
 | Endpoint (pytest) | Sampling respects `bands`, `perBand`, `exclude`, `seed`; counts and cumulative ladder match the index; `available: false`; no N+1 (entry attached) |
-| Web (component) | Intro → 24 answers → result; a failed generation replaces the item; apply level calls `setLevel`; resume; offline start is refused; keyboard path |
+| Web and mobile (hook/component) | Intro → adaptive 24 answers → result; enforce per-band cap, reselect after every answer, targeted refill, legacy resume and verified-current snapshot; a failed generation replaces the item; apply level calls `setLevel`; resume; offline start is refused; keyboard path |
 | Mobile (lib) | The mobile storage layer (exposure pruning, cooldown, history cap) — the screen itself is covered by the manual device run below |
 | Manual | One full run on web and on a device, against a mental model of the learner's real level; screenshot the result card |
 
@@ -908,3 +907,7 @@ On a newly completed result, group the actions directly beneath the chart: equal
 ### Keep assessment controls focused (2026-12-22)
 
 Past scores is available from the start/resume screen and the completed result screen, not from an active assessment (answering, loading/generating, or paused/error Retry/Skip). This avoids distracting the learner during test-taking. History navigation itself remains read-only; a stored resumable run is not changed by browsing past scores before resuming.
+
+### Adaptive pool implementation (2026-12-22)
+
+The earlier client consumed ordered six-question FIFO blocks before recalculating and could exceed the five-question band cap through adjacent-band entries. A 4,000-learner seeded comparison per scenario using the existing estimator and actual FIFO ordering found within-one-level accuracy of 99.5% vs 99.2% for near-correct priors, 91.1% vs 93.7% for arbitrary start levels, 41.7% vs 74.8% for a Pre-A1 learner starting at C1, and 65.2% vs 84.3% for a C2 learner starting at A1 (FIFO vs per-answer adaptive pool). Pure guessers starting at C1 landed at Pre-A1/A1 in 60.0% vs 93.0% of simulations. This supports faster adaptation without altering scoring or the prior; extreme starting-level errors still impair calibration. The local Russian endpoint served 35 candidates in roughly 0.33–0.38 s (47 KB) versus six in 0.15–0.19 s (9 KB). The pool eliminates typical repeat dictionary fetches, not model verification calls.

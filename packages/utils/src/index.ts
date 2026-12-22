@@ -453,6 +453,8 @@ export {
   levelTestKnowingProbability,
   levelTestPosterior,
   nextLevelTestBand,
+  eligibleLevelTestBands,
+  levelTestPrefetchCandidate,
   recordLevelTestResponse,
   levelTestSourceDefinition,
   trimLevelTestDefinition,
