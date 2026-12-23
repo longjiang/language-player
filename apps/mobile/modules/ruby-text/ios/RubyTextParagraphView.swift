@@ -20,11 +20,13 @@ private final class RubySelectionTextView: UITextView {
   override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
     if action == #selector(UIResponderStandardEditActions.copy(_:)) { return true }
     if action == #selector(readAloud(_:)) { return true }
+    if action == #selector(readFromHere(_:)) { return source?.selectionActionLabels?["readFromHere"] != nil }
     if action == #selector(lookUp(_:)) { return true }
     return false
   }
 
   @objc func readAloud(_ sender: Any?) { source?.emitSelectionAction("readAloud") }
+  @objc func readFromHere(_ sender: Any?) { source?.emitSelectionAction("readFromHere") }
   @objc func lookUp(_ sender: Any?) { source?.emitSelectionAction("lookUp") }
 }
 
@@ -211,11 +213,15 @@ internal final class RubyTextParagraphView: ExpoView {
   /// arrive (iOS < 16 path; 16+ uses the delegate editMenuForTextIn).
   private func refreshEditMenu() {
     guard let labels = selectionActionLabels else { return }
-    UIMenuController.shared.menuItems = [
+    var items = [
       UIMenuItem(title: labels["copy"] ?? "Copy", action: #selector(UIResponderStandardEditActions.copy(_:))),
       UIMenuItem(title: labels["readAloud"] ?? "Read Aloud", action: #selector(RubySelectionTextView.readAloud(_:))),
-      UIMenuItem(title: labels["lookUp"] ?? "Look Up", action: #selector(RubySelectionTextView.lookUp(_:))),
     ]
+    if let title = labels["readFromHere"] {
+      items.append(UIMenuItem(title: title, action: #selector(RubySelectionTextView.readFromHere(_:))))
+    }
+    items.append(UIMenuItem(title: labels["lookUp"] ?? "Look Up", action: #selector(RubySelectionTextView.lookUp(_:))))
+    UIMenuController.shared.menuItems = items
   }
 
   /// Collapse the current selection so a dismissed popup cannot be
@@ -758,7 +764,14 @@ extension RubyTextParagraphView: UITextViewDelegate {
     ) { [weak self] _ in
       self?.emitSelectionAction("lookUp")
     }
-    return UIMenu(children: [copy, read, lookUp])
+    var actions: [UIMenuElement] = [copy, read]
+    if let title = labels["readFromHere"] {
+      actions.append(UIAction(title: title, image: UIImage(systemName: "play.fill")) { [weak self] _ in
+        self?.emitSelectionAction("readFromHere")
+      })
+    }
+    actions.append(lookUp)
+    return UIMenu(children: actions)
   }
 }
 

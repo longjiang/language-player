@@ -1,0 +1,183 @@
+// @vitest-environment jsdom
+import { act, renderHook } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import { readerSpeechScrollTarget, readerSpeechSentences, useReaderPlayback, type ReaderSpeechCallbacks, type ReaderSpeechPage } from './reader-playback';
+
+function setup() {
+  const speak = vi.fn((_text: string, _code: string, _rate?: number, _callbacks?: ReaderSpeechCallbacks) => {});
+  const stop = vi.fn();
+  const next = vi.fn();
+  const previous = vi.fn();
+  const view = renderHook(() => useReaderPlayback(speak, stop, 'es'));
+  const page = (n: number, texts: string[], ready = true): ReaderSpeechPage => ({
+    page: n, ready, next, previous,
+    blocks: texts.map((text, i) => ({ id: String(i), text })),
+  });
+  act(() => view.result.current.updatePage(page(1, ['one', 'two', 'three'])));
+  const done = () => speak.mock.calls.at(-1)?.[3]?.onDone();
+  const interrupt = () => speak.mock.calls.at(-1)?.[3]?.onInterrupted();
+  return { view, speak, stop, next, previous, page, done, interrupt };
+}
+
+describe('continuous reader playback', () => {
+  it('starts at selected block and speaks the next only when the current one completes', () => {
+    const { view, speak, done } = setup();
+    act(() => view.result.current.start('1'));
+    expect(speak.mock.calls.map(x => x[0])).toEqual(['two']);
+    act(done);
+    expect(speak.mock.calls.map(x => x[0])).toEqual(['two', 'three']);
+    expect(view.result.current.state?.id).toBe('2');
+  });
+  it('pauses, ignores cancelled callbacks, navigates while paused and resumes selected text', () => {
+    const { view, speak, stop, done } = setup();
+    act(() => view.result.current.start('0'));
+    act(() => view.result.current.pause());
+    act(done);
+    expect(stop).toHaveBeenCalledTimes(1);
+    expect(view.result.current.state?.playing).toBe(false);
+    act(() => view.result.current.move(1));
+    expect(speak).toHaveBeenCalledTimes(1);
+    expect(view.result.current.state?.id).toBe('1');
+    act(() => view.result.current.toggle());
+    expect(speak.mock.calls.at(-1)?.[0]).toBe('two');
+  });
+  it('moves backward across pages, keeps the highlight on the last block of the previous page', () => {
+    const { view, speak, previous, page } = setup();
+    act(() => view.result.current.start('0'));
+    act(() => view.result.current.move(-1));
+    expect(previous).toHaveBeenCalledOnce();
+    act(() => view.result.current.updatePage(page(0, ['earlier', 'last'])));
+    expect(speak.mock.calls.at(-1)?.[0]).toBe('last');
+    expect(view.result.current.state?.page).toBe(0);
+  });
+  it('waits for fresh text across an OCR child unmount and skips cancelled/stale events', () => {
+    const { view, speak, next, page, done } = setup();
+    act(() => view.result.current.start('2'));
+    act(done);
+    expect(next).toHaveBeenCalledOnce();
+    act(() => view.result.current.detach());
+    act(() => view.result.current.updatePage(page(2, ['stale'], false)));
+    expect(speak).toHaveBeenCalledTimes(1);
+    expect(view.result.current.waiting).toBe(true);
+    act(() => view.result.current.updatePage(page(2, ['fresh'])));
+    expect(speak.mock.calls.at(-1)?.[0]).toBe('fresh');
+    expect(view.result.current.waiting).toBe(false);
+  });
+  it('prepares PDF text before flipping and ignores a cancelled preparation', async () => {
+    const { view, next, page, done, speak } = setup();
+    let resolve!: (ready: boolean) => void;
+    const prepare = vi.fn(() => new Promise<boolean>(r => { resolve = r; }));
+    act(() => view.result.current.updatePage({ ...page(1, ['current']), prepare }));
+    act(() => view.result.current.start('0'));
+    act(done);
+    expect(prepare).toHaveBeenCalledWith(2);
+    expect(next).not.toHaveBeenCalled();
+    await act(async () => { resolve(true); });
+    expect(next).toHaveBeenCalledOnce();
+    act(() => view.result.current.updatePage(page(2, ['next'])));
+    expect(speak.mock.calls.at(-1)?.[0]).toBe('next');
+
+    act(() => view.result.current.updatePage({ ...page(2, ['next']), prepare }));
+    act(done);
+    act(() => view.result.current.close());
+    await act(async () => { resolve(true); });
+    expect(next).toHaveBeenCalledOnce();
+  });
+  it('does not flip if adjacent text preparation fails', async () => {
+    const { view, next, page, done } = setup();
+    act(() => view.result.current.updatePage({ ...page(1, ['current']), prepare: async () => false }));
+    act(() => view.result.current.start('0'));
+    await act(async () => { done(); });
+    expect(next).not.toHaveBeenCalled();
+    expect(view.result.current.state?.playing).toBe(false);
+  });
+  it('does not double-advance when a paragraph finishes during a Next tap', () => {
+    const { view, speak, done, next, page } = setup();
+    act(() => view.result.current.updatePage(page(1, ['first', 'last'])));
+    act(() => view.result.current.start('0'));
+    const touched = view.result.current.state;
+    act(done);
+    act(() => view.result.current.move(1, false, touched));
+    expect(speak.mock.calls.map(call => call[0])).toEqual(['first', 'last']);
+    expect(next).not.toHaveBeenCalled();
+    expect(view.result.current.state?.id).toBe('1');
+  });
+  it('does not advance on error or external interruption', () => {
+    const { view, speak, interrupt, next } = setup();
+    act(() => view.result.current.start('2'));
+    act(interrupt);
+    expect(view.result.current.state?.playing).toBe(false);
+    expect(next).not.toHaveBeenCalled();
+    expect(speak).toHaveBeenCalledOnce();
+  });
+  it('manual navigation or close clears highlight and invalidates old callbacks', () => {
+    const { view, speak, stop, page, done } = setup();
+    act(() => view.result.current.start('0'));
+    act(() => view.result.current.updatePage(page(2, ['other'])));
+    expect(view.result.current.state).toBeNull();
+    expect(stop).toHaveBeenCalledOnce();
+    act(done);
+    expect(speak).toHaveBeenCalledOnce();
+    act(() => view.result.current.start('0'));
+    act(() => view.result.current.close());
+    expect(view.result.current.state).toBeNull();
+  });
+  it('ends cleanly when no page remains', () => {
+    const { view, speak, done, page } = setup();
+    act(() => view.result.current.updatePage({ ...page(1, ['last']), next: undefined }));
+    act(() => view.result.current.start('0'));
+    act(done);
+    expect(view.result.current.state).toBeNull();
+    expect(speak).toHaveBeenCalledOnce();
+  });
+});
+
+describe('quiet read-aloud scrolling', () => {
+  it('leaves comfortably visible blocks alone', () => {
+    expect(readerSpeechScrollTarget(300, 100, 0, 1000)).toBeNull();
+  });
+  it('centers at the upper and lower edges', () => {
+    expect(readerSpeechScrollTarget(1050, 100, 1000, 1000)).toBe(600);
+    expect(readerSpeechScrollTarget(1900, 50, 1000, 1000)).toBe(1425);
+  });
+  it('does not repeatedly center oversized text', () => {
+    expect(readerSpeechScrollTarget(200, 900, 0, 1000)).toBeNull();
+    expect(readerSpeechScrollTarget(1100, 900, 0, 1000)).toBe(950);
+  });
+});
+
+describe('sentence-level reader playback', () => {
+  it('retains exact trimmed source ranges across sentence punctuation', () => {
+    const text = 'Hola.  ¿Cómo estás? ¡Bien!';
+    const sentences = readerSpeechSentences('7', text);
+    expect(sentences.map(x => x.text)).toEqual(['Hola.', '¿Cómo estás?', '¡Bien!']);
+    expect(sentences.every(s => text.slice(s.start, s.end) === s.text)).toBe(true);
+    expect(sentences.map(x => x.blockId)).toEqual(['7', '7', '7']);
+    expect(readerSpeechSentences('1', '你好。再见！').map(x => x.text)).toEqual(['你好。', '再见！']);
+  });
+  it('starts from the sentence containing the selected source offset', () => {
+    const { view, speak, next } = setup();
+    const text = 'One sentence. Another sentence. Last sentence.';
+    act(() => view.result.current.updatePage({ page: 1, ready: true, next, blocks: readerSpeechSentences('0', text) }));
+    act(() => view.result.current.startBlock('0', text.indexOf('Another') + 4));
+    expect(speak.mock.calls.at(-1)?.[0]).toBe('Another sentence.');
+    expect(next).not.toHaveBeenCalled();
+  });
+  it('starts at the clicked block and skips sentences before turning a page', () => {
+    const { view, speak, next } = setup();
+    act(() => view.result.current.updatePage({ page: 1, ready: true, next, blocks: [
+      ...readerSpeechSentences('0', 'One sentence. Another sentence.'),
+      ...readerSpeechSentences('1', 'Third sentence. Final sentence.'),
+    ] }));
+    act(() => view.result.current.startBlock('0'));
+    act(() => view.result.current.move(1));
+    expect(view.result.current.state?.blockId).toBe('0');
+    expect(view.result.current.state?.text).toBe('Another sentence.');
+    act(() => view.result.current.move(1));
+    expect(view.result.current.state?.blockId).toBe('1');
+    act(() => view.result.current.move(-1));
+    expect(view.result.current.state?.text).toBe('Another sentence.');
+    expect(next).not.toHaveBeenCalled();
+    expect(speak.mock.calls.map(c => c[0])).toEqual(['One sentence.', 'Another sentence.', 'Third sentence.', 'Another sentence.']);
+  });
+});

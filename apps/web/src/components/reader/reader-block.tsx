@@ -1,6 +1,8 @@
 'use client';
 
 import ReactMarkdown from 'react-markdown';
+import { useContext } from 'react';
+import { ReaderPlaybackBlockContext } from './reader-playback-context';
 import remarkGfm from 'remark-gfm';
 import { useSettingsContext } from '@/providers/settings-provider';
 import { useTextScale } from '@/hooks/use-text-scale';
@@ -101,7 +103,11 @@ export function ReaderTextBlock({
   // knows its own L2 via the `l2Code` prop, so it reads that language's value.
   const showTranslation = getL2(l2Code).display.translation;
   const Tag = blockTag(block);
-  const formats = extraFormats?.length ? [...block.formats, ...extraFormats] : block.formats;
+  const playback = useContext(ReaderPlaybackBlockContext);
+  const speechRange = playback?.text === block.text ? playback.range : undefined;
+  const formats = speechRange || extraFormats?.length
+    ? [...block.formats, ...(extraFormats ?? []), ...(speechRange ? [{ ...speechRange, type: 'highlight' as const }] : [])]
+    : block.formats;
   const translation = showTranslation ? (rctx.translation ?? null) : null;
   const isLoading = loadingProp ?? (showTranslation && !rctx.translation);
 
@@ -144,6 +150,7 @@ export function ReaderTextBlock({
               onOpenLink={onOpenLink}
               onImageClick={onImageClick}
               selectionDictionary
+              onReadFromHere={playback?.text === block.text ? playback.start : undefined}
               deferTokenization={deferTokenization}
               onTokenHover={onTokenHover}
             />

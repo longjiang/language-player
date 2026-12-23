@@ -3,12 +3,16 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { OCR_RERECOGNIZE_LIMIT, type LemmatizedToken, type SavedWordContext } from '@langplayer/shared';
 import { useT } from '@/hooks/use-t';
+import { useSpeech } from '@/hooks/use-speech';
+import { useReaderPlayback, readerSpeechScrollTarget, readerSpeechSentences, type ReaderPlayback } from '@langplayer/utils';
+import { ReaderPlaybackBlockContext } from './reader-playback-context';
 import { useGlyphLang } from '@/hooks/use-glyph-lang';
 import { useSettingsContext } from '@/providers/settings-provider';
 import { TokenizedText } from '@/components/tokenized-text';
 import { TextActionMenu } from '@/components/text-action-menu';
 import { Switch } from '@/components/ui/switch';
 import { Button } from '@/components/ui/button';
+import { VoicePicker } from '@/components/voice-picker';
 import {
   Dialog,
   DialogContent,
@@ -28,7 +32,7 @@ import type { BookLocation } from '@/lib/epub-book-types';
 import { READER_DEFAULT_LEADING, readerHorizontalPadding as defaultReaderHorizontalPadding } from '@/lib/reader-layout';
 import { isReaderTapSuppressed } from '@/lib/reader-tap-guard';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { ArrowDown, Copy, Ellipsis, ChevronLeft, ChevronRight, ExternalLink, FilePenLine, History, Languages, List, Loader2, RefreshCw, Search, Sparkles } from 'lucide-react';
+import { ArrowDown, Copy, Ellipsis, Pause, Play, Speech, X, ChevronLeft, ChevronRight, ExternalLink, FilePenLine, History, Languages, List, Loader2, RefreshCw, Search, Sparkles } from 'lucide-react';
 
 export type { BlockRenderCtx, ReaderLoc, ReaderPageItem } from '@/hooks/use-paginated-reader';
 
@@ -68,6 +72,8 @@ function stripMarkdown(md: string): string {
  * only the hook's internals change.
  */
 export interface PaginatedReaderProps {
+  playback?: ReaderPlayback;
+  prepareSpeechPage?: (page: number) => Promise<boolean>;
   source?: { page: number; totalPages: number; select: (page: number) => void };
   /** Markdown stream (notes / web reader). Mutually exclusive with `book`. */
   blocks?: ReaderBlock[] | null;
@@ -177,6 +183,8 @@ export interface PaginatedReaderProps {
 }
 
 export function PaginatedReader({
+  playback: externalPlayback,
+  prepareSpeechPage,
   blocks,
   book,
   location,
@@ -263,6 +271,66 @@ export function PaginatedReader({
     nextPage: () => { if (source.page < source.totalPages) source.select(source.page + 1); },
   } : internal;
 
+  const readerChromeRef = useRef<HTMLDivElement>(null);
+  const [readerChromeHeight, setReaderChromeHeight] = useState(0);
+  useEffect(() => {
+    const element = readerChromeRef.current;
+    if (!element) return;
+    const measure = () => setReaderChromeHeight(element.offsetHeight);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+  const speechBarBottom = bottomPanel && (!immersive || chromeVisible)
+    ? Math.max(72, readerChromeHeight + 16) : 72;
+
+  const speech = useSpeech();
+  const localPlayback = useReaderPlayback(speech.speak, speech.stop, l2.code);
+  const playback = externalPlayback ?? localPlayback;
+  const [speechSettingsOpen, setSpeechSettingsOpen] = useState(false);
+  const changeSpeechSettingsOpen = (open: boolean) => {
+    if (open) playback.pause();
+    else speech.stop();
+    setSpeechSettingsOpen(open);
+  };
+  const speechPressRef = useRef<typeof playback.state>(null);
+  const moveSpeech = (direction: -1 | 1) => {
+    const expected = speechPressRef.current ?? playback.state;
+    speechPressRef.current = null;
+    playback.move(direction, false, expected);
+  };
+  const { updatePage: updateSpeechPage, detach: detachSpeechPage } = playback;
+  useEffect(() => {
+    updateSpeechPage({
+      page: pager.page, ready: !pager.measuring && pager.pageBlocks.length > 0 && (!source || !blocks || pager.pageBlocks.every(item => blocks.includes(item.block))),
+      blocks: pager.pageBlocks.flatMap((item, index) => item.kind === 'text' && item.text.trim()
+        ? readerSpeechSentences(String(index), item.text) : []),
+      previous: pager.hasPrev ? pager.prevPage : undefined,
+      next: pager.hasNext ? pager.nextPage : undefined,
+      prepare: prepareSpeechPage,
+    });
+  }, [updateSpeechPage, pager.page, pager.pageBlocks, pager.measuring, pager.hasPrev, pager.hasNext, pager.prevPage, pager.nextPage, prepareSpeechPage, source, blocks]);
+  useEffect(() => () => detachSpeechPage(), [detachSpeechPage]);
+  useEffect(() => {
+    if (playback.waiting || !playback.state?.playing || playback.state.page !== pager.page) return;
+    const raf = requestAnimationFrame(() => {
+      const viewport = pager.viewportRef.current;
+      const active = viewport?.querySelector<HTMLElement>('[data-reader-speech-active]');
+      if (!viewport || !active) return;
+      const marks = Array.from(active.querySelectorAll<HTMLElement>('[data-reader-range-highlight]'));
+      const rects = marks.flatMap(mark => Array.from(mark.getClientRects())).filter(rect => rect.height > 0);
+      const rect = rects.length ? {
+        top: Math.min(...rects.map(rect => rect.top)),
+        height: Math.max(...rects.map(rect => rect.bottom)) - Math.min(...rects.map(rect => rect.top)),
+      } : active.getBoundingClientRect();
+      const bounds = viewport.getBoundingClientRect();
+      const target = readerSpeechScrollTarget(rect.top - bounds.top + viewport.scrollTop, rect.height, viewport.scrollTop, viewport.clientHeight, viewport.scrollHeight - viewport.clientHeight);
+      if (target !== null) viewport.scrollTo({ top: target, behavior: 'smooth' });
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [playback.state?.id, playback.state?.page, playback.state?.playing, playback.waiting, pager.page, pager.viewportRef]);
+
   // ── Go-to-page dialog (mobile parity: click the page counter) ──
   const [moreOpen, setMoreOpen] = useState(false);
   const [actionsOpen, setActionsOpen] = useState(false);
@@ -284,7 +352,7 @@ export function PaginatedReader({
   // (see below), so a long page is read by scrolling before advancing.
   const { prevPage, nextPage } = pager;
   useEffect(() => {
-    if (disableKeyboardPaging) return;
+    if (disableKeyboardPaging || speechSettingsOpen) return;
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
       if (target?.closest?.('input, textarea, select, [contenteditable="true"]')) return;
@@ -296,7 +364,7 @@ export function PaginatedReader({
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [prevPage, nextPage, disableKeyboardPaging]);
+  }, [prevPage, nextPage, disableKeyboardPaging, speechSettingsOpen]);
 
   // ── Space scrolls the page (never turns it) ──
   // A page that overflows the viewport (a tall block, or a translation taller
@@ -304,7 +372,7 @@ export function PaginatedReader({
   // Shift+Space scrolls up. At the top/bottom nothing else happens — page
   // turns stay on the arrow keys and buttons.
   useEffect(() => {
-    if (disableKeyboardPaging) return;
+    if (disableKeyboardPaging || speechSettingsOpen) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== ' ') return;
       const target = e.target as HTMLElement | null;
@@ -317,7 +385,7 @@ export function PaginatedReader({
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [disableKeyboardPaging, pager.viewportRef]);
+  }, [disableKeyboardPaging, speechSettingsOpen, pager.viewportRef]);
 
   // ── Long-page scroll affordance (down-arrow) ──
   // When the current page overflows the viewport, a floating down-arrow sits
@@ -686,22 +754,52 @@ export function PaginatedReader({
               <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
             </div>
           ) : (
-            pager.pageBlocks.map((item) =>
-              renderBlock(item, {
+            pager.pageBlocks.map((item, index) => {
+              const id = String(index);
+              const active = !playback.waiting && !!playback.state?.playing && playback.state.page === pager.page && playback.state.blockId === id;
+              const range = active && playback.state?.start !== undefined && playback.state.end !== undefined
+                ? { start: playback.state.start, end: playback.state.end } : undefined;
+              const value = item.kind === 'text' ? {
+                text: item.text, id, active, range,
+                start: (offset?: number) => playback.startBlock(id, offset),
+              } : null;
+              return <ReaderPlaybackBlockContext.Provider key={item.key} value={value}>
+              {renderBlock(item, {
                 tokens: pager.tokenCache[item.key],
                 translation: showTranslation ? pager.blockTranslations[item.key] : undefined,
                 isTranslating: pager.isTranslating && !pager.blockTranslations[item.key],
-              }),
-            )
+              })}
+              </ReaderPlaybackBlockContext.Provider>;
+            })
           )}
         </div>
       </div>
+
+      {playback.state && (
+        <div className="absolute inset-x-0 z-30 flex justify-center pointer-events-none" style={{ bottom: speechBarBottom }}>
+          <div className="pointer-events-auto flex items-center gap-1 rounded-full border border-border bg-card p-1 shadow-lg" role="group" aria-label={t('action.speak')} onClick={event => event.stopPropagation()}>
+            <Button variant="ghost" size="icon" className="bg-muted" style={{ borderRadius: "50%" }} aria-label={t('setting.speech')} title={t('setting.speech')} onClick={() => changeSpeechSettingsOpen(true)}><Speech className="h-5 w-5" /></Button>
+            <Button variant="ghost" size="icon" style={{ borderRadius: "50%" }} aria-label={t('action.previous')} title={t('action.previous')} disabled={playback.waiting} onPointerDown={() => { speechPressRef.current = playback.state; }} onPointerCancel={() => { speechPressRef.current = null; }} onClick={() => moveSpeech(-1)}><ChevronLeft className="h-5 w-5" /></Button>
+            <Button variant="ghost" size="icon" style={{ borderRadius: "50%" }} aria-label={t(playback.state.playing ? 'action.pause' : 'action.play')} title={t(playback.state.playing ? 'action.pause' : 'action.play')} onClick={playback.toggle}>{playback.state.playing ? <Pause className="h-5 w-5" /> : <Play className="h-5 w-5" />}</Button>
+            <Button variant="ghost" size="icon" style={{ borderRadius: "50%" }} aria-label={t('action.next')} title={t('action.next')} disabled={playback.waiting} onPointerDown={() => { speechPressRef.current = playback.state; }} onPointerCancel={() => { speechPressRef.current = null; }} onClick={() => moveSpeech(1)}><ChevronRight className="h-5 w-5" /></Button>
+            <Button variant="ghost" size="icon" style={{ borderRadius: "50%" }} aria-label={t('action.close')} title={t('action.close')} onClick={playback.close}><X className="h-5 w-5" /></Button>
+          </div>
+        </div>
+      )}
+
+      <Dialog open={speechSettingsOpen} onOpenChange={changeSpeechSettingsOpen}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>{t('setting.speech')}</DialogTitle></DialogHeader>
+          <VoicePicker />
+        </DialogContent>
+      </Dialog>
 
       {/* Page navigation + translation — the immersive reader floats it over
           the reserved bottom strip; non-immersive readers keep it in flow.
           The optional bottom panel (PDF page carousel) sits just above the bar
           and slides away with the chrome. */}
       <div
+        ref={readerChromeRef}
         className={
           immersive
             ? 'absolute inset-x-0 bottom-0 z-20 flex flex-col transition-transform duration-300'

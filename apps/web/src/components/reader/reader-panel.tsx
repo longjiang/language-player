@@ -52,6 +52,7 @@ import {
 
 export interface ReaderPanelProps {
   source?: React.ComponentProps<typeof PaginatedReader>['source'];
+  playback?: React.ComponentProps<typeof PaginatedReader>['playback'];
   l2: { code: string; name: string; direction?: string };
   l1: { code: string; name: string };
   text: string;
@@ -133,6 +134,7 @@ export function ReaderPanel({
   sidebarVisible = false,
   onNewNote,
   source,
+  playback,
   onOpenSidebar,
   initialLocation,
   onLocationChange,
@@ -449,6 +451,7 @@ export function ReaderPanel({
       {/* Read mode — shared paginated reader */}
       {activeTab === 'read' && text && (
         <PaginatedReader
+          playback={playback}
           source={source}
           blocks={blocks}
           text={text}

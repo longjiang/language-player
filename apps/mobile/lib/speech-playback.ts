@@ -20,7 +20,7 @@ export async function playSpeech(text: string, options: Speech.SpeechOptions) {
     } catch (error) {
       speechLogger.log('iOS speech audio setup failed, using current session', error);
     }
-    if (current !== request) return;
+    if (current !== request) { options.onStopped?.(); return; }
     options = { ...options, useApplicationAudioSession: true };
   }
   Speech.speak(text, options);

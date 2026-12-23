@@ -1,7 +1,8 @@
 'use client';
 
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { useT } from '@/hooks/use-t';
+import { ReaderPlaybackBlockContext } from '@/components/reader/reader-playback-context';
 import { useLanguage } from '@/providers/language-provider';
 import { useGlyphLang } from '@/hooks/use-glyph-lang';
 import { useSettingsContext } from '@/providers/settings-provider';
@@ -139,6 +140,8 @@ export function TextActionMenu({
   sideBySideGapPx,
   children,
 }: TextActionMenuProps) {
+  const readerBlock = useContext(ReaderPlaybackBlockContext);
+  const readerPlayback = readerBlock?.text === text ? readerBlock : null;
   const t = useT();
   const { l1 } = useLanguage();
   const { getL2, tokenizedText } = useSettingsContext();
@@ -258,7 +261,7 @@ export function TextActionMenu({
     { kind: 'copy', icon: Copy, label: t('action.copy'), onClick: handleCopy },
     ...(hideSpeak
       ? []
-      : [{ kind: 'speak', icon: isSpeaking ? Square : Volume2, label: isSpeaking ? t('action.stop') : t('action.speak'), onClick: handleSpeak }]),
+      : [{ kind: 'speak', icon: isSpeaking ? Square : Volume2, label: isSpeaking ? t('action.stop') : t('action.speak'), onClick: readerPlayback ? () => readerPlayback.start() : handleSpeak }]),
     { kind: 'explain', icon: Sparkles, label: t('action.let_ai_explain'), onClick: () => setAskAiOpen(true) },
     { kind: 'translate', icon: Languages, label: t('action.translation'), onClick: handleTranslate, loading: activeAction === 'translate' && !translateText && !translateError },
   ];
@@ -277,6 +280,7 @@ export function TextActionMenu({
           className={centered ? 'w-max max-w-full min-w-0' : 'min-w-0'}
           style={centered ? undefined : { flexBasis: 0, flexGrow: l2Grow, flexShrink: 1 }}
           ref={l2Ref}
+          data-reader-speech-active={readerPlayback?.active || undefined}
         >
           {children}
         </div>

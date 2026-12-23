@@ -278,3 +278,11 @@ All six tasks are implemented and committed; `tsc --noEmit` (apps/mobile) and th
   still disappears, the new `selection collapsed from … after …ms` /
   `collapseSelection (clearSelection nonce …)` / `rebuild with a live selection …` lines say
   which path did it.
+
+### Reader selection: Read from here
+
+When the JS reader supplies a localized `readFromHere` selection-action label,
+the native iOS and Android menus insert that action after Read Aloud and before
+Look Up. It emits the selected UTF-16 range, maps its start to the source text
+and starts sentence-level continuous playback (SPEC-087). Collapse the selection
+after starting. Other text surfaces continue to show the three original items.

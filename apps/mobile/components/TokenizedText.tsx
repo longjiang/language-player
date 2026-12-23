@@ -237,6 +237,7 @@ export interface TokenizedTextProps {
   /** Delegate a word tap to an existing dictionary dialog. */
   onWordLookup?: (word: string, lemmas: string[], pronunciation: string | null, range?: { start: number; end: number } | null) => void;
   onSelectionLookup?: (selection: string, range?: { start: number; end: number } | null) => void;
+  onReadFromHere?: (offset: number) => void;
   /** Reader/video attribution context threaded to the dictionary popup's save
    *  flow: saved words carry `ctx.textTitle` (book/chapter/webpage/image
    *  title) and, from a video surface, `ctx.starttime`/`youtube_id`/
@@ -260,7 +261,7 @@ export interface TokenizedTextProps {
  *
  * While loading, shows plain undivided text.
  */
-function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTerms, highlightSourceRange, highlightEntryIds, tokens: preloadedTokens, tokenCache, tokenCacheLoaded, deferTokenization = false, blankVariant = 'slot', karaokeProgress, karaokeDimOpacity = 0.4, leading, testID, phoneticsOnHighlight = false, formats, onOpenLink, phonetics: phoneticsOverride, highlightSaved, strictReviewHighlight = false, glossTranslation, readerTranslation, quickGloss: quickGlossOverride, showDefinition: showDefinitionOverride, byeonggi: byeonggiOverride, mode: modeOverride, blankHighlighted = false, quickGlossOnBlank = false, bold, textScale, textAlign = 'left', inline = false, inlineFontSize, textColor = 'text-foreground', onTokenPress, onWordLookup, onSelectionLookup, alignWithActionMenu = false, selectionDictionary = false, onSelectionActivity, leadingIndent = false, onLineGrid, debugFontFamily, debugRubyFontFamily, debugRubyMetrics, disablePopup = false, ctx, notes }: TokenizedTextProps) {
+function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTerms, highlightSourceRange, highlightEntryIds, tokens: preloadedTokens, tokenCache, tokenCacheLoaded, deferTokenization = false, blankVariant = 'slot', karaokeProgress, karaokeDimOpacity = 0.4, leading, testID, phoneticsOnHighlight = false, formats, onOpenLink, phonetics: phoneticsOverride, highlightSaved, strictReviewHighlight = false, glossTranslation, readerTranslation, quickGloss: quickGlossOverride, showDefinition: showDefinitionOverride, byeonggi: byeonggiOverride, mode: modeOverride, blankHighlighted = false, quickGlossOnBlank = false, bold, textScale, textAlign = 'left', inline = false, inlineFontSize, textColor = 'text-foreground', onTokenPress, onWordLookup, onSelectionLookup, onReadFromHere, alignWithActionMenu = false, selectionDictionary = false, onSelectionActivity, leadingIndent = false, onLineGrid, debugFontFamily, debugRubyFontFamily, debugRubyMetrics, disablePopup = false, ctx, notes }: TokenizedTextProps) {
   const t = useT();
   // SPEC-093 / SPEC-095: strip inline markers from the text *before*
   // tokenization so the lemmatizer never sees marker junk, recording each
@@ -1218,7 +1219,7 @@ function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTe
   // Native context-menu action (SPEC-033 revision): "Look up" opens the popup;
   // "Read aloud" speaks the selected text. Copy is handled natively.
   const handleSelectionAction = useCallback((
-    action: 'readAloud' | 'lookUp',
+    action: 'readAloud' | 'readFromHere' | 'lookUp',
     range: { start: number; end: number },
   ) => {
     if (!selectionDictionary || !selectionMap) return;
@@ -1226,6 +1227,14 @@ function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTe
     appLog(
       `[TokenizedText] 🖱 SELECTION-ACTION action=${action} start=${range.start} end=${range.end} len=${range.end - range.start}`,
     );
+    if (action === 'readFromHere') {
+      const start = selectionSourceOffset(selectionMap, Math.min(range.start, range.end));
+      if (start !== null && onReadFromHere) {
+        setClearSelectionNonce(n => n + 1);
+        onReadFromHere(start);
+      }
+      return;
+    }
     if (action === 'lookUp') {
       if (onSelectionLookup) {
         const term = selectionTermAt(selectionMap, range.start, range.end);
@@ -1243,7 +1252,7 @@ function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTe
     // readAloud
     const term = selectionTermAt(selectionMap, range.start, range.end);
     if (term.trim()) speak(term, l2Code);
-  }, [selectionDictionary, selectionMap, speak, l2Code, onSelectionLookup, text]);
+  }, [selectionDictionary, selectionMap, speak, l2Code, onSelectionLookup, onReadFromHere, text]);
 
   // A new text selection supersedes the token dictionary popup (web parity).
   useEffect(() => {
@@ -1573,6 +1582,7 @@ function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTe
               const i = item.tokenIndex;
               const token = displayTokens[i]!;
               if (!isWord(token)) {
+                const rangeHighlighted = !!tokenFormatMap[i]?.highlight;
                 // Whitespace gap tokens must get explicit dimensions: in this
                 // View-based (ruby/definition) path every token is a flex
                 // item, and Yoga collapses whitespace-only <Text> items to
@@ -1595,7 +1605,8 @@ function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTe
                     tokenId: i,
                     text: isTab ? '  ' : token.text,
                     tappable: false,
-                    color: rubyForeground,
+                    color: rangeHighlighted ? highlightForegroundHex : rubyForeground,
+                    ...(rangeHighlighted ? { background: rubyColors.highlight, backgroundAlpha: 1 } : {}),
                     readingColor: rubyMutedForeground,
                     bold: false,
                     underline: false,
@@ -1605,12 +1616,12 @@ function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTe
                   return null;
                 }
                 return (
-                  <View key={i} className="items-center" style={whitespaceStyle}>
+                  <View key={i} className={`items-center ${rangeHighlighted && !isNewline ? "bg-highlight" : ""}`} style={whitespaceStyle}>
                     {isRubyMode && !isNewline && (
                       <View style={{ height: readingSize, marginBottom: -rubyPull }} />
                     )}
                     {!isNewline && (
-                      <Text lang={glyphLang} style={[textStyle, { lineHeight: baseLeading }]} className={textColor}><RareGlyphText text={token.text} /></Text>
+                      <Text lang={glyphLang} style={[textStyle, { lineHeight: baseLeading }]} className={rangeHighlighted ? "text-highlight-foreground" : textColor}><RareGlyphText text={token.text} /></Text>
                     )}
                     {/* Universal definition slot: when showDefinition is on, every token
                         gets a slot of the same height so all word texts share a baseline.
@@ -1882,7 +1893,7 @@ function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTe
                     onSelectionChange={selectionDictionary ? handleNativeSelection : undefined}
                     onSelectionAction={selectionDictionary ? handleSelectionAction : undefined}
                     selectionActionLabels={selectionDictionary
-                      ? { copy: t('action.copy'), readAloud: t('action.read_aloud'), lookUp: t('action.look_up') }
+                      ? { copy: t('action.copy'), readAloud: t('action.read_aloud'), ...(onReadFromHere ? { readFromHere: t('action.read_from_here') } : {}), lookUp: t('action.look_up') }
                       : undefined}
                     clearSelection={clearSelectionNonce}
                     onLineGrid={onLineGrid}
@@ -2170,6 +2181,7 @@ function tokenizedTextPropsEqual(prev: TokenizedTextProps, next: TokenizedTextPr
     prev.onTokenPress === next.onTokenPress &&
     prev.onWordLookup === next.onWordLookup &&
     prev.onSelectionLookup === next.onSelectionLookup &&
+    prev.onReadFromHere === next.onReadFromHere &&
     prev.selectionDictionary === next.selectionDictionary &&
     prev.onSelectionActivity === next.onSelectionActivity &&
     prev.leadingIndent === next.leadingIndent &&

@@ -20,6 +20,7 @@ import { DictionaryPopup } from '@/components/dictionary-popup';
 import { SelectionTooltip } from '@/components/selection-tooltip';
 import { createPortal } from 'react-dom';
 import { useSpeech } from '@/hooks/use-speech';
+import { useReaderPlayback } from '@langplayer/utils';
 import { copyText } from '@/lib/clipboard';
 import { pdfSavedGlossTargets, pdfSavedMatches, pdfSavedPhraseForWord, pdfSelectionEnd, pdfWordAt, pdfWordRange, type PdfGlossLabel, type PdfPageWord, type PdfPageWordMap, type PdfWordBounds } from '@/lib/pdf-page-words';
 import { pdfPageTranslations, pdfTranslatedSentence, pdfTextViewSentence } from '@/lib/pdf-page-translation';
@@ -186,6 +187,10 @@ export function PdfReaderPanel({
   const [rangeSelection, setRangeSelection] = useState<(PageLookup & { ready: boolean }) | null>(null);
   const activeRange = original && rangeSelection?.page === currentPage ? rangeSelection : null;
   const { speak, stop, isSpeaking } = useSpeech();
+  const playback = useReaderPlayback(speak, stop, l2.code);
+  const closePlayback = playback.close;
+  useEffect(() => { if (original || ocrFailure) closePlayback(); }, [original, ocrFailure, closePlayback]);
+  useEffect(() => () => closePlayback(), [sourceId, closePlayback]);
   const clearRange = useCallback(() => setRangeSelection(null), []);
   useEffect(() => {
     if (!activeRange?.ready) return;
@@ -725,6 +730,8 @@ export function PdfReaderPanel({
           onRetry={() => void openPage(currentPage)} onShowOriginal={toggleOriginal} />
       ) : (
         <PaginatedReader
+              playback={playback}
+              prepareSpeechPage={async page => !!(await loadPage(page, false)).trim()}
               source={{ page: currentPage, totalPages: pageCount, select: openPage }}
               blocks={converted?.blocks ?? []}
               text={converted?.md}

@@ -17,6 +17,8 @@ import { useT } from '@/hooks/use-t';
 import { useResponsive } from '@/hooks/use-responsive';
 import { useEpubPagination } from '@/hooks/use-epub-pagination';
 import { PaginatedReader } from '@/components/reader/PaginatedReader';
+import { useSpeech } from '@/hooks/use-speech';
+import { useReaderPlayback } from '@langplayer/utils';
 import { TextRecognitionError } from '@/components/reader/TextRecognitionError';
 import { OfflineModeError } from '@/lib/offline-mode';
 import { isRecognitionOffline, restoreRecognitionFailure, shelfOfflineMessage, type RecognitionFailure } from '@/lib/reader-recognition-state';
@@ -355,6 +357,11 @@ export default function ImageReaderScreen() {
   const [notice, setNotice] = useState<string | null>(null);
   /** Immersive reader chrome: hidden by default, toggled by tapping blank space. */
   const [original, setOriginal] = useState(false);
+  const readerSpeech = useSpeech();
+  const playback = useReaderPlayback(readerSpeech.speak, readerSpeech.stop, l2Lang.code);
+  const closePlayback = playback.close;
+  useEffect(() => { if (original || !currentId) closePlayback(); }, [original, currentId, closePlayback]);
+  useFocusEffect(useCallback(() => () => closePlayback(), [closePlayback]));
   const [chromeVisible, setChromeVisible] = useState(false);
   const topChromeTranslateY = useRef(new Animated.Value(-160)).current;
   useEffect(() => {
@@ -2052,6 +2059,7 @@ export default function ImageReaderScreen() {
           ) : (
             <View className="min-h-0 flex-1">
               <PaginatedReader
+                playback={playback}
                 blocks={pagination.blocks}
                 visibleBlocks={pagination.visibleBlocks}
                 page={sourceIndex}

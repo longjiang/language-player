@@ -130,13 +130,13 @@ export interface NativeRubyTextParagraphProps {
    *  native selection context-menu items (Copy / Read Aloud / Look Up).
    *  `start`/`end` are UTF-16 offsets into the base text at action time.
    *  Copy is handled natively by the platform and not emitted. */
-  onSelectionAction?: (event: { nativeEvent: { action: 'readAloud' | 'lookUp'; start: number; end: number } }) => void;
+  onSelectionAction?: (event: { nativeEvent: { action: 'readAloud' | 'readFromHere' | 'lookUp'; start: number; end: number } }) => void;
   /** Bump to collapse the native selection (dictionary popup dismiss) —
    *  SPEC-084 Task 1.3. */
   clearSelection?: number;
   /** Localized labels for the native selection context-menu items (Copy /
    *  Read Aloud / Look Up). Passed from JS so the native menu respects the
    *  app's i18n (SPEC-033 tooltip revision). */
-  selectionActionLabels?: { copy: string; readAloud: string; lookUp: string };
+  selectionActionLabels?: { copy: string; readAloud: string; readFromHere?: string; lookUp: string };
   style?: ViewStyle | ViewStyle[];
 }

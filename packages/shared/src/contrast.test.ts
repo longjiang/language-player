@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { lightSemantic, darkSemantic } from './tokens';
 import {
   WCAG_AA_LARGE_TEXT,
   WCAG_AA_NORMAL_TEXT,
@@ -77,5 +78,11 @@ describe('contrast helpers (SPEC-142)', () => {
   it('formats resolved colors as hex for React Native inline styles', () => {
     expect(rgbToHex([255, 255, 255])).toBe('#ffffff');
     expect(rgbToHex([127.5, 0, 255])).toBe('#8000ff');
+  });
+});
+
+describe('read-aloud highlight', () => {
+  it.each([['light', lightSemantic], ['dark', darkSemantic]] as const)('preserves AA normal text contrast in the %s theme', (_theme, colors) => {
+    expect(contrastRatio(hslChannelsToRgb(colors.foreground), hslChannelsToRgb(colors.highlight))).toBeGreaterThanOrEqual(WCAG_AA_NORMAL_TEXT);
   });
 });

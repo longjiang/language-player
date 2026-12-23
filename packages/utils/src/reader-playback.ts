@@ -1,0 +1,234 @@
+'use client';
+
+import { useEffect, useRef, useState } from 'react';
+import { segmentSentences } from './sentence-map';
+
+export interface ReaderSpeechCallbacks {
+  onDone: () => void;
+  onInterrupted: () => void;
+}
+export interface ReaderSpeechBlock {
+  id: string;
+  text: string;
+  /** Display block ID and exact source character range for this sentence. */
+  blockId?: string;
+  start?: number;
+  end?: number;
+}
+export function readerSpeechSentences(blockId: string, text: string): ReaderSpeechBlock[] {
+  return segmentSentences(text).flatMap((range, i) => {
+    const raw = text.slice(range.start, range.end);
+    const spoken = raw.trim();
+    if (!spoken) return [];
+    const start = range.start + raw.indexOf(spoken);
+    return [{ id: `${blockId}:${i}`, blockId, start, end: start + spoken.length, text: spoken }];
+  });
+}
+export interface ReaderSpeechPage {
+  page: number;
+  ready: boolean;
+  blocks: ReaderSpeechBlock[];
+  previous?: () => void;
+  next?: () => void;
+  prepare?: (page: number) => Promise<boolean>;
+}
+type State = (ReaderSpeechBlock & { page: number; playing: boolean }) | null;
+interface Controls {
+  close(): void;
+  play(block: ReaderSpeechBlock, page: number, playing: boolean): void;
+  start(id: string): void;
+  startBlock(blockId: string, offset?: number): void;
+  pause(): void;
+  toggle(): void;
+  move(direction: -1 | 1, completed?: boolean, expected?: State): void;
+  requestTurn(page: ReaderSpeechPage, direction: -1 | 1, playing: boolean): void;
+  updatePage(page: ReaderSpeechPage): void;
+  detach(): void;
+}
+type Pending = { from: number; direction: -1 | 1; playing: boolean; preparing: boolean };
+type Speak = (text: string, code: string, rate?: number, callbacks?: ReaderSpeechCallbacks) => void;
+
+/** Center only on crossing the comfort zone; return null for no scroll. */
+export function readerSpeechScrollTarget(top: number, height: number, scroll: number, viewport: number, maxScroll = Infinity): number | null {
+  if (viewport <= 0 || height <= 0) return null;
+  const inset = viewport * 0.15;
+  if (height > viewport * 0.7) {
+    if (top >= scroll + inset && top <= scroll + viewport - inset) return null;
+    const target = Math.min(maxScroll, Math.max(0, top - inset));
+    return Math.abs(target - scroll) < 2 ? null : target;
+  }
+  if (top >= scroll + inset && top + height <= scroll + viewport - inset) return null;
+  const target = Math.min(maxScroll, Math.max(0, top + height / 2 - viewport / 2));
+  return Math.abs(target - scroll) < 2 ? null : target;
+}
+
+/** Shared session state. Reader pages attach real text after pagination/OCR. */
+export function useReaderPlayback(speak: Speak, stop: () => void, language: string) {
+  const [state, setState] = useState<State>(null);
+  const [waiting, setWaiting] = useState(false);
+  const current = useRef<State>(null);
+  const pageRef = useRef<ReaderSpeechPage | null>(null);
+  const pending = useRef<Pending | null>(null);
+  const generation = useRef(0);
+  const engine = useRef({ speak, stop, language });
+  engine.current = { speak, stop, language };
+
+  // A single stable controller is shared by the reader and asynchronous callbacks.
+  const controls = useRef<Controls>({
+    close() {
+      generation.current++;
+      const playing = current.current?.playing && !pending.current;
+      pending.current = null;
+      current.current = null;
+      setState(null);
+      setWaiting(false);
+      if (playing) engine.current.stop();
+    },
+    play(block: ReaderSpeechBlock, page: number, playing: boolean) {
+      const serial = ++generation.current;
+      const wasPlaying = current.current?.playing && !pending.current;
+      pending.current = null;
+      setWaiting(false);
+      const next = { ...block, page, playing };
+      current.current = next;
+      setState(next);
+      if (!playing) {
+        if (wasPlaying) engine.current.stop();
+        return;
+      }
+      try {
+        engine.current.speak(block.text, engine.current.language, undefined, {
+          onDone: () => {
+            if (serial === generation.current && current.current?.playing) controls.current.move(1, true);
+          },
+          onInterrupted: () => {
+            if (serial !== generation.current || !current.current) return;
+            const paused = { ...current.current, playing: false };
+            current.current = paused;
+            setState(paused);
+          },
+        });
+      } catch {
+        controls.current.pause();
+      }
+    },
+    start(id: string) {
+      const page = pageRef.current;
+      const block = page?.blocks.find(b => b.id === id);
+      if (page?.ready && block) controls.current.play(block, page.page, true);
+    },
+    startBlock(blockId: string, offset = 0) {
+      const sentences = pageRef.current?.blocks.filter(b => b.blockId === blockId) ?? [];
+      const item = sentences.find(b => (b.end ?? Infinity) > offset) ?? sentences.at(-1);
+      if (item) controls.current.start(item.id);
+    },
+    pause() {
+      const active = current.current;
+      if (!active || !active.playing) return;
+      generation.current++;
+      const next = { ...active, playing: false };
+      current.current = next;
+      setState(next);
+      if (pending.current) pending.current.playing = false;
+      else engine.current.stop();
+    },
+    toggle() {
+      const active = current.current;
+      if (!active) return;
+      if (active.playing) controls.current.pause();
+      else if (pending.current) {
+        pending.current.playing = true;
+        current.current = { ...active, playing: true };
+        setState(current.current);
+      } else controls.current.start(active.id);
+    },
+    move(direction: -1 | 1, completed = false, expected?: State) {
+      const active = current.current;
+      const page = pageRef.current;
+      if (!active || !page || pending.current || active.page !== page.page) return;
+      // The speech completion may arrive during a touch (pointer-down → click).
+      // A skip intended for a previously highlighted paragraph must not skip again.
+      if (expected && (expected.page !== active.page || expected.id !== active.id || expected.text !== active.text)) return;
+      if (!page.ready) return;
+      const index = page.blocks.findIndex(b => b.id === active.id);
+      if (index < 0) { controls.current.close(); return; }
+      const target = page.blocks[index + direction];
+      if (target) { controls.current.play(target, page.page, active.playing); return; }
+      const navigate = direction === 1 ? page.next : page.previous;
+      if (!navigate) {
+        if (completed) controls.current.close();
+        return;
+      }
+      generation.current++;
+      if (active.playing && !completed) engine.current.stop();
+      controls.current.requestTurn(page, direction, active.playing);
+    },
+    requestTurn(page, direction, playing) {
+      const navigate = direction === 1 ? page.next : page.previous;
+      if (!navigate) { controls.current.close(); return; }
+      const transition = { from: page.page, direction, playing, preparing: !!page.prepare };
+      pending.current = transition;
+      setWaiting(true);
+      if (!page.prepare) { navigate(); return; }
+      // Keep the current page visible while OCR/cache retrieval finishes.
+      void page.prepare(page.page + direction).then(ready => {
+        if (pending.current !== transition) return;
+        if (pageRef.current?.page !== page.page) { controls.current.close(); return; }
+        if (ready) { transition.preparing = false; navigate(); return; }
+        // No page turn on failure; retain a paused block so Next can retry.
+        pending.current = null;
+        setWaiting(false);
+        if (current.current) {
+          current.current = { ...current.current, playing: false };
+          setState(current.current);
+        }
+      }).catch(() => {
+        if (pending.current !== transition) return;
+        pending.current = null;
+        setWaiting(false);
+        if (current.current) {
+          current.current = { ...current.current, playing: false };
+          setState(current.current);
+        }
+      });
+    },
+    updatePage(page: ReaderSpeechPage) {
+      pageRef.current = page;
+      const active = current.current;
+      if (!active) return;
+      const transition = pending.current;
+      if (transition) {
+        if (page.page === transition.from) return;
+        if (transition.preparing) { controls.current.close(); return; }
+        if (!page.ready) return;
+        if (page.page !== transition.from + transition.direction) { controls.current.close(); return; }
+        const block = transition.direction === 1 ? page.blocks[0] : page.blocks.at(-1);
+        if (block) controls.current.play(block, page.page, transition.playing);
+        else {
+          const navigate = transition.direction === 1 ? page.next : page.previous;
+          if (!navigate) { controls.current.close(); return; }
+          controls.current.requestTurn(page, transition.direction, transition.playing);
+        }
+        return;
+      }
+      if (page.page !== active.page || (page.ready && !page.blocks.some(b => b.id === active.id && b.text === active.text))) controls.current.close();
+    },
+    detach() {
+      pageRef.current = null;
+      if (!pending.current && current.current) controls.current.close();
+    },
+  });
+  useEffect(() => {
+    setState(null);
+    setWaiting(false);
+    return () => {
+    generation.current++;
+    if (current.current?.playing && !pending.current) engine.current.stop();
+    current.current = null;
+    pending.current = null;
+    };
+  }, [language]);
+
+  return { ...controls.current, state, waiting };
+}
+export type ReaderPlayback = ReturnType<typeof useReaderPlayback>;

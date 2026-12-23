@@ -15,6 +15,7 @@ import { BookOpen, Copy, Square, Volume2, X } from 'lucide-react-native';
 import * as Clipboard from 'expo-clipboard';
 import { usePdfSavedWordMarks } from '@/hooks/use-pdf-saved-word-marks';
 import { useSpeech } from '@/hooks/use-speech';
+import { useReaderPlayback } from '@langplayer/utils';
 import { PDF_BASE_LONG_EDGE, PDF_SHARP_LONG_EDGE } from '@/lib/pdf-zoom-raster';
 import type { PdfTouchSelection } from './ZoomableImage';
 import { Pressable } from '@/components/ui/pressable';
@@ -240,6 +241,10 @@ export function PdfReaderPanel({
   const rangeRequest = useRef(0);
   const lastRangeMove = useRef(0);
   const { speak, stop, isSpeaking } = useSpeech();
+  const playback = useReaderPlayback(speak, stop, l2Lang.code);
+  const closePlayback = playback.close;
+  useEffect(() => { if (original || !focused || ocrFailure) closePlayback(); }, [original, focused, ocrFailure, closePlayback]);
+  useEffect(() => () => closePlayback(), [documentKey, closePlayback]);
   const selectedRange = focused && original && touchRange?.uri === uri && touchRange.page === currentPage ? touchRange : null;
   const selectedRangeRef = useRef(selectedRange);
   selectedRangeRef.current = selectedRange;
@@ -540,6 +545,8 @@ export function PdfReaderPanel({
     return (
       <View className="min-h-0 flex-1">
         <PaginatedReader
+          playback={playback}
+          prepareSpeechPage={async index => !!(await recognizePage(index + 1, false)).trim()}
           blocks={pagination.blocks}
           visibleBlocks={pagination.visibleBlocks}
           page={sourceIndex}

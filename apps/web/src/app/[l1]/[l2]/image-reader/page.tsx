@@ -21,6 +21,8 @@ import { useT } from '@/hooks/use-t';
 import { PYTHON_API_URL } from '@/lib/api-url';
 import { translateTextsKeyed } from '@/lib/translate';
 import { ReaderPanel } from '@/components/reader/reader-panel';
+import { useSpeech } from '@/hooks/use-speech';
+import { useReaderPlayback } from '@langplayer/utils';
 import { Header } from '@/components/layout/header';
 import { ReaderChromeProvider, useReaderChrome } from '@/providers/reader-chrome-provider';
 import { Button } from '@/components/ui/button';
@@ -262,6 +264,10 @@ export default function ImageReaderPage() {
   // Standard right-side sidebar: persistent collapsible panel on desktop, sheet on mobile.
   /** Immersive reader chrome: hidden by default, toggled by tapping blank space. */
   const [original, setOriginal] = useState(false);
+  const readerSpeech = useSpeech();
+  const playback = useReaderPlayback(readerSpeech.speak, readerSpeech.stop, l2.code);
+  const closePlayback = playback.close;
+  useEffect(() => { if (original || !currentId) closePlayback(); }, [original, currentId, closePlayback]);
   const [chromeVisible, setChromeVisible] = useState(false);
   const [windowWidth, setWindowWidth] = useState<number | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -1882,6 +1888,7 @@ export default function ImageReaderPage() {
                     onRetry={() => retryOcr(current)} onShowOriginal={() => setOriginal(true)} />
                 )}
                 <ReaderPanel
+                  playback={playback}
                   source={{
                     page: shelfRows.findIndex(row => row.local?.id === currentId) + 1,
                     totalPages: shelfRows.length,

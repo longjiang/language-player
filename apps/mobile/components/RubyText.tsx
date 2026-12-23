@@ -283,9 +283,9 @@ export interface RubyTextParagraphProps {
   onSelectionChange?: (range: { start: number; end: number }) => void;
   /** Reported with { action, start, end } when the user picks one of the
    *  native selection context-menu items (Copy / Read Aloud / Look Up). */
-  onSelectionAction?: (action: 'readAloud' | 'lookUp', range: { start: number; end: number }) => void;
+  onSelectionAction?: (action: 'readAloud' | 'readFromHere' | 'lookUp', range: { start: number; end: number }) => void;
   /** Localized labels for the native selection context-menu items. */
-  selectionActionLabels?: { copy: string; readAloud: string; lookUp: string };
+  selectionActionLabels?: { copy: string; readAloud: string; readFromHere?: string; lookUp: string };
   /** Bump to collapse the native selection (dictionary popup dismiss —
    *  SPEC-084). */
   clearSelection?: number;

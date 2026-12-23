@@ -73,14 +73,14 @@ function highlightPlainText(text: string, formats: FormatRange[] | undefined): R
   const out: React.ReactNode[] = [];
   let pos = 0;
   for (const f of sorted) {
-    const start = Math.max(0, Math.min(f.start, text.length));
+    const start = Math.max(pos, Math.max(0, Math.min(f.start, text.length)));
     const end = Math.max(start, Math.min(f.end, text.length));
     if (start > pos) {
       out.push(<RareGlyphText key={`t-${pos}`} text={text.slice(pos, start)} />);
     }
     if (end > start) {
       out.push(
-        <mark key={start} className={`rounded-sm px-0.5 ${HIGHLIGHT_CLASS}`}>
+        <mark key={start} data-reader-range-highlight className={HIGHLIGHT_CLASS}>
           <RareGlyphText text={text.slice(start, end)} />
         </mark>,
       );
@@ -237,6 +237,7 @@ export interface TokenizedTextProps {
   onWordLookup?: (token: LemmatizedToken, range?: { start: number; end: number }) => void;
   /** Delegate the selection menu’s Look up action to the existing dialog. */
   onSelectionLookup?: (selection: string, range?: { start: number; end: number }) => void;
+  onReadFromHere?: (offset: number) => void;
   /** Called when the pointer enters/leaves a token: the token's char range in
    *  `text` on enter (null when ranges can't be reconstructed), null on leave.
    *  Used by the readers to highlight the matching translation sentence. */
@@ -291,6 +292,7 @@ export const TokenizedText: React.FC<TokenizedTextProps> = ({
   disablePopup = false,
   onWordLookup,
   onSelectionLookup,
+  onReadFromHere,
   notes,
 }) => {
   const { l1 } = useLanguage();
@@ -413,6 +415,19 @@ export const TokenizedText: React.FC<TokenizedTextProps> = ({
     if (isSpeaking) stopTts();
     else if (textSelection) speakTts(textSelection.text, l2Code);
   }, [isSpeaking, stopTts, speakTts, textSelection, l2Code]);
+
+  const readFromSelection = useCallback(() => {
+    if (!onReadFromHere || !textSelection) return;
+    const selected = textSelection.text;
+    let start = textSelection.startOffset;
+    if (start === null || text.slice(start, start + selected.length) !== selected) {
+      const found = text.indexOf(selected);
+      if (found < 0 || text.indexOf(selected, found + 1) !== -1) return;
+      start = found;
+    }
+    clearTextSelection();
+    onReadFromHere(start);
+  }, [textSelection, text, onReadFromHere, clearTextSelection]);
 
   const openSelectionLookup = useCallback(() => {
     if (!textSelection) return;
@@ -573,8 +588,8 @@ export const TokenizedText: React.FC<TokenizedTextProps> = ({
           // Link styling wins over bold/italic/code so linked tokens always
           // read as links (their action lives in the dictionary popup).
           if (f.type === 'link') { fmt = 'link'; break; }
-          // Search matches outrank bold/italic/code, but not links.
-          if (f.type === 'highlight' || fmt === null) fmt = f.type;
+          // Text-range highlights are painted around the entire inline run below.
+          if (f.type !== 'highlight' && fmt === null) fmt = f.type;
         }
       }
       out.push(fmt);
@@ -617,8 +632,8 @@ export const TokenizedText: React.FC<TokenizedTextProps> = ({
   // tokenFormatStyles — tokens concatenate back to `text` or we bail). Only
   // computed when a hover listener is attached.
   const tokenRanges = useMemo(() => {
-    if (!onTokenHover && !readerTranslation && !onWordLookup && !highlightSourceRange) return null;
-    if ((onWordLookup || highlightSourceRange) && displayTokens.map(token => token.text).join('') !== text) return null;
+    if (!onTokenHover && !readerTranslation && !onWordLookup && !highlightSourceRange && !formats?.some(f => f.type === 'highlight')) return null;
+    if ((onWordLookup || highlightSourceRange || formats?.some(f => f.type === 'highlight')) && displayTokens.map(token => token.text).join('') !== text) return null;
     const total = displayTokens.reduce((sum, t) => sum + t.text.length, 0);
     if (total !== text.length) return null;
     let pos = 0;
@@ -627,7 +642,7 @@ export const TokenizedText: React.FC<TokenizedTextProps> = ({
       pos = range.end;
       return range;
     });
-  }, [displayTokens, text, onTokenHover, readerTranslation, onWordLookup, highlightSourceRange]);
+  }, [displayTokens, text, onTokenHover, readerTranslation, onWordLookup, highlightSourceRange, formats]);
 
   // Interleave inline elements (note badges and textbook blanks) into the
   // render order by the char offset each marker occupies in the clean text
@@ -1066,7 +1081,7 @@ export const TokenizedText: React.FC<TokenizedTextProps> = ({
             }
           }
           let cumulativeWeight = 0;
-          return renderItems.map((item) => {
+          const rendered = renderItems.map((item) => {
           // ── Note badge (SPEC-093): render the solid-circle marker where a
           // `[n]` note was stripped from the clean text. ──
           if (item.kind === 'note') {
@@ -1243,6 +1258,32 @@ export const TokenizedText: React.FC<TokenizedTextProps> = ({
           }
           return withCjkBreak(tokenSpan);
         });
+        // Reader search / speech ranges are continuous inline marks, not
+        // isolated per-word chips. Structural tokens (spaces, punctuation)
+        // remain inside the same mark, as do link and saved-word nodes.
+        const ranges = formats?.filter(f => f.type === 'highlight') ?? [];
+        if (!ranges.length || !tokenRanges) return rendered;
+        const grouped: React.ReactNode[] = [];
+        let run: React.ReactNode[] = [];
+        let runStart = 0;
+        const flush = () => {
+          if (!run.length) return;
+          grouped.push(<mark key={`range-${runStart}`} data-reader-range-highlight className={HIGHLIGHT_CLASS}>{run}</mark>);
+          run = [];
+        };
+        renderItems.forEach((item, index) => {
+          const range = item.kind === 'token' ? tokenRanges[item.tokenIndex] : null;
+          const highlighted = range && ranges.some(f => f.start < range.end && f.end > range.start);
+          if (highlighted) {
+            if (!run.length) runStart = index;
+            run.push(rendered[index]);
+          } else {
+            flush();
+            grouped.push(rendered[index]);
+          }
+        });
+        flush();
+        return grouped;
       })()}
       </span>
 
@@ -1289,6 +1330,7 @@ export const TokenizedText: React.FC<TokenizedTextProps> = ({
             rect={textSelection.rect}
             onCopy={copySelection}
             onSpeak={speakSelection}
+            onReadFromHere={onReadFromHere ? readFromSelection : undefined}
             onLookUp={openSelectionLookup}
             isSpeaking={isSpeaking}
             within={onSelectionLookup ? containerRef.current?.closest<HTMLElement>('[data-slot="dialog-content"]') : undefined}

@@ -13,7 +13,7 @@ import { ICON_MUTED, ICON_DESTRUCTIVE } from '@/lib/theme-colors';
 
 const RATES = [0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0];
 
-export function VoicePicker() {
+export function VoicePicker({ hideHeading = false }: { hideHeading?: boolean } = {}) {
   const { l2Lang } = useLanguage();
   const t = useT();
   const { getL2, updateL2, loaded } = useSettingsContext();
@@ -47,9 +47,11 @@ export function VoicePicker() {
 
   return (
     <View className="mb-5">
-      <Text className="text-xs font-bold text-muted-foreground uppercase tracking-wide border-b border-border pb-2 mb-3">
-        {t('setting.speech')}
-      </Text>
+      {!hideHeading && (
+        <Text className="text-xs font-bold text-muted-foreground uppercase tracking-wide border-b border-border pb-2 mb-3">
+          {t('setting.speech')}
+        </Text>
+      )}
 
       {/* Voice picker (only if voices are available) — native UIMenu/PopupMenu */}
       {voiceList.length > 0 && (

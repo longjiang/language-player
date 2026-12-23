@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import type { ReaderSpeechCallbacks } from '@langplayer/utils';
 import { useSettingsContext } from '@/providers/settings-provider';
 import { useLanguage } from '@/providers/language-provider';
 import { assetProxyUrl } from '@/lib/asset-proxy';
@@ -50,6 +51,11 @@ function toCandidate(v: SpeechSynthesisVoice): VoiceCandidate & { source: Speech
   };
 }
 
+// The browser synthesizer is global, including separate hook instances.
+let speechRequest = 0;
+let speechActive = false;
+const READER_RESTART_DELAY_MS = 120;
+
 /**
  * TTS via the Web Speech API.
  *
@@ -91,16 +97,20 @@ export function useSpeech() {
   const rate = speech.rate ?? SPEECH_DEFAULTS.rate;
 
   /** Speak text using Web Speech API in the given L2 language. */
-  const speak = useCallback((text: string, l2Code: string, fallbackRate?: number) => {
+  const speak = useCallback((text: string, l2Code: string, fallbackRate?: number, callbacks?: ReaderSpeechCallbacks) => {
     const synth = speechSynthesisOrNull();
-    if (!synth) return;
-    synth.cancel();
+    if (!synth) { callbacks?.onInterrupted(); return; }
+    const request = ++speechRequest;
+    const replacing = speechActive;
+    speechActive = false;
+    if (!callbacks || replacing) synth.cancel();
     const allVoices = availableVoices(synth);
     const candidates = allVoices.map(toCandidate);
     const best = pickBestVoice(candidates, l2Code, voiceURI ?? undefined);
     if (!best) {
       log('[LP Web] no TTS voice matches L2 "' + l2Code + '" — not speaking (' + allVoices.length + ' voices installed)');
       speechLogger.log('no match for l2=%s — available langs: %o', l2Code, allVoices.map(v => v.lang));
+      callbacks?.onInterrupted();
       return;
     }
 
@@ -110,21 +120,59 @@ export function useSpeech() {
       l2Code, voice.name, voice.lang, voice.localService, candidates.length,
     );
 
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.voice = voice;
-    utterance.lang = voice.lang;
-    utterance.rate = rate ?? fallbackRate ?? 1.0;
-    utterance.volume = 1;
-    utterance.onstart = () => setIsSpeaking(true);
-    utterance.onend = () => setIsSpeaking(false);
-    utterance.onerror = () => setIsSpeaking(false);
-    synth.speak(utterance);
+    const launch = (attempt = 0) => {
+      if (request !== speechRequest) { callbacks?.onInterrupted(); return; }
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.voice = voice;
+      utterance.lang = voice.lang;
+      utterance.rate = rate ?? fallbackRate ?? 1.0;
+      utterance.volume = 1;
+      let startedAt: number | null = null;
+      let settled = false;
+      speechActive = true;
+      utterance.onstart = () => {
+        if (request !== speechRequest || settled) return;
+        startedAt = performance.now();
+        setIsSpeaking(true);
+        if (callbacks) speechLogger.log('reader start request=%s attempt=%s chars=%s', request, attempt, text.length);
+      };
+      const finish = (failed: boolean) => {
+        if (settled) return;
+        settled = true;
+        if (request !== speechRequest) { callbacks?.onInterrupted(); return; }
+        speechActive = false;
+        setIsSpeaking(false);
+        const elapsed = startedAt === null ? 0 : performance.now() - startedAt;
+        // iOS Safari can deliver an immediate end for a replacement utterance
+        // while the previous native cancellation is still settling. It has
+        // not spoken the text, so advancing would silently skip paragraphs.
+        const premature = callbacks && (startedAt === null || (text.trim().length >= 8 && elapsed < 100));
+        if (callbacks) speechLogger.log('reader end request=%s attempt=%s elapsedMs=%s failed=%s premature=%s', request, attempt, Math.round(elapsed), failed, !!premature);
+        if (premature && attempt === 0) {
+          synth.cancel();
+          setTimeout(() => launch(1), READER_RESTART_DELAY_MS);
+        } else if (failed || premature) {
+          callbacks?.onInterrupted();
+        } else {
+          callbacks?.onDone();
+        }
+      };
+      utterance.onend = () => finish(false);
+      utterance.onerror = () => finish(true);
+      synth.speak(utterance);
+    };
+    // A completed utterance needs no cancel; a manual skip must allow
+    // Safari's asynchronous native cancel to finish before enqueueing next.
+    if (callbacks && replacing) setTimeout(() => launch(), READER_RESTART_DELAY_MS);
+    else launch();
     // voicesReady is only here to re-create `speak` once the voice list
     // arrives, so pickBestVoice can see it.
   }, [voiceURI, rate, voicesReady]);
 
   /** Play an audio file (e.g., Wiktionary OGG/MP3). */
   const playAudio = useCallback((url: string) => {
+    speechRequest++;
+    speechActive = false;
     speechSynthesisOrNull()?.cancel();
     if (audioRef.current) {
       audioRef.current.pause();
@@ -139,6 +187,8 @@ export function useSpeech() {
 
   /** Stop any ongoing speech/audio. */
   const stop = useCallback(() => {
+    speechRequest++;
+    speechActive = false;
     speechSynthesisOrNull()?.cancel();
     if (audioRef.current) {
       audioRef.current.pause();

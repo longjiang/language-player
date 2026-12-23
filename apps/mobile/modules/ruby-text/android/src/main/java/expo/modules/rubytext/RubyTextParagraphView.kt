@@ -154,6 +154,7 @@ class RubyTextParagraphView(context: Context, appContext: AppContext) : AppCompa
     private const val MENU_COPY = 1001
     private const val MENU_READ_ALOUD = 1002
     private const val MENU_LOOK_UP = 1003
+    private const val MENU_READ_FROM_HERE = 1004
   }
 
   /** Offset index of the built string: one (start, end, run) entry per run,
@@ -229,7 +230,15 @@ class RubyTextParagraphView(context: Context, appContext: AppContext) : AppCompa
             val end = maxOf(selectionStart, selectionEnd)
             emitSelectionAction("readAloud", start, end); mode.finish(); true
           }
-        menu.add(0, MENU_LOOK_UP, 2, labels["lookUp"] ?: "Look Up")
+        labels["readFromHere"]?.let { title ->
+          menu.add(0, MENU_READ_FROM_HERE, 2, title)
+            .setOnMenuItemClickListener {
+              val start = minOf(selectionStart, selectionEnd)
+              val end = maxOf(selectionStart, selectionEnd)
+              emitSelectionAction("readFromHere", start, end); mode.finish(); true
+            }
+        }
+        menu.add(0, MENU_LOOK_UP, 3, labels["lookUp"] ?: "Look Up")
           .setOnMenuItemClickListener {
             val start = minOf(selectionStart, selectionEnd)
             val end = maxOf(selectionStart, selectionEnd)
@@ -241,7 +250,7 @@ class RubyTextParagraphView(context: Context, appContext: AppContext) : AppCompa
         // TextView can add Select All and other stock items again on selection
         // changes, after our initial menu.clear(). Strip them on refresh too.
         val stock = (0 until menu.size()).map { menu.getItem(it).itemId }.filterNot {
-          it == MENU_COPY || it == MENU_READ_ALOUD || it == MENU_LOOK_UP
+          it == MENU_COPY || it == MENU_READ_ALOUD || it == MENU_READ_FROM_HERE || it == MENU_LOOK_UP
         }
         stock.forEach(menu::removeItem)
         return stock.isNotEmpty()

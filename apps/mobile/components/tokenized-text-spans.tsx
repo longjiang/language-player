@@ -170,7 +170,7 @@ export const RubyTokenSpan = memo(function RubyTokenSpan(props: RubyTokenSpanPro
         <View
           className={`flex-row items-end${
             NATIVE_RUBY_ACTIVE && !isBlanked && (isHighlighted || isSearchHighlight || isSavedWord)
-              ? ` ${isHighlighted || isSearchHighlight ? `${HIGHLIGHT_BG_CLASS} rounded` : ''} ${isSavedWord ? 'bg-saved-word rounded' : ''}`.trim()
+              ? ` ${isSearchHighlight ? HIGHLIGHT_BG_CLASS : isHighlighted ? `${HIGHLIGHT_BG_CLASS} rounded` : ''} ${isSavedWord ? 'bg-saved-word rounded' : ''}`.trim()
               : ''
           }`}
         >
@@ -196,7 +196,7 @@ export const RubyTokenSpan = memo(function RubyTokenSpan(props: RubyTokenSpanPro
                   ? 'text-foreground'
                   : isTokenSelected
                     ? selectedTextClass
-                    : `${isHighlighted || isBoldFormat ? 'font-bold' : ''} ${isHighlighted || isSearchHighlight ? HIGHLIGHT_FG_CLASS : (textColor ?? 'text-foreground')} ${isItalicFormat ? 'italic' : ''} ${isStrikethroughFormat ? 'line-through' : ''} ${isCodeFormat ? 'font-mono' : ''} ${isLink ? `underline ${highlightTextClass}` : ''} ${isHighlighted || isSearchHighlight ? `${HIGHLIGHT_BG_CLASS} rounded` : ''} ${isSavedWord ? 'bg-saved-word rounded' : ''}`
+                    : `${isHighlighted || isBoldFormat ? 'font-bold' : ''} ${isHighlighted || isSearchHighlight ? HIGHLIGHT_FG_CLASS : (textColor ?? 'text-foreground')} ${isItalicFormat ? 'italic' : ''} ${isStrikethroughFormat ? 'line-through' : ''} ${isCodeFormat ? 'font-mono' : ''} ${isLink ? `underline ${highlightTextClass}` : ''} ${isSearchHighlight ? HIGHLIGHT_BG_CLASS : isHighlighted ? `${HIGHLIGHT_BG_CLASS} rounded` : ''} ${isSavedWord ? 'bg-saved-word rounded' : ''}`
               }
               fallbackReadingClassName={isTokenSelected ? selectedTextClass : (textColor ?? 'text-muted-foreground')}
             />
@@ -322,7 +322,7 @@ export const RubyTokenFlat = memo(function RubyTokenFlat(props: RubyTokenSpanPro
               ? 'text-foreground'
                 : isTokenSelected
                 ? selectedTextClass
-                : `${isHighlighted || isBoldFormat ? 'font-bold' : ''} ${isHighlighted || isSearchHighlight ? HIGHLIGHT_FG_CLASS : (textColor ?? 'text-foreground')} ${isItalicFormat ? 'italic' : ''} ${isStrikethroughFormat ? 'line-through' : ''} ${isCodeFormat ? 'font-mono' : ''} ${isLink ? `underline ${highlightTextClass}` : ''} ${isHighlighted || isSearchHighlight ? `${HIGHLIGHT_BG_CLASS} rounded` : ''} ${isSavedWord ? 'bg-saved-word rounded' : ''}`
+                : `${isHighlighted || isBoldFormat ? 'font-bold' : ''} ${isHighlighted || isSearchHighlight ? HIGHLIGHT_FG_CLASS : (textColor ?? 'text-foreground')} ${isItalicFormat ? 'italic' : ''} ${isStrikethroughFormat ? 'line-through' : ''} ${isCodeFormat ? 'font-mono' : ''} ${isLink ? `underline ${highlightTextClass}` : ''} ${isSearchHighlight ? HIGHLIGHT_BG_CLASS : isHighlighted ? `${HIGHLIGHT_BG_CLASS} rounded` : ''} ${isSavedWord ? 'bg-saved-word rounded' : ''}`
           }
           fallbackReadingClassName={isTokenSelected ? selectedTextClass : (textColor ?? 'text-muted-foreground')}
         />
@@ -414,9 +414,9 @@ interface RubyTextParagraphBlockProps {
   onSelectionChange?: (range: { start: number; end: number }) => void;
   /** Reported with { action, start, end } when the user picks a native
    *  selection context-menu item (Copy / Read Aloud / Look Up). */
-  onSelectionAction?: (action: 'readAloud' | 'lookUp', range: { start: number; end: number }) => void;
+  onSelectionAction?: (action: 'readAloud' | 'readFromHere' | 'lookUp', range: { start: number; end: number }) => void;
   /** Localized labels for the native selection context-menu items. */
-  selectionActionLabels?: { copy: string; readAloud: string; lookUp: string };
+  selectionActionLabels?: { copy: string; readAloud: string; readFromHere?: string; lookUp: string };
   /** Bump to collapse the native selection (popup dismiss — SPEC-084). */
   clearSelection?: number;
   /** Measured paragraph line grid — reported up to readers for translation
@@ -574,7 +574,7 @@ export const PlainTokenSpan = memo(function PlainTokenSpan(props: PlainTokenSpan
       {isBlanked ? (
         <Text className={textColor}>{'＿'.repeat(Math.max(1, word.length))}</Text>
       ) : (
-        <Text className={`${isHighlighted || isBoldFormat ? 'font-bold' : ''} ${isHighlighted || isSearchHighlight ? HIGHLIGHT_FG_CLASS : ''} ${isItalicFormat ? 'italic' : ''} ${isStrikethroughFormat ? 'line-through' : ''} ${isCodeFormat ? 'font-mono' : ''} ${isLink ? 'underline text-primary' : ''} ${isHighlighted || isSearchHighlight ? `${HIGHLIGHT_BG_CLASS} rounded` : ''} ${isSavedWord && !isTokenSelected ? 'bg-saved-word' : ''}`}><RareGlyphText text={displayText} /></Text>
+        <Text className={`${isHighlighted || isBoldFormat ? 'font-bold' : ''} ${isHighlighted || isSearchHighlight ? HIGHLIGHT_FG_CLASS : ''} ${isItalicFormat ? 'italic' : ''} ${isStrikethroughFormat ? 'line-through' : ''} ${isCodeFormat ? 'font-mono' : ''} ${isLink ? 'underline text-primary' : ''} ${isSearchHighlight ? HIGHLIGHT_BG_CLASS : isHighlighted ? `${HIGHLIGHT_BG_CLASS} rounded` : ''} ${isSavedWord && !isTokenSelected ? 'bg-saved-word' : ''}`}><RareGlyphText text={displayText} /></Text>
       )}
       {showByeonggi ? ` ${byeonggiText}` : ''}
       {showQuickGloss ? <Text lang={quickGlossLang} style={{ fontSize: textStyle.fontSize ?? 16 }} className="text-muted-foreground">{` (‘${quickGlossDef}’) `}</Text> : ''}

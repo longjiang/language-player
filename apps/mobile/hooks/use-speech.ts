@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import type { ReaderSpeechCallbacks } from '@langplayer/utils';
 import { playSpeech, stopSpeech } from '@/lib/speech-playback';
 import type * as Speech from 'expo-speech';
 import { useSettingsContext } from '@/contexts/SettingsContext';
@@ -54,7 +55,7 @@ export function useSpeech() {
   }, []);
 
   /** Speak text in the given language, using the saved voice + rate. */
-  const speak = useCallback((text: string, langCode: string, fallbackRate?: number) => {
+  const speak = useCallback((text: string, langCode: string, fallbackRate?: number, callbacks?: ReaderSpeechCallbacks) => {
     stopSpeech();
     const options: Speech.SpeechOptions = {
       // Prefer the L2's canonical BCP 47 tag as the base locale (e.g. yue →
@@ -65,11 +66,12 @@ export function useSpeech() {
         speechLogger.log('started l2=%s', langCode);
         setIsSpeaking(true);
       },
-      onDone: () => setIsSpeaking(false),
-      onStopped: () => setIsSpeaking(false),
+      onDone: () => { setIsSpeaking(false); callbacks?.onDone(); },
+      onStopped: () => { setIsSpeaking(false); callbacks?.onInterrupted(); },
       onError: (error) => {
         speechLogger.log('playback failed l2=%s', langCode, error);
         setIsSpeaking(false);
+        callbacks?.onInterrupted();
       },
     };
 
@@ -77,7 +79,7 @@ export function useSpeech() {
     if (candidates.length === 0) {
       // Enumeration hasn't completed (or failed) — let the OS pick by language.
       speechLogger.log('voice list unavailable — OS default for l2=%s', langCode);
-      void playSpeech(text, options);
+      void playSpeech(text, options).catch(() => callbacks?.onInterrupted());
       return;
     }
 
@@ -89,6 +91,7 @@ export function useSpeech() {
         langCode,
         [...new Set(candidates.map((v) => normalizeLangTag(v.lang)))].slice(0, 30),
       );
+      callbacks?.onInterrupted();
       return;
     }
 
@@ -98,7 +101,7 @@ export function useSpeech() {
       langCode, best.name, best.lang, best.quality ?? 'n/a', candidates.length,
     );
 
-    void playSpeech(text, options);
+    void playSpeech(text, options).catch(() => callbacks?.onInterrupted());
   }, [voiceURI, rate]);
 
   const stop = useCallback(() => {

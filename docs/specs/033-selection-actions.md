@@ -80,3 +80,12 @@ captions with the same sentence segmenter as the readers. Use the position in
 the tapped cue, keep that cue's timestamp and leave the rendered captions
 unchanged. Look up to eight cues in each direction to bound unpunctuated
 transcripts. Never include adjacent captions beyond the free transcript limit.
+
+### Continuous reader playback
+
+In tokenized reader text, the selection toolbar adds **Read from here** after
+Read aloud and before Look up. Start the shared SPEC-087 playback at the
+sentence containing the selection's beginning and collapse the selection. The
+one-shot Read aloud action still speaks only the selected text. Non-reader
+selections keep their original three actions. Toolbar icons align at the top
+regardless of label wrapping; use compact spacing with accessible tap targets.

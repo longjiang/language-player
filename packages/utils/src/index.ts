@@ -506,3 +506,6 @@ export { toggleAllSubsSearchOptions, isSubsSearchOptionChecked, toggleSubsSearch
 
 export { LevelTestCognateScreenManager, levelTestCognateKey, buildLevelTestCognatePrompt, parseLevelTestCognateVerdicts, levelTestTransparentLatin } from "./level-test-cognates";
 export type { LevelTestCognatePair, LevelTestCognateStorage } from "./level-test-cognates";
+
+export { useReaderPlayback, readerSpeechScrollTarget, readerSpeechSentences } from './reader-playback';
+export type { ReaderPlayback, ReaderSpeechCallbacks, ReaderSpeechPage } from './reader-playback';

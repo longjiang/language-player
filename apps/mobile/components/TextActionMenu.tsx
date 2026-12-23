@@ -53,6 +53,7 @@ interface TextActionMenuProps {
   triggerTextScale?: number;
   /** Hide the Speak action (AI Chat narration is scene text, never spoken). */
   hideSpeak?: boolean;
+  onReaderSpeak?: () => void;
   children: React.ReactNode;
 }
 
@@ -102,6 +103,7 @@ export function TextActionMenu(props: TextActionMenuProps) {
   }, [text, t]);
 
   const handleSpeak = useCallback(() => {
+    if (props.onReaderSpeak) { props.onReaderSpeak(); return; }
     if (isSpeaking) {
       stopTts();
     } else {
@@ -111,7 +113,7 @@ export function TextActionMenu(props: TextActionMenuProps) {
         Alert.alert(t('error.occurred'));
       }
     }
-  }, [text, l2Code, speakTts, stopTts, isSpeaking, t]);
+  }, [text, l2Code, speakTts, stopTts, isSpeaking, t, props.onReaderSpeak]);
 
   const handleTranslate = useCallback(async () => {
     setActiveAction('translate');

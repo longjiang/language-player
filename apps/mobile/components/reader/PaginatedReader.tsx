@@ -8,8 +8,12 @@ import {
 } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { Pressable } from '@/components/ui/pressable';
+import * as Dialog from '@/components/ui/dialog';
+import { VoicePicker } from '@/components/VoicePicker';
 import { useReaderImageAction, type ReaderImageTarget } from '@/contexts/ReaderImageActionContext';
 import { useT } from '@/hooks/use-t';
+import { useSpeech } from '@/hooks/use-speech';
+import { useReaderPlayback, readerSpeechScrollTarget, readerSpeechSentences, type ReaderPlayback } from '@langplayer/utils';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { baseCode, isPhoneticsEligible, translationSizeFactor, buildSentenceMap, sentenceIndexAt } from '@langplayer/utils';
@@ -24,7 +28,7 @@ import { useSettingsContext } from '@/contexts/SettingsContext';
 import type { ContentBlock, TextBlock } from '@/lib/parse-markdown';
 import type { LemmatizedToken } from '@langplayer/shared';
 import type { GridLine } from '@/lib/aligned-translation';
-import { ChevronDown, ChevronLeft, ChevronRight, Copy, ExternalLink, FilePenLine, History, Languages, List, Loader2, Ellipsis, Search, Sparkles } from 'lucide-react-native';
+import { ChevronDown, ChevronLeft, ChevronRight, Pause, Play, Speech, X, Copy, ExternalLink, FilePenLine, History, Languages, List, Loader2, Ellipsis, Search, Sparkles } from 'lucide-react-native';
 import { ICON_MUTED } from '@/lib/theme-colors';
 import { ZOOM_TO_REM } from '@/lib/text-scale';
 import { readerLeadingPx, readerHorizontalPadding } from '@/lib/reader-layout';
@@ -73,6 +77,8 @@ const VISIBILITY_BUFFER = 200;
 const FLICK_VELOCITY = 800;
 
 interface PaginatedReaderProps {
+  playback?: ReaderPlayback;
+  prepareSpeechPage?: (page: number) => Promise<boolean>;
   blocks: ContentBlock[] | null;
   /** Target language code for TokenizedText + TextActionMenu. */
   l2Code: string;
@@ -213,6 +219,8 @@ interface PaginatedReaderProps {
 }
 
 export function PaginatedReader({
+  playback: externalPlayback,
+  prepareSpeechPage,
   blocks, visibleBlocks: visibleBlocksProp, page = 0, totalPages = 1,
   hasMeasured: hasMeasuredProp, loadingTokens: loadingTokensProp,
   tokenCache = {}, blockTranslations = {}, isTranslating = false,
@@ -283,6 +291,7 @@ export function PaginatedReader({
   const scrollRef = useRef<ScrollView>(null);
   const scrollYRef = useRef(0);
   const viewportHeightRef = useRef(0);
+  const contentHeightRef = useRef(0);
   /** Long-page affordance: whether the current page overflows the viewport
    *  and whether the user has scrolled to its bottom. */
   const [pageOverflow, setPageOverflow] = useState(false);
@@ -538,6 +547,101 @@ export function PaginatedReader({
   const loadingTokens = scrollMode ? false : (loadingTokensProp ?? false);
   const hasPrev = scrollMode ? false : (hasPrevProp ?? page > 0);
   const hasNext = scrollMode ? false : (hasNextProp ?? page < totalPages - 1);
+  const [readerChromeHeight, setReaderChromeHeight] = useState(0);
+  const speechBarBottom = bottomPanel && (!immersive || chromeVisible)
+    ? Math.max(72, readerChromeHeight + 16) : 72;
+  const speech = useSpeech();
+  const localPlayback = useReaderPlayback(speech.speak, speech.stop, l2Code);
+  const playback = externalPlayback ?? localPlayback;
+  const [speechSettingsOpen, setSpeechSettingsOpen] = useState(false);
+  const changeSpeechSettingsOpen = (open: boolean) => {
+    if (open) playback.pause();
+    else speech.stop();
+    setSpeechSettingsOpen(open);
+  };
+  const speechPressRef = useRef<typeof playback.state>(null);
+  const moveSpeech = (direction: -1 | 1) => {
+    const expected = speechPressRef.current ?? playback.state;
+    speechPressRef.current = null;
+    playback.move(direction, false, expected);
+  };
+  const { updatePage: updateSpeechPage, detach: detachSpeechPage } = playback;
+  useEffect(() => {
+    updateSpeechPage({
+      page,
+      ready: !!hasMeasured && !flipping && !!visibleBlocks?.length,
+      blocks: (visibleBlocks ?? []).flatMap((block, index) => block.kind === 'text' && block.text.trim()
+        ? readerSpeechSentences(String(index), block.text) : []),
+      previous: hasPrev ? prevPage : undefined,
+      next: hasNext ? nextPage : undefined,
+      prepare: prepareSpeechPage,
+    });
+  }, [updateSpeechPage, page, hasMeasured, flipping, visibleBlocks, hasPrev, hasNext, prevPage, nextPage, prepareSpeechPage]);
+  useEffect(() => () => detachSpeechPage(), [detachSpeechPage]);
+  const activeSpeechIndex = !playback.waiting && playback.state?.playing && playback.state.page === page ? Number(playback.state.blockId) : -1;
+  const activeSpeechRange = activeSpeechIndex >= 0 && playback.state?.start !== undefined && playback.state.end !== undefined
+    ? { start: playback.state.start, end: playback.state.end } : undefined;
+  const activeSpeechGlobalIndex = blocks && visibleBlocks && activeSpeechIndex >= 0
+    ? blocks.indexOf(visibleBlocks[activeSpeechIndex]!) : -1;
+  useEffect(() => {
+    if (activeSpeechGlobalIndex < 0 || !pageOverflow) return;
+    const raf = requestAnimationFrame(() => {
+      const rect = blockLayoutsRef.current[activeSpeechGlobalIndex];
+      if (!rect) return;
+      // Native layout reports block geometry; use the measured line grid when
+      // available to estimate the sentence's vertical range within a long block.
+      const block = blocks?.[activeSpeechGlobalIndex];
+      const grid = lineGrids[activeSpeechGlobalIndex];
+      const length = block?.kind === 'text' ? block.text.length : 0;
+      let top = rect.top, height = rect.height;
+      if (grid?.length && activeSpeechRange && length > 0) {
+        const first = grid[Math.min(grid.length - 1, Math.floor(activeSpeechRange.start / length * grid.length))]!;
+        const last = grid[Math.min(grid.length - 1, Math.floor(Math.max(activeSpeechRange.start, activeSpeechRange.end - 1) / length * grid.length))]!;
+        top += first.y;
+        height = last.y + last.height - first.y;
+      }
+      const target = readerSpeechScrollTarget(top, height, scrollYRef.current, viewportHeightRef.current, Math.max(0, contentHeightRef.current - viewportHeightRef.current));
+      if (target !== null) scrollRef.current?.scrollTo({ y: target, animated: true });
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [activeSpeechGlobalIndex, activeSpeechRange?.start, activeSpeechRange?.end, pageOverflow, page]);
+
+  const speechControls = playback.state ? (
+    <View pointerEvents="box-none" className="absolute inset-x-0 z-30 items-center" style={{ bottom: speechBarBottom }}>
+      <View accessible={false} className="flex-row items-center gap-1 rounded-full border border-border bg-card p-1">
+        {([
+          [Speech, 'setting.speech', () => changeSpeechSettingsOpen(true), false],
+          [ChevronLeft, 'action.previous', () => moveSpeech(-1), playback.waiting],
+          [playback.state.playing ? Pause : Play, playback.state.playing ? 'action.pause' : 'action.play', playback.toggle, false],
+          [ChevronRight, 'action.next', () => moveSpeech(1), playback.waiting],
+          [X, 'action.close', playback.close, false],
+        ] as const).map(([Icon, label, onPress, disabled]) => (
+          <Pressable key={label} accessibilityRole="button" accessibilityLabel={t(label)} disabled={disabled}
+            className={`h-11 w-11 items-center justify-center rounded-full active:bg-muted ${label === "setting.speech" ? "bg-muted" : ""}`} onPressIn={() => { speechPressRef.current = playback.state; }} onPress={() => { suppressReaderTap(); onPress(); }}>
+            <Icon size={22} color={ICON_MUTED} />
+          </Pressable>
+        ))}
+      </View>
+      <Dialog.Root open={speechSettingsOpen} onOpenChange={changeSpeechSettingsOpen}>
+        <Dialog.Portal>
+          <Dialog.Content containerClassName="px-4" className="max-h-[90%]">
+            <View className="flex-row items-center justify-between">
+              <Dialog.Title>{t('setting.speech')}</Dialog.Title>
+              <Dialog.Close asChild>
+                <Pressable accessibilityRole="button" accessibilityLabel={t('action.close')} className="h-11 w-11 items-center justify-center rounded-full">
+                  <X size={20} color={ICON_MUTED} />
+                </Pressable>
+              </Dialog.Close>
+            </View>
+            <ScrollView style={{ flexShrink: 1 }}>
+              <VoicePicker hideHeading />
+            </ScrollView>
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
+    </View>
+  ) : null;
+
 
   // ── Guard: measuring, but no measuring-window state wired ──
   // The hidden measuring window below is the only way blocks report their
@@ -860,9 +964,10 @@ export function PaginatedReader({
       <View className="flex-1">
         <View style={{ paddingLeft: readerPad.left, paddingRight: readerPad.right }}>
           {blocks.map((block, bi) =>
-              renderBlock(block, bi, blocks, blocks, tokenCache, blockTranslations, isTranslating, showTranslation, l2Code, l1Code, contentWidth, showTextActions, onOpenLink, highlight, textScale, zoomRem, translationSideBySide, undefined, false, translationFactor, appliedSplit, onSplitChange, onSplitCommit, activeSentence, sentenceMapFor, getTokenPressHandler, lineGrids, getLineGridHandler, firstLineIndent, false, undefined, hideSplitHandle, selectionDictionary, translationLeading, phonetics.show, debugFontFamily, debugRubyFontFamily, debugRubyMetrics, maxImageHeight, ctx),
+              renderBlock(block, bi, blocks, blocks, tokenCache, blockTranslations, isTranslating, showTranslation, l2Code, l1Code, contentWidth, showTextActions, onOpenLink, highlight, textScale, zoomRem, translationSideBySide, undefined, false, translationFactor, appliedSplit, onSplitChange, onSplitCommit, activeSentence, sentenceMapFor, getTokenPressHandler, lineGrids, getLineGridHandler, firstLineIndent, false, undefined, hideSplitHandle, selectionDictionary, translationLeading, phonetics.show, debugFontFamily, debugRubyFontFamily, debugRubyMetrics, maxImageHeight, ctx, showTextActions ? (offset?: number) => playback.startBlock(String(bi), offset) : undefined, bi === activeSpeechIndex ? activeSpeechRange : undefined),
           )}
         </View>
+        {speechControls}
         {onToggleTranslation && (
           <View className="flex-row items-center justify-end gap-2 border-t border-border px-4" style={{ paddingBottom: insets.bottom, paddingTop: 8 }}>
             <View accessible accessibilityLabel={t('action.translation')}>
@@ -917,6 +1022,7 @@ export function PaginatedReader({
                     scrollEventThrottle={16}
                     onLayout={handleViewportLayout}
                     onContentSizeChange={(_w, h) => {
+                      contentHeightRef.current = h;
                       const overflow = h - viewportHeightRef.current;
                       setPageOverflow(overflow > 8);
                       if (viewportHeightRef.current <= 0) return;
@@ -931,7 +1037,7 @@ export function PaginatedReader({
                         contentWidth + the hidden measuring mirror). */}
                     <View style={{ width: contentWidth, alignSelf: 'center' }}>
                       {visibleBlocks.map((block, bi) =>
-                        renderBlock(block, bi, blocks, visibleBlocks, tokenCache, blockTranslations, isTranslating, showTranslation, l2Code, l1Code, contentWidth, showTextActions, onOpenLink, highlight, textScale, zoomRem, translationSideBySide, handleBlockLayout, true, translationFactor, appliedSplit, onSplitChange, onSplitCommit, activeSentence, sentenceMapFor, getTokenPressHandler, lineGrids, getLineGridHandler, firstLineIndent, flipping, lazyPagination ? upgradedBlocks : undefined, hideSplitHandle, selectionDictionary, translationLeading, phonetics.show, debugFontFamily, debugRubyFontFamily, debugRubyMetrics, maxImageHeight, ctx),
+                        renderBlock(block, bi, blocks, visibleBlocks, tokenCache, blockTranslations, isTranslating, showTranslation, l2Code, l1Code, contentWidth, showTextActions, onOpenLink, highlight, textScale, zoomRem, translationSideBySide, handleBlockLayout, true, translationFactor, appliedSplit, onSplitChange, onSplitCommit, activeSentence, sentenceMapFor, getTokenPressHandler, lineGrids, getLineGridHandler, firstLineIndent, flipping, lazyPagination ? upgradedBlocks : undefined, hideSplitHandle, selectionDictionary, translationLeading, phonetics.show, debugFontFamily, debugRubyFontFamily, debugRubyMetrics, maxImageHeight, ctx, showTextActions ? (offset?: number) => playback.startBlock(String(bi), offset) : undefined, bi === activeSpeechIndex ? activeSpeechRange : undefined),
                       )}
                     </View>
                   </ScrollView>
@@ -941,6 +1047,8 @@ export function PaginatedReader({
           </GestureDetector>
         </View>
       )}
+
+      {speechControls}
 
       {/* Immersive metadata overlays — muted chapter title (top strip) and
           page count (bottom strip). Non-interactive, never reflow the book.
@@ -999,6 +1107,7 @@ export function PaginatedReader({
           chrome); non-immersive readers keep it in flow. */}
       {blocks && (
         <Animated.View
+          onLayout={event => setReaderChromeHeight(event.nativeEvent.layout.height)}
           pointerEvents={immersive ? (chromeVisible ? 'auto' : 'none') : 'auto'}
           className={`${immersive ? 'absolute inset-x-0 bottom-0 z-20' : 'flex-shrink-0'} ${
             !hasMeasured ? 'opacity-40' : ''
@@ -1418,6 +1527,8 @@ function renderBlock(
   maxImageHeight = 0,
   /** Reader attribution context → TokenizedText → DictionaryPopup save flow. */
   ctx?: { textTitle?: string; readerKind?: import('@langplayer/shared').SavedWordContext['readerKind']; youtube_id?: string; videoTitle?: string },
+  onReaderSpeak?: (offset?: number) => void,
+  speechRange?: { start: number; end: number },
 ) {
   const scale = textScale ?? 1;
   const blockScale = scale * zoomRem;
@@ -1533,10 +1644,11 @@ function renderBlock(
     // TokenizedText's memoization and re-rendered the whole reader page
     // (thousands of token Views) on every scroll/sync update.
     const formats = block.formats ?? undefined;
-    const effectiveFormats =
-      highlight && block.kind === 'text' && highlight.blockIndex === globalIdx
-        ? [...(formats ?? []), { start: highlight.start, end: highlight.end, type: 'highlight' as const }]
-        : formats;
+    const searchRange = highlight && highlight.blockIndex === globalIdx ? highlight : null;
+    const effectiveFormats = searchRange || speechRange
+      ? [...(formats ?? []), ...(searchRange ? [{ start: searchRange.start, end: searchRange.end, type: 'highlight' as const }] : []),
+          ...(speechRange ? [{ ...speechRange, type: 'highlight' as const }] : [])]
+      : formats;
     // Heading blocks scale by heading depth (web: text-2xl/xl/lg × zoom);
     // the translation inherits the same relative size (SPEC-082 Task 1).
     const headingFactor = block.type === 'heading'
@@ -1580,6 +1692,7 @@ function renderBlock(
             debugRubyMetrics={debugRubyMetrics}
             bold={block.type === 'heading'}
             selectionDictionary={selectionDictionary}
+            onReadFromHere={onReaderSpeak}
             ctx={ctx}
           />
         </View>
@@ -1734,28 +1847,28 @@ function renderBlock(
     >
       {block.type === 'heading' && (
         showTextActions ? (
-          <TextActionMenu text={block.text} l2Code={l2Code} l1Code={l1Code}>
+          <TextActionMenu text={block.text} l2Code={l2Code} l1Code={l1Code} onReaderSpeak={onReaderSpeak}>
             {bodyContent('heading')}
           </TextActionMenu>
         ) : bodyContent('heading')
       )}
       {block.type === 'paragraph' && (
         showTextActions ? (
-          <TextActionMenu text={block.text} l2Code={l2Code} l1Code={l1Code}>
+          <TextActionMenu text={block.text} l2Code={l2Code} l1Code={l1Code} onReaderSpeak={onReaderSpeak}>
             {bodyContent('paragraph')}
           </TextActionMenu>
         ) : bodyContent('paragraph')
       )}
       {block.type === 'blockquote' && (
         showTextActions ? (
-          <TextActionMenu text={block.text} l2Code={l2Code} l1Code={l1Code}>
+          <TextActionMenu text={block.text} l2Code={l2Code} l1Code={l1Code} onReaderSpeak={onReaderSpeak}>
             {bodyContent('blockquote')}
           </TextActionMenu>
         ) : bodyContent('blockquote')
       )}
       {block.type === 'list-item' && (
         showTextActions ? (
-          <TextActionMenu text={block.text} l2Code={l2Code} l1Code={l1Code}>
+          <TextActionMenu text={block.text} l2Code={l2Code} l1Code={l1Code} onReaderSpeak={onReaderSpeak}>
             {bodyContent('list-item')}
           </TextActionMenu>
         ) : bodyContent('list-item')
