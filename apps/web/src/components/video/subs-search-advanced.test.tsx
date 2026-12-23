@@ -143,20 +143,32 @@ it('counts actual literal forms and selects specific conjugations through indepe
   await view.findByText('Video two');
   expect(view.queryByText('Video one')).toBeNull();
   expect(forms.getAttribute('aria-pressed')).toBe('true');
+  expect(forms.textContent).toContain('noticias');
+  expect(forms.getAttribute('aria-label')).toBe('label.forms_to_include: noticias');
   expect(view.getByRole('button',{name:'msg.all_forms'}).getAttribute('aria-pressed')).toBe('false');
 
   fireEvent.click(forms);
-  const reopened=within(view.getByRole('dialog',{name:'label.forms_to_include'}));
+  let reopened=within(view.getByRole('dialog',{name:'label.forms_to_include'}));
+  fireEvent.click(reopened.getByRole('checkbox',{name:'noticiaron'}));
+  fireEvent.click(reopened.getByRole('button',{name:'action.apply'}));
+  expect(forms.textContent).toContain('2/3');
+  expect(forms.getAttribute('aria-label')).toBe('label.forms_to_include: 2/3');
+  fireEvent.click(forms);
+  reopened=within(view.getByRole('dialog',{name:'label.forms_to_include'}));
   fireEvent.click(reopened.getByRole('checkbox',{name:'noticias'}));
+  fireEvent.click(reopened.getByRole('checkbox',{name:'noticiaron'}));
   const count=requested.length;
   fireEvent.click(reopened.getByRole('button',{name:'action.apply'}));
   await waitFor(()=>expect(view.queryByText('Video two')).toBeNull());
   expect(requested.length).toBe(count); // explicitly none must not fetch all
+  expect(forms.textContent).toContain('0/3');
+  expect(forms.getAttribute('aria-label')).toBe('label.forms_to_include: 0/3');
   fireEvent.click(view.getByRole('button',{name:'msg.all_forms'}));
   await waitFor(()=>expect(requested.at(-1)?.searchParams.get('terms')).toBe('noticia'));
   await view.findByText('Video one');
+  expect(forms.textContent).toBe('');
+  expect(forms.getAttribute('aria-label')).toBe('label.forms_to_include');
 });
-
 
 it('uses preferred headword script and independently queries both Chinese writing variants', async () => {
   language.code='zh';
@@ -194,7 +206,7 @@ it('uses preferred headword script and independently queries both Chinese writin
   await view.findByText('Traditional video');
   expect(view.queryByText('Simplified video')).toBeNull();
 
-  fireEvent.click(view.getByRole('button',{name:'label.forms_to_include'}));
+  fireEvent.click(view.getByRole('button',{name:'label.forms_to_include: 感覺'}));
   modal=within(view.getByRole('dialog',{name:'label.forms_to_include'}));
   fireEvent.click(modal.getByRole('checkbox',{name:'感觉 · 简体'}));
   fireEvent.click(modal.getByRole('checkbox',{name:'感覺 · 繁體'}));

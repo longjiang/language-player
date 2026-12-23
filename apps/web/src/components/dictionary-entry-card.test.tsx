@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { render } from '@testing-library/react';
+import { fireEvent, render } from '@testing-library/react';
 import type { DictionaryEntry } from '@langplayer/shared';
 
 // The card pulls its language, saved-words, SRS and i18n state from providers.
@@ -159,5 +159,35 @@ describe('compact lookup layout', () => {
     expect(view.queryByText(entry.head)).toBeNull();
     expect(view.container.firstElementChild?.className).not.toContain('border');
     expect(view.container.querySelector('em')?.parentElement?.textContent).toContain('rustle');
+  });
+});
+
+describe('DictionaryEntryCard detail definition disclosure', () => {
+  const PASAR = { ...FROISSEMENT, id: 'test-pasar', head: 'pasar', definitions: [
+    'to pass, to hand, to slip', 'to happen', 'to pass, to get past, to go past, to go by, to go over, to get through',
+    'to spend time', 'to enter a room', 'to go too far, exaggerate', ...Array.from({ length: 15 }, (_, i) => `Additional meaning ${i + 7}`),
+  ] } as DictionaryEntry;
+
+  it('initially fits five complete meanings above the tabs, with all 21 available on demand', () => {
+    const view = render(<DictionaryEntryCard entry={PASAR} variant="full" collapsibleDefinitions l1Code="en" l2Code="es" />);
+    expect(view.getAllByRole('listitem')).toHaveLength(5);
+    expect(view.getByText('to enter a room')).toBeTruthy();
+    expect(view.queryByText('to go too far, exaggerate')).toBeNull();
+    const show = view.getByRole('button', { name: 'action.show_more (16)' });
+    expect(show.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(show);
+    expect(view.getAllByRole('listitem')).toHaveLength(21);
+    expect(view.getByText('Additional meaning 21')).toBeTruthy();
+    fireEvent.click(view.getByRole('button', { name: 'action.show_less' }));
+    expect(view.getAllByRole('listitem')).toHaveLength(5);
+  });
+
+  it('keeps short entries complete and preserves full review cards when the detail-only option is absent', () => {
+    const view = render(<DictionaryEntryCard entry={FROISSEMENT} variant="full" collapsibleDefinitions />);
+    expect(view.getAllByRole('listitem')).toHaveLength(1);
+    expect(view.queryByRole('button', { name: /action.show_more/ })).toBeNull();
+    view.rerender(<DictionaryEntryCard entry={PASAR} variant="full" />);
+    expect(view.getAllByRole('listitem')).toHaveLength(21);
+    expect(view.queryByRole('button', { name: /action.show_more/ })).toBeNull();
   });
 });

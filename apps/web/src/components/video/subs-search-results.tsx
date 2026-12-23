@@ -1160,6 +1160,13 @@ export function SubsSearchResults({
   const availableForms = formOptions[0]?.key === 'all' ? formOptions[0].terms : [];
   const hasFormsFilter = availableForms.length > 1 && !formsLoading;
   const customFormsSelected = selectedForms !== null;
+  // The left pill always restores the unrestricted search. Expose the current
+  // custom selection on the dialog button, rather than using color alone.
+  const selectedFormsSummary = selectedForms === null ? null
+    : selectedForms.length === 1 ? selectedForms[0]!
+      : `${selectedForms.length}/${availableForms.length}`;
+  const formsDialogLabel = selectedFormsSummary === null ? t('label.forms_to_include')
+    : `${t('label.forms_to_include')}: ${selectedFormsSummary}`;
 
   const openFormsDialog = () => {
     setDraftForms(selectedForms ?? availableForms);
@@ -1199,18 +1206,21 @@ export function SubsSearchResults({
       </button>
       <button
         onClick={openFormsDialog}
-        className={`rounded-full px-2 py-0.5 transition-colors ${
+        className={`flex min-w-0 items-center gap-1 rounded-full px-2 py-0.5 transition-colors ${
           customFormsSelected
             ? 'bg-primary/10 text-primary'
             : 'text-muted-foreground hover:text-foreground'
         }`}
-        title={t('label.forms_to_include')}
-        aria-label={t('label.forms_to_include')}
+        title={formsDialogLabel}
+        aria-label={formsDialogLabel}
         aria-haspopup="dialog"
         aria-expanded={formsDialogOpen}
         aria-pressed={customFormsSelected}
       >
-        <MoreHorizontal className="h-3.5 w-3.5" />
+        {selectedFormsSummary !== null && (
+          <span className="max-w-20 truncate text-[11px] font-medium" dir="auto">{selectedFormsSummary}</span>
+        )}
+        <MoreHorizontal className="h-3.5 w-3.5 shrink-0" />
       </button>
     </div>
   ) : null;

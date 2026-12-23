@@ -61,12 +61,12 @@ function FitInlineDefinitions({ text, runs, partOfSpeech, moreLabel, lessLabel, 
     const lines = nativeEvent.lines;
     if (fit.mode === 'full') {
       if (!text || lines.length <= 3) {
-        setFit({ mode: 'done', preview: null });
+        setFit(previous => previous === fit ? { mode: 'done', preview: null } : previous);
       } else {
         // The first three full-text lines are an upper bound for the prefix
         // once the localized action and ellipsis also occupy the third line.
         const firstThree = Array.from(lines.slice(0, 3).map(line => line.text ?? '').join('')).length;
-        setFit({ mode: 'probe', search: { low: 0, high: Math.min(characters.length - 1, firstThree || characters.length - 1), best: 0 } });
+        setFit(previous => previous === fit ? { mode: 'probe', search: { low: 0, high: Math.min(characters.length - 1, firstThree || characters.length - 1), best: 0 } } : previous);
       }
     } else if (fit.mode === 'probe') {
       const fits = lines.length <= 3;
@@ -75,7 +75,11 @@ function FitInlineDefinitions({ text, runs, partOfSpeech, moreLabel, lessLabel, 
         high: fits ? fit.search.high : probeIndex - 1,
         best: fits ? probeLength : fit.search.best,
       };
-      setFit(next.low <= next.high ? { mode: 'probe', search: next } : { mode: 'done', preview: next.best });
+      // A native onTextLayout can be delivered twice or after the next
+      // probe has rendered. Do not let an older measurement advance it.
+      setFit(previous => previous === fit
+        ? (next.low <= next.high ? { mode: 'probe', search: next } : { mode: 'done', preview: next.best })
+        : previous);
     }
   };
 
@@ -84,7 +88,7 @@ function FitInlineDefinitions({ text, runs, partOfSpeech, moreLabel, lessLabel, 
   const prefix = partOfSpeech && <Text className={partOfSpeechClass} style={partOfSpeechStyle}>{partOfSpeech}{text ? '\u00a0' : ''}</Text>;
   return (
     <>
-      <Text className={textClass} style={definitionLineStyle} numberOfLines={!expanded && preview === null ? 3 : undefined}>
+      <Text className={textClass} style={definitionLineStyle} numberOfLines={!expanded ? 3 : undefined}>
         {prefix}{draw(collapsed ? clipPopupDefinitionRuns(runs, preview) : runs)}{collapsed && '…'}
         {preview !== null && (
           <Text accessibilityRole="button" accessibilityLabel={expanded ? lessLabel : moreLabel} accessibilityState={{ expanded }}

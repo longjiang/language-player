@@ -196,7 +196,15 @@ deferred until forms resolve`, `[subsSearch] forms resolved`,
   Checklist category options stay available while the result pool is narrowed.
 - Keep the forms/content pills compact and Advanced as an accessible icon-only
   button with an active indicator; wrap naturally on narrower layouts.
-- Keep only All forms and the ellipsis in the visible forms group; Lemma, kana, and conjugations remain in the existing checklist with count badges. The ellipsis indicates any restricted form selection.
+- Keep All forms and the ellipsis in the visible forms group; Lemma, kana,
+  and conjugations remain in the existing checklist with count badges. When
+  a custom selection is active, show the selected literal form next to the
+  ellipsis for one form (e.g. *pasé*), or the selected/available unique form
+  count for multiple or zero forms (e.g. 2/41 or 0/41). The dialog button's
+  accessible label includes that summary. Keep the left All forms pill as a
+  one-tap reset; it remains inactive while the summary is active. A full
+  selection restores the plain ellipsis. The summary is presentation only and
+  never changes the selected terms, query, or cache key (2026-12-23 polish).
 
 
 ## Individual form selection (2026-12-22)

@@ -212,6 +212,7 @@ export default function DictionaryEntryPage() {
           <DictionaryEntryCard
             entry={entry}
             variant="full"
+            collapsibleDefinitions
             l2Code={l2.code}
             l1Code={l1.code}
             saveContext={saveContext}

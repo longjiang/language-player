@@ -78,3 +78,38 @@ describe('popup inline definitions', () => {
     expect(view.getByText(definition, { selector: 'div' })).toBeTruthy();
   });
 });
+
+it('keeps all seven campo meanings when they fit, but remeasures genuine overflow on resize', () => {
+  const definitions = ['countryside, country', 'field (large open area)',
+    'pitch, (US) field (field on which soccer, rugby or field hockey is played)',
+    'course', 'field (domain of knowledge or practice)', 'camp', 'field'];
+  width = 80;
+  const view = render(<DictionaryInlineDefinitions definitions={definitions} partOfSpeech="noun" moreLabel="Show more" lessLabel="Show less" />);
+  const visible = view.container.firstElementChild?.firstElementChild;
+  expect(visible?.textContent).toContain('7\u00a0field');
+  expect(view.queryByRole('button')).toBeNull();
+  width = 40;
+  act(() => { refresh?.(); });
+  const more = view.getByRole('button', { name: 'Show more' });
+  expect(more.parentElement?.textContent?.length).toBeLessThanOrEqual(3 * width);
+  expect(more.parentElement?.className).toContain('line-clamp-3');
+  fireEvent.click(more);
+  expect(view.getByRole('button', { name: 'Show less' }).parentElement?.textContent).toContain('7\u00a0field');
+});
+
+it('clips a genuinely overlong multi-meaning verb such as pasar, keeping the inline action and every meaning accessible', () => {
+  const definitions = ['to pass, to hand, to slip', 'to happen',
+    'to pass, to get past, to go past, to go by, to go over, to get through',
+    'to spend time', 'to enter a room', 'to go too far, exaggerate',
+    ...Array.from({ length: 15 }, (_, i) => `Additional meaning ${i + 7}`)];
+  width = 80;
+  const view = render(<DictionaryInlineDefinitions definitions={definitions} partOfSpeech="verb"
+    moreLabel="Show more" lessLabel="Show less" />);
+  const more = view.getByRole('button', { name: 'Show more' });
+  expect(more.parentElement?.textContent?.length).toBeLessThanOrEqual(3 * width);
+  expect(more.parentElement?.textContent).not.toContain('Additional meaning 21');
+  fireEvent.click(more);
+  expect(view.getByRole('button', { name: 'Show less' }).parentElement?.textContent).toContain('Additional meaning 21');
+  fireEvent.click(view.getByRole('button', { name: 'Show less' }));
+  expect(view.getByRole('button', { name: 'Show more' })).toBeTruthy();
+});

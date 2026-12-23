@@ -89,7 +89,7 @@ export function DictionaryInlineDefinitions({ definitions, partOfSpeech, moreLab
   const prefix = partOfSpeech && <em className={partOfSpeechClass}>{partOfSpeech}{text ? '\u00a0' : ''}</em>;
   return (
     <div ref={root} className="relative min-w-0 leading-relaxed [overflow-wrap:anywhere]">
-      <div className={preview === null && !expanded ? 'line-clamp-3' : undefined}>
+      <div className={!expanded ? 'line-clamp-3' : undefined}>
         {prefix}{visible.map((run, i) => run.number
           ? <strong className="font-bold" key={i}>{run.text}</strong>
           : <Fragment key={i}>{run.text}</Fragment>)}{collapsed && '…'}

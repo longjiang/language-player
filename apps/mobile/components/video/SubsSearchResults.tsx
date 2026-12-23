@@ -1082,6 +1082,13 @@ export function SubsSearchResults({
   const availableForms = formOptions[0]?.key === 'all' ? formOptions[0].terms : [];
   const hasFormsFilter = availableForms.length > 1 && !formsLoading;
   const customFormsSelected = selectedForms !== null;
+  // The left pill always restores the unrestricted search. Expose the current
+  // custom selection on the dialog button, rather than using color alone.
+  const selectedFormsSummary = selectedForms === null ? null
+    : selectedForms.length === 1 ? selectedForms[0]!
+      : `${selectedForms.length}/${availableForms.length}`;
+  const formsDialogLabel = selectedFormsSummary === null ? t('label.forms_to_include')
+    : `${t('label.forms_to_include')}: ${selectedFormsSummary}`;
 
   const openFormsDialog = () => {
     setDraftForms(selectedForms ?? availableForms);
@@ -1119,11 +1126,16 @@ export function SubsSearchResults({
       </Pressable>
       <Pressable
         onPress={openFormsDialog}
-        className={`rounded-full px-2 py-0.5 ${customFormsSelected ? 'bg-primary/10' : ''}`}
+        className={`min-w-0 flex-row items-center gap-1 rounded-full px-2 py-0.5 ${customFormsSelected ? 'bg-primary/10' : ''}`}
         accessibilityRole="button"
         accessibilityState={{ expanded: formsDialogOpen, selected: customFormsSelected }}
-        accessibilityLabel={t('label.forms_to_include')}
+        accessibilityLabel={formsDialogLabel}
       >
+        {selectedFormsSummary !== null && (
+          <Text className="max-w-20 text-[11px] font-medium text-primary" numberOfLines={1}>
+            {selectedFormsSummary}
+          </Text>
+        )}
         <MoreHorizontal size={14} color={customFormsSelected ? ICON_PRIMARY : ICON_MUTED} />
       </Pressable>
     </View>

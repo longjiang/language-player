@@ -322,6 +322,7 @@ export default function WordDetailScreen() {
                 <DictionaryEntryCard
                   entry={entry}
                   variant="full"
+                  collapsibleDefinitions
                   l2Code={l2Code}
                 />
               </View>

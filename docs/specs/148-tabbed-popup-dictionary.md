@@ -54,6 +54,32 @@ another meaning. This recovery is independent of AI lemma guesses.
 - On a narrow phone and browser, select External Search with Context and all entry tools available. Verify the active label is readable and all inactive icons remain reachable. Widen the popup and verify all labels return when they fit.
 - Test both themes, long labels and phonetic text, RTL, touch and keyboard focus, and the phone keyboard with search and AI follow-ups.
 
+## Definition disclosure (2026-12-23 polish)
+
+- The popup limit is three **rendered lines**, not three meanings. For
+  example, the exact seven meanings of Spanish *campo* occupy three lines in
+  the physical iPad portrait card, including its part of speech, and need no
+  disclosure. A genuinely longer entry such as *pasar* must reserve space for
+  the inline Show more action before reaching line three; widening the popup
+  or changing native font scale remeasures the fit. Both clients retain the
+  three-line clamp throughout collapsed measurement. Ignore stale or duplicate
+  native layout events from completed probes.
+- The standalone dictionary **detail page** has a separate definition
+  disclosure: initially show up to five complete numbered meanings in their
+  usual vertical list. If additional meanings exist, a localized Show more
+  control with the number remaining expands the complete list in place;
+  Show less returns to the compact list. All meaning text and numbering
+  remain intact. Reset disclosure for a new entry. This keeps examples and
+  conjugation tabs within easy reach on stacked tablet and phone layouts and
+  does not change the popup's measured line rule or review's full definition
+  presentation.
+- Acceptance: look up *campo* and *pasar* from an actual reading context;
+  verify that every meaning fitting within three lines remains visible,
+  overflow displays a usable inline action, and expansion / collapse works
+  at different widths. Open the full *pasar* entry (21 meanings) and verify
+  five complete meanings, Show more (16), all 21 after expansion, and the
+  video / conjugation tabs reachable without expanding.
+
 ## References
 
 Classic's WordBlockPopup.vue provides the selection and entry actions. The current mobile port follows web with native views per ADR-0010. See ARCH-007, ARCH-014, ARCH-038, ADR-0034, SPEC-035, SPEC-036, SPEC-047, SPEC-052, SPEC-109, SPEC-114, SPEC-131 and SPEC-147.

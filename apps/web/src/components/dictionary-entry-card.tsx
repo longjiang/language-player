@@ -1,6 +1,7 @@
 'use client';
 
 import { DictionaryInlineDefinitions } from './dictionary-inline-definitions';
+import { DictionaryFullDefinitions } from './dictionary-full-definitions';
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import type { DictionaryEntry, SavedWordContext } from '@langplayer/shared';
 import { buildImageSearchUrls, buildPlaybackVideoFromContext, formatProficiencyLevel, primaryScale, shouldShowLevel } from '@langplayer/shared';
@@ -26,6 +27,8 @@ interface DictionaryEntryCardProps {
   entry: DictionaryEntry;
   /** 'compact' = popup/list view; 'full' = detail page view */
   variant?: 'compact' | 'full';
+  /** Entry-detail layout: initially show five complete meanings, with in-place expansion. */
+  collapsibleDefinitions?: boolean;
   /** Called when the card is clicked (navigates to entry detail page) */
   onClick?: (entry: DictionaryEntry) => void;
   /** Popup mode: only the head word is the link to the detail page — tapping
@@ -175,6 +178,7 @@ function SrsStatusDotView({ status }: { status: SrsReviewStatus }) {
 export function DictionaryEntryCard({
   entry,
   variant = 'compact',
+  collapsibleDefinitions = false,
   onClick,
   headOnlyLink = false,
   popup = false,
@@ -586,26 +590,10 @@ export function DictionaryEntryCard({
         </div>
       </div>
 
-      {/* Definitions */}
-      {entry.definitions.length > 0 && (
-        <div className="mb-6 rounded-lg bg-muted/40 p-4">
-          {entry.part_of_speech && (
-            <p className="mb-2 text-xs italic text-muted-foreground">{entry.part_of_speech}</p>
-          )}
-          <ul className="space-y-1.5">
-            {entry.definitions.map((def, i) => (
-              <li key={i} className="flex items-start gap-2 text-sm leading-relaxed">
-                {entry.definitions.length > 1 && (
-                  <span className="flex-shrink-0 text-sm text-muted-foreground">
-                    {i + 1}.
-                  </span>
-                )}
-                <span>{def}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
+      {/* Definitions: long entry pages keep the tools within reach. */}
+      <DictionaryFullDefinitions key={entry.id} definitions={entry.definitions}
+        partOfSpeech={entry.part_of_speech} collapsible={collapsibleDefinitions}
+        moreLabel={t('action.show_more')} lessLabel={t('action.show_less')} />
 
       {/* Classifiers */}
       {entry.classifier && entry.classifier.length > 0 && (

@@ -1,5 +1,6 @@
 import { createSavedEntrySnapshot, findSavedEntryId } from '@langplayer/shared';
 import { DictionaryInlineDefinitions } from './DictionaryInlineDefinitions';
+import { DictionaryFullDefinitions } from './DictionaryFullDefinitions';
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, type StyleProp, type ViewStyle } from 'react-native';
 import { levelSubtleBgClass, levelSubtleTextClass } from '@/lib/level-colors';
@@ -33,6 +34,8 @@ interface DictionaryEntryCardProps {
   entry: DictionaryEntry;
   /** 'compact' = popup/list view; 'full' = detail page view */
   variant?: 'compact' | 'full';
+  /** Entry-detail layout: initially show five complete meanings, with in-place expansion. */
+  collapsibleDefinitions?: boolean;
   /** Called when the card is tapped (navigates to entry detail page). */
   onPress?: (entry: DictionaryEntry) => void;
   /** Popup mode: only the head word is tappable (navigates to the detail
@@ -165,6 +168,7 @@ function HighlightForm({ text, form }: { text: string; form?: string }) {
 export function DictionaryEntryCard({
   entry,
   variant = 'compact',
+  collapsibleDefinitions = false,
   onPress,
   headOnlyLink = false,
   popup = false,
@@ -592,22 +596,10 @@ export function DictionaryEntryCard({
         )}
       </View>
 
-      {/* Definitions */}
-      {entry.definitions.length > 0 && (
-        <View className="mt-4 rounded-lg bg-muted/40 p-3">
-          {entry.part_of_speech && (
-            <Text className="mb-2 text-xs italic text-muted-foreground">{entry.part_of_speech}</Text>
-          )}
-          {entry.definitions.map((def, i) => (
-            <View key={i} className="flex-row gap-2 mb-1.5">
-              {entry.definitions.length > 1 && (
-                <Text className="text-sm text-muted-foreground shrink-0">{i + 1}.</Text>
-              )}
-              <Text className="text-sm text-foreground flex-1">{def}</Text>
-            </View>
-          ))}
-        </View>
-      )}
+      {/* Definitions: long entry pages keep the tools within reach. */}
+      <DictionaryFullDefinitions key={entry.id} definitions={entry.definitions}
+        partOfSpeech={entry.part_of_speech} collapsible={collapsibleDefinitions}
+        moreLabel={t('action.show_more')} lessLabel={t('action.show_less')} />
 
       {/* Classifiers */}
       {entry.classifier && entry.classifier.length > 0 && (
