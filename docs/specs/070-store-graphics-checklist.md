@@ -74,7 +74,7 @@ for the December 2026 refresh.
 ## Prioritized screenshot list
 
 Use the same story on each real device; adapt the UI composition to the phone
-or tablet's natural layout. Use the same story, UI language and learning-language examples consistently throughout a set. **Capture every screenshot in portrait orientation and dark mode, signed in to an account with an active Pro subscription**, on every platform and device size. **Use two learning languages per localized ten-shot set: six primary-language shots and four secondary-language shots.** For the English UI listing, use six Mandarin Chinese and four Spanish shots. Keep the same language assignment across equivalent device sets.
+or tablet's natural layout. Use the same story, UI language and learning-language examples consistently throughout a set. **Capture every screenshot in portrait orientation and dark mode, signed in to an account with an active Pro subscription**, on every platform and device size. **Use two learning languages per localized ten-shot set: six primary-language shots and four secondary-language shots.** For the English UI listing, use six Mandarin Chinese and four Spanish shots. For the Simplified Chinese UI listing, use six English and four Japanese shots. Assign the primary learning language to shots 01–04, 07 and 09; assign the secondary language to shots 05–06, 08 and 10. Keep the same feature and language assignment across equivalent device sets. This December 2026 capture round is iOS-only; Android can follow independently.
 
 The first three shots carry the strongest product story. Apple can use all
 ten; Google Play has eight slots per device, so start with 01–08 and use 09–10
@@ -87,11 +87,11 @@ as alternatives when a different emphasis makes sense.
 | 03-dictionary-popup | Instant word lookup | Tap a source word: current tabbed popup with a legible definition, pronunciation/level where relevant and useful sentence context; no obscuring keyboard |
 | 04-explore | Find videos at your level | Populated Explore feed with language and level controls and a realistic media selection |
 | 05-pdf-page | Read an original PDF | Page View of a rights-cleared illustrated or typeset PDF, with saved-word marking or a demonstrated word interaction; preserve page layout |
-| 06-reader-text | Read comfortably | Clean Text View of a readable PDF passage; use natural page/translation layout with relevant glosses if appropriate (see open question 2) |
-| 07-vocabulary-test | Find your vocabulary level | Show the real vocabulary-level test interface with a clear next action (see open question 3; estimates vocabulary recognition, not general fluency) |
+| 06-reader-text | Read comfortably | Clean Text View of the same PDF passage as shot 05; display the natural page/translation layout with relevant glosses |
+| 07-vocabulary-test | Find your vocabulary level | Prefer a genuine completed result if one is available and suitable for public display; otherwise show an actual unanswered test question. Estimates vocabulary recognition, not general fluency. |
 | 08-review | Retain vocabulary | Populated SRS review card showing its target word and context |
 | 09-language-picker | Many learning languages | Open L2 picker with authentic language rows and stored level badges; keyboard dismissed and confirm button visible |
-| 10-tbd | Supporting feature — decision pending | See open question 1; reserve this slot until the feature is chosen |
+| 10-saved-words | Build your vocabulary | A populated Saved Words view with legible definitions, examples and solid saved bookmarks |
 
 Do not repeat virtually identical Settings, Profile, Go Pro, search or
 generic lists to fill quotas. In-app screenshots must reflect the version being submitted,
@@ -181,7 +181,9 @@ Screenshots/
   YYYY-MM-DD-vX.Y.Z-build-N/
     manifest.md
     ios/iphone-15-pro-max-1290x2796/en-US/original/
-    ios/ipad-13in-2752x2064/en-US/original/
+    ios/iphone-15-pro-max-1290x2796/zh-Hans/original/
+    ios/ipad-13in-2064x2752/en-US/original/
+    ios/ipad-13in-2064x2752/zh-Hans/original/
     android/phone-1080x1920/en-US/original/
     android/tablet-7in-1920x1080/en-US/original/
     android/tablet-10in-1920x1080/en-US/original/
@@ -189,7 +191,9 @@ Screenshots/
 ```
 
 Use the device's actual dimensions and actual store locale in the folder
-names; `en-US` above is illustrative. The manifest should contain build/
+names. Stage native captures under `candidates/` rather than writing into
+the repository while Metro is running; promote the selected originals only
+after visual review. The manifest should contain build/
 commit, device model/resolution, orientation, filename, capture state, alt
 text (Play) and upload status. Keep existing access restrictions, do not
 share a public link, and ensure no new screenshot/manifest is staged in Git
@@ -256,18 +260,8 @@ uploads recorded yet.
 
 ## Open questions
 
-Resolve these explicitly at capture time; once decided, update the active
-checklist and mark the question resolved. The historical list is not an option.
+1. Confirm final public-use rights and select the approved candidates before uploading. Replace any unnecessarily sensitive vocabulary/context or transient UI.
+2. If a preferred English Image Reader image is supplied, compare it with the original fallback in the demo and retake the affected dashboard if stronger.
+3. Add other storefront localizations in later rounds only if their audience and content warrant separate sets.
 
-1. **Shot 10:** Saved Words or a separate EPUB passage? Prefer Saved Words
-   if shots 05–06 already communicate both original-page and clean-text
-   reading, because it demonstrates vocabulary accumulation distinct from
-   reviewing. Choose EPUB instead if the extra format is noticeably stronger
-   and visually distinctive. Compare actual captures before deciding.
-2. **Shot 06:** Confirm PDF Clean Text View versus an EPUB passage. Default to
-   PDF Clean Text View to pair with shot 05; consider EPUB if it communicates
-   the reader feature more effectively without repeating shot 10.
-3. **Shot 07:** Vocabulary Level Test question or completed result? Prefer
-   the state that clearly communicates a real vocabulary estimate and the
-   next action without exposing private test history.
-4. **Capture presentation:** Assign the six Mandarin Chinese and four Spanish shots for the English UI listing to individual features. Confirm other localized sets, including the recommended Simplified Chinese UI with six English and four Japanese shots. Portrait orientation, dark mode and an active Pro subscription are already decided for every capture.
+Resolved for this capture round: shot 06 is PDF Clean Text View paired with Page View; shot 07 prefers a genuine completed result with a live question allowed when none exists; shot 10 is Saved Words. English and Simplified Chinese storefront language splits, portrait orientation, dark mode, and active Pro are fixed.
