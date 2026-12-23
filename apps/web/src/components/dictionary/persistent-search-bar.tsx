@@ -73,6 +73,8 @@ export function PersistentSearchBar() {
     if (debounceRef.current) clearTimeout(debounceRef.current);
     const trimmed = query.trim();
     if (!userEdited || !trimmed) {
+      // Empty/cleared queries invalidate any lookup already in flight.
+      ++acSeqRef.current;
       setSuggestions(null);
       setAutocompleteOpen(false);
       setAcLoading(false);
@@ -131,6 +133,7 @@ export function PersistentSearchBar() {
   }, [setAutocompleteOpen]);
 
   const handleClear = () => {
+    ++acSeqRef.current;
     clearSearch();
     setUserEdited(false);
     setSuggestions(null);
