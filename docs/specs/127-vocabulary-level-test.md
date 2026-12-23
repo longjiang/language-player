@@ -969,3 +969,53 @@ Two French live pools each returned all 35 indexed verdicts, yet the entire batc
 | zh | 洗衣机 | 2.34 | 3 |
 
 The actual picker code `no` was also smoke-tested against the running backend alias (not only canonical `nb`): 35 candidates, 26 passed screening, verified first question **bein**, 2.35 s and three model calls. Both `no` and `nb` returned an available ladder; `lzh` returned unavailable with zero test items, confirming the running local Flask includes the latest backend gates.
+
+### Full local browser E2E harness
+
+`scripts/level-test-browser-smoke.py` is an opt-in, live Playwright test, not part of the normal unit test suite. With local web running at `http://localhost:3000`, Flask at port 5001, and Python Playwright plus Chromium installed, run from the repository root:
+
+```sh
+python3 scripts/level-test-browser-smoke.py --concurrency 4 --output /tmp/level-test-browser-results.jsonl
+```
+
+It enumerates the non-experimental vocabulary-test picker codes (including actual Norwegian `no`), creates a separate guest browser context for each, refuses non-local dictionary/model requests, and uses the actual UI's radio controls rather than mocking responses. Each run checks four nonempty, distinct choice texts, progress 1 through 24, 24 distinct words, the result heading and measured count, and exact 24-word review; it then reopens Past scores and verifies the same result and review. It neither signs into a real account nor applies a level. A rotating choice index simulates arbitrary responses; this is a completion/recovery test, not an estimate of learner ability. A genuine application error triggers at most two actual Retry clicks per question and is recorded separately. JSONL records per-question timings, local test network outcomes and app console messages, with guest-only failure screenshots/state for investigation; a completed result is distinguishable from history-only failures. Real model calls are incurred, so run deliberately, optionally with `--languages fr,no` first.
+
+**Actual local full run:** web build `6ae93d9cf`, local Flask, isolated Chromium guest sessions, five concurrent contexts. All 35 picker routes reached their result after all 24 answers (840 answered items); all 840 had four distinct choices and 24 distinct heads per attempt, and all completed result reviews contained 24 corresponding answer rows. Median time to the final UI answer was 51.87 s (45.36–92.75 s). No question-24 generation/answer/result error reproduced. One recoverable Catalan Q6 transport timeout (camí, “signal is aborted without reason”) was repaired by clicking Retry and the attempt completed. All other runs finished without an explicit UI retry. The initial five runs hit a test-harness consent-banner interception only when attempting the Past scores button after the completed review; they were not regenerated. After correcting consent dismissal, all 30 remaining runs successfully reopened Past scores and verified the corresponding complete 24-answer review, including French and actual Norwegian picker `no`. These are full live guest browser runs, not signed-in account synchronization or exhaustive combinations of prior level/answers. Diagnostic logs counted 934 writer, 865 verifier, 127 screening responses, 126 dictionary requests and one aborted request in the 35 completed runs; no HTTP error responses. These counts are not total billing usage (pilot and interrupted partial setup runs are not included). No real user's history was touched.
+
+| Picker target | Completed answers | Final answer at (s) | Past scores reopened | Explicit retry |
+|---|---:|---:|---|---:|
+| ar | 24 | 75.77 | Not checked (consent overlay) | 0 |
+| bg | 24 | 66.27 | Not checked (consent overlay) | 0 |
+| ca | 24 | 92.75 | Not checked (consent overlay) | 1 |
+| cs | 24 | 73.04 | Not checked (consent overlay) | 0 |
+| da | 24 | 68.37 | Not checked (consent overlay) | 0 |
+| de | 24 | 53.37 | Yes | 0 |
+| el | 24 | 51.32 | Yes | 0 |
+| en | 24 | 58.35 | Yes | 0 |
+| es | 24 | 55.80 | Yes | 0 |
+| fa | 24 | 52.82 | Yes | 0 |
+| fi | 24 | 50.76 | Yes | 0 |
+| fr | 24 | 59.84 | Yes | 0 |
+| hu | 24 | 48.27 | Yes | 0 |
+| id | 24 | 52.31 | Yes | 0 |
+| is | 24 | 50.22 | Yes | 0 |
+| it | 24 | 55.32 | Yes | 0 |
+| ja | 24 | 46.31 | Yes | 0 |
+| ko | 24 | 49.84 | Yes | 0 |
+| lt | 24 | 45.66 | Yes | 0 |
+| lv | 24 | 47.74 | Yes | 0 |
+| mk | 24 | 47.21 | Yes | 0 |
+| ms | 24 | 47.85 | Yes | 0 |
+| nl | 24 | 51.74 | Yes | 0 |
+| no | 24 | 56.84 | Yes | 0 |
+| pl | 24 | 50.80 | Yes | 0 |
+| pt | 24 | 55.33 | Yes | 0 |
+| ro | 24 | 51.87 | Yes | 0 |
+| ru | 24 | 56.23 | Yes | 0 |
+| sk | 24 | 47.81 | Yes | 0 |
+| sl | 24 | 48.27 | Yes | 0 |
+| sv | 24 | 56.13 | Yes | 0 |
+| tr | 24 | 47.99 | Yes | 0 |
+| uk | 24 | 51.94 | Yes | 0 |
+| vi | 24 | 45.36 | Yes | 0 |
+| zh | 24 | 50.50 | Yes | 0 |
