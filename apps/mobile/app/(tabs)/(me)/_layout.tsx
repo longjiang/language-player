@@ -9,6 +9,7 @@ export default function MeLayout() {
       <Stack.Screen name="tokenizer-test" />
       <Stack.Screen name="design-workbench" />
       <Stack.Screen name="docs" />
+      <Stack.Screen name="support" />
       <Stack.Screen name="go-pro" />
       <Stack.Screen name="offline-dictionaries" />
       <Stack.Screen name="liked-videos" />

@@ -55,8 +55,8 @@ export function UserMenu() {
         case 'saved-words':
           router.push('/(tabs)/(vocab)/saved-words' as any);
           break;
-        case 'docs':
-          router.push('/(tabs)/(me)/docs' as any);
+        case 'support':
+          router.push('/(tabs)/(me)/support' as any);
           break;
         case 'about':
           setAboutOpen(true);
@@ -96,13 +96,13 @@ export function UserMenu() {
     item('liked', t('title.liked_videos'), 'heart'),
     item('channels', t('title.my_channels'), 'tv'),
     item('saved-words', t('title.saved_words'), 'bookmark'),
-    item('docs', t('title.docs'), 'book'),
+    item('support', t('title.support'), 'lifepreserver'),
     item('about', t('title.about'), 'info.circle'),
     item('logout', t('action.log_out'), 'arrow.right.square', true),
   ];
   const loggedOutItems = [
     item('login', t('action.log_in'), 'person.crop.circle.badge.check'),
-    item('docs', t('title.docs'), 'book'),
+    item('support', t('title.support'), 'lifepreserver'),
     item('history', t('title.watch_history'), 'clock'),
     item('playlists', t('title.playlists'), 'list.bullet'),
     item('liked', t('title.liked_videos'), 'heart'),

@@ -116,7 +116,11 @@ The legacy `/{l1}/{l2}/contact-us` URL redirects to `/support?l1={l1}` so
 already-published support URLs remain functional. Support replaces Docs in the web user menu for guests and signed-in users.
 In the web About dialog, a single Support link under Contact Us replaces
 the direct email and Discord rows. Both destinations remain on the public page;
-the existing About documentation link stays unchanged. Recommended App Store Connect Support URL:
+the existing About documentation link stays unchanged. Native mobile mirrors the
+web navigation with a Support screen in the Me stack, using the existing
+localized native docs directory, article detail view, search and Ask AI.
+Email and Discord appear together on wider devices and stack on phones.
+Recommended App Store Connect Support URL:
 `https://languageplayer.io/support?l1=en`.
 
 ## 4. Layout

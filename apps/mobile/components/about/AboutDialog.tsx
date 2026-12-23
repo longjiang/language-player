@@ -12,8 +12,7 @@ import {
   Package,
   Calendar,
   Globe,
-  Mail,
-  MessageCircle,
+  LifeBuoy,
   ChevronRight,
   BookOpen,
   Wrench,
@@ -162,14 +161,9 @@ export function AboutDialog({
             {t('action.contact_us')}
           </Text>
           <LinkRow
-            icon={Mail}
-            label={t('action.email_support')}
-            onPress={() => openLink('mailto:support@zerotohero.ca')}
-          />
-          <LinkRow
-            icon={MessageCircle}
-            label={t('label.discord_server')}
-            onPress={() => openLink('https://discord.gg/D7vKcuKXuA')}
+            icon={LifeBuoy}
+            label={t('title.support')}
+            onPress={() => pushRoute('/(tabs)/(me)/support')}
           />
         </CardContent>
       </Card>
