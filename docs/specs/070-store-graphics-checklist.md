@@ -3,176 +3,252 @@
 ## Metadata
 
 - **Spec ID**: SPEC-070
-- **Feature**: Produce all store-listing graphics (icons, feature graphic, screenshots) for both the **Apple App Store** (Language Player GO, iOS) and **Google Play Store** (Language Player 3, Android) from a single shared checklist — so each visual is captured/created once and reused, minimizing repeated work
-- **Status**: complete
+- **Feature**: Produce and maintain store-listing graphics (icons, feature graphic,
+  screenshots) for the current Language Player iOS and Android apps
+- **Status**: complete (workflow specified); current screenshot refresh pending
 - **Created**: 2026-08-12
+- **Updated**: 2026-12-23
 - **See also**: [ADR-0013 — App Store Strategy](../adr/0013-app-store-strategy.md) · [SPEC-048 — Mobile Release Plan](048-mobile-release-plan.md) · [SPEC-067 — Google Play Release Runbook](067-google-play-release-runbook.md)
 
 ## Overview
 
-Both stores need store-listing graphics, and most of them show the **same five
-screens**: Explore, video player with subtitles, dictionary popup, saved
-words / review, and reader. This spec consolidates every graphic requirement
-for both stores into **one checklist**, marks each item as App Store, Play
-Store, or both, and prescribes a capture-once workflow so the same screenshots
-are generated a single time and exported at the sizes each store needs.
+Use a single editorial shot list, consistent demo state and naming across
+stores, but **capture each platform and form factor in the actual native
+app**. A current screenshot should demonstrate a real learning flow, not
+merely an account or settings screen.
 
-The authoritative per-store requirement details remain in SPEC-048 § 3.4
-(App Store) and SPEC-067 § 4.4 (Play Store); this spec is the actionable
-production checklist that pulls them together.
+The previous August 2026 capture/export plan and completed asset records
+are preserved under [Historical captures](#historical-captures-2026-08-12).
+Its cross-platform conversions are **not** the procedure for this refresh.
 
-## Capture-once strategy (minimize repeated work)
+## Current store requirements (checked 2026-12-23)
 
-1. **Capture the 5 screens once on the iPhone simulator** at the largest
-   required 9:16 portrait size (**1320 × 2868**, iPhone 6.9"). Both stores
-   accept 9:16 portrait:
-   - **App Store** iPhone set: use the 1320 × 2868 captures directly.
-   - **Play Store** phone set: downscale the same captures to **1080 × 1920**
-     (9:16) — same aspect ratio, no re-capture.
-2. **Capture the 5 screens once on the iPad simulator** at **2048 × 2732**
-   (12.9", 4:3) → **App Store** iPad set. (Play Store has no 4:3 tablet
-   requirement.)
-3. **Capture Android tablet set once** at **16:9 landscape 1920 × 1080** →
-   reused for both the **7-inch** and **10-inch** Play tablet slots (same
-   aspect ratio; Play accepts the same image for both).
-4. **App icon**: derive both from the existing 1024 × 1024
-   `apps/mobile/assets/icon.png` — Play needs a 512 × 512 export, iOS uses
-   the 1024 × 1024 directly.
-5. **Feature graphic** (Play only) is the only bespoke asset — create once.
+Use the official [Apple screenshot specifications](https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications)
+and [App Review Guidelines §§ 2.3.3, 2.3.9–2.3.10](https://developer.apple.com/app-store/review/guidelines/#accurate-metadata),
+and [Google Play preview asset requirements](https://support.google.com/googleplay/android-developer/answer/9866151).
+Check the selected listing and its upload validation again before publishing.
 
-## Master checklist table
-
-Legend — **Store column:** `Both` = required by both stores · `App` = Apple
-App Store only · `Play` = Google Play only · *(opt)* = optional.
-
-| # | Asset | Store | Format | Size(s) | Count | Status |
-|---|---|---|---|---|---|---|
-| 1 | App icon | Both | PNG, sRGB | Play: 512×512 (square, no rounded corners/shadows) · App: 1024×1024 (72 DPI, RGB, no alpha — Apple adds the mask) | 1 | 🟡 Play: exported 512×512 ("Cropped - icon.png") in asset library, **not yet added** to App icon slot (manual: Store listings → edit → App icon → Add assets → select → Add). App: icon present from build |
-| 2 | Feature graphic | Play | PNG / JPEG | 1024×500 (≤15 MB) | 1 | ✅ Produced 2026-08-12 — crop of tablet Explore in `tablet/google-play-feature-graphic-1024x500/` |
-| 3 | iPhone screenshots | App | `.jpeg` / `.jpg` / `.png`, no alpha | 1320×2868 (6.9") — Apple reuses across all iPhone sizes | 1–10 (target 6) | 🟡 6 already uploaded on 6.9" (reused for other iPhone sizes) |
-| 4 | iPad screenshots | App | `.jpeg` / `.jpg` / `.png`, no alpha | 2048×2732 (12.9") or 2064×2752 (13") — one size per device family | 1–10 (target 6) | ✅ Produced 2026-08-12 — 10 × 2732×2048 (landscape) in `tablet/apple-app-store-ipad-2732x2048/` |
-| 5 | Android phone screenshots | Play | JPEG / 24-bit PNG (no alpha) | 9:16, ≥1080×1920 (downscale of the #3 captures) | 2–8 (target 5–8) | ✅ Produced 2026-08-12 — native originals in `phone/zh/original/`; derived in `phone/zh/google-play-phone-1080x1920/` and `phone/zh/apple-app-store-iphone-1320x2868/` |
-| 6 | 7-inch tablet screenshots | Play | JPEG / 24-bit PNG (no alpha) | 16:9 or 9:16, 320–3840 px | up to 8 (target 4–8) | ✅ Produced 2026-08-12 — 10 × 1920×1080 in `tablet/google-play-tablet-1920x1080/` (same set reused for #7) |
-| 7 | 10-inch tablet screenshots | Play | JPEG / 24-bit PNG (no alpha) | 16:9, e.g. 1920×1080 (1080–7680 px) | up to 8 (target 4–8) | ✅ Produced 2026-08-12 — same set as #6 |
-| 8 | App Preview video | App *(opt)* | `.mov` / `.m4v` / `.mp4` (H.264/ProRes 422) | 15–30 s, ≤500 MB, display-size frames | up to 3 | ⬜ Optional — none yet |
-| 9 | Preview video (YouTube) | Play *(opt)* | public/unlisted YouTube URL, ads off, not age-restricted | — | 1 | ⬜ Optional — none yet |
-| 10 | TV banner + TV screenshots | Play *(only if Android TV)* | 1280×720 banner | — | — | ➖ N/A — no Android TV target |
-| 11 | Chromebook screenshots | Play *(only if ChromeOS)* | 16:9 or 9:16, 1080–7680 px | 4–8 | ➖ N/A — no ChromeOS target |
-| 12 | Android XR screenshots | Play *(only if XR)* | 8:5, min 1920×1200 (rec. 3840×2400) | 4–8 | ➖ N/A — no XR target |
-| 13 | Wear OS screenshots | Play *(only if Wear app)* | 1:1, ≥384×384 | — | ➖ N/A — no Wear target |
-
-**Required items to produce:** #2, #4, #5, #6, #7 (plus the 2-click manual
-step on #1). Everything else is optional or N/A.
-
-## The five screens to capture
-
-For each of #3–#7, capture/export the same five screens (in this order):
-
-1. **Explore** — home feed with language pair (L1→L2) and level filter
-2. **Video player** — with interactive subtitles and a selected word
-3. **Dictionary popup** — word entry with definition + examples
-4. **Saved words / review** — vocabulary list or SRS review session
-5. **Reader** — EPUB reader (if applicable to the target audience)
-
-## Capture work plan (2026-08-12) — 10 per form factor
-
-Capture the **maximum 10 screenshots** per form factor so the store listing
-can pick and choose at upload time. Two form factors, two capture devices:
-
-**Rule: capture in the device's original dimensions, uncropped.** Then scale
-each original to the target dimensions below (crop only when the target aspect
-ratio differs). Never re-capture per platform.
-
-| Set | Device | Orientation / size | Screens |
+| Deliverable | Store | Format / native size target | Count and capture device |
 |---|---|---|---|
-| Phone (10) | Physical Android (Pixel) | Portrait, original uncropped (1080×2400) | The five core screens + 5 extras |
-| Tablet (10) | Physical iPad (dev build installed) | Landscape 4:3, original uncropped (e.g. iPad Air 11" M4 2360×1640) | Same 10 screens, tablet layout |
+| iPhone screenshots | App Store | Opaque PNG or JPEG; **1290 × 2796** portrait is accepted for the large Dynamic Island display (iPhone 15 Pro Max); alternative genuine large captures 1260 × 2736 or 1320 × 2868, or the swapped landscape dimensions | 1–10 per size; target 10 current native iPhone screenshots |
+| iPad screenshots | App Store | **13-inch category is required for iPadOS**: 2064 × 2752 or 2048 × 2732 portrait, or 2752 × 2064 / 2732 × 2048 landscape | 1–10 per size; target 10 on an actual supported 13-inch / 12.9-inch iPad model, or that precise native iOS simulator profile |
+| Android phone screenshots | Google Play | Opaque PNG or JPEG; 9:16 portrait 1080 × 1920 or 16:9 landscape 1920 × 1080 preferred. Accepted phone dimensions 320–3840 px per side, long-to-short ratio ≤ 2.3, ≤8 MB each. | 2–8; target 8 native Android phone captures |
+| Android 7-inch tablet screenshots | Google Play | Opaque PNG or JPEG; choose actual 1920 × 1080 landscape or 1080 × 1920 portrait native tablet layout (fits the large-screen guidance and general limits) | Target 4–8, preferably 8; capture on representative native Android 7-inch hardware/emulator |
+| Android 10-inch tablet screenshots | Google Play | Same candidate resolutions as above, separately capture the actual Android tablet layout | Target 4–8, preferably 8; representative 10-inch hardware/emulator |
+| App icon | Both | Play 512 × 512, 32-bit PNG, ≤1024 KB, square without baked-in mask/shadow; Apple 1024 × 1024 RGB, opaque source icon | One each, derived from the existing `apps/mobile/assets/icon.png` as appropriate |
+| Feature graphic | Google Play | Opaque PNG or JPEG, 1024 × 500 | One; separate composed promotional graphic, not a substitute for a screenshot |
+| App preview | App Store (optional) | MOV, M4V or MP4, 15–30 s, ≤500 MB, appropriate device resolution | Up to three |
+| Preview video | Google Play (optional) | Public/unlisted, embeddable YouTube video; ads disabled, no age restriction | One |
 
-**The 10 phone screens to capture on the Pixel (adb + `screencap` + `sips`):**
+Apple's required-device summary now names the medium Dynamic Island iPhone
+and 13-inch iPad categories. Its scaling guidance allows the highest
+applicable resolution to supply consistent smaller layouts. Upload the actual
+iPhone 15 Pro Max captures to the accepted large set, then verify that
+App Store Connect supplies the required medium category in its media manager.
+If a separate medium capture is required, produce a genuine 1179 × 2556 or
+1206 × 2622 portrait set (or landscape dimensions reversed) from an accepted
+medium iPhone profile. Never generate that set by stretching the large
+screens manually. An 11-inch iPad screenshot is useful for QA but is not a
+13-inch screenshot. Apple will scale the largest suitable iPad set to
+smaller iPad classes; add smaller genuine captures only if the layout merits
+its own set.
 
-1. Explore (Chinese media feed)
-2. Video player with interactive subtitles
-3. Dictionary word detail / popup
-4. Saved words
-5. Review session
-6. Reader (Web Reader with a Chinese article; EPUB if books are available)
-7. Settings — Display
-8. Profile
-9. Go Pro
-10. Search or Music / Live TV / Local Media (pick the best-looking)
+Google Play requires at least two screenshots overall; its phone section
+allows 2–8 and its current large-screen directions call for 4–8 tablet
+screenshots, 16:9 or 9:16, within 1080–7680 px. Choose native 1080 × 1920 or
+1920 × 1080 capture surfaces when feasible; both satisfy those directions
+and the general 3840 px ceiling. At least four images at those resolutions
+and aspect ratios qualify for screenshot-based recommendation formats.
+If a Pixel's native portrait is 1080 × 2400, keep that original and validate
+the store's acceptance rather than distorting it; for recommendation-ready
+9:16, capture the actual app at a supported Android 9:16 display instead.
 
-**The same 10 screens on the iPad (tablet layout):**
+No TV, Chromebook-specific, Wear OS or XR assets are planned unless those
+targets are added. Recheck later requirements before that expansion. Apple's
+current documentation also flags an iPhone Duo screenshot requirement from
+April 2027 for apps using the iOS 27.1 SDK or newer; this is not a requirement
+for the December 2026 refresh.
 
-- Navigate by tapping deep links on the tester page
-  (`http://192.168.1.130:5001/mobile-deeplinks`) open in the iPad browser, or
-  navigate manually.
-- Capture with `idevicescreenshot` (requires `brew install libimobiledevice`).
+## Prioritized screenshot list
 
-**Scale to target dimensions (from the uncropped originals — no re-capture):**
+Use the same story on each real device; adapt the UI composition to the phone
+or tablet's natural layout. Use an English UI and one coherent learning
+language (e.g. Spanish) for the first localization; optional localized sets
+can use the same priorities with appropriate sample media and words.
 
-| Deliverable | Source capture | Transform |
+The first three shots carry the strongest product story. Apple can use all
+ten; Google Play has eight slots per device, so start with 01–08 and use 09–10
+as alternatives when a different emphasis makes sense.
+
+| Priority / filename stem | Feature / shot | Capture state that should be legible |
 |---|---|---|
-| Play phone, 10 @ 1080×1920 | Pixel portrait | scale/crop to 1080×1920 (9:16) |
-| App Store iPhone, 10 @ 1320×2868 | Pixel portrait | scale to 1320×2868 |
-| App Store iPad, 10 @ 2048×2732 or 2732×2048 | iPad 4:3 | scale to 2048×2732 (portrait) or 2732×2048 (landscape) |
-| Play 7" + 10" tablet, 10 @ 1920×1080 | iPad landscape | scale/crop to 1920×1080 (16:9; same image for both) |
-| Feature graphic 1024×500 | one iPad landscape capture | scale/crop to 1024×500 |
+| 01-dashboard | Learning dashboard | Current native dashboard showing substantive media, reading and study widgets, with sample activity |
+| 02-video-subtitles | Learn through real video | Play a rights-cleared example video; show interactive source subtitles, translation if appropriate, and readable player controls |
+| 03-dictionary-popup | Instant word lookup | Tap a source word: current tabbed popup with a legible definition, pronunciation/level where relevant and useful sentence context; no obscuring keyboard |
+| 04-explore | Find videos at your level | Populated Explore feed with language and level controls and a realistic media selection |
+| 05-pdf-page | Read an original PDF | Page View of a rights-cleared illustrated or typeset PDF, with saved-word marking or a demonstrated word interaction; preserve page layout |
+| 06-reader-text | Read comfortably | Clean Text View of another readable PDF passage or EPUB; use natural page/translation layout, with relevant glosses if appropriate |
+| 07-vocabulary-test | Find your vocabulary level | A real test question or real completed result with clear next action (the test estimates vocabulary recognition, not general fluency) |
+| 08-review | Retain vocabulary | Populated SRS review card showing the target word and context; use Saved Words only if a review screenshot is less readable |
+| 09-language-picker | Many learning languages | Open L2 picker with authentic language rows and stored level badges; keyboard dismissed and confirm button visible |
+| 10-ebook-or-saved | Supporting alternate | A separate EPUB passage if #06 used PDF Clean Text View, or a well-populated Saved Words view; pick the stronger distinctive image |
 
-**Tooling steps:**
+Do not repeat virtually identical Settings, Profile, Go Pro, search or
+generic lists to fill quotas. A media-filter or an additional reader format
+can replace a lower-priority image when visually clearer, but not a core
+interaction. In-app screenshots must reflect the version being submitted,
+not a speculative mockup of an unreleased feature.
 
-1. Android: `adb exec-out screencap -p > original.png` (uncropped), then
-   `sips -z <height> <width>` to scale, `sips -c <height> <width>` to crop.
-2. iPad: `brew install libimobiledevice` →
-   `idevicescreenshot -u <UDID> <file>.png` (uncropped) → `sips` scale/crop.
-3. Save each set under
-   `apps/mobile/store-assets/screenshots/{phone,tablet}/{zh,ja}/` with
-   `original/` plus one folder per target dimension (e.g.
-   `phone/zh/original/`, `phone/zh/play-1080x1920/`,
-   `phone/zh/appstore-iphone-1320x2868/`).
+## Native-device capture plan and checklist
 
-**Acceptance checklist:**
+Capture only after the intended build and UI are ready. Prefer release or
+internal builds with clean app chrome, and record the exact build/version,
+device, orientation, locale and sample surface. A debug build is useful for
+staging/QA only if its visible UI matches the actual new release; no debug
+menus, test flags, local error messages or developer overlays in deliverables.
 
-- [ ] 10 Pixel phone screenshots @ original uncropped (1080×2400)
-- [ ] 10 iPad screenshots @ original uncropped (landscape 4:3)
-- [ ] iPhone 1320×2868 set derived
-- [ ] Play phone 1080×1920 set derived
-- [ ] iPad 2048×2732 / 2732×2048 set derived
-- [ ] Play tablet 1920×1080 set derived (7" + 10" share one set)
-- [ ] Feature graphic 1024×500 produced
+| Set | Capture target | Upload/validation checklist |
+|---|---|---|
+| Apple iPhone | iPhone 15 Pro Max, native 1290 × 2796 portrait | [ ] 01–10 captured [ ] dimensions and content checked [ ] large set uploaded, required smaller set verified via Apple scaling or separate native capture |
+| Apple iPad | Correct 13-inch category supported device or native simulator; choose genuine portrait or landscape from table above | [ ] target hardware/profile available [ ] 01–10 captured [ ] dimensions and content checked [ ] 13-inch set uploaded, smaller categories verified |
+| Play phone | Android phone or representative native Android 9:16 / 16:9 emulator if physical aspect differs | [ ] 01–08 captured [ ] size/format checked [ ] screenshot alt text recorded [ ] phone set uploaded |
+| Play 7-inch tablet | Representative Android 7-inch tablet hardware or emulator | [ ] target available [ ] 01–08 captured (at least 4 if supplying tablet set) [ ] size/format and alt text checked [ ] correct slot uploaded |
+| Play 10-inch tablet | Representative Android 10-inch tablet hardware or emulator | [ ] target available [ ] 01–08 captured (at least 4 if supplying tablet set) [ ] size/format and alt text checked [ ] correct slot uploaded |
+| Icon + feature graphic | Existing source icon; feature graphic refresh only if needed | [ ] inspect current listing [ ] verify dimensions, rights and branding [ ] update only the assets that need replacement |
+
+If the relevant device or native simulator is not available, mark its set
+pending. Do **not** resize the 11-inch iPad Air/iPad 10 to the 13-inch
+category, derive Apple screenshots from Pixel/Android captures, derive
+Play screenshots from iPad, reuse one tablet layout for a different device
+without checking it, or substitute the web browser or an image mockup.
+Identical editorial content does not establish a matching native layout.
+
+**Capture/export workflow:**
+
+1. Configure an isolated sample profile and rights-cleared sample materials.
+   Navigate manually or through current app-supported deep links; wait for
+   actual video, saved cards, test data or reader content.
+2. For a physical device, use its native screen capture or the existing
+   documented device-capture tooling. Android example:
+   `adb -s <device> exec-out screencap -p > <filename>.png`.
+   For an available exact-target iOS simulator, use
+   `xcrun simctl io <simulator> screenshot <filename>.png`.
+   For physical Apple devices use the native screenshot/capture workflow in
+   [ARCH-028 — Local Development Runbook](../arch/028-local-development-runbook.md).
+   Do not change another device's settings or install runtimes merely as a
+   fallback without authorization.
+3. Save untouched originals at their native resolution. Validate dimensions,
+   format and alpha via e.g.
+   `sips -g pixelWidth -g pixelHeight -g format -g hasAlpha <filename>.png`.
+   Export an opaque copy only if conversion is needed; preserve the exact
+   geometry and avoid stretching, cropping essential UI, upscaling, or
+   artificially removing the device/layout distinction. A feature graphic
+   may be separately composed or cropped with rights-cleared imagery.
+4. Inspect full-size outputs for wrong states, unavailable functionality,
+   blocked videos, blank panes, overlapping UI, clipped controls, stale
+   localizations and private details. Keep the order and sample language
+   consistent. Record file dimensions and Play alt text in the private
+   asset manifest.
+5. Review the final set in each device's actual store slot before submitting
+   it. Capture/preparation does not itself authorize a listing upload or a
+   release submission; perform those only when requested.
+
+## Storage and source of truth
+
+**Verified 2026-12-23:**
+
+- The previous screenshots are **already tracked in Git**, not merely
+  local ignored files: `apps/mobile/store-assets/screenshots/` contains 61
+  tracked PNGs (also present in `origin/master`), all present in the working
+  copy, totaling about 57 MiB. No untracked/ignored files
+  were found inside that existing store-assets tree. This includes 20
+  originals, 40 derived screenshots and one feature graphic (see history).
+- The repository's `tmp/` is gitignored; its iPad QA captures
+  (`tmp/qa-ipad-2026-12-23/`) are private temporary testing evidence, not
+  approved store images. Use `tmp/store-graphics/` as gitignored staging
+  for the new capture pass if necessary.
+- An existing separate asset folder is present in the owner's Dropbox:
+  `Work/Language Player/Graphics/Language Player Go/Screenshots/`.
+  The folder contains 35 older image files, including App Store iPhone
+  size subfolders and named iPad screenshots. It is a suitable existing
+  parent for the new versioned capture sets; no new files have been moved
+  or created there by this documentation update.
+
+**For the new refresh:** keep the checklist/spec in the repository but put
+the screenshot originals, reviewed outputs, and manifest in a new versioned
+subfolder of the existing private asset folder, e.g.:
+
+```text
+Screenshots/
+  YYYY-MM-DD-vX.Y.Z-build-N/
+    manifest.md
+    ios/iphone-15-pro-max-1290x2796/en-US/original/
+    ios/ipad-13in-2752x2064/en-US/original/
+    android/phone-1080x1920/en-US/original/
+    android/tablet-7in-1920x1080/en-US/original/
+    android/tablet-10in-1920x1080/en-US/original/
+    exports/
+```
+
+Use the device's actual dimensions and actual store locale in the folder
+names; `en-US` above is illustrative. The manifest should contain build/
+commit, device model/resolution, orientation, filename, capture state, alt
+text (Play) and upload status. Keep existing access restrictions, do not
+share a public link, and ensure no new screenshot/manifest is staged in Git
+unless explicitly requested. The repository is public: preserve historical
+tracked files as-is for now; removing a tracked asset or rewriting history
+would be a separate authorized cleanup, not part of a refresh.
 
 ## Content rules (both stores)
 
-- Show **real in-app UI only** — no device frames, hands, or people.
-- **No store badges / platform logos** (no Google Play or Apple icons), no
-  ranking/award claims ("Best", "#1", "Top"), no calls-to-action ("Download
-  now").
-- Taglines/overlays ≤ ~20% of the image (Play).
-- **No transparency / alpha channel** in any screenshot.
-- Play screenshots need **alt text** (≤140 chars) per screenshot at upload.
+- Show the current app in use on the actual target platform. No web
+  substitute, emulator chrome, decorative device frames, hands or non-UI
+  filler; prefer unadorned screenshots for this pass.
+- Use rights-cleared media and books. Use fictional/sample account
+  details; avoid personal libraries, email, names, alerts, secrets,
+  developer server URLs and other private data. Represent Pro features
+  accurately and distinguish paid access where relevant.
+- No ranking claims, platform/store logos, promotional prices or install
+  calls to action. If optional text or feature-graphic overlays are used,
+  localize them, keep UI primary, and avoid obstructing any real controls.
+- Screenshots and feature graphic must be opaque. Play screenshots are
+  ≤8 MB each; provide concise alt text up to 140 characters in the private
+  manifest for upload.
 
-## To produce — concrete deliverable list
+## Historical captures (2026-08-12)
 
-1. **Feature graphic** — 1024×500 PNG (#2)
-2. **iPhone screenshot set** — 6 @ 1320×2868: the five screens above (#3)
-3. **iPad screenshot set** — 6 @ 2048×2732: the five screens above (#4)
-4. **Android phone screenshot set** — 5–8 @ 1080×1920: downscale of #3 (#5)
-5. **Android tablet screenshot set** — 4–8 @ 1920×1080 landscape: 7" + 10" (#6, #7)
-6. *(Optional)* App Preview video and/or Play YouTube preview (#8, #9)
+Keep this record for provenance, **not** as a recommendation to reuse the
+old cross-platform transforms. A prior pass captured 10 Chinese phone shots
+on a Pixel and 10 tablet shots on an 11-inch iPad; it derived multiple store
+sets by scaling/cropping those originals. That is the procedure being
+superseded here.
 
-## Status
+| Tracked folder relative to `apps/mobile/store-assets/screenshots/` | PNGs | Historic output |
+|---|---:|---|
+| `phone/zh/original/` | 10 | Android original 1080 × 2400 |
+| `phone/zh/apple-app-store-iphone-1320x2868/` | 10 | Derived iPhone-size exports from old Android originals |
+| `phone/zh/google-play-phone-1080x1920/` | 10 | Derived Play phone exports |
+| `tablet/original/` | 10 | iPad original 2360 × 1640 landscape |
+| `tablet/apple-app-store-ipad-2732x2048/` | 10 | Derived 2732 × 2048 landscape exports |
+| `tablet/google-play-tablet-1920x1080/` | 10 | Derived Play tablet exports, formerly reused for 7-inch and 10-inch |
+| `tablet/google-play-feature-graphic-1024x500/` | 1 | Explore feature graphic |
 
-- 2026-08-12: Phone (zh) originals + Play/App Store derived sets produced;
-  tablet (zh) originals + App Store iPad (2732×2048), Play tablet
-  (1920×1080), and feature graphic (1024×500) sets produced.
-- 2026-08-12: Spec created. iPhone 6.9" screenshots (#3) already uploaded to
-  App Store Connect (from an earlier pass); Play icon exported to the asset
-  library but not yet added to the App icon slot (#1). All other graphics
-  outstanding.
+The old phone/tablet sequence was Explore, video, dictionary, saved words,
+review, reader, display settings, profile, Go Pro, music. On 2026-08-12 the
+spec recorded six previously uploaded iPhone 6.9-inch images, and a Play
+icon export awaiting its slot. The 2026-08-14 API checks superseded those
+status notes: [SPEC-048](048-mobile-release-plan.md) recorded iPhone 6.7-inch
+×10 and the iPad sets ×3 and ×9 in the en-CA 3.0.0/3.1.0 localizations;
+[SPEC-067](067-google-play-release-runbook.md#44-store-listing) recorded
+Play icon ×1, feature graphic ×1, phone ×2, 7-inch ×6, and 10-inch ×6.
+
+Those are completed historical capture/upload observations, not assertions
+about which assets are currently live. This refresh has no new captures or
+uploads recorded yet.
 
 ## Dependencies
 
-- [SPEC-048 — Mobile Release Plan](048-mobile-release-plan.md) — App Store
-  asset requirements (§ 3.4)
+- [SPEC-048 — Mobile Release Plan](048-mobile-release-plan.md)
 - [SPEC-067 — Google Play Release Runbook](067-google-play-release-runbook.md)
-  — Play Store asset requirements (§ 4.4)
-- `apps/mobile/assets/icon.png` — source of the app icons (#1)
+- [ARCH-028 — Local Development Runbook](../arch/028-local-development-runbook.md)
+- `apps/mobile/assets/icon.png` — source app icon

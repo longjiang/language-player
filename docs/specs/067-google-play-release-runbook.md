@@ -281,8 +281,8 @@ all visual assets live: icon ×1, feature graphic ×1, phone screenshots ×2,
 #### Store listing graphics — asset requirements
 
 > **See [SPEC-070 — Prepare Graphics for App Stores](070-store-graphics-checklist.md)**
-> for the combined App Store + Play Store production checklist (capture once,
-> reuse across both stores). This section lists the Play Store requirements.
+> for the joint editorial checklist and independent native-device captures.
+> This section lists the Play Store requirements.
 
 These are the **only** store-listing graphics Google requires. There is no
 splash-screen or banner requirement for the store (splash screens are app-side
@@ -293,10 +293,14 @@ assets, not store assets).
 | Asset | Format | Size | Max file | Count / notes |
 |---|---|---|---|---|
 | App icon | 32-bit PNG (sRGB) | 512×512 | 1 MB | Full square — **no** rounded corners or baked-in shadows (Google adds them dynamically); avoid transparency |
-| Feature graphic | PNG / JPEG | 1024×500 | 15 MB | |
-| Phone screenshots | JPEG / 24-bit PNG (no alpha) | 16:9 or 9:16; each side 320–3840 px (long side ≤ 2× short side) | 8 MB each | 2–8; ≥4 @ ≥1080 px recommended for promotion (min 1920×1080 / 1080×1920) |
-| 7-inch tablet screenshots | JPEG / 24-bit PNG | 16:9 or 9:16; 320–3840 px | 8 MB each | up to 8 |
-| 10-inch tablet screenshots | JPEG / 24-bit PNG | 16:9 or 9:16; 1080–7680 px | 8 MB each | up to 8 |
+| Feature graphic | JPEG / 24-bit PNG (no alpha) | 1024×500 | Validate in Console | 1 |
+| Phone screenshots | JPEG / 24-bit PNG (no alpha) | 320–3840 px per side, long side ≤ 2.3× short side; use native 16:9 or 9:16 for best placement | 8 MB each | 2–8; ≥4 @ ≥1080 px for screenshot-based recommendation formats (1920×1080 / 1080×1920) |
+| 7-inch tablet screenshots | JPEG / 24-bit PNG (no alpha) | Actual native 16:9 / 9:16 (e.g. 1920×1080 or 1080×1920) | 8 MB each | 4–8 when supplying large-screen set |
+| 10-inch tablet screenshots | JPEG / 24-bit PNG (no alpha) | Actual native 16:9 / 9:16 (e.g. 1920×1080 or 1080×1920) | 8 MB each | 4–8 when supplying large-screen set |
+
+Requirements checked against [Google Play's preview asset guidance](https://support.google.com/googleplay/android-developer/answer/9866151).
+The general screenshot limits and large-screen upload descriptions differ;
+the targets above fit both. Validate each device's actual set in Console.
 
 **Optional / only if that form factor is supported:**
 
@@ -313,13 +317,14 @@ frames, hands, or people; no store badges or Google Play icons; no ranking/
 award claims ("Best", "#1", "Top") or calls-to-action ("Download now");
 taglines ≤ ~20% of the image; add alt text (≤140 chars) per screenshot.
 
-**To produce for Language Player 3 (phone + tablet only):**
-1. Feature graphic — 1024×500 PNG
-2. Phone screenshots — 5–8 @ 1080×1920: Explore, video player with subtitles,
-   dictionary popup, saved words / review, reader
-3. 7-inch tablet screenshots — 4–8 @ 16:9 (e.g. 1920×1080)
-4. 10-inch tablet screenshots — 4–8 @ 16:9 (e.g. 1920×1080)
-5. Optional: 30s preview video (YouTube)
+**Current refresh (phone + tablet only):**
+Follow SPEC-070's prioritized shot list and native-device capture checklist.
+Target eight phone and four to eight screenshots for each actual Android
+tablet size. Use the native Android app's own layout on each representative
+hardware/emulator; do not generate Play Store screenshots from iPhone,
+iPad or browser images. Review the existing icon and feature graphic before
+replacing them; optional preview video remains separate. The 2026-08-14
+upload record above is historical, not proof of the current listing state.
 
 ### 4.5 API access for browserless uploads (service account)
 

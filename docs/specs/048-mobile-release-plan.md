@@ -360,8 +360,8 @@ simulator / iPhone / iPad). You do **not** run the full checklist twice:
 #### App Store listing graphics — asset requirements
 
 > **See [SPEC-070 — Prepare Graphics for App Stores](070-store-graphics-checklist.md)**
-> for the combined App Store + Play Store production checklist (capture once,
-> reuse across both stores). This section lists the App Store requirements.
+> for the joint editorial checklist and independent native-device captures.
+> This section lists App Store requirements.
 
 Apple requires only **two** graphical assets for the store listing: the app
 icon and screenshots (App Previews are optional videos). There is no feature
@@ -383,28 +383,22 @@ app-side assets, not store assets).
 |---|---|
 | Format | `.jpeg`, `.jpg`, `.png` — **no alpha channel / transparency** |
 | Count | 1–10 per display size |
-| Rule | Provide **one size per device family**; Apple reuses it across all display sizes |
+| Rule | Use genuine native captures in Apple's exact accepted dimensions; App Store Connect can scale the highest applicable resolution to smaller device classes |
 
-iPhone display sizes (portrait 9:16, landscape 16:9):
+Current capture targets (portrait; swap dimensions for landscape):
 
-| Display | Resolution (px) |
+| Device family | Accepted target resolution (px) |
 |---|---|
-| 6.9" (iPhone 16 Pro Max) | 1320 × 2868 |
-| 6.5" (iPhone 15 Pro Max) | 1290 × 2796 |
-| 6.3" (iPhone 16 Pro) | 1206 × 2622 |
-| 6.1" (iPhone 16/15) | 1179 × 2556 |
-| 5.5" (iPhone 8 Plus) | 1242 × 2208 |
-| 4.7" (iPhone SE) | 750 × 1334 |
+| Large Dynamic Island iPhone (e.g. iPhone 15 Pro Max) | **1290 × 2796**; also 1260 × 2736 or 1320 × 2868 from matching hardware/profile |
+| Medium Dynamic Island iPhone (if separate set needed) | 1179 × 2556 or 1206 × 2622 |
+| Required iPad 13-inch category | **2064 × 2752 or 2048 × 2732**, from matching native hardware/profile |
 
-iPad display sizes (portrait 4:3, landscape 3:4):
-
-| Display | Resolution (px) |
-|---|---|
-| 13" (iPad Pro M4) | 2064 × 2752 / 2752 × 2064 |
-| 12.9" (iPad Pro) | 2048 × 2732 / 2732 × 2048 |
-| 11" (iPad Pro/Air) | 1668 × 2420 / 2420 × 1668 |
-| 10.5" (iPad Air) | 1668 × 2224 / 2224 × 1668 |
-| 9.7" (iPad) | 1536 × 2048 / 2048 × 1536 |
+Apple's [current screenshot specifications](https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications)
+list medium Dynamic Island iPhone and 13-inch iPad as required categories;
+verify smaller-device scaling in App Store Connect after uploading the
+native large iPhone and 13-inch iPad sets. Never stretch Android, browser
+or smaller iPad captures to mimic these devices. See SPEC-070 for the
+complete current capture and validation plan.
 
 **App Previews (optional):** up to 3 videos, 15–30 s, max 500 MB,
 `.mov` / `.m4v` / `.mp4` (H.264 or ProRes 422), same display sizes as
@@ -416,11 +410,10 @@ iPad Pro 12.9" ×3, iPad Pro 12.9" (3rd gen) ×9. The earlier 2026-08-12 note
 ("iPad screenshots are the main gap") is resolved. No App Previews yet
 (optional). App icon present from build (app-level in App Information).
 
-**To produce for Language Player GO:** an iPhone set at 1320 × 2868 (6.9") and
-an iPad set at 2048 × 2732 (12.9") — Explore, video player with subtitles,
-dictionary popup, saved words / review, reader (same screens as the Play Store
-screenshots in SPEC-067 § 4.4)oid build exists (§ 4) — it runs
-after the first AAB is built.
+**Current refresh:** capture the prioritized 8–10 actual in-app screens in
+SPEC-070 on a native iPhone 15 Pro Max and genuine 13-inch-category iPad,
+with equivalent editorial choices captured separately on Android. Historical
+uploaded assets remain documented above; the new refresh is pending.
 
 ### 1.4 Simulator vs real device — concrete steps
 
