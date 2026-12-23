@@ -67,30 +67,19 @@ export { ZOOM_TO_REM };
  * left for the tokenized render, matching pre-tokenization behavior.
  */
 function highlightPlainText(text: string, formats: FormatRange[] | undefined): React.ReactNode {
-  const ranges = (formats ?? []).filter((f) => f.type === 'highlight' && f.end > f.start);
-  if (ranges.length === 0) return <RareGlyphText text={text} />;
-  const sorted = [...ranges].sort((a, b) => a.start - b.start);
-  const out: React.ReactNode[] = [];
-  let pos = 0;
-  for (const f of sorted) {
-    const start = Math.max(pos, Math.max(0, Math.min(f.start, text.length)));
-    const end = Math.max(start, Math.min(f.end, text.length));
-    if (start > pos) {
-      out.push(<RareGlyphText key={`t-${pos}`} text={text.slice(pos, start)} />);
-    }
-    if (end > start) {
-      out.push(
-        <mark key={start} data-reader-range-highlight className={HIGHLIGHT_CLASS}>
-          <RareGlyphText text={text.slice(start, end)} />
-        </mark>,
-      );
-    }
-    pos = Math.max(pos, end);
-  }
-  if (pos < text.length) {
-    out.push(<RareGlyphText key={`t-${pos}`} text={text.slice(pos)} />);
-  }
-  return out;
+  const ranges = (formats ?? []).filter(f => (f.type === 'highlight' || f.type === 'speech') && f.end > f.start);
+  if (!ranges.length) return <RareGlyphText text={text} />;
+  const boundaries = [...new Set([0, text.length, ...ranges.flatMap(f => [f.start, f.end].map(x => Math.max(0, Math.min(text.length, x))))])].sort((a,b) => a-b);
+  return boundaries.slice(0,-1).map((start,i) => {
+    const end = boundaries[i+1]!;
+    const search = ranges.some(f => f.type === 'highlight' && f.start < end && f.end > start);
+    const speech = ranges.some(f => f.type === 'speech' && f.start < end && f.end > start);
+    const body = <RareGlyphText text={text.slice(start,end)} />;
+    return search
+      ? <mark key={start} data-reader-range-highlight data-reader-speech-range={speech || undefined} className={HIGHLIGHT_CLASS}>{body}</mark>
+      : speech ? <span key={start} data-reader-speech-range className="text-highlight-foreground">{body}</span>
+      : <RareGlyphText key={start} text={text.slice(start,end)} />;
+  });
 }
 
 export interface TokenizedTextProps {
@@ -589,7 +578,7 @@ export const TokenizedText: React.FC<TokenizedTextProps> = ({
           // read as links (their action lives in the dictionary popup).
           if (f.type === 'link') { fmt = 'link'; break; }
           // Text-range highlights are painted around the entire inline run below.
-          if (f.type !== 'highlight' && fmt === null) fmt = f.type;
+          if (f.type !== 'highlight' && f.type !== 'speech' && fmt === null) fmt = f.type;
         }
       }
       out.push(fmt);
@@ -632,8 +621,8 @@ export const TokenizedText: React.FC<TokenizedTextProps> = ({
   // tokenFormatStyles — tokens concatenate back to `text` or we bail). Only
   // computed when a hover listener is attached.
   const tokenRanges = useMemo(() => {
-    if (!onTokenHover && !readerTranslation && !onWordLookup && !highlightSourceRange && !formats?.some(f => f.type === 'highlight')) return null;
-    if ((onWordLookup || highlightSourceRange || formats?.some(f => f.type === 'highlight')) && displayTokens.map(token => token.text).join('') !== text) return null;
+    if (!onTokenHover && !readerTranslation && !onWordLookup && !highlightSourceRange && !formats?.some(f => f.type === 'highlight' || f.type === 'speech')) return null;
+    if ((onWordLookup || highlightSourceRange || formats?.some(f => f.type === 'highlight' || f.type === 'speech')) && displayTokens.map(token => token.text).join('') !== text) return null;
     const total = displayTokens.reduce((sum, t) => sum + t.text.length, 0);
     if (total !== text.length) return null;
     let pos = 0;
@@ -1261,26 +1250,29 @@ export const TokenizedText: React.FC<TokenizedTextProps> = ({
         // Reader search / speech ranges are continuous inline marks, not
         // isolated per-word chips. Structural tokens (spaces, punctuation)
         // remain inside the same mark, as do link and saved-word nodes.
-        const ranges = formats?.filter(f => f.type === 'highlight') ?? [];
+        const ranges = formats?.filter(f => f.type === 'highlight' || f.type === 'speech') ?? [];
         if (!ranges.length || !tokenRanges) return rendered;
         const grouped: React.ReactNode[] = [];
         let run: React.ReactNode[] = [];
         let runStart = 0;
+        let runMode = 0;
         const flush = () => {
           if (!run.length) return;
-          grouped.push(<mark key={`range-${runStart}`} data-reader-range-highlight className={HIGHLIGHT_CLASS}>{run}</mark>);
+          grouped.push(runMode & 1
+            ? <mark key={`range-${runStart}`} data-reader-range-highlight data-reader-speech-range={!!(runMode & 2) || undefined} className={HIGHLIGHT_CLASS}>{run}</mark>
+            : <span key={`speech-${runStart}`} data-reader-speech-range className="text-highlight-foreground">{run}</span>);
           run = [];
         };
         renderItems.forEach((item, index) => {
           const range = item.kind === 'token' ? tokenRanges[item.tokenIndex] : null;
-          const highlighted = range && ranges.some(f => f.start < range.end && f.end > range.start);
-          if (highlighted) {
+          const mode = range ? ranges.reduce((flags, f) =>
+            f.start < range.end && f.end > range.start ? flags | (f.type === 'speech' ? 2 : 1) : flags, 0) : 0;
+          if (mode !== runMode) flush();
+          runMode = mode;
+          if (mode) {
             if (!run.length) runStart = index;
             run.push(rendered[index]);
-          } else {
-            flush();
-            grouped.push(rendered[index]);
-          }
+          } else grouped.push(rendered[index]);
         });
         flush();
         return grouped;

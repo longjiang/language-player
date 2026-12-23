@@ -12,7 +12,7 @@
 export interface FormatRange {
   start: number;
   end: number;
-  type: 'link' | 'highlight' | 'bold' | 'italic' | 'code' | 'strikethrough' | 'image';
+  type: 'link' | 'highlight' | 'speech' | 'bold' | 'italic' | 'code' | 'strikethrough' | 'image';
   /** Raw href from the source (relative or absolute, may carry #fragment);
    *  for `type: 'image'` this is the image URI. */
   url?: string;

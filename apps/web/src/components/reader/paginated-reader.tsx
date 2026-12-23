@@ -318,7 +318,7 @@ export function PaginatedReader({
       const viewport = pager.viewportRef.current;
       const active = viewport?.querySelector<HTMLElement>('[data-reader-speech-active]');
       if (!viewport || !active) return;
-      const marks = Array.from(active.querySelectorAll<HTMLElement>('[data-reader-range-highlight]'));
+      const marks = Array.from(active.querySelectorAll<HTMLElement>('[data-reader-speech-range]'));
       const rects = marks.flatMap(mark => Array.from(mark.getClientRects())).filter(rect => rect.height > 0);
       const rect = rects.length ? {
         top: Math.min(...rects.map(rect => rect.top)),

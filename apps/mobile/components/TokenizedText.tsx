@@ -756,6 +756,7 @@ function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTe
   const tokenFormatMap = useMemo<Array<{
     url?: string;
     highlight?: boolean;
+    speech?: boolean;
     bold?: boolean;
     italic?: boolean;
     code?: boolean;
@@ -766,11 +767,13 @@ function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTe
     if (total !== text.length) return [];
     let pos = 0;
     return displayTokens.map((token) => {
-      let format: { url?: string; highlight?: boolean; bold?: boolean; italic?: boolean; code?: boolean; strikethrough?: boolean } | null = null;
+      let format: { url?: string; highlight?: boolean; speech?: boolean; bold?: boolean; italic?: boolean; code?: boolean; strikethrough?: boolean } | null = null;
       for (const f of formats) {
         if (pos < f.end && pos + token.text.length > f.start) {
           if (f.type === 'highlight') {
             format = { ...(format ?? {}), highlight: true };
+          } else if (f.type === 'speech') {
+            format = { ...(format ?? {}), speech: true };
           } else if (f.type === 'link') {
             format = { ...(format ?? {}), url: f.url };
           } else if (f.type === 'bold') {
@@ -1419,6 +1422,23 @@ function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTe
     log(`[TokenizedText] ⏱ POPUP-RENDER-START word="${selectedWord}" sincePress=${Date.now() - popupOpenStartRef.current}ms`);
   }
 
+  // The reader can begin speaking while dictionary tokens are still loading.
+  // Preserve the same foreground-only range in plain and native paragraph fallback.
+  const speechFormat = formats?.find(f => f.type === 'speech');
+  const plainSpeechSegments = (value: string, indent = 0) => {
+    if (!speechFormat) return [{ text: value, speech: false }];
+    const start = Math.max(0, Math.min(value.length, speechFormat.start + indent));
+    const end = Math.max(start, Math.min(value.length, speechFormat.end + indent));
+    return [
+      { text: value.slice(0,start), speech: false },
+      { text: value.slice(start,end), speech: true },
+      { text: value.slice(end), speech: false },
+    ].filter(segment => segment.text.length > 0);
+  };
+  const plainSpeechText = (value: string, indent = 0) => plainSpeechSegments(value, indent).map((segment, i) =>
+    segment.speech ? <Text key={i} className="text-highlight-foreground">{segment.text}</Text> : segment.text,
+  );
+
   // Offline without a downloaded dictionary: words can't be interactive.
   // Render plain text immediately and explain on tap — never show the
   // pulsing tokenization state in this case.
@@ -1430,7 +1450,7 @@ function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTe
         style={[textStyle, fallbackStyle]}
         onPress={() => Alert.alert(t('title.offline_dictionaries'), t('msg.offline_dictionary_required'))}
       >
-        {text}
+        {plainSpeechText(text)}
       </Text>
     );
   }
@@ -1583,6 +1603,7 @@ function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTe
               const token = displayTokens[i]!;
               if (!isWord(token)) {
                 const rangeHighlighted = !!tokenFormatMap[i]?.highlight;
+                const speechHighlighted = !!tokenFormatMap[i]?.speech;
                 // Whitespace gap tokens must get explicit dimensions: in this
                 // View-based (ruby/definition) path every token is a flex
                 // item, and Yoga collapses whitespace-only <Text> items to
@@ -1605,7 +1626,7 @@ function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTe
                     tokenId: i,
                     text: isTab ? '  ' : token.text,
                     tappable: false,
-                    color: rangeHighlighted ? highlightForegroundHex : rubyForeground,
+                    color: rangeHighlighted || speechHighlighted ? highlightForegroundHex : rubyForeground,
                     ...(rangeHighlighted ? { background: rubyColors.highlight, backgroundAlpha: 1 } : {}),
                     readingColor: rubyMutedForeground,
                     bold: false,
@@ -1621,7 +1642,7 @@ function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTe
                       <View style={{ height: readingSize, marginBottom: -rubyPull }} />
                     )}
                     {!isNewline && (
-                      <Text lang={glyphLang} style={[textStyle, { lineHeight: baseLeading }]} className={rangeHighlighted ? "text-highlight-foreground" : textColor}><RareGlyphText text={token.text} /></Text>
+                      <Text lang={glyphLang} style={[textStyle, { lineHeight: baseLeading }]} className={rangeHighlighted || speechHighlighted ? "text-highlight-foreground" : textColor}><RareGlyphText text={token.text} /></Text>
                     )}
                     {/* Universal definition slot: when showDefinition is on, every token
                         gets a slot of the same height so all word texts share a baseline.
@@ -1698,6 +1719,7 @@ function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTe
               const tokenFormat = tokenFormatMap[i] ?? null;
               const isLink = !!tokenFormat?.url;
               const isSearchHighlight = !!tokenFormat?.highlight;
+              const isSpeechHighlight = !!tokenFormat?.speech;
               const isBoldFormat = !!tokenFormat?.bold;
               const isItalicFormat = !!tokenFormat?.italic;
               const isCodeFormat = !!tokenFormat?.code;
@@ -1761,7 +1783,7 @@ function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTe
                     tappable: true,
                     color: isTokenSelected
                       ? highlightForegroundHex
-                      : isHighlighted || isSearchHighlight
+                      : isHighlighted || isSearchHighlight || isSpeechHighlight
                         ? highlightForegroundHex
                         : rubyForeground,
                     readingColor: isTokenSelected
@@ -1830,6 +1852,7 @@ function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTe
                 isStrikethroughFormat,
                 isLink,
                 isSearchHighlight,
+                isSpeechHighlight,
                 isSavedWord,
                 isTokenSelected,
                 isKaraokeDimmed,
@@ -1974,6 +1997,7 @@ function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTe
               const tokenFormat = tokenFormatMap[i] ?? null;
               const isLink = !!tokenFormat?.url;
               const isSearchHighlight = !!tokenFormat?.highlight;
+              const isSpeechHighlight = !!tokenFormat?.speech;
               const isBoldFormat = !!tokenFormat?.bold;
               const isItalicFormat = !!tokenFormat?.italic;
               const isCodeFormat = !!tokenFormat?.code;
@@ -2000,6 +2024,7 @@ function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTe
                   isStrikethroughFormat={isStrikethroughFormat}
                   isLink={isLink}
                   isSearchHighlight={isSearchHighlight}
+                  isSpeechHighlight={isSpeechHighlight}
                   isSavedWord={isSavedWord}
                   isTokenSelected={isTokenSelected}
                   isPressed={isPressed}
@@ -2084,7 +2109,7 @@ function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTe
         className={textColor}
         style={[textStyle, fallbackStyle, { opacity: pulseAnim }]}
       >
-        {text}
+        {plainSpeechText(text)}
       </Animated.Text>
     );
   }
@@ -2101,16 +2126,16 @@ function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTe
   // flashes). Everywhere else the RN <Text> fallback stands.
   const plainText = leadingIndent ? `\u3000${text}` : text;
   if (NATIVE_PARAGRAPH_ACTIVE && !inline && !showDefinition && (plainRubyLayout.isRubyMode || selectionDictionary)) {
-    const plainRuns: ParagraphRun[] = [{
-      tokenId: 0,
-      text: plainText,
+    const plainRuns: ParagraphRun[] = plainSpeechSegments(plainText, leadingIndent ? 1 : 0).map((segment, index) => ({
+      tokenId: index,
+      text: segment.text,
       tappable: false,
-      color: rubyForeground,
+      color: segment.speech ? highlightForegroundHex : rubyForeground,
       readingColor: rubyForeground,
       bold: false,
       underline: false,
       opacity: 1,
-    }];
+    }));
     if (__DEV__) {
       log(`[TokenizedText] plain-fallback → native paragraph fontSize=${plainRubyLayout.tokenFontSize} linePitch=${plainRubyLayout.linePitch} fontFamily=${String(textStyle.fontFamily)}`);
     }
@@ -2139,7 +2164,7 @@ function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTe
     const spacing = alignWithActionMenu && transcriptSpacing(plainRubyLayout, plainRuns);
     return spacing ? <View style={spacing}>{paragraph}</View> : paragraph;
   }
-  return <Text lang={glyphLang} testID={testID} className={textColor} style={[textStyle, fallbackStyle]}>{plainText}</Text>;
+  return <Text lang={glyphLang} testID={testID} className={textColor} style={[textStyle, fallbackStyle]}>{plainSpeechText(plainText, leadingIndent ? 1 : 0)}</Text>;
 }
 
 // Memoized export: the reader re-renders its whole page on every scroll-window

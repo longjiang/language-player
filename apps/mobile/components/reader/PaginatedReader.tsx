@@ -1647,7 +1647,7 @@ function renderBlock(
     const searchRange = highlight && highlight.blockIndex === globalIdx ? highlight : null;
     const effectiveFormats = searchRange || speechRange
       ? [...(formats ?? []), ...(searchRange ? [{ start: searchRange.start, end: searchRange.end, type: 'highlight' as const }] : []),
-          ...(speechRange ? [{ ...speechRange, type: 'highlight' as const }] : [])]
+          ...(speechRange ? [{ ...speechRange, type: 'speech' as const }] : [])]
       : formats;
     // Heading blocks scale by heading depth (web: text-2xl/xl/lg × zoom);
     // the translation inherits the same relative size (SPEC-082 Task 1).
@@ -1701,9 +1701,10 @@ function renderBlock(
     // tint the paired translation sentence's char range.
     let highlightedTranslation: React.ReactNode = translation;
     let trHighlightRange: { start: number; end: number } | null = null;
-    if (translation && activeSentence && activeSentence.blockIndex === globalIdx && sentenceMapFor) {
+    if (translation && (speechRange || activeSentence?.blockIndex === globalIdx) && sentenceMapFor) {
       const map = sentenceMapFor(globalIdx, block.text, translation);
-      const pair = map?.pairs[activeSentence.sentenceIndex];
+      const index = speechRange && map ? sentenceIndexAt(map, speechRange.start) : activeSentence?.sentenceIndex;
+      const pair = index != null ? map?.pairs[index] : undefined;
       if (pair && pair.tr.start < pair.tr.end) {
         trHighlightRange = { start: pair.tr.start, end: pair.tr.end };
         highlightedTranslation = (
@@ -1738,7 +1739,7 @@ function renderBlock(
       // stays visible immediately so the reader doesn't look broken; show the
       // real translation once it has arrived (pause window).
       translation ? (
-        <Text className="mt-2 text-sm text-muted-foreground" style={{ fontSize: trFontSize, lineHeight: trLineHeight, textAlign: block.align }}>{indentPrefix}{translation}</Text>
+        <Text className="mt-2 text-sm text-muted-foreground" style={{ fontSize: trFontSize, lineHeight: trLineHeight, textAlign: block.align }}>{indentPrefix}{highlightedTranslation}</Text>
       ) : (
         <View className="mt-2">
           <TranslationSkeleton text={block.text} />

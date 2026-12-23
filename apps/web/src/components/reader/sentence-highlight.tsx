@@ -26,12 +26,14 @@ export interface SentenceHighlightCtx {
 export function SentenceHighlightBlock({
   text,
   translation,
+  speechRange,
   children,
 }: {
   /** L2 block text. */
   text: string;
   /** L2→L1 translation of the block. */
   translation?: string | null;
+  speechRange?: { start: number; end: number };
   children: (ctx: SentenceHighlightCtx) => ReactNode;
 }) {
   const [activeSentence, setActiveSentence] = useState<number | null>(null);
@@ -45,7 +47,7 @@ export function SentenceHighlightBlock({
     setActiveSentence(range && map ? sentenceIndexAt(map, range.start) : null);
   }, [map]);
 
-  return <>{children({ map, activeSentence, onTokenHover })}</>;
+  return <>{children({ map, activeSentence: speechRange && map ? sentenceIndexAt(map, speechRange.start) : activeSentence, onTokenHover })}</>;
 }
 
 /**

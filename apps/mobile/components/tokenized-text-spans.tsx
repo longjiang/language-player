@@ -85,6 +85,7 @@ interface RubyTokenSpanProps {
   isStrikethroughFormat: boolean;
   isLink: boolean;
   isSearchHighlight: boolean;
+  isSpeechHighlight?: boolean;
   isSavedWord: boolean;
   isTokenSelected: boolean;
   isKaraokeDimmed: boolean;
@@ -117,7 +118,7 @@ export const RubyTokenSpan = memo(function RubyTokenSpan(props: RubyTokenSpanPro
   const rubyColors = useMobileRubyColors();
   const {
     index, word, displayText, pronunciation, hasRuby, reserveRubySlot, isBlanked, isHighlighted, isLink,
-    isBoldFormat, isItalicFormat, isCodeFormat, isStrikethroughFormat, isSearchHighlight, isSavedWord, isTokenSelected, isKaraokeDimmed, karaokeDimOpacity, showByeonggi, byeonggiText,
+    isBoldFormat, isItalicFormat, isCodeFormat, isStrikethroughFormat, isSearchHighlight, isSpeechHighlight, isSavedWord, isTokenSelected, isKaraokeDimmed, karaokeDimOpacity, showByeonggi, byeonggiText,
     showQuickGloss, quickGlossDef, quickGlossLang, showDefinition, showInterlinear, trimmedDef, firstLemma,
     linkUrl, l2Code, quizMode, popupEnabled, rubyPull, readingSize, baseLeading, textStyle, textColor,
     onOpenLink, onPressWord, onReveal,
@@ -186,7 +187,7 @@ export const RubyTokenSpan = memo(function RubyTokenSpan(props: RubyTokenSpanPro
               rubyPull={rubyPull}
               baseLeading={baseLeading}
               textStyle={textStyle}
-              colorHex={isTokenSelected ? highlightForegroundHex : isHighlighted || isSearchHighlight ? highlightForegroundHex : rubyForeground}
+              colorHex={isTokenSelected ? highlightForegroundHex : isHighlighted || isSearchHighlight || isSpeechHighlight ? highlightForegroundHex : rubyForeground}
               readingColorHex={isTokenSelected ? highlightForegroundHex : rubyMutedForeground}
               bold={!isBlanked && (isHighlighted || isBoldFormat)}
               underline={!isBlanked && isLink}
@@ -196,7 +197,7 @@ export const RubyTokenSpan = memo(function RubyTokenSpan(props: RubyTokenSpanPro
                   ? 'text-foreground'
                   : isTokenSelected
                     ? selectedTextClass
-                    : `${isHighlighted || isBoldFormat ? 'font-bold' : ''} ${isHighlighted || isSearchHighlight ? HIGHLIGHT_FG_CLASS : (textColor ?? 'text-foreground')} ${isItalicFormat ? 'italic' : ''} ${isStrikethroughFormat ? 'line-through' : ''} ${isCodeFormat ? 'font-mono' : ''} ${isLink ? `underline ${highlightTextClass}` : ''} ${isSearchHighlight ? HIGHLIGHT_BG_CLASS : isHighlighted ? `${HIGHLIGHT_BG_CLASS} rounded` : ''} ${isSavedWord ? 'bg-saved-word rounded' : ''}`
+                    : `${isHighlighted || isBoldFormat ? 'font-bold' : ''} ${isHighlighted || isSearchHighlight || isSpeechHighlight ? HIGHLIGHT_FG_CLASS : (textColor ?? 'text-foreground')} ${isItalicFormat ? 'italic' : ''} ${isStrikethroughFormat ? 'line-through' : ''} ${isCodeFormat ? 'font-mono' : ''} ${isLink ? `underline ${highlightTextClass}` : ''} ${isSearchHighlight ? HIGHLIGHT_BG_CLASS : isHighlighted ? `${HIGHLIGHT_BG_CLASS} rounded` : ''} ${isSavedWord ? 'bg-saved-word rounded' : ''}`
               }
               fallbackReadingClassName={isTokenSelected ? selectedTextClass : (textColor ?? 'text-muted-foreground')}
             />
@@ -265,7 +266,7 @@ export const RubyTokenFlat = memo(function RubyTokenFlat(props: RubyTokenSpanPro
   const rubyColors = useMobileRubyColors();
   const {
     index, word, displayText, pronunciation, hasRuby, reserveRubySlot, isBlanked, isHighlighted, isLink,
-    isBoldFormat, isItalicFormat, isCodeFormat, isStrikethroughFormat, isSearchHighlight, isSavedWord, isTokenSelected, isKaraokeDimmed, karaokeDimOpacity, showByeonggi, byeonggiText,
+    isBoldFormat, isItalicFormat, isCodeFormat, isStrikethroughFormat, isSearchHighlight, isSpeechHighlight, isSavedWord, isTokenSelected, isKaraokeDimmed, karaokeDimOpacity, showByeonggi, byeonggiText,
     showQuickGloss, quickGlossDef, firstLemma, linkUrl, l2Code, quizMode, popupEnabled,
     rubyPull, readingSize, baseLeading, textStyle, textColor, onOpenLink, onPressWord, onReveal,
   } = props;
@@ -308,7 +309,7 @@ export const RubyTokenFlat = memo(function RubyTokenFlat(props: RubyTokenSpanPro
           rubyPull={rubyPull}
           baseLeading={baseLeading}
           textStyle={textStyle}
-          colorHex={isTokenSelected ? highlightForegroundHex : isHighlighted || isSearchHighlight ? highlightForegroundHex : rubyForeground}
+          colorHex={isTokenSelected ? highlightForegroundHex : isHighlighted || isSearchHighlight || isSpeechHighlight ? highlightForegroundHex : rubyForeground}
           readingColorHex={isTokenSelected ? highlightForegroundHex : rubyMutedForeground}
           bold={!isBlanked && (isHighlighted || isBoldFormat)}
           underline={!isBlanked && isLink}
@@ -322,7 +323,7 @@ export const RubyTokenFlat = memo(function RubyTokenFlat(props: RubyTokenSpanPro
               ? 'text-foreground'
                 : isTokenSelected
                 ? selectedTextClass
-                : `${isHighlighted || isBoldFormat ? 'font-bold' : ''} ${isHighlighted || isSearchHighlight ? HIGHLIGHT_FG_CLASS : (textColor ?? 'text-foreground')} ${isItalicFormat ? 'italic' : ''} ${isStrikethroughFormat ? 'line-through' : ''} ${isCodeFormat ? 'font-mono' : ''} ${isLink ? `underline ${highlightTextClass}` : ''} ${isSearchHighlight ? HIGHLIGHT_BG_CLASS : isHighlighted ? `${HIGHLIGHT_BG_CLASS} rounded` : ''} ${isSavedWord ? 'bg-saved-word rounded' : ''}`
+                : `${isHighlighted || isBoldFormat ? 'font-bold' : ''} ${isHighlighted || isSearchHighlight || isSpeechHighlight ? HIGHLIGHT_FG_CLASS : (textColor ?? 'text-foreground')} ${isItalicFormat ? 'italic' : ''} ${isStrikethroughFormat ? 'line-through' : ''} ${isCodeFormat ? 'font-mono' : ''} ${isLink ? `underline ${highlightTextClass}` : ''} ${isSearchHighlight ? HIGHLIGHT_BG_CLASS : isHighlighted ? `${HIGHLIGHT_BG_CLASS} rounded` : ''} ${isSavedWord ? 'bg-saved-word rounded' : ''}`
           }
           fallbackReadingClassName={isTokenSelected ? selectedTextClass : (textColor ?? 'text-muted-foreground')}
         />
@@ -508,6 +509,7 @@ interface PlainTokenSpanProps {
   isStrikethroughFormat: boolean;
   isLink: boolean;
   isSearchHighlight: boolean;
+  isSpeechHighlight?: boolean;
   isSavedWord: boolean;
   isTokenSelected: boolean;
   isPressed: boolean;
@@ -535,7 +537,7 @@ interface PlainTokenSpanProps {
 
 export const PlainTokenSpan = memo(function PlainTokenSpan(props: PlainTokenSpanProps) {
   const {
-    index, word, displayText, isWordToken, isBlanked, isHighlighted, isLink, isSearchHighlight,
+    index, word, displayText, isWordToken, isBlanked, isHighlighted, isLink, isSearchHighlight, isSpeechHighlight,
     isBoldFormat, isItalicFormat, isCodeFormat, isStrikethroughFormat, isSavedWord, isTokenSelected, isPressed, isKaraokeDimmed, karaokeDimOpacity, showByeonggi, byeonggiText,
     showQuickGloss, quickGlossDef, quickGlossLang, firstLemma, tokenPron, linkUrl, quizMode, popupEnabled,
     textColor, textStyle, onOpenLink, onPressWord, onReveal, onPressIn, onPressOut,
@@ -574,7 +576,7 @@ export const PlainTokenSpan = memo(function PlainTokenSpan(props: PlainTokenSpan
       {isBlanked ? (
         <Text className={textColor}>{'＿'.repeat(Math.max(1, word.length))}</Text>
       ) : (
-        <Text className={`${isHighlighted || isBoldFormat ? 'font-bold' : ''} ${isHighlighted || isSearchHighlight ? HIGHLIGHT_FG_CLASS : ''} ${isItalicFormat ? 'italic' : ''} ${isStrikethroughFormat ? 'line-through' : ''} ${isCodeFormat ? 'font-mono' : ''} ${isLink ? 'underline text-primary' : ''} ${isSearchHighlight ? HIGHLIGHT_BG_CLASS : isHighlighted ? `${HIGHLIGHT_BG_CLASS} rounded` : ''} ${isSavedWord && !isTokenSelected ? 'bg-saved-word' : ''}`}><RareGlyphText text={displayText} /></Text>
+        <Text className={`${isHighlighted || isBoldFormat ? 'font-bold' : ''} ${isHighlighted || isSearchHighlight || isSpeechHighlight ? HIGHLIGHT_FG_CLASS : ''} ${isItalicFormat ? 'italic' : ''} ${isStrikethroughFormat ? 'line-through' : ''} ${isCodeFormat ? 'font-mono' : ''} ${isLink ? 'underline text-primary' : ''} ${isSearchHighlight ? HIGHLIGHT_BG_CLASS : isHighlighted ? `${HIGHLIGHT_BG_CLASS} rounded` : ''} ${isSavedWord && !isTokenSelected ? 'bg-saved-word' : ''}`}><RareGlyphText text={displayText} /></Text>
       )}
       {showByeonggi ? ` ${byeonggiText}` : ''}
       {showQuickGloss ? <Text lang={quickGlossLang} style={{ fontSize: textStyle.fontSize ?? 16 }} className="text-muted-foreground">{` (‘${quickGlossDef}’) `}</Text> : ''}

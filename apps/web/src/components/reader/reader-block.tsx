@@ -106,13 +106,13 @@ export function ReaderTextBlock({
   const playback = useContext(ReaderPlaybackBlockContext);
   const speechRange = playback?.text === block.text ? playback.range : undefined;
   const formats = speechRange || extraFormats?.length
-    ? [...block.formats, ...(extraFormats ?? []), ...(speechRange ? [{ ...speechRange, type: 'highlight' as const }] : [])]
+    ? [...block.formats, ...(extraFormats ?? []), ...(speechRange ? [{ ...speechRange, type: 'speech' as const }] : [])]
     : block.formats;
   const translation = showTranslation ? (rctx.translation ?? null) : null;
   const isLoading = loadingProp ?? (showTranslation && !rctx.translation);
 
   return (
-    <SentenceHighlightBlock text={block.text} translation={translation}>
+    <SentenceHighlightBlock text={block.text} translation={translation} speechRange={speechRange}>
       {({ map, activeSentence, onTokenHover }) => (
         <TextActionMenu
           text={block.text}
