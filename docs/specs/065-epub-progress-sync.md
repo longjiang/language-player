@@ -318,7 +318,7 @@ Web is online-first, so it uses the row endpoints directly (no durable outbox):
 - `saveLocation()`: keep the immediate IndexedDB write, then a debounced `PUT /epub-books` (~2 s) plus a flush on `visibilitychange`/`pagehide`.
   `readChars` — the character count the server turns into `progress` — comes from the book's cached per-spine index, so opening a book **warms that index** (`loadBookIndex`) before the first page turn: without it every turn persisted `readChars: 0`, the row's `progress` stayed `0`, and a book being read showed **0%** on this shelf and on every other device (position sync worked, the percentage did not). A book with no cached index yet is indexed in the background and corrects itself on the next turn.
 - `removeBook()`: `DELETE /epub-books/{bookId}` after the local delete.
-- `openBook()`: if the saved `syncLocation` exists, run it through `resolvePortableLocation()` before seeking.
+- `openBook()`: use the last locally resolved location, including a newer successfully pulled remote position. Opening the book must not wait for writing metadata, warming the index, or constructing the outgoing portable position. These remain best-effort background work; a later turn supersedes the open-time progress write. A timed-out remote resolution keeps the prior local position and timestamp so it can be retried.
 - Signed-out behavior is unchanged: all sync calls are skipped, and the local shelf still works.
 
 ## Conflict Semantics

@@ -13,6 +13,7 @@ import { EpubBook, normalizeLanguageCode } from '@/lib/epub-book';
 import {
   deleteProgress,
   fetchProgress,
+  PROGRESS_PULL_TIMEOUT_MS,
   installProgressFlushHooks,
   portableFromRow,
   queueProgress,
@@ -278,6 +279,7 @@ export function useEpub(): UseEpubReturn {
   const markersRef = useRef<TocMarker[] | null>(null);
   const indexRef = useRef<SpineIndexRecord[] | null>(null);
   const indexingRef = useRef<Map<string, Promise<void>>>(new Map());
+  const progressSequence = useRef(new Map<string, number>());
 
   /** Mark a book whose stored record could not be read. */
   const markUnreadable = useCallback((id: string, kind: EpubUnavailableKind) => {
@@ -315,7 +317,7 @@ export function useEpub(): UseEpubReturn {
     if (!list.length) return list;
     let remote: Awaited<ReturnType<typeof fetchProgress>>;
     try {
-      remote = await fetchProgress();
+      remote = await withTimeout(fetchProgress(), PROGRESS_PULL_TIMEOUT_MS, "pull reading progress");
     } catch {
       return list;
     }
@@ -360,12 +362,16 @@ export function useEpub(): UseEpubReturn {
             nextLocation = resolved;
           } else {
             epubLog(`progress sync: could not resolve ${book.id.slice(0, 12)} — keeping the local position`);
+            out.push(book);
+            continue;
           }
         } catch {
           // An unreadable record is the shelf's problem (ADR-0049), and a
           // parse that exceeds the bound is this book's miss, not sync's: the
           // local position stays and the next load tries again.
           epubLog(`progress sync: could not resolve ${book.id.slice(0, 12)} — keeping the local position (threw or timed out)`);
+          out.push(book);
+          continue;
         }
       }
       const readChars = Number.isFinite(row.readChars)
@@ -618,7 +624,9 @@ export function useEpub(): UseEpubReturn {
       setMarkers(null);
       setCoverTapped(true);
       setOpenFailureId(null);
-      await updateEpubMeta(id, { lastReadAt: Date.now() });
+      void updateEpubMeta(id, { lastReadAt: Date.now() }).catch((err) => {
+        epubStorageErr(`could not save PDF open time for ${id}: ${errMessage(err)}`);
+      });
       return null;
     }
 
@@ -635,13 +643,7 @@ export function useEpub(): UseEpubReturn {
       return null;
     }
     if (b.coverUrl && !stored.meta.coverUrl) {
-      await updateEpubMeta(id, { coverUrl: b.coverUrl });
-    }
-    const cachedIndex = await loadBookIndex(id).catch(() => null);
-    if (!cachedIndex) {
-      void computeAndPersistIndex(b, id).catch((err) => {
-        epubStorageErr(`search index build failed for ${id}: ${errMessage(err)}`);
-      });
+      void updateEpubMeta(id, { coverUrl: b.coverUrl }).catch(() => undefined);
     }
     pdfMetaRef.current = null;
     setPdfDoc(null);
@@ -650,15 +652,18 @@ export function useEpub(): UseEpubReturn {
     // Warm the per-book index. It is not just search: `saveLocation` derives
     // `readChars` (SPEC-065 / the shelf's progress bar) from it, so without it
     // every page turn persisted readChars 0 — a book being read showed 0% on
-    // this shelf and on every other device. Loading the cached copy is cheap;
-    // a book that has none is indexed in the background by `setOpenBook`.
+    // this shelf and on every other device. Neither a cached-index read nor
+    // building a missing index is allowed to delay the resume jump.
     void loadBookIndex(id)
       .then((cached) => {
-        if (cached && cached.length > 0 && currentBookIdRef.current === id) {
+        if (currentBookIdRef.current !== id) return;
+        if (cached && cached.length > 0) {
           indexRef.current = cached;
+        } else {
+          return computeAndPersistIndex(b, id);
         }
       })
-      .catch(() => undefined);
+      .catch((err) => epubStorageErr(`search index warmup failed for ${id}: ${errMessage(err)}`));
 
     const meta = stored.meta;
     let start: BookLocation | null = null;
@@ -666,7 +671,11 @@ export function useEpub(): UseEpubReturn {
       start = meta.lastLocation;
     } else if (meta.lastChapterHref) {
       // Pre-v3 handle: migrate chapter href → location.
-      start = await b.resolveHref(meta.lastChapterHref);
+      try {
+        start = await withTimeout(b.resolveHref(meta.lastChapterHref), PROGRESS_RESOLVE_TIMEOUT_MS, 'resolve legacy reading position');
+      } catch {
+        // A legacy anchor is best-effort; never strand the book.
+      }
     }
     if (!start) start = { spineIndex: 0, blockIndex: 0, offset: 0 };
     epubLog(`openBook "${stored.meta.fileName}" → resume spine=${start.spineIndex} block=${start.blockIndex} offset=${start.offset}`);
@@ -674,35 +683,45 @@ export function useEpub(): UseEpubReturn {
     setError(null);
     setCoverTapped(opts?.skipCover || !b.coverUrl);
     const lastReadAt = Date.now();
-    await updateEpubMeta(id, {
-      lastLocation: start,
-      locationFormatVersion: 1,
-      lastChapterHref: null,
-      lastAnchor: null,
-      lastAnchorOffset: 0,
-      lastReadAt,
-    });
-    // SPEC-065: an open is also the first time a newly imported book reaches the
-    // server, so the other devices see it and its position without waiting for a
-    // page turn. Queued (debounced) like any other progress write.
-    try {
-      const portable = await b.toPortableLocation(start);
-      queueProgress({
-        bookId: id,
-        l2: stored.meta.language ?? '',
-        title: stored.meta.fileName ?? '',
-        author: '',
-        fileName: stored.meta.fileName ?? '',
-        fileSize: stored.meta.fileSize ?? 0,
-        location: portable,
-        totalChars: stored.meta.totalChars ?? 0,
-        readChars: stored.meta.readChars ?? 0,
-        lastReadAt,
-        addedAt: stored.meta.addedAt ?? lastReadAt,
-      });
-    } catch (err) {
-      epubLog(`progress sync: could not queue the position for ${id.slice(0, 12)} (${errMessage(err)})`);
-    }
+    const sequence = (progressSequence.current.get(id) ?? 0) + 1;
+    progressSequence.current.set(id, sequence);
+    // Return the resume location immediately. A slow or failed IndexedDB
+    // write or portable-position conversion must not leave the reader blank.
+    void (async () => {
+      try {
+        await updateEpubMeta(id, {
+          lastLocation: start,
+          locationFormatVersion: 1,
+          lastChapterHref: null,
+          lastAnchor: null,
+          lastAnchorOffset: 0,
+          lastReadAt,
+        });
+      } catch (err) {
+        epubStorageErr(`could not save the opening position for ${id}: ${errMessage(err)}`);
+      }
+      try {
+        const portable = await withTimeout(b.toPortableLocation(start), PROGRESS_RESOLVE_TIMEOUT_MS, 'encode opening position');
+        // A later page turn wins, even if its portable conversion completed
+        // before this background open-time conversion.
+        if (progressSequence.current.get(id) !== sequence) return;
+        queueProgress({
+          bookId: id,
+          l2: stored.meta.language ?? '',
+          title: stored.meta.fileName ?? '',
+          author: '',
+          fileName: stored.meta.fileName ?? '',
+          fileSize: stored.meta.fileSize ?? 0,
+          location: portable,
+          totalChars: stored.meta.totalChars ?? 0,
+          readChars: stored.meta.readChars ?? 0,
+          lastReadAt,
+          addedAt: stored.meta.addedAt ?? lastReadAt,
+        });
+      } catch (err) {
+        epubLog(`progress sync: could not queue the position for ${id.slice(0, 12)} (${errMessage(err)})`);
+      }
+    })();
     return start;
   }, [computeAndPersistIndex, setOpenBook, markUnreadable, clearUnreadable]);
 
@@ -824,9 +843,12 @@ export function useEpub(): UseEpubReturn {
   const saveLocation = useCallback(async (location: BookLocation) => {
     const id = currentBookIdRef.current;
     if (!id) return;
+    const sequence = (progressSequence.current.get(id) ?? 0) + 1;
+    progressSequence.current.set(id, sequence);
     const records = indexRef.current ?? [];
     const readChars = records.length ? charsBeforeLocation(records, location) : undefined;
     const lastReadAt = Date.now();
+    const model = bookRef.current;
     try {
       await updateEpubMeta(id, {
         lastLocation: location,
@@ -836,13 +858,13 @@ export function useEpub(): UseEpubReturn {
       // SPEC-065: queue the cross-device write. Debounced and coalesced per
       // book, so a page turn never becomes a request; a signed-out user simply
       // gets a failed PUT that the sync module logs.
-      const model = bookRef.current;
       if (model) {
         // The stored record is authoritative for the book's own fields; the
         // in-memory model supplies the portable position (block text hash).
         const stored = await loadEpub(id);
         const meta = stored?.meta;
         const portable = await model.toPortableLocation(location);
+        if (progressSequence.current.get(id) !== sequence) return;
         queueProgress({
           bookId: id,
           l2: meta?.language ?? '',
