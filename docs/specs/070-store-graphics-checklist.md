@@ -74,7 +74,7 @@ for the December 2026 refresh.
 ## Prioritized screenshot list
 
 Use the same story on each real device; adapt the UI composition to the phone
-or tablet's natural layout. Use the same story, UI language and learning-language examples consistently throughout a set. **Capture every screenshot in portrait orientation and dark mode, signed in to an account with an active Pro subscription**, on every platform and device size. The sample language decision is tracked under [Open questions](#open-questions).
+or tablet's natural layout. Use the same story, UI language and learning-language examples consistently throughout a set. **Capture every screenshot in portrait orientation and dark mode, signed in to an account with an active Pro subscription**, on every platform and device size. **Use two learning languages per localized ten-shot set: six primary-language shots and four secondary-language shots.** For the English UI listing, use six Mandarin Chinese and four Spanish shots. Keep the same language assignment across equivalent device sets.
 
 The first three shots carry the strongest product story. Apple can use all
 ten; Google Play has eight slots per device, so start with 01–08 and use 09–10
@@ -270,6 +270,4 @@ checklist and mark the question resolved. The historical list is not an option.
 3. **Shot 07:** Vocabulary Level Test question or completed result? Prefer
    the state that clearly communicates a real vocabulary estimate and the
    next action without exposing private test history.
-4. **Capture presentation:** Confirm the target learning language for the
-   English UI listing (Spanish or Chinese examples). Portrait orientation, dark mode and an active Pro subscription are already decided for every capture. Keep the selected
-   presentation consistent for the final capture set.
+4. **Capture presentation:** Assign the six Mandarin Chinese and four Spanish shots for the English UI listing to individual features. Confirm other localized sets, including the recommended Simplified Chinese UI with six English and four Japanese shots. Portrait orientation, dark mode and an active Pro subscription are already decided for every capture.
