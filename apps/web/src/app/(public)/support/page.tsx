@@ -23,7 +23,6 @@ export default async function SupportPage({ searchParams }: {
   return (
     <main lang={l1} dir={l1 === 'ar' ? 'rtl' : 'ltr'} className="mx-auto w-full max-w-xl px-4 py-12 sm:py-16">
       <header className="mb-8">
-        <p className="mb-2 text-sm font-semibold text-muted-foreground">Language Player</p>
         <h1 className="text-3xl font-bold tracking-tight">{t('title.support')}</h1>
         <p className="mt-3 text-muted-foreground">{t('msg.contact_support')}</p>
       </header>
