@@ -134,11 +134,14 @@ uploads and dev (Debug) builds, one row per commit, chronological.
 | 115 | c4c632cf | 2026-12-21 | — | dev 61 (Debug; archived; lp-dev-61-ios-device-c4c632cfadec.zip; 9d78b953f587f05554f81ad4661d685320b4615f4d2b103c40a937a42ca1196b) |
 | 116 | 0af23466 | 2026-12-21 | — | dev 62 (Debug; archived; lp-dev-62-ios-device-0af234665f3f.zip; e3686c4c47a35eef285c1aa5830ffe0922d537017a705848281bd9dba7e76cf0) |
 | 117 | 7df8af4d | 2026-12-21 | — | dev 63 (Debug; archived; lp-dev-63-android-7df8af4dd6f1.apk; 111f526de07dfe38724703a7cab618681a91d4c027f3739f3dce005aab01f9d7) |
-| 118 | db66f43f | 2026-12-21 | — | dev 64 (Debug; active; lp-dev-64-ios-device-db66f43f38f1.zip; f76a3d92873ce6a20c5d9b283acbb3cb5b796168e78aebe2da684a4c4a102820) |
+| 118 | db66f43f | 2026-12-21 | — | dev 64 (Debug; archived; lp-dev-64-ios-device-db66f43f38f1.zip; f76a3d92873ce6a20c5d9b283acbb3cb5b796168e78aebe2da684a4c4a102820) |
 | 119 | 42a8da11 | 2026-12-21 | — | dev 65 (Debug; active; lp-dev-65-android-42a8da113cad.apk; a0fd7d9f400ed393b4a8057d3a5cad9e1c907a34cac53b3ebfc19dca99c89762) |
 | 120 | c19b9eac | 2026-12-21 | — | dev 66 (Debug; active; lp-dev-66-ios-device-c19b9eac1d35.zip; c0601d7aaa271a4b6ad660addca6a77a57c10f0c38763be2f0caee1b0e763ad2) |
 | 121 | 6ec9e427 | 2026-12-21 | 3.30.1 — iOS TestFlight (b62, consumed) | — |
 | 122 | 83261f30 | 2026-12-21 | 3.30.1 — iOS TestFlight (b63, consumed) | — |
+| 123 | da64dfb8 | 2026-12-21 | — | dev 67 (Debug; active; lp-dev-67-ios-device-da64dfb89cd6.zip; ddc63a59c6801fdc9bd3b802a0ddf6d440a4ebc253205d9092b0c8bab910e18d) |
+| 124 | 711d24b9 | 2026-12-21 | 3.30.2 — iOS TestFlight (b64, consumed) · 3.30.2 — Android Internal testing (b64, consumed) · iOS App Store (b64, resubmitted 2026-12-21; d33f117f; AFTER_APPROVAL; Waiting for Review) · Android Production (b64, submitted 2026-12-21; full rollout; Changes in review) | — |
+| 125 | cbc271f5 | 2026-12-22 | 3.30.2 — iOS TestFlight (b65, consumed) | — |
 
 Android build 38 shipped through Play Console → Internal testing → Create new release after the API rejected the foreground-service declaration at commit (ARCH-029 §5.5). Play confirmed availability to internal testers.
 
