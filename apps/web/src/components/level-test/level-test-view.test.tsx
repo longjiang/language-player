@@ -49,6 +49,33 @@ describe('Level test history', () => {
   });
   afterEach(cleanup);
 
+  it.each(['idle', 'running', 'loading', 'paused', 'error', 'finished'])('keeps the responsive page inset on the %s phase', (phase) => {
+    mocks.phase = phase;
+    if (phase === 'finished') mocks.result = stored('fr', 4, '2026-12-22T10:00:00Z', 'mot');
+    const { container } = render(<LevelTestView />);
+    const wrapper = container.firstElementChild!;
+    expect(wrapper.classList.contains('px-4')).toBe(true);
+    expect(wrapper.classList.contains('sm:px-6')).toBe(true);
+    expect(wrapper.classList.contains('min-w-0')).toBe(true);
+    const inner = wrapper.firstElementChild!;
+    expect(inner.classList.contains('mx-auto')).toBe(true);
+    expect(inner.classList.contains(phase === 'finished' ? 'max-w-2xl' : 'max-w-xl')).toBe(true);
+  });
+
+  it('keeps the same inset for the past-score list and read-only detail', async () => {
+    saveLevelTestResult('fr', stored('fr', 4, '2026-12-22T10:00:00Z', 'mot'));
+    const { container } = render(<LevelTestView />);
+    const inset = container.firstElementChild!;
+    fireEvent.click(screen.getByRole('button', { name: 'level_test.past_scores' }));
+    expect(container.firstElementChild).toBe(inset);
+    expect(inset.classList.contains('px-4')).toBe(true);
+    expect(inset.firstElementChild?.classList.contains('max-w-2xl')).toBe(true);
+    await waitFor(() => expect(screen.getByRole('listitem')).toBeTruthy());
+    fireEvent.click(screen.getByRole('listitem').querySelector('button')!);
+    expect(container.firstElementChild).toBe(inset);
+    expect(screen.getByRole('button', { name: 'level_test.show_answers' })).toBeTruthy();
+  });
+
   it('shows empty history before the first test and returns to the intro', () => {
     render(<LevelTestView />);
     fireEvent.click(screen.getByRole('button', { name: 'level_test.past_scores' }));

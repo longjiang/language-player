@@ -28,7 +28,13 @@ export function LevelTestView() {
   const { l2 } = useLanguage();
   if (status === 'loading') return null;
   const userId = data?.user?.id;
-  return <LevelTestAccountView key={JSON.stringify([userId, l2.code])} userId={userId} />;
+  // Apply the page inset once across every phase and history branch. The
+  // inner max-width columns still own centering/width on tablets and desktop.
+  return (
+    <div className="w-full min-w-0 px-4 sm:px-6">
+      <LevelTestAccountView key={JSON.stringify([userId, l2.code])} userId={userId} />
+    </div>
+  );
 }
 function LevelTestAccountView({ userId }: { userId?: string }) {
   const { l1, l2 } = useLanguage();

@@ -844,6 +844,14 @@ Three implementation notes belong here rather than in the body:
     `PAGE_PADDING` — 16 px top and sides, 40 px bottom scroll tail — the same `px-4 pt-4` rhythm
     the sibling vocab screens use. (On a tablet `PageContainer`'s `max-w-3xl` cap already centres
     the column; the side padding is what fixes the phone.)
+11. **Responsive web page padding (2026-12-22).** On mobile Safari the web content column was
+    width-capped but had no side inset, leaving progress, choices and result actions flush to the
+    viewport. A common wrapper around the account-scoped Level Test view applies 16 CSS px on
+    narrow screens and 24 CSS px at the existing `sm` breakpoint, before the existing centered
+    max-width columns. This covers intro, active/loading, paused/error, result, past-score list
+    and read-only result detail without duplicating padding or changing the button hierarchy.
+    Native continues using its existing 16 dp `PAGE_PADDING` on all five screen branches. The real web route was checked in Chromium at 390, 820 and 1440 CSS px using an isolated guest saved-run fixture: intro, resumed question and progress bar, final answer/result chart and controls, history list/detail, and simulated network-error UI. Phone controls and columns were 358 px wide (16 px each side); tablet/desktop kept the 576 px question and 672 px result caps, with equal 332 px side-by-side result actions at wider widths and stacked 358 px actions on phone. No horizontal overflow; native-device/Safari-engine rendering was not separately exercised.
+
    
 
 ## Open questions
