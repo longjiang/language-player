@@ -82,6 +82,7 @@ import { TokenizedText } from '@/components/tokenized-text';
 import { TextActionMenu } from '@/components/text-action-menu';
 import { TranslationSkeleton } from '@/components/ui/translation-skeleton';
 import { DictionaryEntryTabs } from '@/components/dictionary-entry-tabs';
+import { SavedWordBookmark } from '@/components/dictionary/saved-word-bookmark';
 import { SavedWordSource } from '@/components/saved-word-source';
 import { SpellCharInput } from '@/components/review/spell-char-input';
 import { ScrabbleCharInput } from '@/components/review/scrabble-char-input';
@@ -94,7 +95,6 @@ import {
   Loader2,
   ArrowLeft,
   Bookmark,
-  BookmarkCheck,
   LayoutDashboard,
   CheckCircle2,
   BookOpen,
@@ -2545,7 +2545,7 @@ export default function ReviewPage() {
                 <Button variant="secondary" size="sm" className="gap-1.5"
                   aria-label={t('action.remove_from_saved')}
                   onClick={() => removeSavedWord(l2Code, currentCard.word.id)}>
-                  <BookmarkCheck className="size-4" /> {t('label.saved')}
+                  <SavedWordBookmark saved className="size-4" /> {t('label.saved')}
                 </Button>
               </div>
             )}

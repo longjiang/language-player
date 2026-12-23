@@ -54,6 +54,24 @@ another meaning. This recovery is independent of AI lemma guesses.
 - On a narrow phone and browser, select External Search with Context and all entry tools available. Verify the active label is readable and all inactive icons remain reachable. Widen the popup and verify all labels return when they fit.
 - Test both themes, long labels and phonetic text, RTL, touch and keyboard focus, and the phone keyboard with search and AI follow-ups.
 
+## Vocabulary bookmark state (2026-12-23 polish)
+
+The same plain bookmark glyph represents the selected vocabulary record on
+web and native. **Hollow outline with explicit no fill** always means the
+record is not saved (Save word); **solid fill matching the current semantic
+foreground/stroke** means that exact record is saved (Saved / Remove from
+saved words). Apply the shape distinction to icon-only and labeled buttons,
+dictionary popups and details, dictionary/list cards, saved-word recovery,
+review controls and saved-source markers. Preserve localized action labels,
+pending/disabled state, exact saved-record identity and all existing save or
+remove behavior. It is independent of light/dark mode and does not depend on
+an amber accent or hardcoded black. Native SVG must receive literal
+`fill="none"` for an unsaved state (an undefined fill can override
+the icon library's no-fill default); web uses `currentColor` for saved
+fill. Test saved → unsaved and unsaved → saved in both themes, including the
+labeled detail button. Non-vocabulary icons such as Add to playlist and
+the Saved Words navigation destination are outside this state convention.
+
 ## Definition disclosure (2026-12-23 polish)
 
 - The popup limit is three **rendered lines**, not three meanings. For

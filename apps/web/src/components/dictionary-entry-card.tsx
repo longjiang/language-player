@@ -5,10 +5,11 @@ import { DictionaryFullDefinitions } from './dictionary-full-definitions';
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import type { DictionaryEntry, SavedWordContext } from '@langplayer/shared';
 import { buildImageSearchUrls, buildPlaybackVideoFromContext, formatProficiencyLevel, primaryScale, shouldShowLevel } from '@langplayer/shared';
-import { BookmarkCheck, BookOpen, Circle, ExternalLink, Play, Video } from 'lucide-react';
+import { BookOpen, Circle, ExternalLink, Play, Video } from 'lucide-react';
 import { SubsSearchPlaybackModal } from '@/components/video/subs-search-playback-modal';
 import { levelSubtleClass } from '@/lib/level-colors';
 import { SaveButton } from './save-button';
+import { SavedWordBookmark } from './dictionary/saved-word-bookmark';
 import { SpeakButton } from './speak-button';
 import { baseCode, formatPronunciation, getSrsReviewStatus, isLatinPhonetic, popupPartOfSpeech } from '@langplayer/utils';
 import type { SrsReviewStatus } from '@langplayer/utils';
@@ -513,7 +514,7 @@ export function DictionaryEntryCard({
         {savedRecord && (
           <div className={popup ? "mt-1 text-xs text-muted-foreground" : "mt-2 text-xs text-muted-foreground"}>
             <p className={popup ? "line-clamp-2" : "line-clamp-3"} lang={glyphLang}>
-              <BookmarkCheck className="inline h-3 w-3 align-[-2px]" />
+              <SavedWordBookmark saved className="inline h-3 w-3 align-[-2px]" />
               {' '}
               <span className="whitespace-nowrap">{saveDateStr}</span>
               {(hasVideoSource || hasTextSource) && renderSavedSource('h-3 w-3')}
@@ -683,7 +684,7 @@ export function DictionaryEntryCard({
       {savedRecord && (
         <div className="mb-6 text-sm text-muted-foreground">
           <p className="line-clamp-3" lang={glyphLang}>
-            <BookmarkCheck className="inline h-4 w-4 align-[-2px]" />
+            <SavedWordBookmark saved className="inline h-4 w-4 align-[-2px]" />
             {' '}
             <span className="whitespace-nowrap">{saveDateStr}</span>
             {(hasVideoSource || hasTextSource) && renderSavedSource('h-4 w-4')}

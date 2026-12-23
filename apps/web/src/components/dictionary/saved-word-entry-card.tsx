@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { MouseEvent } from 'react';
-import { BookmarkCheck, Loader2 } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
+import { SavedWordBookmark } from './saved-word-bookmark';
 import { useT } from '@/hooks/use-t';
 import { baseCode } from '@/lib/language-data';
 import { PYTHON_API_URL } from '@/lib/api-url';
@@ -259,10 +260,11 @@ export function SavedWordEntryCard({
           </div>
           <button
             onClick={handleRemove}
-            className="shrink-0 text-amber-500 transition-colors hover:text-red-500"
+            className="shrink-0 text-foreground transition-colors hover:text-destructive"
             title={t('action.remove_from_saved')}
+            aria-label={t('action.remove_from_saved')}
           >
-            <BookmarkCheck className="h-5 w-5 fill-current" />
+            <SavedWordBookmark saved className="h-5 w-5" />
           </button>
         </div>
       </div>

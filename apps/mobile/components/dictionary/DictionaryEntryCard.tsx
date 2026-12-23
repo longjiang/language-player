@@ -13,11 +13,12 @@ import { baseCode, formatPronunciation, getSrsReviewStatus, popupPartOfSpeech, t
 import { useT } from '@/hooks/use-t';
 import { useScriptPreference } from '@/hooks/use-script-preference';
 import { useGlyphLang } from '@/hooks/use-glyph-lang';
-import { BookOpen, Bookmark, BookmarkCheck, ExternalLink, Play, Video } from 'lucide-react-native';
+import { BookOpen, ExternalLink, Play, Video } from 'lucide-react-native';
 import { SubsSearchPlaybackModal } from '@/components/video/SubsSearchPlaybackModal';
 import { ReaderSourceIcon } from './SavedWordSource';
 import { ICON_MUTED, ICON_PRIMARY } from '@/lib/theme-colors';
 import { SaveButton } from './SaveButton';
+import { SavedWordBookmark } from './SavedWordBookmark';
 import { SpeakButton } from '@/components/dictionary/SpeakButton';
 import { useSavedWords } from '@/hooks/use-saved-words';
 import { useSrs } from '@/contexts/SrsContext';
@@ -379,7 +380,7 @@ export function DictionaryEntryCard({
       {savedRecord && (
         <View className={popup ? "mt-1 gap-0.5" : "mt-2 gap-1"} testID="dictionary-saved-context">
           <View className="flex-row items-start gap-1">
-            <BookmarkCheck size={12} color={ICON_MUTED} style={{ marginTop: 2 }} />
+            <SavedWordBookmark saved size={12} tone="mutedForeground" style={{ marginTop: 2 }} />
             {/* A playable video context gets a dedicated tappable source row
                 (a nested Pressable, so it captures the touch and never ALSO
                 triggers the card's own onPress navigation). The source icon
@@ -544,9 +545,7 @@ export function DictionaryEntryCard({
                   size="icon"
                   accessibilityLabel={wordSaved ? t('action.remove_from_saved') : t('action.save_word')}
                 >
-                  {wordSaved
-                    ? <BookmarkCheck size={20} color="#f59e0b" fill="#f59e0b" />
-                    : <Bookmark size={20} color="#f59e0b" />}
+                  <SavedWordBookmark size={20} saved={wordSaved} />
                 </Button>
               ) : null}
           </View>

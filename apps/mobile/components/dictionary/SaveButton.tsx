@@ -1,7 +1,7 @@
 import React, { useOptimistic, useTransition } from 'react';
 import { ActivityIndicator, Text } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Bookmark, BookmarkCheck } from 'lucide-react-native';
+import { SavedWordBookmark } from './SavedWordBookmark';
 import type { DictionaryEntry, SavedWordContext } from '@langplayer/shared';
 import { Button, buttonTextClass } from '@/components/ui/button';
 import { useSavedWords } from '@/hooks/use-saved-words';
@@ -28,10 +28,10 @@ export function SaveButton({ entry, context, popupIcon = false }: SaveButtonProp
   const [saved, showSaved] = useOptimistic(!!persistedId);
   const disabled = pending || authLoading || !loaded;
   const variant = popupIcon ? 'ghost' : saved ? 'secondary' : 'outline';
-  const Icon = saved ? BookmarkCheck : Bookmark;
   const { colorScheme } = useColorScheme();
   const colors = semanticColorsForMobile(colorScheme === 'dark' ? 'dark' : 'light');
-  const color = saved && !popupIcon ? colors.secondaryForeground : colors.foreground;
+  const tone = saved && !popupIcon ? 'secondaryForeground' : 'foreground';
+  const color = colors[tone];
 
   function handlePress() {
     if (disabled) return;
@@ -70,7 +70,7 @@ export function SaveButton({ entry, context, popupIcon = false }: SaveButtonProp
       accessibilityState={{ busy: pending, disabled }}
       accessibilityLabel={saved ? t('action.remove_from_saved') : t('action.save_word')}
     >
-      {pending ? <ActivityIndicator size="small" color={color} style={{ width: 16 }} /> : <Icon size={popupIcon ? 20 : 16} color={color} fill={popupIcon && saved ? color : undefined} />}
+      {pending ? <ActivityIndicator size="small" color={color} style={{ width: 16 }} /> : <SavedWordBookmark size={popupIcon ? 20 : 16} saved={saved} tone={tone} />}
       {!popupIcon && (
         <Text className={buttonTextClass(variant)}>
           {saved ? t('label.saved') : t('action.save_word')}

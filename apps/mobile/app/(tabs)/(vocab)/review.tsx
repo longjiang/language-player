@@ -69,11 +69,12 @@ import { toTraditional, toSimplified } from '@/lib/chinese-script';
 import Toast from 'react-native-toast-message';
 import * as Clipboard from 'expo-clipboard';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Bookmark, BookmarkCheck, LayoutDashboard, CheckCircle2, BookOpen, RefreshCw, Brain, ListChecks, Keyboard, ChevronDown, Shuffle, Blocks, Copy, Check } from 'lucide-react-native';
+import { Bookmark, LayoutDashboard, CheckCircle2, BookOpen, RefreshCw, Brain, ListChecks, Keyboard, ChevronDown, Shuffle, Blocks, Copy, Check } from 'lucide-react-native';
 import { MenuView } from '@/components/ui/menu-view';
 import { SavedWordSource } from '@/components/dictionary/SavedWordSource';
 import { FootnoteRuns, FootnoteText } from '@/components/FootnoteText';
 import { DictionaryEntryTabs } from '@/components/dictionary/DictionaryEntryTabs';
+import { SavedWordBookmark } from '@/components/dictionary/SavedWordBookmark';
 import { TokenizedText } from '@/components/TokenizedText';
 import { TextActionMenu } from '@/components/TextActionMenu';
 import { SpellCharInput } from '@/components/review/SpellCharInput';
@@ -2694,7 +2695,7 @@ export default function ReviewScreen() {
                   <Button variant="secondary" size="sm" className="mt-2 gap-1.5"
                     accessibilityLabel={t('action.remove_from_saved')}
                     onPress={() => void removeWord(l2Code, currentCard.word.id)}>
-                    <BookmarkCheck size={16} color={ICON_MUTED} />
+                    <SavedWordBookmark saved size={16} tone="secondaryForeground" />
                     <Text className={buttonTextClass('secondary')}>{t('label.saved')}</Text>
                   </Button>
                 </View>

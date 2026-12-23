@@ -5,7 +5,7 @@ import { useT } from '@/hooks/use-t';
 import { resolveSavedEntrySnapshot, type DictionaryEntry, type SavedWordContext } from '@langplayer/shared';
 import type { SavedWordMeta } from '@/contexts/SavedWordsContext';
 import { DictionaryEntryCard } from '@/components/dictionary/DictionaryEntryCard';
-import { BookmarkCheck } from 'lucide-react-native';
+import { SavedWordBookmark } from './SavedWordBookmark';
 import { ICON_MUTED } from '@/lib/theme-colors';
 import { log } from '@/lib/logger';
 import type { SrsReviewStatus } from '@langplayer/utils';
@@ -94,7 +94,7 @@ export function SavedWordEntryCard({
           </Text>
           {onRemove && (
             <Pressable onPress={onRemove} className="rounded p-1" accessibilityLabel={t('action.remove_from_saved')}>
-              <BookmarkCheck size={20} color="#f59e0b" fill="#f59e0b" />
+              <SavedWordBookmark saved size={20} />
             </Pressable>
           )}
         </View>
@@ -114,7 +114,7 @@ export function SavedWordEntryCard({
         {onRemove && (
           <View className="mt-2 flex-row items-center justify-end">
             <Pressable onPress={onRemove} className="rounded p-1" accessibilityLabel={t('action.remove_from_saved')}>
-              <BookmarkCheck size={20} color="#f59e0b" fill="#f59e0b" />
+              <SavedWordBookmark saved size={20} />
             </Pressable>
           </View>
         )}

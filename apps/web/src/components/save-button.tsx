@@ -3,7 +3,8 @@
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
-import { Bookmark, BookmarkCheck, Loader2 } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
+import { SavedWordBookmark } from './dictionary/saved-word-bookmark';
 import type { DictionaryEntry, SavedWordContext } from '@langplayer/shared';
 import { useSavedWordsContext } from '@/providers/saved-words-provider';
 import { removeCardFromStorage } from '@/hooks/use-srs';
@@ -136,17 +137,15 @@ export function SaveButton({ wordId, head, entry, partOfSpeech, context, forms, 
         aria-busy={saving}
         onClick={handleToggle}
         disabled={saving || status === 'loading'}
-        className={`${size === 'popup-icon' ? 'inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-foreground hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring' : 'p-1 rounded'} transition-colors ${
-          size === 'popup-icon' ? 'disabled:opacity-50' : saved ? 'text-amber-500 hover:text-amber-600' : 'text-amber-500/70 hover:text-amber-500'
+        className={`${size === 'popup-icon' ? 'inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-foreground hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring' : 'p-1 rounded text-foreground hover:bg-muted'} transition-colors ${
+          size === 'popup-icon' ? 'disabled:opacity-50' : ''
         }`}
         title={label}
       >
         {saving ? (
           <Loader2 className="h-5 w-5 animate-spin" />
-        ) : saved ? (
-          <BookmarkCheck className="h-5 w-5 fill-current" />
         ) : (
-          <Bookmark className="h-5 w-5" />
+          <SavedWordBookmark className="h-5 w-5" saved={saved} />
         )}
       </button>
     );
@@ -158,14 +157,14 @@ export function SaveButton({ wordId, head, entry, partOfSpeech, context, forms, 
       size={size}
       onClick={handleToggle}
       disabled={saving || status === 'loading'}
+      aria-label={saved ? t('action.remove_from_saved') : t('action.save_word')}
+      aria-busy={saving}
       className="gap-1.5"
     >
       {saving ? (
         <Loader2 className="h-4 w-4 animate-spin" />
-      ) : saved ? (
-        <BookmarkCheck className="h-4 w-4" />
       ) : (
-        <Bookmark className="h-4 w-4" />
+        <SavedWordBookmark className="h-4 w-4" saved={saved} />
       )}
       {saved ? t('label.saved') : t('action.save_word')}
     </Button>

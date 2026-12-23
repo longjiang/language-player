@@ -191,7 +191,7 @@ Key findings:
 - **Web ref**: `apps/web/src/components/dictionary-popup.tsx` — prop (40–43, 56), extraction effect (112–186: `POST ${PYTHON_API_URL}/extract-phrases` body `{ text, lang: baseCode(l2Code) }` → `phrases[]` + optional `pronunciation`; per-phrase cache→lookup; dedupe), Phrases section header `t('label.phrases')` (477–481), phrase-card ids included in saved-word matching (304–311).
 - **Mobile state**: `apps/mobile/components/dictionary/DictionaryPopup.tsx` — lookup pipeline already has cache → offline SQLite → `bulkLookupWords` → single `lookup` fallback (174–336); header (397–426); entry cards with `SaveButton` (490–517). i18n key `label.phrases` already exists (`translations.csv:338`).
 - **Popup save feedback (standard and phrase cards).** Match web’s small
-  outlined Save Word button and secondary Saved button with a checked bookmark.
+  outlined Save Word button (hollow bookmark) and secondary Saved button (solid bookmark using the current foreground color), in both themes. See SPEC-148 for the shared vocabulary bookmark state rule.
   During save or removal, replace the icon with a spinner, mark the button busy
   and ignore repeat taps until the local update and outbox enqueue finish.
   Cloud delivery continues independently, including when offline.
