@@ -70,32 +70,44 @@ function directEnglishGlossClue(item: LevelTestItem): boolean {
   }));
 }
 
-/** Validate explicit, complete indexed verdicts. Missing/duplicate IDs fail closed. */
-export function parseLevelTestCognateVerdicts(raw: string, count: number, pair?: LevelTestCognatePair, items?: LevelTestItem[]): boolean[] | null {
+/** Validate each indexed verdict separately. Duplicated IDs are ambiguous
+ * even if their values agree; other indices remain usable. */
+function parsePartialVerdicts(raw: string, count: number, pair?: LevelTestCognatePair, items?: LevelTestItem[]): (boolean | undefined)[] {
+  const found = new Array<boolean | undefined>(count).fill(undefined);
+  const seen = new Set<number>();
   try {
     const start = raw.indexOf('{'), end = raw.lastIndexOf('}');
-    if (start < 0 || end <= start) return null;
+    if (start < 0 || end <= start) return found;
     const out = JSON.parse(raw.slice(start, end + 1))?.verdicts;
-    if (!Array.isArray(out) || out.length !== count) return null;
-    const found = new Map<number, boolean>();
+    if (!Array.isArray(out)) return found;
     for (const row of out) {
-      if (!Array.isArray(row) || row.length !== 3 || !Number.isInteger(row[0]) ||
-          row[0] < 0 || row[0] >= count || found.has(row[0]) ||
-          (typeof row[1] !== 'string' || (row[2] !== 0 && row[2] !== 1) || (row[2] === 1 && !row[1].trim()))) return null;
-      if (pair?.l1 === 'en' && pair.l2 !== 'en' && row[2] === 1 && items) {
+      if (!Array.isArray(row) || !Number.isInteger(row[0]) || row[0] < 0 || row[0] >= count) continue;
+      const index: number = row[0];
+      if (seen.has(index)) { found[index] = undefined; continue; }
+      seen.add(index);
+      if (row.length !== 3 || typeof row[1] !== 'string' || (row[2] !== 0 && row[2] !== 1) ||
+          (row[2] === 1 && !row[1].trim())) continue;
+      const candidate = items?.[index];
+      const englishClue = pair?.l1 === 'en' && pair.l2 !== 'en' && candidate && directEnglishGlossClue(candidate);
+      if (englishClue) { found[index] = true; continue; }
+      if (pair?.l1 === 'en' && pair.l2 !== 'en' && candidate && row[1].trim()) {
         const evidence = row[1].toLowerCase().normalize('NFKD').replace(/\p{M}/gu, '').trim();
-        const candidate = items[row[0]]!;
         const foldedHead = candidate.head.toLowerCase().normalize('NFKD').replace(/\p{M}/gu, '').trim();
-        // English verdict evidence cannot be another-script transliteration
-        // or a copied L2 head absent from the supplied English meanings.
+        // A copied head may actually be an English borrowing. It is not proof
+        // of a safe item, and it shouldn't invalidate all the other verdicts.
         if (!/^[\x20-\x7e]+$/.test(evidence) || (evidence === foldedHead &&
-            !source(candidate).meanings.some(gloss => gloss.toLowerCase().includes(evidence)))) return null;
+            !source(candidate).meanings.some(gloss => gloss.toLowerCase().includes(evidence)))) continue;
       }
-      const englishClue = pair?.l1 === 'en' && pair.l2 !== 'en' && items && directEnglishGlossClue(items[row[0]]!);
-      found.set(row[0], row[2] === 1 || !!englishClue);
+      found[index] = row[2] === 1;
     }
-    return Array.from({length:count}, (_, i) => found.get(i)!);
-  } catch { return null; }
+  } catch { return found; }
+  return found;
+}
+
+/** Strict public parser used by callers that need a complete verdict. */
+export function parseLevelTestCognateVerdicts(raw: string, count: number, pair?: LevelTestCognatePair, items?: LevelTestItem[]): boolean[] | null {
+  const found = parsePartialVerdicts(raw, count, pair, items);
+  return found.every((verdict): verdict is boolean => typeof verdict === 'boolean') ? found : null;
 }
 
 export class LevelTestCognateScreenManager {
@@ -116,27 +128,45 @@ export class LevelTestCognateScreenManager {
     const keyed = items.map(item => ({item, key: levelTestCognateKey(pair, item)}));
     const unknown = [...new Map(keyed.filter(({item,key}) => item.cognateScreenKey !== key &&
       typeof this.cache[key] !== 'boolean').map(entry => [entry.key, entry])).values()];
+    const unresolved = new Set<string>();
+    let lastFailure: unknown;
     // Initial pool fits within one batch; limit pathological old/sparse pools.
     for (let i = 0; i < unknown.length; i += 35) {
-      const group = unknown.slice(i, i + 35);
-      const prompt = buildLevelTestCognatePrompt(pair, group.map(({item}) => item));
-      let verdicts: boolean[] | null = null;
-      for (let attempt = 0; attempt < 2 && !verdicts; attempt++) {
-        const raw = await this.transport(prompt + (attempt ? `\nPrevious output was invalid. Every excluded item must name its recognizable equivalent specifically in ${pair.l1Name}; don't copy ${pair.l2Name} headwords. Return a complete indexed verdict for every candidate.` : ''),
-          {cache: attempt === 0, maxTokens: 1800});
-        verdicts = parseLevelTestCognateVerdicts(raw, group.length, pair, group.map(({item}) => item));
+      let pending = unknown.slice(i, i + 35);
+      for (let attempt = 0; attempt < 2 && pending.length; attempt++) {
+        const prompt = buildLevelTestCognatePrompt(pair, pending.map(({item}) => item));
+        try {
+          const raw = await this.transport(prompt + (attempt ? `\nPrevious output had ambiguous rows. Every excluded item must name its recognizable equivalent specifically in ${pair.l1Name}; don't copy ${pair.l2Name} headwords. Return one complete indexed verdict per candidate in this smaller set.` : ''),
+            {cache: attempt === 0, maxTokens: 1800});
+          const verdicts = parsePartialVerdicts(raw, pending.length, pair, pending.map(({item}) => item));
+          pending = pending.filter(({key}, index) => {
+            const verdict = verdicts[index];
+            if (typeof verdict !== 'boolean') return true;
+            this.cache[key] = verdict;
+            return false;
+          });
+        } catch (cause) {
+          lastFailure = cause;
+          // If no response was obtained, let explicit Retry recover network.
+          if (attempt === 0) break;
+        }
       }
-      if (!verdicts) throw new Error('cognate screening returned incomplete verdicts');
-      group.forEach(({key}, index) => { this.cache[key] = verdicts![index]!; });
+      pending.forEach(({key}) => unresolved.add(key));
+    }
+    // Unknown rows are never marked safe or stored as permanent rejections.
+    // An entirely unusable batch is a retryable error; otherwise omit only
+    // unresolved rows for this run, preserving every independent valid row.
+    if (unknown.length && keyed.every(({item,key}) => typeof this.cache[key] !== 'boolean' && item.cognateScreenKey !== key)) {
+      throw lastFailure ?? new Error('cognate screening returned incomplete verdicts');
     }
     const rejectedHeads: string[] = [];
     const accepted: LevelTestItem[] = [];
     for (const {item,key} of keyed) {
-      if (this.cache[key] === true) rejectedHeads.push(item.head);
+      if (this.cache[key] === true || unresolved.has(key)) rejectedHeads.push(item.head);
       else if (this.cache[key] === false || item.cognateScreenKey === key) accepted.push({...item, cognateScreenKey:key});
       else throw new Error('cognate screening verdict missing');
     }
-    if (unknown.length) {
+    if (unknown.some(({key}) => !unresolved.has(key))) {
       const keys = Object.keys(this.cache);
       for (const key of keys.slice(0, Math.max(0, keys.length - this.cacheLimit))) delete this.cache[key];
       try { await this.storage.save({...this.cache}); } catch { /* in-memory cache remains */ }

@@ -923,3 +923,49 @@ SPEC-124 defines `no` → `nb` for lexical data only. The same seven-band Bokmå
 ### Literary Chinese assessment exception (2026-12-22)
 
 Retain Literary Chinese CEDICT lookup, HSK reference Word List, level selection and existing saved/test history, but disable new Level Tests: the modern-Mandarin HSK vocabulary rosters do not establish a valid historical-language placement. The `supportsLevelTest` gate, not the Word List gate, controls all entry points. Direct `/dictionary/level-test/items` requests for `lzh` (including locale suffixes) return `available: false`, empty bands and no items. Existing history sync/storage remain unchanged. Modern Chinese (`zh` and its script variants) continues to support HSK tests.
+
+### Partial-screen recovery (2026-12-23)
+
+Two French live pools each returned all 35 indexed verdicts, yet the entire batch was rejected twice: English has borrowed forms with the same spelling as French (e.g. plume, disposition, tableau, habitation), and the evidence string could repeat the head even when the first English gloss used a different synonym. The English evidence sanity check therefore over-invalidated the whole pool. Validate verdicts individually: keep a structurally valid, unambiguous decision, never trust duplicate IDs, missing or malformed rows, copied unsupported heads or incorrect-script evidence as a pass, and retry only unresolved indices once with fresh model output. Reindex the retry subset to prevent mapping a verdict to another item. If a few rows remain unresolved, omit those candidates for this run (not a durable cognate decision); retain and cache confirmed passes/rejections only. If no candidate in the entire batch has a usable verdict, surface a retryable screening error rather than treating unknown words as safe. Existing adaptive refill and failure bounds remain unchanged. Confirmed cognate rejections and the narrow deterministic positive clue guard still apply, including on ambiguous model rows with independently recognizable direct English glosses.
+
+**Live smoke after recovery:** exact 35 non-experimental targets, one fully generated and independently verified first item each (English L1 except English L2 with Spanish L1), plus two additional French seeds, using actual local dictionary/model endpoints and current adaptive initial-band selection. All 37 passed; the 35-language median was 2.50 s, range 2.08–4.70 s including endpoint, screening, generation and verification, on this local concurrent run. The two failing French seeds recovered to sœur (3.23 s) and laver (3.47 s); ordinary French sample derrière (2.89 s). This is a smoke test, not exhaustive per-band or production-user validation. Exact pre-hybrid verified-v3 generation also passed 3/3 French seeds locally and 3/3 directly against the production API; the external user report on old web could not be reproduced, so do not attribute it to the new-screen issue without logs.
+
+| Target | Verified first item | Wall time (s) | Model calls |
+|---|---|---:|---:|
+| ar | دولي | 4.70 | 6 |
+| bg | сър | 2.92 | 3 |
+| ca | darrere | 2.28 | 3 |
+| cs | hodiny | 2.44 | 3 |
+| da | blandt | 2.11 | 3 |
+| de | gelingen | 2.83 | 4 |
+| el | σκέψη | 2.47 | 3 |
+| en | letter | 3.49 | 4 |
+| es | edificio | 2.46 | 3 |
+| fa | جای | 2.31 | 3 |
+| fi | ampua | 2.62 | 3 |
+| fr | derrière | 2.89 | 4 |
+| hu | lépés | 2.50 | 3 |
+| id | harga | 2.36 | 3 |
+| is | handa | 2.08 | 3 |
+| it | noto | 2.44 | 3 |
+| ja | 比べる | 2.12 | 3 |
+| ko | 돌리다 | 2.21 | 3 |
+| lt | kartas | 2.08 | 3 |
+| lv | atcerēties | 2.40 | 3 |
+| mk | приказна | 2.24 | 3 |
+| ms | oleh | 2.53 | 3 |
+| nb | nevne | 2.58 | 3 |
+| nl | naartoe | 2.90 | 3 |
+| pl | obraz | 2.69 | 3 |
+| pt | mentir | 2.72 | 3 |
+| ro | supăra | 2.58 | 3 |
+| ru | выбирать | 2.67 | 3 |
+| sk | nájsť | 2.30 | 3 |
+| sl | tam | 2.45 | 3 |
+| sv | sanning | 2.74 | 3 |
+| tr | sanmak | 2.71 | 3 |
+| uk | право | 2.71 | 3 |
+| vi | hãy | 3.29 | 3 |
+| zh | 洗衣机 | 2.34 | 3 |
+
+The actual picker code `no` was also smoke-tested against the running backend alias (not only canonical `nb`): 35 candidates, 26 passed screening, verified first question **bein**, 2.35 s and three model calls. Both `no` and `nb` returned an available ladder; `lzh` returned unavailable with zero test items, confirming the running local Flask includes the latest backend gates.
