@@ -107,6 +107,8 @@ translation catalog for the page heading, support copy and link labels.
 The support email `support@zerotohero.ca` is visibly printed and linked with
 `mailto:`; the established Discord invite and documentation for the same
 locale are available without authentication, client JavaScript or a dialog.
+Email and Discord sit side by side on wider screens and stack on phones;
+the documentation link spans the full row below.
 The legacy `/{l1}/{l2}/contact-us` URL redirects to `/support?l1={l1}` so
 already-published support URLs remain functional. Support replaces Docs in the web user menu for guests and signed-in users.
 In the web About dialog, a single Support link under Contact Us replaces

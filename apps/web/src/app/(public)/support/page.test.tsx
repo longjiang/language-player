@@ -21,6 +21,10 @@ it('renders accessible support links in server HTML with no learning language', 
   expect(html).toContain('>support@zerotohero.ca<');
   expect(html).toContain('href="/docs?l1=fr"');
   expect(html).toContain('href="https://discord.gg/D7vKcuKXuA"');
+  expect(html.indexOf('mailto:support@zerotohero.ca')).toBeLessThan(html.indexOf('https://discord.gg/D7vKcuKXuA'));
+  expect(html.indexOf('https://discord.gg/D7vKcuKXuA')).toBeLessThan(html.indexOf('/docs?l1=fr'));
+  expect(html).toContain('sm:grid-cols-2');
+  expect(html).toContain('sm:col-span-2');
   expect(mocks.translations).toHaveBeenCalledWith('fr');
 });
 it('uses the browser preference and Arabic direction for an unsupported query', async () => {

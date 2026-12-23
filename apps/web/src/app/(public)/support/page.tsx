@@ -21,12 +21,12 @@ export default async function SupportPage({ searchParams }: {
   const l1 = resolveDocsL1(typeof query === 'string' ? query : undefined, requestHeaders.get('accept-language'));
   const t = await getTranslations({ locale: l1 });
   return (
-    <main lang={l1} dir={l1 === 'ar' ? 'rtl' : 'ltr'} className="mx-auto w-full max-w-xl px-4 py-12 sm:py-16">
+    <main lang={l1} dir={l1 === 'ar' ? 'rtl' : 'ltr'} className="mx-auto w-full max-w-2xl px-4 py-12 sm:py-16">
       <header className="mb-8">
         <h1 className="text-3xl font-bold tracking-tight">{t('title.support')}</h1>
         <p className="mt-3 text-muted-foreground">{t('msg.contact_support')}</p>
       </header>
-      <section className="space-y-3">
+      <section className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <a href={`mailto:${EMAIL}`} className="flex items-center gap-4 rounded-xl border border-border bg-card p-5 transition-colors hover:bg-muted/50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">
           <Mail className="h-6 w-6 shrink-0 text-primary" aria-hidden="true" />
           <div className="min-w-0 flex-1">
@@ -35,14 +35,14 @@ export default async function SupportPage({ searchParams }: {
           </div>
           <ArrowUpRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
         </a>
-        <a href={`/docs?l1=${encodeURIComponent(l1)}`} className="flex items-center gap-4 rounded-xl border border-border bg-card p-5 transition-colors hover:bg-muted/50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">
-          <BookOpen className="h-6 w-6 shrink-0 text-primary" aria-hidden="true" />
-          <h2 className="flex-1 font-semibold">{t('title.docs')}</h2>
-          <ArrowUpRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-        </a>
         <a href={DISCORD} className="flex items-center gap-4 rounded-xl border border-border bg-card p-5 transition-colors hover:bg-muted/50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">
           <MessageCircle className="h-6 w-6 shrink-0 text-primary" aria-hidden="true" />
           <h2 className="flex-1 font-semibold">{t('label.discord_server')}</h2>
+          <ArrowUpRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+        </a>
+        <a href={`/docs?l1=${encodeURIComponent(l1)}`} className="sm:col-span-2 flex items-center gap-4 rounded-xl border border-border bg-card p-5 transition-colors hover:bg-muted/50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">
+          <BookOpen className="h-6 w-6 shrink-0 text-primary" aria-hidden="true" />
+          <h2 className="flex-1 font-semibold">{t('title.docs')}</h2>
           <ArrowUpRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
         </a>
       </section>
