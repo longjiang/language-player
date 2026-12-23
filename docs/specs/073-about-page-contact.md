@@ -108,8 +108,10 @@ The support email `support@zerotohero.ca` is visibly printed and linked with
 `mailto:`; the established Discord invite and documentation for the same
 locale are available without authentication, client JavaScript or a dialog.
 The legacy `/{l1}/{l2}/contact-us` URL redirects to `/support?l1={l1}` so
-already-published support URLs remain functional. The About dialog stays
-available independently. Recommended App Store Connect Support URL:
+already-published support URLs remain functional. Support replaces Docs in the web user menu for guests and signed-in users.
+In the web About dialog, a single Support link under Contact Us replaces
+the direct email and Discord rows. Both destinations remain on the public page;
+the existing About documentation link stays unchanged. Recommended App Store Connect Support URL:
 `https://languageplayer.io/support?l1=en`.
 
 ## 4. Layout

@@ -8,8 +8,7 @@ import {
   Package,
   Calendar,
   Globe,
-  Mail,
-  MessageCircle,
+  LifeBuoy,
   ChevronRight,
   BookOpen,
   Wrench,
@@ -66,11 +65,13 @@ function LinkRow({
   label,
   href,
   external = false,
+  fullPage = false,
 }: {
   icon: React.ComponentType<{ className?: string }>;
   label: string;
   href: string;
   external?: boolean;
+  fullPage?: boolean;
 }) {
   const content = (
     <>
@@ -82,9 +83,9 @@ function LinkRow({
   const className =
     'flex w-full items-center gap-2.5 border-b border-border py-2.5 text-sm text-muted-foreground transition-colors last:border-0 hover:bg-muted/50 hover:text-foreground';
 
-  if (external) {
+  if (external || fullPage) {
     return (
-      <a href={href} target="_blank" rel="noopener noreferrer" className={className}>
+      <a href={href} target={external ? "_blank" : undefined} rel={external ? "noopener noreferrer" : undefined} className={className}>
         {content}
       </a>
     );
@@ -130,16 +131,10 @@ export function AboutContent({
             {t('action.contact_us')}
           </h2>
           <LinkRow
-            icon={Mail}
-            label={t('action.email_support')}
-            href="mailto:support@zerotohero.ca"
-            external
-          />
-          <LinkRow
-            icon={MessageCircle}
-            label={t('label.discord_server')}
-            href="https://discord.gg/D7vKcuKXuA"
-            external
+            icon={LifeBuoy}
+            label={t('title.support')}
+            href={`/support?l1=${encodeURIComponent(l1.code)}`}
+            fullPage
           />
         </div>
 
