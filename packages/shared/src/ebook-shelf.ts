@@ -1,5 +1,13 @@
 import type { ShelfItem } from './constants';
 
+/** Case-insensitive shelf-name filter, including canonically equivalent
+ * Unicode (e.g. macOS decomposed filenames). Use the same visible name
+ * regardless of whether the book is stored offline or online only. */
+export function bookShelfNameMatches(name: string | null | undefined, query: string): boolean {
+  const normalizedQuery = query.trim().normalize('NFC').toLowerCase();
+  return !normalizedQuery || (name ?? '').normalize('NFC').toLowerCase().includes(normalizedQuery);
+}
+
 export function isPdfShelfBook({ format, mime, fileName }: {
   format?: string | null;
   mime?: string | null;

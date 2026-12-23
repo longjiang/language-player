@@ -270,3 +270,59 @@ describe('provisional book cards', () => {
     expect(screen.queryByRole('progressbar')).toBeNull();
   });
 });
+
+describe('EpubBookshelf — name filter across local and online-only books', () => {
+  it('finds remote-only results, hides unrelated remote/local cards, and restores both when cleared', () => {
+    renderShelf({
+      books: [
+        localBook({ fileName: '2009 Villalpando - La independencia de Me\u0301xico.pdf', format: 'pdf' }),
+        localBook({ id: 'c'.repeat(64), fileName: 'Local Diego biography.epub' }),
+      ],
+      remoteBooks: [
+        shelfItem({ title: '1991 Winter - Diego', mime: 'application/pdf' }),
+        shelfItem({ sha256: 'e'.repeat(64), title: 'Remote México history' }),
+      ],
+    });
+    const input = screen.getByRole('textbox', { name: 'placeholder.filter_books' });
+    fireEvent.change(input, { target: { value: ' WINTER ' } });
+    expect(screen.getByText('1991 Winter - Diego')).toBeTruthy();
+    expect(screen.queryByText('msg.no_results')).toBeNull();
+    expect(screen.queryByText('Local Diego biography')).toBeNull();
+    expect(screen.queryByText('Remote México history')).toBeNull();
+    fireEvent.change(input, { target: { value: 'villalpando' } });
+    expect(screen.getByText('2009 Villalpando - La independencia de Me\u0301xico')).toBeTruthy();
+    expect(screen.queryByText('1991 Winter - Diego')).toBeNull();
+    expect(screen.queryByText('Remote México history')).toBeNull();
+    fireEvent.change(input, { target: { value: 'MÉXICO' } });
+    expect(screen.getByText('2009 Villalpando - La independencia de Me\u0301xico')).toBeTruthy();
+    expect(screen.getByText('Remote México history')).toBeTruthy();
+    fireEvent.change(input, { target: { value: 'missing' } });
+    expect(screen.getByText('msg.no_results')).toBeTruthy();
+    expect(screen.queryByText('msg.epub_library_empty')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'action.clear' }));
+    expect((input as HTMLInputElement).value).toBe('');
+    expect(screen.queryByText('msg.no_results')).toBeNull();
+    expect(screen.getByText('1991 Winter - Diego')).toBeTruthy();
+    expect(screen.getByText('Local Diego biography')).toBeTruthy();
+    expect(screen.getByText('Remote México history')).toBeTruthy();
+    expect(screen.getByText('2009 Villalpando - La independencia de Me\u0301xico')).toBeTruthy();
+  });
+
+  it('keeps in-progress imports visible while filtering normal local and remote cards', () => {
+    renderShelf({
+      books: [localBook({ fileName: 'Broken.epub', unavailable: 'unreadable' })],
+      importing: [{ id: 1, fileName: 'Importing.pdf', progress: 48 }],
+      remoteBooks: [shelfItem({ title: 'Other online book' })],
+    });
+    const input = screen.getByRole('textbox', { name: 'placeholder.filter_books' });
+    fireEvent.change(input, { target: { value: 'missing' } });
+    expect(screen.queryByText('Other online book')).toBeNull();
+    expect(screen.queryByText('Broken')).toBeNull();
+    expect(screen.queryByText('msg.no_results')).toBeNull();
+    expect(screen.getByRole('progressbar', { name: 'Importing' })).toBeTruthy();
+    fireEvent.change(input, { target: { value: 'Broken' } });
+    expect(screen.getByText('Broken')).toBeTruthy();
+    expect(screen.getByRole('progressbar', { name: 'Importing' })).toBeTruthy();
+    expect(screen.getByText('action.remove')).toBeTruthy();
+  });
+});

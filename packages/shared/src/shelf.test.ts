@@ -1,4 +1,4 @@
-import { bookShelfRows, createBookImports, importStatus, type BookImport } from './ebook-shelf';
+import { bookShelfNameMatches, bookShelfRows, createBookImports, importStatus, type BookImport } from './ebook-shelf';
 import { describe, expect, it } from 'vitest';
 import { admitImage, dashboardShelfImageId, dashboardShelfImageSha, firstDashboardShelfImage, isImageUnsynced, newestLastOpened, remoteShelfItems, shelfSurfaceHasContent, sortByAddedAt } from './constants';
 
@@ -225,4 +225,16 @@ it('rolls back only the failed new book before exposing the next upload', async 
   await Promise.all([failed, success]);
   expect(events).toEqual(['rollback a', 'upload b']);
   expect(cards).toEqual([]);
+});
+
+describe('bookShelfNameMatches', () => {
+  it('handles mixed case, trimmed input, extensions and composed/decomposed names consistently', () => {
+    expect(bookShelfNameMatches('1991 Winter - Diego.pdf', '  DIEGO ')).toBe(true);
+    expect(bookShelfNameMatches('1991 Winter - Diego.pdf', '.PDF')).toBe(true);
+    expect(bookShelfNameMatches('La independencia de Me\u0301xico', 'MÉXICO')).toBe(true);
+    expect(bookShelfNameMatches('La independencia de México', 'ME\u0301XICO')).toBe(true);
+    expect(bookShelfNameMatches('1991 Winter - Diego.pdf', 'Villalpando')).toBe(false);
+    expect(bookShelfNameMatches(null, 'missing')).toBe(false);
+    expect(bookShelfNameMatches(null, '  ')).toBe(true);
+  });
 });

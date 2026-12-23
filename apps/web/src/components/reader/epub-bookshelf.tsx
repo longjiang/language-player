@@ -11,7 +11,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Button } from '@/components/ui/button';
 import { BookOpen, Check, Cloud, CloudDownload, Loader2, MoreVertical, RotateCw, Trash2, TriangleAlert, X } from 'lucide-react';
 import { PdfCoverBadge } from "./pdf-cover-badge";
-import { bookShelfRows, importStatus, isPdfShelfBook, type BookImport, type ShelfItem } from '@langplayer/shared';
+import { bookShelfNameMatches, bookShelfRows, importStatus, isPdfShelfBook, type BookImport, type ShelfItem } from '@langplayer/shared';
 import type { EpubSummary } from '@/lib/epub-store';
 import type { EpubUploadResult } from '@/components/reader/epub-upload';
 import type { EpubUnavailableKind } from '@/hooks/use-epub';
@@ -258,15 +258,13 @@ export function EpubBookshelf({
   const visibleBooks = books.filter(
     b => !b.language || normalizeLanguageCode(b.language) === l2Primary,
   );
-  // Name filter: case-insensitive match against the file name with the
-  // extension stripped, so "Botchan" finds "botchan.epub".
-  const q = filter.trim().toLowerCase();
-  const filteredBooks = q
-    ? visibleBooks.filter((b) => {
-        const name = b.fileName.replace(/\.[^.]+$/, '').toLowerCase();
-        return name.includes(q) || b.fileName.toLowerCase().includes(q);
-      })
-    : visibleBooks;
+  // Use the same displayed-name matcher for local and online-only books.
+  // A substring still matches a raw filename with its extension; NFC handles
+  // canonically equivalent names from different filesystems.
+  const q = filter.trim();
+  const filteredBooks = visibleBooks.filter(
+    (b) => bookShelfNameMatches(b.fileName || t('msg.epub_unreadable_book'), q),
+  );
 
   /**
    * Online-only items for this language (SPEC-130). They are shelf contents for
@@ -280,6 +278,9 @@ export function EpubBookshelf({
     (item) =>
       !activeHashes.has(item.sha256) && item.kind === 'ebook' &&
       (!item.l2 || normalizeLanguageCode(item.l2) === l2Primary),
+  );
+  const filteredRemoteBooks = remoteVisible.filter(
+    (item) => bookShelfNameMatches(item.title || item.fileId.slice(0, 8), q),
   );
   const shelfIsEmpty = visibleBooks.length === 0 && remoteVisible.length === 0;
 
@@ -345,7 +346,7 @@ export function EpubBookshelf({
             className="flex h-10 w-full rounded-md border border-border bg-background pl-9 pr-9 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
           />
 
-          {!importing.length && q && filteredBooks.length === 0 ? (
+          {!importing.length && q && filteredBooks.length === 0 && filteredRemoteBooks.length === 0 ? (
             <p className="py-8 text-center text-sm text-muted-foreground">{t('msg.no_results')}</p>
           ) : (
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5">
@@ -550,7 +551,7 @@ export function EpubBookshelf({
             })}
             {/* Online-only books on this account's shelf (SPEC-130). They are
                 listed with no bytes on this device; a tap downloads and opens. */}
-            {remoteVisible.map((item) => {
+            {filteredRemoteBooks.map((item) => {
               const progress = downloadProgress?.[item.sha256];
               const busy = downloadingSha === item.sha256;
               return (
