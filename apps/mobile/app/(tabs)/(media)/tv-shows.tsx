@@ -1,12 +1,11 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { View, Text, FlatList, Image, ActivityIndicator } from 'react-native';
 import { Pressable } from '@/components/ui/pressable';
-import { Input } from '@/components/ui/input';
+import { SearchBar } from '@/components/ui/search-bar';
 import { DropdownPicker } from '@/components/ui/dropdown-picker';
 import { router } from 'expo-router';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { baseCode } from '@langplayer/utils';
-import { PLACEHOLDER_COLOR } from '@/lib/theme-colors';
 import { ICON_MUTED } from '@/lib/theme-colors';
 import { useT } from '@/hooks/use-t';
 import { localizedError } from '@/lib/errors';
@@ -152,10 +151,9 @@ export default function TvShowsScreen() {
         }
       >
         {/* Search */}
-        <Input
+        <SearchBar
           className={isMd ? 'flex-1' : ''}
           placeholder={t('action.search') + '...'}
-          placeholderTextColor={PLACEHOLDER_COLOR}
           value={search}
           onChangeText={setSearch}
         />

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { View, Text, ActivityIndicator, ScrollView, TextInput } from 'react-native';
+import { View, Text, ActivityIndicator, ScrollView } from 'react-native';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useT } from '@/hooks/use-t';
 import { apiClient } from '@langplayer/api-client';
@@ -8,7 +8,7 @@ import { filterChannels, type ContentFacets } from '@langplayer/shared';
 import { PageContainer } from '@/components/layout/PageContainer';
 import { ChannelCard, type Channel } from '@/components/video/ChannelCard';
 import { ContentFilterBar } from '@/components/video/ContentFilterBar';
-import { ICON_MUTED } from '@/lib/theme-colors';
+import { SearchBar } from '@/components/ui/search-bar';
 import { log } from '@/lib/logger';
 
 /** Options ordered by how many channels carry each value, most first. */
@@ -104,17 +104,11 @@ export default function ChannelsScreen() {
         ) : (
           <>
             <View className="flex-row flex-wrap items-center gap-x-2 px-4 pb-2">
-              <TextInput
-                className="min-w-0 flex-1 rounded-md border border-border bg-card px-3 py-2 text-sm text-foreground"
-                accessibilityLabel={t('placeholder.filter_by_title')}
+              <SearchBar
+                className="min-w-0 flex-1"
                 placeholder={t('placeholder.filter_by_title')}
-                placeholderTextColor={ICON_MUTED}
                 value={title}
                 onChangeText={setTitle}
-                autoCapitalize="none"
-                autoCorrect={false}
-                clearButtonMode="while-editing"
-                returnKeyType="search"
               />
               <ContentFilterBar
                 category={category}

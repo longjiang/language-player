@@ -4,7 +4,7 @@ import {
 } from 'react-native';
 import { Pressable } from '@/components/ui/pressable';
 import { Button, buttonTextClass } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import { SearchBar } from '@/components/ui/search-bar';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLanguage } from '@/contexts/LanguageContext';
@@ -766,31 +766,18 @@ export default function WebReaderScreen() {
 
         <View className="mb-4 px-4">
           <View className="flex-row gap-2">
-            <View className="relative flex-1">
-              <TextInput
-                ref={searchInputRef}
-                className="h-9 w-full min-w-0 rounded-md border border-input bg-background px-3 py-1 pr-9 text-sm text-foreground"
-                value={queryText}
-                onChangeText={editInput}
-                placeholder={t('placeholder.paste_url', { l2: t(`lang.${l2Lang.code}`) })}
-                placeholderTextColor={ICON_MUTED}
-                autoCapitalize="none"
-                autoCorrect={false}
-                keyboardType="default"
-                returnKeyType={input.kind === 'url' ? 'go' : 'search'}
-                onSubmitEditing={() => void submit()}
-              />
-              {queryText.length > 0 && (
-                <Pressable
-                  className="absolute bottom-0 right-2 top-0 justify-center px-1"
-                  onPress={() => editInput('')}
-                  accessibilityRole="button"
-                  accessibilityLabel={t('action.clear')}
-                >
-                  <X size={16} color={ICON_MUTED} />
-                </Pressable>
-              )}
-            </View>
+            <SearchBar
+              ref={searchInputRef}
+              className="flex-1"
+              value={queryText}
+              onChangeText={editInput}
+              placeholder={t('placeholder.paste_url', { l2: t(`lang.${l2Lang.code}`) })}
+              onSubmit={() => void submit()}
+              inputProps={{
+                keyboardType: 'default',
+                returnKeyType: input.kind === 'url' ? 'go' : 'search',
+              }}
+            />
             <Button
               onPress={() => void submit()}
               disabled={!queryText.trim() || loading || searching}

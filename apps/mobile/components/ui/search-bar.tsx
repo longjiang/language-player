@@ -1,68 +1,103 @@
-import React from 'react';
-import { View, ActivityIndicator, type TextInputProps } from 'react-native';
-import { Input } from '@/components/ui/input';
-import { Button } from '@/components/ui/button';
+import React, { forwardRef } from 'react';
+import { View, ActivityIndicator, TextInput, type TextInputProps } from 'react-native';
+import { Pressable } from '@/components/ui/pressable';
 import { Search, X } from 'lucide-react-native';
-import { ICON_MUTED, PLACEHOLDER_COLOR } from '@/lib/theme-colors';
+import { useColorScheme } from 'nativewind';
+import { semanticColorsForMobile } from '@langplayer/shared';
 import { useT } from '@/hooks/use-t';
 import { useLanguage } from '@/contexts/LanguageContext';
+import { cn } from '@/lib/utils';
+
+export interface SearchBarProps {
+  value: string;
+  onChangeText: (text: string) => void;
+  placeholder?: string;
+  /** Called on submit (return key). Optional. */
+  onSubmit?: () => void;
+  /** Called when the clear button is pressed. Defaults to clearing value. */
+  onClear?: () => void;
+  loading?: boolean;
+  /** Size adaptations for tight widgets and large bookshelf controls. */
+  size?: 'default' | 'compact' | 'large';
+  /** Outer layout classes, e.g. flex-1 or mb-3. */
+  className?: string;
+  /** Extra props for the actual native input (autoFocus, testID, IME…). */
+  inputProps?: Partial<TextInputProps>;
+}
 
 /**
- * App-wide search field — the react-native-reusables default pattern: a plain
- * `Input` (its own border/background, no wrapper box) with a magnifier icon
- * beside it and an X clear button. One look for every search field in the app
- * (dictionary, settings, media, readers).
+ * The border/background wraps the entire search control: passive magnifier
+ * at the physical left, editable text, and clear action at the physical right.
+ * Separately labelled submit/sort buttons belong outside this control.
  */
-export function SearchBar({
+export const SearchBar = forwardRef<TextInput, SearchBarProps>(function SearchBar({
   value,
   onChangeText,
   placeholder,
   onSubmit,
   onClear,
   loading,
+  size = 'default',
+  className,
   inputProps,
-}: {
-  value: string;
-  onChangeText: (text: string) => void;
-  placeholder?: string;
-  /** Called on submit (return key). Optional. */
-  onSubmit?: () => void;
-  /** Called when the ✕ clear button is pressed. Defaults to clearing `value`. */
-  onClear?: () => void;
-  loading?: boolean;
-  /** Extra props for the underlying Input (autoFocus, testID/e2e…). */
-  inputProps?: Partial<TextInputProps>;
-}) {
+}, ref) {
   const t = useT();
   const { l2Lang } = useLanguage();
+  const { colorScheme } = useColorScheme();
+  const muted = semanticColorsForMobile(colorScheme === 'dark' ? 'dark' : 'light').mutedForeground;
+  const label = placeholder ?? t('placeholder.dictionary_search', { language: t(`lang.${l2Lang.code}`) });
+  const disabled = inputProps?.editable === false;
+  const { style: inputStyle, className: inputClassName, ...restInputProps } = inputProps ?? {};
 
   return (
-    <View className="flex-row items-center gap-2">
-      <Search size={16} color={ICON_MUTED} />
-      <Input
-        className="flex-1"
+    <View
+      className={cn(
+        'dark:bg-input/30 border-input bg-background flex w-full min-w-0 flex-row items-center rounded-md border shadow-sm shadow-black/5',
+        size === 'compact' ? 'h-8' : size === 'large' ? 'h-11' : 'h-9',
+        disabled && 'opacity-50',
+        className,
+      )}
+      style={{ direction: 'ltr' }}
+    >
+      <View pointerEvents="none" accessible={false} className="pl-2.5 pr-1.5">
+        <Search size={size === 'compact' ? 14 : 16} color={muted} />
+      </View>
+      <TextInput
+        ref={ref}
+        className={cn(
+          'min-w-0 flex-1 self-stretch py-1 pr-2 text-foreground',
+          size === 'compact' ? 'text-xs' : 'text-sm leading-5',
+          inputClassName,
+        )}
+        accessibilityLabel={label}
         value={value}
         onChangeText={onChangeText}
         onSubmitEditing={onSubmit}
-        placeholder={placeholder ?? t('placeholder.dictionary_search', { language: t(`lang.${l2Lang.code}`) })}
-        placeholderTextColor={PLACEHOLDER_COLOR}
+        placeholder={label}
+        placeholderTextColor={muted}
         returnKeyType="search"
         autoCapitalize="none"
         autoCorrect={false}
-        {...inputProps}
+        {...restInputProps}
+        clearButtonMode="never"
+        underlineColorAndroid="transparent"
+        style={[{ writingDirection: 'auto' }, inputStyle]}
       />
-      {loading ? (
-        <ActivityIndicator size="small" className="text-muted-foreground" />
-      ) : value.length > 0 ? (
-        <Button
-          variant="ghost"
-          size="icon"
+      {loading && (
+        <ActivityIndicator size="small" color={muted} className="mr-2" />
+      )}
+      {value.length > 0 && (
+        <Pressable
           onPress={onClear ?? (() => onChangeText(''))}
+          disabled={disabled}
+          accessibilityRole="button"
           accessibilityLabel={t('action.clear')}
+          hitSlop={4}
+          className="h-full w-9 items-center justify-center rounded-md active:bg-muted"
         >
-          <X size={16} color={ICON_MUTED} />
-        </Button>
-      ) : null}
+          <X size={16} color={muted} />
+        </Pressable>
+      )}
     </View>
   );
-}
+});

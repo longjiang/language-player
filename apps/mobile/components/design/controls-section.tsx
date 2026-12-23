@@ -4,6 +4,7 @@ import { Plus } from 'lucide-react-native';
 import { useT } from '@/hooks/use-t';
 import { Button, buttonTextClass } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { SearchBar } from '@/components/ui/search-bar';
 import * as Switch from '@/components/ui/switch';
 import { TabbedPanel } from '@/components/TabbedPanel';
 import { NoteBadge } from '@/components/note-popup';
@@ -23,6 +24,7 @@ export function ControlsSection() {
   const t = useT();
   const sample = t('label.sample');
   const [checked, setChecked] = useState(true);
+  const [search, setSearch] = useState('');
 
   return (
     <View>
@@ -64,8 +66,10 @@ export function ControlsSection() {
             {t('label.inputs')}
           </Text>
           <View className="mt-2 gap-2">
-            <Input placeholder={t('placeholder.search')} />
-            <Input placeholder={t('placeholder.search')} editable={false} />
+            <Input placeholder={sample} />
+            <Input placeholder={sample} editable={false} />
+            <SearchBar placeholder={t('placeholder.search')} value={search} onChangeText={setSearch} />
+            <SearchBar placeholder={t('placeholder.search')} value={sample} onChangeText={() => {}} inputProps={{ editable: false }} />
           </View>
         </View>
 

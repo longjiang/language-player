@@ -5,7 +5,7 @@ import { View, Text, FlatList, ScrollView, ActivityIndicator, useWindowDimension
 import { MenuView } from '@/components/ui/menu-view';
 import Toast from 'react-native-toast-message';
 import { Pressable } from '@/components/ui/pressable';
-import { Input } from '@/components/ui/input';
+import { SearchBar } from '@/components/ui/search-bar';
 import { Button, buttonTextClass } from '@/components/ui/button';
 import * as Dialog from '@/components/ui/dialog';
 import { useLanguage } from '@/contexts/LanguageContext';
@@ -850,11 +850,10 @@ export function SubsSearchResults({
   const toolbar = (
     <View className="mb-2 gap-2">
       <View className="flex-row items-center gap-2">
-        <Input
+        <SearchBar
           value={listSearch}
           onChangeText={setListSearch}
           placeholder={t('placeholder.filter_videos', { n: filteredVideos.length })}
-          placeholderTextColor={ICON_MUTED}
           className="flex-1"
         />
         <MenuView
@@ -935,21 +934,19 @@ export function SubsSearchResults({
       <ScrollView className="max-h-[70vh] shrink p-4" keyboardShouldPersistTaps="handled">
         {/* Custom search terms */}
         <Text className="mb-1 text-xs font-medium text-muted-foreground">{t('label.search_terms')}</Text>
-        <Input
+        <SearchBar
           value={customTerms}
           onChangeText={setCustomTerms}
           placeholder={t('placeholder.custom_search_terms')}
-          placeholderTextColor={ICON_MUTED}
           className="mb-4"
         />
 
         {/* Exclude terms */}
         <Text className="mb-1 text-xs font-medium text-muted-foreground">{t('label.exclude_terms')}</Text>
-        <Input
+        <SearchBar
           value={excludeTerms}
           onChangeText={setExcludeTerms}
           placeholder={t('placeholder.exclude_terms')}
-          placeholderTextColor={ICON_MUTED}
           className="mb-4"
         />
 

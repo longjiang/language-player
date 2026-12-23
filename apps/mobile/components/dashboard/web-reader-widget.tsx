@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { View, Text, Pressable, Image, TextInput } from 'react-native';
+import { View, Text, Pressable, Image } from 'react-native';
 import { router } from 'expo-router';
 import { Globe, Search } from 'lucide-react-native';
 import { readerInput } from '@langplayer/shared';
@@ -11,7 +11,8 @@ import {
   loadRecentReaderSearches,
   type VisitedSite,
 } from '@/lib/reader-history';
-import { ICON_MUTED, PLACEHOLDER_COLOR } from '@/lib/theme-colors';
+import { ICON_MUTED } from '@/lib/theme-colors';
+import { SearchBar } from '@/components/ui/search-bar';
 import { DashboardWidgetShell } from './widget-shell';
 import { WidgetCarousel } from './widget-carousel';
 import { WidgetSkeleton } from './widget-state';
@@ -137,24 +138,17 @@ function WebReaderSearchForm({ compact = false }: { compact?: boolean } = {}) {
 
   return (
     <View className={compact ? 'shrink-0 px-3 pt-1' : 'flex-1 justify-center gap-1.5 px-2.5 pb-2'}>
-      <View className="relative w-full">
-        <View pointerEvents="none" className="absolute bottom-0 left-2.5 top-0 z-10 justify-center">
-          <Search size={14} color={ICON_MUTED} />
-        </View>
-        <TextInput
-          value={value}
-          onChangeText={(next) => setValue(next)}
-          onSubmitEditing={submit}
-          accessibilityLabel={t('action.enter_url_or_search')}
-          placeholder={placeholder}
-          placeholderTextColor={PLACEHOLDER_COLOR}
-          autoCapitalize="none"
-          autoCorrect={false}
-          returnKeyType="search"
-          className="h-8 w-full rounded-lg border border-border bg-background pl-8 pr-2.5 text-xs text-foreground"
-          testID="dashboard-web-reader-input"
-        />
-      </View>
+      <SearchBar
+        size="compact"
+        value={value}
+        onChangeText={setValue}
+        onSubmit={submit}
+        placeholder={placeholder}
+        inputProps={{
+          accessibilityLabel: t('action.enter_url_or_search'),
+          testID: 'dashboard-web-reader-input',
+        }}
+      />
       {!compact && (<View
         className="flex-row flex-wrap items-center gap-1.5 overflow-hidden"
         accessibilityLabel={t('label.suggested')}

@@ -1,9 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, Image, FlatList, Alert, ActivityIndicator, Platform, TextInput, type ViewToken } from 'react-native';
+import { View, Text, Image, FlatList, Alert, ActivityIndicator, Platform, type ViewToken } from 'react-native';
 import { MenuView } from '@/components/ui/menu-view';
 import { Pressable } from '@/components/ui/pressable';
 import {
-  BookOpen, Check, Cloud, CloudDownload, MoreVertical, Search, Trash2, TriangleAlert, Upload, X,
+  BookOpen, Check, Cloud, CloudDownload, MoreVertical, Trash2, TriangleAlert, Upload,
 } from 'lucide-react-native';
 import { useT } from '@/hooks/use-t';
 import { useResponsive } from '@/hooks/use-responsive';
@@ -12,6 +12,7 @@ import { PdfCoverBadge } from "./PdfCoverBadge";
 import { bookShelfRows, importStatus, isPdfShelfBook, type BookImport, type ShelfItem } from '@langplayer/shared';
 import { ICON_MUTED, ICON_DESTRUCTIVE, ICON_PRIMARY } from '@/lib/theme-colors';
 import { Button, buttonTextClass } from '@/components/ui/button';
+import { SearchBar } from '@/components/ui/search-bar';
 import type { EpubSummary } from '@/lib/epub-store';
 import { bookCoverUrl } from '@/lib/shelf-sync';
 
@@ -576,34 +577,19 @@ export function EpubBookshelf({
           {/* Filter the shelf by book name — full width, larger. Password
               manager autofill is suppressed (this is a book filter, not a
               credential field). */}
-          <View className="mb-3 flex-row items-center rounded-md border border-border bg-background px-3">
-            <Search size={16} color={ICON_MUTED} />
-            <TextInput
-              value={filter}
-              onChangeText={setFilter}
-              placeholder={t('placeholder.filter_books')}
-              placeholderTextColor={ICON_MUTED}
-              className="ml-2 h-11 flex-1 py-1 text-sm text-foreground"
-              accessibilityLabel={t('placeholder.filter_books')}
-              autoComplete="off"
-              textContentType="none"
-              importantForAutofill="no"
-              autoCorrect={false}
-              autoCapitalize="none"
-              spellCheck={false}
-            />
-            {filter.length > 0 && (
-              <Pressable
-                onPress={() => setFilter('')}
-                hitSlop={8}
-                accessibilityRole="button"
-                accessibilityLabel={t('action.clear')}
-                className="rounded p-1 active:bg-muted"
-              >
-                <X size={14} color={ICON_MUTED} />
-              </Pressable>
-            )}
-          </View>
+          <SearchBar
+            className="mb-3"
+            size="large"
+            value={filter}
+            onChangeText={setFilter}
+            placeholder={t('placeholder.filter_books')}
+            inputProps={{
+              autoComplete: 'off',
+              textContentType: 'none',
+              importantForAutofill: 'no',
+              spellCheck: false,
+            }}
+          />
 
           {/* Bulk recovery: a library that lost its bytes can be cleared in one
               action instead of one card at a time. Only for two or more — a
