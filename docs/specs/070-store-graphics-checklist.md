@@ -74,7 +74,7 @@ for the December 2026 refresh.
 ## Prioritized screenshot list
 
 Use the same story on each real device; adapt the UI composition to the phone
-or tablet's natural layout. Use the same story, UI language and learning-language examples consistently throughout a set. **Capture every screenshot in dark mode, signed in to an account with an active Pro subscription**, on every platform and device size. The sample language and iPad orientation decisions are tracked under [Open questions](#open-questions).
+or tablet's natural layout. Use the same story, UI language and learning-language examples consistently throughout a set. **Capture every screenshot in portrait orientation and dark mode, signed in to an account with an active Pro subscription**, on every platform and device size. The sample language decision is tracked under [Open questions](#open-questions).
 
 The first three shots carry the strongest product story. Apple can use all
 ten; Google Play has eight slots per device, so start with 01–08 and use 09–10
@@ -108,8 +108,8 @@ menus, test flags, local error messages or developer overlays in deliverables.
 | Set | Capture target | Upload/validation checklist |
 |---|---|---|
 | Apple iPhone | iPhone 15 Pro Max, native 1290 × 2796 portrait | [ ] 01–10 captured [ ] dimensions and content checked [ ] large set uploaded, required smaller set verified via Apple scaling or separate native capture |
-| Apple iPad | Correct 13-inch category supported device or native simulator; choose genuine portrait or landscape from table above | [ ] target hardware/profile available [ ] 01–10 captured [ ] dimensions and content checked [ ] 13-inch set uploaded, smaller categories verified |
-| Play phone | Android phone or representative native Android 9:16 / 16:9 emulator if physical aspect differs | [ ] 01–08 captured [ ] size/format checked [ ] screenshot alt text recorded [ ] phone set uploaded |
+| Apple iPad | Correct 13-inch category supported device or native simulator, native 2064 × 2752 or 2048 × 2732 portrait | [ ] target hardware/profile available [ ] 01–10 captured [ ] dimensions and content checked [ ] 13-inch set uploaded, smaller categories verified |
+| Play phone | Android phone or representative native Android 9:16 portrait emulator if physical aspect differs | [ ] 01–08 captured [ ] size/format checked [ ] screenshot alt text recorded [ ] phone set uploaded |
 | Play 7-inch tablet | Representative Android 7-inch tablet hardware or emulator | [ ] target available [ ] 01–08 captured (at least 4 if supplying tablet set) [ ] size/format and alt text checked [ ] correct slot uploaded |
 | Play 10-inch tablet | Representative Android 10-inch tablet hardware or emulator | [ ] target available [ ] 01–08 captured (at least 4 if supplying tablet set) [ ] size/format and alt text checked [ ] correct slot uploaded |
 | Icon + feature graphic | Existing source icon; feature graphic refresh only if needed | [ ] inspect current listing [ ] verify dimensions, rights and branding [ ] update only the assets that need replacement |
@@ -271,5 +271,5 @@ checklist and mark the question resolved. The historical list is not an option.
    the state that clearly communicates a real vocabulary estimate and the
    next action without exposing private test history.
 4. **Capture presentation:** Confirm the target learning language for the
-   English UI listing (Spanish or Chinese examples) and portrait or landscape for the 13-inch iPad set. Dark mode and an active Pro subscription are already decided for every capture. Keep the selected
+   English UI listing (Spanish or Chinese examples). Portrait orientation, dark mode and an active Pro subscription are already decided for every capture. Keep the selected
    presentation consistent for the final capture set.
