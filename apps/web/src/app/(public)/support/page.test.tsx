@@ -18,7 +18,8 @@ it('renders accessible support links in server HTML with no learning language', 
   const html = renderToStaticMarkup(await SupportPage({ searchParams: Promise.resolve({ l1: 'fr' }) }));
   expect(html).toContain('lang="fr"');
   expect(html).toContain('href="mailto:support@zerotohero.ca"');
-  expect(html).toContain('>support@zerotohero.ca<');
+  expect(html).not.toContain('>support@zerotohero.ca<');
+  expect(html).toContain('title="support@zerotohero.ca"');
   expect(html).toContain('href="/docs?l1=fr"');
   expect(html).toContain('href="https://discord.gg/D7vKcuKXuA"');
   expect(html.indexOf('mailto:support@zerotohero.ca')).toBeLessThan(html.indexOf('https://discord.gg/D7vKcuKXuA'));

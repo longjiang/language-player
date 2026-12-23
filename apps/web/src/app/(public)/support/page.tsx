@@ -27,12 +27,9 @@ export default async function SupportPage({ searchParams }: {
         <p className="mt-3 text-muted-foreground">{t('msg.contact_support')}</p>
       </header>
       <section className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <a href={`mailto:${EMAIL}`} className="flex items-center gap-4 rounded-xl border border-border bg-card p-5 transition-colors hover:bg-muted/50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">
+        <a href={`mailto:${EMAIL}`} title={EMAIL} className="flex items-center gap-4 rounded-xl border border-border bg-card p-5 transition-colors hover:bg-muted/50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">
           <Mail className="h-6 w-6 shrink-0 text-primary" aria-hidden="true" />
-          <div className="min-w-0 flex-1">
-            <h2 className="font-semibold">{t('action.email_support')}</h2>
-            <p dir="ltr" className="mt-1 break-all text-sm text-primary underline underline-offset-2">{EMAIL}</p>
-          </div>
+          <h2 className="flex-1 font-semibold">{t('action.email_support')}</h2>
           <ArrowUpRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
         </a>
         <a href={DISCORD} className="flex items-center gap-4 rounded-xl border border-border bg-card p-5 transition-colors hover:bg-muted/50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">

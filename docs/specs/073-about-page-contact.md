@@ -104,8 +104,8 @@ Label: `title.tokenizer_test`.
 `/docs`, optional `?l1=<supported UI locale>` selects the language, otherwise
 the browser language is resolved with English fallback. Use the shared
 translation catalog for the page heading, support copy and link labels.
-The support email `support@zerotohero.ca` is visibly printed and linked with
-`mailto:`; the established Discord invite and documentation for the same
+The Email support card links directly to `mailto:support@zerotohero.ca`
+without printing the raw address underneath; the established Discord invite and documentation for the same
 locale are available without authentication, client JavaScript or a dialog.
 Email and Discord sit side by side on wider screens and stack on phones;
 the documentation link spans the full row below.
