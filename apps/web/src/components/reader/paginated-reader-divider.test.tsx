@@ -1,0 +1,101 @@
+// @vitest-environment jsdom
+import { useState } from 'react';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { PaginatedReader } from './paginated-reader';
+import { TranslationSplitHandle } from './translation-split-handle';
+
+const mocks = vi.hoisted(() => ({
+  next: vi.fn(), prev: vi.fn(), commit: vi.fn(), chrome: vi.fn(),
+  speak: vi.fn(), stop: vi.fn(), goToPage: vi.fn(),
+}));
+vi.mock('@/hooks/use-t', () => ({ useT: () => (key: string) => key }));
+vi.mock('@/hooks/use-glyph-lang', () => ({ useGlyphLang: () => 'es' }));
+vi.mock('@/hooks/use-speech', () => ({ useSpeech: () => ({ speak: mocks.speak, stop: mocks.stop }) }));
+vi.mock('@/providers/settings-provider', () => ({
+  useSettingsContext: () => ({ display: {}, tokenizedText: { zoom: 1, leading: 1.4 },
+    getL2: () => ({ display: { translation: true } }), updateDisplay: vi.fn(), updateL2: vi.fn() }),
+}));
+vi.mock('@/components/tokenized-text', () => ({ TokenizedText: () => null }));
+vi.mock('@/components/text-action-menu', () => ({ TextActionMenu: () => null }));
+vi.mock('@/components/voice-picker', () => ({ VoicePicker: () => null }));
+vi.mock('@/hooks/use-paginated-reader', async () => {
+  const { useRef } = await import('react');
+  const pageBlocks = [{ key: 'text-0', kind: 'text', text: 'Hola mundo.', block: {} }];
+  const measureWindow: never[] = [];
+  return { usePaginatedReader: () => ({
+    viewportRef: useRef(null), measureRef: useRef(null),
+    page: 2, totalPages: 3, hasPrev: true, hasNext: true, measuring: false,
+    prevPage: mocks.prev, nextPage: mocks.next, goToPage: mocks.goToPage,
+    pageBlocks, measureWindow, tokenCache: {}, blockTranslations: {}, isTranslating: false,
+  }) };
+});
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.useFakeTimers();
+  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
+});
+afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllGlobals(); });
+
+function Row() {
+  const [ratio, setRatio] = useState(0.6);
+  return <div><span>Reader text</span>
+    <TranslationSplitHandle ratio={ratio} onChange={setRatio} onCommit={mocks.commit} />
+    <span data-testid="ratio">{ratio}</span>
+  </div>;
+}
+function setup() {
+  render(<PaginatedReader blocks={[]} onLemmatize={async () => []}
+    onPageTranslate={async () => ({})} l1={{ code: 'en' }} l2={{ code: 'es' }} ctx={{}}
+    immersive onToggleChrome={mocks.chrome}
+    renderBlock={() => <Row />} renderMeasureBlock={() => null} />);
+  const divider = screen.getByRole('separator', { name: 'Language text and translation divider' });
+  const row = divider.parentElement!;
+  const content = row.parentElement!;
+  const viewport = content.parentElement!;
+  divider.setPointerCapture = vi.fn();
+  divider.hasPointerCapture = vi.fn(() => true);
+  divider.releasePointerCapture = vi.fn();
+  viewport.setPointerCapture = vi.fn();
+  Object.defineProperty(viewport, 'clientWidth', { value: 1000 });
+  row.getBoundingClientRect = () => ({ left: 0, width: 1000 } as DOMRect);
+  return { divider, content, viewport };
+}
+function pointer(target: Element, type: string, x: number, pointerId = 1) {
+  const event = new Event(type, { bubbles: true, cancelable: true });
+  Object.assign(event, { pointerType: 'touch', pointerId, clientX: x, clientY: 30, button: 0 });
+  fireEvent(target, event);
+}
+
+it('resizes with a touch drag without moving the page or toggling the chrome', () => {
+  const { divider, content, viewport } = setup();
+  pointer(divider.firstElementChild!, 'pointerdown', 600);
+  pointer(divider, 'pointermove', 400);
+  expect(screen.getByTestId('ratio').textContent).toBe('0.4');
+  expect(content.style.transform).toBe('');
+  pointer(divider, 'pointerup', 400);
+  fireEvent.click(divider);
+  act(() => vi.runAllTimers());
+  expect(divider.setPointerCapture).toHaveBeenCalledWith(1);
+  expect(mocks.commit).toHaveBeenCalledWith(0.4);
+  expect(viewport.setPointerCapture).not.toHaveBeenCalled();
+  expect(mocks.prev).not.toHaveBeenCalled();
+  expect(mocks.next).not.toHaveBeenCalled();
+  expect(mocks.chrome).not.toHaveBeenCalled();
+});
+
+it('still pages on a body swipe, and ignores a cancel from another pointer', () => {
+  const { divider, content, viewport } = setup();
+  const text = screen.getByText('Reader text');
+  pointer(text, 'pointerdown', 600);
+  pointer(text, 'pointermove', 480);
+  expect(content.style.transform).toBe('translateX(-120px)');
+  pointer(divider, 'pointercancel', 300, 2);
+  expect(content.style.transform).toBe('translateX(-120px)');
+  pointer(text, 'pointerup', 480);
+  act(() => vi.runAllTimers());
+  expect(viewport.setPointerCapture).toHaveBeenCalledWith(1);
+  expect(mocks.next).toHaveBeenCalledTimes(1);
+  expect(mocks.prev).not.toHaveBeenCalled();
+});

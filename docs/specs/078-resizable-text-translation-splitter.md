@@ -45,6 +45,7 @@ New component `apps/web/src/components/reader/translation-split-handle.tsx`:
 - Renders a slim (~16px) vertical gutter at the L2|translation boundary: `cursor-col-resize`, a faint highlight on hover/drag, `touch-none`, `select-none`.
 - Sits **only** in the `lg:flex-row` (side-by-side) row — hidden when the columns stack below `lg`.
 - On pointer capture, reports ratio deltas anchored to the containing row's measured width, clamped to `[0.3, 0.7]` so neither column can collapse away.
+- A pointer gesture beginning on the divider belongs exclusively to resizing (including touch on Mobile Safari); the enclosing paginated reader must not capture it, translate the page, or toggle immersive controls. Ordinary swipes beginning on page text still turn pages.
 - Reports **on move** (`onChange`) for live feedback and **once on release** (`onCommit`) for persistence.
 
 ### 4.3 Layout wiring in `TextActionMenu`

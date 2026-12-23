@@ -89,6 +89,7 @@ export function TranslationSplitHandle({
 
   return (
     <div
+      data-reader-translation-divider
       role="separator"
       aria-label="Language text and translation divider"
       className={`group/divider relative hidden md:block self-stretch w-4 -mx-1 flex-none cursor-col-resize select-none touch-none transition-colors ${active ? 'bg-primary/40' : ''} ${className}`}

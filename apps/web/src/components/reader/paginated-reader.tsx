@@ -451,6 +451,7 @@ export function PaginatedReader({
   }, [pager.pageBlocks, onPageTextChange]);
   const dragStateRef = useRef({
     active: false,
+    pointerId: null as number | null,
     tracking: false,
     commitNext: false,
     startX: 0,
@@ -485,6 +486,7 @@ export function PaginatedReader({
 
     const cancelDrag = () => {
       state.active = false;
+      state.pointerId = null;
       state.tracking = false;
       content.style.transition = 'transform 160ms ease-out';
       content.style.transform = 'translateX(0px)';
@@ -492,7 +494,11 @@ export function PaginatedReader({
     };
 
     const onPointerDown = (e: PointerEvent) => {
-      if (state.animating) return;
+      if (state.animating || state.active) return;
+      // Native viewport listeners run before React's delegated pointer handlers.
+      // Inspect the origin rather than relying on stopPropagation or capture
+      // in the splitter: a drag that starts there belongs to resizing.
+      if ((e.target as Element | null)?.closest?.('[data-reader-translation-divider]')) return;
       if (e.pointerType === 'mouse' && e.button !== 0) return;
       // A mouse drag over reader text is the browser's primary text-selection
       // gesture. Leave it entirely to the browser; trackpad paging is handled
@@ -503,6 +509,7 @@ export function PaginatedReader({
       const { hasPrev, hasNext } = pagerActionsRef.current;
       if (!hasPrev && !hasNext) return;
       state.active = true;
+      state.pointerId = e.pointerId;
       state.tracking = false;
       state.startX = state.lastX = e.clientX;
       state.startY = e.clientY;
@@ -510,7 +517,7 @@ export function PaginatedReader({
     };
 
     const onPointerMove = (e: PointerEvent) => {
-      if (!state.active || state.animating) return;
+      if (!state.active || state.pointerId !== e.pointerId || state.animating) return;
       const dx = e.clientX - state.startX;
       const dy = e.clientY - state.startY;
       if (!state.tracking) {
@@ -565,7 +572,7 @@ export function PaginatedReader({
     const onWheel = (e: WheelEvent) => {
       if (e.ctrlKey) return;
       const target = e.target as HTMLElement | null;
-      const onControl = !!target?.closest?.('a, button, input, textarea, select, [contenteditable="true"]');
+      const onControl = !!target?.closest?.('a, button, input, textarea, select, [contenteditable="true"], [data-reader-translation-divider]');
 
       const scale = e.deltaMode === WheelEvent.DOM_DELTA_LINE
         ? 16
@@ -616,8 +623,9 @@ export function PaginatedReader({
     };
 
     const onPointerUp = (e: PointerEvent) => {
-      if (!state.active) return;
+      if (!state.active || state.pointerId !== e.pointerId) return;
       state.active = false;
+      state.pointerId = null;
       if (!state.tracking) return;
       state.tracking = false;
       const dx = e.clientX - state.startX;
@@ -643,7 +651,9 @@ export function PaginatedReader({
       window.setTimeout(() => el.removeEventListener('click', suppress, true), 300);
     };
 
-    const onPointerCancel = () => cancelDrag();
+    const onPointerCancel = (e: PointerEvent) => {
+      if (state.active && state.pointerId === e.pointerId) cancelDrag();
+    };
 
     el.addEventListener('pointerdown', onPointerDown);
     el.addEventListener('pointermove', onPointerMove);
@@ -682,7 +692,7 @@ export function PaginatedReader({
       if (isReaderTapSuppressed()) return;
       if (window.getSelection()?.toString()) return;
       const target = e.target as HTMLElement | null;
-      if (target?.closest?.('a, button, input, textarea, select, [contenteditable="true"]')) return;
+      if (target?.closest?.('a, button, input, textarea, select, [contenteditable="true"], [data-reader-translation-divider]')) return;
       onToggleChrome();
     };
     el.addEventListener('click', onTap);
