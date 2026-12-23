@@ -1,5 +1,7 @@
 'use client';
 
+import { SearchField } from '@/components/ui/search-field';
+
 import { useEffect, useState, useMemo } from 'react';
 import Link from 'next/link';
 import { useLanguage } from '@/providers/language-provider';
@@ -7,7 +9,7 @@ import { useT } from '@/hooks/use-t';
 import { languageName, baseCode } from '@/lib/language-data';
 import { PYTHON_API_URL } from '@/lib/api-url';
 import type { TVShow } from '@langplayer/shared';
-import { Search, Loader2, AlertCircle, Tv, Filter, Globe } from 'lucide-react';
+import { Loader2, AlertCircle, Tv, Filter, Globe } from 'lucide-react';
 import { youtubeThumbnail } from '@/lib/video-service';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
@@ -101,16 +103,16 @@ export default function TVShowsPage() {
       {/* Toolbar: search + sort + locale filter */}
       <div className="mb-6 flex flex-wrap gap-3">
         {/* Search */}
-        <div className="relative min-w-[200px] flex-1 max-md:min-w-full">
-          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <input
-            type="text"
-            value={search}
-            onChange={e => setSearch(e.target.value)}
-            placeholder={t('action.search') + '...'}
-            className="h-10 w-full rounded-lg border border-border bg-background pl-10 pr-3 text-sm placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
-          />
-        </div>
+        <SearchField
+          onClear={() => setSearch('')}
+          clearLabel={t('action.clear')}
+          wrapperClassName="min-w-[200px] flex-1 max-md:min-w-full"
+          type="text"
+          value={search}
+          onChange={e => setSearch(e.target.value)}
+          placeholder={t('action.search') + '...'}
+          className="h-10 w-full rounded-lg border border-border bg-background pl-10 pr-3 text-sm placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+        />
 
         {/* Sort + Locale filter — max-md: their own full-width row; md+: inline with search */}
         <div className="flex gap-3 max-md:w-full">

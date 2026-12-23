@@ -1,5 +1,7 @@
 'use client';
 
+import { SearchField } from '@/components/ui/search-field';
+
 import { useState, useCallback, useEffect, useRef, type FormEvent } from 'react';
 import dynamic from 'next/dynamic';
 import { useSearchParams, useRouter } from 'next/navigation';
@@ -170,18 +172,18 @@ export default function SearchPage() {
 
       {/* Search bar */}
       <form onSubmit={handleSubmit} className={hasResults ? 'mb-6 flex gap-2' : 'mt-8 flex gap-2'}>
-        <div className="relative flex-1">
-          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <input
-            ref={inputRef}
-            type="text"
-            value={query}
-            onChange={(e) => handleInputChange(e.target.value)}
-            placeholder={t('placeholder.search_all_content', { language: languageName(l2.code, l1.code) })}
-            className="h-10 w-full rounded-lg border border-border bg-background pl-10 pr-3 text-sm placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
-            autoFocus
-          />
-        </div>
+        <SearchField
+          onClear={() => handleInputChange('')}
+          clearLabel={t('action.clear')}
+          wrapperClassName="flex-1"
+          ref={inputRef}
+          type="text"
+          value={query}
+          onChange={(e) => handleInputChange(e.target.value)}
+          placeholder={t('placeholder.search_all_content', { language: languageName(l2.code, l1.code) })}
+          className="h-10 w-full rounded-lg border border-border bg-background pl-10 pr-3 text-sm placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+          autoFocus
+        />
         <Button type="submit" disabled={loading || !query.trim()}>
           {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : isImport ? <Download className="mr-2 h-4 w-4" /> : <Search className="mr-2 h-4 w-4" />}
           {isImport ? t('action.import') : t('action.search')}

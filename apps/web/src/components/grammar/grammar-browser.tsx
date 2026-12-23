@@ -1,8 +1,10 @@
 'use client';
 
+import { SearchField } from '@/components/ui/search-field';
+
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { ChevronDown, ChevronRight, Search, X } from 'lucide-react';
+import { ChevronDown, ChevronRight, X } from 'lucide-react';
 import { useT } from '@/hooks/use-t';
 import { TokenizedText } from '@/components/tokenized-text';
 import { GrammarRow, GrammarTableHeader } from '@/components/grammar/grammar-row';
@@ -169,17 +171,17 @@ export function GrammarBrowser({ l1, l2, result }: GrammarBrowserProps) {
       <div className="mb-3 flex flex-col gap-3">
         <LevelChips scale={scale} value={filters.level} onChange={(level) => update({ level })} />
         <div className="flex items-center gap-2">
-          <label className="relative flex-1">
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-            <input
-              type="search"
-              value={filters.q}
-              onChange={(event) => update({ q: event.target.value })}
-              placeholder={t('label.keyword')}
-              aria-label={t('label.keyword')}
-              className="w-full rounded-md border border-border bg-background py-1.5 pl-8 pr-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
-            />
-          </label>
+          <SearchField
+            onClear={() => update({ q: '' })}
+            clearLabel={t('action.clear')}
+            wrapperClassName="flex-1"
+            type="search"
+            value={filters.q}
+            onChange={(event) => update({ q: event.target.value })}
+            placeholder={t('label.keyword')}
+            aria-label={t('label.keyword')}
+            className="w-full rounded-md border border-border bg-background py-1.5 pl-8 pr-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+          />
           <button
             type="button"
             onClick={() => setAdvancedOpen((open) => !open)}
@@ -412,14 +414,18 @@ function AdvancedPanel({
       </div>
 
       <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <label className="flex flex-col gap-1 text-xs text-muted-foreground">
+        <div className="flex flex-col gap-1 text-xs text-muted-foreground">
           {t('label.keyword_in_field')}
           <div className="flex gap-2">
-            <input
+            <SearchField
+              onClear={() => onChange({ q: '' })}
+              clearLabel={t('action.clear')}
+              wrapperClassName="flex-1"
+              aria-label={t('label.keyword_in_field')}
               type="search"
               value={filters.q}
               onChange={(event) => onChange({ q: event.target.value })}
-              className="min-w-0 flex-1 rounded-md border border-border bg-background px-2 py-1.5 text-sm text-foreground"
+              className="rounded-md border border-border bg-background px-2 py-1.5 text-sm text-foreground"
             />
             <select
               value={filters.field}
@@ -433,7 +439,7 @@ function AdvancedPanel({
               ))}
             </select>
           </div>
-        </label>
+        </div>
 
         <label className="flex flex-col gap-1 text-xs text-muted-foreground">
           {t('label.level')}

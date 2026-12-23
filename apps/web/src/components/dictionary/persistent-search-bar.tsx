@@ -1,5 +1,7 @@
 'use client';
 
+import { SearchField } from '@/components/ui/search-field';
+
 import { useRef, useEffect, useState, useCallback } from 'react';
 import { useParams, usePathname, useRouter } from 'next/navigation';
 import { useLanguage } from '@/providers/language-provider';
@@ -9,7 +11,7 @@ import { useDictionaryContext } from '@/providers/dictionary-provider';
 import { useDictionary } from '@langplayer/api-client';
 import type { DictionaryEntry } from '@langplayer/shared';
 import { log, logwarn } from '@/lib/logger';
-import { Search, Loader2, X, PanelRightClose, PanelRight } from 'lucide-react';
+import { Search, Loader2, PanelRightClose, PanelRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { isSidebarAvailable } from '@/components/dictionary/word-list-sidebar';
 import { WordList } from '@/components/dictionary/word-list';
@@ -185,28 +187,19 @@ export function PersistentSearchBar() {
 
       {/* Search input */}
       <div className="relative flex-1">
-        <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-        <input
+        <SearchField
+          onClear={handleClear}
+          clearLabel={t('action.clear')}
           ref={inputRef}
           type="text"
           value={inputValue}
           onChange={handleInputChange}
           onKeyDown={handleKeyDown}
           onBlur={closeSuggestions}
+          aria-label={placeholder}
           placeholder={isDetailPage && detailHead ? detailHead : placeholder}
-          className="h-10 w-full rounded-lg border border-border bg-background pl-10 pr-8 text-sm placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+          className="h-10 w-full rounded-lg border border-border bg-background text-sm placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
         />
-        {/* Clear button — always visible when there's content */}
-        {inputValue && (
-          <button
-            type="button"
-            onClick={handleClear}
-            className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-muted-foreground hover:text-foreground transition-colors"
-            aria-label={t('action.clear_recent_searches')}
-          >
-            <X className="h-4 w-4" />
-          </button>
-        )}
 
         {/* Autocomplete dropdown — reuses WordList + DictionaryEntryCard (compact) */}
         {autocompleteOpen && (

@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Plus } from 'lucide-react';
 import { useT } from '@/hooks/use-t';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import { SearchField } from '@/components/ui/search-field';
 import { Switch } from '@/components/ui/switch';
 import { TabbedPanel } from '@/components/tabbed-panel';
 import { NoteBadge } from '@/components/note-popup';
@@ -21,6 +21,7 @@ import {
 export function ControlsSection() {
   const t = useT();
   const [checked, setChecked] = useState(true);
+  const [search, setSearch] = useState('');
   const [tab, setTab] = useState<'notes' | 'sample'>('notes');
   const sample = t('label.sample');
 
@@ -56,18 +57,25 @@ export function ControlsSection() {
         <div>
           <h3 className="text-sm font-semibold">{t('label.inputs')}</h3>
           <div className="mt-2 flex flex-wrap items-center gap-2">
-            <Input
+            <SearchField
+              value={search}
+              onChange={e => setSearch(e.target.value)}
+              onClear={() => setSearch('')}
+              clearLabel={t('action.clear')}
               type="text"
               placeholder={t('placeholder.search')}
               aria-label={t('placeholder.search')}
-              className="min-w-0 flex-1"
+              wrapperClassName="flex-1"
             />
-            <Input
+            <SearchField
+              value=""
+              onClear={() => {}}
+              clearLabel={t('action.clear')}
               type="text"
               placeholder={t('placeholder.search')}
               aria-label={t('placeholder.search')}
               disabled
-              className="min-w-0 flex-1"
+              wrapperClassName="flex-1"
             />
           </div>
         </div>

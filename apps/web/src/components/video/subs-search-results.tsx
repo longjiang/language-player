@@ -1,5 +1,7 @@
 'use client';
 
+import { SearchField } from '@/components/ui/search-field';
+
 import { toggleAllSubsSearchOptions, isSubsSearchOptionChecked, toggleSubsSearchOption, subsSearchAdvancedScope, mergeSubsSearchCategories, uniqueSubsSearchForms, subsSearchFormOptions, subsSearchFormGroupChecked, toggleSubsSearchFormGroup, commitSubsSearchForms, type SubsSearchFormOption, type SubsSearchHanForms, type SubsSearchSelection, type SubsSearchCategoryOption } from '@langplayer/utils';
 import { useEffect, useState, useRef, useCallback, useMemo } from 'react';
 import { toast } from 'sonner';
@@ -1317,7 +1319,10 @@ export function SubsSearchResults({
             <label className="mb-1 block text-xs font-medium text-muted-foreground">
               {t('label.search_terms')}
             </label>
-            <input
+            <SearchField
+              onClear={() => setCustomTerms('')}
+              clearLabel={t('action.clear')}
+              aria-label={t('label.search_terms')}
               type="text"
               value={customTerms}
               onChange={(e) => setCustomTerms(e.target.value)}
@@ -1331,7 +1336,10 @@ export function SubsSearchResults({
             <label className="mb-1 block text-xs font-medium text-muted-foreground">
               {t('label.exclude_terms')}
             </label>
-            <input
+            <SearchField
+              onClear={() => setExcludeTerms('')}
+              clearLabel={t('action.clear')}
+              aria-label={t('label.exclude_terms')}
               type="text"
               value={excludeTerms}
               onChange={(e) => setExcludeTerms(e.target.value)}

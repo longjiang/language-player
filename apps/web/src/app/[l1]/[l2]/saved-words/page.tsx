@@ -1,5 +1,7 @@
 'use client';
 
+import { SearchField } from '@/components/ui/search-field';
+
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useLanguage } from '@/providers/language-provider';
@@ -8,8 +10,7 @@ import { useT } from '@/hooks/use-t';
 import { languageName } from '@/lib/language-data';
 import {
   BookOpen, Trash2, Download,
-  Loader2, Search,
-} from 'lucide-react';
+  Loader2, } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -186,16 +187,16 @@ export default function SavedWordsPage() {
           {/* Toolbar: filter input + actions */}
           <div className="mb-6 flex items-center gap-2">
             {/* Search/filter input */}
-            <div className="relative min-w-0 flex-1">
-              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <input
-                type="text"
-                value={filterText}
-                onChange={(e) => setFilterText(e.target.value)}
-                placeholder={t('placeholder.filter')}
-                className="h-10 w-full rounded-lg border border-border bg-background pl-10 pr-3 text-sm placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
-              />
-            </div>
+            <SearchField
+              onClear={() => setFilterText('')}
+              clearLabel={t('action.clear')}
+              wrapperClassName="flex-1"
+              type="text"
+              value={filterText}
+              onChange={(e) => setFilterText(e.target.value)}
+              placeholder={t('placeholder.filter')}
+              className="h-10 w-full rounded-lg border border-border bg-background pl-10 pr-3 text-sm placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+            />
 
             {/* Export / Clear All — icon-only on narrow screens */}
             <div className="flex shrink-0 items-center gap-2">

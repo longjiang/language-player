@@ -1,5 +1,7 @@
 'use client';
 
+import { SearchField } from '@/components/ui/search-field';
+
 import { useEffect, useMemo, useState } from 'react';
 import { useLanguage } from '@/providers/language-provider';
 import { useT } from '@/hooks/use-t';
@@ -90,9 +92,12 @@ export default function ChannelsPage() {
       {/* Filters (SPEC-140) — same control as the explore page, above the list */}
       {!loading && !error && channels.length > 0 && (
         <div className="mb-4 flex flex-wrap items-center gap-2">
-          <input
+          <SearchField
+            onClear={() => setTitle('')}
+            clearLabel={t('action.clear')}
+            wrapperClassName="flex-1"
             type="search"
-            className="h-9 min-w-0 flex-1 rounded-md border border-border bg-background px-3 text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="h-9 rounded-md border border-border bg-background px-3 text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             aria-label={t('placeholder.filter_by_title')}
             placeholder={t('placeholder.filter_by_title')}
             value={title}

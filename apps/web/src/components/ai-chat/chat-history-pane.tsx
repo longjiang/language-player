@@ -1,5 +1,7 @@
 'use client';
 
+import { SearchField } from '@/components/ui/search-field';
+
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
@@ -9,7 +11,6 @@ import {
   MessageSquarePlus,
   MoreVertical,
   Plus,
-  Search,
   Trash2,
 } from 'lucide-react';
 import type { AiChatMirrorConversation } from '@langplayer/shared';
@@ -225,15 +226,14 @@ export function ChatHistoryPane() {
       </div>
 
       <div className="p-3 pb-1">
-        <label className="relative block">
-          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <input
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder={t('msg.search_conversations')}
-            className="w-full rounded-md border border-border bg-background py-1.5 pl-8 pr-2 text-sm text-foreground outline-none focus:border-primary"
-          />
-        </label>
+        <SearchField
+          onClear={() => setQuery('')}
+          clearLabel={t('action.clear')}
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          placeholder={t('msg.search_conversations')}
+          className="w-full rounded-md border border-border bg-background py-1.5 pl-8 pr-2 text-sm text-foreground outline-none focus:border-primary"
+        />
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-3">

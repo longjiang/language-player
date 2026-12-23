@@ -1,8 +1,10 @@
 'use client';
 
+import { SearchField } from '@/components/ui/search-field';
+
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { ChevronDown, ChevronRight, Loader2, Search, X } from 'lucide-react';
+import { ChevronDown, ChevronRight, Loader2, X } from 'lucide-react';
 import {
   isHskWordListL2,
   posLabelKey,
@@ -377,17 +379,17 @@ export function WordListBrowser({ l1, l2 }: WordListBrowserProps) {
           onChange={(level) => update({ level })}
         />
         <div className="flex flex-wrap items-center gap-2">
-          <label className="relative min-w-0 flex-1">
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-            <input
-              type="search"
-              value={keyword}
-              onChange={(event) => setKeyword(event.target.value)}
-              placeholder={t('label.keyword')}
-              aria-label={t('label.keyword')}
-              className="w-full rounded-md border border-border bg-background py-1.5 pl-8 pr-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
-            />
-          </label>
+          <SearchField
+            onClear={() => setKeyword('')}
+            clearLabel={t('action.clear')}
+            wrapperClassName="flex-1"
+            type="search"
+            value={keyword}
+            onChange={(event) => setKeyword(event.target.value)}
+            placeholder={t('label.keyword')}
+            aria-label={t('label.keyword')}
+            className="w-full rounded-md border border-border bg-background py-1.5 pl-8 pr-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+          />
           <button
             type="button"
             onClick={() => setAdvancedOpen((open) => !open)}

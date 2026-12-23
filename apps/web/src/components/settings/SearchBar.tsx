@@ -1,6 +1,7 @@
 'use client';
 
-import { Search, X } from 'lucide-react';
+import { SearchField } from '@/components/ui/search-field';
+import { useT } from '@/hooks/use-t';
 
 interface SearchBarProps {
   value: string;
@@ -9,26 +10,16 @@ interface SearchBarProps {
 }
 
 export function SearchBar({ value, onChange, placeholder }: SearchBarProps) {
+  const t = useT();
   return (
-    <div className="relative">
-      <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-      <input
-        type="search"
-        value={value}
-        onChange={e => onChange(e.target.value)}
-        placeholder={placeholder}
-        className="w-full h-10 pl-10 pr-10 rounded-lg border border-border bg-background text-sm
-          placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/20
-          [&::-webkit-search-cancel-button]:hidden"
-      />
-      {value && (
-        <button
-          onClick={() => onChange('')}
-          className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-        >
-          <X className="w-4 h-4" />
-        </button>
-      )}
-    </div>
+    <SearchField
+      type="search"
+      value={value}
+      onChange={e => onChange(e.target.value)}
+      onClear={() => onChange('')}
+      clearLabel={t('action.clear')}
+      placeholder={placeholder}
+      className="h-10 rounded-lg border-border focus:ring-2 focus:ring-primary/20"
+    />
   );
 }

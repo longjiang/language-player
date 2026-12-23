@@ -1,8 +1,9 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { SearchField } from '@/components/ui/search-field';
+
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useT } from '@/hooks/use-t';
-import { Input } from '@/components/ui/input';
 import { logwarn } from '@/lib/logger';
 import { HIGHLIGHT_CLASS } from '@/lib/highlight';
 import { findTextMatches } from '@langplayer/utils';
@@ -123,10 +124,18 @@ export function ReaderSearchPanel({ blocks, onNavigate, initialQuery, queryNonce
   const [recent, setRecent] = useState<string[]>(loadRecent);
   const [results, setResults] = useState<ReaderSearchResult[] | null>(null);
   const [searching, setSearching] = useState(false);
+  const searchGeneration = useRef(0);
+  const clearSearch = () => {
+    searchGeneration.current++;
+    setQuery('');
+    setResults(null);
+    setSearching(false);
+  };
 
   const runSearch = useCallback(async (raw: string) => {
     const q = raw.trim();
     if (!q) return;
+    const generation = ++searchGeneration.current;
     setQuery(q);
     setSearching(true);
     setResults(null);
@@ -135,6 +144,7 @@ export function ReaderSearchPanel({ blocks, onNavigate, initialQuery, queryNonce
     // cannot leave the panel spinning forever.
     try {
       await Promise.resolve();
+      if (generation !== searchGeneration.current) return;
       setResults(searchReaderBlocks(blocks, q));
       setRecent(prev => {
         const next = [q, ...prev.filter(r => r.toLowerCase() !== q.toLowerCase())].slice(0, MAX_RECENT);
@@ -144,7 +154,7 @@ export function ReaderSearchPanel({ blocks, onNavigate, initialQuery, queryNonce
     } catch (err) {
       logwarn(`reader search failed for "${q}": ${(err as Error)?.message ?? err}`);
     } finally {
-      setSearching(false);
+      if (generation === searchGeneration.current) setSearching(false);
     }
   }, [blocks]);
 
@@ -170,12 +180,15 @@ export function ReaderSearchPanel({ blocks, onNavigate, initialQuery, queryNonce
         className="flex shrink-0 gap-2"
         onSubmit={(e) => { e.preventDefault(); void runSearch(query); }}
       >
-        <Input
+        <SearchField
+          onClear={() => clearSearch()}
+          clearLabel={t('action.clear')}
+          wrapperClassName="flex-1"
           type="text"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder={t('placeholder.search')}
-          className="min-w-0 flex-1"
+          className="w-full"
         />
         <button
           type="submit"

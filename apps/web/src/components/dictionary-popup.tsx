@@ -30,7 +30,7 @@ import { useDictionary } from '@langplayer/api-client';
 import { DictionaryEntryTabs } from './dictionary-entry-tabs';
 import { SpeakButton } from './speak-button';
 import { SaveButton } from './save-button';
-import { Input } from './ui/input';
+import { SearchField } from '@/components/ui/search-field';
 import { Switch } from './ui/switch';
 import { DictionaryEntryCardSkeleton } from '@/components/dictionary/dictionary-entry-card-skeleton';
 import { buildEntryRoute } from '@/lib/entry-route';
@@ -811,7 +811,7 @@ function PopupSearch({ l2, l1 }: { l2: string; l1: string }) {
   const message = failed ? t('error.loading_failed') : text && !busy && !rows.length ? t('msg.no_results') : '';
   return (
     <div className="space-y-3">
-      <Input autoFocus type="search" value={query} aria-label={t('action.search')}
+      <SearchField onClear={() => change('')} clearLabel={t('action.clear')} autoFocus type="search" value={query} aria-label={t('action.search')}
         placeholder={t('placeholder.dictionary_search', { language: languageName(l2, l1) })}
         onChange={e => change(e.target.value)}
         onKeyDown={e => {

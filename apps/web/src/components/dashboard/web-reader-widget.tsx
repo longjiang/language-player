@@ -1,5 +1,7 @@
 'use client';
 
+import { SearchField } from '@/components/ui/search-field';
+
 import { useEffect, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -139,21 +141,18 @@ function WebReaderSearchForm({ compact = false }: { compact?: boolean } = {}) {
       className={compact ? 'shrink-0 px-3 pt-1' : 'flex h-full min-h-0 flex-1 flex-col justify-center gap-1.5 px-2.5 pb-2'}
       role="search"
     >
-      <div className="relative w-full">
-        <Search
-          aria-hidden="true"
-          className="pointer-events-none absolute start-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground"
-        />
-        <input
-          type="text"
-          value={value}
-          onChange={(event) => setValue(event.target.value)}
-          aria-label={t('action.enter_url_or_search')}
-          placeholder={placeholder}
-          autoComplete="off"
-          className="h-8 w-full rounded-lg border border-border bg-background ps-8 pe-2.5 text-xs outline-none placeholder:text-muted-foreground focus:border-primary focus:ring-1 focus:ring-primary"
-        />
-      </div>
+      <SearchField
+        onClear={() => setValue('')}
+        clearLabel={t('action.clear')}
+        wrapperClassName="w-full"
+        type="text"
+        value={value}
+        onChange={(event) => setValue(event.target.value)}
+        aria-label={t('action.enter_url_or_search')}
+        placeholder={placeholder}
+        autoComplete="off"
+        className="h-8 w-full rounded-lg border border-border bg-background text-xs outline-none placeholder:text-muted-foreground focus:border-primary focus:ring-1 focus:ring-primary"
+      />
       {!compact && (<div
         className="flex min-w-0 flex-wrap items-center gap-1.5 overflow-hidden"
         aria-label={t('label.suggested')}

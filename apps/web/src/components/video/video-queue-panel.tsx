@@ -1,8 +1,10 @@
 'use client';
 
+import { SearchField } from '@/components/ui/search-field';
+
 import { useMemo, type ReactNode } from 'react';
 import { useT } from '@/hooks/use-t';
-import { Search, ArrowUpDown } from 'lucide-react';
+import { ArrowUpDown } from 'lucide-react';
 import {
   Select,
   SelectContent,
@@ -103,16 +105,16 @@ export function VideoQueuePanel<T>({
           className={`mb-2 flex items-center gap-2 ${toolbarBorder ? 'border-b border-border pb-2' : 'pb-2'}`}
         >
           {onFilterChange && (
-            <div className="relative flex-1">
-              <Search className="absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-              <input
-                type="text"
-                value={filterValue ?? ''}
-                onChange={(e) => onFilterChange(e.target.value)}
-                placeholder={filterPlaceholder ?? t('placeholder.filter')}
-                className="h-8 w-full rounded-md border border-border bg-muted/50 pl-7 pr-2 text-xs focus:outline-none focus:ring-1 focus:ring-primary"
-              />
-            </div>
+            <SearchField
+              onClear={() => onFilterChange('')}
+              clearLabel={t('action.clear')}
+              wrapperClassName="flex-1"
+              type="text"
+              value={filterValue ?? ''}
+              onChange={(e) => onFilterChange(e.target.value)}
+              placeholder={filterPlaceholder ?? t('placeholder.filter')}
+              className="h-8 w-full rounded-md border border-border bg-muted/50 pl-7 pr-2 text-xs focus:outline-none focus:ring-1 focus:ring-primary"
+            />
           )}
           {sortOptions && onSortChange && (
             <Select value={sortValue} onValueChange={onSortChange}>

@@ -1,5 +1,7 @@
 'use client';
 
+import { SearchField } from '@/components/ui/search-field';
+
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useLanguage } from '@/providers/language-provider';
@@ -830,34 +832,24 @@ export default function WebReaderPage() {
           onSubmit={(e) => { e.preventDefault(); void submit(); }}
           className="mx-auto mb-6 flex w-full max-w-2xl flex-shrink-0 gap-2"
         >
-          <div className="relative flex-1">
-            <input
-              ref={searchInputRef}
-              // A text input with the searchbox role avoids Chrome's native
-              // search-cancel "×" (which duplicated our own clear control).
-              type="text"
-              role="searchbox"
-              inputMode="search"
-              enterKeyHint="search"
-              autoComplete="off"
-              aria-label={t('title.web_reader')}
-              value={queryText}
-              onChange={(e) => editInput(e.target.value)}
-              placeholder={t('placeholder.paste_url', { l2: t(`lang.${l2.code}`) })}
-              className="w-full rounded-lg border border-border bg-background py-2 pl-3 pr-10 text-sm outline-none focus:border-primary focus:ring-1 focus:ring-primary"
-            />
-            {queryText && (
-              <button
-                type="button"
-                onClick={() => editInput('')}
-                aria-label={t('action.clear')}
-                title={t('action.clear')}
-                className="absolute right-1.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
-            )}
-          </div>
+          <SearchField
+            onClear={() => editInput('')}
+            clearLabel={t('action.clear')}
+            wrapperClassName="flex-1"
+            ref={searchInputRef}
+            // A text input with the searchbox role avoids Chrome's native
+            // search-cancel "×" (which duplicated our own clear control).
+            type="text"
+            role="searchbox"
+            inputMode="search"
+            enterKeyHint="search"
+            autoComplete="off"
+            aria-label={t('title.web_reader')}
+            value={queryText}
+            onChange={(e) => editInput(e.target.value)}
+            placeholder={t('placeholder.paste_url', { l2: t(`lang.${l2.code}`) })}
+            className="w-full rounded-lg border border-border bg-background py-2 pl-3 pr-10 text-sm outline-none focus:border-primary focus:ring-1 focus:ring-primary"
+          />
           <Button type="submit" disabled={!queryText.trim() || loading || searching}>
             {loading || searching ? <Loader2 className="h-4 w-4 animate-spin" /> : t(input.kind === 'url' ? 'action.load' : 'action.search')}
           </Button>

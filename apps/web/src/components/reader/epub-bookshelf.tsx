@@ -1,5 +1,7 @@
 'use client';
 
+import { SearchField } from '@/components/ui/search-field';
+
 import { useEffect, useRef, useState } from 'react';
 import { bookCoverUrl } from '@/lib/shelf-sync';
 import { useLocale } from 'next-intl';
@@ -7,7 +9,7 @@ import { useT } from '@/hooks/use-t';
 import { EpubUpload } from '@/components/reader/epub-upload';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Button } from '@/components/ui/button';
-import { BookOpen, Check, Cloud, CloudDownload, Loader2, MoreVertical, RotateCw, Search, Trash2, TriangleAlert, X } from 'lucide-react';
+import { BookOpen, Check, Cloud, CloudDownload, Loader2, MoreVertical, RotateCw, Trash2, TriangleAlert, X } from 'lucide-react';
 import { PdfCoverBadge } from "./pdf-cover-badge";
 import { bookShelfRows, importStatus, isPdfShelfBook, type BookImport, type ShelfItem } from '@langplayer/shared';
 import type { EpubSummary } from '@/lib/epub-store';
@@ -323,36 +325,25 @@ export function EpubBookshelf({
           {/* Filter the shelf by book name — full width, standard shadcn-styled
               input. Password-manager autofill is suppressed (this is a book
               filter, not a credential field). */}
-          <div className="relative mb-3 w-full">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <input
-              type="text"
-              name="book-filter"
-              autoComplete="off"
-              autoCorrect="off"
-              autoCapitalize="none"
-              spellCheck={false}
-              data-lpignore="true"
-              data-1p-ignore="true"
-              data-form-type="other"
-              value={filter}
-              onChange={(e) => setFilter(e.target.value)}
-              placeholder={t('placeholder.filter_books')}
-              aria-label={t('placeholder.filter_books')}
-              className="flex h-10 w-full rounded-md border border-border bg-background pl-9 pr-9 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
-            />
-            {filter && (
-              <button
-                type="button"
-                onClick={() => setFilter('')}
-                aria-label={t('action.clear')}
-                title={t('action.clear')}
-                className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-muted-foreground hover:text-foreground"
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
-            )}
-          </div>
+          <SearchField
+            onClear={() => setFilter('')}
+            clearLabel={t('action.clear')}
+            wrapperClassName="mb-3 w-full"
+            type="text"
+            name="book-filter"
+            autoComplete="off"
+            autoCorrect="off"
+            autoCapitalize="none"
+            spellCheck={false}
+            data-lpignore="true"
+            data-1p-ignore="true"
+            data-form-type="other"
+            value={filter}
+            onChange={(e) => setFilter(e.target.value)}
+            placeholder={t('placeholder.filter_books')}
+            aria-label={t('placeholder.filter_books')}
+            className="flex h-10 w-full rounded-md border border-border bg-background pl-9 pr-9 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+          />
 
           {!importing.length && q && filteredBooks.length === 0 ? (
             <p className="py-8 text-center text-sm text-muted-foreground">{t('msg.no_results')}</p>

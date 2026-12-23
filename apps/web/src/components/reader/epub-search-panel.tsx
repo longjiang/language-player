@@ -1,5 +1,7 @@
 'use client';
 
+import { SearchField } from '@/components/ui/search-field';
+
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useT } from '@/hooks/use-t';
 import { logwarn } from '@/lib/logger';
@@ -61,16 +63,25 @@ export function EpubSearchPanel({ onSearch, onNavigate, initialQuery, queryNonce
   const [recent, setRecent] = useState<string[]>(loadRecent);
   const [results, setResults] = useState<EpubSearchResult[] | null>(null);
   const [searching, setSearching] = useState(false);
+  const searchGeneration = useRef(0);
+  const clearSearch = () => {
+    searchGeneration.current++;
+    setQuery('');
+    setResults(null);
+    setSearching(false);
+  };
   const inputRef = useRef<HTMLInputElement>(null);
 
   const runSearch = useCallback(async (raw: string) => {
     const q = raw.trim();
     if (!q) return;
+    const generation = ++searchGeneration.current;
     setQuery(q);
     setSearching(true);
     setResults(null);
     try {
       const res = await onSearch(q);
+      if (generation !== searchGeneration.current) return;
       setResults(res);
       setRecent(prev => {
         const next = [q, ...prev.filter(r => r.toLowerCase() !== q.toLowerCase())].slice(0, MAX_RECENT);
@@ -83,7 +94,7 @@ export function EpubSearchPanel({ onSearch, onNavigate, initialQuery, queryNonce
       // results" for a failed search would be a lie — and never a stuck spinner.
       logwarn(`EPUB search failed for "${q}": ${(err as Error)?.message ?? err}`);
     } finally {
-      setSearching(false);
+      if (generation === searchGeneration.current) setSearching(false);
     }
   }, [onSearch]);
 
@@ -109,13 +120,16 @@ export function EpubSearchPanel({ onSearch, onNavigate, initialQuery, queryNonce
         className="flex shrink-0 gap-2"
         onSubmit={(e) => { e.preventDefault(); void runSearch(query); }}
       >
-        <input
+        <SearchField
+          onClear={() => clearSearch()}
+          clearLabel={t('action.clear')}
+          wrapperClassName="flex-1"
           ref={inputRef}
           type="text"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder={t('placeholder.search')}
-          className="h-9 min-w-0 flex-1 rounded-lg border border-border bg-background px-3 text-sm placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+          className="h-9 rounded-lg border border-border bg-background px-3 text-sm placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
         />
         <button
           type="submit"
