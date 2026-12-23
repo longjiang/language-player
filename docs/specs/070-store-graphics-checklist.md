@@ -12,13 +12,15 @@
 
 ## Overview
 
+**Current release checklist (2026-12-23):** use the [ten prioritized screenshots](#prioritized-screenshot-list) below. The original August 2026 five-screen core list and its older ten-shot expansion are superseded; they are historical only, not an additional or alternative active checklist.
+
 Use a single editorial shot list, consistent demo state and naming across
 stores, but **capture each platform and form factor in the actual native
 app**. A current screenshot should demonstrate a real learning flow, not
 merely an account or settings screen.
 
 The previous August 2026 capture/export plan and completed asset records
-are preserved under [Historical captures](#historical-captures-2026-08-12).
+are preserved under [Historical only — superseded August 2026 capture plan](#historical-only--superseded-august-2026-capture-plan).
 Its cross-platform conversions are **not** the procedure for this refresh.
 
 ## Current store requirements (checked 2026-12-23)
@@ -215,7 +217,7 @@ would be a separate authorized cleanup, not part of a refresh.
   ≤8 MB each; provide concise alt text up to 140 characters in the private
   manifest for upload.
 
-## Historical captures (2026-08-12)
+## Historical only — superseded August 2026 capture plan
 
 Keep this record for provenance, **not** as a recommendation to reuse the
 old cross-platform transforms. A prior pass captured 10 Chinese phone shots
@@ -233,7 +235,9 @@ superseded here.
 | `tablet/google-play-tablet-1920x1080/` | 10 | Derived Play tablet exports, formerly reused for 7-inch and 10-inch |
 | `tablet/google-play-feature-graphic-1024x500/` | 1 | Explore feature graphic |
 
-The old phone/tablet sequence was Explore, video, dictionary, saved words,
+The historical five-screen core was Explore, video with subtitles, dictionary popup, saved words/review, and Reader. It is no longer the capture checklist.
+
+The old ten-shot phone/tablet sequence was Explore, video, dictionary, saved words,
 review, reader, display settings, profile, Go Pro, music. On 2026-08-12 the
 spec recorded six previously uploaded iPhone 6.9-inch images, and a Play
 icon export awaiting its slot. The 2026-08-14 API checks superseded those
