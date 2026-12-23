@@ -104,11 +104,14 @@ Label: `title.tokenizer_test`.
 `/docs`, optional `?l1=<supported UI locale>` selects the language, otherwise
 the browser language is resolved with English fallback. Use the shared
 translation catalog for the page heading, support copy and link labels.
-The Email support card links directly to `mailto:support@zerotohero.ca`
-without printing the raw address underneath; the established Discord invite and documentation for the same
+The Email support card visibly prints the copyable address and links directly
+to `mailto:support@zerotohero.ca`; the established Discord invite and documentation for the same
 locale are available without authentication, client JavaScript or a dialog.
 Email and Discord sit side by side on wider screens and stack on phones;
-the documentation link spans the full row below.
+a Documentation heading, the shared Ask AI button, localized search, and the
+complete documentation table of contents appear below the contact cards.
+The search and table of contents share the same implementation as the Docs
+page; searching replaces the tree with matching articles.
 The legacy `/{l1}/{l2}/contact-us` URL redirects to `/support?l1={l1}` so
 already-published support URLs remain functional. Support replaces Docs in the web user menu for guests and signed-in users.
 In the web About dialog, a single Support link under Contact Us replaces

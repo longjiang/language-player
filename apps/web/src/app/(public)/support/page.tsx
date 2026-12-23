@@ -1,8 +1,11 @@
 import type { Metadata } from 'next';
 import { headers } from 'next/headers';
-import { getTranslations } from 'next-intl/server';
-import { BookOpen, Mail, MessageCircle, ArrowUpRight } from 'lucide-react';
+import { getMessages, getTranslations } from 'next-intl/server';
+import { NextIntlClientProvider } from 'next-intl';
+import { Mail, MessageCircle, ArrowUpRight } from 'lucide-react';
 import { resolveDocsL1 } from '@/lib/docs-locale';
+import { DocsDirectory } from '../docs/docs-directory';
+import { AskAiButton } from '@/components/docs/ask-ai-dialog';
 
 const EMAIL = 'support@zerotohero.ca';
 const DISCORD = 'https://discord.gg/D7vKcuKXuA';
@@ -19,7 +22,7 @@ export default async function SupportPage({ searchParams }: {
 }) {
   const [{ l1: query }, requestHeaders] = await Promise.all([searchParams, headers()]);
   const l1 = resolveDocsL1(typeof query === 'string' ? query : undefined, requestHeaders.get('accept-language'));
-  const t = await getTranslations({ locale: l1 });
+  const [t, messages] = await Promise.all([getTranslations({ locale: l1 }), getMessages({ locale: l1 })]);
   return (
     <main lang={l1} dir={l1 === 'ar' ? 'rtl' : 'ltr'} className="mx-auto w-full max-w-2xl px-4 py-12 sm:py-16">
       <header className="mb-8">
@@ -29,7 +32,10 @@ export default async function SupportPage({ searchParams }: {
       <section className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <a href={`mailto:${EMAIL}`} title={EMAIL} className="flex items-center gap-4 rounded-xl border border-border bg-card p-5 transition-colors hover:bg-muted/50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">
           <Mail className="h-6 w-6 shrink-0 text-primary" aria-hidden="true" />
-          <h2 className="flex-1 font-semibold">{t('action.email_support')}</h2>
+          <div className="min-w-0 flex-1">
+            <h2 className="font-semibold">{t('action.email_support')}</h2>
+            <p dir="ltr" className="mt-1 break-all text-sm text-primary underline underline-offset-2">{EMAIL}</p>
+          </div>
           <ArrowUpRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
         </a>
         <a href={DISCORD} className="flex items-center gap-4 rounded-xl border border-border bg-card p-5 transition-colors hover:bg-muted/50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">
@@ -37,11 +43,15 @@ export default async function SupportPage({ searchParams }: {
           <h2 className="flex-1 font-semibold">{t('label.discord_server')}</h2>
           <ArrowUpRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
         </a>
-        <a href={`/docs?l1=${encodeURIComponent(l1)}`} className="sm:col-span-2 flex items-center gap-4 rounded-xl border border-border bg-card p-5 transition-colors hover:bg-muted/50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">
-          <BookOpen className="h-6 w-6 shrink-0 text-primary" aria-hidden="true" />
-          <h2 className="flex-1 font-semibold">{t('title.docs')}</h2>
-          <ArrowUpRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-        </a>
+      </section>
+      <section className="mt-10">
+        <NextIntlClientProvider locale={l1} messages={messages} timeZone="UTC">
+          <div className="mb-4 flex items-center justify-between gap-3">
+            <h2 className="text-xl font-semibold">{t('title.documentation')}</h2>
+            <AskAiButton className="flex shrink-0 items-center gap-1.5 rounded-md bg-primary px-2.5 py-1.5 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-90" />
+          </div>
+          <DocsDirectory l1={l1} />
+        </NextIntlClientProvider>
       </section>
     </main>
   );
