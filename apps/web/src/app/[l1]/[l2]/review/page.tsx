@@ -21,6 +21,7 @@ import {
   pronunciationReadingOf,
   surfaceFormOf,
   findReviewEntry,
+  markReviewTranslationText,
   findSavedLlmPopupQuery,
   lemmaFormOf,
   pronunciationTargetOf,
@@ -1878,7 +1879,7 @@ export default function ReviewPage() {
     // would leak the blanked word in spell mode. In that case we always fetch a
     // contextual rephrasing of the target word (server `rephrase_term`) instead
     // of a sentence translation, and we ignore any saved translation.
-    if (!ctxText || (savedTranslation && !sameLangRephrase)) {
+    if (!ctxText) {
       setContextTranslation(null);
       setContextTranslating(false);
       return;
@@ -1887,25 +1888,30 @@ export default function ReviewPage() {
     const targetForm = currentCard?.word.context?.form
       ?? currentCard?.word.forms[0]
       ?? currentCard?.word.id;
+    // Pre-mark the exact source surface. The general API's form matcher
+    // intentionally searches substrings, which is unsuitable for review.
+    const markedText = targetForm && markReviewTranslationText(ctxText, targetForm, l2Code)
+      || (currentCard && markReviewTranslationText(ctxText, resolveSurfaceFor(currentCard), l2Code));
+    if (!sameLangRephrase && !markedText && savedTranslation) {
+      setContextTranslation(null);
+      setContextTranslating(false);
+      return;
+    }
 
     let cancelled = false;
     const fetchTranslation = async () => {
       setContextTranslating(true);
       try {
-        // Send the original text plus the target form — the server wraps the
-        // term in **bold** with its own tokenizer (the same one behind the
-        // sentence highlight) and preserves the markers in the translation.
-        // For same-language spell rephrasing, `rephrase_term: true` tells the
-        // server to rephrase the term's meaning without repeating it.
+        // A premarked sentence has its own cache key (old substring-bold
+        // cached translations cannot be reused). Only rephrasing needs form.
         const res = await fetch(`${PYTHON_API_URL}/translate`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            text: ctxText,
-            form: targetForm,
+            text: sameLangRephrase ? ctxText : markedText || ctxText.replace(/\*\*/g, ''),
             l1: baseCode(l1.code),
             l2: l2Code,
-            ...(sameLangRephrase ? { rephrase_term: true } : {}),
+            ...(sameLangRephrase ? { form: targetForm, rephrase_term: true } : {}),
           }),
         });
         if (cancelled) return;
@@ -1913,7 +1919,7 @@ export default function ReviewPage() {
         const data = await res.json();
         if (!cancelled) {
           const translated = data?.translated_text ?? data?.translation ?? data?.text ?? null;
-          setContextTranslation(translated);
+          setContextTranslation(!sameLangRephrase && !markedText && typeof translated === 'string' ? translated.replace(/\*\*/g, '') : translated);
           if (translated) {
             log('[srs] context-translation-loaded', {
               wordId: currentCard?.word.id,
@@ -1930,7 +1936,7 @@ export default function ReviewPage() {
     };
     fetchTranslation();
     return () => { cancelled = true; };
-  }, [showContextTranslation, sameLangRephrase, currentCard?.word.context?.text, currentCard?.word.context?.form, l2Code, l1.code]);
+  }, [showContextTranslation, sameLangRephrase, currentCard?.word.context?.text, currentCard?.word.context?.form, l2Code, l1.code, resolveSurfaceFor]);
 
   // ── Render states ──
 
@@ -2206,6 +2212,8 @@ export default function ReviewPage() {
                 highlightForms={highlightForms}
                 highlightEntryIds={targetHighlightEntryIds}
                 highlightSaved={false}
+                strictReviewHighlight
+                mode="normal"
                 phoneticsOnHighlight={showDefinition}
                 // Spell/scrabble modes ask for the written form, not the meaning:
                 // the context translation is already shown pre-test by design, so
@@ -2245,12 +2253,12 @@ export default function ReviewPage() {
                     <TranslationSkeleton text={wordCtx.text} className="mt-2 border-t border-border pt-2" barClassName="h-3" />
                   )}
                   {(wordCtx.translation || contextTranslation) && (
-                    wordCtx.translation ? (
+                    !contextTranslation && wordCtx.translation ? (
                       <p
                         className="mt-2 leading-relaxed text-muted-foreground border-t border-border pt-2"
                         style={{ fontSize: `${clampTranslationSize(tokenizedText.translationSize)}rem` }}
                       >
-                        {wordCtx.translation}
+                        {wordCtx.translation.replace(/\*\*/g, '')}
                       </p>
                     ) : (
                       <div

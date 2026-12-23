@@ -174,7 +174,7 @@ export {
   msUntilNextDay,
   deviceTimezone,
 } from './day-boundary';
-export { tokenMatchesAnyTerm, tokenMatchesAnyForm, kanaFormsForEntries } from './highlight-match';
+export { tokenMatchesAnyTerm, tokenMatchesAnyForm, kanaFormsForEntries, tokenMatchesReviewTarget, reviewTargetRanges, markReviewTranslationText } from './highlight-match';
 export { findTextMatches } from './text-search';
 export type { TextMatch } from './text-search';
 export {

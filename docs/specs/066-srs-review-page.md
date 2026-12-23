@@ -81,6 +81,23 @@ each day.
 
 ## Review identity and target isolation (2026-12-22)
 
+### Review-only surface matching and aligned translation (2026-12-22)
+
+The review target is a word/phrase, not a general substring search. For
+space-delimited scripts an unrelated token containing the target letters
+(e.g. Spanish `par` inside `transparentes`) is never highlighted or blanked.
+Allow exact surface or lemma and exact/lemma dictionary-ID matching; retain
+compound matching for unsegmented scripts. Other saved words remain plain.
+For the translated context, premark only complete occurrences of the saved
+surface (or a verified inflected surface) before sending the sentence to
+the translation endpoint, omitting its general-purpose substring `form`
+argument. This uses a distinct cache key from earlier incorrectly marked
+sentences and keeps the translated equivalent alone emphasized. Saved
+translation text is plain fallback while the target-aligned response loads.
+Same-language rephrasing uses the existing contextual term request.
+
+
+
 ### Recovering a missing legacy popup-generated entry
 
 Popup-generated IDs hash the exact Python JSON array

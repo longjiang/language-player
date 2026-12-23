@@ -44,6 +44,7 @@ import {
   readerContextTranslation,
   splitPhraseTokens,
   tokenMatchesAnyTerm,
+  tokenMatchesReviewTarget,
   extractInlineMarkers,
 } from '@langplayer/utils';
 import { TokenSpan } from './token-span';
@@ -214,6 +215,8 @@ export interface TokenizedTextProps {
   /** When false, saved words are not highlighted (no yellow background).
    *  Defaults to true — saved words highlight as usual. Used by AI explanations. */
   highlightSaved?: boolean;
+  /** Review target matching must not treat unrelated words as substrings. */
+  strictReviewHighlight?: boolean;
   /** Overrides the user's quick-gloss setting when provided. */
   glossTranslation?: string | null;
   /** Translated reader block. Null means the block translation is pending. */
@@ -276,6 +279,7 @@ export const TokenizedText: React.FC<TokenizedTextProps> = ({
   phonetics,
   mode: modeOverride,
   highlightSaved,
+  strictReviewHighlight = false,
   quickGloss,
   glossTranslation,
   readerTranslation,
@@ -947,6 +951,7 @@ export const TokenizedText: React.FC<TokenizedTextProps> = ({
     const base = baseCode(l2Code);
     const matches = (entries: DictionaryEntry[] | undefined): boolean =>
       !!entries?.some((e) =>
+        (!strictReviewHighlight || e.match_type === 'exact' || e.match_type === 'lemma') &&
         [...highlightEntryIdSet].some((id) => isSameEntryId(id, e.id, base)),
       );
     for (const lemma of token.lemmas) {
@@ -962,6 +967,11 @@ export const TokenizedText: React.FC<TokenizedTextProps> = ({
     if (highlightSourceRange) {
       const range = tokenRanges?.[index];
       return !!range && range.end > highlightSourceRange.start && range.start < highlightSourceRange.end;
+    }
+    if (strictReviewHighlight) {
+      return tokenMatchesReviewTarget(token, [
+        ...(highlightForm ? [highlightForm] : []), ...(highlightForms ?? []), ...highlightKanaForms,
+      ], l2Code) || tokenHasTargetEntry(token);
     }
     if (highlightForm && tokenMatchesAnyTerm(token, [highlightForm])) return true;
     if (highlightForms && highlightForms.length > 0) {

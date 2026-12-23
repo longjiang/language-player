@@ -30,6 +30,7 @@ import {
   pronunciationReadingOf,
   surfaceFormOf,
   findReviewEntry,
+  markReviewTranslationText,
   findSavedLlmPopupQuery,
   lemmaFormOf,
   pronunciationTargetOf,
@@ -231,8 +232,8 @@ function useRatingLabels() {
 
 /**
  * Render an on-the-fly context translation (web parity, SPEC-066).
- * The /translate endpoint receives `form` and wraps the target term in
- * `**bold**`; split on the markers so the term shows in primary color inside
+ * The /translate endpoint preserves the caller's exact target's
+ * `**bold**` markers; split on them so the term shows in primary color inside
  * the sentence instead of being prepended manually.
  */
 function ReviewTranslationMarkdown({ text }: { text: string }) {
@@ -1856,17 +1857,26 @@ export default function ReviewScreen() {
     if (!showContextTranslation) return;
 
     const card = cards[currentIndex];
-    const ctxText = card?.word.context?.text;
-    const savedTranslation = card?.word.context?.translation;
+    const instance = card?.word.instances?.filter(inst => !!inst.context?.text).at(-1);
+    const ctx = instance?.context ?? card?.word.context;
+    const ctxText = ctx?.text as string | undefined;
+    const savedTranslation = ctx?.translation;
     // When the learner's L1 == L2, the context "translation" is the same
     // language and — with the target bolded — would leak the blanked word in
     // spell mode. In that case we always fetch a contextual rephrasing of the
     // target word (server `rephrase_term`) and ignore any saved translation.
-    if (!ctxText || (savedTranslation && !sameLangRephrase)) {
+    if (!ctxText || !card) {
       setContextTranslation(null);
       return;
     }
 
+    const targetForm = (instance?.form || ctx?.form || card.word.forms?.[0] || card.word.head || card.word.id) as string;
+    const markedText = markReviewTranslationText(ctxText, targetForm, l2Code)
+      || markReviewTranslationText(ctxText, resolveSurfaceFor(card), l2Code);
+    if (!sameLangRephrase && !markedText && savedTranslation) {
+      setContextTranslation(null);
+      return;
+    }
     let cancelled = false;
     const fetchTranslation = async () => {
       try {
@@ -1874,19 +1884,12 @@ export default function ReviewScreen() {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            text: ctxText,
-            // The server wraps this form in **bold** inside the translation
-            // (web parity) — without it, we would have to prepend the word
-            // manually, which puts the original word in front of the sentence.
-            form: card?.word.context?.form
-              ?? card?.word.forms?.[0]
-              ?? card?.word.head
-              ?? card?.word.id,
+            // Premark only full target occurrences; the server preserves
+            // markers and caches by this corrected input, not the old substring.
+            text: sameLangRephrase ? ctxText : markedText || ctxText.replace(/\*\*/g, ''),
             l1: baseCode(l1Lang.code),
             l2: l2Code,
-            // Same-language spell mode: rephrase the term's meaning without
-            // repeating it (so the blanked word never appears).
-            ...(sameLangRephrase ? { rephrase_term: true } : {}),
+            ...(sameLangRephrase ? { form: targetForm, rephrase_term: true } : {}),
           }),
         });
         if (cancelled) return;
@@ -1894,7 +1897,7 @@ export default function ReviewScreen() {
         const data = await res.json();
         if (!cancelled) {
           const translated = data?.translated_text ?? data?.translation ?? data?.text ?? null;
-          setContextTranslation(translated);
+          setContextTranslation(!sameLangRephrase && !markedText && typeof translated === 'string' ? translated.replace(/\*\*/g, '') : translated);
           if (translated) {
             log('[srs] context-translation-loaded', {
               wordId: card.word.id,
@@ -1908,7 +1911,7 @@ export default function ReviewScreen() {
     };
     fetchTranslation();
     return () => { cancelled = true; };
-  }, [showContextTranslation, sameLangRephrase, cards, currentIndex, l2Code, l1Lang.code]);
+  }, [showContextTranslation, sameLangRephrase, cards, currentIndex, l2Code, l1Lang.code, resolveSurfaceFor]);
 
   // ── Per-card L1 dictionary lookup (non-English L1 users) ──
   // The batched lookup returns English-only definitions for speed; on reveal,
@@ -2438,6 +2441,8 @@ export default function ReviewScreen() {
                   ))}
                   highlightEntryIds={[savedWord.id]}
                   highlightSaved={false}
+                  strictReviewHighlight
+                  mode="normal"
                   phoneticsOnHighlight={showTabs}
                   // Spell/scrabble ask for the written form, not the meaning: the
                   // context translation is already shown pre-test by design, so the
@@ -2463,9 +2468,9 @@ export default function ReviewScreen() {
                   ) : null
                 ) : (displayInstance.context.translation || contextTranslation) ? (
                   <View className="mt-2 border-t border-border pt-2">
-                    {displayInstance.context.translation ? (
+                    {!contextTranslation && displayInstance.context.translation ? (
                       <FootnoteText className="text-xs leading-relaxed text-muted-foreground">
-                        {displayInstance.context.translation}
+                        {displayInstance.context.translation.replace(/\*\*/g, '')}
                       </FootnoteText>
                     ) : (
                       <ReviewTranslationMarkdown text={contextTranslation ?? ''} />

@@ -28,6 +28,7 @@ import {
   sentenceForToken,
   readerContextTranslation,
   tokenMatchesAnyTerm,
+  tokenMatchesReviewTarget,
   extractInlineMarkers,
 } from '@langplayer/utils';
 import type { RubySegment } from '@langplayer/utils';
@@ -151,6 +152,8 @@ export interface TokenizedTextProps {
   /** When false, saved words are not highlighted (no yellow background).
    *  Defaults to true — saved words highlight as usual. Used by AI explanations. */
   highlightSaved?: boolean;
+  /** Review target matching must not treat unrelated words as substrings. */
+  strictReviewHighlight?: boolean;
   /** Overrides the user's quick-gloss setting when provided. */
   glossTranslation?: string | null;
   /** Translated reader block. Null means the block translation is pending. */
@@ -257,7 +260,7 @@ export interface TokenizedTextProps {
  *
  * While loading, shows plain undivided text.
  */
-function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTerms, highlightSourceRange, highlightEntryIds, tokens: preloadedTokens, tokenCache, tokenCacheLoaded, deferTokenization = false, blankVariant = 'slot', karaokeProgress, karaokeDimOpacity = 0.4, leading, testID, phoneticsOnHighlight = false, formats, onOpenLink, phonetics: phoneticsOverride, highlightSaved, glossTranslation, readerTranslation, quickGloss: quickGlossOverride, showDefinition: showDefinitionOverride, byeonggi: byeonggiOverride, mode: modeOverride, blankHighlighted = false, quickGlossOnBlank = false, bold, textScale, textAlign = 'left', inline = false, inlineFontSize, textColor = 'text-foreground', onTokenPress, onWordLookup, onSelectionLookup, alignWithActionMenu = false, selectionDictionary = false, onSelectionActivity, leadingIndent = false, onLineGrid, debugFontFamily, debugRubyFontFamily, debugRubyMetrics, disablePopup = false, ctx, notes }: TokenizedTextProps) {
+function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTerms, highlightSourceRange, highlightEntryIds, tokens: preloadedTokens, tokenCache, tokenCacheLoaded, deferTokenization = false, blankVariant = 'slot', karaokeProgress, karaokeDimOpacity = 0.4, leading, testID, phoneticsOnHighlight = false, formats, onOpenLink, phonetics: phoneticsOverride, highlightSaved, strictReviewHighlight = false, glossTranslation, readerTranslation, quickGloss: quickGlossOverride, showDefinition: showDefinitionOverride, byeonggi: byeonggiOverride, mode: modeOverride, blankHighlighted = false, quickGlossOnBlank = false, bold, textScale, textAlign = 'left', inline = false, inlineFontSize, textColor = 'text-foreground', onTokenPress, onWordLookup, onSelectionLookup, alignWithActionMenu = false, selectionDictionary = false, onSelectionActivity, leadingIndent = false, onLineGrid, debugFontFamily, debugRubyFontFamily, debugRubyMetrics, disablePopup = false, ctx, notes }: TokenizedTextProps) {
   const t = useT();
   // SPEC-093 / SPEC-095: strip inline markers from the text *before*
   // tokenization so the lemmatizer never sees marker junk, recording each
@@ -823,24 +826,26 @@ function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTe
     const base = baseCode(l2Code);
     const matches = (entries: DictionaryEntry[] | undefined): boolean =>
       !!entries?.some((e) =>
+        (!strictReviewHighlight || e.match_type === 'exact' || e.match_type === 'lemma') &&
         [...highlightEntryIdSet].some((id) => isSameEntryId(id, e.id, base)),
       );
     for (const lemma of token.lemmas) {
       if (matches(getCachedEntries(base, lemma.lemma))) return true;
     }
     return matches(getCachedEntries(base, token.text));
-  }, [highlightEntryIdSet, l2Code, cacheVersion]);
+  }, [highlightEntryIdSet, l2Code, cacheVersion, strictReviewHighlight]);
 
   // Search terms can appear inside compound tokens (e.g. 武侠 in 武侠片) —
   // highlight the whole token so the L2 matches the translation bold.
   const tokenMatchesOrContainsTerm = useCallback((token: LemmatizedToken): boolean => {
+    if (strictReviewHighlight) return tokenMatchesReviewTarget(token, effectiveHighlightTerms, l2Code);
     if (tokenMatchesAnyTerm(token, effectiveHighlightTerms)) return true;
     const surface = token.text.toLowerCase();
     return (effectiveHighlightTerms ?? []).some((t) => {
       const form = t.toLowerCase();
       return form.length > 0 && surface.includes(form);
     });
-  }, [effectiveHighlightTerms]);
+  }, [effectiveHighlightTerms, strictReviewHighlight, l2Code]);
 
   // ── Highlight diagnostics (dev-only, once per text) ──
   // Review-card target words (e.g. しかるべき) can fail to highlight when the
@@ -2140,6 +2145,8 @@ function tokenizedTextPropsEqual(prev: TokenizedTextProps, next: TokenizedTextPr
   // toggle applies to mounted blocks without any prop change.
   return (
     prev.text === next.text &&
+    prev.highlightSaved === next.highlightSaved &&
+    prev.strictReviewHighlight === next.strictReviewHighlight &&
     prev.glossTranslation === next.glossTranslation &&
     prev.readerTranslation === next.readerTranslation &&
     prev.l2Code === next.l2Code &&

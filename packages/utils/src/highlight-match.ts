@@ -61,3 +61,56 @@ export function kanaFormsForEntries(entries: KanaEntryForm[] | undefined): strin
   }
   return [...new Set(out)];
 }
+
+/** Word boundaries cannot be inferred from spaces in these scripts. Preserve
+ * the existing compound-token behavior for their review targets. */
+export function usesUnsegmentedReviewScript(l2Code: string): boolean {
+  return ['zh', 'lzh', 'yue', 'ja', 'th', 'lo', 'km', 'my'].includes(l2Code.split('-')[0] ?? '');
+}
+
+export function tokenMatchesReviewTarget(token: HighlightToken, terms: string[] | undefined, l2Code: string): boolean {
+  const normalized = new Set((terms ?? []).filter(Boolean).map(term => term.normalize('NFC').toLowerCase()));
+  if (tokenMatchesAnyForm({ text: token.text.normalize('NFC'), lemmas: token.lemmas.map(l => ({ lemma: l.lemma.normalize('NFC') })) }, normalized)) return true;
+  return usesUnsegmentedReviewScript(l2Code) && [...normalized].some(term => token.text.normalize('NFC').toLowerCase().includes(term));
+}
+
+export interface ReviewTargetRange { start: number; end: number }
+const wordChar = /[\p{L}\p{M}\p{N}_]/u;
+
+/** Actual source occurrences of a surface (never a substring of an unrelated
+ * word in space-delimited scripts). Offsets refer to original UTF-16 text. */
+export function reviewTargetRanges(text: string, form: string, l2Code: string): ReviewTargetRange[] {
+  form = form.trim();
+  if (!form || form === '?') return [];
+  const escaped = form.replace(/[.*+?^$\{\}()|[\]\\]/g, '\\$&');
+  const pattern = new RegExp(escaped, 'giu');
+  const ranges: ReviewTargetRange[] = [];
+  for (const match of text.matchAll(pattern)) {
+    const start = match.index!;
+    const end = start + match[0].length;
+    if (!usesUnsegmentedReviewScript(l2Code)) {
+      const before = Array.from(text.slice(0, start)).pop() ?? '';
+      const after = Array.from(text.slice(end))[0] ?? '';
+      const first = Array.from(form)[0] ?? '';
+      const last = Array.from(form).pop() ?? '';
+      if ((wordChar.test(first) && wordChar.test(before)) || (wordChar.test(last) && wordChar.test(after))) continue;
+    }
+    ranges.push({ start, end });
+  }
+  return ranges;
+}
+
+/** Premarked input bypasses the server's general search-substring matcher.
+ * Its markdown-aware translation prompt/cache receives only intended marks. */
+export function markReviewTranslationText(text: string, form: string, l2Code: string): string | undefined {
+  const plain = text.replace(/\*\*/g, '');
+  const ranges = reviewTargetRanges(plain, form, l2Code);
+  if (!ranges.length) return undefined;
+  let cursor = 0;
+  let marked = '';
+  for (const range of ranges) {
+    marked += plain.slice(cursor, range.start) + '**' + plain.slice(range.start, range.end) + '**';
+    cursor = range.end;
+  }
+  return marked + plain.slice(cursor);
+}
