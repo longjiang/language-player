@@ -3,7 +3,8 @@
 import { useState, useMemo } from 'react';
 import Link from 'next/link';
 import Fuse from 'fuse.js';
-import { List, ChevronDown, Search } from 'lucide-react';
+import { List, ChevronDown, X } from 'lucide-react';
+import { SearchField } from '@/components/ui/search-field';
 import { useT } from '@/hooks/use-t';
 import { stripMarkdown } from '@langplayer/utils';
 import { AskAiButton } from '@/components/docs/ask-ai-dialog';
@@ -127,13 +128,18 @@ export function DocSidebar({ toc, docs, l1, currentSlug, searchIndex, categoryTi
 
   return (
     <>
-      <button
-        onClick={() => setOpen(!open)}
-        className="fixed top-[4.25rem] right-4 z-50 flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground xl:hidden"
-        aria-label={t('docs.table_of_contents')}
-      >
-        <List className="h-5 w-5" />
-      </button>
+      {!open && (
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          className="fixed top-[4.25rem] right-4 z-50 flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground xl:hidden"
+          aria-label={t('docs.table_of_contents')}
+          aria-expanded={false}
+          aria-controls="docs-article-sidebar"
+        >
+          <List className="h-5 w-5" />
+        </button>
+      )}
 
       {open && (
         <div
@@ -143,28 +149,38 @@ export function DocSidebar({ toc, docs, l1, currentSlug, searchIndex, categoryTi
       )}
 
       <aside
+        id="docs-article-sidebar"
         className={`
           fixed top-14 right-0 bottom-0 z-40 w-64 overflow-y-auto border-l border-border bg-background p-4 shadow-lg
           transition-transform duration-200
-          xl:sticky xl:top-20 xl:z-0 xl:w-56 xl:translate-x-0 xl:border xl:rounded-lg xl:shadow-none xl:shrink-0 xl:self-start
-          ${open ? 'translate-x-0' : 'translate-x-full xl:translate-x-0'}
+          xl:sticky xl:top-20 xl:z-0 xl:w-56 xl:visible xl:translate-x-0 xl:border xl:rounded-lg xl:shadow-none xl:shrink-0 xl:self-start
+          ${open ? 'visible translate-x-0' : 'invisible translate-x-full xl:translate-x-0'}
         `}
       >
         <nav className="space-y-4">
-          {/* Ask AI — ask a question about how to use the app */}
-          <AskAiButton className="flex w-full items-center justify-center gap-1.5 rounded-md bg-primary px-2 py-1.5 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-90" />
+          {/* The collapsed-layout drawer owns its close control in the same
+              action row; it must not be a fixed overlay above Ask AI. */}
+          <div className="flex items-center gap-2">
+            <AskAiButton className="flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-md bg-primary px-2 py-1.5 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-90" />
+            <button
+              type="button"
+              onClick={close}
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground xl:hidden"
+              aria-label={t('action.close')}
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
 
           {/* Search */}
-          <div className="relative">
-            <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-            <input
-              type="text"
-              value={query}
-              onChange={e => setQuery(e.target.value)}
-              placeholder={t('docs.search_placeholder')}
-              className="w-full rounded-md border border-border bg-background py-1.5 pl-8 pr-3 text-xs placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary/30"
-            />
-          </div>
+          <SearchField
+            value={query}
+            onChange={e => setQuery(e.target.value)}
+            onClear={() => setQuery('')}
+            clearLabel={t('action.clear')}
+            placeholder={t('docs.search_placeholder')}
+            aria-label={t('docs.search_placeholder')}
+          />
 
           {/* Search results */}
           {isSearching && results.length > 0 && (

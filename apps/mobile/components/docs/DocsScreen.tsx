@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, ScrollView, Linking, Alert } from 'react-native';
+import { View, Text, ScrollView, Linking, Alert, Keyboard } from 'react-native';
 import { Button, buttonTextClass } from '@/components/ui/button';
 import { Pressable } from '@/components/ui/pressable';
 import { SearchBar } from '@/components/ui/search-bar';
@@ -108,6 +108,7 @@ export function DocsScreen({ support = false }: { support?: boolean }) {
   }, [categorizedDocs]);
 
   const handleSelectDoc = (doc: DocEntry) => {
+    Keyboard.dismiss();
     setSelectedDoc(doc);
     setTocOpen(false);
     headingOffsets.current = {};
@@ -146,12 +147,17 @@ export function DocsScreen({ support = false }: { support?: boolean }) {
   if (selectedDoc) {
     const isRootDoc = !selectedDoc.path.includes('/');
     const headings = extractToc(selectedDoc.content);
+    // The Markdown article owns its H1; only supply a fallback for content
+    // that does not start with an article title.
+    const hasArticleTitle = /^#[ \t]+\S/.test(selectedDoc.content.trimStart());
 
     const tocSidebar = (
       <View className="flex-1">
-        <Text className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-          {t('docs.table_of_contents')}
-        </Text>
+        {isXl && (
+          <Text className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            {t('docs.table_of_contents')}
+          </Text>
+        )}
         <ScrollView className="flex-1">
           {rootDocs.map((doc) => (
             <Pressable key={doc.path} onPress={() => handleSelectDoc(doc)} className="py-1.5 active:bg-muted">
@@ -208,16 +214,35 @@ export function DocsScreen({ support = false }: { support?: boolean }) {
       </View>
     );
 
+    const docToolbar = (
+      <View className="flex-row flex-wrap items-center justify-between gap-2">
+        <Button variant="link" onPress={() => setSelectedDoc(null)} className="self-start">
+          <Text className={buttonTextClass('link')}>← {t('action.back')}</Text>
+        </Button>
+        <View className="flex-row flex-wrap items-center gap-2">
+          <AskAiButton />
+          {!isXl && (
+            <Button
+              onPress={() => setTocOpen(true)}
+              variant="outline"
+              size="icon"
+              accessibilityLabel={t('docs.table_of_contents')}
+              accessibilityState={{ expanded: tocOpen }}
+            >
+              <List size={18} color={ICON_MUTED} />
+            </Button>
+          )}
+        </View>
+      </View>
+    );
+
     const docContent = (
       <>
-        <View className="mb-4 flex-row items-center justify-between">
-          <Button variant="link" onPress={() => setSelectedDoc(null)} className="self-start">
-            <Text className={buttonTextClass('link')}>← {t('action.back')}</Text>
-          </Button>
-          <AskAiButton />
-        </View>
-
-        <Text className="text-xl font-bold text-foreground mb-2">{selectedDoc.title}</Text>
+        {!hasArticleTitle && (
+          <Text accessibilityRole="header" className="text-xl font-bold text-foreground mb-2">
+            {selectedDoc.title}
+          </Text>
+        )}
         {!isRootDoc && (
           <Text className="text-xs font-bold text-primary uppercase mb-4">
             {t(categoryKey(selectedDoc.category || 'general'))}
@@ -244,13 +269,21 @@ export function DocsScreen({ support = false }: { support?: boolean }) {
           /* ≥1280: persistent right-side TOC (matches web's sticky xl sidebar). */
           <View className="flex-1 flex-row">
             <ScrollView ref={scrollRef} className="flex-1 px-4 py-5">
-              <View className="w-full max-w-3xl">{docContent}</View>
+              <View className="w-full max-w-3xl">
+                <View className="mb-4">{docToolbar}</View>
+                {docContent}
+              </View>
             </ScrollView>
             <View className="w-56 shrink-0 border-l border-border p-4">{tocSidebar}</View>
           </View>
         ) : (
           <>
-            <ScrollView ref={scrollRef} className="flex-1 px-4 py-5">
+            {/* Keep the compact TOC reachable after scrolling; all three
+                actions occupy normal layout space above the scroll body. */}
+            <View className="px-4 pt-5 pb-2">
+              <View className="w-full max-w-3xl">{docToolbar}</View>
+            </View>
+            <ScrollView ref={scrollRef} className="flex-1 px-4 pt-2 pb-5">
               <View className="w-full max-w-3xl">{docContent}</View>
             </ScrollView>
 
@@ -266,7 +299,7 @@ export function DocsScreen({ support = false }: { support?: boolean }) {
                     <Text className="text-sm font-semibold text-foreground">
                       {t('docs.table_of_contents')}
                     </Text>
-                    <Button variant="ghost" size="icon" onPress={() => setTocOpen(false)}>
+                    <Button variant="ghost" size="icon" onPress={() => setTocOpen(false)} accessibilityLabel={t('action.close')}>
                       <X size={18} color={ICON_MUTED} />
                     </Button>
                   </View>
@@ -275,15 +308,6 @@ export function DocsScreen({ support = false }: { support?: boolean }) {
               </>
             )}
 
-            <Button
-              onPress={() => setTocOpen(true)}
-              variant="outline"
-              size="icon"
-              className="absolute right-4 top-4 z-50"
-              accessibilityLabel={t('docs.table_of_contents')}
-            >
-              <List size={18} color={ICON_MUTED} />
-            </Button>
           </>
         )}
       </PageContainer>
@@ -293,7 +317,7 @@ export function DocsScreen({ support = false }: { support?: boolean }) {
   // ── Doc listing view ──
   return (
     <PageContainer>
-      <ScrollView className="flex-1 px-4 py-5">
+      <ScrollView className="flex-1 px-4 py-5" keyboardShouldPersistTaps="handled">
       {support && (
         <View className="mb-8">
           <Text className="text-3xl font-bold text-foreground">{t('title.support')}</Text>
@@ -354,7 +378,7 @@ export function DocsScreen({ support = false }: { support?: boolean }) {
               {rootDocs.map((doc) => (
                 <Pressable
                   key={doc.path}
-                  onPress={() => setSelectedDoc(doc)}
+                  onPress={() => handleSelectDoc(doc)}
                   className="border border-border rounded-xl bg-card p-3.5 mb-2.5"
                 >
                   <Text className="text-sm font-semibold text-foreground mb-1">{doc.title}</Text>
@@ -375,7 +399,7 @@ export function DocsScreen({ support = false }: { support?: boolean }) {
               {catDocs.map((doc) => (
                 <Pressable
                   key={doc.path}
-                  onPress={() => setSelectedDoc(doc)}
+                  onPress={() => handleSelectDoc(doc)}
                   className="border border-border rounded-xl bg-card p-3.5 mb-2.5"
                 >
                   <Text className="text-sm font-semibold text-foreground mb-1">{doc.title}</Text>

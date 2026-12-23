@@ -13,6 +13,7 @@ import {
   View,
   Text,
   SectionList,
+  Keyboard,
   type SectionListData,
 } from 'react-native';
 import { Pressable } from '@/components/ui/pressable';
@@ -93,6 +94,9 @@ export function LanguagePickerNarrow(props: LanguagePickerNarrowProps) {
   const selectedCode = isL1 ? selectedL1 : selectedL2;
 
   const handleSelect = (code: string) => {
+    // The dialog is centered on iPad; tapping a filtered row must reveal the
+    // confirmation footer, even when the software keyboard covers it.
+    Keyboard.dismiss();
     if (isL1) {
       setSelectedL1(code);
     } else {
@@ -118,7 +122,12 @@ export function LanguagePickerNarrow(props: LanguagePickerNarrowProps) {
         style={{ direction: 'ltr' }}
         accessibilityRole="button"
         accessibilityState={{ selected: isSelected }}
-        accessibilityHint={!isL1 && isExperimentalL2(item) ? t("label.experimental") : undefined}
+        accessibilityLabel={[
+          resolveName(item),
+          !isL1 && isExperimentalL2(item) ? t('label.experimental') : undefined,
+          level !== undefined ? t('label.level') + ': ' + switcherLevelLabel(level, item) : undefined,
+          item.toUpperCase(),
+        ].filter(Boolean).join(', ')}
       >
         {!isL1 && (
           <Text className="mr-2 text-base leading-6">{flagEmoji(item)}</Text>
@@ -195,7 +204,7 @@ export function LanguagePickerNarrow(props: LanguagePickerNarrowProps) {
           {TABS.map((tab) => (
             <Pressable
               key={tab}
-              onPress={() => setActiveTab(tab)}
+              onPress={() => { Keyboard.dismiss(); setActiveTab(tab); }}
               className={`flex-1 py-2 items-center rounded-md ${
                 activeTab === tab ? 'bg-card' : ''
               }`}
@@ -223,6 +232,7 @@ export function LanguagePickerNarrow(props: LanguagePickerNarrowProps) {
             <SearchBar
               value={search}
               onChangeText={setSearch}
+              onSubmit={() => Keyboard.dismiss()}
               placeholder={t('placeholder.search_languages')}
               inputProps={{ autoFocus: false, ...e2e('picker-search-input') }}
             />

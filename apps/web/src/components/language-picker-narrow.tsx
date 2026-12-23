@@ -11,7 +11,8 @@
 import React from 'react';
 import { levelBgClass } from '@/lib/level-colors';
 import { useT } from '@/hooks/use-t';
-import { Search, X, Check, ArrowRight, FlaskConical } from 'lucide-react';
+import { X, Check, ArrowRight, FlaskConical } from 'lucide-react';
+import { SearchField } from '@/components/ui/search-field';
 import { languageName, isRTL, flagEmoji } from '@/lib/language-data';
 import { isExperimentalL2, switcherLevelLabel } from '@langplayer/shared';
 import type {
@@ -69,6 +70,7 @@ export function LanguagePickerNarrow(props: LanguagePickerNarrowProps) {
   } = props;
 
   const t = useT();
+  const searchRef = React.useRef<HTMLInputElement>(null);
 
   const isL1 = activeTab === 'l1';
   const search = isL1 ? searchL1 : searchL2;
@@ -83,6 +85,8 @@ export function LanguagePickerNarrow(props: LanguagePickerNarrowProps) {
   const hasResults = sections.some((s) => s.data.length > 0);
 
   const handleSelect = (code: string) => {
+    // Touch browsers may leave the software keyboard open after a result tap.
+    searchRef.current?.blur();
     if (isL1) {
       setSelectedL1(code);
     } else {
@@ -137,26 +141,16 @@ export function LanguagePickerNarrow(props: LanguagePickerNarrowProps) {
         {/* Search */}
         {!isL1 && (
           <div className="px-4 pt-4 pb-2">
-            <div className="flex items-center rounded-lg border border-input bg-background px-3 py-2 transition-colors focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/20">
-              <Search className="h-4 w-4 shrink-0 text-muted-foreground" />
-              <input
-                type="text"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                className="ml-2 min-w-0 flex-1 bg-transparent text-sm text-foreground placeholder:text-muted-foreground focus:outline-none"
-                placeholder={t('placeholder.search_languages')}
-                autoCapitalize="none"
-              />
-              {search && (
-                <button
-                  onClick={() => setSearch('')}
-                  className="ml-1 shrink-0 rounded p-0.5 text-muted-foreground transition-colors hover:text-foreground"
-                  aria-label={t('action.clear')}
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              )}
-            </div>
+            <SearchField
+              ref={searchRef}
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              onClear={() => setSearch('')}
+              clearLabel={t('action.clear')}
+              placeholder={t('placeholder.search_languages')}
+              aria-label={t('placeholder.search_languages')}
+              autoCapitalize="none"
+            />
           </div>
         )}
 

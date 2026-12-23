@@ -120,6 +120,15 @@ the existing About documentation link stays unchanged. Native mobile mirrors the
 web navigation with a Support screen in the Me stack, using the existing
 localized native docs directory, article detail view, search and Ask AI.
 Email and Discord appear together on wider devices and stack on phones.
+Each article shows just the Markdown H1 (native uses its document title only
+as a fallback when the Markdown has no opening H1). The native article
+header keeps Back, Ask AI and the compact table-of-contents opener in an
+in-flow action row that can wrap and remains above the compact scroll body;
+the opener is absent when the permanent
+wide sidebar is visible. The compact web article drawer has its close button
+in the same in-flow action row as Ask AI, not over it. Docs directory and
+article sidebar use the shared embedded search and clear icon convention;
+their existing query, results and navigation behavior remains intact.
 Recommended App Store Connect Support URL:
 `https://languageplayer.io/support?l1=en`.
 

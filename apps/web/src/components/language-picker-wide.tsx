@@ -10,7 +10,8 @@
 
 import React from 'react';
 import { useT } from '@/hooks/use-t';
-import { Search, Globe, BookOpen, ArrowRight, Check, X, FlaskConical } from 'lucide-react';
+import { Globe, BookOpen, ArrowRight, Check, FlaskConical } from 'lucide-react';
+import { SearchField } from '@/components/ui/search-field';
 import { languageName, isRTL, flagEmoji } from '@/lib/language-data';
 import { isExperimentalL2 } from '@langplayer/shared';
 import type {
@@ -69,6 +70,7 @@ function LanguagePanel({
   getName: (code: string) => string;
 }) {
   const t = useT();
+  const searchRef = React.useRef<HTMLInputElement>(null);
 
   const isPrimary = accentColor === 'primary';
   const selectedBg = isPrimary ? 'bg-primary text-primary-foreground' : 'bg-accent text-accent-foreground';
@@ -93,26 +95,17 @@ function LanguagePanel({
 
       {/* Search */}
       {showSearch !== false && (
-        <div className="mb-3 flex items-center rounded-lg border border-input bg-background px-3 py-2 transition-colors focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/20">
-          <Search className="h-4 w-4 shrink-0 text-muted-foreground" />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => onSearchChange(e.target.value)}
-            className="ml-2 min-w-0 flex-1 bg-transparent text-sm text-foreground placeholder:text-muted-foreground focus:outline-none"
-            placeholder={t('placeholder.search_languages')}
-            autoCapitalize="none"
-          />
-          {search && (
-            <button
-              onClick={() => onSearchChange('')}
-              className="ml-1 shrink-0 rounded p-0.5 text-muted-foreground transition-colors hover:text-foreground"
-              aria-label={t('action.clear')}
-            >
-              <X className="h-4 w-4" />
-            </button>
-          )}
-        </div>
+        <SearchField
+          ref={searchRef}
+          value={search}
+          onChange={(e) => onSearchChange(e.target.value)}
+          onClear={() => onSearchChange('')}
+          clearLabel={t('action.clear')}
+          placeholder={t('placeholder.search_languages')}
+          aria-label={t('placeholder.search_languages')}
+          autoCapitalize="none"
+          wrapperClassName="mb-3"
+        />
       )}
 
       {/* Language list */}
@@ -131,7 +124,7 @@ function LanguagePanel({
                 return (
                   <button
                     key={code}
-                    onClick={() => onSelect(code)}
+                    onClick={() => { searchRef.current?.blur(); onSelect(code); }}
                     className={`flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${
                       isSelected
                         ? `${selectedBg} shadow-sm`

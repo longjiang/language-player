@@ -242,3 +242,19 @@ Header
 In the header language switcher on web and mobile, use row accent highlighting (and accessible selected state) alone for the selected language; no trailing checkmark. Always retain the language code. Remove the outer bordered/card footer panel in the switcher; the localized Start Learning action (and Next on L1) is a prominent full-width button with at least 48 px height and wraps long labels if needed. Chinese script controls remain usable above the button. The separate onboarding layout is unchanged.
 
 Experimental learning languages use a small outline flask icon in the same muted color as the language code, without a border, background or visible label. The existing localized Experimental label remains as the web tooltip and accessibility name (mobile accessibility hint); classification and selection rules are unchanged. Show the icon in L2 only on narrow and wide pickers.
+
+
+### Search and keyboard refinement (2026-12-23)
+
+Both picker variants on web and native use the platform-wide search field:
+the magnifier is inside the physical left edge, the clear action inside the
+physical right edge when a query exists. Use localized accessible search and
+clear labels; keep typed text in its appropriate writing direction. Selecting
+a result dismisses the software keyboard (native and touch browser) without
+confirming the language change, revealing the full-width confirmation footer.
+On native, the keyboard Search action also dismisses it, and list taps remain
+handled while the keyboard is open. The experimental flask is decorative in
+native rows: include the localized Experimental status in the row's
+accessible name (alongside its name, code and optional level), not only a
+hint that may be omitted by VoiceOver. All selection and confirmation rules
+remain unchanged.

@@ -3,7 +3,7 @@
 import { useState, useMemo, type ReactNode } from 'react';
 import Fuse from 'fuse.js';
 import Link from 'next/link';
-import { Search } from 'lucide-react';
+import { SearchField } from '@/components/ui/search-field';
 import { stripMarkdown } from '@langplayer/utils';
 import { useT } from '@/hooks/use-t';
 
@@ -53,17 +53,15 @@ export function DocSearch({ docs, l1, children }: Props) {
   return (
     <div>
       {/* Search input */}
-      <div className="relative mb-6">
-        <Search className="absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-        <input
-          type="text"
-          value={query}
-          onChange={e => setQuery(e.target.value)}
-          placeholder={t('docs.search_placeholder')}
-          aria-label={t('docs.search_placeholder')}
-          className="w-full rounded-lg border border-border bg-background py-2.5 ps-10 pe-4 text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/20"
-        />
-      </div>
+      <SearchField
+        value={query}
+        onChange={e => setQuery(e.target.value)}
+        onClear={() => setQuery('')}
+        clearLabel={t('action.clear')}
+        placeholder={t('docs.search_placeholder')}
+        aria-label={t('docs.search_placeholder')}
+        wrapperClassName="mb-6"
+      />
 
       {/* Search results */}
       {results.length > 0 && (

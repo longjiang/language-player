@@ -12,6 +12,7 @@ import {
   View,
   Text,
   FlatList,
+  Keyboard,
 } from 'react-native';
 import { Pressable } from '@/components/ui/pressable';
 import { Button, buttonTextClass } from '@/components/ui/button';
@@ -89,6 +90,7 @@ function LanguagePanel({
           <SearchBar
             value={search}
             onChangeText={onSearchChange}
+            onSubmit={() => Keyboard.dismiss()}
             placeholder={t('placeholder.search_languages')}
           />
         </View>
@@ -112,11 +114,15 @@ function LanguagePanel({
                     : 'bg-accent'
                   : 'bg-card'
               }`}
-              onPress={() => onSelect(item)}
+              onPress={() => { Keyboard.dismiss(); onSelect(item); }}
               style={{ direction: 'ltr' }}
               accessibilityRole="button"
               accessibilityState={{ selected: isSelected }}
-              accessibilityHint={!isL1 && isExperimentalL2(item) ? t("label.experimental") : undefined}
+              accessibilityLabel={[
+                getName(item),
+                !isL1 && isExperimentalL2(item) ? t('label.experimental') : undefined,
+                item.toUpperCase(),
+              ].filter(Boolean).join(', ')}
             >
               {!isL1 && (
                 <Text className="mr-2 text-base leading-6">{flagEmoji(item)}</Text>

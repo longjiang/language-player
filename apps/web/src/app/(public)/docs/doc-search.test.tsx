@@ -14,6 +14,8 @@ it('switches the table of contents to localized matching articles, then restores
   fireEvent.change(search, { target: { value: 'profil' } });
   expect(screen.queryByText('Table of contents')).toBeNull();
   expect(screen.getByRole('link', { name: /Profil/ }).getAttribute('href')).toBe('/docs/account/profile?l1=fr');
-  fireEvent.change(search, { target: { value: '' } });
+  const clear = screen.getByRole('button', { name: 'action.clear' });
+  expect(search.parentElement?.contains(clear)).toBe(true);
+  fireEvent.click(clear);
   expect(screen.getByText('Table of contents')).toBeTruthy();
 });

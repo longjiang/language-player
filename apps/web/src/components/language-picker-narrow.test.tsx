@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, fireEvent } from '@testing-library/react';
 import { LanguagePickerNarrow } from './language-picker-narrow';
 import { LanguagePickerWide } from './language-picker-wide';
 
@@ -96,5 +96,34 @@ describe('fixed physical language row ordering', () => {
     render(<LanguagePickerWide {...rtlPicker} />);
     assertRow('العربية', 'AR');
     assertRow('الإسبانية', 'ES');
+  });
+});
+
+describe('language picker embedded search', () => {
+  afterEach(cleanup);
+  it('uses one search field with embedded clear control and dismisses focus on selection', () => {
+    const setSearchL2 = vi.fn();
+    const setSelectedL2 = vi.fn();
+    render(<LanguagePickerNarrow {...picker} isSwitcher searchL2="French" setSearchL2={setSearchL2} setSelectedL2={setSelectedL2} />);
+    const input = screen.getByRole('textbox', { name: 'placeholder.search_languages' });
+    const clear = screen.getByRole('button', { name: 'action.clear' });
+    expect(input.parentElement?.contains(clear)).toBe(true);
+    expect(input.parentElement?.querySelector('.lucide-search')).not.toBeNull();
+    fireEvent.click(clear);
+    expect(setSearchL2).toHaveBeenCalledWith('');
+    input.focus();
+    fireEvent.click(screen.getByRole('button', { name: /French/ }));
+    expect(setSelectedL2).toHaveBeenCalledWith('fr');
+    expect(document.activeElement).not.toBe(input);
+    expect(screen.getByRole('button', { name: 'action.start_learning_lang' })).toBeTruthy();
+  });
+  it('also uses the shared field and localized clear action in both wide panels', () => {
+    const setSearchL2 = vi.fn();
+    render(<LanguagePickerWide {...picker} getNameL1={picker.getName} searchL2="French" setSearchL2={setSearchL2} />);
+    const input = screen.getByRole('textbox', { name: 'placeholder.search_languages' });
+    const clear = screen.getByRole('button', { name: 'action.clear' });
+    expect(input.parentElement?.contains(clear)).toBe(true);
+    fireEvent.click(clear);
+    expect(setSearchL2).toHaveBeenCalledWith('');
   });
 });
