@@ -1,0 +1,95 @@
+// @vitest-environment jsdom
+import React from 'react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+
+vi.mock('react-native', () => {
+  const element = ({ children }: { children?: React.ReactNode }) => React.createElement('div', null, children);
+  return {
+    View: element, Text: element, Image: element, ActivityIndicator: element,
+    Platform: { OS: 'ios' }, Alert: { alert: vi.fn() },
+    // Render the actual shelf component's computed data and header. We do not
+    // emulate native virtualization or trigger signed-cover requests.
+    FlatList: ({ data, ListHeaderComponent }: { data: { key: string }[]; ListHeaderComponent: React.ReactNode }) =>
+      React.createElement('div', null, ListHeaderComponent,
+        data.map(({ key }) => React.createElement('span', { key, 'data-testid': key }, key))),
+  };
+});
+vi.mock('@/components/ui/search-bar', () => ({
+  SearchBar: ({ value, onChangeText, placeholder }: { value: string; onChangeText: (value: string) => void; placeholder: string }) =>
+    React.createElement('input', { 'aria-label': placeholder, value, onChange: (event: React.ChangeEvent<HTMLInputElement>) => onChangeText(event.target.value) }),
+}));
+vi.mock('lucide-react-native', () => {
+  const icon = () => null;
+  return { BookOpen: icon, Check: icon, Cloud: icon, CloudDownload: icon, MoreVertical: icon, Trash2: icon, TriangleAlert: icon, Upload: icon };
+});
+vi.mock('@/components/ui/menu-view', () => ({ MenuView: () => null }));
+vi.mock('@/components/ui/pressable', () => ({ Pressable: () => null }));
+vi.mock('@/components/ui/button', () => ({ Button: () => null, buttonTextClass: () => '' }));
+vi.mock('@/hooks/use-t', () => ({ useT: () => (key: string) => key }));
+vi.mock('@/hooks/use-responsive', () => ({ useResponsive: () => ({ width: 820 }) }));
+vi.mock('@langplayer/utils', () => ({ baseCode: (code: string) => code.split('-')[0], BOOK_IMPORT_FORMATS: ['epub', 'pdf'] }));
+vi.mock('@langplayer/shared', () => import('../../../packages/shared/src/ebook-shelf'));
+vi.mock('@/lib/theme-colors', () => ({ ICON_MUTED: 'gray', ICON_DESTRUCTIVE: 'red', ICON_PRIMARY: 'purple' }));
+vi.mock('@/lib/shelf-sync', () => ({ bookCoverUrl: vi.fn() }));
+
+import { EpubBookshelf } from '../components/reader/EpubBookshelf';
+
+type Props = React.ComponentProps<typeof EpubBookshelf>;
+const localBooks = [
+  { id: 'a', fileName: 'Cien años de soledad.epub', language: 'es' },
+  { id: 'b', fileName: 'Otro.epub', language: 'es' },
+  { id: 'foreign', fileName: 'Cien años.epub', language: 'fr' },
+] as Props['books'];
+const remoteBooks = [
+  { sha256: 'uno', title: 'Diego Rivera', kind: 'ebook', l2: 'es' },
+  { sha256: 'dos', title: 'Palacio de las Bellas Artes', kind: 'ebook', l2: 'es' },
+  { sha256: 'foreign', title: 'Diego Rivera', kind: 'ebook', l2: 'fr' },
+  { sha256: 'image', title: 'Diego Rivera', kind: 'image', l2: 'es' },
+] as Props['remoteBooks'];
+function open() {
+  render(React.createElement(EpubBookshelf, {
+    books: localBooks, remoteBooks, l2Code: 'es', l2Name: 'Spanish',
+    loading: false, openingId: null, onOpenBook: vi.fn(),
+    onRemoveBook: vi.fn(), onRemoveBooks: vi.fn(), onAddBook: vi.fn(),
+  }));
+  return screen.getByLabelText('placeholder.filter_books');
+}
+afterEach(cleanup);
+
+describe('native ebook shelf filtering', () => {
+  it('retains a remote-only match and excludes unrelated, foreign and image rows', () => {
+    const input = open();
+    fireEvent.change(input, { target: { value: '  DIEGO ' } });
+    expect(screen.queryByTestId('remote-uno')).not.toBeNull();
+    expect(screen.queryByTestId('remote-dos')).toBeNull();
+    expect(screen.queryByTestId('remote-foreign')).toBeNull();
+    expect(screen.queryByTestId('remote-image')).toBeNull();
+    expect(screen.queryByTestId('local-a')).toBeNull();
+    expect(screen.queryByText('msg.no_results')).toBeNull();
+  });
+
+  it('retains a matching local file but hides unrelated online-only items', () => {
+    const input = open();
+    fireEvent.change(input, { target: { value: 'AÑOS' } }); // decomposed ñ
+    expect(screen.queryByTestId('local-a')).not.toBeNull();
+    expect(screen.queryByTestId('local-b')).toBeNull();
+    expect(screen.queryByTestId('local-foreign')).toBeNull();
+    expect(screen.queryByTestId('remote-uno')).toBeNull();
+    expect(screen.queryByTestId('remote-dos')).toBeNull();
+  });
+
+  it('only shows no results when neither pool matches and restores both on clear', () => {
+    const input = open();
+    fireEvent.change(input, { target: { value: 'not found' } });
+    expect(screen.queryByText('msg.no_results')).not.toBeNull();
+    expect(screen.queryByTestId('remote-uno')).toBeNull();
+    expect(screen.queryByTestId('local-a')).toBeNull();
+    fireEvent.change(input, { target: { value: '' } });
+    expect(screen.queryByText('msg.no_results')).toBeNull();
+    expect(screen.queryByTestId('remote-uno')).not.toBeNull();
+    expect(screen.queryByTestId('remote-dos')).not.toBeNull();
+    expect(screen.queryByTestId('local-a')).not.toBeNull();
+    expect(screen.queryByTestId('local-b')).not.toBeNull();
+  });
+});

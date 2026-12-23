@@ -9,7 +9,7 @@ import { useT } from '@/hooks/use-t';
 import { useResponsive } from '@/hooks/use-responsive';
 import { baseCode, BOOK_IMPORT_FORMATS } from '@langplayer/utils';
 import { PdfCoverBadge } from "./PdfCoverBadge";
-import { bookShelfRows, importStatus, isPdfShelfBook, type BookImport, type ShelfItem } from '@langplayer/shared';
+import { bookShelfNameMatches, bookShelfRows, importStatus, isPdfShelfBook, type BookImport, type ShelfItem } from '@langplayer/shared';
 import { ICON_MUTED, ICON_DESTRUCTIVE, ICON_PRIMARY } from '@/lib/theme-colors';
 import { Button, buttonTextClass } from '@/components/ui/button';
 import { SearchBar } from '@/components/ui/search-bar';
@@ -202,21 +202,15 @@ export function EpubBookshelf({
       (!item.l2 || baseCode(item.l2) === baseCode(l2Code)),
   );
 
-  // Name filter: case-insensitive match against the file name with the
-  // extension stripped, so "Botchan" finds "botchan.epub". Online-only items
-  // are filtered by their title, so one query narrows the whole shelf.
-  const q = filter.trim().toLowerCase();
+  // Both local files and online-only cards share the same case-insensitive,
+  // Unicode-normalized name match. Match what the user sees (including the
+  // fallback name for unreadable/untitled items) without dropping either pool.
+  const q = filter.trim();
   const filteredBooks = q
-    ? visibleBooks.filter((b) => {
-        const name = b.fileName.replace(/\.[^.]+$/, '').toLowerCase();
-        return name.includes(q) || b.fileName.toLowerCase().includes(q);
-      })
+    ? visibleBooks.filter((b) => bookShelfNameMatches(b.fileName || t('msg.epub_unreadable_book'), q))
     : visibleBooks;
   const filteredRemote = q
-    ? remoteVisible.filter((item) => {
-        const name = (item.title || item.fileId).toLowerCase();
-        return name.includes(q);
-      })
+    ? remoteVisible.filter((item) => bookShelfNameMatches(item.title || item.sha256.slice(0, 8), q))
     : remoteVisible;
 
   if (loading) {
