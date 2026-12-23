@@ -20,7 +20,7 @@ import { useGlyphLang } from '@/hooks/use-glyph-lang';
 import { useSavedWordsContext } from '@/providers/saved-words-provider';
 import { removeCardFromStorage } from '@/hooks/use-srs';
 import { baseCode, languageName } from '@/lib/language-data';
-import { formatPronunciation, formatPopupPronunciation, popupChoices, prioritizePopupSelection, popupLemmas, mergePopupEntryGroups, isExactPopupHead, isLatinPhonetic } from '@langplayer/utils';
+import { formatPronunciation, formatPopupPronunciation, popupChoices, prioritizeSavedPopupEntries, popupLemmas, mergePopupEntryGroups, isExactPopupHead, isLatinPhonetic } from '@langplayer/utils';
 import { PYTHON_API_URL } from '@/lib/api-url';
 import { log, logwarn } from '@/lib/logger';
 import { suppressReaderTap } from '@/lib/reader-tap-guard';
@@ -582,7 +582,7 @@ export function DictionaryPopup({
     });
   }, [unmatchedSavedWords, token.text, entries, phraseCards]);
 
-  const choices = popupChoices(prioritizePopupSelection(mergePopupEntryGroups([resolvedSavedEntries, phraseCards, entries]),token.text,l2Code,extractPhrases), t);
+  const choices = popupChoices(prioritizeSavedPopupEntries(mergePopupEntryGroups([resolvedSavedEntries, phraseCards, entries]), savedWords[l2Code] ?? [], token.text, l2Code, extractPhrases), t);
   const active = choices.find(item => item.key === activeKey) ?? choices[0];
   const entryStrip = useRef<HTMLDivElement>(null);
   const activeChip = useRef<HTMLButtonElement>(null);

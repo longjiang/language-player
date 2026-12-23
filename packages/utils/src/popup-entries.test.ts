@@ -3,7 +3,7 @@ import type { DictionaryEntry } from '@langplayer/shared';
 import enLocale from '../../shared/locales/en.json';
 import esLocale from '../../shared/locales/es.json';
 import deLocale from '../../shared/locales/de.json';
-import { mergePopupEntryGroups, popupLemmas, popupChoices, prioritizePopupSelection, popupPartOfSpeech, popupDefinitionRuns, clipPopupDefinitionRuns, isExactPopupHead } from './popup-entries';
+import { mergePopupEntryGroups, popupLemmas, popupChoices, prioritizePopupSelection, prioritizeSavedPopupEntries, popupPartOfSpeech, popupDefinitionRuns, clipPopupDefinitionRuns, isExactPopupHead } from './popup-entries';
 
 function entry(id: string | null, head: string, partOfSpeech = 'noun'): DictionaryEntry {
   return {
@@ -194,5 +194,29 @@ describe('whole selection priority',()=>{
   it('preserves regular single-word lemma order',()=>{
     const first = entry('verb','lier','verb'), exact = entry('noun','liasse');
     expect(prioritizePopupSelection([first,exact],'liasse','fr')).toEqual([first,exact]);
+  });
+});
+
+describe('saved popup entry priority', () => {
+  it('promotes the saved noun of intrusa without promoting an unsaved homograph', () => {
+    const exact = entry('intrusa-noun', 'intrusa');
+    const adjective = entry('intruso-adj', 'intruso', 'adjective');
+    const noun = entry('intruso-noun', 'intruso');
+    const verb = entry('intrusar-verb', 'intrusar', 'verb');
+    const entries = [exact, adjective, noun, verb];
+    expect(prioritizeSavedPopupEntries(entries, [{ id: noun.id }], 'intrusa', 'es')).toEqual([noun, exact, adjective, verb]);
+    expect(entries).toEqual([exact, adjective, noun, verb]);
+  });
+  it('uses saved LLM aliases and preserves relative order for multiple saved cards', () => {
+    const first = entry('1', 'intrusa');
+    const saved = entry('es-abc123', 'intruso');
+    const saved2 = entry('3', 'intruso', 'adjective');
+    expect(prioritizeSavedPopupEntries([first,saved,saved2],[{id:'llm-es-abc123'},{id:'3'}],'intrusa','es')).toEqual([saved,saved2,first]);
+    expect(prioritizeSavedPopupEntries([first,saved,saved2],[],'intrusa','es')).toEqual([first,saved,saved2]);
+  });
+  it('does not displace an explicit whole-phrase selection with a saved component', () => {
+    const fragment = entry('fragment', 'cuenta');
+    const exact = entry('phrase', 'por mi cuenta');
+    expect(prioritizeSavedPopupEntries([fragment,exact],[{id:'fragment'}],'por mi cuenta','es',true)).toEqual([exact,fragment]);
   });
 });

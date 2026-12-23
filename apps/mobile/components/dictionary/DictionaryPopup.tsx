@@ -34,11 +34,12 @@ import { suppressReaderTap } from '@/lib/reader-tap-guard';
 import { ErrorNotice } from '@/components/ui/error-notice';
 import { TOKENIZER_CONFIG, semanticColorsForMobile, type DictionaryEntry } from '@langplayer/shared';
 import { useColorScheme } from 'nativewind';
-import { baseCode, formatPronunciation, formatPopupPronunciation, popupChoices, prioritizePopupSelection, popupContextFocus, popupLemmas, mergePopupEntryGroups, isExactPopupHead } from '@langplayer/utils';
+import { baseCode, formatPronunciation, formatPopupPronunciation, popupChoices, prioritizeSavedPopupEntries, popupContextFocus, popupLemmas, mergePopupEntryGroups, isExactPopupHead } from '@langplayer/utils';
 import { useRouter } from 'expo-router';
 import { useDictionaryContext } from '@/contexts/DictionaryContext';
 import { useEffectiveOffline } from '@/contexts/SyncStatusContext';
 import { useT } from '@/hooks/use-t';
+import { useSavedWords } from '@/hooks/use-saved-words';
 import { usePopupTranslationPreference } from '@/hooks/use-popup-translation-preference';
 import { useGlyphLang } from '@/hooks/use-glyph-lang';
 import { useResponsive } from '@/hooks/use-responsive';
@@ -206,6 +207,7 @@ export function DictionaryPopup({
   // position its combining marks.
   const glyphLang = useGlyphLang(l2Lang.code);
   const dict = useDictionary();
+  const { savedWords } = useSavedWords();
   const t = useT();
   const effectiveOffline = useEffectiveOffline();
   // `useDictionary()` and `useT()` return fresh objects/functions on every
@@ -654,7 +656,7 @@ export function DictionaryPopup({
   }, [onClose]);
 
   const shouldRender = visible || wasVisible;
-  const choices = shouldRender ? popupChoices(prioritizePopupSelection(mergePopupEntryGroups([phraseCards,results]),word,l2,extractPhrases), t) : [];
+  const choices = shouldRender ? popupChoices(prioritizeSavedPopupEntries(mergePopupEntryGroups([phraseCards,results]), savedWords[l2Lang.code] ?? [], word, l2, extractPhrases), t) : [];
   const active = choices.find(item => item.key === activeKey) ?? choices[0];
   const activeEntryKey = active?.key;
   const entryStrip = useRef<ScrollView>(null);

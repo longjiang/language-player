@@ -9,6 +9,7 @@ const cache = vi.hoisted(() => ({
   entriesByHead: undefined as Record<string,DictionaryEntry[]> | undefined,
   finish: undefined as (() => void) | undefined,
   translate: vi.fn(),
+  savedWords: {} as Record<string, { id: string; forms: string[] }[]>,
 }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock('@/hooks/use-t', () => ({ useT: () => (key: string) => key }));
@@ -22,7 +23,7 @@ vi.mock('@/hooks/use-inflected-search-terms', () => ({
   useInflectedSearchTerms: () => ({ allTerms: [], inflectedTerms: [], loading: false }),
 }));
 vi.mock('@/providers/saved-words-provider', () => ({
-  useSavedWordsContext: () => ({ savedWords: {}, removeSavedWord: vi.fn() }),
+  useSavedWordsContext: () => ({ savedWords: cache.savedWords, removeSavedWord: vi.fn() }),
 }));
 vi.mock('@/lib/translate', () => ({ translateText: cache.translate }));
 vi.mock('@/lib/dictionary-cache', () => ({
@@ -234,4 +235,35 @@ it.each(['por mi cuenta','unos cuantos'])('selects exact %s before extracted fra
     expect(buttons[1]?.getAttribute('aria-pressed')).toBe('true');
     expect(view.getByText('in',{exact:true})).toBeTruthy();
   } finally { view.unmount();cache.entriesByHead=undefined; vi.unstubAllGlobals(); }
+});
+
+it('opens the bookmarked intruso noun first when tapping intrusa and keeps a manually chosen card', async () => {
+  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
+  const make = (id: string, head: string, pos: string, meaning: string) => ({
+    id, head, kind: 'dictionary', part_of_speech: pos, definitions: [meaning],
+  } as DictionaryEntry);
+  const exact = make('es-a1b2c3d4e5f6', 'intrusa', 'noun', 'female intruder');
+  const adjective = make('w12345', 'intruso', 'adjective', 'intrusive');
+  const saved = make('w12346', 'intruso', 'noun', 'intruder');
+  const verb = make('w12347', 'intrusar', 'verb', 'to intrude');
+  cache.savedWords = { es: [{ id: saved.id, forms: ['intruso', 'intrusa'] }] };
+  cache.entriesByHead = { intrusa: [exact], intruso: [adjective, saved], intrusar: [verb] };
+  const token = { text: 'intrusa', lemmas: [{ lemma: 'intrusa' }, { lemma: 'intruso' }, { lemma: 'intrusar' }] } as LemmatizedToken;
+  const view = render(<DictionaryPopup token={token} l1Code="en" l2Code="es" onClose={() => {}} />);
+  try {
+    const strip = await view.findByTestId('dictionary-entry-strip');
+    const buttons = strip.querySelectorAll('button');
+    expect(buttons).toHaveLength(4);
+    expect(buttons[0]?.getAttribute('aria-pressed')).toBe('true');
+    expect(view.getByText('intruder', { exact: true })).toBeTruthy();
+    fireEvent.click(buttons[1]!);
+    expect(view.getByText('female intruder')).toBeTruthy();
+    await act(async () => { cache.finish?.(); });
+    expect(view.getByText('female intruder')).toBeTruthy();
+  } finally {
+    view.unmount();
+    cache.savedWords = {};
+    cache.entriesByHead = undefined;
+    vi.unstubAllGlobals();
+  }
 });

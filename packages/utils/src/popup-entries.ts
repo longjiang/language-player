@@ -1,4 +1,4 @@
-import { WORD_LIST_POS_KEYS } from '@langplayer/shared';
+import { WORD_LIST_POS_KEYS, findSavedEntryId } from '@langplayer/shared';
 /**
  * Entry-list assembly for the token popup dictionary (SPEC-125, SPEC-132).
  *
@@ -143,4 +143,23 @@ export function prioritizePopupSelection(entries: readonly DictionaryEntry[], su
   const normalized = (text:string) => text.trim().replace(/\s+/gu, ' ');
   const exact = (entry:DictionaryEntry) => isExactPopupHead(normalized(surface), normalized(entry.head), locale);
   return [...entries.filter(exact), ...entries.filter(entry=>!exact(entry))];
+}
+
+/** Rank saved entries ahead of unsaved entries without losing alternatives.
+ * The bookmark's persisted-ID resolver (not the headword) defines a save.
+ * Explicit range lookups retain the whole-form ordering specified in SPEC-132.
+ */
+export function prioritizeSavedPopupEntries(
+  entries: readonly DictionaryEntry[], saved: readonly { id: string }[],
+  surface: string, locale: string, explicitSelection = false,
+): DictionaryEntry[] {
+  const ranked = prioritizePopupSelection(entries, surface, locale, explicitSelection);
+  if (!saved.length) return ranked;
+  const savedEntries: DictionaryEntry[] = [];
+  const unsavedEntries: DictionaryEntry[] = [];
+  for (const entry of ranked) {
+    (entry.id && findSavedEntryId(saved, entry.id, locale) ? savedEntries : unsavedEntries).push(entry);
+  }
+  const ordered = [...savedEntries, ...unsavedEntries];
+  return explicitSelection ? prioritizePopupSelection(ordered, surface, locale, true) : ordered;
 }

@@ -20,7 +20,23 @@ A learner can compare entries, save a specific reading and explore examples with
 6. Search in place with debounced suggestions and explicit lookup. Allow English definition matches. Open results without attaching unrelated source context to saves or AI. Back restores the original selection. Ignore stale requests. Use the offline dictionary on mobile when available.
 7. Retain the reader tap guard, top-anchored web and tablet dialog, phone bottom sheet and keyboard-aware scrolling. Keep localized labels, semantic colors and native script preferences. No new backend routes.
 
+### Saved entry priority
+On a new ordinary word tap (including saved multiword tokens), promote
+dictionary entries whose identity is already saved for the current learning
+language ahead of unsaved entries, preserving relative order within each
+group. Use the same saved-ID resolver as bookmarks, including legacy LLM
+aliases; do not infer a save from spelling or lemma alone. Default to the
+first saved entry as results arrive, without overriding an explicit chip
+selection. Keep the whole-form priority for explicit phrase selections,
+including saved-first order among equally exact entries. All other
+dictionary cards remain selectable.
+
 ## Acceptance checks
+
+- Tap saved Spanish `intrusa` when the saved card is noun `intruso`:
+  the bookmarked noun is first and initially active, ahead of unsaved
+  `intrusa`, adjective `intruso`, and other entries. Manually selecting a
+  different card retains that selection while late results arrive.
 
 - Look up a phrase with 15 or more matches. Verify the entry picker stays one line and the last match can be scrolled to and selected without moving the tool tabs.
 - Tap *aires*. The surface pronunciation stays fixed while noun and interjection tabs change the card, save target and tools independently.
