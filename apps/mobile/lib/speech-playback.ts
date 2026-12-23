@@ -1,6 +1,7 @@
 import { Platform } from 'react-native';
 import { setAudioModeAsync } from 'expo-audio';
 import * as Speech from 'expo-speech';
+import type { ReaderSpeechSession } from '@langplayer/utils';
 import { speechLogger } from '@/lib/logger';
 
 // Expo has one synthesizer across all reader buttons and settings previews.
@@ -24,4 +25,34 @@ export async function playSpeech(text: string, options: Speech.SpeechOptions) {
     options = { ...options, useApplicationAudioSession: true };
   }
   Speech.speak(text, options);
+}
+
+// The native synthesizer is shared, so a stale session must not pause or
+// cancel a later word pronunciation/Settings preview. Android doesn't expose
+// pause/resume; the controller uses its reported word boundaries instead.
+export function captureReaderSpeechSession(isStarted: () => boolean, onInterrupted: () => void): ReaderSpeechSession {
+  const current = request;
+  let paused = false;
+  const fail = () => {
+    if (current !== request) return;
+    stopSpeech();
+    onInterrupted();
+  };
+  return {
+    pause: () => {
+      if (current !== request || Platform.OS !== 'ios' || !isStarted()) return false;
+      paused = true;
+      void Speech.pause().catch(fail);
+      return true;
+    },
+    resume: () => {
+      if (current !== request || !paused || !isStarted()) return false;
+      paused = false;
+      void Speech.resume().catch(fail);
+      return true;
+    },
+    cancel: () => {
+      if (current === request) stopSpeech();
+    },
+  };
 }

@@ -70,3 +70,47 @@ it('does not advance Safari reader speech when cancellation emits an immediate e
     vi.unstubAllGlobals();
   }
 });
+
+it('owns native pause/resume, reports word boundaries, and clears pause on replacement', async () => {
+  const { act } = await import('@testing-library/react');
+  vi.useFakeTimers();
+  type Utterance = { onstart?: () => void; onboundary?: (event: { name: string; charIndex: number }) => void };
+  class MockUtterance { constructor(public text: string) {} }
+  const spoken: Utterance[] = [];
+  const synth = Object.assign(new EventTarget(), {
+    getVoices: () => [{ lang: 'es-ES', name: 'Spanish', voiceURI: 'es', localService: true }],
+    paused: false,
+    cancel: vi.fn(),
+    pause: vi.fn(() => { synth.paused = true; }),
+    resume: vi.fn(() => { synth.paused = false; }),
+    speak: vi.fn((u: Utterance) => spoken.push(u)),
+  });
+  vi.stubGlobal('speechSynthesis', synth);
+  vi.stubGlobal('SpeechSynthesisUtterance', MockUtterance);
+  const callbacks = { onDone: vi.fn(), onInterrupted: vi.fn(), onBoundary: vi.fn() };
+  const view = renderHook(() => useSpeech());
+  try {
+    let session!: ReturnType<typeof view.result.current.speak>;
+    act(() => { session = view.result.current.speak('Uno dos tres cuatro.', 'es', undefined, callbacks); });
+    act(() => spoken[0]!.onstart?.());
+    act(() => spoken[0]!.onboundary?.({ name: 'word', charIndex: 4 }));
+    expect(callbacks.onBoundary).toHaveBeenCalledWith(4);
+    act(() => { expect(session?.pause()).toBe(true); });
+    expect(synth.paused).toBe(true);
+    act(() => { expect(session?.resume()).toBe(true); });
+    expect(synth.speak).toHaveBeenCalledOnce();
+    expect(synth.paused).toBe(false);
+    act(() => { expect(session?.pause()).toBe(true); });
+    act(() => view.result.current.speak('Hola', 'es'));
+    expect(synth.paused).toBe(false);
+    expect(session?.resume()).toBe(false);
+    const cancels = synth.cancel.mock.calls.length;
+    session?.cancel();
+    expect(synth.cancel).toHaveBeenCalledTimes(cancels);
+  } finally {
+    act(() => view.result.current.stop());
+    view.unmount();
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  }
+});

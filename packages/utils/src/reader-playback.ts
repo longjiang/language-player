@@ -6,6 +6,14 @@ import { segmentSentences } from './sentence-map';
 export interface ReaderSpeechCallbacks {
   onDone: () => void;
   onInterrupted: () => void;
+  /** UTF-16 offset of the word about to be spoken, relative to this utterance. */
+  onBoundary?: (charIndex: number) => void;
+}
+/** An utterance-owned handle; a superseded handle cannot affect other speech. */
+export interface ReaderSpeechSession {
+  pause: () => boolean;
+  resume: () => boolean;
+  cancel: () => void;
 }
 export interface ReaderSpeechBlock {
   id: string;
@@ -35,7 +43,7 @@ export interface ReaderSpeechPage {
 type State = (ReaderSpeechBlock & { page: number; playing: boolean }) | null;
 interface Controls {
   close(): void;
-  play(block: ReaderSpeechBlock, page: number, playing: boolean): void;
+  play(block: ReaderSpeechBlock, page: number, playing: boolean, offset?: number): void;
   start(id: string): void;
   startBlock(blockId: string, offset?: number): void;
   pause(): void;
@@ -46,7 +54,7 @@ interface Controls {
   detach(): void;
 }
 type Pending = { from: number; direction: -1 | 1; playing: boolean; preparing: boolean };
-type Speak = (text: string, code: string, rate?: number, callbacks?: ReaderSpeechCallbacks) => void;
+type Speak = (text: string, code: string, rate?: number, callbacks?: ReaderSpeechCallbacks) => ReaderSpeechSession | void;
 
 /** Center only on crossing the comfort zone; return null for no scroll. */
 export function readerSpeechScrollTarget(top: number, height: number, scroll: number, viewport: number, maxScroll = Infinity): number | null {
@@ -70,8 +78,19 @@ export function useReaderPlayback(speak: Speak, stop: () => void, language: stri
   const pageRef = useRef<ReaderSpeechPage | null>(null);
   const pending = useRef<Pending | null>(null);
   const generation = useRef(0);
+  const session = useRef<ReaderSpeechSession | null>(null);
+  const pausedNative = useRef(false);
+  const spokenOffset = useRef(0);
   const engine = useRef({ speak, stop, language });
   engine.current = { speak, stop, language };
+
+  const cancelUtterance = (fallbackStop: boolean) => {
+    const owned = session.current;
+    session.current = null;
+    pausedNative.current = false;
+    if (owned) owned.cancel();
+    else if (fallbackStop) engine.current.stop();
+  };
 
   // A single stable controller is shared by the reader and asynchronous callbacks.
   const controls = useRef<Controls>({
@@ -82,9 +101,9 @@ export function useReaderPlayback(speak: Speak, stop: () => void, language: stri
       current.current = null;
       setState(null);
       setWaiting(false);
-      if (playing) engine.current.stop();
+      cancelUtterance(!!playing);
     },
-    play(block: ReaderSpeechBlock, page: number, playing: boolean) {
+    play(block: ReaderSpeechBlock, page: number, playing: boolean, offset = 0) {
       const serial = ++generation.current;
       const wasPlaying = current.current?.playing && !pending.current;
       pending.current = null;
@@ -92,22 +111,41 @@ export function useReaderPlayback(speak: Speak, stop: () => void, language: stri
       const next = { ...block, page, playing };
       current.current = next;
       setState(next);
+      const base = offset >= 0 && offset < block.text.length ? offset : 0;
+      spokenOffset.current = base;
       if (!playing) {
-        if (wasPlaying) engine.current.stop();
+        cancelUtterance(!!wasPlaying);
         return;
       }
+      // Each speech engine replaces its own prior utterance (with Safari's
+      // cancellation delay). Keep the old handle out of subsequent controls.
+      session.current = null;
+      pausedNative.current = false;
       try {
-        engine.current.speak(block.text, engine.current.language, undefined, {
+        const handle = engine.current.speak(block.text.slice(base), engine.current.language, undefined, {
           onDone: () => {
-            if (serial === generation.current && current.current?.playing) controls.current.move(1, true);
+            if (serial !== generation.current) return;
+            session.current = null;
+            pausedNative.current = false;
+            if (current.current?.playing) controls.current.move(1, true);
           },
           onInterrupted: () => {
             if (serial !== generation.current || !current.current) return;
+            session.current = null;
+            pausedNative.current = false;
             const paused = { ...current.current, playing: false };
             current.current = paused;
             setState(paused);
           },
+          onBoundary: (charIndex) => {
+            const absolute = base + charIndex;
+            if (serial === generation.current && Number.isInteger(charIndex) &&
+                charIndex >= 0 && absolute < block.text.length) {
+              spokenOffset.current = Math.max(spokenOffset.current, absolute);
+            }
+          },
         });
+        if (serial === generation.current && current.current?.playing) session.current = handle ?? null;
       } catch {
         controls.current.pause();
       }
@@ -125,12 +163,15 @@ export function useReaderPlayback(speak: Speak, stop: () => void, language: stri
     pause() {
       const active = current.current;
       if (!active || !active.playing) return;
-      generation.current++;
       const next = { ...active, playing: false };
       current.current = next;
       setState(next);
       if (pending.current) pending.current.playing = false;
-      else engine.current.stop();
+      else if (session.current?.pause()) pausedNative.current = true;
+      else {
+        generation.current++;
+        cancelUtterance(true);
+      }
     },
     toggle() {
       const active = current.current;
@@ -140,7 +181,15 @@ export function useReaderPlayback(speak: Speak, stop: () => void, language: stri
         pending.current.playing = true;
         current.current = { ...active, playing: true };
         setState(current.current);
-      } else controls.current.start(active.id);
+      } else {
+        if (pausedNative.current) {
+          current.current = { ...active, playing: true };
+          setState(current.current);
+          pausedNative.current = false;
+          if (session.current?.resume()) return;
+        }
+        controls.current.play(active, active.page, true, spokenOffset.current);
+      }
     },
     move(direction: -1 | 1, completed = false, expected?: State) {
       const active = current.current;
@@ -160,7 +209,7 @@ export function useReaderPlayback(speak: Speak, stop: () => void, language: stri
         return;
       }
       generation.current++;
-      if (active.playing && !completed) engine.current.stop();
+      if (!completed) cancelUtterance(active.playing);
       controls.current.requestTurn(page, direction, active.playing);
     },
     requestTurn(page, direction, playing) {
@@ -223,7 +272,7 @@ export function useReaderPlayback(speak: Speak, stop: () => void, language: stri
     setWaiting(false);
     return () => {
     generation.current++;
-    if (current.current?.playing && !pending.current) engine.current.stop();
+    cancelUtterance(!!current.current?.playing && !pending.current);
     current.current = null;
     pending.current = null;
     };

@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { ReaderSpeechCallbacks } from '@langplayer/utils';
+import type { ReaderSpeechCallbacks, ReaderSpeechSession } from '@langplayer/utils';
 import { useSettingsContext } from '@/providers/settings-provider';
 import { useLanguage } from '@/providers/language-provider';
 import { assetProxyUrl } from '@/lib/asset-proxy';
@@ -54,6 +54,13 @@ function toCandidate(v: SpeechSynthesisVoice): VoiceCandidate & { source: Speech
 // The browser synthesizer is global, including separate hook instances.
 let speechRequest = 0;
 let speechActive = false;
+
+// Cancelling a paused global synthesizer does not necessarily clear its
+// paused flag. A new pronunciation must never inherit the reader's pause.
+function cancelSynth(synth: SpeechSynthesis | null) {
+  synth?.cancel();
+  if (synth?.paused) synth.resume();
+}
 const READER_RESTART_DELAY_MS = 120;
 
 /**
@@ -97,13 +104,13 @@ export function useSpeech() {
   const rate = speech.rate ?? SPEECH_DEFAULTS.rate;
 
   /** Speak text using Web Speech API in the given L2 language. */
-  const speak = useCallback((text: string, l2Code: string, fallbackRate?: number, callbacks?: ReaderSpeechCallbacks) => {
+  const speak = useCallback((text: string, l2Code: string, fallbackRate?: number, callbacks?: ReaderSpeechCallbacks): ReaderSpeechSession | void => {
     const synth = speechSynthesisOrNull();
     if (!synth) { callbacks?.onInterrupted(); return; }
     const request = ++speechRequest;
     const replacing = speechActive;
     speechActive = false;
-    if (!callbacks || replacing) synth.cancel();
+    if (!callbacks || replacing) cancelSynth(synth);
     const allVoices = availableVoices(synth);
     const candidates = allVoices.map(toCandidate);
     const best = pickBestVoice(candidates, l2Code, voiceURI ?? undefined);
@@ -120,8 +127,12 @@ export function useSpeech() {
       l2Code, voice.name, voice.lang, voice.localService, candidates.length,
     );
 
+    let started = false;
+    let paused = false;
     const launch = (attempt = 0) => {
       if (request !== speechRequest) { callbacks?.onInterrupted(); return; }
+      started = false;
+      paused = false;
       const utterance = new SpeechSynthesisUtterance(text);
       utterance.voice = voice;
       utterance.lang = voice.lang;
@@ -132,6 +143,7 @@ export function useSpeech() {
       speechActive = true;
       utterance.onstart = () => {
         if (request !== speechRequest || settled) return;
+        started = true;
         startedAt = performance.now();
         setIsSpeaking(true);
         if (callbacks) speechLogger.log('reader start request=%s attempt=%s chars=%s', request, attempt, text.length);
@@ -141,6 +153,8 @@ export function useSpeech() {
         settled = true;
         if (request !== speechRequest) { callbacks?.onInterrupted(); return; }
         speechActive = false;
+        started = false;
+        paused = false;
         setIsSpeaking(false);
         const elapsed = startedAt === null ? 0 : performance.now() - startedAt;
         // iOS Safari can deliver an immediate end for a replacement utterance
@@ -149,13 +163,16 @@ export function useSpeech() {
         const premature = callbacks && (startedAt === null || (text.trim().length >= 8 && elapsed < 100));
         if (callbacks) speechLogger.log('reader end request=%s attempt=%s elapsedMs=%s failed=%s premature=%s', request, attempt, Math.round(elapsed), failed, !!premature);
         if (premature && attempt === 0) {
-          synth.cancel();
+          cancelSynth(synth);
           setTimeout(() => launch(1), READER_RESTART_DELAY_MS);
         } else if (failed || premature) {
           callbacks?.onInterrupted();
         } else {
           callbacks?.onDone();
         }
+      };
+      utterance.onboundary = (event) => {
+        if (request === speechRequest && !settled && event.name === 'word') callbacks?.onBoundary?.(event.charIndex);
       };
       utterance.onend = () => finish(false);
       utterance.onerror = () => finish(true);
@@ -165,6 +182,34 @@ export function useSpeech() {
     // Safari's asynchronous native cancel to finish before enqueueing next.
     if (callbacks && replacing) setTimeout(() => launch(), READER_RESTART_DELAY_MS);
     else launch();
+    if (callbacks) return {
+      pause: () => {
+        if (request !== speechRequest || !speechActive || !started) return false;
+        try {
+          synth.pause();
+          if (!synth.paused) return false;
+          paused = true;
+          setIsSpeaking(false);
+          return true;
+        } catch { return false; }
+      },
+      resume: () => {
+        if (request !== speechRequest || !speechActive || !paused || !synth.paused) return false;
+        try {
+          synth.resume();
+          paused = false;
+          setIsSpeaking(true);
+          return true;
+        } catch { return false; }
+      },
+      cancel: () => {
+        if (request !== speechRequest) return;
+        speechRequest++;
+        speechActive = false;
+        cancelSynth(synth);
+        setIsSpeaking(false);
+      },
+    };
     // voicesReady is only here to re-create `speak` once the voice list
     // arrives, so pickBestVoice can see it.
   }, [voiceURI, rate, voicesReady]);
@@ -173,7 +218,7 @@ export function useSpeech() {
   const playAudio = useCallback((url: string) => {
     speechRequest++;
     speechActive = false;
-    speechSynthesisOrNull()?.cancel();
+    cancelSynth(speechSynthesisOrNull());
     if (audioRef.current) {
       audioRef.current.pause();
     }
@@ -189,7 +234,7 @@ export function useSpeech() {
   const stop = useCallback(() => {
     speechRequest++;
     speechActive = false;
-    speechSynthesisOrNull()?.cancel();
+    cancelSynth(speechSynthesisOrNull());
     if (audioRef.current) {
       audioRef.current.pause();
       audioRef.current = null;

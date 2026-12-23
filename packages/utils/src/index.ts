@@ -508,4 +508,4 @@ export { LevelTestCognateScreenManager, levelTestCognateKey, buildLevelTestCogna
 export type { LevelTestCognatePair, LevelTestCognateStorage } from "./level-test-cognates";
 
 export { useReaderPlayback, readerSpeechScrollTarget, readerSpeechSentences } from './reader-playback';
-export type { ReaderPlayback, ReaderSpeechCallbacks, ReaderSpeechPage } from './reader-playback';
+export type { ReaderPlayback, ReaderSpeechCallbacks, ReaderSpeechPage, ReaderSpeechSession } from './reader-playback';

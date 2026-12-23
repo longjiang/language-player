@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 import { act, renderHook } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { readerSpeechScrollTarget, readerSpeechSentences, useReaderPlayback, type ReaderSpeechCallbacks, type ReaderSpeechPage } from './reader-playback';
+import { readerSpeechScrollTarget, readerSpeechSentences, useReaderPlayback, type ReaderSpeechCallbacks, type ReaderSpeechPage, type ReaderSpeechSession } from './reader-playback';
 
-function setup() {
-  const speak = vi.fn((_text: string, _code: string, _rate?: number, _callbacks?: ReaderSpeechCallbacks) => {});
+function setup(session?: ReaderSpeechSession) {
+  const speak = vi.fn((_text: string, _code: string, _rate?: number, _callbacks?: ReaderSpeechCallbacks) => session);
   const stop = vi.fn();
   const next = vi.fn();
   const previous = vi.fn();
@@ -40,6 +40,60 @@ describe('continuous reader playback', () => {
     expect(view.result.current.state?.id).toBe('1');
     act(() => view.result.current.toggle());
     expect(speak.mock.calls.at(-1)?.[0]).toBe('two');
+  });
+  it('resumes the same native utterance after pausing and advances only on completion', () => {
+    const session = { pause: vi.fn(() => true), resume: vi.fn(() => true), cancel: vi.fn() };
+    const { view, speak, stop, done } = setup(session);
+    act(() => view.result.current.start('0'));
+    act(() => view.result.current.pause());
+    expect(session.pause).toHaveBeenCalledOnce();
+    expect(stop).not.toHaveBeenCalled();
+    act(() => view.result.current.toggle());
+    expect(session.resume).toHaveBeenCalledOnce();
+    expect(speak).toHaveBeenCalledOnce();
+    act(done);
+    expect(speak.mock.calls.map(call => call[0])).toEqual(['one', 'two']);
+  });
+  it('restarts at the last word boundary when native pause is unavailable, without changing the sentence highlight range', () => {
+    const { view, speak, stop, page } = setup();
+    act(() => view.result.current.updatePage(page(1, ['Uno dos tres cuatro.'])));
+    act(() => view.result.current.start('0'));
+    act(() => speak.mock.calls[0]![3]!.onBoundary?.(8));
+    act(() => view.result.current.pause());
+    act(() => speak.mock.calls[0]![3]!.onBoundary?.(13)); // old callback ignored
+    act(() => view.result.current.toggle());
+    expect(stop).toHaveBeenCalledOnce();
+    expect(speak.mock.calls.at(-1)?.[0]).toBe('tres cuatro.');
+    expect(view.result.current.state?.text).toBe('Uno dos tres cuatro.');
+    // Subsequent fallback uses absolute offsets, not the resumed substring offset.
+    act(() => speak.mock.calls[1]![3]!.onBoundary?.(5));
+    act(() => view.result.current.pause());
+    act(() => view.result.current.toggle());
+    expect(speak.mock.calls.at(-1)?.[0]).toBe('cuatro.');
+  });
+  it('restarts at the last word when another speech action invalidates a native pause', () => {
+    const session = { pause: vi.fn(() => true), resume: vi.fn(() => false), cancel: vi.fn() };
+    const { view, speak, page } = setup(session);
+    act(() => view.result.current.updatePage(page(1, ['Uno dos tres.'])));
+    act(() => view.result.current.start('0'));
+    act(() => speak.mock.calls[0]![3]!.onBoundary?.(4));
+    act(() => view.result.current.pause());
+    act(() => view.result.current.toggle());
+    expect(speak.mock.calls.at(-1)?.[0]).toBe('dos tres.');
+  });
+  it('cancels a native paused utterance on close or manual sentence change', () => {
+    const session = { pause: vi.fn(() => true), resume: vi.fn(() => true), cancel: vi.fn() };
+    const { view, speak } = setup(session);
+    act(() => view.result.current.start('0'));
+    act(() => view.result.current.pause());
+    act(() => view.result.current.move(1));
+    expect(session.cancel).toHaveBeenCalledOnce();
+    act(() => view.result.current.toggle());
+    expect(speak.mock.calls.at(-1)?.[0]).toBe('two');
+    act(() => view.result.current.pause());
+    act(() => view.result.current.close());
+    expect(session.cancel).toHaveBeenCalledTimes(2);
+    expect(view.result.current.state).toBeNull();
   });
   it('moves backward across pages, keeps the highlight on the last block of the previous page', () => {
     const { view, speak, previous, page } = setup();

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ReaderSpeechCallbacks } from '@langplayer/utils';
-import { playSpeech, stopSpeech } from '@/lib/speech-playback';
+import { captureReaderSpeechSession, playSpeech, stopSpeech } from '@/lib/speech-playback';
 import type * as Speech from 'expo-speech';
 import { useSettingsContext } from '@/contexts/SettingsContext';
 import { getInstalledVoices } from '@/lib/device-voices';
@@ -57,30 +57,52 @@ export function useSpeech() {
   /** Speak text in the given language, using the saved voice + rate. */
   const speak = useCallback((text: string, langCode: string, fallbackRate?: number, callbacks?: ReaderSpeechCallbacks) => {
     stopSpeech();
+    let started = false;
     const options: Speech.SpeechOptions = {
       // Prefer the L2's canonical BCP 47 tag as the base locale (e.g. yue →
       // zh-HK); a picked voice below overrides it on both platforms.
       language: LANG_TO_SPEECH_TAG[langCode.toLowerCase()] ?? normalizeLangTag(langCode),
       rate: rate || fallbackRate || 1.0,
       onStart: () => {
+        started = true;
         speechLogger.log('started l2=%s', langCode);
         setIsSpeaking(true);
       },
-      onDone: () => { setIsSpeaking(false); callbacks?.onDone(); },
-      onStopped: () => { setIsSpeaking(false); callbacks?.onInterrupted(); },
+      onDone: () => { started = false; setIsSpeaking(false); callbacks?.onDone(); },
+      onStopped: () => { started = false; setIsSpeaking(false); callbacks?.onInterrupted(); },
+      ...(callbacks?.onBoundary ? { onBoundary: (event: { charIndex: number }) => callbacks.onBoundary?.(event.charIndex) } : {}),
       onError: (error) => {
+        started = false;
         speechLogger.log('playback failed l2=%s', langCode, error);
         setIsSpeaking(false);
         callbacks?.onInterrupted();
       },
     };
 
+    const launch = () => {
+      void playSpeech(text, options).catch(() => callbacks?.onInterrupted());
+      if (!callbacks) return;
+      const session = captureReaderSpeechSession(() => started, callbacks.onInterrupted);
+      return {
+        pause: () => {
+          const paused = session.pause();
+          if (paused) setIsSpeaking(false);
+          return paused;
+        },
+        resume: () => {
+          const resumed = session.resume();
+          if (resumed) setIsSpeaking(true);
+          return resumed;
+        },
+        cancel: () => { session.cancel(); setIsSpeaking(false); },
+      };
+    };
+
     const candidates = voicesRef.current;
     if (candidates.length === 0) {
       // Enumeration hasn't completed (or failed) — let the OS pick by language.
       speechLogger.log('voice list unavailable — OS default for l2=%s', langCode);
-      void playSpeech(text, options).catch(() => callbacks?.onInterrupted());
-      return;
+      return launch();
     }
 
     const best = pickBestVoice(candidates, langCode, voiceURI);
@@ -101,7 +123,7 @@ export function useSpeech() {
       langCode, best.name, best.lang, best.quality ?? 'n/a', candidates.length,
     );
 
-    void playSpeech(text, options).catch(() => callbacks?.onInterrupted());
+    return launch();
   }, [voiceURI, rate]);
 
   const stop = useCallback(() => {
