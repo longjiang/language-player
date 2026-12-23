@@ -24,7 +24,7 @@ import {
   resolveByeonggi,
   rubyReading,
   type SubtitleContext,
-  sentenceContaining,
+  popupSelectionContext,
   sentenceForToken,
   readerContextTranslation,
   tokenMatchesAnyTerm,
@@ -987,12 +987,7 @@ function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTe
     const term = selectionTermAt(selectionMap, textSelection.start, textSelection.end);
     if (!term.trim()) return null;
     const offset = selectionSourceOffset(selectionMap, textSelection.start);
-    if (offset !== null && text.slice(offset, offset + term.length) === term) {
-      return sentenceContaining(text, offset, baseCode(l2Code), subtitleContext);
-    }
-    const hit = text.indexOf(term);
-    if (hit !== -1) return sentenceContaining(text, hit, baseCode(l2Code), subtitleContext);
-    return text;
+    return popupSelectionContext(text,term,offset,baseCode(l2Code),subtitleContext);
   }, [textSelection, selectionMap, text, l2Code, subtitleContext]);
 
   // ── Phonetics debug summary (Japanese/Korean) — why is ruby/romanization missing? ──
@@ -2047,7 +2042,8 @@ function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTe
           <DictionaryPopup
             visible
             word={selectionTerm}
-            context={selectionContext ?? text}
+            context={selectionContext?.text ?? text}
+            contextHighlightRange={selectionContext?.range}
             readerTranslation={readerContextTranslation(text, readerTranslation,
               (selectionMap && textSelection ? selectionSourceOffset(selectionMap, textSelection.start) : null) ?? undefined)}
             ctx={ctx}

@@ -20,7 +20,7 @@ import { useGlyphLang } from '@/hooks/use-glyph-lang';
 import { useSavedWordsContext } from '@/providers/saved-words-provider';
 import { removeCardFromStorage } from '@/hooks/use-srs';
 import { baseCode, languageName } from '@/lib/language-data';
-import { formatPronunciation, formatPopupPronunciation, popupChoices, popupLemmas, mergePopupEntryGroups, isExactPopupHead, isLatinPhonetic } from '@langplayer/utils';
+import { formatPronunciation, formatPopupPronunciation, popupChoices, prioritizePopupSelection, popupLemmas, mergePopupEntryGroups, isExactPopupHead, isLatinPhonetic } from '@langplayer/utils';
 import { PYTHON_API_URL } from '@/lib/api-url';
 import { log, logwarn } from '@/lib/logger';
 import { suppressReaderTap } from '@/lib/reader-tap-guard';
@@ -115,7 +115,7 @@ function ContextSentenceSection({ context, surface, highlightRange, l2Code, l1Co
         const visibleRange = focus && focus.end > start && focus.start < start + excerpt.length
           ? { start: Math.max(0, focus.start - start), end: Math.min(excerpt.length, focus.end - start) } : undefined;
         return <TokenizedText text={excerpt} l2Code={l2Code} textScale={1}
-          highlightForm={focus ? undefined : surface} highlightSourceRange={visibleRange}
+          highlightSourceRange={visibleRange}
           onWordLookup={(word, range) => onWordLookup(word, toSource(range))}
           selectionDictionary onSelectionLookup={(selection, range) => onSelectionLookup(selection, toSource(range))}
           {...(collapsed ? { showDefinition: false, phonetics: false, quickGloss: false, byeonggi: false } : {})} />;
@@ -582,7 +582,7 @@ export function DictionaryPopup({
     });
   }, [unmatchedSavedWords, token.text, entries, phraseCards]);
 
-  const choices = popupChoices(mergePopupEntryGroups([resolvedSavedEntries, phraseCards, entries]), t);
+  const choices = popupChoices(prioritizePopupSelection(mergePopupEntryGroups([resolvedSavedEntries, phraseCards, entries]),token.text,l2Code,extractPhrases), t);
   const active = choices.find(item => item.key === activeKey) ?? choices[0];
   const entryStrip = useRef<HTMLDivElement>(null);
   const activeChip = useRef<HTMLButtonElement>(null);

@@ -240,3 +240,20 @@ Exact primary hits, autocomplete and offline behavior remain unchanged.
 When the learner explicitly requests DeepSeek Explain, its first response must include a dictionary headword (and part of speech where available) for the selected surface in its original context, including when the initial dictionary lookup found an exact surface or other candidate. Offer the contextual head as an additional candidate and resolve the corresponding exact local/online dictionary record when possible. Scope the analysis to the selection and original sentence: do not overwrite generic lemma tables or automatically save a word. Retain independent valid senses. Repeated lookup of the same surface/context should expose consistent candidates. Never present arbitrary substring/compound matches as if they were valid analyses for a single tapped word. Where a multiword selection is inflected, seek its canonical phrase before unrelated component entries.
 
 Examples: *velas* → *vela* (noun, candles); *gises* → *gis* (noun, chalk) rather than *antiflogístico*; *silvestres* → *silvestre* (adjective, wild), not *reducidor silvestre*; *estaba por* → *estar por*; *atenta* → *atento* (adjective) where warranted by the sentence.
+
+## Full-selection priority and context (2026-12-23)
+
+An exact dictionary or AI-saved entry for an explicitly selected phrase (or a
+multiword token created by saved-phrase merging) precedes all component and
+canonical alternatives in the popup entry strip. The full selected form is
+the initial active entry, even when it resolves asynchronously after the
+component candidates. A candidate explicitly chosen by the learner retains
+its selection; ordinary single-token lemma order remains unchanged. Preserve
+each entry identity and all genuine alternative senses. Compare phrase heads
+case-insensitively after normalizing whitespace and Unicode, not by substring.
+
+Context highlights the selected source characters, never a dictionary
+candidate's matches. Prefer a verified exact source range within the sentence;
+otherwise highlight only a uniquely identifiable whole selection. For
+ambiguous or unavailable mapping, do not guess or highlight unrelated
+component words. Regression examples: por mi cuenta and unos cuantos.

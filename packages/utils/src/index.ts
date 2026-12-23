@@ -249,7 +249,7 @@ export type {
 } from './srs-test-manager';
 export type { HighlightToken, KanaEntryForm } from './highlight-match';
 export { pickSavedEntry } from './saved-gloss';
-export { mergePopupEntryGroups, popupLemmas, popupChoices, popupPartOfSpeech, popupDefinitionRuns, clipPopupDefinitionRuns, isExactPopupHead } from './popup-entries';
+export { mergePopupEntryGroups, popupLemmas, popupChoices, prioritizePopupSelection, popupPartOfSpeech, popupDefinitionRuns, clipPopupDefinitionRuns, isExactPopupHead } from './popup-entries';
 export type { PopupDefinitionRun } from './popup-entries';
 export { buildWordExplainPrompt, buildExplainBlockPrompt } from './ai-prompts';
 export type { WordExplainPromptInput, ExplainBlockPromptInput } from './ai-prompts';
@@ -493,7 +493,7 @@ export { createSavedFormIndex } from './saved-form-index';
 export { resolveSavedEntries } from './saved-entries';
 
 export { createPopupTranslationPreference, POPUP_TRANSLATION_KEY } from './popup-translation-preference';
-export { popupContextFocus, popupContextExcerpt, popupNativeContextLines, popupContextShrinkOverflow, type PopupContextRange } from './popup-context-preview';
+export { popupContextFocus, popupSelectionContext, popupContextExcerpt, popupNativeContextLines, popupContextShrinkOverflow, type PopupContextRange } from './popup-context-preview';
 
 export { popupLookupKey, readPopupResult, storePopupResult, relevantPopupFallback, popupLookupTexts, cachedPopupTranslation, parseContextLemma, parseContextLemmaPos, contextualLemmaInstruction, contextLemmaKey, readContextLemma, storeContextLemma } from "./popup-lookup-cache";
 

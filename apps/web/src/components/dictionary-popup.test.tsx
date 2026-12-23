@@ -6,6 +6,7 @@ import type { DictionaryEntry, LemmatizedToken } from '@langplayer/shared';
 const cache = vi.hoisted(() => ({
   entry: undefined as DictionaryEntry | undefined,
   entries: undefined as DictionaryEntry[] | undefined,
+  entriesByHead: undefined as Record<string,DictionaryEntry[]> | undefined,
   finish: undefined as (() => void) | undefined,
   translate: vi.fn(),
 }));
@@ -25,8 +26,8 @@ vi.mock('@/providers/saved-words-provider', () => ({
 }));
 vi.mock('@/lib/translate', () => ({ translateText: cache.translate }));
 vi.mock('@/lib/dictionary-cache', () => ({
-  getCachedEntries: (_lang: string, term: string) => cache.entries?.[0]?.head === term
-    ? cache.entries : cache.entry?.head === term ? [cache.entry] : undefined,
+  getCachedEntries: (_lang: string, term: string) => cache.entriesByHead?.[term] ?? (cache.entries?.[0]?.head === term
+    ? cache.entries : cache.entry?.head === term ? [cache.entry] : undefined),
   bulkLookupWords: () => new Promise<void>(resolve => { cache.finish = resolve; }),
   subscribeToCache: () => () => {},
   setCachedEntries: vi.fn(),
@@ -35,13 +36,14 @@ vi.mock('@/lib/dictionary-cache', () => ({
 }));
 vi.mock('@/lib/l1-lookup', () => ({ lookupL1Text: vi.fn() }));
 vi.mock('@/components/tokenized-text', () => ({
-  TokenizedText: ({ text, onWordLookup, onSelectionLookup, selectionDictionary }: {
+  TokenizedText: ({ text, onWordLookup, onSelectionLookup, selectionDictionary, highlightSourceRange }: {
     text: string;
     onWordLookup?: (token: LemmatizedToken) => void;
     onSelectionLookup?: (phrase: string) => void;
     selectionDictionary?: boolean;
+    highlightSourceRange?: {start:number;end:number};
   }) => (
-    <span>{text}
+    <span data-source-highlight={highlightSourceRange ? text.slice(highlightSourceRange.start,highlightSourceRange.end) : undefined}>{text}
       {onWordLookup && <button onClick={() => onWordLookup({ text: 'historia', lemmas: [] })}>Look up historia</button>}
       {selectionDictionary && onSelectionLookup && <button onClick={() => onSelectionLookup('bien con')}>Look up selection</button>}
     </span>
@@ -203,4 +205,33 @@ it('keeps no-result actions in tabs and starts them only when selected', async (
     view.unmount();
     vi.unstubAllGlobals();
   }
+});
+
+it.each(['por mi cuenta','unos cuantos'])('selects exact %s before extracted fragments, including delayed exact cards', async surface => {
+  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
+  const make = (id:string,head:string,meaning:string):DictionaryEntry => ({id,head,kind:id === 'ai' ? 'llm' : 'dictionary',part_of_speech:'determiner',definitions:[meaning]} as DictionaryEntry);
+  const component = surface.split(' ')[0]!;
+  cache.entriesByHead={ en:[make('other','en','in')],[component]:[make('fragment',component,'fragment')] };
+  vi.stubGlobal('fetch',vi.fn(async (url:string)=>({
+    ok:true,json:async()=>String(url).endsWith('/extract-phrases') ? {phrases:['en',component]} : {results:[]},
+  })));
+  const context='Pues había '+surface+' aquí.';
+  const view=render(<DictionaryPopup token={{text:surface,lemmas:[]}} l1Code="en" l2Code="es" extractPhrases context={{form:surface,text:context}} readerTranslation="test translation" onClose={()=>{}} />);
+  try {
+    const strip=await view.findByTestId('dictionary-entry-strip');
+    expect(strip.querySelectorAll('button')).toHaveLength(2);
+    expect(view.getByText('in',{exact:true})).toBeTruthy();
+    expect(view.container.ownerDocument.querySelector('[data-source-highlight]')?.getAttribute('data-source-highlight')).toBe(surface);
+    await act(async()=>{
+      cache.entriesByHead![surface]=[make('ai',surface,'whole phrase')];
+      cache.finish?.();
+    });
+    const buttons=strip.querySelectorAll('button');
+    expect(buttons).toHaveLength(3);
+    expect(buttons[0]?.getAttribute('aria-pressed')).toBe('true');
+    expect(view.getByText('whole phrase')).toBeTruthy();
+    fireEvent.click(buttons[1]!);
+    expect(buttons[1]?.getAttribute('aria-pressed')).toBe('true');
+    expect(view.getByText('in',{exact:true})).toBeTruthy();
+  } finally { view.unmount();cache.entriesByHead=undefined; vi.unstubAllGlobals(); }
 });

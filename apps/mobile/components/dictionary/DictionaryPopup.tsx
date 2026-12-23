@@ -34,7 +34,7 @@ import { suppressReaderTap } from '@/lib/reader-tap-guard';
 import { ErrorNotice } from '@/components/ui/error-notice';
 import { TOKENIZER_CONFIG, semanticColorsForMobile, type DictionaryEntry } from '@langplayer/shared';
 import { useColorScheme } from 'nativewind';
-import { baseCode, formatPronunciation, formatPopupPronunciation, popupChoices, popupLemmas, mergePopupEntryGroups, isExactPopupHead } from '@langplayer/utils';
+import { baseCode, formatPronunciation, formatPopupPronunciation, popupChoices, prioritizePopupSelection, popupContextFocus, popupLemmas, mergePopupEntryGroups, isExactPopupHead } from '@langplayer/utils';
 import { useRouter } from 'expo-router';
 import { useDictionaryContext } from '@/contexts/DictionaryContext';
 import { useEffectiveOffline } from '@/contexts/SyncStatusContext';
@@ -79,11 +79,12 @@ function ContextSentenceSection({ context, surface, highlightRange, l2Code, l1Co
     }).catch(() => { if (active) setTranslation(null); });
     return () => { active = false; };
   }, [shown, canTranslate, offline, readerTranslation, context, l1Code, l2Code, translation]);
+  const focus = popupContextFocus(context,surface,highlightRange);
   const line = readerTranslation ?? (readerTranslation === null || translation === undefined
     ? t('msg.loading') : translation || t('error.loading_failed'));
   return (
     <View className="pt-3">
-      <PopupContextPreview source={context} surface={surface} target={highlightRange} l2Code={l2Code}
+      <PopupContextPreview source={context} surface={surface} target={focus} l2Code={l2Code}
         translation={shown && canTranslate ? line : undefined}
         wrapSource={content => <TextActionMenu text={context} l2Code={l2Code} l1Code={l1Code}>{content}</TextActionMenu>}
         translationControl={canTranslate && (
@@ -97,11 +98,11 @@ function ContextSentenceSection({ context, surface, highlightRange, l2Code, l1Co
         )}>
         {(excerpt, start, collapsed, onRenderedLineCount) => {
           const absoluteRange = (range?: ContextRange | null) => range && { start: range.start + start, end: range.end + start };
-          const visibleRange = highlightRange && highlightRange.end > start && highlightRange.start < start + excerpt.length
-            ? { start: Math.max(0, highlightRange.start - start), end: Math.min(excerpt.length, highlightRange.end - start) } : undefined;
+          const visibleRange = focus && focus.end > start && focus.start < start + excerpt.length
+            ? { start: Math.max(0, focus.start - start), end: Math.min(excerpt.length, focus.end - start) } : undefined;
           return <TokenizedText key={excerpt} text={excerpt} l2Code={l2Code} textScale={1}
             onLineGrid={onRenderedLineCount ? grid => onRenderedLineCount(grid.length) : undefined}
-            highlightTerms={highlightRange === undefined ? [surface] : undefined} highlightSourceRange={visibleRange}
+            highlightSourceRange={visibleRange}
             onWordLookup={(word, lemmas, pron, range) => onWordLookup(word, lemmas, pron, absoluteRange(range))}
             selectionDictionary onSelectionLookup={(selection, range) => onSelectionLookup(selection, absoluteRange(range))}
             {...(collapsed ? { showDefinition: false, phonetics: false, quickGloss: false, byeonggi: false } : {})} />;
@@ -653,7 +654,7 @@ export function DictionaryPopup({
   }, [onClose]);
 
   const shouldRender = visible || wasVisible;
-  const choices = shouldRender ? popupChoices(mergePopupEntryGroups([phraseCards,results]), t) : [];
+  const choices = shouldRender ? popupChoices(prioritizePopupSelection(mergePopupEntryGroups([phraseCards,results]),word,l2,extractPhrases), t) : [];
   const active = choices.find(item => item.key === activeKey) ?? choices[0];
   const activeEntryKey = active?.key;
   const entryStrip = useRef<ScrollView>(null);

@@ -39,7 +39,7 @@ import {
   mergePhraseTokens,
   splitFootnotes,
   type SubtitleContext,
-  sentenceContaining,
+  popupSelectionContext,
   sentenceForToken,
   readerContextTranslation,
   splitPhraseTokens,
@@ -923,17 +923,9 @@ export const TokenizedText: React.FC<TokenizedTextProps> = ({
   // text selections get the same immediate-sentence context (Intl.Segmenter)
   // instead of the whole block.
   const selectedTextContext = useMemo(() => {
-    if (!textSelection) return null;
-    const offset = textSelection.startOffset;
-    if (offset !== null && text.slice(offset, offset + textSelection.text.length) === textSelection.text) {
-      return sentenceContaining(text, offset, baseCode(l2Code), subtitleContext);
-    }
-    // Offset mapping fell through (e.g. converted script or phonetics-replaced
-    // display) — locate the selection by substring search, like sentenceForToken.
-    const hit = text.indexOf(textSelection.text);
-    if (hit !== -1) return sentenceContaining(text, hit, baseCode(l2Code), subtitleContext);
-    return text;
-  }, [textSelection, text, l2Code, subtitleContext]);
+    const selected = selectionLookup ?? textSelection;
+    return selected ? popupSelectionContext(text,selected.text,selected.startOffset,baseCode(l2Code),subtitleContext) : null;
+  }, [selectionLookup, textSelection, text, l2Code, subtitleContext]);
 
 
   const baseLanguage = baseCode(l2Code);
@@ -1303,10 +1295,11 @@ export const TokenizedText: React.FC<TokenizedTextProps> = ({
           context={{
             ...externalContext,
             form: selectionLookup.text,
-            text: selectedTextContext ?? text,
+            text: selectedTextContext?.text ?? text,
           }}
+          contextHighlightRange={selectedTextContext?.range}
           readerTranslation={readerContextTranslation(text, readerTranslation,
-            textSelection?.startOffset ?? undefined)}
+            selectionLookup.startOffset ?? undefined)}
           position={selectionLookup.rect}
           linkUrl={href && (onOpenLink || /^https?:\/\//i.test(href)) ? href : undefined}
           onOpenLink={onOpenLink}

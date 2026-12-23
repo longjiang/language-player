@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { popupContextFocus, popupContextExcerpt, popupNativeContextLines, popupContextShrinkOverflow } from './popup-context-preview';
+import { popupContextFocus, popupSelectionContext, popupContextExcerpt, popupNativeContextLines, popupContextShrinkOverflow } from './popup-context-preview';
 
 describe('popup Context preview', () => {
   const source = 'First sentence line.\nAnother line.\nThe late target is here.\nThe last line.';
@@ -69,5 +69,22 @@ describe('overflow after adding Context ellipses', () => {
     }
     expect(source.slice(range.start, range.end)).toBe('中文');
     expect(popupContextShrinkOverflow(source, range, focus)).toEqual(range);
+  });
+});
+
+describe('full selection source range',()=>{
+  it('highlights por mi cuenta rather than the nearby pues',()=>{
+    const source='En el pasado. Pues trabajé por mi cuenta.';
+    const selected = popupSelectionContext(source,'por mi cuenta',source.indexOf('por mi cuenta'),'es');
+    expect(selected.text).toBe('Pues trabajé por mi cuenta.');
+    expect(selected.text.slice(selected.range?.start,selected.range?.end)).toBe('por mi cuenta');
+  });
+  it('preserves the exact repeated selection occurrence',()=>{
+    const source='Unos cuantos llegaron, y unos cuantos regresaron.';
+    const selected = popupSelectionContext(source,'unos cuantos',source.indexOf('unos cuantos',1),'es');
+    expect(selected.range).toEqual({start:25,end:37});
+  });
+  it('does not highlight unrelated text if the selection cannot be verified',()=>{
+    expect(popupSelectionContext('Pues trabajé solo.','por mi cuenta',0,'es').range).toBeUndefined();
   });
 });

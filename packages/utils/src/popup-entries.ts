@@ -135,3 +135,12 @@ export function isExactPopupHead(surface: string, head: string, locale: string):
   };
   return normalize(surface) === normalize(head);
 }
+
+/** Explicit selection or merged multiword token: a whole-form card outranks
+ * components/canonical guesses but does not discard other entries or IDs. */
+export function prioritizePopupSelection(entries: readonly DictionaryEntry[], surface: string, locale: string, explicitSelection = false): DictionaryEntry[] {
+  if (!explicitSelection && !/\s/u.test(surface.trim())) return [...entries];
+  const normalized = (text:string) => text.trim().replace(/\s+/gu, ' ');
+  const exact = (entry:DictionaryEntry) => isExactPopupHead(normalized(surface), normalized(entry.head), locale);
+  return [...entries.filter(exact), ...entries.filter(entry=>!exact(entry))];
+}

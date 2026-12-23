@@ -3,7 +3,7 @@ import type { DictionaryEntry } from '@langplayer/shared';
 import enLocale from '../../shared/locales/en.json';
 import esLocale from '../../shared/locales/es.json';
 import deLocale from '../../shared/locales/de.json';
-import { mergePopupEntryGroups, popupLemmas, popupChoices, popupPartOfSpeech, popupDefinitionRuns, clipPopupDefinitionRuns, isExactPopupHead } from './popup-entries';
+import { mergePopupEntryGroups, popupLemmas, popupChoices, prioritizePopupSelection, popupPartOfSpeech, popupDefinitionRuns, clipPopupDefinitionRuns, isExactPopupHead } from './popup-entries';
 
 function entry(id: string | null, head: string, partOfSpeech = 'noun'): DictionaryEntry {
   return {
@@ -177,5 +177,22 @@ describe('popup definition runs', () => {
     const runs = popupDefinitionRuns(['to treat', 'to address']);
     const prefix = '1\u00a0to treat\u20022';
     expect(clipPopupDefinitionRuns(runs, prefix.length).map(run => run.text).join('')).toBe('1\u00a0to treat');
+  });
+});
+
+describe('whole selection priority',()=>{
+  it.each(['por mi cuenta','unos cuantos'])('promotes exact %s without dropping identities or fragment alternatives',surface=>{
+    const fragment = entry('frag',surface.split(' ')[0]!);
+    const exact = entry('saved-ai',surface,'determiner');
+    const unrelated = entry('en','en','preposition');
+    const alternative = entry('alt',surface.toUpperCase(),'adverb');
+    const input = [unrelated,fragment,exact,alternative];
+    expect(prioritizePopupSelection(input,surface,'es')).toEqual([exact,alternative,unrelated,fragment]);
+    expect(prioritizePopupSelection(input,surface.replace(' ','\n'),'es',true)[0]).toBe(exact);
+    expect(input[0]).toBe(unrelated);
+  });
+  it('preserves regular single-word lemma order',()=>{
+    const first = entry('verb','lier','verb'), exact = entry('noun','liasse');
+    expect(prioritizePopupSelection([first,exact],'liasse','fr')).toEqual([first,exact]);
   });
 });

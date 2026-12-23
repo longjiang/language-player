@@ -1,3 +1,5 @@
+import { sentenceContaining, type SubtitleContext } from "./sentence";
+
 export interface PopupContextRange { start: number; end: number }
 
 /** Trust a provided source range, or locate a unique whole form without guessing. */
@@ -79,4 +81,20 @@ export function popupContextShrinkOverflow(text: string, range: PopupContextRang
     return { start: Math.min(protectedStart, newStart), end: range.end };
   };
   return after && after >= before ? trimEnd() : trimStart();
+}
+
+/** Resolve an explicit selection against the source block and its immediate
+ * sentence. Verify the actual occurrence even when a phrase is repeated. */
+export function popupSelectionContext(text: string, surface: string, sourceOffset: number | null | undefined, locale: string, subtitleContext?: SubtitleContext): { text:string; range?: PopupContextRange } {
+  const validOffset = sourceOffset != null && sourceOffset >= 0 && text.slice(sourceOffset, sourceOffset+surface.length) === surface;
+  const source = validOffset ? {start:sourceOffset!,end:sourceOffset!+surface.length} : popupContextFocus(text,surface);
+  if (!source) return {text};
+  const sentence = sentenceContaining(text,source.start,locale,subtitleContext);
+  const sentenceStart = text.lastIndexOf(sentence,source.start);
+  if (!subtitleContext && sentenceStart >= 0 && sentenceStart+sentence.length >= source.end) {
+    const range = {start:source.start-sentenceStart,end:source.end-sentenceStart};
+    if (sentence.slice(range.start,range.end) === text.slice(source.start,source.end)) return {text:sentence,range};
+  }
+  const range = popupContextFocus(sentence,surface);
+  return range ? {text:sentence,range} : {text,range:source};
 }
