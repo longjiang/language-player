@@ -476,6 +476,16 @@ Disable the native back-swipe on the reader route and its reading-group
 parent only while the PDF reader is active, restoring ordinary navigation on
 close or blur. Preserve EPUB and image-reader navigation behavior.
 
+**Device verification (2026-12-22):** on iPad 10, developer-signed build
+with integrated Metro JS, opened the same Benito Juárez PDF and its source
+page 34 in Clean Text, switched to Show page, swiped to source page 35 and
+back to 34, then selected Show clean text. The same Spanish text and
+translation rendered and the source footer remained 34/52; logs reported
+the same nine parsed blocks for both visits without a second recognition
+request for that round trip. Swipes in restored Clean Text then advanced
+to source page 35 (four blocks) and returned to 34 (nine blocks), without
+returning to Dashboard. The iPad Air TestFlight build 65 was left intact.
+
 ### Original navigation (2026-12-16)
 
 Fit the source inside the available viewport. Pinch to zoom and pan while
