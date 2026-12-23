@@ -64,7 +64,7 @@ interface EpubUploadProps {
   slot?: boolean;
   /** Override the picker button label (the dashboard says "Upload"). */
   buttonLabelKey?: string;
-  /** Short horizontal drop zone for a fixed-footprint dashboard widget. */
+  /** Centered compact drop zone for a fixed-footprint dashboard widget. */
   dense?: boolean;
 }
 
@@ -204,34 +204,36 @@ export function EpubUpload({
           onDragLeave={() => setDragOver(false)}
           onClick={() => fileInputRef.current?.click()}
           onKeyDown={(e) => {
+            // The nested native button already handles its own keyboard click.
+            // Only activate the dashed drop target itself on Enter or Space.
+            if (e.target !== e.currentTarget) return;
             if (e.key === 'Enter' || e.key === ' ') {
               e.preventDefault();
               fileInputRef.current?.click();
             }
           }}
           className={`
-            flex h-full min-h-11 w-full flex-1 cursor-pointer flex-wrap items-center justify-center gap-2 rounded-lg border-2 border-dashed px-2.5 py-1.5 text-center transition-all
+            flex h-full min-h-0 w-full flex-1 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-lg border-2 border-dashed px-2 py-1.5 text-center transition-all hover:border-primary/60 hover:bg-primary/5
             focus:outline-none focus-visible:ring-2 focus-visible:ring-primary
             ${dragOver ? 'border-primary bg-primary/5' : 'border-muted-foreground/30'}
           `}
         >
-          <Upload aria-hidden="true" className="h-4 w-4 shrink-0 text-muted-foreground/60" />
-          <p className="line-clamp-2 min-w-0 flex-1 text-start text-[11px] leading-snug text-muted-foreground">
-            <span id={formatsId} dir="ltr">{formats.join(' · ')}</span>
-          </p>
-          <p id={limitsId} className="shrink-0 text-[11px] font-medium text-muted-foreground">{uploadLimit}</p>
           <Button
             variant="outline"
-            size="xs"
-            className="min-h-8 shrink-0"
+            size="sm"
+            className="shrink-0"
             onClick={(e) => {
               e.stopPropagation();
               fileInputRef.current?.click();
             }}
           >
-            <FileText className="h-3.5 w-3.5" />
+            <Upload aria-hidden="true" className="h-4 w-4" />
             {t(buttonLabelKey)}
           </Button>
+          <div id={formatsId} dir="ltr" className="flex max-w-full flex-wrap justify-center gap-x-2 gap-y-0.5 text-xs font-medium leading-tight text-muted-foreground">
+            {formats.map(format => <span key={format} className="whitespace-nowrap">{format}</span>)}
+          </div>
+          <p id={limitsId} className="max-w-full text-center text-[11px] leading-snug text-muted-foreground">{uploadLimit}</p>
           {input}
         </div>
         {error && (

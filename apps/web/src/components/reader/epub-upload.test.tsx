@@ -55,3 +55,26 @@ it('accepts the exact shared file cap and rejects one additional byte before rea
   expect(failures.map(error => error.reasonKey)).toEqual(Array(5).fill('msg.sync_shelf_reason_size'));
   expect(read).not.toHaveBeenCalled();
 });
+
+it('keeps the dashboard upload action above individually wrapping formats and the size limit', () => {
+  const processed = vi.fn<(result: EpubUploadResult) => void>();
+  const { container, getByRole, getByText } = render(
+    <EpubUpload dense buttonLabelKey="action.upload" onFilesProcessed={processed} />,
+  );
+  const dropzone = getByRole('button', { name: 'msg.drop_epub_here' });
+  const button = getByRole('button', { name: 'action.upload' });
+  const formats = getByText('EPUB').parentElement!;
+  const size = getByText('Up to 128 MB per file');
+  expect(dropzone.className).toContain('flex-col');
+  expect(formats.className).toContain('flex-wrap');
+  expect(button.compareDocumentPosition(formats) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(formats.compareDocumentPosition(size) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect([...formats.children].map(child => child.textContent)).toEqual(['EPUB', 'PDF', 'FB2', 'MOBI', 'AZW3']);
+  const click = vi.spyOn(container.querySelector('input')!, 'click').mockImplementation(() => {});
+  fireEvent.click(button);
+  fireEvent.click(dropzone);
+  fireEvent.keyDown(dropzone, { key: 'Enter' });
+  fireEvent.keyDown(button, { key: 'Enter' });
+  expect(click).toHaveBeenCalledTimes(3);
+  expect(processed).not.toHaveBeenCalled();
+});

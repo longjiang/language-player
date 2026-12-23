@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { View, Text, Pressable, Image, type LayoutChangeEvent } from 'react-native';
 import { router } from 'expo-router';
 import { BookOpen, Upload } from 'lucide-react-native';
-import { isPdfShelfBook, type BookImport } from '@langplayer/shared';
+import { EBOOK_SYNC_MAX_BYTES, isPdfShelfBook, type BookImport } from '@langplayer/shared';
 import { PdfCoverBadge } from '@/components/reader/PdfCoverBadge';
 import { baseCode, BOOK_IMPORT_FORMATS } from '@langplayer/utils';
 import { useLanguage } from '@/contexts/LanguageContext';
@@ -159,20 +159,22 @@ export function BooksWidget({ size, refreshToken = 0 }: DashboardWidgetProps) {
           <Pressable
             onPress={() => void handleUpload()}
             accessibilityRole="button"
-            accessibilityLabel={t('action.upload') + ', ' + BOOK_IMPORT_FORMATS.join(', ')}
-            className="flex-1 items-center justify-center gap-1 rounded-xl border-2 border-dashed border-muted-foreground/30 px-3"
+            accessibilityLabel={t('action.upload') + ', ' + BOOK_IMPORT_FORMATS.join(', ') + ', ' + t('msg.book_upload_limit', { size: EBOOK_SYNC_MAX_BYTES / (1024 * 1024) })}
+            className="flex-1 items-center justify-center gap-1.5 rounded-xl border-2 border-dashed border-muted-foreground/30 px-2 py-1.5"
             testID="dashboard-books-upload"
           >
-            <Upload size={22} color={ICON_MUTED} />
-            <Text className="text-center text-xs text-muted-foreground" numberOfLines={2}>
-              {t('msg.epub_library_empty')}
-            </Text>
-            <Text className="text-center text-[10px] text-muted-foreground">
-              {BOOK_IMPORT_FORMATS.join(' · ')}
-            </Text>
-            <View className="mt-1 rounded-md bg-primary px-3 py-1.5">
-              <Text className="text-xs font-medium text-primary-foreground">{t('action.upload')}</Text>
+            <View className="h-9 flex-row items-center justify-center gap-2 rounded-md border border-input bg-background px-3">
+              <Upload size={16} color={ICON_MUTED} />
+              <Text className="text-sm font-medium text-foreground">{t('action.upload')}</Text>
             </View>
+            <View className="max-w-full flex-row flex-wrap justify-center gap-x-2 gap-y-0.5">
+              {BOOK_IMPORT_FORMATS.map(format => (
+                <Text key={format} className="text-xs font-medium text-muted-foreground">{format}</Text>
+              ))}
+            </View>
+            <Text className="text-center text-[11px] text-muted-foreground">
+              {t('msg.book_upload_limit', { size: EBOOK_SYNC_MAX_BYTES / (1024 * 1024) })}
+            </Text>
             {uploadError && (
               <Text className="text-center text-[10px] leading-snug text-destructive" numberOfLines={2}>
                 {uploadError}

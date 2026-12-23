@@ -123,6 +123,14 @@ amendment supersedes the older wording wherever the two differ.
   and in the full bookshelf. On web and mobile, the Books title and its
   chevron open the bookshelf without resuming the last-read book; tapping
   an individual cover still opens that book.
+- The empty Books widget keeps its existing 2×1 or 2×2 footprint. Its dashed
+  upload area centers a single prominent Upload action with the upload icon,
+  followed by the supported book formats and localized per-file size limit on
+  separate, centered lines. Format labels can wrap between whole formats on
+  narrow widths; the action and limit never squeeze them into a horizontal
+  row. Web keeps the entire drop area clickable and keyboard-operable; native
+  opens the same existing file picker. Loading, error and populated behavior
+  stay unchanged.
 - TV Shows hides any show with neither a poster nor a YouTube thumbnail, and
   hides a tile whose images fail to load.
 - Review has no dots: large blue/red/green numbers on top, labels underneath,
