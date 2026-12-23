@@ -74,9 +74,7 @@ for the December 2026 refresh.
 ## Prioritized screenshot list
 
 Use the same story on each real device; adapt the UI composition to the phone
-or tablet's natural layout. Use an English UI and one coherent learning
-language (e.g. Spanish) for the first localization; optional localized sets
-can use the same priorities with appropriate sample media and words.
+or tablet's natural layout. Use the same story, UI language and learning-language examples consistently throughout a set. The sample language, theme and iPad orientation decisions are tracked under [Open questions](#open-questions).
 
 The first three shots carry the strongest product story. Apple can use all
 ten; Google Play has eight slots per device, so start with 01–08 and use 09–10
@@ -89,16 +87,14 @@ as alternatives when a different emphasis makes sense.
 | 03-dictionary-popup | Instant word lookup | Tap a source word: current tabbed popup with a legible definition, pronunciation/level where relevant and useful sentence context; no obscuring keyboard |
 | 04-explore | Find videos at your level | Populated Explore feed with language and level controls and a realistic media selection |
 | 05-pdf-page | Read an original PDF | Page View of a rights-cleared illustrated or typeset PDF, with saved-word marking or a demonstrated word interaction; preserve page layout |
-| 06-reader-text | Read comfortably | Clean Text View of another readable PDF passage or EPUB; use natural page/translation layout, with relevant glosses if appropriate |
-| 07-vocabulary-test | Find your vocabulary level | A real test question or real completed result with clear next action (the test estimates vocabulary recognition, not general fluency) |
-| 08-review | Retain vocabulary | Populated SRS review card showing the target word and context; use Saved Words only if a review screenshot is less readable |
+| 06-reader-text | Read comfortably | Clean Text View of a readable PDF passage; use natural page/translation layout with relevant glosses if appropriate (see open question 2) |
+| 07-vocabulary-test | Find your vocabulary level | Show the real vocabulary-level test interface with a clear next action (see open question 3; estimates vocabulary recognition, not general fluency) |
+| 08-review | Retain vocabulary | Populated SRS review card showing its target word and context |
 | 09-language-picker | Many learning languages | Open L2 picker with authentic language rows and stored level badges; keyboard dismissed and confirm button visible |
-| 10-ebook-or-saved | Supporting alternate | A separate EPUB passage if #06 used PDF Clean Text View, or a well-populated Saved Words view; pick the stronger distinctive image |
+| 10-tbd | Supporting feature — decision pending | See open question 1; reserve this slot until the feature is chosen |
 
 Do not repeat virtually identical Settings, Profile, Go Pro, search or
-generic lists to fill quotas. A media-filter or an additional reader format
-can replace a lower-priority image when visually clearer, but not a core
-interaction. In-app screenshots must reflect the version being submitted,
+generic lists to fill quotas. In-app screenshots must reflect the version being submitted,
 not a speculative mockup of an unreleased feature.
 
 ## Native-device capture plan and checklist
@@ -256,3 +252,25 @@ uploads recorded yet.
 - [SPEC-067 — Google Play Release Runbook](067-google-play-release-runbook.md)
 - [ARCH-028 — Local Development Runbook](../arch/028-local-development-runbook.md)
 - `apps/mobile/assets/icon.png` — source app icon
+
+
+## Open questions
+
+Resolve these explicitly at capture time; once decided, update the active
+checklist and mark the question resolved. The historical list is not an option.
+
+1. **Shot 10:** Saved Words or a separate EPUB passage? Prefer Saved Words
+   if shots 05–06 already communicate both original-page and clean-text
+   reading, because it demonstrates vocabulary accumulation distinct from
+   reviewing. Choose EPUB instead if the extra format is noticeably stronger
+   and visually distinctive. Compare actual captures before deciding.
+2. **Shot 06:** Confirm PDF Clean Text View versus an EPUB passage. Default to
+   PDF Clean Text View to pair with shot 05; consider EPUB if it communicates
+   the reader feature more effectively without repeating shot 10.
+3. **Shot 07:** Vocabulary Level Test question or completed result? Prefer
+   the state that clearly communicates a real vocabulary estimate and the
+   next action without exposing private test history.
+4. **Capture presentation:** Confirm the target learning language for the
+   English UI listing (Spanish or Chinese examples), light/dark appearance,
+   and portrait or landscape for the 13-inch iPad set. Keep the selected
+   presentation consistent for the final capture set.
