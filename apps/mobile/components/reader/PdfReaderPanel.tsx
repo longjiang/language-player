@@ -22,9 +22,11 @@ import { PaginatedReader } from '@/components/reader/PaginatedReader';
 import { OriginalView, ViewSwitch } from '@/components/reader/OriginalView';
 import { TextRecognitionError } from '@/components/reader/TextRecognitionError';
 import { useEffectiveOffline } from '@/contexts/SyncStatusContext';
-import { isRecognitionOffline, type RecognitionFailure } from '@/lib/reader-recognition-state';
+import { isRecognitionOffline } from '@/lib/reader-recognition-state';
 
 import { useEpubPagination } from '@/hooks/use-epub-pagination';
+import { usePdfCleanText } from '@/hooks/use-pdf-clean-text';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { useSettingsContext } from '@/contexts/SettingsContext';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useT } from '@/hooks/use-t';
@@ -40,8 +42,8 @@ import {
 } from '@/lib/ocr-rerecognize-store';
 import { useIsFocused } from 'expo-router';
 import { useAuth } from '@/contexts/AuthContext';
-import { classifyTextRecognitionError, schedulePdfNeighbors, OCR_RERECOGNIZE_LIMIT } from '@langplayer/shared';
-import { log, logerr } from '@/lib/logger';
+import { schedulePdfNeighbors, OCR_RERECOGNIZE_LIMIT } from '@langplayer/shared';
+import { log } from '@/lib/logger';
 import { normalizePdfKangxiRadicals } from '@langplayer/utils';
 import { ICON_MUTED } from '@/lib/theme-colors';
 
@@ -130,9 +132,14 @@ export function PdfReaderPanel({
 
   /** The page being read and its converted markdown. */
   const [currentPage, setCurrentPage] = useState(initialPage);
-  const [converting, setConverting] = useState(false);
-  const [md, setMd] = useState('');
-  const [ocrError, setOcrError] = useState<{ page: number; kind: RecognitionFailure } | null>(null);
+  const documentKey = JSON.stringify([uri, sourceId]);
+  const recognizePage = useCallback((page: number, fresh: boolean) =>
+    ocrPdfPage(uri, page, { digest: sourceId, fresh }), [uri, sourceId]);
+  const {
+    text: cleanText, converting, failure: ocrFailure, load: loadCleanText,
+    cancelPending, setOfflineFailure,
+  } = usePdfCleanText(documentKey, currentPage, recognizePage);
+  const md = cleanText?.markdown ?? '';
   /** Forced Re-recognize attempts used for the current page on this device. */
   const [reRecognizeUsed, setReRecognizeUsed] = useState<number | null>(null);
   const reRecognizeInFlight = useRef(false);
@@ -172,7 +179,8 @@ export function PdfReaderPanel({
     l2Code: l2Lang.code,
     showTranslation,
     translationSplit: display.translationSplit,
-    resetKey: `pdf-${currentPage}`,
+    resetKey: JSON.stringify([sourceId, currentPage, cleanText?.revision ?? 0]),
+    preParsedBlocks: cleanText?.blocks ?? null,
     singlePage: true,
   });
 
@@ -205,40 +213,22 @@ export function PdfReaderPanel({
   }, [pageCount, renderThumb]);
 
   // ── Page conversion ──
-  const conversion = useRef(0);
-  const textPage = useRef<number | null>(null);
   const openPage = useCallback(async (page: number, opts?: { fresh?: boolean; text?: boolean }) => {
+    if (page < 1 || page > pageCount) return;
     if (original && !opts?.text) {
       if (currentPage === page) return;
+      cancelPending();
       setPreviewRaster(null);
       setPreviewFailed(false);
       setCurrentPage(page);
       onPageChange?.(page);
       return;
     }
-    const keepText = textPage.current === page;
-    textPage.current = page;
-    const request = ++conversion.current;
     setCurrentPage(page);
-    setConverting(true);
-    if (!keepText) setMd('');
-    setOcrError(null);
-    // Persist the resume point when the page is chosen, not when OCR finishes:
-    // a slow or failed conversion must still remember where the reader is.
+    // Persist the resume point when chosen, not after recognition finishes.
     onPageChange?.(page);
-    try {
-      const markdown = await ocrPdfPage(uri, page, { digest: sourceId, fresh: opts?.fresh });
-      if (request === conversion.current) setMd(markdown);
-    } catch (err) {
-      const detail = (err as Error)?.message ?? String(err);
-      const kind = classifyTextRecognitionError(err, isRecognitionOffline());
-      if (kind === 'offline') log(`[pdf] page ${page} conversion offline: ${detail}`);
-      else logerr(`[pdf] page ${page} conversion failed: ${detail}`);
-      if (request === conversion.current) setOcrError({ page, kind });
-    } finally {
-      if (request === conversion.current) setConverting(false);
-    }
-  }, [uri, sourceId, onPageChange, original, currentPage]);
+    await loadCleanText(page, !!opts?.fresh);
+  }, [pageCount, onPageChange, original, currentPage, cancelPending, loadCleanText]);
 
   const { user } = useAuth();
   const focused = useIsFocused();
@@ -335,7 +325,7 @@ export function PdfReaderPanel({
     const used = reRecognizeUsed ?? 0;
     if (used >= OCR_RERECOGNIZE_LIMIT) return;
     if (isRecognitionOffline()) {
-      setOcrError({ page: currentPage, kind: 'offline' });
+      setOfflineFailure(currentPage);
       return;
     }
     reRecognizeInFlight.current = true;
@@ -351,13 +341,13 @@ export function PdfReaderPanel({
     } finally {
       reRecognizeInFlight.current = false;
     }
-  }, [currentPage, converting, reRecognizeUsed, sourceId, openPage]);
+  }, [currentPage, converting, reRecognizeUsed, sourceId, openPage, setOfflineFailure]);
 
   // Keep the previous OCR result while browsing scans. Only convert a
   // different source when returning to text.
   const toggleOriginal = () => {
-    if (original && currentPage && currentPage !== textPage.current) {
-      void openPage(currentPage, { text: true });
+    if (original && currentPage && !cleanText && !converting) {
+      void openPage(currentPage, { text: true, fresh: ocrFailure?.freshRetry });
     }
     setOriginal(!original);
   };
@@ -524,19 +514,28 @@ export function PdfReaderPanel({
         />
       );
     }
-    const hasText = textPage.current === currentPage && !!md.trim();
-    const failure = ocrError?.page === currentPage ? ocrError.kind : null;
-    if (converting && !hasText) {
+    const hasText = !!cleanText;
+    const failure = ocrFailure?.kind ?? null;
+    const retry = () => void openPage(currentPage, { text: true, fresh: ocrFailure?.freshRetry });
+    // Do not render the previous page's blocks during the hook's effect commit.
+    // A recognised result is published atomically with its parsed block array.
+    const ready = !!cleanText && pagination.blocks === cleanText.blocks && pagination.hasMeasured;
+    if (!ready) {
       return (
-        <View className="flex-1 items-center justify-center">
-          <ActivityIndicator size="large" color={ICON_MUTED} />
-          <Text className="mt-3 text-sm text-muted-foreground">{t('msg.recognizing_text')}</Text>
-        </View>
+        <PdfTextPendingPage page={currentPage} pageCount={pageCount}
+          select={page => { void openPage(page, { text: true }); }}>
+          {failure && !hasText && !converting ? (
+            <TextRecognitionError source="pdf" kind={failure} onRetry={retry} onOriginal={toggleOriginal} />
+          ) : !hasText && !converting ? (
+            <TextRecognitionError source="pdf" kind="failed" onRetry={retry} onOriginal={toggleOriginal} />
+          ) : (
+            <View className="flex-1 items-center justify-center">
+              <ActivityIndicator size="large" color={ICON_MUTED} />
+              <Text className="mt-3 text-sm text-muted-foreground">{t('msg.recognizing_text')}</Text>
+            </View>
+          )}
+        </PdfTextPendingPage>
       );
-    }
-    const retry = () => void openPage(currentPage, { text: true });
-    if (failure && !hasText) {
-      return <TextRecognitionError source="pdf" kind={failure} onRetry={retry} onOriginal={toggleOriginal} />;
     }
     return (
       <View className="min-h-0 flex-1">
@@ -673,4 +672,25 @@ export function PdfReaderPanel({
       </Modal>
     </View>
   );
+}
+
+/** Keep page-turn gestures local even when no text blocks are mounted. The
+ * normal PaginatedReader handles gestures once its exact page is renderable. */
+function PdfTextPendingPage({ page, pageCount, select, children }: {
+  page: number; pageCount: number; select: (page: number) => void; children: React.ReactNode;
+}) {
+  const gesture = Gesture.Pan()
+    .enabled(pageCount > 1)
+    .activeOffsetX([-15, 15])
+    .failOffsetY([-40, 40])
+    .runOnJS(true)
+    .onEnd(event => {
+      const direction = event.translationX < -64 || event.velocityX < -800 ? 1
+        : event.translationX > 64 || event.velocityX > 800 ? -1 : 0;
+      const target = page + direction;
+      if (direction && target >= 1 && target <= pageCount) select(target);
+    });
+  return <GestureDetector gesture={gesture}>
+    <View collapsable={false} className="flex-1">{children}</View>
+  </GestureDetector>;
 }

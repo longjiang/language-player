@@ -603,7 +603,9 @@ export function useEpubPagination({
     paginationLog(`[Pagination] 🔁 reset resetKey=${resetKey ?? 'null'}`);
     setBlocks(null);
     setPageBreaks([]);
-    setHasMeasured(false);
+    // One source page never needs page-break measurement. In particular, the
+    // same parsed block array can be reused after browsing PDF originals.
+    setHasMeasured(singlePage);
     setMeasuredBlockCount(0);
     setLazyPageStart(null);
     setLazyPageEnd(null);
@@ -672,9 +674,12 @@ export function useEpubPagination({
     // Estimate mode: 0 keeps the hidden measuring view empty until the seek
     // sets the window (MAX would render the whole book for a frame).
     setMeasuredWindow(estimate ? 0 : (measureChunkSize ?? Number.MAX_SAFE_INTEGER));
-  }, [resetKey, measureChunkSize]);
+  }, [resetKey, measureChunkSize, singlePage]);
 
   // ── Use pre-parsed whole-book blocks, or parse markdown when text changes ──
+  // The reset above clears blocks even when two source pages have identical
+  // markdown or the same cached blocks. Rehydrate on a single-page reset too.
+  const parseResetKey = singlePage ? resetKey : null;
   useEffect(() => {
     if (preParsedBlocks) {
       paginationLog(`[Pagination] 📚 pre-parsed blocks=${preParsedBlocks.length}`);
@@ -691,7 +696,7 @@ export function useEpubPagination({
       paginationWarn(`[Pagination] ⚠️ markdown parse failed — blocks=null`);
       setBlocks(null);
     }
-  }, [text, preParsedBlocks]);
+  }, [text, preParsedBlocks, parseResetKey]);
 
   // ── Lazy pagination (EPUB whole-book mode, web-style) ──
   // Build prefix chars once for estimated page numbers / go-to-page jumps.

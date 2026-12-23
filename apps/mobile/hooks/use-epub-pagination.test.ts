@@ -34,3 +34,34 @@ it('translates consecutive PDF pages with identical local block indices', async 
     vi.unstubAllGlobals();
   }
 });
+
+it('restores identical single-page markdown and pre-parsed blocks after reset', async () => {
+  const text = 'same cached recognition';
+  const blocks = [{ kind: 'text' as const, type: 'paragraph' as const, text, formats: [] }];
+  const { result, rerender } = renderHook((resetKey: string) => useEpubPagination({
+    text, resetKey, preParsedBlocks: blocks, singlePage: true,
+    l1Code: 'en', l2Code: 'es', showTranslation: false,
+  }), { initialProps: 'pdf-34' });
+  await waitFor(() => expect(result.current.visibleBlocks).toBe(blocks));
+  rerender('pdf-35');
+  await waitFor(() => {
+    expect(result.current.visibleBlocks).toBe(blocks);
+    expect(result.current.hasMeasured).toBe(true);
+  });
+  rerender('pdf-34');
+  await waitFor(() => {
+    expect(result.current.visibleBlocks).toBe(blocks);
+    expect(result.current.hasMeasured).toBe(true);
+  });
+});
+
+it('rehydrates same markdown without pre-parsed blocks after single-page reset', async () => {
+  const text = 'identical cached text';
+  const { result, rerender } = renderHook((resetKey: string) => useEpubPagination({
+    text, resetKey, singlePage: true, l1Code: 'en', l2Code: 'es', showTranslation: false,
+  }), { initialProps: 'pdf-34' });
+  await waitFor(() => expect(result.current.visibleBlocks?.length).toBe(1));
+  rerender('pdf-35');
+  await waitFor(() => expect(result.current.visibleBlocks?.length).toBe(1));
+  expect(result.current.hasMeasured).toBe(true);
+});

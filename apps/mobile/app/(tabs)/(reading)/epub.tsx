@@ -8,7 +8,7 @@ import { useLanguage } from '@/contexts/LanguageContext';
 import { useSettingsContext } from '@/contexts/SettingsContext';
 import { useT } from '@/hooks/use-t';
 import { useResponsive } from '@/hooks/use-responsive';
-import { useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useNavigation } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useEpub } from '@/hooks/use-epub';
 import { isOfflineModeEnabled } from '@/lib/offline-mode';
@@ -56,6 +56,7 @@ const SAVE_LOCATION_DEBOUNCE_MS = 800;
 
 export default function EpubReaderScreen() {
   const { view } = useLocalSearchParams<{ view?: string }>();
+  const navigation = useNavigation();
   const { l1Lang, l2Lang } = useLanguage();
   const { display, updateDisplay, getL2, updateL2, tokenizedText } = useSettingsContext();
   const t = useT();
@@ -674,6 +675,21 @@ export default function EpubReaderScreen() {
       return () => setImmersed(false);
     }, [readerActive, setImmersed]),
   );
+
+  // The nested reading stack and its parent route can both claim iOS
+  // back-swipes. While a PDF is open, these gestures belong to the document,
+  // including its loading/error states instead of popping to Dashboard.
+  const pdfReaderActive = readerActive && !!epub.pdfDoc;
+  useFocusEffect(useCallback(() => {
+    if (!pdfReaderActive) return;
+    const parent = navigation.getParent();
+    navigation.setOptions({ gestureEnabled: false });
+    parent?.setOptions({ gestureEnabled: false });
+    return () => {
+      navigation.setOptions({ gestureEnabled: true });
+      parent?.setOptions({ gestureEnabled: true });
+    };
+  }, [navigation, pdfReaderActive]));
 
   // Reset the overlay chrome whenever the reader is not active.
   useEffect(() => {

@@ -452,6 +452,30 @@ back to Page View; the current PDF thumbnail in Text View also does this.
 or paging through the PDF in Page View does not start OCR. The standalone
 image reader keeps its existing starting view and independent shelf preview.
 
+#### Mobile Clean Text page-state recovery (2026-12-22)
+
+Reproduced on iPad Air TestFlight build 65: Clean Text worked on Benito Juárez PDF page 34; switching to Show page, swiping to page 35 and back to 34, then selecting Show clean text produced a blank screen.
+
+Clean Text must be tied to the PDF identity and source page, not just a
+mutable recognition-page marker. Keep the last **successful, renderable**
+OCR result while browsing originals; only reuse it when its page and document
+match. Browsing away and back to that page must restore its parsed blocks even
+when the markdown string and cached result are unchanged. Changing pages
+invalidates an in-flight recognition response, and stale blocks cannot appear
+under the new page number. Identical markdown on distinct pages still resets
+the single-page pagination state.
+
+Empty or unrenderable recognition is a recoverable recognition failure, not a
+successful empty page. Show Retry and Show page; Retry on unrenderable cached
+markdown requests fresh recognition rather than repeating the bad cache.
+Keep an earlier good result when a same-page re-recognition fails. The active
+PDF reader owns horizontal gestures during recognition, failure, and content:
+swiping turns adjacent PDF pages (without wrapping), never navigates back to
+the dashboard. The explicit Close button still closes the book normally.
+Disable the native back-swipe on the reader route and its reading-group
+parent only while the PDF reader is active, restoring ordinary navigation on
+close or blur. Preserve EPUB and image-reader navigation behavior.
+
 ### Original navigation (2026-12-16)
 
 Fit the source inside the available viewport. Pinch to zoom and pan while
