@@ -163,6 +163,7 @@ docs/
 | 145 | [Web Reader search](specs/145-web-reader-search.md) | 4 | ✅ Complete |
 
 | 147 | [Mobile keyboard input visibility](specs/147-mobile-keyboard-input-visibility.md) | — | 🔄 In progress |
+| 149 | [Consistent search and filter fields](specs/149-consistent-search-fields.md) | — | ✅ Complete |
 
 ## ADRs
 

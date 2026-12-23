@@ -231,6 +231,8 @@
 
 ## Currently Working On
 
+- **Search/filter field consistency (SPEC-149):** implemented and verified locally 2026-12-23; shared in-field icons across web/native and representative Brave/iPad checks complete. Deployment not requested.
+
 - **Cross-platform promotion (SPEC-133):** shipped 2026-12-08 — `/get-apps`
   with per-platform anchors, the web/extension/mobile About rows, review-page
   footers, the extension's save-card banner with synced per-account dismissals,
