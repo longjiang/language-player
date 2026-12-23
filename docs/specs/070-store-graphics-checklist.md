@@ -74,7 +74,7 @@ for the December 2026 refresh.
 ## Prioritized screenshot list
 
 Use the same story on each real device; adapt the UI composition to the phone
-or tablet's natural layout. Use the same story, UI language and learning-language examples consistently throughout a set. **Capture every screenshot in dark mode**, on every platform and device size. The sample language and iPad orientation decisions are tracked under [Open questions](#open-questions).
+or tablet's natural layout. Use the same story, UI language and learning-language examples consistently throughout a set. **Capture every screenshot in dark mode, signed in to an account with an active Pro subscription**, on every platform and device size. The sample language and iPad orientation decisions are tracked under [Open questions](#open-questions).
 
 The first three shots carry the strongest product story. Apple can use all
 ten; Google Play has eight slots per device, so start with 01–08 and use 09–10
@@ -123,7 +123,7 @@ Identical editorial content does not establish a matching native layout.
 
 **Capture/export workflow:**
 
-1. Configure an isolated sample profile and rights-cleared sample materials. Select dark mode in the app and verify it is active before capturing every shot.
+1. Configure an isolated sample profile with a legitimate active Pro subscription and rights-cleared sample materials. Select dark mode in the app and verify both the theme and Pro entitlement before capturing every shot. Do not change subscription entitlements or purchase a plan solely for this procedure; use an authorized existing Pro account. Avoid showing personal account or billing information.
    Navigate manually or through current app-supported deep links; wait for
    actual video, saved cards, test data or reader content.
 2. For a physical device, use its native screen capture or the existing
@@ -271,5 +271,5 @@ checklist and mark the question resolved. The historical list is not an option.
    the state that clearly communicates a real vocabulary estimate and the
    next action without exposing private test history.
 4. **Capture presentation:** Confirm the target learning language for the
-   English UI listing (Spanish or Chinese examples) and portrait or landscape for the 13-inch iPad set. Dark mode is already decided for every capture. Keep the selected
+   English UI listing (Spanish or Chinese examples) and portrait or landscape for the 13-inch iPad set. Dark mode and an active Pro subscription are already decided for every capture. Keep the selected
    presentation consistent for the final capture set.
