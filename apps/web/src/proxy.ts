@@ -156,6 +156,7 @@ function routeRequest(req: NextRequest) {
     isConfirmPage ||
     isVerifiedPage ||
     pathname === '/language-select' ||
+    pathname === '/support' ||
     pathname === '/docs' ||
     pathname.startsWith('/docs/');
 

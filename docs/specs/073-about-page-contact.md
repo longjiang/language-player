@@ -96,7 +96,21 @@ Label: `title.tokenizer_test`.
 - Add `/{l1}/{l2}/about` which renders the `AboutDialog` open on mount; closing
   it navigates back to Explore
 - The About UI itself remains a modal — the route is only a stable URL target
-- Classic's `/contact-us` internally redirects (308) to this route (SPEC-071)
+- Classic's `/contact-us` now redirects (308) to the public support page (§3.7; SPEC-071)
+
+### 3.7 Public support page (App Store support URL)
+
+`/support` is a public, L2-independent, server-rendered route. As with
+`/docs`, optional `?l1=<supported UI locale>` selects the language, otherwise
+the browser language is resolved with English fallback. Use the shared
+translation catalog for the page heading, support copy and link labels.
+The support email `support@zerotohero.ca` is visibly printed and linked with
+`mailto:`; the established Discord invite and documentation for the same
+locale are available without authentication, client JavaScript or a dialog.
+The legacy `/{l1}/{l2}/contact-us` URL redirects to `/support?l1={l1}` so
+already-published support URLs remain functional. The About dialog stays
+available independently. Recommended App Store Connect Support URL:
+`https://languageplayer.io/support?l1=en`.
 
 ## 4. Layout
 
@@ -198,8 +212,8 @@ New key (added through the `translations.csv` workflow):
 - About is a modal dialog in both apps (mobile no longer has an `/about` route)
 - Mobile About renders as a bottom sheet on phones and a centered dialog on
   larger screens
-- Web `/{l1}/{l2}/about` opens the About dialog and Classic `/contact-us`
-  redirects to it
+- Web `/{l1}/{l2}/about` opens the About dialog; Classic `/contact-us`
+  redirects to the public support page (§3.7)
 - Email support row opens `mailto:jon.long@zerotohero.ca`
 - Discord row opens `https://discord.gg/D7vKcuKXuA`
 - Documentation link navigates to docs in both apps

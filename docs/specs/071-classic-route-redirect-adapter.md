@@ -161,7 +161,7 @@ These exact path shapes exist in both apps and must never redirect:
 | `/{l1}/{l2}/youtube/search/:term?` | `/{l1}/{l2}/search?q=:term` | Term → `q`; `:start?` dropped |
 | `/{l1}/{l2}/youtube/import` | `/{l1}/{l2}/search` | |
 | `/{l1}/{l2}/my-text` | `/{l1}/{l2}/reader` | Notes reader |
-| `/{l1}/{l2}/contact-us` | `/{l1}/{l2}/about` | Opens the About dialog (SPEC-073) |
+| `/{l1}/{l2}/contact-us` | `/support?l1={l1}` | Public support page (SPEC-073 §3.7) |
 | `/{l1}/{l2}/recommended-video` | `/{l1}/{l2}/explore` | Classic redirects to the first recommendation; explore is the safe web landing |
 | `/{l1}/{l2}/saved-phrases` (+ `:initId?`) | `/{l1}/{l2}/saved-words` | `:initId?` dropped |
 | `/{l1}/{l2}/dictionary/:dictionaryId/:entryId` | `/{l1}/{l2}/dictionary/entry/:dictionaryId/:entryId` | Classic entry deep link (e.g. `/dictionary/edict/92130`) |
@@ -507,10 +507,10 @@ Track as its own spec (e.g. SPEC-074) when scheduled.
 
 ### 8.4 Support / contact page
 
-**Resolved by SPEC-073.** Contact now lives in the About dialog (email support
-and Discord server as chevron links). Web has a thin `/{l1}/{l2}/about`
-deep-link route that opens the dialog, and Classic's `/contact-us` internally
-redirects (308) to it.
+**Resolved by SPEC-073.** Contact is available in the About dialog, and the
+public support page at `/support?l1={l1}` provides visible email, Discord,
+and documentation links without sign-in or JavaScript. Classic's
+`/contact-us` redirects (308) to the public page.
 
 A dedicated docs entry for contact remains optional.
 
@@ -641,7 +641,7 @@ curl -sSI "https://language-player.netlify.app/en/ja/books" | head -8
 | [Subscribed channels](https://language-player.netlify.app/en/ja/youtube/subscriptions) | `/en/ja/my-channels` |
 | [YouTube Import](https://language-player.netlify.app/en/ja/youtube/import) | `/en/ja/search` |
 | [My Text](https://language-player.netlify.app/en/ja/my-text) | `/en/ja/reader` |
-| [Contact](https://language-player.netlify.app/en/ja/contact-us) | `/en/ja/about` |
+| [Contact](https://language-player.netlify.app/en/ja/contact-us) | `/support?l1=en` |
 | [Recommended Video](https://language-player.netlify.app/en/ja/recommended-video) | `/en/ja/explore` |
 | [Saved Phrases](https://language-player.netlify.app/en/ja/saved-phrases) | `/en/ja/saved-words` |
 | [Channel](https://language-player.netlify.app/en/ja/youtube/channel/UC123) | `/en/ja/channel/UC123` |

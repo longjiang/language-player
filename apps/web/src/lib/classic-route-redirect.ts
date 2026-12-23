@@ -39,6 +39,7 @@ const WEB_ROUTE_PATTERNS = [
   '/auth/confirm',
   '/auth/verified',
   '/docs',
+  '/support',
   '/docs/:slug+',
   '/:l1/:l2',
   '/:l1/:l2/channel/:channelId',
@@ -183,7 +184,7 @@ const LEGACY_ALIASES: AliasRule[] = [
   },
   {
     pattern: '/:l1/:l2/contact-us',
-    to: (params) => `/${params.l1}/${params.l2}/about`,
+    to: (params) => `/support?l1=${params.l1}`,
   },
   {
     pattern: '/:l1/:l2/recommended-video',

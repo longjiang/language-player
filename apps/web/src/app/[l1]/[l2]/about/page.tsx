@@ -7,8 +7,8 @@ import { AboutDialog } from '@/components/about/about-dialog';
 
 /**
  * Deep-link route for the About dialog (SPEC-073). The About UI itself stays
- * a modal; this route exists so Classic's `/contact-us` links can redirect to
- * a stable URL that opens the dialog. Closing navigates back to Explore.
+ * a modal with a stable direct URL. The public contact page lives separately
+ * at /support. Closing navigates back to Explore.
  */
 export default function AboutRoute() {
   const [open, setOpen] = useState(true);

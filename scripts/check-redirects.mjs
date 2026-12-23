@@ -36,7 +36,7 @@ const CASES = [
   { name: 'Subscribed channels', path: '/en/ja/youtube/subscriptions', kind: 'alias', expected: '/en/ja/my-channels' },
   { name: 'YouTube Import', path: '/en/ja/youtube/import', kind: 'alias', expected: '/en/ja/search' },
   { name: 'My Text', path: '/en/ja/my-text', kind: 'alias', expected: '/en/ja/reader' },
-  { name: 'Contact', path: '/en/ja/contact-us', kind: 'alias', expected: '/en/ja/about' },
+  { name: 'Contact', path: '/en/ja/contact-us', kind: 'alias', expected: '/support?l1=en' },
   { name: 'Recommended Video', path: '/en/ja/recommended-video', kind: 'alias', expected: '/en/ja/explore' },
   { name: 'Saved Phrases', path: '/en/ja/saved-phrases', kind: 'alias', expected: '/en/ja/saved-words' },
   { name: 'Channel', path: '/en/ja/youtube/channel/UC123', kind: 'alias', expected: '/en/ja/channel/UC123' },
