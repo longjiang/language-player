@@ -210,6 +210,8 @@ entry.
 One key everywhere: **SHA-256 of the file bytes**. It is the server dedupe key, the integrity
 check, and the sync key for `epub_book`. There is no separate MD5.
 
+Web must compute the actual SHA-256 even on local HTTP origins without Web Crypto. Opening an existing local book uses its stored identity and must not re-import the bytes, create a second local copy, reset its metadata, or retry an invalid fallback ID. An explicit shelf URL is consumed once a book is successfully opened; refreshing then resumes that book, while closing it keeps the shelf visible.
+
 1. **Client computes SHA-256 before upload.** Web: `crypto.subtle` on a secure context, with the
    existing `sha256Hex` fallback in `apps/web/src/lib/epub-store.ts`. Mobile: a SHA-256 over the
    file (`js-sha256` supports chunked update, SPEC-065). The hash is computed in the import

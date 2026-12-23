@@ -22,6 +22,7 @@
  *    transient, so the UI can offer the recovery (Remove → re-import).
  */
 
+import { bookContentHash } from '@/lib/book-content-hash';
 import type { BookLocation } from '@/lib/epub-book-types';
 import { epubLog, epubStorageErr, epubWarn } from '@/lib/epub-log';
 
@@ -389,14 +390,7 @@ export interface SpineIndexRecord {
 
 /** SHA-256 hex digest of an ArrayBuffer. */
 export async function sha256Hex(data: ArrayBuffer): Promise<string> {
-  if (typeof crypto !== 'undefined' && crypto.subtle) {
-    const digest = await crypto.subtle.digest('SHA-256', data);
-    return Array.from(new Uint8Array(digest))
-      .map(b => b.toString(16).padStart(2, '0'))
-      .join('');
-  }
-  // Non-secure context fallback — deterministic per file name + size.
-  return `fn-${data.byteLength}`;
+  return bookContentHash(data);
 }
 
 function baseMeta(id: string, fileName: string, fileSize: number): EpubMeta {

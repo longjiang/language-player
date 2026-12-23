@@ -194,7 +194,7 @@ it('uses a private cover slot and sends a JPEG multipart file', async () => {
 it('rejects oversized books before contacting the shelf API', async () => {
   authenticatedFetchMock.mockClear();
   await expect(initShelfUpload({
-    kind: 'ebook', l2: 'es', sha256: 'a'.repeat(64), byteSize: 32 * 1024 * 1024 + 1,
+    kind: 'ebook', l2: 'es', sha256: 'a'.repeat(64), byteSize: 128 * 1024 * 1024 + 1,
   })).rejects.toMatchObject({ status: 413, code: 'file_too_large' });
   expect(authenticatedFetchMock).not.toHaveBeenCalled();
 });

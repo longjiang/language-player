@@ -483,16 +483,11 @@ export function useEpub(): UseEpubReturn {
     importLanguage?: string | null,
     opts?: { skipExisting?: boolean },
   ): Promise<{ b: EpubBook | null; id: string; existing: boolean } | null> => {
-    let id: string;
-    try {
-      id = await sha256Hex(data);
-    } catch {
-      id = `fn-${fName}-${data.byteLength}`;
-    }
+    const id = await sha256Hex(data);
     setError(null);
     // Content-hash dedupe (import path only): if the book is already in the
-    // library, skip re-parsing/re-saving. openBook does NOT pass skipExisting,
-    // because opening a stored book must re-parse the model to resume.
+    // library, skip re-parsing/re-saving. Opening an existing book never
+    // calls the import path.
     // A record that cannot be read is treated as absent: the import then
     // overwrites it with fresh, readable bytes (the recovery path).
     let existing: StoredEpub | null = null;
@@ -627,13 +622,27 @@ export function useEpub(): UseEpubReturn {
       return null;
     }
 
-    const parsed = await parseAndStore(stored.data, stored.meta.fileName);
-    if (!parsed?.b) {
-      // `parseAndStore` already set the error ('msg.epub_parse_error').
-      if (!opts?.quiet) setOpenFailureId(id);
+    // Opening is not importing: retain the stored ID, language and progress.
+    // Rehashing/saving here used to create a second record on local HTTP.
+    let b: EpubBook;
+    try {
+      b = await EpubBook.open(stored.data);
+    } catch (err) {
+      epubErr('parse failed:', err);
+      setOpenBookId(null);
+      if (!opts?.quiet) setError('msg.epub_parse_error');
+      failOpen('unreadable');
       return null;
     }
-    const { b } = parsed;
+    if (b.coverUrl && !stored.meta.coverUrl) {
+      await updateEpubMeta(id, { coverUrl: b.coverUrl });
+    }
+    const cachedIndex = await loadBookIndex(id).catch(() => null);
+    if (!cachedIndex) {
+      void computeAndPersistIndex(b, id).catch((err) => {
+        epubStorageErr(`search index build failed for ${id}: ${errMessage(err)}`);
+      });
+    }
     pdfMetaRef.current = null;
     setPdfDoc(null);
     setOpenBook(b);
@@ -695,7 +704,7 @@ export function useEpub(): UseEpubReturn {
       epubLog(`progress sync: could not queue the position for ${id.slice(0, 12)} (${errMessage(err)})`);
     }
     return start;
-  }, [parseAndStore, setOpenBook, markUnreadable, clearUnreadable]);
+  }, [computeAndPersistIndex, setOpenBook, markUnreadable, clearUnreadable]);
 
   /** Add a file to the bookshelf without opening it. */
   const addBook = useCallback(async (
@@ -706,12 +715,7 @@ export function useEpub(): UseEpubReturn {
     if (/\.pdf$/i.test(fName)) {
       // PDF: first page rendered at import becomes the shelf cover; the
       // reader opens the thumbnails grid and converts pages on demand.
-      let id: string;
-      try {
-        id = await sha256Hex(data);
-      } catch {
-        id = `fn-${fName}-${data.byteLength}`;
-      }
+      const id = await sha256Hex(data);
       // An unreadable existing record is treated as absent — the save below
       // replaces it (same recovery as the EPUB import path).
       let existing: StoredEpub | null = null;

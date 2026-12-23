@@ -18,6 +18,7 @@
  * upload leaves the local copy usable and retries on the next open.
  */
 
+import { bookContentHash } from '@/lib/book-content-hash';
 import { EBOOK_SYNC_MAX_BYTES } from '@langplayer/shared';
 import { PYTHON_API_URL } from '@/lib/api-url';
 import { authenticatedFetch } from '@/lib/authenticated-fetch';
@@ -405,13 +406,7 @@ export async function applyShelfDowngrade(): Promise<{ removed: ShelfItem[]; kep
 
 /** A SHA-256 hex digest, chunked so a large EPUB never becomes one string. */
 export async function sha256OfBlob(blob: Blob): Promise<string> {
-  if (typeof crypto !== 'undefined' && crypto.subtle) {
-    const buffer = await blob.arrayBuffer();
-    const digest = await crypto.subtle.digest('SHA-256', buffer);
-    return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
-  }
-  // Non-secure context: the library's own id is the fallback (see epub-store).
-  return `fn-${blob.size}`;
+  return bookContentHash(await blob.arrayBuffer());
 }
 
 

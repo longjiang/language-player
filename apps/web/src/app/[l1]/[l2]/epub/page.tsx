@@ -21,6 +21,7 @@ import { useEpub, markerForLocation } from '@/hooks/use-epub';
 import { useShelf } from '@/hooks/use-shelf';
 import { ebookShelf, createBookImports, type BookImport } from '@langplayer/shared';
 import { useBookCovers } from '@/hooks/use-book-covers';
+import { consumeEpubShelfIntent } from '@/lib/epub-reader-url';
 import { clearUploadFailed, setAvailableOffline, sha256OfBlob } from '@/lib/shelf-sync';
 import {
   FirstEnablePrompt,
@@ -264,14 +265,18 @@ export default function EpubPage() {
   // it. The flag lives per device (it describes what this screen was doing), not
   // in the synced progress row.
   useEffect(() => {
-    if (!epub.openBookId) return;
+    if (!epub.openBookId || (!epub.book && !epub.pdfDoc)) return;
+    // The dashboard's shelf link is a one-time navigation intent, not a
+    // permanent refresh override. Keep other query parameters intact.
+    const url = consumeEpubShelfIntent(window.location.href);
+    if (url) window.history.replaceState(window.history.state, '', url);
     try {
       window.sessionStorage.setItem(LAST_OPEN_BOOK_KEY, epub.openBookId);
       window.sessionStorage.removeItem(LAST_BOOK_CLOSED_KEY);
     } catch {
       /* private mode: auto-open simply does not happen */
     }
-  }, [epub.openBookId]);
+  }, [epub.openBookId, epub.book, epub.pdfDoc]);
 
   // Load the bookshelf on mount and auto-open the last-read book in the
   // current L2 (books are tagged with the L2 they were uploaded under — same
