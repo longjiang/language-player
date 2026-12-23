@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
 import { LanguagePickerNarrow } from './language-picker-narrow';
+import { LanguagePickerWide } from './language-picker-wide';
 
 vi.mock('@/hooks/use-t', () => ({ useT: () => (key: string) => key }));
 
@@ -64,5 +65,36 @@ describe('language picker switcher levels', () => {
     expect(screen.getByRole('button', { name: /French/ }).querySelector('.lucide-flask-conical')).toBeNull();
     rerender(<LanguagePickerNarrow {...picker} activeTab="l1" filteredL1={filteredL2} isSwitcher />);
     expect(screen.queryByRole('img', { name: 'label.experimental' })).toBeNull();
+  });
+});
+
+describe('fixed physical language row ordering', () => {
+  afterEach(cleanup);
+  const rtlPicker = { ...picker, filteredL1: [{ title: '', data: ['en', 'ar'] }],
+    filteredL2: [{ title: 'Popular', data: ['fr', 'es'] }],
+    getNameL1: (code: string) => code === 'ar' ? 'العربية' : 'English',
+    getName: (code: string) => code === 'fr' ? 'الفرنسية' : 'الإسبانية', l2Rtl: true };
+  function assertRow(name: string, code: string) {
+    const row = screen.getByRole('button', { name: new RegExp(name) });
+    const nameSpan = screen.getByText(name);
+    expect(row.getAttribute('dir')).toBe('ltr');
+    expect(nameSpan.getAttribute('dir')).toBe('rtl');
+    expect(nameSpan.classList.contains('text-left')).toBe(true);
+    expect(row.lastElementChild?.textContent).toBe(code);
+  }
+  it('keeps an Arabic native self-name on the left and AR on the right in the narrow switcher', () => {
+    render(<LanguagePickerNarrow {...rtlPicker} activeTab="l1" isSwitcher />);
+    assertRow('العربية', 'AR');
+  });
+  it('keeps translated RTL names and L2 level badges in fixed narrow row order', () => {
+    render(<LanguagePickerNarrow {...rtlPicker} activeTab="l2" isSwitcher />);
+    assertRow('الفرنسية', 'FR');
+    const row = screen.getByRole('button', { name: /الفرنسية/ });
+    expect(row.textContent!.indexOf('A2')).toBeLessThan(row.textContent!.lastIndexOf('FR'));
+  });
+  it('also preserves physical code placement in both wide picker columns', () => {
+    render(<LanguagePickerWide {...rtlPicker} />);
+    assertRow('العربية', 'AR');
+    assertRow('الإسبانية', 'ES');
   });
 });

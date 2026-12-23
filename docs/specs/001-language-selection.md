@@ -91,3 +91,7 @@ the experimental label with foreground text on a muted background.
 ## Experimental L2 badge rule (2026-12-22)
 
 All L2 pickers and the public supported-language list use the shared experimental predicate: missing dedicated tokenizer **or** missing validated vocabulary-level assessment coverage (SPEC-124, SPEC-126 and SPEC-127; HSK counts for modern Chinese, but Literary Chinese remains experimental because it has only reference vocabulary, not a valid placement test). A badge does not disable the language's available features. Do not show this L2 completeness badge for L1. See ARCH-025 for the tokenizer inventory, the Norwegian lexical alias and coverage examples.
+
+### Fixed physical language row ordering (2026-12-22)
+
+Both language picker layouts on web and mobile always place the language name (and optional flag) on the physical left and the code/checkmark on the physical right, including Arabic/Hebrew native self-names and translated RTL labels. Apply LTR direction to the *row layout* only; the name itself retains its correct writing direction, is left-aligned, and is isolated from the Latin code and badges. Do not reverse the row for a single RTL self-name or change the surrounding interface direction. Existing selection, level badges and experimental indicators are unchanged.

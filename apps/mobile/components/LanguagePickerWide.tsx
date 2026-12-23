@@ -113,6 +113,7 @@ function LanguagePanel({
                   : 'bg-card'
               }`}
               onPress={() => onSelect(item)}
+              style={{ direction: 'ltr' }}
               accessibilityRole="button"
               accessibilityState={{ selected: isSelected }}
               accessibilityHint={!isL1 && isExperimentalL2(item) ? t("label.experimental") : undefined}
@@ -121,6 +122,7 @@ function LanguagePanel({
                 <Text className="mr-2 text-base leading-6">{flagEmoji(item)}</Text>
               )}
               <Text
+                style={{ writingDirection: 'auto', textAlign: 'left' }}
                 className={`text-sm flex-1 flex-shrink mr-2 ${
                   isSelected ? 'text-primary-foreground' : 'text-foreground'
                 }`}
@@ -133,7 +135,8 @@ function LanguagePanel({
                 </View>
               )}
               <Text
-                className={`text-xs ${
+                style={{ writingDirection: 'ltr', textAlign: 'right' }}
+                className={`text-xs shrink-0 ${
                   isSelected
                     ? 'text-primary-foreground/70'
                     : 'text-muted-foreground'

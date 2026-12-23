@@ -175,7 +175,7 @@ export function LanguagePickerNarrow(props: LanguagePickerNarrowProps) {
                   const level = isL1 ? undefined : storedLevels?.[code];
                   // L1 tab shows native self-names (RTL per language); L2 tab
                   // shows names translated into the UI locale (follow its direction).
-                  const rowRtl = isL1 ? isRTL(code) : (l2Rtl ?? false);
+                  const nameRtl = isL1 ? isRTL(code) : (l2Rtl ?? false);
                   return (
                     <button
                       key={code}
@@ -186,14 +186,14 @@ export function LanguagePickerNarrow(props: LanguagePickerNarrowProps) {
                           ? `${accentBg} ${accentText} shadow-sm`
                           : 'text-foreground hover:bg-muted'
                       }`}
-                      dir={rowRtl ? 'rtl' : 'ltr'}
+                      dir="ltr"
                     >
                       {!isL1 && (
                         <span className="text-base leading-none" aria-hidden="true">
                           {flagEmoji(code)}
                         </span>
                       )}
-                      <span className="min-w-0 flex-1 truncate">{resolveName(code)}</span>
+                      <span dir={nameRtl ? 'rtl' : 'ltr'} className="min-w-0 flex-1 truncate text-left">{resolveName(code)}</span>
                       {!isL1 && isExperimentalL2(code) && (
                         <span role="img" aria-label={t('label.experimental')} title={t('label.experimental')} className={"shrink-0 " + (isSelected ? "text-primary-foreground/80" : "text-muted-foreground/70")}>
                           <FlaskConical size={14} aria-hidden="true" />

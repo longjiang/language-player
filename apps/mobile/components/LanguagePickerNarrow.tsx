@@ -115,6 +115,7 @@ export function LanguagePickerNarrow(props: LanguagePickerNarrowProps) {
           isSelected ? accentBg : 'bg-card'
         }`}
         onPress={() => handleSelect(item)}
+        style={{ direction: 'ltr' }}
         accessibilityRole="button"
         accessibilityState={{ selected: isSelected }}
         accessibilityHint={!isL1 && isExperimentalL2(item) ? t("label.experimental") : undefined}
@@ -123,6 +124,7 @@ export function LanguagePickerNarrow(props: LanguagePickerNarrowProps) {
           <Text className="mr-2 text-base leading-6">{flagEmoji(item)}</Text>
         )}
         <Text
+          style={{ writingDirection: 'auto', textAlign: 'left' }}
           className={`text-sm flex-1 flex-shrink mr-2 ${isSelected ? accentText : 'text-foreground'}`}
         >
           {resolveName(item)}
@@ -141,6 +143,7 @@ export function LanguagePickerNarrow(props: LanguagePickerNarrowProps) {
           </View>
         )}
         <Text
+          style={{ writingDirection: 'ltr', textAlign: 'right' }}
           className={`text-xs shrink-0 ${isSelected ? 'text-primary-foreground/70' : 'text-muted-foreground'}`}
         >
           {item.toUpperCase()}

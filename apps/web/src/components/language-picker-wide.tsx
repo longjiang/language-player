@@ -127,7 +127,7 @@ function LanguagePanel({
               )}
               {section.data.map((code) => {
                 const isSelected = code === selectedCode;
-                const isRtlRow = nativeNames ? isRTL(code) : rtl;
+                const nameRtl = nativeNames ? isRTL(code) : rtl;
                 return (
                   <button
                     key={code}
@@ -137,14 +137,14 @@ function LanguagePanel({
                         ? `${selectedBg} shadow-sm`
                         : 'text-foreground hover:bg-muted'
                     }`}
-                    dir={isRtlRow ? 'rtl' : 'ltr'}
+                    dir="ltr"
                   >
                     {!isPrimary && (
                       <span className="text-base leading-none" aria-hidden="true">
                         {flagEmoji(code)}
                       </span>
                     )}
-                    <span className="min-w-0 flex-1 truncate">{getName(code)}</span>
+                    <span dir={nameRtl ? 'rtl' : 'ltr'} className="min-w-0 flex-1 truncate text-left">{getName(code)}</span>
                     {!isPrimary && isExperimentalL2(code) && (
                       <span role="img" aria-label={t('label.experimental')} title={t('label.experimental')} className={"shrink-0 " + ("text-muted-foreground/70")}>
                           <FlaskConical size={14} aria-hidden="true" />
