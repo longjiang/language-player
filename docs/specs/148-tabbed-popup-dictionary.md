@@ -29,7 +29,12 @@ aliases; do not infer a save from spelling or lemma alone. Default to the
 first saved entry as results arrive, without overriding an explicit chip
 selection. Keep the whole-form priority for explicit phrase selections,
 including saved-first order among equally exact entries. All other
-dictionary cards remain selectable.
+dictionary cards remain selectable. When an inflected surface has a saved
+record but its exact ID is missing from normal lookup results, resolve the
+original entry from its saved snapshot, exact ID cache, device dictionary or
+read-only entry endpoint. Match only explicit saved forms/occurrences and
+validate the returned ID; do not regenerate a substitute or silently save
+another meaning. This recovery is independent of AI lemma guesses.
 
 ## Acceptance checks
 

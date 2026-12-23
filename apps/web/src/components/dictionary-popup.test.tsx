@@ -9,7 +9,7 @@ const cache = vi.hoisted(() => ({
   entriesByHead: undefined as Record<string,DictionaryEntry[]> | undefined,
   finish: undefined as (() => void) | undefined,
   translate: vi.fn(),
-  savedWords: {} as Record<string, { id: string; forms: string[] }[]>,
+  savedWords: {} as Record<string, { id: string; forms: string[]; context?: { form: string } }[]>,
 }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock('@/hooks/use-t', () => ({ useT: () => (key: string) => key }));
@@ -265,5 +265,35 @@ it('opens the bookmarked intruso noun first when tapping intrusa and keeps a man
     cache.savedWords = {};
     cache.entriesByHead = undefined;
     vi.unstubAllGlobals();
+  }
+});
+
+it.each([true, false])('recovers a missing saved noun by exact ID (matching response: %s)', async match => {
+  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
+  const surface = match ? 'intrusa' : 'intrusoform';
+  const id = match ? 'w9375351' : 'w9375352';
+  const generated = { id: 'es-abcdef123456', kind: 'llm', head: surface, definitions: ['female intruder'], part_of_speech: 'noun' } as unknown as DictionaryEntry;
+  cache.entriesByHead = { [surface]: [generated] };
+  // A legacy record may have only the canonical head in forms; the saved
+  // occurrence proves the actual surface was bookmarked.
+  cache.savedWords = { es: [{ id, forms: ['intruso'], context: { form: surface } }] };
+  const api = vi.fn(async () => ({ ok: true, json: async () => ({ entry: {
+    id: match ? id : 'w9999999', kind: 'dictionary', head: 'intruso', definitions: ['saved intruder'], part_of_speech: 'noun',
+  } }) }));
+  vi.stubGlobal('fetch', api);
+  const view = render(<DictionaryPopup token={{ text: surface, lemmas: [] }} l1Code="en" l2Code="es" onClose={() => {}} />);
+  try {
+    if (match) {
+      expect(await view.findByText('saved intruder')).toBeTruthy();
+      expect(view.getByTestId('dictionary-entry-strip').querySelector('button')?.getAttribute('aria-pressed')).toBe('true');
+      expect(view.queryByText('female intruder')).toBeNull();
+    } else {
+      await act(async () => {});
+      expect(view.getByText('female intruder')).toBeTruthy();
+      expect(view.queryByText('saved intruder')).toBeNull();
+    }
+    expect(api.mock.calls.some(call => String((call as unknown[])[0]).includes('/dictionary/entry?') && String((call as unknown[])[0]).includes(id))).toBe(true);
+  } finally {
+    view.unmount(); cache.savedWords = {}; cache.entriesByHead = undefined; vi.unstubAllGlobals();
   }
 });

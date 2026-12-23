@@ -509,3 +509,6 @@ export type { LevelTestCognatePair, LevelTestCognateStorage } from "./level-test
 
 export { useReaderPlayback, readerSpeechScrollTarget, readerSpeechSentences } from './reader-playback';
 export type { ReaderPlayback, ReaderSpeechCallbacks, ReaderSpeechPage, ReaderSpeechSession } from './reader-playback';
+
+export { matchingPopupSavedWords, matchesPopupSavedId, cachedPopupSavedEntry, type PopupSavedWord } from './popup-saved-entries';
+export { usePopupSavedEntries } from './use-popup-saved-entries';

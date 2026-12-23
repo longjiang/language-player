@@ -4,7 +4,7 @@ import { popupLookupKey, contextLemmaKey, readContextLemma, storeContextLemma, r
 
 import { useEffect, useLayoutEffect, useState, useCallback, useMemo, useRef, type CSSProperties } from 'react';
 import { useRouter } from 'next/navigation';
-import type { LemmatizedToken, DictionaryEntry, DictionaryLookupResponse, SavedWordContext } from '@langplayer/shared';
+import { decomposeWordId, isSameEntryId, type LemmatizedToken, type DictionaryEntry, type DictionaryLookupResponse, type SavedWordContext } from '@langplayer/shared';
 import { normalizeInstances } from '@/hooks/use-saved-words';
 import { X, AlertCircle, AlertTriangle, ExternalLink, Search, ArrowLeft, Copy, Check } from 'lucide-react';
 import { DictionaryEntryCard, SavedEntrySrsDot } from './dictionary-entry-card';
@@ -20,7 +20,7 @@ import { useGlyphLang } from '@/hooks/use-glyph-lang';
 import { useSavedWordsContext } from '@/providers/saved-words-provider';
 import { removeCardFromStorage } from '@/hooks/use-srs';
 import { baseCode, languageName } from '@/lib/language-data';
-import { formatPronunciation, formatPopupPronunciation, popupChoices, prioritizeSavedPopupEntries, popupLemmas, mergePopupEntryGroups, isExactPopupHead, isLatinPhonetic } from '@langplayer/utils';
+import { formatPronunciation, formatPopupPronunciation, popupChoices, prioritizeSavedPopupEntries, matchingPopupSavedWords, usePopupSavedEntries, type PopupSavedWord, popupLemmas, mergePopupEntryGroups, isExactPopupHead, isLatinPhonetic } from '@langplayer/utils';
 import { PYTHON_API_URL } from '@/lib/api-url';
 import { log, logwarn } from '@/lib/logger';
 import { suppressReaderTap } from '@/lib/reader-tap-guard';
@@ -508,62 +508,33 @@ export function DictionaryPopup({
     };
   }, [token, lookupWord, l2Code, l1Code, context?.text]);
 
-  // IDs loaded for this token: the standard lookup results plus any phrase
-  // cards. A word saved from the /extract-phrases "Phrases" section carries the
-  // ID of its canonical phrase entry, which only appears in phraseCards — not
-  // in the standard lookup results for the selected surface form. Without it,
-  // freshly saved phrase words would be flagged as unrecognized legacy data.
-  const entryIds = useMemo(
-    () => new Set([...entries, ...phraseCards].map((e) => e.id)),
-    [entries, phraseCards],
-  );
-
-  // Saved words whose forms include the token text but whose ID isn't among
-  // the loaded entries — the pool that could be flagged as unrecognized.
-  const formMatchingSavedWords = useMemo(() => {
-    const langWords = savedWords[l2Code] ?? [];
-    return langWords.filter((sw) => {
-      const formMatch = sw.forms.some(
-        (f) => f.toLowerCase() === token.text.toLowerCase()
-      );
-      return formMatch && !entryIds.has(sw.id);
-    });
-  }, [savedWords, l2Code, entryIds, token.text]);
-
-  // A form-matching saved word is often missed by the standard lookup when the
-  // clicked surface is an ambiguous reading (e.g. kana しのぎ vs the saved kanji
-  // entry 鎬). Resolve the saved word's own entry from the dictionary cache —
-  // callers like the review page pre-fetch the saved entry — so it's shown in
-  // the popup and NOT flagged as unrecognized legacy data.
-  const resolvedSavedEntries = useMemo(() => {
-    if (formMatchingSavedWords.length === 0) return [];
-    const base = baseCode(l2Code);
-    const out: DictionaryEntry[] = [];
-    const resolved = new Set<string>();
-    for (const sw of formMatchingSavedWords) {
-      if (resolved.has(sw.id)) continue;
-      const forms = new Set([token.text, ...token.lemmas.map((l) => l.lemma), ...sw.forms]);
-      for (const form of forms) {
-        if (!form.trim()) continue;
-        const cached = getCachedEntries(base, form);
-        const entry = cached?.find((e) => e.id === sw.id);
-        if (entry) {
-          resolved.add(sw.id);
-          out.push(entry);
-          break;
-        }
-      }
-    }
-    return out;
-  }, [formMatchingSavedWords, token.text, token.lemmas, l2Code, cacheVersion]);
+  // Independently resolve saved forms whose actual entry is absent from the
+  // normal lookup. This also handles cold-cache and AI-only surface results.
+  const online = useNetworkOnline();
+  const fetchSavedEntry = useCallback(async (word: PopupSavedWord, signal: AbortSignal) => {
+    if (!online) return undefined;
+    const l2 = baseCode(l2Code);
+    const ref = decomposeWordId(word.id, l2);
+    if (!ref) return undefined;
+    const params = new URLSearchParams({ l2, dict: ref.dict, id: ref.id, l1: l1Code });
+    const res = await fetch(`${PYTHON_API_URL}/dictionary/entry?${params}`, { signal });
+    if (!res.ok) return undefined;
+    const { entry } = await res.json() as { entry?: DictionaryEntry };
+    if (entry && isSameEntryId(word.id, entry.id, l2)) setL1CachedEntry(l2, l1Code, entry);
+    return entry;
+  }, [online, l2Code, l1Code]);
+  const normalEntries = mergePopupEntryGroups([entries, phraseCards]);
+  const formMatchingSavedWords = matchingPopupSavedWords(savedWords[l2Code] ?? [], token.text, l2Code)
+    .filter(word => !normalEntries.some(entry => isSameEntryId(word.id, entry.id, l2Code)));
+  const { entries: resolvedSavedEntries, pending: recoveringSavedEntries } = usePopupSavedEntries(savedWords[l2Code] ?? [], token.text, baseCode(l2Code), l1Code,
+    normalEntries, !loading && !phraseLoading, fetchSavedEntry);
 
   // Find saved words for this token whose IDs don't match any loaded entry —
   // only words that couldn't be resolved via the cache are truly unrecognized.
   const unmatchedSavedWords = useMemo(() => {
-    if (loading || error) return [];
-    const resolvedIds = new Set(resolvedSavedEntries.map((e) => e.id));
-    return formMatchingSavedWords.filter((sw) => !resolvedIds.has(sw.id));
-  }, [loading, error, formMatchingSavedWords, resolvedSavedEntries]);
+    if (loading || error || recoveringSavedEntries) return [];
+    return formMatchingSavedWords.filter(sw => !resolvedSavedEntries.some(e => isSameEntryId(sw.id, e.id, l2Code)));
+  }, [loading, error, recoveringSavedEntries, formMatchingSavedWords, resolvedSavedEntries, l2Code]);
 
   // Diagnostic: when a saved word is flagged as unrecognized, log the ID sets
   // involved so an ID-scheme mismatch can be traced (saved id vs. the ids the
@@ -575,7 +546,7 @@ export function DictionaryPopup({
       saved: unmatchedSavedWords.map((sw) => ({
         id: sw.id,
         forms: sw.forms,
-        formMatch: sw.forms.some((f) => f.toLowerCase() === token.text.toLowerCase()),
+        formMatch: sw.forms?.some(f => f.toLowerCase() === token.text.toLowerCase()),
       })),
       standardEntryIds: entries.map((e) => e.id),
       phraseCardIds: phraseCards.map((e) => e.id),

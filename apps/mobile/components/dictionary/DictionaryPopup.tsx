@@ -26,15 +26,15 @@ import {
   bulkLookupWords,
 } from '@/lib/dictionary-cache';
 import { PYTHON_API_URL } from '@/lib/api-url';
-import { autocompleteOffline, lookupOfflineByL2, lookupOfflineManyByL2 } from '@/lib/dictionary-db';
+import { autocompleteOffline, lookupOfflineByL2, lookupOfflineManyByL2, getOfflineEntryById } from '@/lib/dictionary-db';
 import { fillPopupGroups } from '@/lib/popup-fallback';
 import { localizedError } from '@/lib/errors';
 import { popupLogger } from '@/lib/logger';
 import { suppressReaderTap } from '@/lib/reader-tap-guard';
 import { ErrorNotice } from '@/components/ui/error-notice';
-import { TOKENIZER_CONFIG, semanticColorsForMobile, type DictionaryEntry } from '@langplayer/shared';
+import { TOKENIZER_CONFIG, semanticColorsForMobile, decomposeWordId, isSameEntryId, type DictionaryEntry } from '@langplayer/shared';
 import { useColorScheme } from 'nativewind';
-import { baseCode, formatPronunciation, formatPopupPronunciation, popupChoices, prioritizeSavedPopupEntries, popupContextFocus, popupLemmas, mergePopupEntryGroups, isExactPopupHead } from '@langplayer/utils';
+import { baseCode, formatPronunciation, formatPopupPronunciation, popupChoices, prioritizeSavedPopupEntries, usePopupSavedEntries, type PopupSavedWord, popupContextFocus, popupLemmas, mergePopupEntryGroups, isExactPopupHead } from '@langplayer/utils';
 import { useRouter } from 'expo-router';
 import { useDictionaryContext } from '@/contexts/DictionaryContext';
 import { useEffectiveOffline } from '@/contexts/SyncStatusContext';
@@ -656,7 +656,22 @@ export function DictionaryPopup({
   }, [onClose]);
 
   const shouldRender = visible || wasVisible;
-  const choices = shouldRender ? popupChoices(prioritizeSavedPopupEntries(mergePopupEntryGroups([phraseCards,results]), savedWords[l2Lang.code] ?? [], word, l2, extractPhrases), t) : [];
+  const fetchSavedEntry = useCallback(async (saved: PopupSavedWord, signal: AbortSignal) => {
+    const ref = decomposeWordId(saved.id, l2);
+    if (!ref) return undefined;
+    try {
+      const offline = await getOfflineEntryById(l2, ref.id);
+      if (offline && isSameEntryId(saved.id, offline.id, l2) && (effectiveOffline || l1Lang.code === 'en')) return offline;
+    } catch { /* try online when available */ }
+    if (signal.aborted || effectiveOffline) return undefined;
+    const { entry } = await dictRef.current.getEntry(l2, ref.dict, ref.id, l1Lang.code);
+    if (entry && isSameEntryId(saved.id, entry.id, l2)) setL1CachedEntry(l2, l1Lang.code, entry);
+    return entry ?? undefined;
+  }, [l2, l1Lang.code, effectiveOffline]);
+  const normalEntries = mergePopupEntryGroups([phraseCards, results]);
+  const { entries: resolvedSavedEntries } = usePopupSavedEntries(savedWords[l2Lang.code] ?? [], word, l2, l1Lang.code,
+    normalEntries, visible && !loading && !phraseLoading, fetchSavedEntry);
+  const choices = shouldRender ? popupChoices(prioritizeSavedPopupEntries(mergePopupEntryGroups([resolvedSavedEntries, normalEntries]), savedWords[l2Lang.code] ?? [], word, l2, extractPhrases), t) : [];
   const active = choices.find(item => item.key === activeKey) ?? choices[0];
   const activeEntryKey = active?.key;
   const entryStrip = useRef<ScrollView>(null);
