@@ -3,10 +3,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Pause, Play, Speech, X } from 'lucide-react';
 import type { ReaderPlayback } from '@langplayer/utils';
-import { Button } from '@/components/ui/button';
 import { useT } from '@/hooks/use-t';
 import { GIGGY_VOICE_CHANGE, getGiggyReaderVoice, giggyReaderPilot } from '@/lib/giggy-reader';
 import { VoiceAvatar } from './voice-avatar';
+
+// The general web Button also emits rounded-lg; the shared classname
+// helper only concatenates, so CSS order can override rounded-full.
+const controlClass = 'inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full p-0 text-foreground transition-colors hover:bg-muted active:bg-muted/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50';
 
 export function ReaderSpeechPlaybackBar({ playback, onSettings, onClose, language }: {
   playback: ReaderPlayback;
@@ -35,14 +38,14 @@ export function ReaderSpeechPlaybackBar({ playback, onSettings, onClose, languag
   };
   return (
     <div className="pointer-events-auto flex items-center gap-1 rounded-full border border-border bg-card p-1 shadow-lg" role="group" aria-label={t('action.speak')} onClick={event => event.stopPropagation()}>
-      <Button variant="ghost" size="icon" className="bg-muted rounded-full p-0" aria-label={t('setting.speech')} title={t('setting.speech')} onClick={onSettings}>{enhanced && voice ? <VoiceAvatar voice={voice} /> : <Speech className="h-5 w-5" />}</Button>
-      <Button variant="ghost" size="icon" className="rounded-full" aria-label={t('action.previous')} title={t('action.previous')} disabled={playback.waiting} onPointerDown={() => { pressed.current = playback.state; }} onPointerCancel={() => { pressed.current = null; }} onClick={() => move(-1)}><ChevronLeft className="h-5 w-5" /></Button>
-      <Button variant="ghost" size="icon" className="relative rounded-full" aria-label={t(playing ? 'action.pause' : 'action.play')} aria-busy={loading} title={loading ? t('msg.loading') : t(playing ? 'action.pause' : 'action.play')} onClick={playback.toggle}>
+      <button type="button" className={`${controlClass} ${enhanced && voice ? '' : 'bg-muted'}`} aria-label={t('setting.speech')} title={t('setting.speech')} onClick={onSettings}>{enhanced && voice ? <VoiceAvatar voice={voice} /> : <Speech className="h-5 w-5" />}</button>
+      <button type="button" className={controlClass} aria-label={t('action.previous')} title={t('action.previous')} disabled={playback.waiting} onPointerDown={() => { pressed.current = playback.state; }} onPointerCancel={() => { pressed.current = null; }} onClick={() => move(-1)}><ChevronLeft className="h-5 w-5" /></button>
+      <button type="button" className={`relative ${controlClass}`} aria-label={t(playing ? 'action.pause' : 'action.play')} aria-busy={loading} title={loading ? t('msg.loading') : t(playing ? 'action.pause' : 'action.play')} onClick={playback.toggle}>
         {loading && <span aria-hidden="true" className="pointer-events-none absolute inset-0 rounded-full border-2 border-primary/25 border-t-primary motion-safe:animate-spin" />}
         {playing ? <Pause className="h-5 w-5" /> : <Play className="h-5 w-5" />}
-      </Button>
-      <Button variant="ghost" size="icon" className="rounded-full" aria-label={t('action.next')} title={t('action.next')} disabled={playback.waiting} onPointerDown={() => { pressed.current = playback.state; }} onPointerCancel={() => { pressed.current = null; }} onClick={() => move(1)}><ChevronRight className="h-5 w-5" /></Button>
-      <Button variant="ghost" size="icon" className="rounded-full" aria-label={t('action.close')} title={t('action.close')} onClick={onClose ?? playback.close}><X className="h-5 w-5" /></Button>
+      </button>
+      <button type="button" className={controlClass} aria-label={t('action.next')} title={t('action.next')} disabled={playback.waiting} onPointerDown={() => { pressed.current = playback.state; }} onPointerCancel={() => { pressed.current = null; }} onClick={() => move(1)}><ChevronRight className="h-5 w-5" /></button>
+      <button type="button" className={controlClass} aria-label={t('action.close')} title={t('action.close')} onClick={onClose ?? playback.close}><X className="h-5 w-5" /></button>
     </div>
   );
 }

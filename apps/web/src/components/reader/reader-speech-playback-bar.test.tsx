@@ -16,6 +16,14 @@ it('uses the selected voice avatar immediately and falls back to the speaking he
     const view = render(<ReaderSpeechPlaybackBar playback={playback} onSettings={vi.fn()} language="es"/>);
     const button = view.getByRole('button',{name:'setting.speech'});
     expect(button.querySelector('svg.lucide-speech')).toBeTruthy();
+    const controls = view.getAllByRole('button');
+    expect(controls).toHaveLength(5);
+    for (const control of controls) {
+      expect(control.classList.contains('rounded-full')).toBe(true);
+      expect(control.classList.contains('rounded-lg')).toBe(false);
+      expect(control.classList.contains('h-10')).toBe(true);
+      expect(control.classList.contains('w-10')).toBe(true);
+    }
     act(()=>giggy.selectGiggyReaderVoice(voice));
     expect(button.textContent).toContain('MR');
     act(()=>giggy.selectGiggyReaderVoice(null));
