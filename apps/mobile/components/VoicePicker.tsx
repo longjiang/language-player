@@ -69,7 +69,7 @@ export function VoicePicker({ hideHeading = false, scope = 'pronunciation', lang
       </View>
 
   );
-  if (scope==='reader' && !offline && giggyReaderPilot(language)) return <GiggyVoicePicker language={language} rate={rate}>{ratePicker}</GiggyVoicePicker>;
+  if (scope==='reader' && !offline && giggyReaderPilot(language)) return <GiggyVoicePicker key={language} language={language} rate={rate}>{ratePicker}</GiggyVoicePicker>;
 
   return (
     <View className="mb-5">

@@ -517,3 +517,5 @@ export { loadWatchTrack, type WatchTrack } from './watch-track';
 export { blockedReaderVoice, BLOCKED_READER_VOICES } from './reader-voice-blocklist';
 
 export { readerVoiceEnergyLevel, readerVoiceEnergyLabel, READER_VOICE_ENERGY_ARCS } from './reader-voice-energy';
+
+export { readerVoiceFilterKey, parseReaderVoiceFilters, EMPTY_READER_VOICE_FILTERS, type ReaderVoiceFilters } from './reader-voice-filters';

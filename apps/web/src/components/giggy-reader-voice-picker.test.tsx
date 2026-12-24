@@ -8,7 +8,7 @@ vi.mock('@/hooks/use-t', () => ({ useT: () => (key: string) => ({"reader_voice.s
 
 const VOICE = {energy:'low', id: '07689490-9698-43dc-9861-39d077b2d7bd', name: 'Mateo Reyes', accent: 'Mexican', gender: 'male', useCase: 'narrative_story', ticket: 'a'.repeat(64) };
 const facets = { accent: ['Mexican', 'Peninsular'], gender: ['male', 'female'], useCase: ['narrative_story'] };
-afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); window.sessionStorage.clear(); });
+afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); window.sessionStorage.clear(); window.localStorage.clear(); });
 
 it('generates initials without breaking East Asian scripts, one-word names or accents', () => {
   expect(voiceInitials('Mateo Reyes')).toBe('MR');
@@ -156,5 +156,32 @@ it('renders one, two and three energy waves immediately before voice metadata, a
     expect(icon?.querySelectorAll('path[stroke="currentColor"][opacity="0.5"]')).toHaveLength(3-i);
     expect(icon?.querySelectorAll('path[stroke="hsl(var(--highlight-foreground))"][opacity="1"]')).toHaveLength(i);
   }
+  view.unmount();
+});
+
+it('preserves language-specific filters after selecting, closing, remounting and clearing', async () => {
+  const list=vi.spyOn(giggy,'listGiggyReaderVoices').mockResolvedValue({voices:[VOICE],nextOffset:null,facets});
+  giggy.selectGiggyReaderVoice(null,'es');
+  const picker=(language='es')=><GiggyReaderVoicePicker locale="en" language={language} preview={vi.fn()} stop={vi.fn()} isSpeaking={false}><div/></GiggyReaderVoicePicker>;
+  let view=render(picker());
+  fireEvent.click(view.getByRole('combobox'));
+  await waitFor(()=>expect(view.getByRole('option',{name:/Mateo Reyes/})).toBeTruthy());
+  fireEvent.click(view.getByRole('button',{name:'Filter voices'}));
+  fireEvent.change(view.getByLabelText('Accent'),{target:{value:'Mexican'}});
+  await waitFor(()=>expect(view.getByRole('option',{name:/Mateo Reyes/})).toBeTruthy());
+  fireEvent.click(view.getByRole('option',{name:/Mateo Reyes/}));
+  view.unmount();
+  view=render(picker());
+  fireEvent.click(view.getByRole('combobox'));
+  await waitFor(()=>expect(list).toHaveBeenLastCalledWith('',0,expect.any(AbortSignal),{accent:'Mexican',gender:'',useCase:''},'es'));
+  fireEvent.click(view.getByRole('button',{name:'Filter voices'}));
+  await waitFor(()=>expect((view.getByLabelText('Accent') as HTMLSelectElement).value).toBe('Mexican'));
+  fireEvent.click(view.getByRole('button',{name:'Clear filters'}));
+  expect((view.getByLabelText('Accent') as HTMLSelectElement).value).toBe('');
+  view.unmount();
+  giggy.selectGiggyReaderVoice(null,'ja');
+  view=render(picker('ja'));
+  fireEvent.click(view.getByRole('combobox'));
+  await waitFor(()=>expect(list).toHaveBeenLastCalledWith('',0,expect.any(AbortSignal),{accent:'',gender:'',useCase:''},'ja'));
   view.unmount();
 });

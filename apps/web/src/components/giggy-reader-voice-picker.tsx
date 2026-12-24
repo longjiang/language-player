@@ -1,12 +1,12 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Check, ChevronsUpDown, createLucideIcon, LoaderCircle, SlidersHorizontal, Square, Volume2 } from 'lucide-react';
+import { Check, ChevronDown, ChevronsUpDown, createLucideIcon, LoaderCircle, SlidersHorizontal, Square, Volume2 } from 'lucide-react';
 import { useT } from '@/hooks/use-t';
 import { SearchField } from '@/components/ui/search-field';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { getGiggyReaderVoice, getGiggyReaderSelection, giggyReaderUnavailable, giggyReaderRetryDelay, giggyReaderAvailabilityVersion, markGiggyReaderUnavailable, markGiggyReaderAvailable, GIGGY_VOICE_CHANGE, listGiggyReaderVoices, selectGiggyReaderVoice, resolveGiggyReaderVoice, type GiggyReaderVoice, type GiggyReaderSelection, type GiggyVoiceFacets, type GiggyVoiceFilters } from '@/lib/giggy-reader';
-import { translateTexts, readerVoiceEnergyLabel, readerVoiceEnergyLevel, READER_VOICE_ENERGY_ARCS } from '@langplayer/utils';
+import { translateTexts, readerVoiceEnergyLabel, readerVoiceEnergyLevel, READER_VOICE_ENERGY_ARCS, readerVoiceFilterKey, parseReaderVoiceFilters } from '@langplayer/utils';
 import { PYTHON_API_URL } from '@/lib/api-url';
 import { VoiceAvatar } from './reader/voice-avatar';
 export { voiceInitials } from './reader/voice-avatar';
@@ -51,7 +51,14 @@ export function GiggyReaderVoicePicker({ preview, stop, isSpeaking, locale, lang
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [input, setInput] = useState('');
   const [query, setQuery] = useState('');
-  const [filters, setFilters] = useState<GiggyVoiceFilters>(EMPTY);
+  const [filters, setFilters] = useState<GiggyVoiceFilters>(() => {
+    try { return parseReaderVoiceFilters(window.localStorage.getItem(readerVoiceFilterKey(language))); }
+    catch { return EMPTY; }
+  });
+  const updateFilters = (next: GiggyVoiceFilters) => {
+    setFilters(next);
+    try { window.localStorage.setItem(readerVoiceFilterKey(language), JSON.stringify(next)); } catch {}
+  };
   const [facets, setFacets] = useState<GiggyVoiceFacets>(EMPTY_FACETS);
   const [offset, setOffset] = useState(0);
   const [voices, setVoices] = useState<GiggyReaderVoice[]>([]);
@@ -199,7 +206,7 @@ export function GiggyReaderVoicePicker({ preview, stop, isSpeaking, locale, lang
     selectGiggyReaderVoice(voice, language);
     setSelected(getGiggyReaderSelection(language));
     setDefaultLoading(false); setDefaultFailed(false);
-    setInput(''); setQuery(''); setOffset(0); setFilters(EMPTY); setFiltersOpen(false);
+    setInput(''); setQuery(''); setOffset(0); setFiltersOpen(false);
     setOpen(false);
   };
 
@@ -207,7 +214,7 @@ export function GiggyReaderVoicePicker({ preview, stop, isSpeaking, locale, lang
     <div className="space-y-2">
       <label className="sr-only" htmlFor="giggy-reader-voice">{t('reader_voice.selector')}</label>
       <Popover modal open={open} onOpenChange={value => {
-        if (!value) { setInput(''); setQuery(''); setOffset(0); setFilters(EMPTY); setFiltersOpen(false); }
+        if (!value) { setInput(''); setQuery(''); setOffset(0); setFiltersOpen(false); }
         setOpen(value);
       }}>
         <PopoverTrigger asChild>
@@ -231,12 +238,12 @@ export function GiggyReaderVoicePicker({ preview, stop, isSpeaking, locale, lang
           {filtersOpen && <div className="space-y-2 border-b border-border py-2">
             {FILTER_KEYS.map(key => <label key={key} className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
               <span className="w-24 shrink-0">{t(FILTER_TITLES[key])}</span>
-              <select value={filters[key]} onChange={e => { setOffset(0); setFilters(prev => ({...prev, [key]: e.target.value})); }} className="min-w-0 flex-1 rounded border border-border bg-background p-1.5 text-sm text-foreground">
+              <span className="relative min-w-0 flex-1"><select value={filters[key]} onChange={e => { setOffset(0); updateFilters({...filters, [key]: e.target.value}); }} className="w-full min-w-0 appearance-none rounded border border-border bg-background py-1.5 pl-2.5 pr-9 text-sm text-foreground">
                 <option value="">{t('label.all')}</option>
                 {facets[key].map(value => <option key={value} value={value}>{localize(value)}</option>)}
-              </select>
+              </select><ChevronDown aria-hidden="true" className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" /></span>
             </label>)}
-            {!!activeFilters && <button type="button" className="text-xs text-primary hover:underline" onClick={() => { setOffset(0); setFilters(EMPTY); }}>{t('action.clear_filters')}</button>}
+            {!!activeFilters && <button type="button" className="text-xs text-primary hover:underline" onClick={() => { setOffset(0); updateFilters(EMPTY); }}>{t('action.clear_filters')}</button>}
           </div>}
           <div ref={listRef} id="giggy-voice-results" role="listbox" aria-label={t('reader_voice.results')} onWheel={event => event.stopPropagation()} onKeyDown={e => {
             if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;

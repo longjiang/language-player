@@ -1,6 +1,7 @@
 import React,{useEffect,useMemo,useRef,useState,type ReactNode} from 'react';
 import { ActivityIndicator, ScrollView, Text, View } from 'react-native';
 import { useColorScheme } from 'nativewind';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { darkSemantic, lightSemantic, hslToHex } from '@langplayer/shared';
 import { Check, ChevronsUpDown, createLucideIcon, SlidersHorizontal, Square, Volume2 } from 'lucide-react-native';
 import { Pressable } from '@/components/ui/pressable';
@@ -13,9 +14,10 @@ import { useT } from '@/hooks/use-t';
 import { useSpeech } from '@/hooks/use-speech';
 import { EMPTY_FACETS, EMPTY_FILTERS, GIGGY_SAMPLE, listReaderVoices, getReaderVoice, setReaderVoice, useReaderVoice, readerUsesCloud, resolveDefaultReaderVoice, useReaderAvailability, markReaderCatalogUnavailable, retryReaderCatalog, type GiggyVoice, type VoiceFilters, type VoiceFacets } from '@/lib/giggy-reader';
 import { VoiceAvatar } from './VoiceAvatar';
-import { translateTexts, readerVoiceEnergyLabel, readerVoiceEnergyLevel, READER_VOICE_ENERGY_ARCS } from '@langplayer/utils';
+import { translateTexts, readerVoiceEnergyLabel, readerVoiceEnergyLevel, READER_VOICE_ENERGY_ARCS, readerVoiceFilterKey, parseReaderVoiceFilters } from '@langplayer/utils';
 import { PYTHON_API_URL } from '@/lib/api-url';
 
+const filterMemory = new Map<string,VoiceFilters>();
 const labelsByLocale = new Map<string,string>();
 const energyIcons = Object.fromEntries((['light', 'dark'] as const).map(theme => {
   const palette = theme === 'light' ? lightSemantic : darkSemantic;
@@ -72,7 +74,25 @@ export function GiggyVoicePicker({language,rate,children}:{language:string;rate:
   },[owner,language,automatic]);
   const [open,setOpen]=useState(false),[filtersOpen,setFiltersOpen]=useState(false);
   const [input,setInput]=useState(''),[query,setQuery]=useState('');
-  const [filters,setFilters]=useState<VoiceFilters>(EMPTY_FILTERS),[facets,setFacets]=useState<VoiceFacets>(EMPTY_FACETS);
+  const filterKey=readerVoiceFilterKey(language);
+  const [filters,setFilters]=useState<VoiceFilters>(()=>filterMemory.get(filterKey)??EMPTY_FILTERS),[facets,setFacets]=useState<VoiceFacets>(EMPTY_FACETS);
+  const changedFilters=useRef(false);
+  useEffect(()=>{
+    if(filterMemory.has(filterKey))return;
+    let active=true;
+    void AsyncStorage.getItem(filterKey).then(raw=>{
+      if(active&&!changedFilters.current){
+        const stored=parseReaderVoiceFilters(raw);
+        setFilters(stored);filterMemory.set(filterKey,stored);setOffset(0);
+      }
+    }).catch(()=>{});
+    return()=>{active=false;};
+  },[filterKey]);
+  const updateFilters=(next:VoiceFilters)=>{
+    changedFilters.current=true;
+    setFilters(next);filterMemory.set(filterKey,next);
+    void AsyncStorage.setItem(filterKey,JSON.stringify(next)).catch(()=>{});
+  };
   const [offset,setOffset]=useState(0),[nextOffset,setNextOffset]=useState<number|null>(null);
   const [voices,setVoices]=useState<GiggyVoice[]>([]),[loading,setLoading]=useState(false),[error,setError]=useState(false),[retry,setRetry]=useState(0);
   const [previewLoading,setPreviewLoading]=useState(false),[previewActive,setPreviewActive]=useState(false),[previewFailed,setPreviewFailed]=useState(false);
@@ -117,7 +137,7 @@ export function GiggyVoicePicker({language,rate,children}:{language:string;rate:
     // Selection changes do not re-fetch a catalog page; matching ticket refresh is opportunistic.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   },[open,language,owner,query,offset,filters,retry]);
-  const closeList=()=>{setOpen(false);setInput('');setQuery('');setFilters(EMPTY_FILTERS);setFiltersOpen(false);setOffset(0);};
+  const closeList=()=>{setOpen(false);setInput('');setQuery('');setFiltersOpen(false);setOffset(0);};
   const choose=(voice:GiggyVoice|null)=>{
     pending.current=false;setPreviewLoading(false);setPreviewActive(false);setPreviewFailed(false);speech.stop();
     if(owner)setReaderVoice(owner,language,voice);closeList();
@@ -144,11 +164,11 @@ export function GiggyVoicePicker({language,rate,children}:{language:string;rate:
       </View>
       {filtersOpen&&<View className="gap-1">
         {KEYS.map(k=><View className="flex-row items-center gap-2" key={k}><Text className="w-24 text-xs text-muted-foreground">{tx(TITLES[k])}</Text><View className="flex-1">
-          <MenuView onPressAction={({nativeEvent})=>{setOffset(0);setFilters(p=>({...p,[k]:nativeEvent.event==='__all__'?'':nativeEvent.event}));}} actions={[{id:'__all__',title:tx('All'),state:filters[k]?'off':'on'},...facets[k].map(v=>({id:v,title:localize(v),state:(filters[k]===v?'on':'off') as 'on'|'off'}))]}>
+          <MenuView onPressAction={({nativeEvent})=>{setOffset(0);updateFilters({...filters,[k]:nativeEvent.event==='__all__'?'':nativeEvent.event});}} actions={[{id:'__all__',title:tx('All'),state:filters[k]?'off':'on'},...facets[k].map(v=>({id:v,title:localize(v),state:(filters[k]===v?'on':'off') as 'on'|'off'}))]}>
             <Pressable className="rounded-md border border-border bg-background p-2"><Text className="text-sm text-foreground" numberOfLines={1}>{filters[k]?localize(filters[k]):tx('All')}</Text></Pressable>
           </MenuView>
         </View></View>)}
-        {active>0&&<Pressable onPress={()=>{setOffset(0);setFilters(EMPTY_FILTERS);}}><Text className="text-primary text-xs">{tx('Clear filters')}</Text></Pressable>}
+        {active>0&&<Pressable onPress={()=>{setOffset(0);updateFilters(EMPTY_FILTERS);}}><Text className="text-primary text-xs">{tx('Clear filters')}</Text></Pressable>}
       </View>}
       <ScrollView ref={list} nestedScrollEnabled keyboardShouldPersistTaps="handled" style={{maxHeight:240}} onScroll={({nativeEvent})=>{if(nativeEvent.layoutMeasurement.height+nativeEvent.contentOffset.y>=nativeEvent.contentSize.height-100)more();}} scrollEventThrottle={80}>
         <Pressable className="flex-row items-center gap-2 px-2 py-2 rounded-md active:bg-muted" onPress={()=>choose(null)}><VoiceAvatar/><Text className="flex-1 text-sm text-foreground">{tx('System voice')}</Text>{!effective&&!automatic&&<Check size={16} color={ICON_PRIMARY}/>}</Pressable>
