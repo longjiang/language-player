@@ -8,7 +8,7 @@ export interface ReaderSpeechCallbacks {
   onInterrupted: () => void;
   /** Optional cloud-generation state for the current sentence. */
   onLoading?: (loading: boolean) => void;
-  /** Only the immediately following sentence on the ready page. */
+  /** Only the immediately following sentence, including a known next-page first sentence. */
   nextText?: string;
   /** UTF-16 offset of the word about to be spoken, relative to this utterance. */
   onBoundary?: (charIndex: number) => void;
@@ -36,10 +36,24 @@ export function readerSpeechSentences(blockId: string, text: string): ReaderSpee
     return [{ id: `${blockId}:${i}`, blockId, start, end: start + spoken.length, text: spoken }];
   });
 }
+/** First speakable sentence of an already known page, using exactly the
+ * same segmentation as the reader. Never asks for text or skips pages. */
+export function readerSpeechFirstSentence(blocks: readonly { kind: string; text?: string }[]): string | undefined {
+  for (const block of blocks) {
+    if (block.kind !== 'text' || !block.text?.trim()) continue;
+    const first = readerSpeechSentences('next', block.text)[0];
+    if (first) return first.text;
+  }
+  return undefined;
+}
+
 export interface ReaderSpeechPage {
   page: number;
   ready: boolean;
   blocks: ReaderSpeechBlock[];
+  /** Exact first speakable sentence of the immediate, already measured next
+   * page, if known without more retrieval, OCR or measurement. */
+  nextPageFirstSentence?: string;
   previous?: () => void;
   next?: () => void;
   prepare?: (page: number) => Promise<boolean>;
@@ -151,7 +165,13 @@ export function useReaderPlayback(speak: Speak, stop: () => void, language: stri
         const readyPage = pageRef.current;
         const blockIndex = readyPage?.ready && readyPage.page === page
           ? readyPage.blocks.findIndex(candidate => candidate.id === block.id && candidate.text === block.text) : -1;
-        const nextText = blockIndex >= 0 ? readyPage?.blocks[blockIndex + 1]?.text : undefined;
+        const nextText = blockIndex >= 0 && readyPage
+          ? readyPage.blocks[blockIndex + 1]?.text ?? (
+            blockIndex === readyPage.blocks.length - 1 && readyPage.next &&
+            runPages.current < MAX_AUTOMATIC_READER_PAGES
+              ? readyPage.nextPageFirstSentence : undefined
+          )
+          : undefined;
         const handle = engine.current.speak(block.text.slice(base), engine.current.language, undefined, {
           nextText,
           onLoading: loading => {

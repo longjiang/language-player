@@ -22,7 +22,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { LemmatizedToken } from '@langplayer/shared';
-import { md5 } from '@langplayer/utils';
+import { md5, readerSpeechFirstSentence } from '@langplayer/utils';
 import type { ReaderBlock, MarkdownBlock, TextBlock } from '@/lib/parse-markdown';
 import type { EpubBook } from '@/lib/epub-book';
 import { epubBlocksToReaderBlocks } from '@/lib/epub-reader-blocks';
@@ -93,6 +93,22 @@ export function computeForwardEnd(
     acc += h;
   }
   return win.length;
+}
+
+/** Inspect only the measured immediate next page in a forward EPUB window.
+ * If a truncated window cannot establish that page's end, decline to guess. */
+export function readerSpeechNextForwardPage(
+  blocks: readonly { kind: string; text?: string }[],
+  measurements: BreakInput[],
+  currentEnd: number,
+  pageHeight: number,
+  windowComplete: boolean,
+): string | undefined {
+  if (measurements.length !== blocks.length || currentEnd < 1 || currentEnd >= blocks.length) return undefined;
+  const nextWindow = measurements.slice(currentEnd);
+  const nextEnd = computeForwardEnd(nextWindow, pageHeight);
+  if (nextEnd === nextWindow.length && !windowComplete) return undefined;
+  return readerSpeechFirstSentence(blocks.slice(currentEnd, currentEnd + nextEnd));
 }
 
 /**
@@ -171,6 +187,8 @@ export interface UsePaginatedReaderReturn {
   measureWindow: ReaderPageItem[];
   /** Blocks of the visible page. */
   pageBlocks: ReaderPageItem[];
+  /** Exact first sentence of the already measured immediate next page. */
+  nextPageFirstSentence?: string;
   /** True while page breaks are being (re)measured or a window is loading. */
   measuring: boolean;
   /** Current page number, 1-based. */
@@ -357,6 +375,13 @@ export function usePaginatedReader(opts: UsePaginatedReaderOptions): UsePaginate
     return items.slice(start, end);
   }, [mode, items, hasMeasured, pageBreaks, clampedPageIndex]);
 
+  const fullNextSpeechText = useMemo(() => {
+    if (mode !== 'full' || !items || !hasMeasured || singlePage || clampedPageIndex >= pageBreaks.length) return undefined;
+    const start = pageBreaks[clampedPageIndex]!;
+    const end = pageBreaks[clampedPageIndex + 1] ?? items.length;
+    return readerSpeechFirstSentence(items.slice(start, end));
+  }, [mode, items, hasMeasured, singlePage, clampedPageIndex, pageBreaks]);
+
   const fullNextPage = useCallback(() => {
     setPageIndex(p => Math.min(p + 1, pageBreaks.length));
   }, [pageBreaks.length]);
@@ -400,6 +425,7 @@ export function usePaginatedReader(opts: UsePaginatedReaderOptions): UsePaginate
   // ═══════════════════════════════════════════════════════════════════════
   const [win, setWin] = useState<PageBlock[]>([]);
   const [pageBlocks, setPageBlocks] = useState<PageBlock[]>([]);
+  const [windowedNextSpeechText, setWindowedNextSpeechText] = useState<string>();
   const [measuring, setMeasuring] = useState(true);
   const [pageNumber, setPageNumber] = useState(1);
   const [totalPagesEstimate, setTotalPagesEstimate] = useState(0);
@@ -526,6 +552,7 @@ export function usePaginatedReader(opts: UsePaginatedReaderOptions): UsePaginate
     pageEndRef.current = null;
     setPageNumber(1);
     setPageBlocks([]);
+    setWindowedNextSpeechText(undefined);
     setWin([]);
     setTokenCache({});
     setBlockTranslations({});
@@ -604,10 +631,11 @@ export function usePaginatedReader(opts: UsePaginatedReaderOptions): UsePaginate
         // that starts a new spine item is a hard page boundary even when it
         // would otherwise fit — chapter titles never share a page with the
         // previous document's tail.
-        const endIdx = computeForwardEnd(
-          win.map((p, i) => ({ height: children[i]!.offsetHeight, spineIndex: p.loc.spineIndex })),
-          pageHeight,
-        );
+        const measurements = win.map((p, i) => ({ height: children[i]!.offsetHeight, spineIndex: p.loc.spineIndex }));
+        const endIdx = computeForwardEnd(measurements, pageHeight);
+        setWindowedNextSpeechText(readerSpeechNextForwardPage(
+          win.map(p => p.block), measurements, endIdx, pageHeight, win.length < WINDOW_LIMIT,
+        ));
         const start = base ?? win[0]!.loc;
         const end = endIdx < win.length ? win[endIdx]!.loc : null;
         pageStartRef.current = start;
@@ -667,6 +695,9 @@ export function usePaginatedReader(opts: UsePaginatedReaderOptions): UsePaginate
           });
         }
       } else {
+        // A backward window ends at the adjacent boundary and contains no
+        // reliable next-page layout. Never look past it for speculative speech.
+        setWindowedNextSpeechText(undefined);
         // Backward: walk from the end; prevStart = first block of the visible
         // page. Spine-boundary blocks are hard page starts (see forward).
         const prevStart = computeBackwardStart(
@@ -717,6 +748,7 @@ export function usePaginatedReader(opts: UsePaginatedReaderOptions): UsePaginate
     baseRef.current = loc;
     setMeasuring(true);
     setPageBlocks([]);
+    setWindowedNextSpeechText(undefined);
     const fetchGen = ++fetchRef.current;
     void fetchWindow(loc, 'forward', WINDOW_LIMIT).then(entries => {
       if (fetchGen !== fetchRef.current || gen !== genRef.current) {
@@ -766,6 +798,7 @@ export function usePaginatedReader(opts: UsePaginatedReaderOptions): UsePaginate
     baseRef.current = base;
     setMeasuring(true);
     setPageBlocks([]);
+    setWindowedNextSpeechText(undefined);
     const fetchGen = ++fetchRef.current;
     void fetchWindow(base, 'backward', WINDOW_LIMIT).then(entries => {
       if (fetchGen !== fetchRef.current || gen !== genRef.current) {
@@ -960,6 +993,7 @@ export function usePaginatedReader(opts: UsePaginatedReaderOptions): UsePaginate
     measureRef,
     measureWindow: mode === 'full' ? (items ?? []) : windowItems,
     pageBlocks: pageItems,
+    nextPageFirstSentence: mode === 'full' ? fullNextSpeechText : measuring ? undefined : windowedNextSpeechText,
     measuring: mode === 'full' ? !hasMeasured : measuring,
     page: mode === 'full' ? clampedPageIndex + 1 : pageNumber,
     totalPages: mode === 'full' ? Math.max(1, pageBreaks.length + 1) : totalPagesEstimate,

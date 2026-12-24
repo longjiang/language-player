@@ -79,6 +79,8 @@ const FLICK_VELOCITY = 800;
 interface PaginatedReaderProps {
   playback?: ReaderPlayback;
   prepareSpeechPage?: (page: number) => Promise<boolean>;
+  /** Exact first sentence of the immediate next measured logical page. */
+  nextPageFirstSentence?: string;
   blocks: ContentBlock[] | null;
   /** Target language code for TokenizedText + TextActionMenu. */
   l2Code: string;
@@ -221,6 +223,7 @@ interface PaginatedReaderProps {
 export function PaginatedReader({
   playback: externalPlayback,
   prepareSpeechPage,
+  nextPageFirstSentence,
   blocks, visibleBlocks: visibleBlocksProp, page = 0, totalPages = 1,
   hasMeasured: hasMeasuredProp, loadingTokens: loadingTokensProp,
   tokenCache = {}, blockTranslations = {}, isTranslating = false,
@@ -569,11 +572,12 @@ export function PaginatedReader({
       page,
       ready: speechPageReady,
       blocks: speechPageBlocks,
+      nextPageFirstSentence,
       previous: hasPrev ? prevPage : undefined,
       next: hasNext ? nextPage : undefined,
       prepare: prepareSpeechPage,
     });
-  }, [updateSpeechPage, page, speechPageReady, speechPageBlocks, hasPrev, hasNext, prevPage, nextPage, prepareSpeechPage]);
+  }, [updateSpeechPage, page, speechPageReady, speechPageBlocks, nextPageFirstSentence, hasPrev, hasNext, prevPage, nextPage, prepareSpeechPage]);
   useEffect(() => () => detachSpeechPage(), [detachSpeechPage]);
   const activeSpeechIndex = !playback.waiting && playback.state?.playing && playback.state.page === page ? Number(playback.state.blockId) : -1;
   const activeSpeechRange = activeSpeechIndex >= 0 && playback.state?.start !== undefined && playback.state.end !== undefined

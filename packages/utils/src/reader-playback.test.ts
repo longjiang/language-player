@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { readerSpeechScrollTarget, readerSpeechSentences, useReaderPlayback, type ReaderSpeechCallbacks, type ReaderSpeechPage, type ReaderSpeechSession } from './reader-playback';
+import { readerSpeechScrollTarget, readerSpeechSentences, readerSpeechFirstSentence, useReaderPlayback, type ReaderSpeechCallbacks, type ReaderSpeechPage, type ReaderSpeechSession } from './reader-playback';
 
 function setup(session?: ReaderSpeechSession) {
   const speak = vi.fn((_text: string, _code: string, _rate?: number, _callbacks?: ReaderSpeechCallbacks) => session);
@@ -350,6 +350,61 @@ it('reports current-audio loading, gives exactly one ready next sentence and ign
   expect(view.result.current.audioLoading).toBe(false);
 });
 
+it('offers the known adjacent first sentence only while playing the final current sentence', () => {
+  vi.useFakeTimers();
+  try {
+    const { view, speak, next, page, done } = setup();
+    const prepare = vi.fn(async () => true);
+    act(() => view.result.current.updatePage({
+      ...page(1, ['one', 'last']), nextPageFirstSentence: 'Next page first.', prepare,
+    }));
+    act(() => view.result.current.start('0'));
+    expect(speak.mock.calls[0]?.[3]?.nextText).toBe('last');
+    act(done);
+    act(() => vi.advanceTimersByTime(500));
+    expect(speak.mock.calls.map(call => [call[0], call[3]?.nextText])).toEqual([
+      ['one', 'last'], ['last', 'Next page first.'],
+    ]);
+    // Supplying a hint does not start another utterance, request OCR, turn
+    // the page or advance the visible progress before current speech ends.
+    expect(next).not.toHaveBeenCalled();
+    expect(prepare).not.toHaveBeenCalled();
+    expect(view.result.current.state).toMatchObject({page: 1, text: 'last', playing: true});
+    act(() => view.result.current.close());
+    act(done); // late completion must not navigate
+    act(() => vi.advanceTimersByTime(1000));
+    expect(next).not.toHaveBeenCalled();
+    expect(prepare).not.toHaveBeenCalled();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it('does not offer adjacent text for no navigation, unready or mismatched pages', () => {
+  const { view, speak, page, next } = setup();
+  const last = page(1, ['last']).blocks[0]!;
+  const hint = { nextPageFirstSentence: 'Never synthesize.' };
+  act(() => view.result.current.updatePage({ ...page(1, ['last']), ...hint, next: undefined }));
+  act(() => view.result.current.start('0'));
+  expect(speak.mock.calls.at(-1)?.[3]?.nextText).toBeUndefined();
+  act(() => view.result.current.close());
+  act(() => view.result.current.updatePage({ ...page(1, ['last'], false), ...hint, next }));
+  act(() => view.result.current.play(last, 1, true));
+  expect(speak.mock.calls.at(-1)?.[3]?.nextText).toBeUndefined();
+  act(() => view.result.current.updatePage({ ...page(1, ['last']), ...hint, next }));
+  act(() => view.result.current.play(last, 2, true));
+  expect(speak.mock.calls.at(-1)?.[3]?.nextText).toBeUndefined();
+});
+
+it('extracts the first speakable sentence of a known page without looking beyond it', () => {
+  expect(readerSpeechFirstSentence([
+    { kind: 'markdown', text: 'Not speech.' },
+    { kind: 'text', text: '  ' },
+    { kind: 'text', text: ' First sentence. Second sentence.' },
+  ])).toBe('First sentence.');
+  expect(readerSpeechFirstSentence([{kind:'image'}, {kind:'markdown'}])).toBeUndefined();
+});
+
 it('starts only the first sentence of the ready current page and ignores repeated start taps', () => {
   const {view, speak, page} = setup();
   act(()=>view.result.current.startFirst(2));
@@ -368,15 +423,16 @@ describe('automatic ten-page safety cap', () => {
   it('counts the starting page, pauses on page ten, and starts a new run on deliberate play', () => {
     vi.useFakeTimers();
     const { view, speak, done, page, next } = setup();
-    act(() => view.result.current.updatePage(page(5, ['page 5'])));
+    act(() => view.result.current.updatePage({...page(5, ['page 5']), nextPageFirstSentence: 'page 6'}));
     act(() => view.result.current.start('0'));
     for (let n = 5; n < 14; n++) {
       act(done);
       act(() => vi.advanceTimersByTime(1000));
-      act(() => view.result.current.updatePage(page(n + 1, [`page ${n+1}`])));
+      act(() => view.result.current.updatePage({...page(n + 1, [`page ${n+1}`]), nextPageFirstSentence: `page ${n+2}`}));
     }
     expect(speak).toHaveBeenCalledTimes(10);
     expect(next).toHaveBeenCalledTimes(9);
+    expect(speak.mock.calls.slice(0,9).map(call => call[3]?.nextText)).toEqual(Array.from({length:9}, (_,i)=>`page ${i+6}`));
     expect(speak.mock.calls.at(-1)?.[3]?.nextText).toBeUndefined();
     const prepare = vi.fn(async () => true);
     act(() => view.result.current.updatePage({...page(14, ['page 14']), prepare}));

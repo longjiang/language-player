@@ -303,15 +303,18 @@ export function PaginatedReader({
   const speechPageBlocks = useMemo(() => pager.pageBlocks.flatMap((item, index) => item.kind === 'text' && item.text.trim()
     ? readerSpeechSentences(String(index), item.text) : []), [pager.pageBlocks]);
   const speechPageReady = !pager.measuring && pager.pageBlocks.length > 0 && (!source || !blocks || pager.pageBlocks.every(item => blocks.includes(item.block)));
+  // A source-indexed PDF/image page has no adjacent reliable text here.
+  const nextPageFirstSentence = source ? undefined : pager.nextPageFirstSentence;
   useEffect(() => {
     updateSpeechPage({
       page: pager.page, ready: speechPageReady,
       blocks: speechPageBlocks,
+      nextPageFirstSentence,
       previous: pager.hasPrev ? pager.prevPage : undefined,
       next: pager.hasNext ? pager.nextPage : undefined,
       prepare: prepareSpeechPage,
     });
-  }, [updateSpeechPage, pager.page, speechPageBlocks, speechPageReady, pager.hasPrev, pager.hasNext, pager.prevPage, pager.nextPage, prepareSpeechPage]);
+  }, [updateSpeechPage, pager.page, speechPageBlocks, speechPageReady, nextPageFirstSentence, pager.hasPrev, pager.hasNext, pager.prevPage, pager.nextPage, prepareSpeechPage]);
   useEffect(() => () => detachSpeechPage(), [detachSpeechPage]);
   useEffect(() => {
     if (playback.waiting || !playback.state?.playing || playback.state.page !== pager.page) return;

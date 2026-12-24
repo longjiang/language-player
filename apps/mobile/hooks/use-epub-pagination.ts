@@ -4,6 +4,7 @@ import { parseMarkdownBlocks } from '@/lib/parse-markdown';
 import type { ContentBlock, TextBlock } from '@/lib/parse-markdown';
 import { PYTHON_API_URL } from '@/lib/api-url';
 import type { LemmatizedToken } from '@langplayer/shared';
+import { readerSpeechFirstSentence } from '@langplayer/utils';
 import { lemmatizeLogger, readerLogger, translationLogger, log as appLog } from '@/lib/logger';
 import { isOfflineModeEnabled } from '@/lib/offline-mode';
 import { useSettingsContext } from '@/contexts/SettingsContext';
@@ -186,6 +187,22 @@ function walkForwardEnd(
   return { endIndex: end, blocked: false, needsMore: end < blocks.length };
 }
 
+/** Inspect the immediate next page only if a measured walk determines its
+ * end. No estimated, unmeasured, fetched or skipped blocks. */
+export function readerSpeechNextMeasuredPage(
+  blocks: ContentBlock[],
+  start: number,
+  end: number,
+  height: number,
+  metrics: (BlockMetrics | undefined)[],
+  hardStarts: ReadonlySet<number>,
+): string | undefined {
+  if (start < 0 || start >= end || start >= blocks.length) return undefined;
+  const page = walkForwardEnd(blocks, start, Math.min(end, blocks.length), height, metrics, hardStarts);
+  if (page.blocked || page.needsMore) return undefined;
+  return readerSpeechFirstSentence(blocks.slice(start, page.endIndex));
+}
+
 /**
  * Backward walk over measured metrics only: the start index of the page ending
  * at `end` (exclusive). Same blocked/needsMore semantics as walkForwardEnd.
@@ -264,6 +281,8 @@ function sampleCharsPerPage(
 interface UseEpubPaginationReturn {
   blocks: ContentBlock[] | null;
   visibleBlocks: ContentBlock[] | null;
+  /** Exact first sentence of the already measured immediate next page. */
+  nextPageFirstSentence?: string;
   page: number;
   totalPages: number;
   hasMeasured: boolean;
@@ -1542,8 +1561,25 @@ export function useEpubPagination({
     }
   }, [page, visibleBlocks, onAnchorChange, onBlockChange, blocks]);
 
+  // Reuse the measurements already available to normal navigation; never
+  // mount another measuring window or request OCR/tokenization for prefetch.
+  const boundariesExact = boundariesExactRef.current;
+  const nextPageFirstSentence = useMemo(() => {
+    if (singlePage || !blocks || !hasMeasured || measuring || !renderCommitted) return undefined;
+    if (estimate) {
+      return boundariesExact && lazyPageEnd != null
+        ? readerSpeechNextMeasuredPage(blocks, lazyPageEnd, measureEnd, availableHeight, blockMetricsRef.current, hardStarts)
+        : undefined;
+    }
+    return page < pageBreaks.length
+      ? readerSpeechFirstSentence(blocks.slice(pageBreaks[page]!, pageBreaks[page + 1] ?? blocks.length))
+      : undefined;
+  }, [singlePage, blocks, hasMeasured, measuring, renderCommitted, estimate,
+    boundariesExact, lazyPageEnd, measureEnd, availableHeight, hardStarts, page, pageBreaks,
+    metricsVersion, measuredBlockCount]);
+
   return {
-    blocks, visibleBlocks, page, totalPages, hasMeasured,
+    blocks, visibleBlocks, page, totalPages, hasMeasured, nextPageFirstSentence,
     loadingTokens, tokenCache, blockTranslations, isTranslating,
     prevPage, nextPage, goToPage, goToBlock, blockPage, handleMeasureBlock,
     onVisibleBlocksChange, handleViewportLayout, contentWidth,
