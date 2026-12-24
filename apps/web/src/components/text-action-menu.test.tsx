@@ -48,7 +48,10 @@ it('opens the shared bar for a standalone review/subtitle block and advances onl
   const bar = screen.getByRole('group', { name: 'action.speak' });
   act(() => callbacks().onLoading?.(true));
   expect(within(bar).getByRole('button', { name: 'action.pause' }).getAttribute('aria-busy')).toBe('true');
+  vi.useFakeTimers();
   act(() => callbacks().onDone());
+  act(() => vi.advanceTimersByTime(500));
+  vi.useRealTimers();
   expect(mocks.speak.mock.calls[1]?.[0]).toBe('Hoy iremos allí.');
   act(() => callbacks(1).onDone());
   expect(screen.queryByRole('group', { name: 'action.speak' })).toBeNull();

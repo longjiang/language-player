@@ -73,13 +73,40 @@ describe('continuous reader playback', () => {
     act(() => vi.advanceTimersByTime(2000));
     expect(next).not.toHaveBeenCalled();
   });
-  it('starts at selected block and speaks the next only when the current one completes', () => {
+  it('starts at selected block and waits half a second after completion', () => {
+    vi.useFakeTimers();
     const { view, speak, done } = setup();
     act(() => view.result.current.start('1'));
     expect(speak.mock.calls.map(x => x[0])).toEqual(['two']);
     act(done);
+    act(() => vi.advanceTimersByTime(499));
+    expect(speak.mock.calls.map(x => x[0])).toEqual(['two']);
+    act(() => vi.advanceTimersByTime(1));
     expect(speak.mock.calls.map(x => x[0])).toEqual(['two', 'three']);
     expect(view.result.current.state?.id).toBe('2');
+  });
+  it('pauses a sentence gap, resumes without repeating, and cancels on manual skip or close', () => {
+    vi.useFakeTimers();
+    const { view, speak, done } = setup();
+    act(() => view.result.current.start('0'));
+    act(done);
+    act(() => vi.advanceTimersByTime(200));
+    act(() => view.result.current.pause());
+    act(() => vi.advanceTimersByTime(2000));
+    expect(speak.mock.calls.map(c => c[0])).toEqual(['one']);
+    act(() => view.result.current.toggle());
+    act(() => vi.advanceTimersByTime(500));
+    expect(speak.mock.calls.map(c => c[0])).toEqual(['one', 'two']);
+    act(done);
+    act(() => view.result.current.move(1));
+    act(() => vi.advanceTimersByTime(500));
+    expect(speak.mock.calls.map(c => c[0])).toEqual(['one', 'two', 'three']);
+    act(() => view.result.current.start('0'));
+    act(done);
+    act(() => view.result.current.close());
+    act(() => vi.advanceTimersByTime(500));
+    expect(speak.mock.calls.at(-1)?.[0]).toBe('one');
+    expect(view.result.current.state).toBeNull();
   });
   it('pauses, ignores cancelled callbacks, navigates while paused and resumes selected text', () => {
     const { view, speak, stop, done } = setup();
@@ -95,6 +122,7 @@ describe('continuous reader playback', () => {
     expect(speak.mock.calls.at(-1)?.[0]).toBe('two');
   });
   it('resumes the same native utterance after pausing and advances only on completion', () => {
+    vi.useFakeTimers();
     const session = { pause: vi.fn(() => true), resume: vi.fn(() => true), cancel: vi.fn() };
     const { view, speak, stop, done } = setup(session);
     act(() => view.result.current.start('0'));
@@ -105,6 +133,7 @@ describe('continuous reader playback', () => {
     expect(session.resume).toHaveBeenCalledOnce();
     expect(speak).toHaveBeenCalledOnce();
     act(done);
+    act(() => vi.advanceTimersByTime(500));
     expect(speak.mock.calls.map(call => call[0])).toEqual(['one', 'two']);
   });
   it('restarts at the last word boundary when native pause is unavailable, without changing the sentence highlight range', () => {

@@ -54,7 +54,7 @@ interface Controls {
   toggle(): void;
   move(direction: -1 | 1, completed?: boolean, expected?: State): void;
   requestTurn(page: ReaderSpeechPage, direction: -1 | 1, playing: boolean): void;
-  schedulePageEnd(): void;
+  scheduleGap(): void;
   updatePage(page: ReaderSpeechPage): void;
   detach(): void;
 }
@@ -83,8 +83,8 @@ export function useReaderPlayback(speak: Speak, stop: () => void, language: stri
   const current = useRef<State>(null);
   const pageRef = useRef<ReaderSpeechPage | null>(null);
   const pending = useRef<Pending | null>(null);
-  const pageEnd = useRef(false);
-  const pageEndTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const gap = useRef<'sentence' | 'page' | null>(null);
+  const gapTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const generation = useRef(0);
   const session = useRef<ReaderSpeechSession | null>(null);
   const pausedNative = useRef(false);
@@ -100,18 +100,18 @@ export function useReaderPlayback(speak: Speak, stop: () => void, language: stri
     else if (fallbackStop) engine.current.stop();
   };
 
-  const clearPageEnd = (discard = true) => {
-    if (pageEndTimer.current !== null) clearTimeout(pageEndTimer.current);
-    pageEndTimer.current = null;
-    if (discard) pageEnd.current = false;
+  const clearGap = (discard = true) => {
+    if (gapTimer.current !== null) clearTimeout(gapTimer.current);
+    gapTimer.current = null;
+    if (discard) gap.current = null;
   };
 
   // A single stable controller is shared by the reader and asynchronous callbacks.
   const controls = useRef<Controls>({
     close() {
       generation.current++;
-      const playing = current.current?.playing && !pending.current && !pageEnd.current;
-      clearPageEnd();
+      const playing = current.current?.playing && !pending.current && !gap.current;
+      clearGap();
       pending.current = null;
       current.current = null;
       setState(null);
@@ -121,8 +121,8 @@ export function useReaderPlayback(speak: Speak, stop: () => void, language: stri
     },
     play(block: ReaderSpeechBlock, page: number, playing: boolean, offset = 0) {
       const serial = ++generation.current;
-      const wasPlaying = current.current?.playing && !pending.current && !pageEnd.current;
-      clearPageEnd();
+      const wasPlaying = current.current?.playing && !pending.current && !gap.current;
+      clearGap();
       pending.current = null;
       setWaiting(false);
       setAudioLoading(false);
@@ -195,7 +195,7 @@ export function useReaderPlayback(speak: Speak, stop: () => void, language: stri
       setAudioLoading(false);
       current.current = next;
       setState(next);
-      if (pageEnd.current) clearPageEnd(false);
+      if (gap.current) clearGap(false);
       else if (pending.current) pending.current.playing = false;
       else if (session.current?.pause()) pausedNative.current = true;
       else {
@@ -207,10 +207,10 @@ export function useReaderPlayback(speak: Speak, stop: () => void, language: stri
       const active = current.current;
       if (!active) return;
       if (active.playing) controls.current.pause();
-      else if (pageEnd.current) {
+      else if (gap.current) {
         current.current = { ...active, playing: true };
         setState(current.current);
-        controls.current.schedulePageEnd();
+        controls.current.scheduleGap();
       } else if (pending.current) {
         pending.current.playing = true;
         current.current = { ...active, playing: true };
@@ -236,7 +236,14 @@ export function useReaderPlayback(speak: Speak, stop: () => void, language: stri
       const index = page.blocks.findIndex(b => b.id === active.id);
       if (index < 0) { controls.current.close(); return; }
       const target = page.blocks[index + direction];
-      if (target) { controls.current.play(target, page.page, active.playing); return; }
+      if (target) {
+        if (completed && direction === 1) {
+          generation.current++;
+          gap.current = 'sentence';
+          controls.current.scheduleGap();
+        } else controls.current.play(target, page.page, active.playing);
+        return;
+      }
       const navigate = direction === 1 ? page.next : page.previous;
       if (!navigate) {
         if (completed) controls.current.close();
@@ -244,30 +251,40 @@ export function useReaderPlayback(speak: Speak, stop: () => void, language: stri
       }
       generation.current++;
       if (completed && direction === 1) {
-        pageEnd.current = true;
-        controls.current.schedulePageEnd();
+        gap.current = 'page';
+        controls.current.scheduleGap();
         return;
       }
-      const ended = pageEnd.current;
-      clearPageEnd();
+      const ended = gap.current;
+      clearGap();
       if (!completed && !ended) cancelUtterance(active.playing);
       controls.current.requestTurn(page, direction, active.playing);
     },
-    schedulePageEnd() {
-      clearPageEnd(false);
+    scheduleGap() {
+      clearGap(false);
       const serial = generation.current;
-      pageEndTimer.current = setTimeout(() => {
-        pageEndTimer.current = null;
+      const kind = gap.current;
+      if (!kind) return;
+      gapTimer.current = setTimeout(() => {
+        gapTimer.current = null;
         const active = current.current;
         const page = pageRef.current;
-        if (!pageEnd.current || serial !== generation.current || !active?.playing) return;
-        if (!page?.ready || page.page !== active.page || !page.next) {
+        if (gap.current !== kind || serial !== generation.current || !active?.playing) return;
+        if (!page?.ready || page.page !== active.page) {
           controls.current.pause();
           return;
         }
-        clearPageEnd();
+        if (kind === 'sentence') {
+          const index = page.blocks.findIndex(b => b.id === active.id && b.text === active.text);
+          const next = index >= 0 ? page.blocks[index + 1] : undefined;
+          if (next) { controls.current.play(next, page.page, true); return; }
+          controls.current.pause();
+          return;
+        }
+        if (!page.next) { controls.current.pause(); return; }
+        clearGap();
         controls.current.requestTurn(page, 1, true);
-      }, 1000);
+      }, kind === 'sentence' ? 500 : 1000);
     },
     requestTurn(page, direction, playing) {
       const navigate = direction === 1 ? page.next : page.previous;
@@ -331,8 +348,8 @@ export function useReaderPlayback(speak: Speak, stop: () => void, language: stri
     setAudioLoading(false);
     return () => {
     generation.current++;
-    cancelUtterance(!!current.current?.playing && !pending.current && !pageEnd.current);
-    clearPageEnd();
+    cancelUtterance(!!current.current?.playing && !pending.current && !gap.current);
+    clearGap();
     current.current = null;
     pending.current = null;
     };
