@@ -179,3 +179,27 @@ Fresh headless Chromium sessions against the existing localhost:3000 Next.js dev
 Separate post-fix history check (2.5 seconds per step): open hello (1/0/1), push a #news entry via history.pushState (0/0/1), submit world (0/1/1), then Back (0/0/1). Back restored hello in the field and URL. All steps retained source=test. Title and tag requests used their respective API keys.
 
 The two unchanged submissions avoided two local RSC requests. The two direct links restored two intended API calls. No production build, live search backend, production cache or billing impact was measured by this experiment.
+
+### Channel metadata protection contract
+
+Keep GET channel-info and the public title/thumbnail shape used by web and mobile. Use the case-sensitive, trimmed single channel ID for the fixed snippet lookup. Do not add a language-dependent database lookup to this route. Existing channel records require a language, avatar storage holds bytes, and SPEC-098 caches video resources. Coalesce concurrent identical lookups within each worker, bound public entries and timeouts, serve stale successes only for transient failures and never retain credentials, request context or upstream errors. Test with mocked upstream responses only.
+
+Flask commit 653a5ee implements this contract. Each worker retains up to 1,024 entries and 64 in-flight keys. Fresh for one hour, a successful card can cover refresh failures for up to 24 hours from the original fetch. Empty results remove the card. Concurrent callers share one attempt with an eight-second waiter limit. Connect/read timeouts are two/five seconds, not a total wall-clock deadline. Failures suppress the same key for 15 seconds. Only explicit quotaExceeded or dailyLimitExceeded pauses new channel-info attempts across keys for 60 seconds. Fresh hits remain available. There is no shared cache across workers or restarts.
+
+Use the [Google API key header](https://docs.cloud.google.com/apis/docs/system-parameters) with redirects disabled. The handler never returns upstream exception text. Worker-local INFO counters report fixed outcomes on the first event after a minute when logging permits. Categories include hits, attempts, joins, stale responses, suppression, quota, rate, permission, timeout, transport, invalid payloads and upstream 5xx. They do not identify channels or users.
+
+#### Offline attempt comparison
+
+Flask test clients against a4dbf0d and the changed handler, mocked HTTP, independent cold state per scenario, monotonic seconds. No live credentials or upstream calls required.
+
+| Scenario | Before | After |
+| --- | ---: | ---: |
+| A three times | 3 | 1 |
+| Four concurrent A calls | 4 | 1 |
+| A, B, A | 3 | 2 |
+| Three ordinary permission 403s within backoff | 3 | 1 |
+| Three timeouts within backoff | 3 | 1 |
+| Success at seconds 0, 3599 and 3600 | 3 | 2 |
+| Success then timeouts at 3600, 3601 and 86400 | 4 | 3 |
+
+The final scenario returned 200/500/500/500 before and 200/200/200/503 after. The 23 to 11 attempt comparison is a fixture result. No production reduction is established. After deployment verify successful card rendering, attempts per thousand requests, error categories and quota across comparable Pacific days.

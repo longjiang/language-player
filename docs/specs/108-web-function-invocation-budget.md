@@ -630,3 +630,7 @@ _None open._
 ### Search navigation follow-up
 
 [Local search measurements](144-netlify-edge-invocation-budget.md#web-search-fix-and-local-measurements) show one fewer RSC request per identical resubmit and one restored search API call per direct link in the tested cases. Neither count translates directly to billed serverless invocations. Verify production request and cache behavior before estimating savings.
+
+### Channel metadata scope
+
+The [channel-info change](144-netlify-edge-invocation-budget.md#channel-metadata-protection-contract) reduces repeated Flask-to-YouTube attempts in simulation. Watch cards still call Flask directly. Count neither cached lookups nor suppressed attempts as avoided Netlify invocations. Verify actual quota and availability separately after deployment.

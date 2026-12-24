@@ -256,3 +256,7 @@ The web retains Next.js API routes as a thin caching layer, but these routes cal
 | Flask auth endpoints inconsistent with existing Directus null/error handling | Medium | Medium | Maintain the same error response shape. The mobile app already handles `e.message` from `AuthContext` — ensure Flask returns `{ errors: [{ message: "..." }] }` to match Directus. |
 | Web register page uses `DIRECTUS_URL` with `/zerotohero` prefix but mobile uses `DIRECTUS_URL` without it | Low | Low | The `/zerotohero` prefix is already in the `DIRECTUS_URL` constant. Web forgot-password and register use `DIRECTUS_URL + '/zerotohero/...'` which produces double `/zerotohero`. This is a pre-existing inconsistency that SPEC-024 should fix. |
 | Web API routes lose Next.js ISR caching when switched to Flask | Medium | Medium | Keep the Next.js API route wrapper but have it call Flask. Apply `next: { revalidate }` to the Flask response. Cache headers from Flask can be forwarded. |
+
+### Channel metadata contract
+
+GET /channel-info accepts one trimmed, case-sensitive channel ID (1–64 ASCII letters, digits, underscores or hyphens). Web and mobile watch cards consume title and thumbnail strings. Invalid input returns 400, an empty upstream item list returns 404 and temporary unavailability without usable public data returns a generic 503 with no-store. All errors retain the error field. See [SPEC-144](144-netlify-edge-invocation-budget.md#channel-metadata-protection-contract). Classic avatar bytes at /channel-thumbnail remain separate.
