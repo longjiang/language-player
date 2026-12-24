@@ -22,8 +22,12 @@ const storageKey = (language: GiggyPilotLanguage) => `lp:experimental:reader-gig
 export const GIGGY_VOICE_CHANGE = 'lp:reader-voice-change';
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
+/** A release may only send enhanced text to the canonical HTTPS backend. */
+export function isProductionReaderApi(url: string): boolean {
+  return /^https:\/\/pythonvps\.zerotohero\.ca\/?$/.test(url);
+}
 export function giggyReaderPilot(language: string | undefined): language is GiggyPilotLanguage {
-  return process.env.NODE_ENV === 'development' && supportedLanguage(language);
+  return supportedLanguage(language) && (process.env.NODE_ENV === 'development' || isProductionReaderApi(PYTHON_API_URL));
 }
 
 export function validGiggyVoice(value: unknown): value is GiggyReaderVoice {

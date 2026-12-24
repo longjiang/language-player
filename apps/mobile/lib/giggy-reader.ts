@@ -17,11 +17,16 @@ export const EMPTY_FACETS: VoiceFacets = { accent:[], gender:[], useCase:[], ene
 const keys = ['accent','gender','useCase','energy'] as const;
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
+/** Release builds use only the canonical HTTPS API. Local dev retains LAN testing. */
+export function isProductionReaderApi(url: string) {
+  return /^https:\/\/pythonvps\.zerotohero\.ca\/?$/.test(url);
+}
 export function giggyReaderPilot(language: string) {
-  // Only development builds against a local Flask instance; a production
-  // build or an override pointing at public production does not expose it.
-  return typeof __DEV__ !== 'undefined' && __DEV__ && isGiggyPilotLanguage(language) &&
-    /^http:\/\/(localhost|127\.0\.0\.1|10\.0\.2\.2|192\.168\.\d{1,3}\.\d{1,3})(:\d+)?\/?$/.test(PYTHON_API_URL);
+  return isGiggyPilotLanguage(language) && (
+    isProductionReaderApi(PYTHON_API_URL) ||
+    (typeof __DEV__ !== 'undefined' && __DEV__ &&
+    /^http:\/\/(localhost|127\.0\.0\.1|10\.0\.2\.2|192\.168\.\d{1,3}\.\d{1,3})(:\d+)?\/?$/.test(PYTHON_API_URL))
+  );
 }
 export function eligibleGiggyText(text: string) {
   return Array.from(text).length <= 500 && /[\p{L}\p{N}]/u.test(text);

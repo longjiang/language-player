@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { eligibleGiggySentence, getGiggyReaderVoice, getGiggyReaderSelection, resolveGiggyReaderVoice, selectGiggyReaderVoice, startGiggyReaderSpeech, listGiggyReaderVoices, giggyReaderPilot, GIGGY_READER_PREVIEWS, type GiggyReaderVoice } from './giggy-reader';
+import { eligibleGiggySentence, getGiggyReaderVoice, getGiggyReaderSelection, resolveGiggyReaderVoice, selectGiggyReaderVoice, startGiggyReaderSpeech, listGiggyReaderVoices, giggyReaderPilot, isProductionReaderApi, GIGGY_READER_PREVIEWS, type GiggyReaderVoice } from './giggy-reader';
 import { authenticatedFetch } from '@/lib/authenticated-fetch';
 import { setAuthTokens } from '@/lib/auth-tokens';
 
@@ -70,6 +70,15 @@ describe('Giggy continuous-reader pilot', () => {
       vi.stubEnv('NODE_ENV','production');
       for (const lang of ['es','en','zh','ja']) expect(giggyReaderPilot(lang)).toBe(false);
     } finally { vi.unstubAllEnvs(); }
+  });
+
+  it('permits only canonical production HTTPS backend for enhanced speech', () => {
+    expect(isProductionReaderApi('https://pythonvps.zerotohero.ca')).toBe(true);
+    expect(isProductionReaderApi('https://pythonvps.zerotohero.ca/')).toBe(true);
+    for (const url of ['http://pythonvps.zerotohero.ca','https://pythonvps.zerotohero.ca.evil.test',
+      'https://evil.test/pythonvps.zerotohero.ca','http://127.0.0.1:5001','https://pythonvps.zerotohero.ca@evil.test']) {
+      expect(isProductionReaderApi(url)).toBe(false);
+    }
   });
 
   it('keeps each language choice and catalog query separate', async () => {

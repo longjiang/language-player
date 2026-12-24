@@ -16,7 +16,7 @@ vi.mock('expo-audio',()=>({setAudioModeAsync:vi.fn(async()=>{}),createAudioPlaye
  player.status=cb;return {remove:vi.fn()};
  },status:undefined as ((x:Record<string,unknown>)=>void)|undefined};mock.players.push(player);return player;
 })}));
-import { GIGGY_SAMPLE, eligibleGiggyText, validVoice, getReaderVoice,setReaderVoice,readerUsesCloud,readerCanAttemptCloud,readerAvailability,markReaderCatalogUnavailable,retryReaderCatalog,clearReaderCloudCooldown,resolveDefaultReaderVoice,giggyReaderPilot,listReaderVoices,startGiggyReaderSpeech,stopGiggyReaderSpeech,EMPTY_FILTERS,type GiggyVoice } from './giggy-reader';
+import { GIGGY_SAMPLE, eligibleGiggyText, validVoice, getReaderVoice,setReaderVoice,readerUsesCloud,readerCanAttemptCloud,readerAvailability,markReaderCatalogUnavailable,retryReaderCatalog,clearReaderCloudCooldown,resolveDefaultReaderVoice,giggyReaderPilot,isProductionReaderApi,listReaderVoices,startGiggyReaderSpeech,stopGiggyReaderSpeech,EMPTY_FILTERS,type GiggyVoice } from './giggy-reader';
 const voice: GiggyVoice={id:'07689490-9698-43dc-9861-39d077b2d7bd',name:'Mateo Reyes',accent:'Mexican',gender:'male',useCase:'narrative_story',ticket:'a'.repeat(64)};
 const mp3=()=>({ok:true,headers:{get:()=> 'audio/mpeg'},arrayBuffer:async()=>new Uint8Array([73,68,51]).buffer}) as unknown as Response;
 const settle=async()=>{for(let i=0;i<30;i++)await Promise.resolve();};
@@ -30,6 +30,10 @@ it('enables all 90 verified languages only on local dev, with independent Chines
  for(const l of ['ca','eu','gl','lv','ase','zh-HK'])expect(giggyReaderPilot(l)).toBe(false);
  vi.stubGlobal('__DEV__',false);expect(giggyReaderPilot('es')).toBe(false);
  expect(eligibleGiggyText('你好')).toBe(true);expect(eligibleGiggyText('Hola')).toBe(true);expect(eligibleGiggyText('...')).toBe(false);
+});
+it('permits only the canonical production HTTPS backend for enhanced release speech',()=>{
+ expect(isProductionReaderApi('https://pythonvps.zerotohero.ca')).toBe(true);
+ for(const url of ['http://pythonvps.zerotohero.ca','https://pythonvps.zerotohero.ca.evil.test','https://evil.test/pythonvps.zerotohero.ca','http://localhost:5001'])expect(isProductionReaderApi(url)).toBe(false);
 });
 it('scopes selected voices to account and language and requests the exact catalog',async()=>{
  setReaderVoice('a','es',voice);
