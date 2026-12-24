@@ -213,3 +213,22 @@ describe('automatic PDF OCR', () => {
     }
   });
 });
+
+describe('dialogue-first comic OCR (image reader revision 6)', () => {
+  it('uses dialogue-first comic instructions in both image-reader prompt variants', () => {
+    expect(IMAGE_READER_OCR_PROMPT_REVISION).toBeGreaterThanOrEqual(6);
+    for (const prompt of [IMAGE_READER_OCR_PROMPT, imageReaderOcrPrompt('Chinese')]) {
+      for (const rule of [
+        'manhua', 'graphic novel', 'webtoon', 'COMICS EXCEPTION',
+        'Read panel by panel', 'right-to-left', 'dialogue and thoughts verbatim',
+        'narration captions', 'legible sound effects', 'separated by a blank line',
+        'watermarks', 'URLs', 'in both the title and body',
+        'Never invent speaker names', 'for comics only',
+      ]) expect(prompt).toContain(rule);
+    }
+  });
+  it('keeps PDF OCR unchanged and retains language scoping', () => {
+    expect(IMAGE_OCR_PROMPT).not.toContain('COMICS EXCEPTION');
+    expect(imageReaderOcrPrompt('Chinese')).toContain('the text written in Chinese');
+  });
+});

@@ -36,7 +36,7 @@ import { loadImageGallery, saveImageGallery, takeStagedImageFiles } from '@/lib/
 import { isUnreadableRecordError } from '@/lib/epub-store';
 import { epubStorageErr } from '@/lib/epub-log';
 import { downscaleImage } from '@/lib/downscale-image';
-import { imageFileFromSrc, readClipboardImages, imagePasteShortcut } from '@/lib/clipboard-image';
+import { imageFileFromSrc, readClipboardImages, imagePasteShortcut, imageFilesFromClipboard } from '@/lib/clipboard-image';
 import {
   FirstEnablePrompt,
   useFirstEnable,
@@ -179,39 +179,6 @@ let counter = 0;
 function nextId(): string {
   counter += 1;
   return `img-${Date.now()}-${counter}`;
-}
-
-/** Extract image files from a paste DataTransfer (ClipboardEvent/ClipboardItem). */
-function imageFilesFromItems(items: DataTransferItemList | DataTransferItem[]): File[] {
-  const list = Array.from(items);
-  const files: File[] = [];
-  for (const item of list) {
-    if (item.kind === 'file' && item.type.startsWith('image/')) {
-      const f = item.getAsFile();
-      if (f) files.push(f);
-    }
-  }
-  return files;
-}
-
-/**
- * Image files from a clipboard payload: `items` (desktop Chromium) plus
- * `files` (iOS Safari fills `files` even when `items` carries no image — the
- * paste event only exposes a copied photo this way). Deduplicated by identity,
- * because the same `File` usually appears in both lists.
- */
-function imageFilesFromClipboard(data: DataTransfer | null): File[] {
-  if (!data) return [];
-  const files: File[] = [];
-  const seen = new Set<File>();
-  const add = (file: File | null) => {
-    if (!file || seen.has(file) || !file.type.startsWith('image/')) return;
-    seen.add(file);
-    files.push(file);
-  };
-  for (const file of imageFilesFromItems(data.items ?? [])) add(file);
-  for (const file of Array.from(data.files ?? [])) add(file);
-  return files;
 }
 
 /** `items=[kind:type, …] files=<n>` for a paste event's payload — the only

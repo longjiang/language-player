@@ -86,6 +86,22 @@ the epub reader.
    **preserves** `\n` as a hard line break, so sentences fragmented on mobile
    instead of reflowing. One continuous line per element reflows identically on
    both, so the reader needs no post-processing.
+   **Comic-first transcription (revision 6, 2026-12-24).** For comics,
+   manga, manhua, manhwa, webtoons and graphic novels, follow the natural
+   panel and balloon reading order (including right-to-left and vertical
+   layouts). Preserve dialogue and thoughts verbatim, with each bubble and
+   narration caption as a separate blank-line-delimited block. Keep meaningful
+   in-story signs and legible sound effects when they convey story or language;
+   omit decorative lettering, scanlation/site watermarks, URLs, logos,
+   distribution credits and other out-of-story text, including from the title.
+   Never invent speakers, panel numbers, descriptions, translations or
+   annotations. This exception overrides generic all-text/credit rules only
+   for comics; ordinary documents and the PDF page prompt are unchanged.
+   QA (two actual printed manhua pages): the revised prompt excluded the
+   scanlation watermark from both title and body, whereas an earlier
+   iteration used it as the title. Dialogue remained separated into blocks;
+   complex panel/balloon order and occasional wrapped lines still vary with
+   the vision model. Do not promise perfect sequence or transcription.
    **Emphasis is named explicitly (revision 4, 2026-12-11).** The shared
    "preserve meaningful Markdown structure … only where the source clearly
    shows it" line was ignored by the vision model: a museum card whose first line
@@ -145,7 +161,11 @@ the epub reader.
   the Clipboard API returns no image — that box is a richly editable element
   (not a modal), the only kind WebKit serves image types to (iOS Safari;
   § Revision, 2026-12-07);
-  mobile `expo-clipboard` `getImageAsync`.
+  mobile `expo-clipboard` `getImageAsync`. On web, use the paste event’s image
+  file list as the authoritative list, falling back to image items only when
+  it contains no images. Combining both views of the same clipboard payload
+  can import each image twice, even when the browser returns distinct File
+  objects. Preserve the order and count of genuine multi-image pastes.
 - **OS file-open** routing — **unimplemented / removed.** Previously the mobile
   `lib/file-open.ts` sent OS-opened images here (consumed on focus), but the
   OS file-open feature was **discarded** because a Release build black-screens
@@ -547,6 +567,11 @@ current image or PDF page and replaces the current text with the new result.
   image and PDF panels call the same local budget rules).
 
 ## Cache
+
+Revision 6 (2026-12-24) improves comic transcription for the image reader
+only. Existing local image results are refreshed lazily on next open, using the
+existing revision mechanism; no bulk OCR is initiated and PDF cache keys stay
+unchanged.
 
 Revision 5 (2026-12-14) supersedes the PDF prompt freeze. Both prompts
 prefix a clearly right-aligned paragraph or attribution with `[[right]] `.

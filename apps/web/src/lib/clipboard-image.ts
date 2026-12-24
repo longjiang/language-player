@@ -78,6 +78,25 @@ export async function imageFromHtmlItems(
   return null;
 }
 
+/**
+ * The files and items lists are two views of the same DataTransfer, not
+ * independent image sources. getAsFile() can return a different File object
+ * from the corresponding FileList entry, so object-identity deduplication
+ * does not prevent duplicate imports. Prefer the complete FileList, and
+ * fall back to items when a browser exposes images only through that view.
+ */
+export function imageFilesFromClipboard(data: DataTransfer | null): File[] {
+  if (!data) return [];
+  const files = Array.from(data.files ?? []).filter(file => file.type.startsWith('image/'));
+  if (files.length > 0) return files;
+
+  return Array.from(data.items ?? []).flatMap(item => {
+    if (item.kind !== 'file' || !item.type.startsWith('image/')) return [];
+    const file = item.getAsFile();
+    return file ? [file] : [];
+  });
+}
+
 /** A button gesture should attempt the actual Clipboard API, regardless of
  * browser name. An unavailable/denied/empty read is the editable-box fallback.
  * One unreadable representation must not hide another readable image. */

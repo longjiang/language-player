@@ -30,7 +30,8 @@
  *    and never fragments on either the web or the mobile renderer,
  *  - for comic/manga images, read the dialogue/captions in the natural reading
  *    direction (RTL vs LTR) and emit only their text, one line per
- *    bubble/caption, with no reading-order or panel annotations, and
+ *    bubble/caption, with no reading-order or panel annotations; image-reader
+ *    OCR additionally excludes out-of-story watermarks and credits, and
  *  - preserve meaningful Markdown structure (headings, lists, fenced code)
  *    only where the source clearly shows it, and mark visible bold/italic
  *    text with the explicit emphasis markers (both readers, revision 4 +
@@ -96,12 +97,36 @@ const STRUCTURE_RULE =
   'Preserve meaningful Markdown structure (headings, lists, bold/italic ' +
   'emphasis, fenced code) only where the source clearly shows it. ';
 
-/** Comic/manga reading-order rule, shared by both prompts. */
+/** Original comic/manga reading-order rule retained for PDF OCR. */
 const COMIC_RULE =
   'If the image is a comic or manga, read the dialogue and captions in the ' +
   'natural reading direction (left-to-right or right-to-left) and output ONLY ' +
   'their text in that order, one line per bubble or caption, with no panel ' +
   'numbers, reading-order notes, sound-effect labels, or annotations.\n' +
+  '\n';
+
+/**
+ * The image reader is a language-learning surface, not an archival scan
+ * transcription. Keep the PDF prompt unchanged to avoid unrelated cache misses.
+ */
+const IMAGE_READER_COMIC_RULE =
+  'COMICS EXCEPTION (manga, manhua, manhwa, graphic novel, webtoon): ' +
+  'transcribe story text only, overriding the general all-text and credit rules for comics only.\n' +
+  '- IGNORE watermarks, site names, URLs, logos, scanlation/distribution credits, ' +
+  'page numbers and decorative lettering in both the title and body. If no genuine ' +
+  'comic title is printed, use a short neutral scene title or Comic page in the image language.\n' +
+  '- Read panel by panel, completing every bubble in the current panel first. For ' +
+  'traditional bound-page manga/manhua, use right-to-left panel and bubble order ' +
+  'unless the layout/dialogue clearly indicates left-to-right. A full-height panel ' +
+  'on the right precedes ALL panels stacked to its left; finish that right panel ' +
+  'before moving left. Within a single horizontal panel read right-hand bubbles ' +
+  'before left-hand bubbles for RTL. Vertical webtoons are top-to-bottom.\n' +
+  '- Keep dialogue and thoughts verbatim, narration captions, meaningful in-story ' +
+  'signs and legible sound effects. Keep them in story order. Each bubble or caption ' +
+  'must be ONE continuous line, with all its wrapped image lines joined and distinct ' +
+  'bubbles separated by a blank line. Never output the printed line wraps.\n' +
+  '- Preserve original punctuation and wording. Never invent speaker names, translations, ' +
+  'panel numbers, sound-effect labels, scene descriptions or annotations.\n' +
   '\n';
 
 /** Opening line of the language-agnostic image-reader prompt. */
@@ -155,7 +180,9 @@ const IMAGE_READER_BODY_RULE =
 /** Closing line, shared by every image-reader prompt. */
 const IMAGE_READER_CLOSER =
   'Output the title line first, then the readability line, then the ' +
-  'transcribed text as Markdown.';
+  'transcribed text as Markdown. For a comic, check that no watermark appears ' +
+  'in the title or body, that each panel is complete before the next begins, ' +
+  'and that every bubble is a single continuous line.';
 
 /**
  * Image-reader OCR prompt: a mandatory generated `# <title>` line, then the
@@ -175,13 +202,13 @@ const IMAGE_READER_CLOSER =
  */
 export const IMAGE_READER_OCR_PROMPT =
   IMAGE_READER_OPENER +
+  IMAGE_READER_COMIC_RULE +
   IMAGE_READER_TITLE_RULE +
   IMAGE_READER_READABILITY_RULE +
   IMAGE_READER_BODY_RULE +
   REFLOW_RULES +
   OCR_EMPHASIS_RULE +
   STRUCTURE_RULE +
-  COMIC_RULE +
   IMAGE_READER_CLOSER;
 
 /**
@@ -193,9 +220,9 @@ export const IMAGE_READER_OCR_PROMPT =
  * result without it cannot say whether its image was legible; the explicit
  * emphasis markers (revision 4) are a third, because pre-4 text has no
  * bold/italic ranges and can only fix itself by being re-read. PDF page results
- * use the prompt itself on the server and a revision on device. Revision 5 adds alignment.
+ * use the prompt itself on the server and a revision on device. Revision 5 adds alignment; revision 6 adds dialogue-first comic OCR.
  */
-export const IMAGE_READER_OCR_PROMPT_REVISION = 5;
+export const IMAGE_READER_OCR_PROMPT_REVISION = 6;
 
 /** Scoped opener: states the L2 restriction before anything else, so the prompt
  *  never opens with "transcribe ALL text" and then narrows it. */
@@ -234,6 +261,7 @@ export function imageReaderOcrPrompt(l2Name: string): string {
   return (
     l2Opener(l2Name) +
     l2OnlyRule(l2Name) +
+    IMAGE_READER_COMIC_RULE +
     IMAGE_READER_TITLE_RULE +
     IMAGE_READER_READABILITY_RULE +
     IMAGE_READER_BODY_RULE +
@@ -243,7 +271,6 @@ export function imageReaderOcrPrompt(l2Name: string): string {
     // is for callers with no L2 name).
     OCR_EMPHASIS_RULE +
     STRUCTURE_RULE +
-    COMIC_RULE +
     IMAGE_READER_CLOSER
   );
 }

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fileFromDataUrl, imageFileFromSrc, imageFromHtmlItems, readClipboardImages, imagePasteShortcut } from './clipboard-image';
+import { fileFromDataUrl, imageFileFromSrc, imageFromHtmlItems, readClipboardImages, imagePasteShortcut, imageFilesFromClipboard } from './clipboard-image';
 
 /** 1x1 transparent PNG. */
 const PNG_DATA_URL =
@@ -107,4 +107,32 @@ it('uses the native paste shortcut for Apple and other keyboards', () => {
   expect(imagePasteShortcut('iPad', 'Mozilla iPad')).toBe('⌘V');
   expect(imagePasteShortcut('Win32', 'Mozilla Windows')).toBe('Ctrl+V');
   expect(imagePasteShortcut('Linux x86_64', 'Mozilla Linux')).toBe('Ctrl+V');
+});
+
+describe('imageFilesFromClipboard', () => {
+  const image = (name: string, data = 'image') => new File([data], name, { type: 'image/jpeg' });
+  const item = (file: File) => ({ kind: 'file', type: file.type, getAsFile: () => file });
+  const payload = (files: File[], items: ReturnType<typeof item>[]) =>
+    ({ files, items }) as unknown as DataTransfer;
+
+  it('imports one image when both views expose distinct wrappers of the same file', () => {
+    const file = image('copied.jpg');
+    const wrapper = image('copied.jpg');
+    expect(wrapper).not.toBe(file);
+    expect(imageFilesFromClipboard(payload([file], [item(wrapper)]))).toEqual([file]);
+  });
+
+  it('preserves all genuine images in file-list order, even if names and sizes match', () => {
+    const first = image('copied.jpg', 'aaa');
+    const second = image('copied.jpg', 'bbb');
+    expect(imageFilesFromClipboard(payload([first, second], [item(image('copied.jpg', 'aaa')), item(image('copied.jpg', 'bbb'))]))).toEqual([first, second]);
+  });
+
+  it('falls back to items when the file list contains no image', () => {
+    const file = image('copied.jpg');
+    const text = new File(['text'], 'text.txt', { type: 'text/plain' });
+    expect(imageFilesFromClipboard(payload([text], [item(file)]))).toEqual([file]);
+    expect(imageFilesFromClipboard(payload([], [item(text)]))).toEqual([]);
+    expect(imageFilesFromClipboard(null)).toEqual([]);
+  });
 });
