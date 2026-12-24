@@ -92,6 +92,7 @@ export async function readClipboardImages(
   }
   try {
     const items = await clipboard.read();
+    log(`image reader paste: direct clipboard item types [${items.map(item => item.types.join(",")).join("; ")}]`);
     const files: File[] = [];
     for (const item of items) {
       for (const type of item.types.filter(type => type.startsWith('image/'))) {
@@ -110,6 +111,7 @@ export async function readClipboardImages(
       return files;
     }
     const embedded = await imageFromHtmlItems(items, log);
+    if (!embedded) log('image reader paste: no directly readable image representation; using paste-event fallback');
     return embedded ? [embedded] : [];
   } catch (err) {
     logError(`image reader paste: direct clipboard read failed — ${errMsg(err)}`);
