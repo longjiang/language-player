@@ -2153,7 +2153,9 @@
         "newest": "الأحدث",
         "newest_id": "الأحدث إضافة",
         "title": "العنوان",
-        "year": "السنة"
+        "year": "السنة",
+        "recent": "الأحدث",
+        "author": "المؤلف"
     },
     "subscription": {
         "annual": "سنوي",

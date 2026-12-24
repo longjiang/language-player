@@ -981,3 +981,10 @@ preview by explicit owner or all owners, from verified original files or the
 authorized store. Reports remain private (0600), resumable, and content hashes
 must agree with the shelf. Application is a separate, reviewed missing-fields
 only step; reading progress and original file identity never change.
+
+The bookshelf sort selector defaults to Recent (latest drop/read/open activity,
+not upload completion); Title uses the displayed title or filename, Author
+uses the declared author, and Year sorts newest known publication years
+first. Unknown authors and years are last. Both local and online-only
+books share one ordering, with pending imports included and stable selection
+times. Web and native expose these same four options.

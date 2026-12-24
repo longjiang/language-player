@@ -420,3 +420,25 @@ it('uses embedded title, separate author/year and searches all bibliographic fie
     expect(screen.queryByText('Other book')).toBeNull();
   }
 });
+
+
+it('sorts the whole shelf, including filename fallbacks and remote activity', () => {
+  renderShelf({
+    books: [localBook({ fileName: 'Banana.epub', author: 'Zed', publicationYear: 1980, addedAt: 10 }), localBook({ id: 'c'.repeat(64), fileName: 'Apple.epub', addedAt: 2 })],
+    remoteBooks: [shelfItem({ title: 'legacy.epub', bookTitle: 'Carrot', author: 'Ada', publicationYear: 2020, lastOpenedAt: 20 })],
+  });
+  const select = screen.getByRole('combobox');
+  const order = () => ['Apple', 'Banana', 'Carrot'].sort((a, b) => {
+    const left = screen.getAllByText(a)[0]!.closest('[role="button"]')!;
+    const right = screen.getAllByText(b)[0]!.closest('[role="button"]')!;
+    return left.compareDocumentPosition(right) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1;
+  });
+  expect(select).toHaveProperty('value', 'recent');
+  expect(order()).toEqual(['Carrot', 'Banana', 'Apple']);
+  fireEvent.change(select, { target: { value: 'title' } });
+  expect(order()).toEqual(['Apple', 'Banana', 'Carrot']);
+  fireEvent.change(select, { target: { value: 'author' } });
+  expect(order()).toEqual(['Carrot', 'Banana', 'Apple']);
+  fireEvent.change(select, { target: { value: 'year' } });
+  expect(order()).toEqual(['Carrot', 'Banana', 'Apple']);
+});

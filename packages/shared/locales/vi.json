@@ -2153,7 +2153,9 @@
         "newest": "Mới nhất",
         "newest_id": "Mới thêm gần đây",
         "title": "Tiêu đề",
-        "year": "Năm"
+        "year": "Năm",
+        "recent": "Gần đây",
+        "author": "Tác giả"
     },
     "subscription": {
         "annual": "hàng năm",

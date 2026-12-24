@@ -3,13 +3,13 @@ import { View, Text, Image, FlatList, Alert, ActivityIndicator, Platform, type V
 import { MenuView } from '@/components/ui/menu-view';
 import { Pressable } from '@/components/ui/pressable';
 import {
-  BookOpen, Check, Cloud, CloudDownload, MoreVertical, Trash2, TriangleAlert, Upload,
+  ArrowDownUp, ChevronDown, BookOpen, Check, Cloud, CloudDownload, MoreVertical, Trash2, TriangleAlert, Upload,
 } from 'lucide-react-native';
 import { useT } from '@/hooks/use-t';
 import { useResponsive } from '@/hooks/use-responsive';
 import { baseCode, BOOK_IMPORT_FORMATS } from '@langplayer/utils';
 import { PdfCoverBadge } from "./PdfCoverBadge";
-import { bookBibliographicDisplay, bookBibliographicMatches, bookShelfRows, importStatus, isPdfShelfBook, type BookImport, type ShelfItem } from '@langplayer/shared';
+import { bookBibliographicDisplay, bookBibliographicMatches, bookShelfRows, BOOK_SHELF_SORT_OPTIONS, sortedBookShelfRows, type BookShelfSort, importStatus, isPdfShelfBook, type BookImport, type ShelfItem } from '@langplayer/shared';
 import { ICON_MUTED, ICON_DESTRUCTIVE, ICON_PRIMARY } from '@/lib/theme-colors';
 import { Button, buttonTextClass } from '@/components/ui/button';
 import { SearchBar } from '@/components/ui/search-bar';
@@ -143,6 +143,7 @@ export function EpubBookshelf({
   const [coverFailedIds, setCoverFailedIds] = useState<Set<string>>(new Set());
   /** Bookshelf name filter — case-insensitive match on the file name. */
   const [filter, setFilter] = useState('');
+  const [sort, setSort] = useState<BookShelfSort>('recent');
 
   const [visibleKeys, setVisibleKeys] = useState<ReadonlySet<string>>(new Set());
   const coverUrls = useMemo(() => new Map<string, { until: number; url: Promise<string> }>(), [l2Code]);
@@ -268,12 +269,11 @@ export function EpubBookshelf({
 
   const noResults = !importing.length && q.length > 0 && !filteredBooks.length && !filteredRemote.length;
   const grid: ShelfGridItem[] = showEmptyState || showNoLanguage || noResults ? [] : [
-    ...bookShelfRows(filteredBooks, importing).map((row): ShelfGridItem => ({
-      type: 'local',
-      key: 'item' in row ? `import-${row.item.id}` : `local-${row.book.id}`,
-      row,
-    })),
-    ...filteredRemote.map((item): ShelfGridItem => ({ type: 'remote', key: `remote-${item.sha256}`, item })),
+    ...sortedBookShelfRows(filteredBooks, importing, filteredRemote, sort, l2Code).map((row): ShelfGridItem =>
+      'remote' in row
+        ? { type: 'remote', key: `remote-${row.remote.sha256}`, item: row.remote }
+        : { type: 'local', key: 'item' in row ? `import-${row.item.id}` : `local-${row.book.id}`, row }
+    ),
     { type: 'add', key: 'add' },
   ];
 
@@ -584,8 +584,9 @@ export function EpubBookshelf({
           {/* Filter the shelf by book name — full width, larger. Password
               manager autofill is suppressed (this is a book filter, not a
               credential field). */}
+          <View className="mb-3 flex-row items-center gap-2">
           <SearchBar
-            className="mb-3"
+            className="min-w-0 flex-1"
             size="large"
             value={filter}
             onChangeText={setFilter}
@@ -597,6 +598,20 @@ export function EpubBookshelf({
               spellCheck: false,
             }}
           />
+
+          <MenuView
+            actions={BOOK_SHELF_SORT_OPTIONS.map(option => ({ id: option, title: t('sort.' + option), state: sort === option ? 'on' : 'off' }))}
+            onPressAction={({ nativeEvent }) => {
+              if (BOOK_SHELF_SORT_OPTIONS.includes(nativeEvent.event as BookShelfSort)) setSort(nativeEvent.event as BookShelfSort);
+            }}
+          >
+            <View className="h-11 flex-row items-center justify-center gap-2 rounded-md border border-border px-3" accessibilityRole="button" accessibilityLabel={t('msg.sort_by', { sortBy: t('sort.' + sort) })}>
+              <ArrowDownUp size={16} color={ICON_MUTED} />
+              <Text className="text-sm text-foreground">{t('sort.' + sort)}</Text>
+              <ChevronDown size={16} color={ICON_MUTED} />
+            </View>
+          </MenuView>
+          </View>
 
           {/* Bulk recovery: a library that lost its bytes can be cleared in one
               action instead of one card at a time. Only for two or more — a

@@ -2153,7 +2153,9 @@
         "newest": "Neueste",
         "newest_id": "Zuletzt hinzugefügt",
         "title": "Titel",
-        "year": "Jahr"
+        "year": "Jahr",
+        "recent": "Zuletzt gelesen",
+        "author": "Autor"
     },
     "subscription": {
         "annual": "jährlich",

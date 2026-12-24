@@ -2153,7 +2153,9 @@
         "newest": "Terbaru",
         "newest_id": "Terbaru ditambahkan",
         "title": "Judul",
-        "year": "Tahun"
+        "year": "Tahun",
+        "recent": "Terbaru",
+        "author": "Penulis"
     },
     "subscription": {
         "annual": "tahunan",

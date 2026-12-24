@@ -2153,7 +2153,9 @@
         "newest": "Nieuwste",
         "newest_id": "Onlangs toegevoegd",
         "title": "Titel",
-        "year": "Jaar"
+        "year": "Jaar",
+        "recent": "Recent",
+        "author": "Auteur"
     },
     "subscription": {
         "annual": "jaarlijks",

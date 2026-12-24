@@ -2112,7 +2112,9 @@
         "newest": "最新",
         "newest_id": "最新新增",
         "title": "標題",
-        "year": "年份"
+        "year": "年份",
+        "recent": "最近",
+        "author": "作者"
     },
     "subscription": {
         "annual": "年繳",

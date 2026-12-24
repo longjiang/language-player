@@ -10,15 +10,14 @@ import { useT } from '@/hooks/use-t';
 import { EpubUpload } from '@/components/reader/epub-upload';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Button } from '@/components/ui/button';
-import { BookOpen, Check, Cloud, CloudDownload, Loader2, MoreVertical, RotateCw, Trash2, TriangleAlert, X } from 'lucide-react';
+import { ArrowDownUp, BookOpen, Check, Cloud, CloudDownload, Loader2, MoreVertical, RotateCw, Trash2, TriangleAlert, X } from 'lucide-react';
 import { PdfCoverBadge } from "./pdf-cover-badge";
-import { bookBibliographicDisplay, bookBibliographicByline, bookBibliographicMatches, importStatus, isPdfShelfBook, type BookImport, type ShelfItem } from '@langplayer/shared';
+import { bookBibliographicDisplay, bookBibliographicByline, bookBibliographicMatches, BOOK_SHELF_SORT_OPTIONS, sortedBookShelfRows, type BookShelfSort, importStatus, isPdfShelfBook, type BookImport, type ShelfItem } from '@langplayer/shared';
 import type { EpubSummary } from '@/lib/epub-store';
 import type { EpubUploadResult } from '@/components/reader/epub-upload';
 import type { EpubUnavailableKind } from '@/hooks/use-epub';
 import { normalizeLanguageCode } from '@/lib/epub-book';
 import { displayLanguageName } from '@/lib/language-data';
-import { bookShelfRowsByRecency } from '@/lib/book-shelf-recency';
 import { GeneratedBookCover } from './generated-book-cover';
 
 function CoverPreview({ fileId }: { fileId: string }) {
@@ -288,6 +287,7 @@ export function EpubBookshelf({
   // sniffing. Only legacy untagged books still show in every language so
   // they can never silently disappear from the shelf.
   const [filter, setFilter] = useState('');
+  const [sort, setSort] = useState<BookShelfSort>('recent');
   const scroll = useRef<HTMLDivElement>(null);
   const latestSelection = importing.at(-1)?.id;
   const lastSelection = useRef(0);
@@ -369,10 +369,11 @@ export function EpubBookshelf({
           {/* Filter the shelf by book name — full width, standard shadcn-styled
               input. Password-manager autofill is suppressed (this is a book
               filter, not a credential field). */}
+          <div className="mb-3 flex flex-wrap items-center gap-2">
           <SearchField
             onClear={() => setFilter('')}
             clearLabel={t('action.clear')}
-            wrapperClassName="mb-3 w-full"
+            wrapperClassName="min-w-0 flex-1"
             type="text"
             name="book-filter"
             autoComplete="off"
@@ -389,11 +390,97 @@ export function EpubBookshelf({
             className="flex h-10 w-full rounded-md border border-border bg-background pl-9 pr-9 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
           />
 
+          <div className="relative shrink-0">
+          <ArrowDownUp aria-hidden="true" className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+          <select
+            aria-label={t('msg.sort_by', { sortBy: t('sort.' + sort) })}
+            value={sort}
+            onChange={event => setSort(event.target.value as BookShelfSort)}
+            className="h-10 rounded-md border border-border bg-background ps-9 text-sm text-foreground"
+          >
+            {BOOK_SHELF_SORT_OPTIONS.map(option => <option key={option} value={option}>{t('sort.' + option)}</option>)}
+          </select>
+          </div>
+          </div>
+
           {!importing.length && q && filteredBooks.length === 0 && filteredRemoteBooks.length === 0 ? (
             <p className="py-8 text-center text-sm text-muted-foreground">{t('msg.no_results')}</p>
           ) : (
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5">
-            {bookShelfRowsByRecency(filteredBooks, importing).map(row => {
+            {sortedBookShelfRows(filteredBooks, importing, filteredRemoteBooks, sort, l2Code).map(row => {
+              if ('remote' in row) {
+                const item = row.remote;
+              const bibliographic = bookBibliographicDisplay(item);
+              const displayName = bibliographic.title || item.fileId.slice(0, 8);
+              const progress = downloadProgress?.[item.sha256];
+              const busy = downloadingSha === item.sha256;
+              return (
+                <div
+                  key={item.sha256}
+                  role="button"
+                  tabIndex={0}
+                  title={bibliographic.fileName || displayName}
+                  onClick={(e) => {
+                    if (busy || fromCardMenu(e)) return;
+                    (onOpenRemote ?? onMakeOffline)?.(item);
+                  }}
+                  onKeyDown={(e) => {
+                    if (busy || fromCardMenu(e)) return;
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      (onOpenRemote ?? onMakeOffline)?.(item);
+                    }
+                  }}
+                  className="group flex cursor-pointer flex-col items-start gap-2 rounded-lg p-2 transition-colors hover:bg-muted/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                >
+                  <div className="relative aspect-[2/3] w-full overflow-hidden rounded-md border border-border bg-muted">
+                    {item.coverFileId ? (
+                      <CoverPreview key={item.coverFileId} fileId={item.coverFileId} />
+                    ) : (
+                      <GeneratedBookCover name={displayName} />
+                    )}
+                    {isPdfShelfBook(item) && <PdfCoverBadge />}
+                    {busy && (
+                      <div className="absolute inset-0 flex items-center justify-center bg-background/60">
+                        <Loader2 className="h-6 w-6 animate-spin text-primary" />
+                      </div>
+                    )}
+                  </div>
+                  <div className="flex w-full items-center gap-1">
+                    <span className="min-w-0 flex-1 line-clamp-2 [overflow-wrap:anywhere] text-sm font-medium text-foreground">
+                      {displayName}
+                    </span>
+                    <BookActionsMenu
+                      onRemove={() => (onRemoveRemote ?? (() => onRemoveBook(item.sha256)))?.(item)}
+                      availability={{
+                        availableOffline: false,
+                        onToggle: () => onMakeOffline?.(item),
+                      }}
+                    />
+                  </div>
+                  {(bibliographic.author || bibliographic.publicationYear != null) && (
+                    <div className="-mt-1.5 w-full truncate text-xs text-muted-foreground">
+                      <span data-testid="book-byline">{bookBibliographicByline(bibliographic)}</span>
+                    </div>
+                  )}
+                  {busy && progress !== undefined ? (
+                    <span className="w-full">
+                      <span className="mb-1 block text-xs text-muted-foreground">
+                        {t('msg.downloading', { pct: Math.round(progress * 100) })}
+                      </span>
+                      <span className="block h-1 w-full overflow-hidden rounded-full bg-muted">
+                        <span
+                          className="block h-full rounded-full bg-primary"
+                          style={{ width: `${Math.round(progress * 100)}%` }}
+                        />
+                      </span>
+                    </span>
+                  ) : (
+                    <span className="text-xs text-muted-foreground">{t('msg.online_only')}</span>
+                  )}
+                </div>
+              );
+              }
               if ('item' in row) {
                 const { item } = row;
                 const cover = books.find(book => book.id === (item.localId ?? item.sha256))?.coverUrl;
@@ -602,80 +689,6 @@ export function EpubBookshelf({
                         />
                       </span>
                     </span>
-                  )}
-                </div>
-              );
-            })}
-            {/* Online-only books on this account's shelf (SPEC-130). They are
-                listed with no bytes on this device; a tap downloads and opens. */}
-            {filteredRemoteBooks.map((item) => {
-              const bibliographic = bookBibliographicDisplay(item);
-              const displayName = bibliographic.title || item.fileId.slice(0, 8);
-              const progress = downloadProgress?.[item.sha256];
-              const busy = downloadingSha === item.sha256;
-              return (
-                <div
-                  key={item.sha256}
-                  role="button"
-                  tabIndex={0}
-                  title={bibliographic.fileName || displayName}
-                  onClick={(e) => {
-                    if (busy || fromCardMenu(e)) return;
-                    (onOpenRemote ?? onMakeOffline)?.(item);
-                  }}
-                  onKeyDown={(e) => {
-                    if (busy || fromCardMenu(e)) return;
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      (onOpenRemote ?? onMakeOffline)?.(item);
-                    }
-                  }}
-                  className="group flex cursor-pointer flex-col items-start gap-2 rounded-lg p-2 transition-colors hover:bg-muted/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                >
-                  <div className="relative aspect-[2/3] w-full overflow-hidden rounded-md border border-border bg-muted">
-                    {item.coverFileId ? (
-                      <CoverPreview key={item.coverFileId} fileId={item.coverFileId} />
-                    ) : (
-                      <GeneratedBookCover name={displayName} />
-                    )}
-                    {isPdfShelfBook(item) && <PdfCoverBadge />}
-                    {busy && (
-                      <div className="absolute inset-0 flex items-center justify-center bg-background/60">
-                        <Loader2 className="h-6 w-6 animate-spin text-primary" />
-                      </div>
-                    )}
-                  </div>
-                  <div className="flex w-full items-center gap-1">
-                    <span className="min-w-0 flex-1 line-clamp-2 [overflow-wrap:anywhere] text-sm font-medium text-foreground">
-                      {displayName}
-                    </span>
-                    <BookActionsMenu
-                      onRemove={() => (onRemoveRemote ?? (() => onRemoveBook(item.sha256)))?.(item)}
-                      availability={{
-                        availableOffline: false,
-                        onToggle: () => onMakeOffline?.(item),
-                      }}
-                    />
-                  </div>
-                  {(bibliographic.author || bibliographic.publicationYear != null) && (
-                    <div className="-mt-1.5 w-full truncate text-xs text-muted-foreground">
-                      <span data-testid="book-byline">{bookBibliographicByline(bibliographic)}</span>
-                    </div>
-                  )}
-                  {busy && progress !== undefined ? (
-                    <span className="w-full">
-                      <span className="mb-1 block text-xs text-muted-foreground">
-                        {t('msg.downloading', { pct: Math.round(progress * 100) })}
-                      </span>
-                      <span className="block h-1 w-full overflow-hidden rounded-full bg-muted">
-                        <span
-                          className="block h-full rounded-full bg-primary"
-                          style={{ width: `${Math.round(progress * 100)}%` }}
-                        />
-                      </span>
-                    </span>
-                  ) : (
-                    <span className="text-xs text-muted-foreground">{t('msg.online_only')}</span>
                   )}
                 </div>
               );

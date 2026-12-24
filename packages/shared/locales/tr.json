@@ -2153,7 +2153,9 @@
         "newest": "En yeni",
         "newest_id": "En son eklenen",
         "title": "Başlık",
-        "year": "Yıl"
+        "year": "Yıl",
+        "recent": "Son kullanılanlar",
+        "author": "Yazar"
     },
     "subscription": {
         "annual": "yıllık",

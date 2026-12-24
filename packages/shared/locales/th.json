@@ -2153,7 +2153,9 @@
         "newest": "ล่าสุด",
         "newest_id": "เพิ่มล่าสุด",
         "title": "ชื่อเรื่อง",
-        "year": "ปี"
+        "year": "ปี",
+        "recent": "ล่าสุด",
+        "author": "ผู้แต่ง"
     },
     "subscription": {
         "annual": "รายปี",

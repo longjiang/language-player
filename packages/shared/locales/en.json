@@ -2201,7 +2201,9 @@
         "newest": "Newest",
         "newest_id": "Newest added",
         "title": "Title",
-        "year": "Year"
+        "year": "Year",
+        "recent": "Recent",
+        "author": "Author"
     },
     "subscription": {
         "annual": "annual",

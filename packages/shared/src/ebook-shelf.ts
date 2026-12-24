@@ -221,6 +221,41 @@ export function bookShelfRows<T extends { id: string }>(books: T[], imports: Boo
   return [...preparing.map(item => ({ item })), ...sorted];
 }
 
+export type BookShelfSort = 'recent' | 'title' | 'author' | 'year';
+export const BOOK_SHELF_SORT_OPTIONS: BookShelfSort[] = ['recent', 'title', 'author', 'year'];
+
+type SortableBook = BookBibliographicInput & { id: string; addedAt?: number | null; lastReadAt?: number | null };
+export type SortedBookShelfRow<T extends SortableBook> = { book: T } | { item: BookImport } | { remote: ShelfItem };
+
+/** A single ordering for local, pending and online-only editions. Upload
+ * completion is not an activity event; pending rows inherit selection/read time. */
+export function sortedBookShelfRows<T extends SortableBook>(
+  books: T[], importing: BookImport[], remote: ShelfItem[], sort: BookShelfSort, locale?: string,
+): SortedBookShelfRow<T>[] {
+  const byId = new Map(books.map(book => [book.id, book]));
+  const rows: SortedBookShelfRow<T>[] = [...bookShelfRows(books, importing), ...remote.map(item => ({ remote: item }))];
+  let collator: Intl.Collator;
+  try { collator = new Intl.Collator(locale, { numeric: true, sensitivity: 'base' }); }
+  catch { collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' }); }
+  const info = (row: SortedBookShelfRow<T>) => {
+    if ('remote' in row) return { ...bookBibliographicDisplay(row.remote), activity: Math.max(row.remote.addedAt ?? 0, row.remote.lastOpenedAt ?? 0) };
+    if ('book' in row) return { ...bookBibliographicDisplay(row.book), activity: Math.max(row.book.addedAt ?? 0, row.book.lastReadAt ?? 0) };
+    const local = byId.get(row.item.localId ?? row.item.sha256 ?? '');
+    return { ...bookBibliographicDisplay(local ?? { fileName: row.item.fileName, bookTitle: row.item.title }), activity: Math.max(row.item.addedAt ?? 0, local?.addedAt ?? 0, local?.lastReadAt ?? 0) };
+  };
+  const compareText = (a: string, b: string) => !a ? (b ? 1 : 0) : !b ? -1 : collator.compare(a, b);
+  return rows.map(row => ({ row, ...info(row) })).sort((a, b) => {
+    if (sort === 'recent') return b.activity - a.activity;
+    const title = compareText(a.title, b.title);
+    if (sort === 'title') return title || b.activity - a.activity;
+    if (sort === 'author') return compareText(a.author, b.author) || title || b.activity - a.activity;
+    if (a.publicationYear === null || b.publicationYear === null) {
+      return (a.publicationYear === null ? 1 : 0) - (b.publicationYear === null ? 1 : 0) || title;
+    }
+    return b.publicationYear - a.publicationYear || title;
+  }).map(({row}) => row);
+}
+
 /** Intentionally designed fallback for books with no embedded cover.
  * Derive color from the current display name, not device-specific state. */
 const GENERATED_BOOK_PALETTE = [

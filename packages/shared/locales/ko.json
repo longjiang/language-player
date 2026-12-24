@@ -2153,7 +2153,9 @@
         "newest": "최신",
         "newest_id": "최근 추가순",
         "title": "제목",
-        "year": "연도"
+        "year": "연도",
+        "recent": "최근",
+        "author": "저자"
     },
     "subscription": {
         "annual": "연간",
