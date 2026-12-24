@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { md5 } from '@langplayer/utils';
 import WebReaderPage from './page';
@@ -95,7 +95,7 @@ it('shows ranked cards and opens a selected URL in the reader', async () => {
   fireEvent.click(screen.getByText('action.search'));
   const card = await screen.findByRole('button', { name: /example.org El sol Una estrella/ });
   expect(card.querySelectorAll('img')).toHaveLength(2);
-  expect(fetchPage).not.toHaveBeenCalled();
+  expect(fetchPage).toHaveBeenCalledTimes(1); // leading result preflight
   fireEvent.click(card);
   expect(await screen.findByText('Texto del artículo')).toBeTruthy();
   expect(window.location.search).toBe('?url=' + encodeURIComponent(url));
@@ -210,7 +210,7 @@ it('shows recent searches and clears only that list', async () => {
   expect(screen.queryByText('title.recent_searches')).toBeNull();
 });
 
-it('dims search results whose URLs are already in visited sites', async () => {
+it('labels visited results without dimming or blocking them', async () => {
   const visitedUrl = 'https://example.org/visited';
   const freshUrl = 'https://example.org/fresh';
   localStorage.setItem('lp:web-reader:visited-sites:v2:es', JSON.stringify([
@@ -226,9 +226,10 @@ it('dims search results whose URLs are already in visited sites', async () => {
   render(<WebReaderPage />);
   fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'news' } });
   fireEvent.click(screen.getByText('action.search'));
-  const visited = await screen.findByRole('button', { name: /example.org Visited article/ });
+  const visited = await screen.findByRole('button', { name: /example.org.*Visited article/ });
   const fresh = await screen.findByRole('button', { name: /example.org Fresh article/ });
-  expect(visited.className).toContain('opacity-60');
+  expect(visited.textContent).toContain('msg.reader_result_visited');
+  expect(visited.className).not.toContain('opacity-60');
   expect(fresh.className).not.toContain('opacity-60');
 });
 
@@ -270,7 +271,8 @@ it('opens the reading interface with a cancellable spinner before a page load fi
     json: async () => ({ results: [{ url, site: 'example.org', title: 'Slow article' }] }),
   });
   let resolveFetch!: (response: Response) => void;
-  vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>(resolve => { resolveFetch = resolve; })));
+  vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>(resolve => { resolveFetch = resolve; }))
+    .mockResolvedValueOnce(new Response('Unavailable', { status: 503 }))); // inconclusive preflight
   render(<WebReaderPage />);
   fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'slow' } });
   fireEvent.click(screen.getByText('action.search'));
@@ -287,4 +289,68 @@ it('opens the reading interface with a cancellable spinner before a page load fi
   resolveFetch(new Response('Late article body', { headers: { 'Content-Type': 'text/markdown' } }));
   await new Promise(resolve => setTimeout(resolve, 0));
   expect(screen.queryByText(/Late article body/)).toBeNull();
+});
+
+it('reveals ranked cards in ten-card batches without additional search requests', async () => {
+  const results = Array.from({ length: 23 }, (_, i) => ({
+    url: `https://example.org/result-${i + 1}`, site: 'example.org', title: `Result ${i + 1}`, snippet: 'Snippet',
+  }));
+  send.mockImplementation(async () => Response.json({ results }));
+  vi.stubGlobal('fetch', vi.fn(async () => new Response('Article', { headers: { 'Content-Type': 'text/markdown' } })));
+  render(<WebReaderPage />);
+  fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'el sol' } });
+  fireEvent.click(screen.getByText('action.search'));
+  await screen.findByText('Result 10');
+  expect(screen.queryByText('Result 11')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'action.load_more' }));
+  expect(screen.getByText('Result 20')).toBeTruthy();
+  expect(screen.queryByText('Result 21')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'action.load_more' }));
+  expect(screen.getByText('Result 23')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'action.load_more' })).toBeNull();
+  expect(send).toHaveBeenCalledTimes(1);
+  expect(JSON.parse(send.mock.calls[0]![1]!.body)).toEqual({ query: 'el sol', l2: 'es', limit: 50 });
+  fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'new query' } });
+  fireEvent.click(screen.getByText('action.search'));
+  await screen.findByText('Result 10');
+  expect(screen.queryByText('Result 11')).toBeNull();
+});
+
+it('automatically reveals another batch while translating only viewport titles', async () => {
+  settings.translation = true;
+  translateTextsKeyed.mockImplementation(async (texts: string[]) => ({
+    keys: texts.map(md5), byKey: Object.fromEntries(texts.map(text => [md5(text), `TR:${text}`])),
+  }));
+  const observers: { callback: IntersectionObserverCallback; nodes: Element[] }[] = [];
+  vi.stubGlobal('IntersectionObserver', class {
+    private record: typeof observers[number];
+    constructor(callback: IntersectionObserverCallback) {
+      this.record = { callback, nodes: [] }; observers.push(this.record);
+    }
+    observe(node: Element) { this.record.nodes.push(node); }
+    disconnect() {}
+  });
+  const results = Array.from({ length: 25 }, (_, i) => ({
+    url: `https://example.org/automatic-${i + 1}`, site: 'example.org', title: `Automatic ${i + 1}`, snippet: '',
+  }));
+  send.mockImplementation(async () => Response.json({ results }));
+  vi.stubGlobal('fetch', vi.fn(async () => new Response('Article', { headers: { 'Content-Type': 'text/markdown' } })));
+  render(<WebReaderPage />);
+  fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'topic' } });
+  fireEvent.click(screen.getByText('action.search'));
+  await screen.findByText('Automatic 10');
+  expect(translateTextsKeyed).not.toHaveBeenCalled();
+  const first = screen.getByText('Automatic 1').closest('li')!;
+  const viewport = observers.find(o => o.nodes.includes(first))!;
+  act(() => viewport.callback([{ target: first, isIntersecting: true, intersectionRatio: 1 } as unknown as IntersectionObserverEntry], {} as IntersectionObserver));
+  expect(await screen.findByText('TR:Automatic 1')).toBeTruthy();
+  expect(translateTextsKeyed).toHaveBeenCalledWith(['Automatic 1'], 'en', 'es');
+  const sentinel = screen.getByRole('button', { name: 'action.load_more' });
+  const observer = observers.find(o => o.nodes.includes(sentinel))!;
+  expect(observer).toBeTruthy();
+  act(() => observer.callback([{ target: sentinel, isIntersecting: true } as unknown as IntersectionObserverEntry], {} as IntersectionObserver));
+  expect(await screen.findByText('Automatic 20')).toBeTruthy();
+  expect(screen.queryByText('Automatic 21')).toBeNull();
+  expect(translateTextsKeyed).toHaveBeenCalledTimes(1);
+  expect(send).toHaveBeenCalledTimes(1);
 });

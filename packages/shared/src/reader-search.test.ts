@@ -52,3 +52,11 @@ it('keeps the two localized unavailable actions inline in translator order', () 
     { kind: 'text', text: '<browser>mismatched</ext>' },
   ]);
 });
+
+it('requests the larger web result limit without changing legacy callers', async () => {
+  const send = vi.fn(async () => ({ status: 200, ok: true, json: async () => ({ results: [] }) }));
+  await searchReader(send, '/api', 'sol', 'es', 50);
+  expect(send).toHaveBeenCalledWith('/api/reader/search', expect.objectContaining({
+    body: JSON.stringify({ query: 'sol', l2: 'es', limit: 50 }),
+  }));
+});

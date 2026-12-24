@@ -13,7 +13,10 @@ filter. Send no user ID, location or credentials from the learner to DeepSeek.
 Both clients use authenticatedFetch. All signed-in accounts can search.
 
 Share a 24-hour SQLite cache across workers on the same host under the backend
-cache directory. Hash language and query for the key. Store display fields only.
+cache directory. Hash a cache version, language and query for the key. As of 2026-12-24,
+request up to 50 result cards once (the documented provider maximum; no
+cursor and same per-request price), share that cache across web and older
+clients, and slice to the requested limit (legacy default 10). Store display fields only.
 Limit uncached requests to 15 per account per minute. Cache hits still require
 authentication. Expired rows are pruned on writes. Separate hosts have separate
 caches and limits.

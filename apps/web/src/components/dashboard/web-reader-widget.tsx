@@ -66,9 +66,9 @@ export function WebReaderWidget({ refreshToken = 0 }: DashboardWidgetProps) {
       title={t('title.web_reader')}
       titleHref={readerHref}
       icon={Globe}
-      bodyClassName="min-h-0"
+      bodyClassName="min-h-0 gap-1.5 pb-1.5"
     >
-      {!!current && sites.length > 0 && <WebReaderSearchForm compact />}
+      {!!current && sites.length > 0 && <WebReaderSearchForm compact paged={sites.length > 1} />}
       {!current ? (
         <WidgetSkeleton variant="lines" />
       ) : sites.length === 0 && searches.length === 0 ? (
@@ -102,7 +102,7 @@ export function WebReaderWidget({ refreshToken = 0 }: DashboardWidgetProps) {
 }
 
 /** The empty widget is just the familiar URL/search field (SPEC-146 follow-up). */
-function WebReaderSearchForm({ compact = false }: { compact?: boolean } = {}) {
+function WebReaderSearchForm({ compact = false, paged = false }: { compact?: boolean; paged?: boolean } = {}) {
   const { l1, l2 } = useLanguage();
   const t = useT();
   const router = useRouter();
@@ -138,7 +138,7 @@ function WebReaderSearchForm({ compact = false }: { compact?: boolean } = {}) {
   return (
     <form
       onSubmit={submit}
-      className={compact ? 'shrink-0 px-3 pt-1' : 'flex h-full min-h-0 flex-1 flex-col justify-center gap-1.5 px-2.5 pb-2'}
+      className={compact ? `shrink-0 ${paged ? 'px-7' : 'px-3'}` : 'flex h-full min-h-0 flex-1 flex-col justify-center gap-1.5 px-3'}
       role="search"
     >
       <SearchField
@@ -151,7 +151,7 @@ function WebReaderSearchForm({ compact = false }: { compact?: boolean } = {}) {
         aria-label={t('action.enter_url_or_search')}
         placeholder={placeholder}
         autoComplete="off"
-        className="h-8 w-full rounded-lg border border-border bg-background text-xs outline-none placeholder:text-muted-foreground focus:border-primary focus:ring-1 focus:ring-primary"
+        className={`${compact ? 'h-7' : 'h-8'} w-full rounded-lg border border-border bg-background text-xs outline-none placeholder:text-muted-foreground focus:border-primary focus:ring-1 focus:ring-primary`}
       />
       {!compact && (<div
         className="flex min-w-0 flex-wrap items-center gap-1.5 overflow-hidden"
@@ -162,7 +162,7 @@ function WebReaderSearchForm({ compact = false }: { compact?: boolean } = {}) {
             key={query}
             href={`${readerHref}?q=${encodeURIComponent(query)}`}
             title={query}
-            className="flex min-h-6 min-w-0 max-w-full items-center gap-1.5 rounded-full border border-border bg-muted/40 px-2 py-0.5 text-[11px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="flex min-h-5 min-w-0 max-w-full items-center gap-1.5 rounded-full border border-border bg-muted/40 px-2 py-0.5 text-[11px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <Search aria-hidden="true" className="h-2.5 w-2.5 shrink-0" />
             <span className="truncate">{query}</span>
@@ -189,8 +189,8 @@ function WebReaderBody({
   const t = useT();
   const site = sites[0];
   return (
-    <div className={`flex h-full min-h-0 flex-col justify-center gap-1.5 pb-2 pt-0.5 ${paged ? 'px-7' : 'px-2'}`}>
-      <div className="flex min-h-0 items-center">
+    <div className={`flex h-full min-h-0 flex-col justify-start gap-1.5 ${paged ? 'px-7' : 'px-3'}`}>
+      <div className="flex shrink-0 items-center">
         {site ? (
           <VisitedSiteTile site={site} readerHref={readerHref} />
         ) : (
@@ -210,7 +210,7 @@ function WebReaderBody({
               key={query}
               href={`${readerHref}?q=${encodeURIComponent(query)}`}
               title={query}
-              className="flex min-h-6 min-w-0 max-w-full items-center gap-1.5 rounded-full border border-border bg-muted/40 px-2 py-0.5 text-[11px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="flex min-h-5 min-w-0 max-w-full items-center gap-1.5 rounded-full border border-border bg-muted/40 px-2 py-0.5 text-[11px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <Search aria-hidden="true" className="h-3 w-3 shrink-0" />
               <span className="truncate">{query}</span>
@@ -235,7 +235,7 @@ function VisitedSiteTile({
     <Link
       href={`${readerHref}?url=${encodeURIComponent(site.url)}`}
       title={site.title}
-      className="group/site flex min-h-8 min-w-0 items-center gap-2 rounded-lg border border-border bg-muted/30 px-2 py-0.5 transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="group/site flex h-8 w-full min-w-0 items-center overflow-hidden gap-2 rounded-lg border border-border bg-muted/30 px-2 py-0.5 transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       {icon && !iconFailed ? (
         // eslint-disable-next-line @next/next/no-img-element
@@ -249,7 +249,7 @@ function VisitedSiteTile({
       ) : (
         <Globe aria-hidden="true" className="h-4 w-4 shrink-0 text-muted-foreground" />
       )}
-      <span className="line-clamp-2 min-w-0 flex-1 text-xs font-medium leading-snug text-foreground">
+      <span className="line-clamp-2 min-w-0 flex-1 text-xs font-medium leading-[14px] text-foreground">
         {site.title}
       </span>
     </Link>

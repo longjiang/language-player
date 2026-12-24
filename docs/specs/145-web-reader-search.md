@@ -20,7 +20,7 @@ Chrome extension provides a popup dictionary on websites and syncs saved words.
 1. Enter or the adjacent button submits. Whitespace alone does nothing. Open
    HTTP(S) URLs and bare domains directly, including links from history and
    deep links. Reject other URI schemes. Typing alone never runs a search.
-2. For a topic, request up to ten results in the current learning language.
+2. For a topic, request ranked results in the current learning language. On web, request up to fifty and reveal ten at a time as the learner approaches the end of the list; an accessible Load more button is a fallback. Native clients using the legacy request receive up to ten.
    Require sign-in for search on every plan. Keep URL loading unchanged.
 3. Display a loading indicator, then a scrollable list of cards with source,
    title, snippet, favicon and optional thumbnail. Missing images must leave
@@ -52,8 +52,11 @@ Chrome extension provides a popup dictionary on websites and syncs saved words.
 5. Web and mobile use authenticated POST /reader/search with JSON fields
    `query` (1–300 characters) and `l2`. Return `results` containing
    `url`, `title`, `snippet`, `site`, optional `icon` and `thumbnail`.
-   Cache successful results for 24 hours by language and whitespace-normalized
-   query, including empty lists. Never cache failures. Test expiry, auth before
+   Accept an optional integer `limit` (1–50, default 10). DeepSeek supports
+   one ranked request of up to fifty, rather than a paging cursor; fetch up to
+   fifty once and share the versioned 24-hour cache by language and normalized
+   query, including empty results. Return only the requested prefix. The
+   provider charges per successful search request, not result count. Never cache failures. Test expiry, auth before
    cache lookup, language isolation and direct URL detection.
 
 ## Visited sites
@@ -91,8 +94,10 @@ columns. Search results whose URL is already in the active language's visited
 sites show a Visited label without losing contrast or clickability.
 
 When the active L2 has translation display enabled, search-result titles and
-visited-site titles request a muted L1 translation in one lazy batch and show
-it underneath the title when it arrives. The translation uses a dimmed primary
+visited-site titles request a muted L1 translation in a lazy batch; on web
+search, only viewport-visible revealed result titles request translation
+(with the revealed batch as a fallback when IntersectionObserver is absent).
+The translation appears underneath the title when it arrives. The translation uses a dimmed primary
 hue while keeping WCAG AA contrast for small text (SPEC-142: 4.5:1): light
 theme `text-primary/80` over white, dark theme `text-highlight-foreground` at
 80% opacity over background/card. The visited-sites list shown in the home column and the History
@@ -112,8 +117,8 @@ article fetch resolves, and shows a centered spinner while it loads. The
 in-flight fetch (its late response is ignored) and returns to the prior home
 search state.
 
-The search field and results stay mounted while reading and survive returning
-home. Page navigation uses browser history states (`pushState`/`popstate`) for
+The search field, results, and revealed batch count stay mounted while reading and survive returning
+home. Clearing, a new search, or an L2 change resets to the first ten. Page navigation uses browser history states (`pushState`/`popstate`) for
 home, search-result pages and pages opened from site links, so browser Back and
 Forward move between them without a full page refresh; visited pages are
 restored from an in-memory cache when available. Closing a page opened from

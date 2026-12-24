@@ -875,3 +875,11 @@ widget data source, endpoint or table was added.
   individual Playlists/Liked Videos/Review tile taps, and a UI language-switch
   walkthrough on the device (the route decision is unit-tested). They remain
   acceptance work for the cross-platform accessibility matrix.
+
+### Web Reader widget spacing (2026-12-24)
+
+Align the web widget's search input, latest visited article and recent-search
+chips to one horizontal content inset (reserve the carousel's control gutter
+when paged). Use consistent compact gaps and nonoverlapping rows within the
+fixed dashboard cell. Preserve swipe/chevron navigation and the compact
+suggested-search chips.

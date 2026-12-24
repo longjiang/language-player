@@ -16,6 +16,9 @@ export function readerInput(value: string) {
   return { kind: 'invalid' } as const;
 }
 
+export const READER_SEARCH_MAX_RESULTS = 50;
+export const READER_SEARCH_BATCH_SIZE = 10;
+
 export interface ReaderResult {
   url: string;
   title: string;
@@ -32,12 +35,12 @@ type SearchFetch = (url: string, init: {
 }) => Promise<{ status: number; ok: boolean; json(): Promise<unknown> }>;
 
 export async function searchReader(
-  send: SearchFetch, api: string, query: string, l2: string,
+  send: SearchFetch, api: string, query: string, l2: string, limit?: number,
 ): Promise<{ results: ReaderResult[] } | { error: string }> {
   try {
     const response = await send(api.replace(/\/$/, '') + '/reader/search', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ query, l2 }),
+      body: JSON.stringify({ query, l2, ...(limit === undefined ? {} : { limit }) }),
     });
     if (response.status === 401) return { error: 'msg.log_in_to_continue' };
     if (response.ok) {

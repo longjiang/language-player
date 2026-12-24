@@ -21,7 +21,7 @@ import { getUrlPosition, saveUrlPosition } from '@/lib/reader-position';
 import { CONTENT_CONTAINER_WIDTH, READER_DEFAULT_LEADING, readerLeadingPx } from '@/lib/reader-layout';
 import { ChevronRight, Globe, Loader2, PanelTopOpen, Search, X } from 'lucide-react';
 import { authenticatedFetch } from '@/lib/authenticated-fetch';
-import { readerInput, readerResultHelpParts, searchReader, visitedSitesKey, visitedSitesLanguageFromKey, type ReaderResult } from '@langplayer/shared';
+import { readerInput, readerResultHelpParts, searchReader, visitedSitesKey, visitedSitesLanguageFromKey, READER_SEARCH_MAX_RESULTS, READER_SEARCH_BATCH_SIZE, type ReaderResult } from '@langplayer/shared';
 import { PYTHON_API_URL } from '@/lib/api-url';
 import { translateTextsKeyed } from '@/lib/translate';
 import { parseMarkdown, type ReaderBlock } from '@/lib/parse-markdown';
@@ -232,10 +232,31 @@ export default function WebReaderPage() {
   }, [historyKey]);
 
   const [results, setResults] = useState<ReaderResult[] | null>(null);
+  const [visibleCount, setVisibleCount] = useState(READER_SEARCH_BATCH_SIZE);
+  const visibleResults = useMemo(() => results?.slice(0, visibleCount) ?? [], [results, visibleCount]);
+  const hasMoreResults = !!results && visibleCount < results.length;
+  const moreResultsButton = useRef<HTMLButtonElement>(null);
+  const showMoreResults = useCallback(() => {
+    setVisibleCount(count => Math.min(results?.length ?? count, count + READER_SEARCH_BATCH_SIZE));
+  }, [results]);
+  useEffect(() => {
+    if (!hasMoreResults || readerActive || !moreResultsButton.current || typeof IntersectionObserver === 'undefined') return;
+    let active = true;
+    const observer = new IntersectionObserver(entries => {
+      if (active && entries.some(entry => entry.isIntersecting)) {
+        // One batch per observation. Reobserve the new end of the list.
+        active = false;
+        showMoreResults();
+      }
+    }, { rootMargin: '0px 0px 160px 0px' });
+    observer.observe(moreResultsButton.current);
+    return () => { active = false; observer.disconnect(); };
+  }, [hasMoreResults, readerActive, visibleCount, showMoreResults]);
   const [availability, setAvailability] = useState<ReadonlyMap<string, ReaderAvailability>>(() => new Map());
   const [resultChecks] = useState(() => new ReaderResultChecks(PYTHON_API_URL, setAvailability));
   useEffect(() => () => resultChecks.reset(false), [resultChecks]);
   const resultList = useRef<HTMLUListElement>(null);
+  const [viewportResultUrls, setViewportResultUrls] = useState<ReadonlySet<string>>(() => new Set());
   useEffect(() => {
     if (!results || readerActive || !resultList.current || typeof IntersectionObserver === 'undefined') return;
     const visible = new Set<string>();
@@ -247,21 +268,24 @@ export default function WebReaderPage() {
         else visible.delete(url);
       }
       resultChecks.viewport([...visible]);
+      setViewportResultUrls(new Set(visible));
     }, { threshold: 0.25 });
     resultList.current.querySelectorAll('[data-result-url]').forEach(node => observer.observe(node));
     return () => {
       observer.disconnect();
       resultChecks.viewport([]);
     };
-  }, [readerActive, results, resultChecks]);
+  }, [readerActive, visibleResults, results, resultChecks]);
   const [searching, setSearching] = useState(false);
   const input = readerInput(queryText);
   const titleTexts = useMemo(() => {
     const titles = new Set<string>();
     for (const site of visitedSites) if (site.title) titles.add(site.title);
-    for (const item of results ?? []) if (item.title) titles.add(item.title);
+    for (const item of visibleResults) {
+      if (item.title && (typeof IntersectionObserver === 'undefined' || viewportResultUrls.has(item.url))) titles.add(item.title);
+    }
     return Array.from(titles);
-  }, [visitedSites, results]);
+  }, [visitedSites, visibleResults, viewportResultUrls]);
 
   useEffect(() => {
     if (!showTranslation || l1.code === l2.code) return;
@@ -515,6 +539,8 @@ export default function WebReaderPage() {
     previousLanguage.current = l2.code;
     resultChecks.reset();
     setResults(null);
+    setVisibleCount(READER_SEARCH_BATCH_SIZE);
+    setViewportResultUrls(new Set());
     setQueryText('');
     setSearching(false);
     loadSeqRef.current++;
@@ -603,6 +629,8 @@ export default function WebReaderPage() {
     if (!value.trim()) {
       resultChecks.reset();
       setResults(null);
+      setVisibleCount(READER_SEARCH_BATCH_SIZE);
+      setViewportResultUrls(new Set());
     }
     setError(null);
   }
@@ -621,6 +649,8 @@ export default function WebReaderPage() {
     setSearching(true);
     setError(null);
     setResults(null);
+    setVisibleCount(READER_SEARCH_BATCH_SIZE);
+    setViewportResultUrls(new Set());
     setText('');
     setTitle('');
     setBlocks(null);
@@ -633,10 +663,10 @@ export default function WebReaderPage() {
         lpWebReader: { url: null, fromHome: true },
       }, '', pathname);
     }
-    const response = await searchReader(authenticatedFetch, PYTHON_API_URL, parsed.query, l2.code);
+    const response = await searchReader(authenticatedFetch, PYTHON_API_URL, parsed.query, l2.code, READER_SEARCH_MAX_RESULTS);
     if (seq !== loadSeqRef.current) return;
     if (!('error' in response)) {
-      await resultChecks.preflight(response.results.map(item => item.url));
+      await resultChecks.preflight(response.results.slice(0, READER_SEARCH_BATCH_SIZE).map(item => item.url));
       if (seq !== loadSeqRef.current) return;
     }
     setSearching(false);
@@ -880,7 +910,7 @@ export default function WebReaderPage() {
               <p className="py-8 text-center text-muted-foreground">{t('msg.no_results')}</p>
             ) : (
               <ul ref={resultList} className="space-y-3">
-                {results.map(item => {
+                {visibleResults.map(item => {
                   const alreadyVisited = visitedSites.some(site => site.url === item.url);
                   const state = availability.get(item.url);
                   const failed = state === 'unavailable';
@@ -954,6 +984,13 @@ export default function WebReaderPage() {
                     </li>
                   );
                 })}
+                {hasMoreResults && (
+                  <li className="flex justify-center py-3">
+                    <Button ref={moreResultsButton} type="button" variant="outline" onClick={showMoreResults}>
+                      {t('action.load_more')}
+                    </Button>
+                  </li>
+                )}
               </ul>
             )}
           </div>
