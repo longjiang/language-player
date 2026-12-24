@@ -9,11 +9,11 @@ import { authenticatedFetch } from '@/lib/authenticated-fetch';
 export interface GiggyVoice {
   id: string; name: string; accent: string; gender: string; useCase: string; energy?: string; ticket: string; recommended?: boolean;
 }
-export type VoiceFilters = { accent: string; gender: string; useCase: string };
+export type VoiceFilters = { accent: string; gender: string; useCase: string; energy: string };
 export type VoiceFacets = { [K in keyof VoiceFilters]: string[] };
-export const EMPTY_FILTERS: VoiceFilters = { accent:'', gender:'', useCase:'' };
-export const EMPTY_FACETS: VoiceFacets = { accent:[], gender:[], useCase:[] };
-const keys = ['accent','gender','useCase'] as const;
+export const EMPTY_FILTERS: VoiceFilters = { accent:'', gender:'', useCase:'', energy:'' };
+export const EMPTY_FACETS: VoiceFacets = { accent:[], gender:[], useCase:[], energy:[] };
+const keys = ['accent','gender','useCase','energy'] as const;
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 export function giggyReaderPilot(language: string) {
@@ -137,7 +137,7 @@ export async function listReaderVoices(language:string, query:string, offset:num
   const facet = (k: keyof VoiceFilters):string[] => Array.isArray(body.facets?.[k])
     ? body.facets[k].filter((v:unknown)=>typeof v === 'string' && v.length<=80) : [];
   return {voices:Array.isArray(body.voices)?body.voices.filter(validVoice) as GiggyVoice[]:[],
-    facets:{accent:facet('accent'),gender:facet('gender'),useCase:facet('useCase')},
+    facets:{accent:facet('accent'),gender:facet('gender'),useCase:facet('useCase'),energy:['low','medium','high'].filter(v=>facet('energy').includes(v))},
     nextOffset:Number.isInteger(body.nextOffset)&&body.nextOffset>offset?Number(body.nextOffset):null};
 }
 

@@ -57,7 +57,7 @@ describe('Giggy continuous-reader pilot', () => {
   it('sends a Spanish query and validates catalog records', async () => {
     fetchMock.mockResolvedValue({ ok: true, json: async () => ({ voices: [VOICE, { id: 'invalid' }], nextOffset: 30 }) } as Response);
     const result = await listGiggyReaderVoices('narrator', 0, new AbortController().signal);
-    expect(result).toEqual({ voices: [VOICE], nextOffset: 30, facets: { accent: [], gender: [], useCase: [] } });
+    expect(result).toEqual({ voices: [VOICE], nextOffset: 30, facets: { accent: [], gender: [], useCase: [], energy: [] } });
     expect(fetchMock.mock.calls[0]![0]).toContain('l2=es&q=narrator&offset=0');
   });
 
@@ -85,7 +85,7 @@ describe('Giggy continuous-reader pilot', () => {
     expect(getGiggyReaderVoice('zh')).toBeNull();
     expect(getGiggyReaderVoice('ja')).toEqual(japanese);
     fetchMock.mockResolvedValue({ok:true,json:async()=>({voices:[japanese]})} as Response);
-    await listGiggyReaderVoices('',0,new AbortController().signal,{accent:'Standard',gender:'',useCase:''},'ja');
+    await listGiggyReaderVoices('',0,new AbortController().signal,{accent:'Standard',gender:'',useCase:'',energy:''},'ja');
     expect(fetchMock.mock.calls[0]![0]).toContain('l2=ja&q=&offset=0&browse=1&accent=Standard');
   });
 

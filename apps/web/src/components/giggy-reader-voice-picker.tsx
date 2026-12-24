@@ -12,10 +12,10 @@ import { VoiceAvatar } from './reader/voice-avatar';
 export { voiceInitials } from './reader/voice-avatar';
 
 type Props = { preview: (done: () => void, interrupted: () => void, loading: (value: boolean) => void, forceSystem: boolean) => void; stop: () => void; isSpeaking: boolean; locale: string; language?: string; children: ReactNode };
-const FILTER_KEYS = ['accent', 'gender', 'useCase'] as const;
-const EMPTY: GiggyVoiceFilters = { accent: '', gender: '', useCase: '' };
-const EMPTY_FACETS: GiggyVoiceFacets = { accent: [], gender: [], useCase: [] };
-const FILTER_TITLES = { accent: 'reader_voice.accent', gender: 'title.gender', useCase: 'reader_voice.style' } as const;
+const FILTER_KEYS = ['accent', 'gender', 'useCase', 'energy'] as const;
+const EMPTY: GiggyVoiceFilters = { accent: '', gender: '', useCase: '', energy: '' };
+const EMPTY_FACETS: GiggyVoiceFacets = { accent: [], gender: [], useCase: [], energy: [] };
+const FILTER_TITLES = { accent: 'reader_voice.accent', gender: 'title.gender', useCase: 'reader_voice.style', energy: 'reader_voice.energy' } as const;
 const human = (value: string) => value.replaceAll('_', ' ').replace(/^./u, ch => ch.toLocaleUpperCase());
 const labelCache = new Map<string, string>();
 const energyIcons = [1, 2, 3].map(level => createLucideIcon('VoiceEnergy' + level, READER_VOICE_ENERGY_ARCS.map((d, i) => ['path', { d, key: String(i), stroke: i < level ? 'hsl(var(--highlight-foreground))' : 'currentColor', opacity: i < level ? '1' : '0.5' }])));
@@ -240,7 +240,7 @@ export function GiggyReaderVoicePicker({ preview, stop, isSpeaking, locale, lang
               <span className="w-24 shrink-0">{t(FILTER_TITLES[key])}</span>
               <span className="relative min-w-0 flex-1"><select value={filters[key]} onChange={e => { setOffset(0); updateFilters({...filters, [key]: e.target.value}); }} className="w-full min-w-0 appearance-none rounded border border-border bg-background py-1.5 pl-2.5 pr-9 text-sm text-foreground">
                 <option value="">{t('label.all')}</option>
-                {facets[key].map(value => <option key={value} value={value}>{localize(value)}</option>)}
+                {facets[key].map(value => <option key={value} value={value}>{key==='energy'?t('reader_voice.energy_'+value):localize(value)}</option>)}
               </select><ChevronDown aria-hidden="true" className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" /></span>
             </label>)}
             {!!activeFilters && <button type="button" className="text-xs text-primary hover:underline" onClick={() => { setOffset(0); updateFilters(EMPTY); }}>{t('action.clear_filters')}</button>}

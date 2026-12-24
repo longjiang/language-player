@@ -128,7 +128,7 @@ export function eligibleGiggySentence(text: string): boolean {
   return Array.from(text).length <= 500 && /[\p{L}\p{N}]/u.test(text);
 }
 
-export type GiggyVoiceFilters = { accent: string; gender: string; useCase: string };
+export type GiggyVoiceFilters = { accent: string; gender: string; useCase: string; energy: string };
 export type GiggyVoiceFacets = { [K in keyof GiggyVoiceFilters]: string[] };
 
 export async function listGiggyReaderVoices(query: string, offset: number, signal: AbortSignal, filters?: GiggyVoiceFilters, language: string = 'es') {
@@ -136,7 +136,7 @@ export async function listGiggyReaderVoices(query: string, offset: number, signa
   const params = new URLSearchParams({ l2: language, q: query, offset: String(offset) });
   if (filters) {
     params.set('browse', '1');
-    for (const key of ['accent', 'gender', 'useCase'] as const) if (filters[key]) params.set(key, filters[key]);
+    for (const key of ['accent', 'gender', 'useCase', 'energy'] as const) if (filters[key]) params.set(key, filters[key]);
   }
   const response = await authenticatedFetch(`${PYTHON_API_URL}/reader-speech/voices?${params}`, { signal });
   if (!response.ok) throw new Error('Voice catalog unavailable');
@@ -144,7 +144,7 @@ export async function listGiggyReaderVoices(query: string, offset: number, signa
   const facet = (key: keyof GiggyVoiceFilters): string[] =>
     Array.isArray(body.facets?.[key]) ? body.facets[key].filter((v: unknown) => typeof v === 'string' && v.length <= 80) : [];
   return {
-    facets: { accent: facet('accent'), gender: facet('gender'), useCase: facet('useCase') },
+    facets: { accent: facet('accent'), gender: facet('gender'), useCase: facet('useCase'), energy: ['low','medium','high'].filter(v => facet('energy').includes(v)) },
     voices: Array.isArray(body.voices) ? body.voices.filter(validGiggyVoice) as GiggyReaderVoice[] : [],
     nextOffset: Number.isInteger(body.nextOffset) && body.nextOffset > offset ? Number(body.nextOffset) : null,
   };

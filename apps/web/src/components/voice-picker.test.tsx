@@ -48,7 +48,7 @@ it('separates Spanish pronunciation settings from the continuous-reading dialog'
   vi.spyOn(giggy, 'giggyReaderPilot').mockImplementation(code => code === 'es');
   giggy.selectGiggyReaderVoice(null,'es');
   const list = vi.spyOn(giggy, 'listGiggyReaderVoices').mockResolvedValue({
-    voices: [], nextOffset: null, facets: { accent: [], gender: [], useCase: [] },
+    voices: [], nextOffset: null, facets: { accent: [], gender: [], useCase: [], energy: [] },
   });
   const monica = { name: 'Mónica', voiceURI: 'monica', lang: 'es-ES' };
   vi.stubGlobal('speechSynthesis', Object.assign(new EventTarget(), {
@@ -67,7 +67,7 @@ it('separates Spanish pronunciation settings from the continuous-reading dialog'
     expect(reader.getByLabelText('Continuous reading voice').textContent).toContain('System voice');
     expect(reader.queryByText('label.play_pronunciation_for')).toBeNull();
     fireEvent.click(reader.getByRole('combobox'));
-    await waitFor(() => expect(list).toHaveBeenCalledWith('', 0, expect.any(AbortSignal), { accent: '', gender: '', useCase: '' }, 'es'));
+    await waitFor(() => expect(list).toHaveBeenCalledWith('', 0, expect.any(AbortSignal), { accent: '', gender: '', useCase: '', energy: '' }, 'es'));
     reader.unmount();
     const fallback = render(<VoicePicker scope="reader" languageCode="fr" />);
     expect(fallback.getAllByRole('combobox')).toHaveLength(1);
