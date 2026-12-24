@@ -988,3 +988,7 @@ uses the declared author, and Year sorts newest known publication years
 first. Unknown authors and years are last. Both local and online-only
 books share one ordering, with pending imports included and stable selection
 times. Web and native expose these same four options.
+
+The compact dashboard Books widget shows only a smaller two-line title caption
+below each cover, without author or year. The full bookshelf retains its complete
+byline. Reading progress and PDF badges stay on the cover.

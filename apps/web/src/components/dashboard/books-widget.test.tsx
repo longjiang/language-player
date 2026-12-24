@@ -252,11 +252,12 @@ describe('BooksWidget (SPEC-146)', () => {
   });
 });
 
-it('shows canonical title, author and year on the dashboard instead of the filename', async () => {
+it('shows only the canonical title as a two-line dashboard caption', async () => {
   state.shelfItems = [{ kind: 'ebook', sha256: 'bibliographic', l2: 'es', fileName: 'legacy.epub', title: 'legacy', bookTitle: 'True Dashboard Title', author: 'Author Example', publicationYear: 1984, addedAt: 1, coverFileId: null }];
   render(<BooksWidget />);
   const tile = await screen.findByRole('link', { name: 'True Dashboard Title' });
-  expect(tile.textContent).toContain('Author Example');
-  expect(tile.textContent).toContain('1984');
+  expect(tile.textContent).not.toContain('Author Example');
+  expect(tile.textContent).not.toContain('1984');
+  expect(tile.querySelector('[data-testid="dashboard-book-title"]')?.classList.contains('line-clamp-2')).toBe(true);
   expect(tile.querySelector('[data-testid="dashboard-book-title"]')?.textContent).toBe('True Dashboard Title');
 });

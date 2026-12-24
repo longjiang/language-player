@@ -72,7 +72,7 @@ export function BooksWidget({ size, refreshToken = 0 }: DashboardWidgetProps) {
       .catch((err) => logwarn('[LP Mobile] dashboard books: local shelf read failed', String(err))); // non-info-level: caught local shelf read error — stack trace needed
   }, [epubReady, refreshBooks, refreshToken]);
 
-  const columns = dashboardBooksColumns(gridBox.width, gridBox.height - 16 - rows * 34, rows);
+  const columns = dashboardBooksColumns(gridBox.width, gridBox.height - 16 - rows * 26, rows);
   const booksPerPage = Math.max(1, columns * rows);
   const localHashes = useMemo(() => new Set(localBooks.filter(book => !book.unavailable).map(book => book.bookId)), [localBooks]);
   const load = useCallback(async () => {
@@ -278,7 +278,7 @@ function BookTile({ card, l2Code, width, offline, cachedCover }: { card: BookCar
     <Pressable
       onPress={() => card.localId ? void open() : remoteAction(() => void open())}
       accessibilityRole="link"
-      accessibilityLabel={(card.isPdf ? card.title + ", PDF" : card.title) + ([card.author, card.publicationYear].filter(Boolean).length ? ", " + [card.author, card.publicationYear].filter(Boolean).join(", ") : "") + (offline && !card.localId ? " — " + t('dashboard.online_preview_requires_connection') : "")}
+      accessibilityLabel={(card.isPdf ? card.title + ", PDF" : card.title) + (offline && !card.localId ? " — " + t('dashboard.online_preview_requires_connection') : "")}
       // The badge is part of the link's spoken name, not a separate control.
       style={{ width: width ?? '19%' }}
       className="min-w-0"
@@ -311,9 +311,8 @@ function BookTile({ card, l2Code, width, offline, cachedCover }: { card: BookCar
         <View className="h-full bg-primary" style={{ width: `${pct}%` }} />
       </View>
       </View>
-      <View className="mt-1 gap-0.5">
-        <Text className="text-[10px] font-medium text-foreground" style={{ includeFontPadding: false }} numberOfLines={1}>{card.title}</Text>
-        <Text className="text-[9px] text-muted-foreground" style={{ includeFontPadding: false }} numberOfLines={1}>{[card.author, card.publicationYear].filter(Boolean).join(' · ')}</Text>
+      <View className="mt-1 min-h-[22px]">
+        <Text className="text-[9px] font-medium text-foreground" style={{ includeFontPadding: false, lineHeight: 11 }} numberOfLines={2}>{card.title}</Text>
       </View>
     </Pressable>
   );
