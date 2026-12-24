@@ -872,7 +872,9 @@ Phases 5–8 each need a host round-trip probe (SPEC-113 § Verification) before
 
 ### 2026-12-24 — browser-managed session cover cache (web)
 
-The online-only bookshelf requests covers as they approach the viewport. A
+The online-only bookshelf eagerly requests all covers for the current language
+when the shelf opens, including off-screen cards; the browser is not asked to
+lazy-load these small (128 KiB maximum) JPEG thumbnails. A
 bounded account-scoped session map retains only signed URL metadata (120
 entries, at most four simultaneous lookups); the browser HTTP cache manages
 the JPEG bytes. Opening and closing books reuses the exact URL until its

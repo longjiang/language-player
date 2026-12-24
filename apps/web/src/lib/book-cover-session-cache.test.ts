@@ -6,7 +6,8 @@ import { bindBookCoverSessionOwner, getBookCover, peekBookCover, invalidateBookC
 beforeEach(() => {
   bindBookCoverSessionOwner(null);
   bindBookCoverSessionOwner('a');
-  signed.mockClear();
+  signed.mockReset();
+  signed.mockImplementation(async id => `https://example.test/${id}?exp=${Math.floor(Date.now()/1000)+300}`);
 });
 afterEach(() => {
   bindBookCoverSessionOwner(null);
@@ -19,6 +20,18 @@ describe('browser-managed session cover cache', () => {
     expect(peekBookCover('a', 'cover')).toBe(a);
     expect(await getBookCover('a', 'cover')).toBe(a);
     expect(signed).toHaveBeenCalledTimes(1);
+  });
+  it('limits eagerly requested signed URLs to four in flight', async () => {
+    let active = 0, peak = 0;
+    signed.mockImplementation(async id => {
+      active++; peak = Math.max(peak, active);
+      await new Promise(resolve => setTimeout(resolve, 2));
+      active--;
+      return `https://example.test/${id}?exp=${Math.floor(Date.now()/1000)+300}`;
+    });
+    await Promise.all(Array.from({ length: 50 }, (_, i) => getBookCover('a', `queue-${i}`)));
+    expect(peak).toBe(4);
+    expect(signed).toHaveBeenCalledTimes(50);
   });
   it('does not reuse private signed URLs on another account', async () => {
     await getBookCover('a', 'cover');

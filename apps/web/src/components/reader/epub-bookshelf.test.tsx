@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { EpubBookshelf } from './epub-bookshelf';
 import { bookCoverUrl } from '@/lib/shelf-sync';
 import type { EpubSummary } from '@/lib/epub-store';
@@ -259,6 +259,31 @@ it('reuses a loaded online-only cover when returning to the bookshelf', async ()
   // reverting to a cloud icon, and there is no new signed URL request.
   expect(screen.getByAltText('').getAttribute('src')).toBe('/preview.jpg');
   expect(bookCoverUrl).toHaveBeenCalledTimes(1);
+});
+
+it('eagerly resolves all 50 covers in the selected language without scrolling', async () => {
+  vi.mocked(bookCoverUrl).mockClear();
+  const items = Array.from({ length: 50 }, (_, i) => shelfItem({
+    sha256: `eager-${i}`,
+    fileId: `eager-${i}`,
+    coverFileId: `eager-cover-${i}`,
+    title: `Eager book ${i}`,
+  }));
+  const other = shelfItem({ sha256: 'other-language', fileId: 'other-language', coverFileId: 'other-cover', l2: 'es' });
+  // A viewport observer which never reports intersection must not prevent
+  // any books on the per-language shelf from receiving their cover URLs.
+  vi.stubGlobal('IntersectionObserver', class {
+    observe() {}
+    disconnect() {}
+    unobserve() {}
+  });
+  try {
+    renderShelf({ remoteBooks: [...items, other] });
+    await waitFor(() => expect(screen.getAllByAltText('')).toHaveLength(50));
+    expect(bookCoverUrl).toHaveBeenCalledTimes(50);
+    expect(bookCoverUrl).not.toHaveBeenCalledWith('other-cover');
+    expect(screen.getAllByAltText('').every(img => img.getAttribute('loading') === 'eager')).toBe(true);
+  } finally { vi.unstubAllGlobals(); }
 });
 
 describe('provisional book cards', () => {

@@ -29,31 +29,20 @@ function CoverPreview({ fileId }: { fileId: string }) {
   const candidate = cached ?? (loaded?.owner === owner && loaded.fileId === fileId ? loaded.src : null);
   const src = candidate === failedSrc ? null : candidate;
   const retried = useRef(false);
-  const host = useRef<HTMLSpanElement>(null);
-  const [visible, setVisible] = useState(false);
-  useEffect(() => {
-    const element = host.current;
-    if (!element || typeof IntersectionObserver === 'undefined') { setVisible(true); return; }
-    const observer = new IntersectionObserver(entries => {
-      if (entries.some(entry => entry.isIntersecting)) { setVisible(true); observer.disconnect(); }
-    }, { rootMargin: '200px' });
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, []);
   useEffect(() => {
     if (status !== 'loading') bindBookCoverSessionOwner(owner);
-    if (!owner || !visible) return;
+    if (!owner) return;
     let active = true;
     void getBookCover(owner, fileId).then(url => {
       if (active) setLoaded({ owner, fileId, src: url });
     }, () => {});
     return () => { active = false; };
-  }, [owner, fileId, visible, status]);
+  }, [owner, fileId, status]);
   return (
-    <span ref={host} className="absolute inset-0 pointer-events-none">
+    <span className="absolute inset-0 pointer-events-none">
       {src && (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={src} alt="" referrerPolicy="no-referrer" className="absolute inset-0 h-full w-full object-cover"
+        <img src={src} alt="" loading="eager" referrerPolicy="no-referrer" className="absolute inset-0 h-full w-full object-cover"
           onError={() => {
             if (owner) invalidateBookCover(owner, fileId, src);
             setFailedSrc(src);
