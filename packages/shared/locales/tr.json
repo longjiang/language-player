@@ -2395,5 +2395,30 @@
         "hanja": "Hanja",
         "kana": "Kana",
         "pinyin": "Pinyin"
+    },
+    "reader_voice": {
+        "accent": "Aksan",
+        "automatic": "Gelişmiş ses (otomatik)",
+        "cancel_preview": "Örneği iptal et",
+        "clear_search": "Ses aramasını temizle",
+        "empty": "Eşleşen ses yok.",
+        "filter": "Sesleri filtrele",
+        "loading": "Sesler yükleniyor…",
+        "loading_default": "Önerilen ses yükleniyor…",
+        "loading_preview": "Örnek hazırlanıyor…",
+        "notice": "Bulut sesleri Giggy tarafından oluşturulur. Sesli okunan cümleler Giggy sunucularına gönderilir. Tekrarlanan sesler önbelleğe alınabilir.",
+        "preview_failed": "Örnek durdu veya kullanılamıyor. Başka bir ses deneyin.",
+        "recommended": "Önerilen bulut sesi",
+        "results": "Okuma sesleri",
+        "search": "Sesleri ara",
+        "search_accessibility": "Giggy seslerini ara",
+        "selector": "Sürekli okuma sesi",
+        "stop_preview": "Örneği durdur",
+        "style": "Okuma tarzı",
+        "system": "Sistem sesi",
+        "test_cloud": "Bulut sesini dene",
+        "test_system": "Sistem sesini dene",
+        "title": "Sürekli okuma",
+        "unavailable": "Bulut sesleri kullanılamıyor."
     }
 }

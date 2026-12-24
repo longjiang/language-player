@@ -2395,5 +2395,30 @@
         "hanja": "Hanja",
         "kana": "Kana",
         "pinyin": "Pinyin"
+    },
+    "reader_voice": {
+        "accent": "Aksen",
+        "automatic": "Suara yang ditingkatkan (otomatis)",
+        "cancel_preview": "Batalkan pratinjau",
+        "clear_search": "Hapus pencarian suara",
+        "empty": "Tidak ada suara yang cocok.",
+        "filter": "Filter suara",
+        "loading": "Memuat suara…",
+        "loading_default": "Memuat suara yang disarankan…",
+        "loading_preview": "Menyiapkan pratinjau…",
+        "notice": "Suara cloud dihasilkan oleh Giggy. Kalimat yang dibacakan dikirim ke servernya. Audio yang diulang dapat disimpan dalam cache.",
+        "preview_failed": "Pratinjau terhenti atau tidak tersedia. Coba suara lain.",
+        "recommended": "Suara cloud yang disarankan",
+        "results": "Suara pembacaan",
+        "search": "Cari suara",
+        "search_accessibility": "Cari suara Giggy",
+        "selector": "Suara untuk baca berkelanjutan",
+        "stop_preview": "Hentikan pratinjau",
+        "style": "Gaya membaca",
+        "system": "Suara sistem",
+        "test_cloud": "Uji suara cloud",
+        "test_system": "Uji suara sistem",
+        "title": "Baca berkelanjutan",
+        "unavailable": "Suara cloud tidak tersedia."
     }
 }

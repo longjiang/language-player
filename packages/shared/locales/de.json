@@ -2395,5 +2395,30 @@
         "hanja": "Hanja",
         "kana": "Kana",
         "pinyin": "Pinyin"
+    },
+    "reader_voice": {
+        "accent": "Akzent",
+        "automatic": "Verbesserte Stimme (automatisch)",
+        "cancel_preview": "Hörprobe abbrechen",
+        "clear_search": "Stimmensuche löschen",
+        "empty": "Keine passenden Stimmen.",
+        "filter": "Stimmen filtern",
+        "loading": "Stimmen werden geladen…",
+        "loading_default": "Empfohlene Stimme wird geladen…",
+        "loading_preview": "Hörprobe wird vorbereitet…",
+        "notice": "Cloud-Stimmen werden von Giggy erzeugt. Vorgelesene Sätze werden an dessen Server gesendet. Wiederholte Audiodaten können zwischengespeichert werden.",
+        "preview_failed": "Die Hörprobe wurde beendet oder ist nicht verfügbar. Versuche eine andere Stimme.",
+        "recommended": "Empfohlene Cloud-Stimme",
+        "results": "Vorlesestimmen",
+        "search": "Stimmen suchen",
+        "search_accessibility": "Giggy-Stimmen suchen",
+        "selector": "Stimme für fortlaufendes Vorlesen",
+        "stop_preview": "Hörprobe stoppen",
+        "style": "Sprechstil",
+        "system": "Systemstimme",
+        "test_cloud": "Cloud-Stimme testen",
+        "test_system": "Systemstimme testen",
+        "title": "Fortlaufendes Vorlesen",
+        "unavailable": "Cloud-Stimmen sind nicht verfügbar."
     }
 }

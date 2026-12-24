@@ -2340,5 +2340,30 @@
         "hanja": "漢字",
         "kana": "假名",
         "pinyin": "拼音"
+    },
+    "reader_voice": {
+        "accent": "口音",
+        "automatic": "增強語音（自動）",
+        "cancel_preview": "取消試聽",
+        "clear_search": "清除語音搜尋",
+        "empty": "沒有符合的語音。",
+        "filter": "篩選語音",
+        "loading": "正在載入語音…",
+        "loading_default": "正在載入推薦語音…",
+        "loading_preview": "正在準備試聽…",
+        "notice": "雲端語音由 Giggy 產生。朗讀的句子將傳送至其伺服器。重複音訊可能會被快取。",
+        "preview_failed": "試聽已停止或暫時無法使用。請嘗試其他語音。",
+        "recommended": "推薦雲端語音",
+        "results": "朗讀語音",
+        "search": "搜尋語音",
+        "search_accessibility": "搜尋 Giggy 語音",
+        "selector": "連續朗讀語音",
+        "stop_preview": "停止試聽",
+        "style": "朗讀風格",
+        "system": "系統語音",
+        "test_cloud": "試聽雲端語音",
+        "test_system": "試聽系統語音",
+        "title": "連續朗讀",
+        "unavailable": "雲端語音暫時無法使用。"
     }
 }

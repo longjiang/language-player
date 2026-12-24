@@ -2395,5 +2395,30 @@
         "hanja": "漢字",
         "kana": "仮名",
         "pinyin": "ピンイン"
+    },
+    "reader_voice": {
+        "accent": "アクセント",
+        "automatic": "高品質音声（自動）",
+        "cancel_preview": "試聴をキャンセル",
+        "clear_search": "音声検索をクリア",
+        "empty": "一致する音声がありません。",
+        "filter": "音声を絞り込む",
+        "loading": "音声を読み込み中…",
+        "loading_default": "おすすめの音声を読み込み中…",
+        "loading_preview": "プレビューを準備中…",
+        "notice": "クラウド音声は Giggy が生成します。読み上げる文は同社のサーバーに送信されます。繰り返し再生する音声はキャッシュされる場合があります。",
+        "preview_failed": "試聴が停止したか、利用できません。別の音声をお試しください。",
+        "recommended": "おすすめのクラウド音声",
+        "results": "読み上げ音声",
+        "search": "音声を検索",
+        "search_accessibility": "Giggy の音声を検索",
+        "selector": "連続読み上げ音声",
+        "stop_preview": "試聴を停止",
+        "style": "読み上げスタイル",
+        "system": "システム音声",
+        "test_cloud": "クラウド音声を試聴",
+        "test_system": "システム音声を試聴",
+        "title": "連続読み上げ",
+        "unavailable": "クラウド音声を利用できません。"
     }
 }

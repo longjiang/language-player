@@ -2395,5 +2395,30 @@
         "hanja": "Hanja",
         "kana": "Kana",
         "pinyin": "Pinyin"
+    },
+    "reader_voice": {
+        "accent": "Akcent",
+        "automatic": "Ulepszony głos (automatycznie)",
+        "cancel_preview": "Anuluj próbkę",
+        "clear_search": "Wyczyść wyszukiwanie głosów",
+        "empty": "Brak pasujących głosów.",
+        "filter": "Filtruj głosy",
+        "loading": "Wczytywanie głosów…",
+        "loading_default": "Wczytywanie polecanego głosu…",
+        "loading_preview": "Przygotowywanie próbki…",
+        "notice": "Głosy w chmurze są generowane przez Giggy. Czytane na głos zdania są wysyłane na serwery tej usługi. Powtarzane nagrania mogą być przechowywane w pamięci podręcznej.",
+        "preview_failed": "Próbka została zatrzymana lub jest niedostępna. Spróbuj innego głosu.",
+        "recommended": "Polecany głos w chmurze",
+        "results": "Głosy do czytania",
+        "search": "Szukaj głosów",
+        "search_accessibility": "Szukaj głosów Giggy",
+        "selector": "Głos do ciągłego czytania",
+        "stop_preview": "Zatrzymaj próbkę",
+        "style": "Styl czytania",
+        "system": "Głos systemowy",
+        "test_cloud": "Testuj głos w chmurze",
+        "test_system": "Testuj głos systemowy",
+        "title": "Ciągłe czytanie",
+        "unavailable": "Głosy w chmurze są niedostępne."
     }
 }

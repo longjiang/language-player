@@ -2373,5 +2373,30 @@
         "hanja": "汉字",
         "kana": "假名",
         "pinyin": "拼音"
+    },
+    "reader_voice": {
+        "accent": "口音",
+        "automatic": "增强语音（自动）",
+        "cancel_preview": "取消试听",
+        "clear_search": "清除语音搜索",
+        "empty": "没有匹配的语音。",
+        "filter": "筛选语音",
+        "loading": "正在加载语音…",
+        "loading_default": "正在加载推荐语音…",
+        "loading_preview": "正在准备试听…",
+        "notice": "云端语音由 Giggy 生成。朗读的句子将发送至其服务器。重复音频可能会被缓存。",
+        "preview_failed": "试听已停止或暂不可用。请尝试其他语音。",
+        "recommended": "推荐云端语音",
+        "results": "朗读语音",
+        "search": "搜索语音",
+        "search_accessibility": "搜索 Giggy 语音",
+        "selector": "连续朗读语音",
+        "stop_preview": "停止试听",
+        "style": "朗读风格",
+        "system": "系统语音",
+        "test_cloud": "试听云端语音",
+        "test_system": "试听系统语音",
+        "title": "连续朗读",
+        "unavailable": "云端语音暂不可用。"
     }
 }

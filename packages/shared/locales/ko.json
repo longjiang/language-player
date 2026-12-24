@@ -2395,5 +2395,30 @@
         "hanja": "한자",
         "kana": "가나",
         "pinyin": "병음"
+    },
+    "reader_voice": {
+        "accent": "억양",
+        "automatic": "향상된 음성(자동)",
+        "cancel_preview": "미리 듣기 취소",
+        "clear_search": "음성 검색 지우기",
+        "empty": "일치하는 음성이 없습니다.",
+        "filter": "음성 필터",
+        "loading": "음성 불러오는 중…",
+        "loading_default": "추천 음성 불러오는 중…",
+        "loading_preview": "미리 듣기 준비 중…",
+        "notice": "클라우드 음성은 Giggy에서 생성합니다. 소리 내어 읽는 문장은 Giggy 서버로 전송됩니다. 반복 재생되는 오디오는 캐시될 수 있습니다.",
+        "preview_failed": "미리 듣기가 중지되었거나 사용할 수 없습니다. 다른 음성을 시도해 보세요.",
+        "recommended": "추천 클라우드 음성",
+        "results": "읽기 음성",
+        "search": "음성 검색",
+        "search_accessibility": "Giggy 음성 검색",
+        "selector": "연속 읽기 음성",
+        "stop_preview": "미리 듣기 중지",
+        "style": "읽기 스타일",
+        "system": "시스템 음성",
+        "test_cloud": "클라우드 음성 테스트",
+        "test_system": "시스템 음성 테스트",
+        "title": "연속 읽기",
+        "unavailable": "클라우드 음성을 사용할 수 없습니다."
     }
 }

@@ -2395,5 +2395,30 @@
         "hanja": "Hanja",
         "kana": "Kana",
         "pinyin": "Pinyin"
+    },
+    "reader_voice": {
+        "accent": "Accent",
+        "automatic": "Voix améliorée (automatique)",
+        "cancel_preview": "Annuler l’extrait",
+        "clear_search": "Effacer la recherche de voix",
+        "empty": "Aucune voix correspondante.",
+        "filter": "Filtrer les voix",
+        "loading": "Chargement des voix…",
+        "loading_default": "Chargement de la voix recommandée…",
+        "loading_preview": "Préparation de l’extrait…",
+        "notice": "Les voix cloud sont générées par Giggy. Les phrases lues à voix haute sont envoyées à ses serveurs. Les audios répétés peuvent être mis en cache.",
+        "preview_failed": "L’extrait a été interrompu ou est indisponible. Essayez une autre voix.",
+        "recommended": "Voix cloud recommandée",
+        "results": "Voix de lecture",
+        "search": "Rechercher des voix",
+        "search_accessibility": "Rechercher des voix Giggy",
+        "selector": "Voix de lecture continue",
+        "stop_preview": "Arrêter l’extrait",
+        "style": "Style de lecture",
+        "system": "Voix système",
+        "test_cloud": "Tester la voix cloud",
+        "test_system": "Tester la voix système",
+        "title": "Lecture continue",
+        "unavailable": "Les voix cloud sont indisponibles."
     }
 }

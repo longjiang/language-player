@@ -2395,5 +2395,30 @@
         "hanja": "Hanja",
         "kana": "Kana",
         "pinyin": "Pinyin"
+    },
+    "reader_voice": {
+        "accent": "Accent",
+        "automatic": "Verbeterde stem (automatisch)",
+        "cancel_preview": "Voorbeeld annuleren",
+        "clear_search": "Stemzoekopdracht wissen",
+        "empty": "Geen passende stemmen.",
+        "filter": "Stemmen filteren",
+        "loading": "Stemmen laden…",
+        "loading_default": "Aanbevolen stem laden…",
+        "loading_preview": "Voorbeeld voorbereiden…",
+        "notice": "Cloudstemmen worden gegenereerd door Giggy. Voorgelezen zinnen worden naar hun servers gestuurd. Herhaald geluid kan worden gecachet.",
+        "preview_failed": "Het voorbeeld is gestopt of niet beschikbaar. Probeer een andere stem.",
+        "recommended": "Aanbevolen cloudstem",
+        "results": "Voorleesstemmen",
+        "search": "Stemmen zoeken",
+        "search_accessibility": "Giggy-stemmen zoeken",
+        "selector": "Stem voor doorlopend voorlezen",
+        "stop_preview": "Voorbeeld stoppen",
+        "style": "Spreekstijl",
+        "system": "Systeemstem",
+        "test_cloud": "Cloudstem testen",
+        "test_system": "Systeemstem testen",
+        "title": "Doorlopend voorlezen",
+        "unavailable": "Cloudstemmen zijn niet beschikbaar."
     }
 }

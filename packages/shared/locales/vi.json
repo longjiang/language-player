@@ -2395,5 +2395,30 @@
         "hanja": "Hanja",
         "kana": "Kana",
         "pinyin": "Pinyin"
+    },
+    "reader_voice": {
+        "accent": "Giọng vùng miền",
+        "automatic": "Giọng nâng cao (tự động)",
+        "cancel_preview": "Hủy nghe thử",
+        "clear_search": "Xóa tìm kiếm giọng nói",
+        "empty": "Không tìm thấy giọng phù hợp.",
+        "filter": "Lọc giọng nói",
+        "loading": "Đang tải giọng nói…",
+        "loading_default": "Đang tải giọng được đề xuất…",
+        "loading_preview": "Đang chuẩn bị bản nghe thử…",
+        "notice": "Giọng đám mây do Giggy tạo. Các câu đọc thành tiếng được gửi đến máy chủ của họ. Âm thanh lặp lại có thể được lưu vào bộ nhớ đệm.",
+        "preview_failed": "Bản nghe thử đã dừng hoặc không khả dụng. Hãy thử giọng khác.",
+        "recommended": "Giọng đám mây được đề xuất",
+        "results": "Giọng đọc",
+        "search": "Tìm giọng nói",
+        "search_accessibility": "Tìm giọng Giggy",
+        "selector": "Giọng đọc liên tục",
+        "stop_preview": "Dừng nghe thử",
+        "style": "Phong cách đọc",
+        "system": "Giọng hệ thống",
+        "test_cloud": "Thử giọng đám mây",
+        "test_system": "Thử giọng hệ thống",
+        "title": "Đọc liên tục",
+        "unavailable": "Giọng đám mây không khả dụng."
     }
 }

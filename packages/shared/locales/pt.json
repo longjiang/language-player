@@ -2395,5 +2395,30 @@
         "hanja": "Hanja",
         "kana": "Kana",
         "pinyin": "Pinyin"
+    },
+    "reader_voice": {
+        "accent": "Sotaque",
+        "automatic": "Voz aprimorada (automática)",
+        "cancel_preview": "Cancelar amostra",
+        "clear_search": "Limpar pesquisa de vozes",
+        "empty": "Nenhuma voz correspondente.",
+        "filter": "Filtrar vozes",
+        "loading": "Carregando vozes…",
+        "loading_default": "Carregando a voz recomendada…",
+        "loading_preview": "Preparando a amostra…",
+        "notice": "As vozes na nuvem são geradas pelo Giggy. As frases lidas em voz alta são enviadas aos seus servidores. Áudios repetidos podem ser armazenados em cache.",
+        "preview_failed": "A amostra foi interrompida ou está indisponível. Tente outra voz.",
+        "recommended": "Voz recomendada na nuvem",
+        "results": "Vozes de leitura",
+        "search": "Pesquisar vozes",
+        "search_accessibility": "Pesquisar vozes do Giggy",
+        "selector": "Voz de leitura contínua",
+        "stop_preview": "Parar amostra",
+        "style": "Estilo de leitura",
+        "system": "Voz do sistema",
+        "test_cloud": "Testar voz na nuvem",
+        "test_system": "Testar voz do sistema",
+        "title": "Leitura contínua",
+        "unavailable": "As vozes na nuvem estão indisponíveis."
     }
 }
