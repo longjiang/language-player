@@ -3,9 +3,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Pause, Play, Speech, X } from 'lucide-react';
 import type { ReaderPlayback } from '@langplayer/utils';
+import { toast } from 'sonner';
 import { useT } from '@/hooks/use-t';
 import { useNetworkOnline } from '@/hooks/use-network-online';
-import { GIGGY_VOICE_CHANGE, getEffectiveGiggyReaderVoice, giggyReaderPilot } from '@/lib/giggy-reader';
+import { GIGGY_VOICE_CHANGE, getEffectiveGiggyReaderVoice, giggyReaderPlaybackLimited, giggyReaderPilot } from '@/lib/giggy-reader';
 import { VoiceAvatar } from './voice-avatar';
 import { useReaderMediaSession } from '@/hooks/use-reader-media-session';
 
@@ -25,13 +26,19 @@ export function ReaderSpeechPlaybackBar({ playback, onSettings, onClose, languag
   const pressed = useRef<typeof playback.state>(null);
   const enhanced = useNetworkOnline() && giggyReaderPilot(language);
   const [voice, setVoice] = useState(() => enhanced ? getEffectiveGiggyReaderVoice(language) : null);
+  const [limited,setLimited]=useState(false);
+  const limitNotified=useRef(false);
   useEffect(() => {
-    const refresh = () => setVoice(enhanced ? getEffectiveGiggyReaderVoice(language) : null);
+    const refresh = () => {setVoice(enhanced ? getEffectiveGiggyReaderVoice(language) : null);setLimited(enhanced&&giggyReaderPlaybackLimited(language));};
     refresh();
     if (!enhanced) return;
     window.addEventListener(GIGGY_VOICE_CHANGE, refresh);
     return () => window.removeEventListener(GIGGY_VOICE_CHANGE, refresh);
   }, [enhanced, language]);
+  useEffect(()=>{
+    if(limited&&playback.state&&!limitNotified.current) {limitNotified.current=true;toast.error(t("reader_voice.usage_limit"),{id:"reader-speech-usage-limit"});}
+    if(!limited)limitNotified.current=false;
+  },[limited,playback.state,t]);
   if (!playback.state) return null;
   const playing = playback.state.playing;
   const loading = playing && (playback.audioLoading || playback.waiting);

@@ -1,5 +1,6 @@
 import React,{useEffect,useRef,useState} from 'react';
 import { Animated,Easing,ScrollView,View } from 'react-native';
+import Toast from 'react-native-toast-message';
 import { ChevronLeft,ChevronRight,Pause,Play,Speech,X } from 'lucide-react-native';
 import type { ReaderPlayback } from '@langplayer/utils';
 import { Pressable } from '@/components/ui/pressable';
@@ -28,6 +29,8 @@ export function ReaderSpeechPlaybackBar({language,playback,onClose,onInteract}:{
   const expected=useRef<typeof playback.state>(null);
   const change=(open:boolean)=>{if(open)playback.pause();else speech.stop();setSettingsOpen(open);};
   const move=(direction:-1|1)=>{const current=expected.current??playback.state;expected.current=null;playback.move(direction,false,current);};
+  const limitNotified=useRef(false);
+  useEffect(()=>{if(enhanced&&playback.state&&availability.usageLimited&&!limitNotified.current){limitNotified.current=true;Toast.show({type:"error",text1:t("reader_voice.usage_limit")});}if(!availability.usageLimited)limitNotified.current=false;},[enhanced,availability.usageLimited,playback.state,t]);
   if(!playback.state)return null;
   const playing=playback.state.playing;
   const loading=playing&&(playback.audioLoading||playback.waiting);

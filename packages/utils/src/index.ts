@@ -519,3 +519,5 @@ export { blockedReaderVoice, BLOCKED_READER_VOICES } from './reader-voice-blockl
 export { readerVoiceEnergyLevel, readerVoiceEnergyLabel, READER_VOICE_ENERGY_ARCS } from './reader-voice-energy';
 
 export { readerVoiceFilterKey, parseReaderVoiceFilters, EMPTY_READER_VOICE_FILTERS, type ReaderVoiceFilters } from './reader-voice-filters';
+
+export { ReaderSpeechRequestError, readerSpeechRequestError } from "./reader-speech-request-error";

@@ -2357,6 +2357,7 @@
         "loading_preview": "正在準備試聽…",
         "notice": "雲端語音由 Giggy 產生。朗讀的句子將傳送至其伺服器。重複音訊可能會被快取。",
         "playback_unavailable": "雲端語音暫時無法播放。",
+        "usage_limit": "雲端語音用量已達上限。請稍後再試。",
         "preview_failed": "試聽已停止或暫時無法使用。請嘗試其他語音。",
         "recommended": "推薦雲端語音",
         "results": "朗讀語音",

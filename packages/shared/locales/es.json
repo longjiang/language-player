@@ -2412,6 +2412,7 @@
         "loading_preview": "Preparando la prueba…",
         "notice": "Las voces en la nube son generadas por Giggy. Las frases leídas en voz alta se envían a sus servidores. El audio repetido puede almacenarse en caché.",
         "playback_unavailable": "La reproducción en la nube no está disponible temporalmente.",
+        "usage_limit": "Se alcanzó el límite de uso de la voz en la nube. Inténtalo más tarde.",
         "preview_failed": "La prueba se detuvo o no está disponible. Prueba otra voz.",
         "recommended": "Voz recomendada en la nube",
         "results": "Voces de lectura",

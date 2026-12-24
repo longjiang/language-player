@@ -5,6 +5,8 @@ import { type ReaderPlayback } from '@langplayer/utils';
 import { ReaderSpeechPlaybackBar } from './reader-speech-playback-bar';
 import * as giggy from '@/lib/giggy-reader';
 
+const notifyLimit=vi.hoisted(()=>vi.fn());
+vi.mock('sonner',()=>({toast:{error:notifyLimit}}));
 vi.mock('@/hooks/use-t', () => ({useT: () => (key: string) => key}));
 it('uses the selected voice avatar immediately and falls back to the speaking head', () => {
   vi.spyOn(giggy,'giggyReaderPilot').mockImplementation(code => code==='es');
@@ -38,4 +40,22 @@ it('uses the selected voice avatar immediately and falls back to the speaking he
     giggy.selectGiggyReaderVoice(null);
     vi.restoreAllMocks();
   }
+});
+
+
+it('shows a visible limit notice once without changing the saved voice',()=>{
+  vi.spyOn(giggy,'giggyReaderPilot').mockImplementation(code=>code==='es');
+  const voice={id:'07689490-9698-43dc-9861-39d077b2d7bd',name:'Mateo Reyes',accent:'Mexican',gender:'male',useCase:'narrative_story',ticket:'a'.repeat(64)};
+  const playback={state:{id:'one',text:'Hola.',page:1,playing:true},waiting:false,audioLoading:false,toggle:vi.fn(),close:vi.fn(),move:vi.fn()} as unknown as ReaderPlayback;
+  try {
+    notifyLimit.mockClear();
+    giggy.selectGiggyReaderVoice(voice);
+    const view=render(<ReaderSpeechPlaybackBar playback={playback} onSettings={vi.fn()} language="es"/>);
+    act(()=>giggy.markGiggyReaderPlaybackUnavailable('es',true,true));
+    expect(notifyLimit).toHaveBeenCalledWith('reader_voice.usage_limit',{id:'reader-speech-usage-limit'});
+    act(()=>giggy.markGiggyReaderPlaybackUnavailable('es',true,true));
+    expect(notifyLimit).toHaveBeenCalledOnce();
+    expect(giggy.getGiggyReaderVoice('es')).toEqual(voice);
+    view.unmount();
+  } finally {giggy.selectGiggyReaderVoice(null);vi.restoreAllMocks();}
 });

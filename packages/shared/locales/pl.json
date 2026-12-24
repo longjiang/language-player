@@ -2412,6 +2412,7 @@
         "loading_preview": "Przygotowywanie próbki…",
         "notice": "Głosy w chmurze są generowane przez Giggy. Czytane na głos zdania są wysyłane na serwery tej usługi. Powtarzane nagrania mogą być przechowywane w pamięci podręcznej.",
         "playback_unavailable": "Odtwarzanie w chmurze jest tymczasowo niedostępne.",
+        "usage_limit": "Osiągnięto limit użycia głosu w chmurze. Spróbuj ponownie później.",
         "preview_failed": "Próbka została zatrzymana lub jest niedostępna. Spróbuj innego głosu.",
         "recommended": "Polecany głos w chmurze",
         "results": "Głosy do czytania",

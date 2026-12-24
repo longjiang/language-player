@@ -5,7 +5,7 @@ import { Check, ChevronDown, ChevronsUpDown, createLucideIcon, LoaderCircle, Sli
 import { useT } from '@/hooks/use-t';
 import { SearchField } from '@/components/ui/search-field';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { getGiggyReaderVoice, getGiggyReaderSelection, giggyReaderUnavailable, giggyReaderPlaybackUnavailable, clearGiggyReaderPlaybackCooldown, giggyReaderRetryDelay, giggyReaderAvailabilityVersion, markGiggyReaderUnavailable, markGiggyReaderAvailable, GIGGY_VOICE_CHANGE, listGiggyReaderVoices, selectGiggyReaderVoice, resolveGiggyReaderVoice, type GiggyReaderVoice, type GiggyReaderSelection, type GiggyVoiceFacets, type GiggyVoiceFilters } from '@/lib/giggy-reader';
+import { getGiggyReaderVoice, getGiggyReaderSelection, giggyReaderUnavailable, giggyReaderPlaybackUnavailable, giggyReaderPlaybackLimited, clearGiggyReaderPlaybackCooldown, giggyReaderRetryDelay, giggyReaderAvailabilityVersion, markGiggyReaderUnavailable, markGiggyReaderAvailable, GIGGY_VOICE_CHANGE, listGiggyReaderVoices, selectGiggyReaderVoice, resolveGiggyReaderVoice, type GiggyReaderVoice, type GiggyReaderSelection, type GiggyVoiceFacets, type GiggyVoiceFilters } from '@/lib/giggy-reader';
 import { translateTexts, readerVoiceEnergyLabel, readerVoiceEnergyLevel, READER_VOICE_ENERGY_ARCS, readerVoiceFilterKey, parseReaderVoiceFilters } from '@langplayer/utils';
 import { PYTHON_API_URL } from '@/lib/api-url';
 import { VoiceAvatar } from './reader/voice-avatar';
@@ -271,7 +271,7 @@ export function GiggyReaderVoicePicker({ preview, stop, isSpeaking, locale, lang
         </PopoverContent>
       </Popover>
     </div>
-    {!unavailable && playbackUnavailable && selected && <p role="status" className="text-xs text-muted-foreground">{t('reader_voice.playback_unavailable')} <button type="button" className="text-primary underline" onClick={() => clearGiggyReaderPlaybackCooldown(language)}>{t('action.retry')}</button></p>}
+    {!unavailable && playbackUnavailable && selected && <p role="status" className="text-xs text-muted-foreground">{t(giggyReaderPlaybackLimited(language) ? 'reader_voice.usage_limit' : 'reader_voice.playback_unavailable')} {!giggyReaderPlaybackLimited(language) && <button type="button" className="text-primary underline" onClick={() => clearGiggyReaderPlaybackCooldown(language)}>{t('action.retry')}</button>}</p>}
     {(unavailable || (defaultFailed && selected === undefined)) && <p role="status" className="text-xs text-muted-foreground">{t('reader_voice.unavailable')} <button type="button" disabled={recovering} className="text-primary underline disabled:opacity-50" onClick={() => setRetry(n => n + 1)}>{t(recovering ? 'reader_voice.loading' : 'action.retry')}</button></p>}
     {children}
     <div className="space-y-1.5">

@@ -181,7 +181,7 @@ export function GiggyVoicePicker({language,rate,children}:{language:string;rate:
         {owner&&!loading&&!error&&!voices.length&&<Text className="text-xs text-muted-foreground">{tx('No matching voices.')}</Text>}
       </ScrollView>
     </View>}
-    {availability.catalogAvailable&&!availability.cloudAvailable&&selected&&<Text className="text-xs text-muted-foreground">{tx('Cloud playback is temporarily unavailable.')} <Text onPress={()=>owner&&retryReaderCatalog(owner,language)} className="text-primary">{tx('Retry')}</Text></Text>}
+    {availability.catalogAvailable&&!availability.cloudAvailable&&selected&&<Text className="text-xs text-muted-foreground">{availability.usageLimited?t('reader_voice.usage_limit'):tx('Cloud playback is temporarily unavailable.')} {!availability.usageLimited&&<Text onPress={()=>owner&&retryReaderCatalog(owner,language)} className="text-primary">{tx('Retry')}</Text>}</Text>}
     {children}
     <Pressable onPress={test} accessibilityRole="button" accessibilityState={{busy:previewLoading}} accessibilityLabel={tx(previewLoading?'Cancel preview':previewActive?'Stop preview':canAttempt?'Test cloud voice':'Test system voice')} className="flex-row items-center justify-center gap-2 border border-border rounded-lg px-3 py-3 bg-card">
       {previewLoading?<ActivityIndicator size="small" color={ICON_MUTED}/>:previewActive||speech.isSpeaking?<Square size={16} color={ICON_MUTED}/>:<Volume2 size={16} color={ICON_MUTED}/>}

@@ -1,6 +1,6 @@
 'use client';
 
-import { blockedReaderVoice, READER_SPEECH_LOOKAHEAD, type ReaderSpeechCallbacks, type ReaderSpeechSession } from '@langplayer/utils';
+import { blockedReaderVoice, READER_SPEECH_LOOKAHEAD, ReaderSpeechRequestError, readerSpeechRequestError, type ReaderSpeechCallbacks, type ReaderSpeechSession } from '@langplayer/utils';
 import { GIGGY_READER_PREVIEWS, isGiggyPilotLanguage, type GiggyPilotLanguage } from '@langplayer/shared';
 import { authenticatedFetch } from '@/lib/authenticated-fetch';
 import { getAuthTokens } from '@/lib/auth-tokens';
@@ -42,7 +42,8 @@ export function validGiggyVoice(value: unknown): value is GiggyReaderVoice {
 export type GiggyReaderSelection = GiggyReaderVoice | null | undefined;
 const fallbackSelection = new Map<string, GiggyReaderSelection>();
 const cooldowns = new Map<string, number>(); // catalog/default failures
-const playbackCooldowns = new Map<string, number>(); // paid generation/audio-start failures
+const playbackCooldowns = new Map<string, number>();
+const playbackLimits = new Set<string>(); // paid generation/audio-start failures
 const playbackRecovery = new Map<string, ReturnType<typeof setTimeout>>();
 const availabilityVersions = new Map<string, number>();
 const notifyVoiceChange = () => { if (typeof window !== 'undefined') window.dispatchEvent(new Event(GIGGY_VOICE_CHANGE)); };
@@ -90,6 +91,7 @@ export function giggyReaderOnline(): boolean {
   return typeof navigator !== 'undefined' && navigator.onLine !== false;
 }
 export function giggyReaderPlaybackUnavailable(language: string): boolean { return playbackCooldowns.has(language); }
+export function giggyReaderPlaybackLimited(language: string): boolean { return playbackLimits.has(language); }
 export function giggyReaderPlaybackCoolingDown(language: string): boolean {
   return (playbackCooldowns.get(language) ?? 0) > Date.now();
 }
@@ -97,13 +99,15 @@ export function clearGiggyReaderPlaybackCooldown(language: string): void {
   const timer = playbackRecovery.get(language);
   if (timer !== undefined) clearTimeout(timer);
   playbackRecovery.delete(language);
+  playbackLimits.delete(language);
   if (playbackCooldowns.delete(language)) notifyVoiceChange();
 }
-export function markGiggyReaderPlaybackUnavailable(language: string, throttle = false): void {
+export function markGiggyReaderPlaybackUnavailable(language: string, throttle = false, limited = false): void {
   // Do not disable or refetch a healthy catalog for a failed MP3.
   const prior = playbackRecovery.get(language);
   if (prior !== undefined) clearTimeout(prior);
   playbackCooldowns.set(language, throttle ? Date.now() + 60_000 : 0);
+  if(limited) playbackLimits.add(language); else playbackLimits.delete(language);
   if (throttle) playbackRecovery.set(language, setTimeout(() => { playbackRecovery.delete(language); notifyVoiceChange(); }, 60_000));
   notifyVoiceChange();
 }
@@ -188,10 +192,6 @@ function currentCacheToken() {
   return token;
 }
 
-class ReaderSpeechHttpError extends Error {
-  constructor(readonly status: number) { super('Reader speech request failed'); }
-}
-
 async function loadReaderAudio(text: string, voice: GiggyReaderVoice, signal: AbortSignal, language: string): Promise<Blob> {
   if (blockedReaderVoice(voice.id,voice.name)) throw new Error('Reader voice excluded');
   const token = currentCacheToken();
@@ -203,14 +203,19 @@ async function loadReaderAudio(text: string, voice: GiggyReaderVoice, signal: Ab
     return hit;
   }
   const prefetched = token ? lookahead.get(cacheKey) : undefined;
-  if (prefetched) return prefetched;
+  if (prefetched) {
+    try { return await prefetched; } catch (error) {
+      // A slot rejection occurred before provider I/O; only foreground may try again.
+      if (!(error instanceof ReaderSpeechRequestError && error.queueBusy) || signal.aborted) throw error;
+    }
+  }
   const response = await authenticatedFetch(`${PYTHON_API_URL}/reader-speech/synthesize`, {
     method: 'POST',
     signal,
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ l2: language, text, voiceId: voice.id, ticket: voice.ticket }),
   });
-  if (!response.ok) throw new ReaderSpeechHttpError(response.status);
+  if (!response.ok) throw await readerSpeechRequestError(response);
   if (!response.headers.get('Content-Type')?.startsWith('audio/mpeg')) throw new Error('Unavailable');
   const blob = await response.blob();
   if (token && token === currentCacheToken() && !signal.aborted && blob.size <= MAX_RECENT_BYTES) {
@@ -226,7 +231,7 @@ async function loadReaderAudio(text: string, voice: GiggyReaderVoice, signal: Ab
   return blob;
 }
 
-/** Up to three paid lookaheads, started only after real playback begins.
+/** Up to three ordered lookaheads; only one speculative request in flight.
  * Once submitted, let it finish into the cache: aborting the client request
  * cannot reliably refund it. The next sentence joins the exact same promise
  * if it is still loading. A stopped reader never schedules another request.
@@ -234,15 +239,32 @@ async function loadReaderAudio(text: string, voice: GiggyReaderVoice, signal: Ab
 function prefetchNextSentence(text: string | undefined, voice: GiggyReaderVoice, language: string) {
   if (!text || !eligibleGiggySentence(text) || !giggyReaderOnline() || !currentCacheToken()) return;
   const key = JSON.stringify([language, voice.id, voice.ticket, text]);
-  if (recentAudio.has(key) || lookahead.has(key) || lookahead.size >= READER_SPEECH_LOOKAHEAD) return;
+  if (recentAudio.has(key)) return;
+  const existing = lookahead.get(key); if (existing) return existing;
+  if (lookahead.size) return;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 50_000);
-  const pending = loadReaderAudio(text, voice, controller.signal, language);
-  lookahead.set(key, pending);
-  void pending.catch(() => { /* No speculative retry or user-visible error. */ }).finally(() => {
+  const pending = loadReaderAudio(text, voice, controller.signal, language).finally(() => {
     clearTimeout(timer);
     if (lookahead.get(key) === pending) lookahead.delete(key);
   });
+  lookahead.set(key, pending);
+  void pending.catch(() => { /* No speculative retry or user-visible error. */ });
+  return pending;
+}
+
+async function warmNextSentences(texts: readonly string[], voice: GiggyReaderVoice, language: string, active: () => boolean) {
+  for (const text of texts.slice(0, READER_SPEECH_LOOKAHEAD)) {
+    if (!active()) return;
+    // If a prior utterance already submitted a speculative request, let it finish.
+    const previous = lookahead.entries().next().value;
+    if (previous) {
+      try { await previous[1]; } catch (error) { if (error instanceof ReaderSpeechRequestError && error.throttle) return; }
+      if (previous[0] === JSON.stringify([language,voice.id,voice.ticket,text])) continue;
+    }
+    if (!active()) return;
+    try { await prefetchNextSentence(text, voice, language); } catch (error) { if (error instanceof ReaderSpeechRequestError && error.throttle) return; }
+  }
 }
 
 let authorizedReaderAudio: HTMLAudioElement | null = null;
@@ -286,7 +308,6 @@ export function startGiggyReaderSpeech(
   let paused = false;
   let closed = false;
   let started = false;
-  let prefetched = false;
   let playAttempt = 0;
   let startedAttempt = -1;
   let availabilityVersion = giggyReaderAvailabilityVersion(language);
@@ -295,7 +316,7 @@ export function startGiggyReaderSpeech(
   const armDeadline = (ms: number) => { clearDeadline(); timeout = setTimeout(() => finish(false, true), ms); };
   armDeadline(20_000);
 
-  function finish(done: boolean, unavailable = false, throttle = false) {
+  function finish(done: boolean, unavailable = false, throttle = false, limited = false) {
     if (closed) return;
     closed = true;
     playAttempt++;
@@ -311,7 +332,7 @@ export function startGiggyReaderSpeech(
     if (objectUrl) URL.revokeObjectURL(objectUrl);
     speaking(false);
     callbacks.onLoading?.(false);
-    if (unavailable && !paused && current() && availabilityVersion === giggyReaderAvailabilityVersion(language)) markGiggyReaderPlaybackUnavailable(language, throttle);
+    if (unavailable && !paused && current() && availabilityVersion === giggyReaderAvailabilityVersion(language)) markGiggyReaderPlaybackUnavailable(language, throttle, limited);
     if (done && current()) callbacks.onDone();
     else if (unavailable && !started && !paused && current() && onUnavailable) {
       try { onUnavailable(); } catch { callbacks.onInterrupted(); }
@@ -330,10 +351,8 @@ export function startGiggyReaderSpeech(
         if (markGiggyReaderAvailable(language, availabilityVersion)) availabilityVersion = giggyReaderAvailabilityVersion(language);
         callbacks.onLoading?.(false);
         speaking(true);
-        if (!prefetched) {
-          prefetched = true;
-          for (const next of (callbacks.nextTexts ?? []).slice(0, READER_SPEECH_LOOKAHEAD)) prefetchNextSentence(next, voice, language);
-        }
+        const attempt = playAttempt;
+        void warmNextSentences(callbacks.nextTexts ?? [], voice, language, () => !closed && !paused && current() && attempt === playAttempt);
   }
   function play(resuming = false) {
     if (!audio || closed || paused || !current()) return;
@@ -368,7 +387,7 @@ export function startGiggyReaderSpeech(
       audio.onerror = () => finish(false, true);
       play();
     } catch (error) {
-      if (!closed) finish(false, true, error instanceof ReaderSpeechHttpError && [401, 402, 403, 404, 429].includes(error.status));
+      if (!closed) finish(false, true, error instanceof ReaderSpeechRequestError && error.throttle, error instanceof ReaderSpeechRequestError && error.usageLimited);
     }
   })();
 

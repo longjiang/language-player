@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from 'expo-audio';
 import { File, Paths } from 'expo-file-system';
 import * as SecureStore from 'expo-secure-store';
-import { blockedReaderVoice, READER_SPEECH_LOOKAHEAD, type ReaderSpeechCallbacks, type ReaderSpeechSession } from '@langplayer/utils';
+import { blockedReaderVoice, READER_SPEECH_LOOKAHEAD, ReaderSpeechRequestError, readerSpeechRequestError, type ReaderSpeechCallbacks, type ReaderSpeechSession } from '@langplayer/utils';
 import { GIGGY_READER_PREVIEWS, isGiggyPilotLanguage } from '@langplayer/shared';
 import { PYTHON_API_URL } from '@/lib/api-url';
 import { authenticatedFetch } from '@/lib/authenticated-fetch';
@@ -41,6 +41,7 @@ export function validVoice(v: unknown): v is GiggyVoice {
 const selected = new Map<string,GiggyVoice|null>();
 const unavailableUntil = new Map<string,number>();
 const transientUnavailable = new Set<string>();
+const usageLimited = new Set<string>();
 const catalogUnavailableUntil = new Map<string,number>();
 const hydration = new Map<string,Promise<void>>();
 const hydrated = new Set<string>();
@@ -58,6 +59,7 @@ export function setReaderVoice(owner: string, language: string, voice: GiggyVoic
   hydrated.add(key);
   unavailableUntil.delete(key);
   transientUnavailable.delete(key);
+  usageLimited.delete(key);
   catalogUnavailableUntil.delete(key);
   // Native choice persists across debug reloads, scoped to the signed-in owner and language.
   void SecureStore.setItemAsync(storageKey(owner,language),JSON.stringify(voice)).catch(()=>{});
@@ -93,13 +95,14 @@ export function readerAvailability(owner:string|null|undefined,language:string){
   const key=owner?selectionKey(owner,language):'';
   const now=Date.now();
   const catalogAvailable=!!owner&&now>=(catalogUnavailableUntil.get(key)??0);
-  return {catalogAvailable,cloudAvailable:catalogAvailable&&!transientUnavailable.has(key)&&now>=(unavailableUntil.get(key)??0)};
+  return {catalogAvailable,usageLimited:usageLimited.has(key)&&now<(unavailableUntil.get(key)??0),cloudAvailable:catalogAvailable&&!transientUnavailable.has(key)&&now>=(unavailableUntil.get(key)??0)};
 }
 export function readerCanAttemptCloud(owner:string|null|undefined,language:string){
   return !!owner && readerUsesCloud(owner,language)&&readerAvailability(owner,language).catalogAvailable&&Date.now()>=(unavailableUntil.get(selectionKey(owner,language))??0);
 }
-function markCloudUnavailable(owner:string,language:string,catalog=false,throttle=false){
+function markCloudUnavailable(owner:string,language:string,catalog=false,throttle=false,limited=false){
   const key=selectionKey(owner,language), until=Date.now()+60000;
+  if(limited)usageLimited.add(key);else usageLimited.delete(key);
   if(catalog||throttle)unavailableUntil.set(key,until);
   else transientUnavailable.add(key);
   if(catalog)catalogUnavailableUntil.set(key,until);
@@ -107,9 +110,9 @@ function markCloudUnavailable(owner:string,language:string,catalog=false,throttl
 }
 export function markReaderCatalogUnavailable(owner:string,language:string){markCloudUnavailable(owner,language,true);}
 export function retryReaderCatalog(owner:string,language:string){
-  const key=selectionKey(owner,language);catalogUnavailableUntil.delete(key);unavailableUntil.delete(key);transientUnavailable.delete(key);listeners.forEach(fn=>fn());
+  const key=selectionKey(owner,language);catalogUnavailableUntil.delete(key);unavailableUntil.delete(key);transientUnavailable.delete(key);usageLimited.delete(key);listeners.forEach(fn=>fn());
 }
-export function clearReaderCloudCooldown(){unavailableUntil.clear();catalogUnavailableUntil.clear();transientUnavailable.clear();listeners.forEach(fn=>fn());}
+export function clearReaderCloudCooldown(){unavailableUntil.clear();catalogUnavailableUntil.clear();transientUnavailable.clear();usageLimited.clear();listeners.forEach(fn=>fn());}
 export function useReaderAvailability(owner:string|null|undefined,language:string){
   const [,refresh]=useState(0);
   useEffect(()=>{
@@ -187,18 +190,17 @@ async function currentToken(owner:string) {
   return token;
 }
 const audioKey = (language:string,voice:GiggyVoice,text:string)=>JSON.stringify([language,voice.id,voice.ticket,text]);
-class ReaderSpeechHttpError extends Error { constructor(readonly status:number){super('Reader speech request failed');} }
 async function fetchAudio(owner:string,language:string,text:string,voice:GiggyVoice,signal:AbortSignal,skipPrefetch=false) {
   if(blockedReaderVoice(voice.id,voice.name))throw new Error('Reader voice excluded');
   const token=await currentToken(owner);
   const key=audioKey(language,voice,text);
   const hit=cache.get(key); if(hit){cache.delete(key);cache.set(key,hit);return hit;}
-  if(!skipPrefetch){const future=prefetching.get(key);if(future)return future;}
+  if(!skipPrefetch){const future=prefetching.get(key);if(future){try{return await future;}catch(error){if(!(error instanceof ReaderSpeechRequestError&&error.queueBusy)||signal.aborted)throw error;}}}
   const res=await authenticatedFetch(`${PYTHON_API_URL}/reader-speech/synthesize`,{
     method:'POST',headers:{'Content-Type':'application/json'},signal,
     body:JSON.stringify({l2:language,text,voiceId:voice.id,ticket:voice.ticket}),
   });
-  if(!res.ok)throw new ReaderSpeechHttpError(res.status);
+  if(!res.ok)throw await readerSpeechRequestError(res);
   if(!res.headers.get('Content-Type')?.startsWith('audio/mpeg')) throw new Error('Reader speech unavailable');
   const bytes=new Uint8Array(await res.arrayBuffer());
   if(!bytes.length||bytes.length>2*1024*1024)throw new Error('Invalid MP3');
@@ -213,12 +215,25 @@ async function fetchAudio(owner:string,language:string,text:string,voice:GiggyVo
 function prefetchNext(owner:string,language:string,text:string|undefined,voice:GiggyVoice) {
   if(!text||!eligibleGiggyText(text))return;
   const key=audioKey(language,voice,text);
-  if(cacheOwner!==owner||cache.has(key)||prefetching.has(key)||prefetching.size>=READER_SPEECH_LOOKAHEAD)return;
+  if(cacheOwner!==owner||cache.has(key))return;
+  const existing=prefetching.get(key);if(existing)return existing;
+  if(prefetching.size)return;
   const controller=new AbortController();
   const timeout=setTimeout(()=>controller.abort(),50000);
-  const future=fetchAudio(owner,language,text,voice,controller.signal,true);
+  const future=fetchAudio(owner,language,text,voice,controller.signal,true).finally(()=>{clearTimeout(timeout);if(prefetching.get(key)===future)prefetching.delete(key);});
   prefetching.set(key,future);
-  void future.catch(()=>{}).finally(()=>{clearTimeout(timeout);if(prefetching.get(key)===future)prefetching.delete(key);});
+  void future.catch(()=>{});
+  return future;
+}
+
+async function warmNextSentences(owner:string,language:string,texts:readonly string[],voice:GiggyVoice,active:()=>boolean){
+  for(const text of texts.slice(0,READER_SPEECH_LOOKAHEAD)){
+    if(!active())return;
+    const previous=prefetching.entries().next().value;
+    if(previous){try{await previous[1];}catch(error){if(error instanceof ReaderSpeechRequestError&&error.throttle)return;}if(previous[0]===audioKey(language,voice,text))continue;}
+    if(!active())return;
+    try{await prefetchNext(owner,language,text,voice);}catch(error){if(error instanceof ReaderSpeechRequestError&&error.throttle)return;}
+  }
 }
 
 let ongoing:ReaderSpeechSession|null=null;
@@ -233,12 +248,12 @@ export function startGiggyReaderSpeech(owner:string,language:string,text:string,
   let player:AudioPlayer|null=null;
   let file:File|null=null;
   let subscription:{remove:()=>void}|null=null;
-  let paused=false,closed=false,started=false;
+  let paused=false,closed=false,started=false,prefetchStarted=false,prefetchVersion=0;
   let nativeFallback:ReaderSpeechSession|null=null;
   const requestStart=performance.now();
   let timer:ReturnType<typeof setTimeout>|null=setTimeout(()=>finish(false,true),20000);
   const clearTimer=()=>{if(timer!==null)clearTimeout(timer);timer=null;};
-  const finish=(done:boolean,unavailable=false,throttle=false)=>{
+  const finish=(done:boolean,unavailable=false,throttle=false,limited=false)=>{
     if(closed)return;
     closed=true; clearTimer();controller.abort();
     subscription?.remove();subscription=null;
@@ -248,7 +263,7 @@ export function startGiggyReaderSpeech(owner:string,language:string,text:string,
     file=null;
     if(ongoing===session)ongoing=null;
     speaking(false);callbacks.onLoading?.(false);
-    if(unavailable)markCloudUnavailable(owner,language,false,throttle);
+    if(unavailable)markCloudUnavailable(owner,language,false,throttle,limited);
     if(done)callbacks.onDone();
     else if(unavailable&&!started&&!paused&&fallback) {
       // A provider failure before speech begins may fall back once; never
@@ -262,7 +277,7 @@ export function startGiggyReaderSpeech(owner:string,language:string,text:string,
     try{player.play();}catch{finish(false,true);}
   };
   const session:ReaderSpeechSession={
-    pause(){if(nativeFallback)return nativeFallback.pause();if(closed)return false;paused=true;if(player)clearTimer();try{player?.pause();}catch{finish(false);return false;}speaking(false);callbacks.onLoading?.(false);return true;},
+    pause(){if(nativeFallback)return nativeFallback.pause();if(closed)return false;paused=true;prefetchStarted=false;prefetchVersion++;if(player)clearTimer();try{player?.pause();}catch{finish(false);return false;}speaking(false);callbacks.onLoading?.(false);return true;},
     resume(){if(nativeFallback)return nativeFallback.resume();if(closed||!paused)return false;paused=false;if(!started)callbacks.onLoading?.(true);play(true);return true;},
     cancel(){if(nativeFallback){nativeFallback.cancel();nativeFallback=null;}else finish(false);},
   };
@@ -286,12 +301,13 @@ export function startGiggyReaderSpeech(owner:string,language:string,text:string,
         if(status.isLoaded&&paused)clearTimer();
         if(status.didJustFinish){finish(started&&!paused);return;}
         if(status.playing&&!paused){
-          if(!started){started=true;clearTimer();if(transientUnavailable.delete(selectionKey(owner,language)))listeners.forEach(fn=>fn());for(const next of (callbacks.nextTexts??[]).slice(0,READER_SPEECH_LOOKAHEAD))prefetchNext(owner,language,next,voice);}
+          if(!started){started=true;clearTimer();const key=selectionKey(owner,language);const transient=transientUnavailable.delete(key);const limited=usageLimited.delete(key);if(transient||limited)listeners.forEach(fn=>fn());}
+          if(!prefetchStarted){prefetchStarted=true;const version=++prefetchVersion;void warmNextSentences(owner,language,callbacks.nextTexts??[],voice,()=>!closed&&!paused&&version===prefetchVersion);}
           callbacks.onLoading?.(false);speaking(true);
         }
       });
       play();
-    }catch(error){if(!closed)finish(false,true,error instanceof ReaderSpeechHttpError&&[401,402,403,404,429].includes(error.status));}
+    }catch(error){if(!closed)finish(false,true,error instanceof ReaderSpeechRequestError&&error.throttle,error instanceof ReaderSpeechRequestError&&error.usageLimited);}
   })();
   return session;
 }

@@ -2412,6 +2412,7 @@
         "loading_preview": "Préparation de l’extrait…",
         "notice": "Les voix cloud sont générées par Giggy. Les phrases lues à voix haute sont envoyées à ses serveurs. Les audios répétés peuvent être mis en cache.",
         "playback_unavailable": "La lecture audio dans le cloud est temporairement indisponible.",
+        "usage_limit": "Limite d’utilisation des voix cloud atteinte. Réessayez plus tard.",
         "preview_failed": "L’extrait a été interrompu ou est indisponible. Essayez une autre voix.",
         "recommended": "Voix cloud recommandée",
         "results": "Voix de lecture",

@@ -2412,6 +2412,7 @@
         "loading_preview": "Đang chuẩn bị bản nghe thử…",
         "notice": "Giọng đám mây do Giggy tạo. Các câu đọc thành tiếng được gửi đến máy chủ của họ. Âm thanh lặp lại có thể được lưu vào bộ nhớ đệm.",
         "playback_unavailable": "Tạm thời không thể phát giọng nói đám mây.",
+        "usage_limit": "Đã đạt giới hạn sử dụng giọng nói đám mây. Vui lòng thử lại sau.",
         "preview_failed": "Bản nghe thử đã dừng hoặc không khả dụng. Hãy thử giọng khác.",
         "recommended": "Giọng đám mây được đề xuất",
         "results": "Giọng đọc",

@@ -53,7 +53,7 @@ it('holds a pending cloud utterance when paused, resumes, prefetches a short nex
  await settle();expect(mock.players.length).toBe(1);
  expect(mock.players[0]!.play).not.toHaveBeenCalled();
  expect(session.resume()).toBe(true);expect(mock.players[0]!.play).toHaveBeenCalledOnce();
- mock.players[0]!.status?.({playing:true});await settle();
+ mock.players[0]!.status?.({playing:true});for(let i=0;i<4;i++)await settle();
  expect(mock.fetch.mock.calls.map(call=>JSON.parse(call[1].body).text)).toEqual(['社区图书馆','你好','第二句','第三句']);
  mock.players[0]!.status?.({playing:false,didJustFinish:true});expect(callbacks.onDone).toHaveBeenCalledOnce();
  expect(mock.players[0]!.remove).toHaveBeenCalledOnce();expect(mock.files[0]!.delete).toHaveBeenCalledOnce();
@@ -118,11 +118,11 @@ it('restores an explicit System choice for a specific account and language befor
 it('reflects catalog failure as unavailable without erasing the preferred voice; Retry restores it',()=>{
  const owner='catalog-failure';setReaderVoice(owner,'ja',voice);
  markReaderCatalogUnavailable(owner,'ja');
- expect(readerAvailability(owner,'ja')).toEqual({catalogAvailable:false,cloudAvailable:false});
+ expect(readerAvailability(owner,'ja')).toEqual({catalogAvailable:false,usageLimited:false,cloudAvailable:false});
  expect(getReaderVoice(owner,'ja')).toEqual(voice);
  expect(readerCanAttemptCloud(owner,'ja')).toBe(false);
  retryReaderCatalog(owner,'ja');
- expect(readerAvailability(owner,'ja')).toEqual({catalogAvailable:true,cloudAvailable:true});
+ expect(readerAvailability(owner,'ja')).toEqual({catalogAvailable:true,usageLimited:false,cloudAvailable:true});
  expect(getReaderVoice(owner,'ja')).toEqual(voice);
 });
 
@@ -140,7 +140,7 @@ it('holds actual rate-limit failures but lets the following sentence retry tempo
  mock.token.mockResolvedValue('quota-session');mock.fetch.mockResolvedValueOnce({ok:false,status:429});
  const callbacks={onDone:vi.fn(),onInterrupted:vi.fn()};
  startGiggyReaderSpeech(owner,'es','Hola',voice,1,callbacks,vi.fn());
- await settle();expect(readerCanAttemptCloud(owner,'es')).toBe(false);
+ await settle();expect(readerCanAttemptCloud(owner,'es')).toBe(false);expect(readerAvailability(owner,'es').usageLimited).toBe(true);
  clearReaderCloudCooldown();expect(readerCanAttemptCloud(owner,'es')).toBe(true);
 });
 
@@ -162,4 +162,17 @@ it('bounds a fresh native cloud load by twenty seconds before fallback', async()
   expect(callbacks.onLoading).toHaveBeenLastCalledWith(false);
   session.cancel();
  }finally{vi.useRealTimers();}
+});
+
+
+it('treats queue congestion as sentence-level fallback, not a throttle',async()=>{
+ const owner='busy-test';setReaderVoice(owner,'es',voice);
+ mock.token.mockResolvedValue('busy-session');
+ mock.fetch.mockResolvedValueOnce({ok:false,status:429,json:async()=>({code:'reader_queue_busy'})});
+ const callbacks={onDone:vi.fn(),onInterrupted:vi.fn()};
+ startGiggyReaderSpeech(owner,'es','Hola a todos.',voice,1,callbacks,vi.fn());
+ await settle();
+ expect(readerCanAttemptCloud(owner,'es')).toBe(true);
+ expect(readerAvailability(owner,'es').usageLimited).toBe(false);
+ expect(getReaderVoice(owner,'es')).toEqual(voice);
 });

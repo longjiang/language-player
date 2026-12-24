@@ -101,6 +101,24 @@ describe('Giggy continuous-reader pilot', () => {
     } finally { vi.useRealTimers(); }
   });
 
+  it('distinguishes a queue-busy response from a usage limit and preserves the selected voice',async()=>{
+    const giggy = await import('./giggy-reader');
+    selectGiggyReaderVoice(VOICE,'es');
+    fetchMock.mockResolvedValueOnce({ok:false,status:429,json:async()=>({code:'reader_queue_busy'})} as Response);
+    const callbacks={onDone:vi.fn(),onInterrupted:vi.fn()};
+    startGiggyReaderSpeech(SENTENCE,VOICE,1,callbacks,()=>true,vi.fn(),'es',vi.fn());
+    for(let i=0;i<5;i++)await settle();
+    expect(giggy.giggyReaderPlaybackCoolingDown('es')).toBe(false);
+    expect(giggy.giggyReaderPlaybackLimited('es')).toBe(false);
+    fetchMock.mockResolvedValueOnce({ok:false,status:429,json:async()=>({code:'reader_usage_limit'})} as Response);
+    startGiggyReaderSpeech('Otra frase.',VOICE,1,callbacks,()=>true,vi.fn(),'es',vi.fn());
+    for(let i=0;i<5;i++)await settle();
+    expect(giggy.giggyReaderPlaybackCoolingDown('es')).toBe(true);
+    expect(giggy.giggyReaderPlaybackLimited('es')).toBe(true);
+    expect(getGiggyReaderVoice('es')).toEqual(VOICE);
+    giggy.clearGiggyReaderPlaybackCooldown('es');
+  });
+
   it('supports short phrases and single words while excluding empty or oversized inputs', () => {
     expect(eligibleGiggySentence('Hola amigo')).toBe(true);
     expect(eligibleGiggySentence('¡Hola!')).toBe(true);
@@ -279,7 +297,7 @@ describe('Giggy continuous-reader pilot', () => {
   });
 
 
-  it('starts three bounded lookaheads after playback starts and joins it when advancing', async () => {
+  it('starts one speculative request at a time across a rolling three-sentence window after playback starts and joins it when advancing', async () => {
     setAuthTokens('lookahead-session', null);
     const nextText = '¡Hola!';
     let nextResolve!: (r: Response) => void;
@@ -294,20 +312,19 @@ describe('Giggy continuous-reader pilot', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
     await settle();
     await settle();
-    expect(fetchMock).toHaveBeenCalledTimes(4);
-    expect(fetchMock.mock.calls.slice(1).map(call => JSON.parse(String(call[1]?.body)).text)).toEqual([nextText, "Segunda frase.", "Tercera frase."]);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock.mock.calls.slice(1).map(call => JSON.parse(String(call[1]?.body)).text)).toEqual([nextText]);
     expect(loading).toHaveBeenLastCalledWith(false);
     expect(first.pause()).toBe(true);
     expect(first.resume()).toBe(true);
-    expect(fetchMock).toHaveBeenCalledTimes(4);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
     FakeAudio.created[0]!.onended?.();
     const nextLoading = vi.fn();
     const second = startGiggyReaderSpeech(nextText, VOICE, 1, { onDone: vi.fn(), onInterrupted: vi.fn(), onLoading: nextLoading, nextTexts: ["Segunda frase.", "Tercera frase.", "Cuarta frase."] }, () => true, vi.fn());
     expect(nextLoading).toHaveBeenLastCalledWith(true);
-    expect(fetchMock).toHaveBeenCalledTimes(4);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
     nextResolve(mp3());
-    await settle();
-    await settle();
+    for(let i=0;i<12;i++)await settle();
     expect(FakeAudio.created).toHaveLength(2);
     expect(fetchMock.mock.calls.map(call => JSON.parse(String(call[1]?.body)).text)).toEqual([SENTENCE, nextText, "Segunda frase.", "Tercera frase.", "Cuarta frase."]);
     expect(nextLoading).toHaveBeenLastCalledWith(false);
