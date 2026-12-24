@@ -1172,3 +1172,8 @@ Clean Text share the same band; selecting originals does not trigger OCR.
 Reserve the full band height in Clean Text even with toolbars hidden, as with
 the rest of the immersive chrome, so showing/hiding the band cannot change
 the text viewport, wrapping, scroll position or vertical centering.
+
+The immersive Image Reader fills the same outer frame as the PDF reader.
+Only the shared reader measure applies text insets; the shelf retains its
+own margins, but the reading view must not add a second max-width wrapper,
+side padding, or bottom padding around the thumbnail and navigation bars.

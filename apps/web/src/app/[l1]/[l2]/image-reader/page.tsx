@@ -1788,7 +1788,7 @@ export default function ImageReaderPage() {
           )}
         </div>
       ) : (
-        <div className={original ? 'flex min-h-0 w-full flex-1 flex-col' : 'mx-auto flex min-h-0 w-full max-w-7xl flex-1 flex-col px-4 pb-6'}>
+        <div className="flex min-h-0 w-full flex-1 flex-col">
           {/* OCR result (tokenized text) */}
           <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
             {downloadingSha ? (
