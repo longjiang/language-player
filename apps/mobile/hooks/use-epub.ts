@@ -75,7 +75,8 @@ async function backfillShelfBibliography(meta: EpubMeta, patch: Partial<EpubMeta
   try {
     const { items } = await listShelf('ebook');
     const row = items.find(item => item.sha256 === meta.bookId);
-    if (!row) return;
+    // Pre-migration servers cannot safely accept metadata-only updates.
+    if (!row?.fileName) return;
     const fields = {
       ...(!row.bookTitle && patch.bookTitle ? { bookTitle: patch.bookTitle } : {}),
       ...(!row.author && patch.author ? { author: patch.author } : {}),
