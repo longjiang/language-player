@@ -54,6 +54,7 @@ interface Controls {
   toggle(): void;
   move(direction: -1 | 1, completed?: boolean, expected?: State): void;
   requestTurn(page: ReaderSpeechPage, direction: -1 | 1, playing: boolean): void;
+  schedulePageEnd(): void;
   updatePage(page: ReaderSpeechPage): void;
   detach(): void;
 }
@@ -82,6 +83,8 @@ export function useReaderPlayback(speak: Speak, stop: () => void, language: stri
   const current = useRef<State>(null);
   const pageRef = useRef<ReaderSpeechPage | null>(null);
   const pending = useRef<Pending | null>(null);
+  const pageEnd = useRef(false);
+  const pageEndTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const generation = useRef(0);
   const session = useRef<ReaderSpeechSession | null>(null);
   const pausedNative = useRef(false);
@@ -97,11 +100,18 @@ export function useReaderPlayback(speak: Speak, stop: () => void, language: stri
     else if (fallbackStop) engine.current.stop();
   };
 
+  const clearPageEnd = (discard = true) => {
+    if (pageEndTimer.current !== null) clearTimeout(pageEndTimer.current);
+    pageEndTimer.current = null;
+    if (discard) pageEnd.current = false;
+  };
+
   // A single stable controller is shared by the reader and asynchronous callbacks.
   const controls = useRef<Controls>({
     close() {
       generation.current++;
-      const playing = current.current?.playing && !pending.current;
+      const playing = current.current?.playing && !pending.current && !pageEnd.current;
+      clearPageEnd();
       pending.current = null;
       current.current = null;
       setState(null);
@@ -111,7 +121,8 @@ export function useReaderPlayback(speak: Speak, stop: () => void, language: stri
     },
     play(block: ReaderSpeechBlock, page: number, playing: boolean, offset = 0) {
       const serial = ++generation.current;
-      const wasPlaying = current.current?.playing && !pending.current;
+      const wasPlaying = current.current?.playing && !pending.current && !pageEnd.current;
+      clearPageEnd();
       pending.current = null;
       setWaiting(false);
       setAudioLoading(false);
@@ -184,7 +195,8 @@ export function useReaderPlayback(speak: Speak, stop: () => void, language: stri
       setAudioLoading(false);
       current.current = next;
       setState(next);
-      if (pending.current) pending.current.playing = false;
+      if (pageEnd.current) clearPageEnd(false);
+      else if (pending.current) pending.current.playing = false;
       else if (session.current?.pause()) pausedNative.current = true;
       else {
         generation.current++;
@@ -195,7 +207,11 @@ export function useReaderPlayback(speak: Speak, stop: () => void, language: stri
       const active = current.current;
       if (!active) return;
       if (active.playing) controls.current.pause();
-      else if (pending.current) {
+      else if (pageEnd.current) {
+        current.current = { ...active, playing: true };
+        setState(current.current);
+        controls.current.schedulePageEnd();
+      } else if (pending.current) {
         pending.current.playing = true;
         current.current = { ...active, playing: true };
         setState(current.current);
@@ -227,8 +243,31 @@ export function useReaderPlayback(speak: Speak, stop: () => void, language: stri
         return;
       }
       generation.current++;
-      if (!completed) cancelUtterance(active.playing);
+      if (completed && direction === 1) {
+        pageEnd.current = true;
+        controls.current.schedulePageEnd();
+        return;
+      }
+      const ended = pageEnd.current;
+      clearPageEnd();
+      if (!completed && !ended) cancelUtterance(active.playing);
       controls.current.requestTurn(page, direction, active.playing);
+    },
+    schedulePageEnd() {
+      clearPageEnd(false);
+      const serial = generation.current;
+      pageEndTimer.current = setTimeout(() => {
+        pageEndTimer.current = null;
+        const active = current.current;
+        const page = pageRef.current;
+        if (!pageEnd.current || serial !== generation.current || !active?.playing) return;
+        if (!page?.ready || page.page !== active.page || !page.next) {
+          controls.current.pause();
+          return;
+        }
+        clearPageEnd();
+        controls.current.requestTurn(page, 1, true);
+      }, 1000);
     },
     requestTurn(page, direction, playing) {
       const navigate = direction === 1 ? page.next : page.previous;
@@ -292,7 +331,8 @@ export function useReaderPlayback(speak: Speak, stop: () => void, language: stri
     setAudioLoading(false);
     return () => {
     generation.current++;
-    cancelUtterance(!!current.current?.playing && !pending.current);
+    cancelUtterance(!!current.current?.playing && !pending.current && !pageEnd.current);
+    clearPageEnd();
     current.current = null;
     pending.current = null;
     };

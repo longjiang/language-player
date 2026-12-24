@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act, renderHook } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readerSpeechScrollTarget, readerSpeechSentences, useReaderPlayback, type ReaderSpeechCallbacks, type ReaderSpeechPage, type ReaderSpeechSession } from './reader-playback';
 
 function setup(session?: ReaderSpeechSession) {
@@ -20,6 +20,59 @@ function setup(session?: ReaderSpeechSession) {
 }
 
 describe('continuous reader playback', () => {
+  afterEach(() => vi.useRealTimers());
+  it('keeps the completed page visible for one second before automatic advance', () => {
+    vi.useFakeTimers();
+    const { view, speak, next, done, page } = setup();
+    act(() => view.result.current.start('2'));
+    act(done);
+    expect(view.result.current.state?.playing).toBe(true);
+    act(() => vi.advanceTimersByTime(999));
+    expect(next).not.toHaveBeenCalled();
+    act(() => vi.advanceTimersByTime(1));
+    expect(next).toHaveBeenCalledOnce();
+    act(() => view.result.current.updatePage(page(2, ['fresh'])));
+    expect(speak.mock.calls.map(c => c[0])).toEqual(['three', 'fresh']);
+  });
+  it('pauses the end-of-page countdown and resumes without replaying the completed sentence', () => {
+    vi.useFakeTimers();
+    const { view, speak, next, done } = setup();
+    act(() => view.result.current.start('2'));
+    act(done);
+    act(() => vi.advanceTimersByTime(500));
+    act(() => view.result.current.pause());
+    act(() => vi.advanceTimersByTime(5000));
+    expect(next).not.toHaveBeenCalled();
+    expect(view.result.current.state?.playing).toBe(false);
+    act(() => view.result.current.toggle());
+    expect(speak).toHaveBeenCalledOnce();
+    act(() => vi.advanceTimersByTime(1000));
+    expect(next).toHaveBeenCalledOnce();
+  });
+  it('manual next bypasses the delay and cannot double-turn', () => {
+    vi.useFakeTimers();
+    const { view, next, done } = setup();
+    act(() => view.result.current.start('2'));
+    act(done);
+    act(() => view.result.current.move(1));
+    expect(next).toHaveBeenCalledOnce();
+    act(() => vi.advanceTimersByTime(2000));
+    expect(next).toHaveBeenCalledOnce();
+  });
+  it('cancels a queued page turn on close or external page change', () => {
+    vi.useFakeTimers();
+    const { view, next, done, page } = setup();
+    act(() => view.result.current.start('2'));
+    act(done);
+    act(() => view.result.current.close());
+    act(() => vi.advanceTimersByTime(2000));
+    expect(next).not.toHaveBeenCalled();
+    act(() => view.result.current.start('2'));
+    act(done);
+    act(() => view.result.current.updatePage(page(2, ['other'])));
+    act(() => vi.advanceTimersByTime(2000));
+    expect(next).not.toHaveBeenCalled();
+  });
   it('starts at selected block and speaks the next only when the current one completes', () => {
     const { view, speak, done } = setup();
     act(() => view.result.current.start('1'));
@@ -105,9 +158,11 @@ describe('continuous reader playback', () => {
     expect(view.result.current.state?.page).toBe(0);
   });
   it('waits for fresh text across an OCR child unmount and skips cancelled/stale events', () => {
+    vi.useFakeTimers();
     const { view, speak, next, page, done } = setup();
     act(() => view.result.current.start('2'));
     act(done);
+    act(() => vi.advanceTimersByTime(1000));
     expect(next).toHaveBeenCalledOnce();
     act(() => view.result.current.detach());
     act(() => view.result.current.updatePage(page(2, ['stale'], false)));
@@ -118,12 +173,14 @@ describe('continuous reader playback', () => {
     expect(view.result.current.waiting).toBe(false);
   });
   it('prepares PDF text before flipping and ignores a cancelled preparation', async () => {
+    vi.useFakeTimers();
     const { view, next, page, done, speak } = setup();
     let resolve!: (ready: boolean) => void;
     const prepare = vi.fn(() => new Promise<boolean>(r => { resolve = r; }));
     act(() => view.result.current.updatePage({ ...page(1, ['current']), prepare }));
     act(() => view.result.current.start('0'));
     act(done);
+    act(() => vi.advanceTimersByTime(1000));
     expect(prepare).toHaveBeenCalledWith(2);
     expect(next).not.toHaveBeenCalled();
     await act(async () => { resolve(true); });
@@ -133,15 +190,17 @@ describe('continuous reader playback', () => {
 
     act(() => view.result.current.updatePage({ ...page(2, ['next']), prepare }));
     act(done);
+    act(() => vi.advanceTimersByTime(1000));
     act(() => view.result.current.close());
     await act(async () => { resolve(true); });
     expect(next).toHaveBeenCalledOnce();
   });
   it('does not flip if adjacent text preparation fails', async () => {
+    vi.useFakeTimers();
     const { view, next, page, done } = setup();
     act(() => view.result.current.updatePage({ ...page(1, ['current']), prepare: async () => false }));
     act(() => view.result.current.start('0'));
-    await act(async () => { done(); });
+    await act(async () => { done(); vi.advanceTimersByTime(1000); });
     expect(next).not.toHaveBeenCalled();
     expect(view.result.current.state?.playing).toBe(false);
   });
