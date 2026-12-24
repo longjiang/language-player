@@ -13,6 +13,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { useAuthReady } from '@/hooks/use-auth-ready';
+import { LedgerSummary, EventLabel, money } from '@/components/analytics/ledger-summary';
 import { useT } from '@/hooks/use-t';
 import { log, logerr } from '@/lib/logger';
 import { browserTimeZone } from '@/lib/timezone';
@@ -42,15 +43,6 @@ import { toast } from 'sonner';
 
 const PAGE_SIZES = [10, 25, 50, 100] as const;
 
-function formatUsd(value: number): string {
-  return new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency: 'USD',
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  }).format(value);
-}
-
 function transactionDate(value: string | null): { day: string; time: string } {
   if (!value) return { day: '—', time: '' };
   const date = new Date(value);
@@ -66,16 +58,6 @@ function transactionDate(value: string | null): { day: string; time: string } {
       minute: '2-digit',
     }),
   };
-}
-
-function Metric({ label, value, hint }: { label: string; value: string; hint?: string }) {
-  return (
-    <div>
-      <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{label}</p>
-      <p className="mt-1 text-3xl font-semibold tabular-nums">{value}</p>
-      {hint && <p className="mt-1 text-xs text-muted-foreground">{hint}</p>}
-    </div>
-  );
 }
 
 function SortButton({
@@ -106,6 +88,8 @@ export default function TransactionsPage() {
   const t = useT();
   const authReady = useAuthReady();
 
+  const [currency, setCurrency] = useState('');
+  const [pendingCurrency, setPendingCurrency] = useState('');
   const [query, setQuery] = useState('');
   const [pendingQuery, setPendingQuery] = useState('');
   const [plan, setPlan] = useState<TransactionPlanFilter>('all');
@@ -121,7 +105,7 @@ export default function TransactionsPage() {
   const [reloadKey, setReloadKey] = useState(0);
   const [exporting, setExporting] = useState(false);
 
-  const filters: TransactionFilters = { q: query, plan, from, to, sort, limit, offset };
+  const filters: TransactionFilters = { q: query, currency, plan, from, to, sort, limit, offset };
 
   useEffect(() => {
     if (!authReady) return undefined;
@@ -132,10 +116,11 @@ export default function TransactionsPage() {
     setError('');
 
     async function load() {
-      log('transactions load', filters);
+      log('transactions load', { plan, currency, offset });
       try {
         const result = await fetchTransactions(filters, browserTimeZone(), controller.signal);
         if (cancelled) return;
+        if (!result.summary?.byCurrency) throw new Error(t('error.general'));
         setData(result);
         log('transactions loaded', {
           total: result.total,
@@ -160,11 +145,13 @@ export default function TransactionsPage() {
     // `filters` is rebuilt each render; the primitive fields below are the
     // actual dependencies, so a new object does not re-fire the request.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [authReady, query, plan, from, to, sort, limit, offset, reloadKey, t]);
+  }, [authReady, query, currency, plan, from, to, sort, limit, offset, reloadKey, t]);
 
   function clearFilters() {
     setPendingQuery('');
     setQuery('');
+    setCurrency('');
+    setPendingCurrency('');
     setPlan('all');
     setFrom('');
     setTo('');
@@ -211,7 +198,7 @@ export default function TransactionsPage() {
       case 'lifetime':
         return t('plan.lifetime');
       default:
-        return product;
+        return product || '—';
     }
   }
 
@@ -230,7 +217,7 @@ export default function TransactionsPage() {
     }
   }
 
-  const hasFilters = Boolean(query || plan !== 'all' || from || to);
+  const hasFilters = Boolean(currency || query || plan !== 'all' || from || to);
   const rows = data?.transactions ?? [];
   const showInitialLoading = loading && !data;
   const dateSortActive = sort === 'date_desc' || sort === 'date_asc';
@@ -242,7 +229,7 @@ export default function TransactionsPage() {
         <div>
           <h1 className="text-2xl font-bold">{t('title.transactions')}</h1>
           <p className="mt-1 max-w-3xl text-sm text-muted-foreground">
-            {t('msg.transactions_hint')}
+            {t('msg.ledger_scope')}
           </p>
         </div>
         <Button
@@ -261,29 +248,7 @@ export default function TransactionsPage() {
 
       <Card className="mt-5">
         <CardContent className="pt-6">
-          <div className="grid gap-5 sm:grid-cols-3">
-            <Metric
-              label={t('label.total_sales_est')}
-              value={data ? formatUsd(data.summary.totalSales) : '—'}
-              hint={
-                data
-                  ? `${data.summary.count.toLocaleString('en')} ${t('label.transactions')}`
-                  : undefined
-              }
-            />
-            <Metric
-              label={t('label.transactions')}
-              value={data ? data.summary.count.toLocaleString('en') : '—'}
-            />
-            <Metric
-              label={t('label.average_sale')}
-              value={data ? formatUsd(data.summary.averageSale) : '—'}
-            />
-          </div>
-
-          <p className="mt-3 max-w-4xl text-xs text-muted-foreground">
-            {t('msg.transactions_estimate')}
-          </p>
+          {data?.summary.byCurrency && <LedgerSummary summary={data.summary} />}
 
           <div className="my-5 border-t border-border" />
 
@@ -293,6 +258,7 @@ export default function TransactionsPage() {
               onSubmit={(event) => {
                 event.preventDefault();
                 setQuery(pendingQuery.trim());
+                setCurrency(pendingCurrency);
                 setOffset(0);
               }}
             >
@@ -310,6 +276,11 @@ export default function TransactionsPage() {
                   />
                 </div>
               </div>
+              <label className="w-20 text-xs text-muted-foreground">
+                {t('label.ledger_currency')}
+                <Input value={pendingCurrency} maxLength={3} pattern="[A-Za-z]{3}"
+                  onChange={event => setPendingCurrency(event.target.value.toUpperCase())} />
+              </label>
               <Button type="submit" variant="outline">
                 {t('action.search')}
               </Button>
@@ -456,9 +427,8 @@ export default function TransactionsPage() {
 
                 {rows.map((row) => {
                   const when = transactionDate(row.date);
-                  const charged = row.priceSource === 'ledger';
                   return (
-                    <tr key={row.id} className="border-b border-border/70 align-top last:border-0">
+                    <tr key={row.eventId ?? `legacy-${row.id}`} className="border-b border-border/70 align-top last:border-0">
                       <td className="whitespace-nowrap px-3 py-3">
                         <div>{when.day}</div>
                         {when.time && (
@@ -478,20 +448,23 @@ export default function TransactionsPage() {
                       <td className="px-3 py-3">
                         <div className="flex flex-wrap items-center gap-1.5">
                           {productLabel(row.product)}
-                          {row.status === 'active' && (
-                            <Badge variant="success">{t('label.status_active')}</Badge>
+                          {row.status && (
+                            <Badge variant={row.status === 'active' ? 'success' : 'secondary'}>
+                              {['active', 'cancelled', 'draft', 'expired'].includes(row.status)
+                                ? t('label.status_' + row.status) : row.status}
+                            </Badge>
                           )}
                         </div>
                         <div className="text-xs text-muted-foreground">
                           {processorLabel(row.paymentProcessor)}
+                          {row.eventId && <span> · #{row.eventId}</span>}
+                          {row.originalEventId && <span> → #{row.originalEventId}</span>}
                         </div>
                       </td>
                       <td className="whitespace-nowrap px-3 py-3 text-right tabular-nums">
                         <div className="flex items-center justify-end gap-1.5">
-                          {row.price == null ? '—' : formatUsd(row.price)}
-                          {charged && (
-                            <Badge variant="secondary">{t('label.charged')}</Badge>
-                          )}
+                          {row.price == null ? '—' : (row.priceSource === 'regular' ? '≈ ' : '') + money(row.price, row.currency)}
+                          <Badge variant="secondary"><EventLabel row={row} /></Badge>
                         </div>
                       </td>
                     </tr>
@@ -509,7 +482,7 @@ export default function TransactionsPage() {
                   to: Math.min(data.offset + data.transactions.length, data.total),
                 })}
                 {' · '}
-                {data.total.toLocaleString('en')} {t('label.transactions')}
+                {data.total.toLocaleString('en')}
               </span>
               <div className="flex gap-2">
                 <Button

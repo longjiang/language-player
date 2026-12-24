@@ -386,3 +386,7 @@ Open work:
 - SPEC-048 — mobile release plan (QA + stores)
 - SPEC-054 — subscription & payment testing
 - Stripe test mode docs · PayPal Orders v2 docs · Apple StoreKit docs
+
+### Admin reporting
+
+[SPEC-101](101-admin-transactions.md) and [SPEC-100](100-admin-signup-analytics.md) read recorded SPEC-102 payments and reversals separately from current access. Multiple purchases can share one entitlement. Reporting never grants, cancels or restores a subscription.

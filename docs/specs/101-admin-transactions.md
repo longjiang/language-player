@@ -3,8 +3,7 @@
 ## Metadata
 
 - **Spec ID**: SPEC-101
-- **Feature**: Transactions screen in `apps/admin`, with estimated prices
-  because Supabase stores subscription metadata but not charged amounts
+- **Feature**: Recorded payments and reversals in `apps/admin`, with separate unverified subscription history
 - **Status**: complete (2026-10-17); amended 2026-11-26 to price rows from the
   `payment_events` ledger (coupon purchases were showing the list price)
 - **Created**: 2026-10-17
@@ -27,7 +26,11 @@
   - [ADR-0048 — Sale windows and sale amounts](../adr/0048-client-side-sale-window-gating.md)
   - [SPEC-039 — Full Database Migration](039-full-database-migration-supabase.md) — `user_subscriptions`
 
-## Overview
+## Current reporting behavior
+
+The [event reporting contract](#event-reporting-contract-supersedes-subscription-pricing-above) replaces the subscription-based report. Earlier examples below describe the original implementation.
+
+## Historical overview
 
 The console could inspect one user's subscription and signups over time, but
 there was no list of sales. This spec adds `/transactions`, modelled on the
@@ -38,7 +41,7 @@ The requested column exclusions are respected: **offer type, coupon,
 affiliate, and earnings are not shown**. The remaining columns are **Date,
 Purchaser, Product, and Price**, plus payment-processor context under Product.
 
-The critical finding: **Supabase has no financial amount data.**
+The original subscription table lacked charged amounts. SPEC-102 later added a separate payment ledger.
 
 `public.user_subscriptions` (31,929 rows on 2026-10-17) contains:
 
@@ -313,3 +316,21 @@ The screen distinguishes **exact** from **estimated** amounts:
 - **Manual/comped rows are included** when they carry a processor. An admin can
   see the processor under Product, but there is no separate "comp" flag.
 - **CSV export is capped at 100,000 rows**; far above the current count.
+
+### Verified reporting gap — repeated lifetime payments
+
+A read-only reconciliation reproduced a single Transactions row for distinct settled lifetime payments linked to one entitlement, even within the same local calendar day. Flask reuses an owner's subscription when a new payment reference has no match. The admin query starts from subscriptions and joins only the most recent payment per subscription. The UI renders that result directly. CSV and estimated revenue share this limitation. A missing row does not establish missing payment ingestion.
+
+For the corrected transaction view, use one row per ledger event with an immutable event key, occurrence time, original currency and charged amount. Link refunds and disputes to the original capture, distinguish gross and net, and keep current access separate. Use clearly labeled legacy estimates only where there is no corresponding ledger history. Test two successful checkouts on one entitlement, repeated webhook delivery, a refund of only the later payment, local date boundaries and parity across table, CSV and analytics. Verify that an earlier valid lifetime purchase retains access after reconciliation. Never infer a refund from a subscription downgrade.
+
+### Event reporting contract (supersedes subscription pricing above)
+
+Use immutable ledger IDs for table and CSV rows. Count one payment per processor, event reference and kind under the existing unique constraint. Show refunds and chargebacks as negative entries and adjustments with their recorded sign. Preserve the event date, currency, processor and plan where recorded. Current entitlement state is context only. For subscriptions without ledger evidence, show a separate unverified row outside all financial totals. Do not reconstruct older renewals or infer store proceeds. Apply date and search filters before summary and pagination. Net means gross less refunds and chargebacks plus signed adjustments, before processor fees.
+
+### Verification and rollout
+
+On the same synthetic PostgreSQL fixture, the former query returned two subscription rows totaling USD 60. The new query returns six events. Two lifetime payments on one entitlement and two monthly payments contribute USD 109 gross. A partial refund of USD 3 and a chargeback of USD 7 bring net to USD 99. Replaying the refund with the same processor reference leaves one refund. Separate tests cover signed adjustments, store records without amounts, a second currency, Vancouver midnight, export, pagination and admin access.
+
+List and export accept the same three-letter currency filter and inclusive local dates. The filter matches recorded currency only. Summary counts cover the whole filtered result. Gross counts payments, including renewals, and the table labels renewals when invoice metadata records a subscription cycle. Neither screen infers first-time purchasers. The USD chart and each currency summary exclude unverified rows.
+
+Deploy Flask before the admin client. The client rejects old financial payloads without per-currency totals. Check an authenticated list, export and dashboard against the same date range after rollout. Reconcile missing provider events separately. Reports cannot prove a refund was ingested or change access.

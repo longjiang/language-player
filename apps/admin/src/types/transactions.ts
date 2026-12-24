@@ -4,27 +4,21 @@
  */
 
 export type TransactionProduct = 'monthly' | 'annual' | 'lifetime';
-/**
- * `ledger` is the exact USD amount charged, read from the latest
- * `payment_events` payment for the subscription (coupon discounts included).
- * `regular` is the current price-list estimate used when no USD ledger payment
- * exists (pre-ledger history, or a non-USD charge).
- */
 export type TransactionPriceSource = 'ledger' | 'regular' | 'unknown';
 export type TransactionSort = 'date_desc' | 'date_asc' | 'price_desc' | 'price_asc';
 export type TransactionPlanFilter = 'all' | TransactionProduct;
 
 export interface TransactionRow {
-  id: number;
-  /** `payment_date` when present, otherwise `created_on` (ISO timestamp). */
+  id: number | null;
+  eventId: string | null;
+  originalEventId: string | null;
+  kind: 'payment' | 'refund' | 'chargeback' | 'adjustment' | 'unverified';
+  renewal: boolean;
   date: string | null;
   purchaserName: string;
   purchaserEmail: string;
-  product: TransactionProduct;
-  /**
-   * USD amount: the exact amount charged when `priceSource === 'ledger'`,
-   * otherwise the regular-price estimate; null when the plan has no price row.
-   */
+  product: string | null;
+  /** Signed in the row currency. Regular estimates never enter the totals. */
   price: number | null;
   priceSource: TransactionPriceSource;
   currency: string;
@@ -35,6 +29,11 @@ export interface TransactionRow {
 }
 
 export interface TransactionSummary {
+  byCurrency: Record<string, {
+    gross: number; refunds: number; chargebacks: number; adjustments: number;
+    net: number; payments: number;
+  }>;
+  unverified: number;
   count: number;
   totalSales: number;
   averageSale: number;
@@ -61,6 +60,7 @@ export interface TransactionPage {
 
 export interface TransactionFilters {
   q: string;
+  currency?: string;
   plan: TransactionPlanFilter;
   /** ISO `YYYY-MM-DD`, or empty for no bound. */
   from: string;

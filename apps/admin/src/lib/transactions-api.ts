@@ -27,6 +27,7 @@ function buildParams(
   paginate: boolean,
 ): URLSearchParams {
   const params = new URLSearchParams({ tz: timezone, sort: filters.sort });
+  if (filters.currency) params.set('currency', filters.currency);
   if (filters.q) params.set('q', filters.q);
   if (filters.plan !== 'all') params.set('plan', filters.plan);
   if (filters.from) params.set('from', filters.from);

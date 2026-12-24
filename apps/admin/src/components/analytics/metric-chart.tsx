@@ -50,7 +50,7 @@ function compactUsd(value: number): string {
 }
 
 /**
- * Hand-rolled SVG area chart for either daily signups or estimated revenue.
+ * Hand-rolled SVG area chart for either daily signups or USD net revenue.
  * No chart dependency; colors come from semantic tokens and the curve uses
  * monotone cubic interpolation so a non-negative series cannot dip below zero.
  */
@@ -60,11 +60,20 @@ export function MetricChart({ days, metric }: MetricChartProps) {
   const gradientId = `metric-gradient-${rawId.replace(/[^a-zA-Z0-9_-]/g, '')}`;
   const [active, setActive] = useState<number | null>(null);
 
-  const label = metric === 'revenue' ? t('label.revenue') : t('label.new_signups');
+  const label = metric === 'revenue' ? t('label.ledger_net') + ' (USD)' : t('label.new_signups');
   const formatValue = metric === 'revenue' ? formatUsd : formatCount;
   const formatAxis = metric === 'revenue' ? compactUsd : formatCount;
 
-  const scale = useMemo(() => niceScale(Math.max(0, ...days.map((day) => day.value)), 4), [days]);
+  const scale = useMemo(() => {
+    const values = days.map(day => day.value);
+    const low = Math.min(0, ...values);
+    const high = Math.max(0, ...values);
+    const { step, max } = niceScale(high - low, 4);
+    const min = Math.floor(low / step) * step;
+    const span = Math.max(max, Math.ceil(high / step) * step - min);
+    const ticks = Array.from({ length: span / step + 1 }, (_, i) => min + i * step);
+    return { min, span, ticks };
+  }, [days]);
 
   const points = useMemo(() => {
     const count = days.length;
@@ -74,9 +83,9 @@ export function MetricChart({ days, metric }: MetricChartProps) {
         count <= 1
           ? PADDING.left + PLOT_WIDTH / 2
           : PADDING.left + (index / (count - 1)) * PLOT_WIDTH,
-      y: PADDING.top + PLOT_HEIGHT - (scale.max > 0 ? (day.value / scale.max) * PLOT_HEIGHT : 0),
+      y: PADDING.top + PLOT_HEIGHT - (scale.span > 0 ? ((day.value - scale.min) / scale.span) * PLOT_HEIGHT : 0),
     }));
-  }, [days, scale.max]);
+  }, [days, scale]);
 
   const labelIndices = useMemo(() => pickLabelIndices(days.length, MAX_X_LABELS), [days.length]);
 
@@ -84,7 +93,7 @@ export function MetricChart({ days, metric }: MetricChartProps) {
 
   const baselineY = PADDING.top + PLOT_HEIGHT;
   const line = smoothPath(points);
-  const area = areaPath(points, baselineY);
+  const area = areaPath(points, baselineY + (scale.min / scale.span) * PLOT_HEIGHT);
   const activeIndex = active !== null && active >= 0 && active < points.length ? active : null;
   const activePoint = activeIndex === null ? null : points[activeIndex];
   const tooltipLeft = activePoint ? Math.min(88, Math.max(12, (activePoint.x / WIDTH) * 100)) : 0;
@@ -117,7 +126,7 @@ export function MetricChart({ days, metric }: MetricChartProps) {
           </defs>
 
           {scale.ticks.map((tick) => {
-            const y = baselineY - (tick / scale.max) * PLOT_HEIGHT;
+            const y = baselineY - ((tick - scale.min) / scale.span) * PLOT_HEIGHT;
             return (
               <g key={tick}>
                 <line

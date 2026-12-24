@@ -1,5 +1,6 @@
 'use client';
 
+import { LedgerSummary } from '@/components/analytics/ledger-summary';
 import { MetricChart } from '@/components/analytics/metric-chart';
 import { AdminShell } from '@/components/layout/admin-shell';
 import { Button } from '@/components/ui/button';
@@ -76,6 +77,7 @@ export default function AnalyticsPage() {
       try {
         const result = await fetchAnalytics(metric, range, timezone, controller.signal);
         if (cancelled) return;
+        if (metric === 'revenue' && !result.summary?.byCurrency) throw new Error(t('error.general'));
         setData(result);
         log('analytics loaded', {
           metric: result.metric,
@@ -101,9 +103,9 @@ export default function AnalyticsPage() {
   }, [authReady, metric, range, reloadKey, t]);
 
   const isRevenue = metric === 'revenue';
-  const metricLabel = isRevenue ? t('label.revenue') : t('label.new_signups');
+  const metricLabel = isRevenue ? t('label.ledger_net') + ' (USD)' : t('label.new_signups');
   const MetricIcon = isRevenue ? DollarSign : TrendingUp;
-  const totalLabel = isRevenue ? t('label.total_revenue') : t('label.total_signups');
+  const totalLabel = isRevenue ? metricLabel : t('label.total_signups');
   const formatValue = isRevenue ? formatUsd : formatCount;
 
   return (
@@ -112,7 +114,7 @@ export default function AnalyticsPage() {
         <div>
           <h1 className="text-2xl font-bold">{t('title.analytics')}</h1>
           <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
-            {isRevenue ? t('msg.revenue_hint') : t('msg.signup_analytics_hint')}
+            {isRevenue ? t('msg.ledger_scope') : t('msg.signup_analytics_hint')}
           </p>
         </div>
 
@@ -155,6 +157,11 @@ export default function AnalyticsPage() {
         </div>
       </div>
 
+      {isRevenue && data?.metric === 'revenue' && data.summary?.byCurrency && (
+        <Card className="mt-6"><CardContent className="pt-6">
+          <LedgerSummary summary={data.summary} />
+        </CardContent></Card>
+      )}
       <div className="mt-6 grid gap-3 sm:grid-cols-3">
         <Metric
           label={totalLabel}
@@ -215,7 +222,7 @@ export default function AnalyticsPage() {
                 days={data.days}
                 metric={data.metric}
               />
-              {data.total === 0 && (
+              {data.total === 0 && !data.days.some(day => day.count) && !Object.keys(data.summary?.byCurrency ?? {}).length && (
                 <p className="mt-2 text-center text-sm text-muted-foreground">
                   {isRevenue ? t('msg.no_revenue_range') : t('msg.no_signups_range')}
                 </p>
@@ -227,7 +234,7 @@ export default function AnalyticsPage() {
 
       {data && (
         <p className="mt-3 max-w-4xl text-xs text-muted-foreground">
-          {isRevenue ? t('msg.revenue_note') : t('msg.signups_exclude_imported')}{' '}
+          {isRevenue ? metricLabel : t('msg.signups_exclude_imported')}{' '}
           {t('msg.signups_timezone', { timezone: data.timezone })}
         </p>
       )}

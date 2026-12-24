@@ -1,5 +1,7 @@
 # SPEC-100: Admin Console — Analytics (New Signups & Revenue)
 
+> **Current revenue definition** — [Ledger revenue](#ledger-revenue-supersedes-estimated-revenue-above) replaces the historical estimates below.
+
 > **Amendment 2026-10-17:** the screen is now named **Analytics** and toggles
 > between **New Signups** and **Revenue**. The original single-metric behavior
 > is described below; see [Amendment 2026-10-17](#amendment-2026-10-17--analytics-metric-toggle).
@@ -316,3 +318,7 @@ Eight i18n keys were added in all 18 locales: `title.analytics`, `label.metric`,
   a total of **US$183,377.10**.
 - `apps/admin`: `tsc --noEmit` clean, `eslint .` clean, and
   `npm run build:check -w apps/admin` compiled `/analytics`.
+
+### Ledger revenue (supersedes estimated revenue above)
+
+The admin home Revenue tab shares SPEC-101 totals by currency. Chart daily USD net on the selected local dates, including negative days. Show other currencies separately without conversion. Preserve signup definitions. Counts refer to events, never unique purchasers.

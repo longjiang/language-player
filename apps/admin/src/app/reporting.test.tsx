@@ -1,0 +1,76 @@
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, expect, it, vi } from 'vitest';
+import { redirect } from 'next/navigation';
+import { authenticatedFetch } from '@/lib/authenticated-fetch';
+import { fetchTransactionsCsv } from '@/lib/transactions-api';
+import HomePage from './page';
+import AnalyticsPage from './analytics/page';
+import TransactionsPage from './transactions/page';
+
+vi.mock('next/navigation', () => ({ redirect: vi.fn() }));
+vi.mock('@/lib/authenticated-fetch', () => ({ authenticatedFetch: vi.fn() }));
+vi.mock('@/hooks/use-auth-ready', () => ({ useAuthReady: () => true }));
+vi.mock('@/hooks/use-t', () => {
+  const translate = (key: string) => key;
+  return { useT: () => translate };
+});
+vi.mock('@/lib/logger', () => ({ log: vi.fn(), logerr: vi.fn() }));
+vi.mock('@/components/layout/admin-shell', () => ({ AdminShell: ({ children }: React.PropsWithChildren) => children }));
+vi.mock('@/components/ui/select', () => ({
+  Select: ({ children, value, onValueChange }: React.PropsWithChildren<{
+    value: string; onValueChange: (value: string) => void;
+  }>) => <select value={value} onChange={e => onValueChange(e.target.value)}>{children}</select>,
+  SelectContent: ({ children }: React.PropsWithChildren) => children,
+  SelectItem: 'option', SelectTrigger: () => null, SelectValue: () => null,
+}));
+
+const api = vi.mocked(authenticatedFetch);
+const totals = { gross: 95, payments: 2, refunds: 3, chargebacks: 0, adjustments: 0, net: 92 };
+const summary = { count: 4, unverified: 0, byCurrency: {
+  USD: totals, EUR: { ...totals, payments: 1, gross: 8, refunds: 0, net: 8 },
+} };
+const payment = { id: 1, status: 'active', product: 'lifetime', currency: 'USD',
+  kind: 'payment', priceSource: 'ledger', date: '2025-05-01T12:00:00Z' };
+const transactions = [
+  { ...payment, eventId: '1', price: 42 },
+  { ...payment, eventId: '2', price: 53 },
+  { ...payment, eventId: '3', price: -3, kind: 'refund', originalEventId: '2' },
+  { ...payment, id: 2, product: 'monthly', eventId: '4', currency: 'EUR', price: 8, renewal: true },
+];
+afterEach(() => { cleanup(); vi.clearAllMocks(); });
+
+it('routes home to Analytics and shows signed USD net with separate currency totals', async () => {
+  HomePage();
+  expect(redirect).toHaveBeenCalledWith('/analytics');
+  const base = { start: '2025-05-01', end: '2025-05-02', timezone: 'UTC', range: 'last_7_days' };
+  api.mockResolvedValueOnce(Response.json({ ...base, metric: 'signups', total: 12, averagePerDay: 6,
+    days: [{ date: base.start, value: 12, count: 12 }] }))
+    .mockResolvedValueOnce(Response.json({ ...base, metric: 'revenue', summary, total: 92,
+      averagePerDay: 46, days: [{ date: base.start, value: 95, count: 2 }, { date: base.end, value: -3, count: 1 }] }));
+  const { container } = render(<AnalyticsPage />);
+  await screen.findByText('12');
+  fireEvent.change(screen.getAllByRole('combobox')[0]!, { target: { value: 'revenue' } });
+  await screen.findByText('USD 92.00');
+  expect(screen.getAllByText('EUR 8.00')).toHaveLength(2);
+  expect(screen.getByText('$92.00')).toBeTruthy();
+  expect(container.querySelector('svg[role="img"]')?.outerHTML).not.toContain('NaN');
+});
+
+it('keeps both payments and the linked reversal visible and passes currency to list and CSV', async () => {
+  api.mockImplementation(async () => Response.json({ summary, transactions, total: 4, offset: 0 }));
+  const { container } = render(<TransactionsPage />);
+  await screen.findByText('label.ledger_renewal');
+  expect(container.querySelectorAll('tbody tr')).toHaveLength(4);
+  expect(screen.getAllByText('label.charged')).toHaveLength(2);
+  expect(screen.getByText('→ #2')).toBeTruthy();
+  expect(screen.getAllByText('-USD 3.00')).toHaveLength(2);
+  const currency = screen.getByLabelText('label.ledger_currency');
+  fireEvent.change(currency, { target: { value: 'eur' } });
+  fireEvent.submit(currency.closest('form')!);
+  await waitFor(() => expect(api.mock.calls[1]?.[0]).toContain('currency=EUR'));
+  await fetchTransactionsCsv({ currency: 'EUR', from: '', to: '', q: '', plan: 'all',
+    limit: 10, offset: 20, sort: 'date_desc' }, 'UTC');
+  expect(api.mock.calls[2]?.[0]).toContain('/export?');
+  expect(api.mock.calls[2]?.[0]).toContain('currency=EUR');
+  expect(api.mock.calls[2]?.[0]).not.toMatch(/limit=|offset=/);
+});

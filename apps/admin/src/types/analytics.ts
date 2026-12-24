@@ -12,13 +12,14 @@ export type SignupRange = 'last_7_days' | 'this_month' | 'this_year' | 'last_30_
 /** One day bucket. Dates are ISO `YYYY-MM-DD` in the requested timezone. */
 export interface AnalyticsPoint {
   date: string;
-  /** Signups for the day, or estimated USD revenue for the day. */
+  /** Signups for the day, or net USD revenue for the day. */
   value: number;
   /** Transaction count (equal to `value` for signups). */
   count: number;
 }
 
 export interface AnalyticsSeries {
+  summary?: import('./transactions').TransactionSummary;
   metric: AnalyticsMetric;
   range: SignupRange;
   /** The IANA timezone the days were bucketed in. */
@@ -26,7 +27,7 @@ export interface AnalyticsSeries {
   start: string;
   end: string;
   days: AnalyticsPoint[];
-  /** Total signups, or total estimated USD revenue. */
+  /** Total signups, or total net USD revenue. */
   total: number;
   averagePerDay: number;
   bestDay: AnalyticsPoint | null;

@@ -1455,3 +1455,7 @@ Known gaps / deliberately deferred:
    text, cookie policy, and consent record before broad EU/UK promotion. The
    opt-in design is the conservative default, so this is not a blocker for
    implementation.
+
+### Admin reporting boundary
+
+SPEC-101 reads the existing payment ledger including partial reversals, retaining the original payment link. Replayed webhook deliveries use the existing processor/event/kind uniqueness rule. Reporting performs no payment, commission, entitlement or webhook writes. Missing provider events require independent reconciliation.
