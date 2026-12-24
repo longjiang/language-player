@@ -732,3 +732,7 @@ Shipped as five commits:
   sale part *inside* Pro banners is in scope.
 - No behaviour change in this revision: it is the design spec and wireframes;
   §7 is the implementation plan.
+
+## Proposed watch loading behavior
+
+Under [ADR-0067](../adr/0067-watch-transcript-access.md), show the transcript upgrade banner only after confirming guest or free access and learning that more than ten canonical lines exist. Suppress it during auth resolution, verification errors and a full fetch. A preview may render while access resolves. If Pro arrives during preview loading, immediately request the full transcript separately without resetting playback. Cancel obsolete work and check the account and request generation before committing any response, including errors and translations. Switching accounts or signing out must clear paid content immediately. Verify both response orders and a Pro refresh with no banner flash.

@@ -324,3 +324,20 @@ The web `translationClass(tb)` function returns Tailwind classes. These map dire
 3. **Cache translated pages?** The web app clears `blockTranslations` on every page change and re-fetches. For mobile offline use, caching translations locally (similar to dictionary downloads) could save bandwidth. Out of scope for this spec.
 
 4. **`/translate` vs `/translate_array` endpoint consolidation?** Pattern 4 uses the single-text `/translate` endpoint while Patterns 1 & 2 use the bulk `/translate_array`. These could be unified (single-text is just bulk with one element), but that's a backend change. Keep separate for now.
+
+## Proposed watch access change and offline baseline
+
+[ADR-0067](../adr/0067-watch-transcript-access.md) proposes separating watch translation from generic text translation. Pattern 2 currently receives the full source before the free display cap. Keep Pattern 1 and independent translation clients working.
+
+On 2026-12-23, fresh React hook mounts in jsdom used 60 numbered synthetic lines, translation enabled, no Strict Mode, and immediate successful mocked fetches. The comparison supplied only the first ten lines to the same unmodified hooks. Counts show fetch starts / submitted lines / lines beyond ten. Each row starts cold.
+
+| Hook | Source and active line | Starts / submitted / hidden |
+|---|---|---|
+| Web and mobile, each | Full, line 1 | 5 / 25 / 10 |
+| Web and mobile, each | Full, line 30 | 8 / 40 / 40 |
+| Web and mobile, each | Ten-line input, line 1 or 10 | 3 / 15 / 0 |
+| Extension | Full, line 1 | 4 / 20 / 10 |
+| Extension | Full, line 30 | 7 / 35 / 35 |
+| Extension | Ten-line input, line 1 or 10 | 2 / 10 / 0 |
+
+Web and mobile started the priority batch twice. The mock counted starts even if subsequently aborted. These are hook experiments, not production billable calls or post-fix measurements. Repeat after implementation with delayed responses, out-of-bounds playheads and actual route handlers. A seek beyond the preview must never construct an out-of-range priority batch.

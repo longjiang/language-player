@@ -1,0 +1,29 @@
+# ADR-0067 — Migrate watch transcripts to authenticated access in stages
+
+## Metadata
+
+- **Date** 2026-12-23
+- **Status** Proposed, pending a legacy client rollout decision
+
+## Why a decision is needed
+
+[ADR-0034 D1](0034-pro-gating-freemium-strategy.md) specifies ten visible lines. It leaves server access and compatibility open. Current Pro and free mobile builds both use anonymous Flask requests in `apps/mobile/app/(tabs)/(media)/watch/[videoId].tsx` (289 and 356). Neither the video request nor its caption fallback identifies a paying account. The web watch page (164) uses a Next video handler with shared caching and an anonymous upstream fetch. Its subtitles handler also revalidates after an hour. Adding a token to that design without removing shared caches risks serving paid content to guests.
+
+Flask exposes raw CSV and parsed captions through several routes. Audit `/videos`, `/videos/id/…`, `/videos/subtitles`, `/get_best_l2_subs`, timed text and search payloads before retirement. Mobile subtitle search also uses the video endpoint for examples. [SPEC-021](../specs/021-unifying-translation-display.md) documents shared free-form translation for readers and subtitles. A text array carries no trustworthy video identity or canonical offset. A ten-item payload could contain any ten lines.
+
+## Options
+
+1. **Recommended staged migration.** Add a separate Flask watch contract. Migrate web and mobile before restricting older routes. Existing paid clients continue working, but anonymous full content remains available through old routes until retirement. Agree on a supported minimum version, treatment of Classic and examples, and a retirement date before claiming enforcement across all paths.
+2. **Simultaneous cutoff.** Require verified access on all transcript sources as soon as the new clients launch. This requires a coordinated mandatory update for older paid clients and replacements for other legitimate consumers. A client-provided version or Pro flag cannot authorize access.
+
+## Proposed contract
+
+- Resolve optional guest or verified account using the existing token path ([ADR-0063](0063-one-token-acquisition-primitive.md)) and server subscription rules including valid trials. A failed token refresh or subscription lookup is an unresolved state. Never return paid data on verification failure. Never classify a transient error as confirmed free.
+- Select one canonical track and revision, with stable line indices before highlighting, display merging or normalization. Restrict the source before serializing any CSV, metadata, parallel lines, notes, cleanup input or look-ahead. Return the permitted lines and whether more exist. Do not fall back to an unrestricted source.
+- For watch translation, resolve the same revision server-side. Accept a bounded offset and count, reject negative or invalid ranges, intersect with the permitted prefix and issue zero upstream translation requests for empty intersections. Do not accept client text as proof of the canonical line. Preserve generic translation for independent reader, dictionary and page uses.
+- Use private, no-store responses on Flask and Next and disable Next fetch revalidation and CDN reuse. Partition client state by account generation, access scope, video, track revision and language pair. Clear full lines, derived translations and pending work on account changes or logout.
+- [ARCH-019](../arch/019-chrome-extension-architecture.md) describes captions obtained directly from streaming platforms. Limit those cues before extension translation, tokenization and presentation. Flask cannot attest the order of arbitrary local cues. Strong server enforcement there requires a trusted canonical source per platform. Avoid uploading entire third-party tracks as a workaround.
+
+## Acceptance before rollout
+
+Exercise the real watch entries with synthetic responses for guest, confirmed free, immediate Pro, delayed Pro, upgrade, verification failure, switching and logout. Assert the separate full fetch on promotion, no player remount or seek, no upgrade flash, and no stale response commits in either order. Check raw and generated captions, short tracks, lines 10 and 11, oversized batches, late seeks, and cache reuse between accounts. Compare request counts against SPEC-021. Keep reader translation and authorized example playback working. No endpoint retirement is authorized by this proposal.
