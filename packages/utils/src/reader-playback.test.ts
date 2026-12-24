@@ -235,3 +235,29 @@ describe('sentence-level reader playback', () => {
     expect(speak.mock.calls.map(c => c[0])).toEqual(['One sentence.', 'Another sentence.', 'Third sentence.', 'Another sentence.']);
   });
 });
+
+
+it('reports current-audio loading, gives exactly one ready next sentence and ignores stale loading callbacks', () => {
+  const { view, speak } = setup();
+  act(() => view.result.current.start('0'));
+  const first = speak.mock.calls[0]![3]!;
+  expect(first.nextText).toBe('two');
+  act(() => first.onLoading?.(true));
+  expect(view.result.current.audioLoading).toBe(true);
+  act(() => view.result.current.pause());
+  expect(view.result.current.audioLoading).toBe(false);
+  act(() => first.onLoading?.(true));
+  expect(view.result.current.audioLoading).toBe(false);
+  act(() => view.result.current.toggle());
+  const resumed = speak.mock.calls.at(-1)![3]!;
+  act(() => resumed.onLoading?.(true));
+  expect(view.result.current.audioLoading).toBe(true);
+  act(() => view.result.current.move(1));
+  expect(view.result.current.audioLoading).toBe(false);
+  const second = speak.mock.calls.at(-1)![3]!;
+  expect(second.nextText).toBe('three');
+  act(() => resumed.onLoading?.(true));
+  expect(view.result.current.audioLoading).toBe(false);
+  act(() => view.result.current.close());
+  expect(view.result.current.audioLoading).toBe(false);
+});

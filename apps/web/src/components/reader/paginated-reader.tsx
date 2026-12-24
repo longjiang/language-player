@@ -790,7 +790,12 @@ export function PaginatedReader({
           <div className="pointer-events-auto flex items-center gap-1 rounded-full border border-border bg-card p-1 shadow-lg" role="group" aria-label={t('action.speak')} onClick={event => event.stopPropagation()}>
             <Button variant="ghost" size="icon" className="bg-muted" style={{ borderRadius: "50%" }} aria-label={t('setting.speech')} title={t('setting.speech')} onClick={() => changeSpeechSettingsOpen(true)}><Speech className="h-5 w-5" /></Button>
             <Button variant="ghost" size="icon" style={{ borderRadius: "50%" }} aria-label={t('action.previous')} title={t('action.previous')} disabled={playback.waiting} onPointerDown={() => { speechPressRef.current = playback.state; }} onPointerCancel={() => { speechPressRef.current = null; }} onClick={() => moveSpeech(-1)}><ChevronLeft className="h-5 w-5" /></Button>
-            <Button variant="ghost" size="icon" style={{ borderRadius: "50%" }} aria-label={t(playback.state.playing ? 'action.pause' : 'action.play')} title={t(playback.state.playing ? 'action.pause' : 'action.play')} onClick={playback.toggle}>{playback.state.playing ? <Pause className="h-5 w-5" /> : <Play className="h-5 w-5" />}</Button>
+            <Button variant="ghost" size="icon" className="relative" style={{ borderRadius: "50%" }} aria-label={t(playback.state.playing ? 'action.pause' : 'action.play')} aria-busy={playback.state.playing && (playback.audioLoading || playback.waiting)} title={playback.state.playing && (playback.audioLoading || playback.waiting) ? t('msg.loading') : t(playback.state.playing ? 'action.pause' : 'action.play')} onClick={playback.toggle}>
+              {playback.state.playing && (playback.audioLoading || playback.waiting) && (
+                <span aria-hidden="true" className="pointer-events-none absolute inset-0 rounded-full border-2 border-primary/25 border-t-primary motion-safe:animate-spin" />
+              )}
+              {playback.state.playing ? <Pause className="h-5 w-5" /> : <Play className="h-5 w-5" />}
+            </Button>
             <Button variant="ghost" size="icon" style={{ borderRadius: "50%" }} aria-label={t('action.next')} title={t('action.next')} disabled={playback.waiting} onPointerDown={() => { speechPressRef.current = playback.state; }} onPointerCancel={() => { speechPressRef.current = null; }} onClick={() => moveSpeech(1)}><ChevronRight className="h-5 w-5" /></Button>
             <Button variant="ghost" size="icon" style={{ borderRadius: "50%" }} aria-label={t('action.close')} title={t('action.close')} onClick={playback.close}><X className="h-5 w-5" /></Button>
           </div>

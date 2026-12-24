@@ -63,6 +63,7 @@ export async function listGiggyReaderVoices(query: string, offset: number, signa
 // Browser-only bounded LRU. Clear on any access-token change, including logout;
 // the durable shared cache is server-side and only accessible after auth.
 const recentAudio = new Map<string, Blob>();
+const lookahead = new Map<string, Promise<Blob>>();
 let recentToken: string | null = null;
 const MAX_RECENT_BYTES = 8 * 1024 * 1024;
 const MAX_RECENT_ENTRIES = 24;
@@ -72,6 +73,7 @@ function currentCacheToken() {
   const token = accessToken && (!expiresAt || expiresAt > Date.now()) ? accessToken : null;
   if (recentToken !== token) {
     recentAudio.clear();
+    lookahead.clear();
     recentToken = token;
   }
   return token;
@@ -86,6 +88,8 @@ async function loadReaderAudio(text: string, voice: GiggyReaderVoice, signal: Ab
     recentAudio.set(cacheKey, hit);
     return hit;
   }
+  const prefetched = token ? lookahead.get(cacheKey) : undefined;
+  if (prefetched) return prefetched;
   const response = await authenticatedFetch(`${PYTHON_API_URL}/reader-speech/synthesize`, {
     method: 'POST',
     signal,
@@ -107,7 +111,26 @@ async function loadReaderAudio(text: string, voice: GiggyReaderVoice, signal: Ab
   return blob;
 }
 
-/** This session owns its network request, MP3 and playback; no speculative calls. */
+/** One paid lookahead at a time, started only after real playback begins.
+ * Once submitted, let it finish into the cache: aborting the client request
+ * cannot reliably refund it. The next sentence joins the exact same promise
+ * if it is still loading. A stopped reader never schedules another request.
+ */
+function prefetchNextSentence(text: string | undefined, voice: GiggyReaderVoice) {
+  if (!text || !eligibleGiggySentence(text) || !currentCacheToken()) return;
+  const key = JSON.stringify([voice.id, voice.ticket, text]);
+  if (recentAudio.has(key) || lookahead.has(key) || lookahead.size > 0) return;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 50_000);
+  const pending = loadReaderAudio(text, voice, controller.signal);
+  lookahead.set(key, pending);
+  void pending.catch(() => { /* No speculative retry or user-visible error. */ }).finally(() => {
+    clearTimeout(timer);
+    if (lookahead.get(key) === pending) lookahead.delete(key);
+  });
+}
+
+/** This session owns its network request, MP3 and playback. */
 export function startGiggyReaderSpeech(
   text: string,
   voice: GiggyReaderVoice,
@@ -122,6 +145,7 @@ export function startGiggyReaderSpeech(
   let paused = false;
   let closed = false;
   let started = false;
+  let prefetched = false;
   let playAttempt = 0;
   const timeout = setTimeout(() => finish(false), 50_000);
 
@@ -140,6 +164,7 @@ export function startGiggyReaderSpeech(
     }
     if (objectUrl) URL.revokeObjectURL(objectUrl);
     speaking(false);
+    callbacks.onLoading?.(false);
     if (done && current()) callbacks.onDone();
     else callbacks.onInterrupted();
   }
@@ -152,6 +177,7 @@ export function startGiggyReaderSpeech(
     });
   }
 
+  callbacks.onLoading?.(true);
   void (async () => {
     try {
       const blob = await loadReaderAudio(text, voice, controller.signal);
@@ -164,7 +190,12 @@ export function startGiggyReaderSpeech(
         if (closed || !current()) { finish(false); return; }
         if (paused) { audio?.pause(); return; }
         started = true;
+        callbacks.onLoading?.(false);
         speaking(true);
+        if (!prefetched) {
+          prefetched = true;
+          prefetchNextSentence(callbacks.nextText, voice);
+        }
       };
       audio.onended = () => finish(started && !paused);
       audio.onerror = () => finish(false);
@@ -181,11 +212,13 @@ export function startGiggyReaderSpeech(
       playAttempt++;
       audio?.pause();
       speaking(false);
+      callbacks.onLoading?.(false);
       return true;
     },
     resume() {
       if (closed || !current() || !paused) return false;
       paused = false;
+      if (!started) callbacks.onLoading?.(true);
       play();
       return true;
     },

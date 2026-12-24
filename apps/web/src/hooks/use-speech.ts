@@ -139,7 +139,7 @@ export function useSpeech() {
       };
       cloudReaderSpeech = startGiggyReaderSpeech(
         text, cloudVoice, rate ?? fallbackRate ?? 1,
-        { onDone: () => finish(true), onInterrupted: () => finish(false) },
+        { onDone: () => finish(true), onInterrupted: () => finish(false), onLoading: callbacks.onLoading, nextText: callbacks.nextText },
         () => request === speechRequest, setIsSpeaking,
       );
       return cloudReaderSpeech;

@@ -6,6 +6,10 @@ import { segmentSentences } from './sentence-map';
 export interface ReaderSpeechCallbacks {
   onDone: () => void;
   onInterrupted: () => void;
+  /** Optional cloud-generation state for the current sentence. */
+  onLoading?: (loading: boolean) => void;
+  /** Only the immediately following sentence on the ready page. */
+  nextText?: string;
   /** UTF-16 offset of the word about to be spoken, relative to this utterance. */
   onBoundary?: (charIndex: number) => void;
 }
@@ -74,6 +78,7 @@ export function readerSpeechScrollTarget(top: number, height: number, scroll: nu
 export function useReaderPlayback(speak: Speak, stop: () => void, language: string) {
   const [state, setState] = useState<State>(null);
   const [waiting, setWaiting] = useState(false);
+  const [audioLoading, setAudioLoading] = useState(false);
   const current = useRef<State>(null);
   const pageRef = useRef<ReaderSpeechPage | null>(null);
   const pending = useRef<Pending | null>(null);
@@ -101,6 +106,7 @@ export function useReaderPlayback(speak: Speak, stop: () => void, language: stri
       current.current = null;
       setState(null);
       setWaiting(false);
+      setAudioLoading(false);
       cancelUtterance(!!playing);
     },
     play(block: ReaderSpeechBlock, page: number, playing: boolean, offset = 0) {
@@ -108,6 +114,7 @@ export function useReaderPlayback(speak: Speak, stop: () => void, language: stri
       const wasPlaying = current.current?.playing && !pending.current;
       pending.current = null;
       setWaiting(false);
+      setAudioLoading(false);
       const next = { ...block, page, playing };
       current.current = next;
       setState(next);
@@ -122,15 +129,25 @@ export function useReaderPlayback(speak: Speak, stop: () => void, language: stri
       session.current = null;
       pausedNative.current = false;
       try {
+        const readyPage = pageRef.current;
+        const blockIndex = readyPage?.ready && readyPage.page === page
+          ? readyPage.blocks.findIndex(candidate => candidate.id === block.id && candidate.text === block.text) : -1;
+        const nextText = blockIndex >= 0 ? readyPage?.blocks[blockIndex + 1]?.text : undefined;
         const handle = engine.current.speak(block.text.slice(base), engine.current.language, undefined, {
+          nextText,
+          onLoading: loading => {
+            if (serial === generation.current) setAudioLoading(loading && !!current.current?.playing);
+          },
           onDone: () => {
             if (serial !== generation.current) return;
+            setAudioLoading(false);
             session.current = null;
             pausedNative.current = false;
             if (current.current?.playing) controls.current.move(1, true);
           },
           onInterrupted: () => {
             if (serial !== generation.current || !current.current) return;
+            setAudioLoading(false);
             session.current = null;
             pausedNative.current = false;
             const paused = { ...current.current, playing: false };
@@ -164,6 +181,7 @@ export function useReaderPlayback(speak: Speak, stop: () => void, language: stri
       const active = current.current;
       if (!active || !active.playing) return;
       const next = { ...active, playing: false };
+      setAudioLoading(false);
       current.current = next;
       setState(next);
       if (pending.current) pending.current.playing = false;
@@ -217,6 +235,7 @@ export function useReaderPlayback(speak: Speak, stop: () => void, language: stri
       if (!navigate) { controls.current.close(); return; }
       const transition = { from: page.page, direction, playing, preparing: !!page.prepare };
       pending.current = transition;
+      setAudioLoading(false);
       setWaiting(true);
       if (!page.prepare) { navigate(); return; }
       // Keep the current page visible while OCR/cache retrieval finishes.
@@ -270,6 +289,7 @@ export function useReaderPlayback(speak: Speak, stop: () => void, language: stri
   useEffect(() => {
     setState(null);
     setWaiting(false);
+    setAudioLoading(false);
     return () => {
     generation.current++;
     cancelUtterance(!!current.current?.playing && !pending.current);
@@ -278,6 +298,6 @@ export function useReaderPlayback(speak: Speak, stop: () => void, language: stri
     };
   }, [language]);
 
-  return { ...controls.current, state, waiting };
+  return { ...controls.current, state, waiting, audioLoading };
 }
 export type ReaderPlayback = ReturnType<typeof useReaderPlayback>;

@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
-import { useState } from 'react';
+import { useContext, useState } from 'react';
+import type { ReaderSpeechCallbacks } from '@langplayer/utils';
+import { ReaderPlaybackBlockContext } from './reader-playback-context';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { PaginatedReader } from './paginated-reader';
@@ -98,4 +100,31 @@ it('still pages on a body swipe, and ignores a cancel from another pointer', () 
   expect(viewport.setPointerCapture).toHaveBeenCalledWith(1);
   expect(mocks.next).toHaveBeenCalledTimes(1);
   expect(mocks.prev).not.toHaveBeenCalled();
+});
+
+
+function StartSpeech() {
+  const block = useContext(ReaderPlaybackBlockContext);
+  return <button onClick={() => block?.start()}>Start test speech</button>;
+}
+
+it('shows a busy ring around the still-clickable Pause button and clears it on pause', () => {
+  const pause = vi.fn(() => true);
+  const session = { pause, resume: vi.fn(() => true), cancel: vi.fn() };
+  mocks.speak.mockImplementation((_text: string, _code: string, _rate?: number, callbacks?: ReaderSpeechCallbacks) => {
+    callbacks?.onLoading?.(true);
+    return session;
+  });
+  render(<PaginatedReader blocks={[]} onLemmatize={async () => []}
+    onPageTranslate={async () => ({})} l1={{ code: 'en' }} l2={{ code: 'es' }} ctx={{}}
+    immersive renderBlock={() => <StartSpeech />} renderMeasureBlock={() => null} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Start test speech' }));
+  const control = screen.getByRole('button', { name: 'action.pause' });
+  expect(control.getAttribute('aria-busy')).toBe('true');
+  expect(control.querySelector('.border-t-primary')).not.toBeNull();
+  fireEvent.click(control);
+  expect(pause).toHaveBeenCalledOnce();
+  const play = screen.getByRole('button', { name: 'action.play' });
+  expect(play.getAttribute('aria-busy')).toBe('false');
+  expect(play.querySelector('.border-t-primary')).toBeNull();
 });
