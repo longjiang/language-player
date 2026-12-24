@@ -2,7 +2,7 @@
 
 import { SearchField } from '@/components/ui/search-field';
 
-import { useState, useCallback, useEffect, useRef, type FormEvent } from 'react';
+import { useState, useCallback, useEffect, useEffectEvent, useRef, type FormEvent } from 'react';
 import dynamic from 'next/dynamic';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { useLanguage } from '@/providers/language-provider';
@@ -46,9 +46,9 @@ export default function SearchPage() {
   const [tagsExpanded, setTagsExpanded] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const loadingRef = useRef(false);
-  /** Last `?q=` value this page auto-searched, so the effect below doesn't
-   *  re-run when doSearch() rewrites the URL with the same value. */
-  const autoSearchedRef = useRef<string | null>(null);
+  const requestId = useRef(0);
+  const handledQuery = useRef<string | null>(null);
+  const urlQuery = searchParams.get('q')?.trim() ?? '';
 
   const INITIAL_TAG_COUNT = 15;
   const visibleTags = tagsExpanded ? tags : tags.slice(0, INITIAL_TAG_COUNT);
@@ -72,9 +72,9 @@ export default function SearchPage() {
     return (match && match[2]?.length === 11) ? match[2] : null;
   }, []);
 
-  const doSearch = useCallback(async (term: string) => {
+  const doSearch = useCallback(async (term: string, fromUrl = false) => {
     const trimmed = term.trim();
-    if (!trimmed || loadingRef.current) return;
+    if (!trimmed || (!fromUrl && loadingRef.current)) return;
 
     // `#news` means "search videos tagged news" (not a title search):
     // the user-facing query keeps the `#`, the API gets the bare tag.
@@ -92,18 +92,19 @@ export default function SearchPage() {
       }
     }
 
+    const id = ++requestId.current;
     loadingRef.current = true;
     setLoading(true);
     setError(null);
     setResults(null);
 
-    // Update URL
-    const params = new URLSearchParams(searchParams.toString());
-    params.set('q', trimmed);
-    // Mark this value as handled so the auto-search effect (which runs when
-    // the URL changes) doesn't start the same search a second time.
-    autoSearchedRef.current = trimmed;
-    router.replace(`/${l1.code}/${l2.code}/search?${params.toString()}`, { scroll: false });
+    // An explicit search owns the next URL update. Its echo must not fetch again.
+    handledQuery.current = trimmed;
+    if (!fromUrl && searchParams.get('q') !== trimmed) {
+      const params = new URLSearchParams(searchParams.toString());
+      params.set('q', trimmed);
+      router.replace(`/${l1.code}/${l2.code}/search?${params.toString()}`, { scroll: false });
+    }
 
     try {
       const data = await videosApi.searchByTitle({
@@ -112,26 +113,39 @@ export default function SearchPage() {
         limit: 50,
       });
       // SPEC-138: hide results whose YouTube cover no longer exists.
-      setResults(await dropUnavailableVideos(data));
+      if (id !== requestId.current) return;
+      const available = await dropUnavailableVideos(data);
+      if (id === requestId.current) setResults(available);
     } catch (err: any) {
-      setError(err?.message ?? t('error.something_went_wrong'));
+      if (id === requestId.current) setError(err?.message ?? t('error.something_went_wrong'));
     } finally {
-      loadingRef.current = false;
-      setLoading(false);
+      if (id === requestId.current) {
+        loadingRef.current = false;
+        setLoading(false);
+      }
     }
   }, [videosApi, l2.code, l1.code, t, searchParams, router, extractYouTubeID]);
 
-  // Auto-search from ?q= param on first load (including #tag links from the
-  // watch page). Guarded by autoSearchedRef so the URL rewrite inside
-  // doSearch() doesn't start a second identical search.
+  // Read the latest API/router without re-running when their identities change.
+  // Start immediately so effect replay cannot cancel a marked-but-pending timer.
+  const followLink = useEffectEvent((term: string) => {
+    if (handledQuery.current === term) return;
+    handledQuery.current = term;
+    setQuery(term);
+    if (term) {
+      void doSearch(term, true);
+    } else {
+      ++requestId.current;
+      loadingRef.current = false;
+      setLoading(false);
+      setResults(null);
+      setError(null);
+    }
+  });
+
   useEffect(() => {
-    const q = searchParams.get('q')?.trim();
-    if (!q || q === autoSearchedRef.current) return;
-    autoSearchedRef.current = q;
-    setQuery(q);
-    const timer = setTimeout(() => { void doSearch(q); }, 100);
-    return () => clearTimeout(timer);
-  }, [searchParams, doSearch]);
+    followLink(urlQuery);
+  }, [urlQuery]);
 
   const handleSubmit = useCallback((e?: FormEvent) => {
     e?.preventDefault();

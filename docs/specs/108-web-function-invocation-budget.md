@@ -626,3 +626,7 @@ _None open._
   so the question is moot for this subtree, and the guest counter remains the
   documented exception.
 - **Q3** — resolved by **D7**: target headroom, not Level 0.
+
+### Search navigation follow-up
+
+[Local search measurements](144-netlify-edge-invocation-budget.md#web-search-fix-and-local-measurements) show one fewer RSC request per identical resubmit and one restored search API call per direct link in the tested cases. Neither count translates directly to billed serverless invocations. Verify production request and cache behavior before estimating savings.

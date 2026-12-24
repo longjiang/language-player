@@ -161,3 +161,21 @@ Count automatic reloads after the initial page load. A successful handoff keeps 
 [Legacy iOS handoff tests](../../apps/web/src/components/layout/capacitor-redirect.test.tsx) reproduced two reloads on two mounts when cookies were refused or the Classic rewrite failed. The guard reloads once after a successful write and zero times when the cookie is already present or cannot be stored. This is a local reproduction, with no evidence tying the defect to a particular production burst. The change is in the Next.js page loaded by the legacy wrapper. Native Expo and Classic sources are unchanged.
 
 Explore's explicit retry and the Channels reload are user actions. No scheduled crawler was identified in the repository scripts or Netlify configuration. External jobs and unmarked automation remain possible. The initial sample contains no observed redirect chain or actionable automation signature. Keep firewall and rate limits unchanged. Compare peak and ordinary intervals during Phase 1 before considering enforcement. The anonymous categories cannot establish individual client identity.
+
+### Web search fix and local measurements
+
+The previous effect marked the query handled before a 100 ms timer ran. Cleanup could cancel it and leave the query marked. The new effect starts immediately, ignores replay and discards stale completions. Explicit submits still search. Only a changed query replaces the history entry.
+
+Fresh headless Chromium sessions against the existing localhost:3000 Next.js dev server, English UI and Chinese target. External traffic and local API traffic blocked, search-videos intercepted with an empty array. Counts are **search document 200 / search RSC 200 / intercepted search calls**. Each row is one action before and after. Observe 2.5 seconds per title action and 4.5 seconds per tag action after DOMContentLoaded or Enter.
+
+| Action | Before | After |
+| --- | --- | --- |
+| Open hello directly | 1 / 0 / 0 | 1 / 0 / 1 |
+| Resubmit hello | 0 / 1 / 1 | 0 / 0 / 1 |
+| Change to world | 0 / 1 / 1 | 0 / 1 / 1 |
+| Open encoded #news directly in fresh session | 1 / 0 / 0 | 1 / 0 / 1 |
+| Resubmit #news | 0 / 1 / 1 | 0 / 0 / 1 |
+
+Separate post-fix history check (2.5 seconds per step): open hello (1/0/1), push a #news entry via history.pushState (0/0/1), submit world (0/1/1), then Back (0/0/1). Back restored hello in the field and URL. All steps retained source=test. Title and tag requests used their respective API keys.
+
+The two unchanged submissions avoided two local RSC requests. The two direct links restored two intended API calls. No production build, live search backend, production cache or billing impact was measured by this experiment.

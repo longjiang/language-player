@@ -99,8 +99,9 @@ surface in both apps:
 - `apps/web/src/app/[l1]/[l2]/search/page.tsx`
   - `doSearch()` derives `byTag` from the leading `#`, sends
     `{ tag }` or `{ q }` to `searchByTitle`, keeps the raw query in `?q=`.
-  - `autoSearchedRef` prevents the auto-search effect from re-running the same
-    search when `doSearch()` rewrites the URL.
+  - Run a linked title or tag once even during effect replay. A newer URL
+    supersedes stale results. Explicit resubmission runs the search again.
+    Replace history only for a changed query and retain unrelated parameters.
   - `isImport` is disabled for `#` queries.
 - `apps/web/src/components/video/video-meta.tsx`
   - `parseVideoTags(video.tags)`, first three + `…` toggle, pills push
