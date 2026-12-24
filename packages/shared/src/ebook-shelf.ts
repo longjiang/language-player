@@ -19,7 +19,12 @@ export type BookBibliographicInput = {
 
 export function bookBibliographicDisplay(input: BookBibliographicInput) {
   const fileName = (input.fileName || input.title || '').trim();
-  const title = (input.bookTitle?.trim() || fileName.replace(/\.(?:epub|pdf|fb2|mobi|azw3)$/i, ''));
+  const declaredTitle = input.bookTitle?.trim() ?? '';
+  // Some PDF packaging tools leave a cracking credit or an internal numeric ID
+  // in /Title. Preserve the raw metadata, but prefer a meaningful filename.
+  const implausible = /^(?:crack(?:ed)? by\b|untitled$)/i.test(declaredTitle) ||
+    (/^\d{6,}$/.test(declaredTitle) && /\p{L}/u.test(fileName.replace(/\.(?:epub|pdf|fb2|mobi|azw3)$/i, '')));
+  const title = ((!implausible && declaredTitle) || fileName.replace(/\.(?:epub|pdf|fb2|mobi|azw3)$/i, ''));
   // A common EPUB creator suffix describes the creator's role, not their
   // name. Strip it only in presentation; preserve the stored source metadata.
   const author = (input.author?.trim() ?? '')

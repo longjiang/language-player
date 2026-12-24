@@ -20,3 +20,9 @@ it('uses plain creator name and a middle dot only if both values are known', () 
   expect(bookBibliographicByline({ author: '鲁迅著' })).toBe('鲁迅');
   expect(bookBibliographicByline({ publicationYear: 1923 })).toBe('1923');
 });
+
+it('prefers the original filename over clearly non-bibliographic title metadata', () => {
+  expect(bookBibliographicDisplay({fileName: 'History.pdf', bookTitle: 'Crack by someone.'}).title).toBe('History');
+  expect(bookBibliographicDisplay({fileName: 'History.pdf', bookTitle: '14413876'}).title).toBe('History');
+  expect(bookBibliographicDisplay({fileName: 'Orwell.epub', bookTitle: '1984'}).title).toBe('1984');
+});
