@@ -25,6 +25,7 @@ import type { SubscriptionRecord, SubscriptionState } from '@langplayer/shared';
 // ── Types ──
 
 interface SubscriptionContextValue extends SubscriptionState {
+  confirmed: boolean;
   /** Refetch subscription from the backend. */
   fetchSubscription: () => Promise<void>;
   /** Cancel auto-renewing subscription at end of period. */
@@ -112,6 +113,7 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
   const { user, token } = useAuth();
   const request = useRef(0);
   const [sub, setSub] = useState<SubscriptionRecord | null>(null);
+  const [verifiedOwner, setVerifiedOwner] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
   /** Mirrors `sub` so async work can read the current value without a stale closure. */
@@ -126,6 +128,7 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
     const seq = ++request.current;
     const userId = user?.id;
     if (!userId) {
+      setVerifiedOwner(null);
       applySub(null);
       setLoaded(true);
       setError(null);
@@ -145,6 +148,7 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
     const outcome = await checkSubscription();
     if (seq !== request.current) return;
 
+    setVerifiedOwner(outcome.kind === 'sub' || outcome.kind === 'none' ? String(userId) : null);
     if (outcome.kind === 'sub') {
       applySub(outcome.sub);
       setLoaded(true);
@@ -231,11 +235,12 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
     () => ({
       ...computeState(sub),
       loaded,
+      confirmed: !!user?.id && verifiedOwner === String(user.id),
       error,
       fetchSubscription,
       cancelSubscription,
     }),
-    [sub, loaded, error, fetchSubscription, cancelSubscription],
+    [sub, loaded, verifiedOwner, user?.id, error, fetchSubscription, cancelSubscription],
   );
 
   return (

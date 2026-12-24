@@ -341,3 +341,20 @@ On 2026-12-23, fresh React hook mounts in jsdom used 60 numbered synthetic lines
 | Extension | Ten-line input, line 1 or 10 | 2 / 10 / 0 |
 
 Web and mobile started the priority batch twice. The mock counted starts even if subsequently aborted. These are hook experiments, not production billable calls or post-fix measurements. Repeat after implementation with delayed responses, out-of-bounds playheads and actual route handlers. A seek beyond the preview must never construct an out-of-range priority batch.
+
+### Additive migration contract
+
+Current watch clients use private Flask POST routes under `/watch`. Request `transcript` with the video, language and preview or full scope. Use the returned revision for `translate` (up to five lines) and progressive `clean` (up to forty). Flask checks each full request against the verified session and subscription. A preview is the first ten parsed canonical rows. Cap before cleanup, translation and client look-ahead. Pro promotion starts a separate full load and never restarts the player. Do not fall back to legacy routes on error. Install Flask first, then release clients. Keep older routes and independent text translation unchanged. Platform-supplied browser extension cues are bounded locally before dispatch because Flask has no authoritative track for them.
+
+### Offline migration results
+
+Repeated the synthetic 60-line experiment above. The new watch API receives offsets and counts. Line counts below refer to rows selected for translation. On web and mobile the first batch starts once. With a ten-line input each sends offsets 0 and 5, count 5 each. A subsequent seek to line 30 adds zero calls. The extension uses the same ten-line input bound on locally obtained cues.
+
+| Cold start at line 1 | Before, starts / lines / hidden | After, starts / lines / hidden |
+|---|---|---|
+| Guest or free, web and mobile each | 5 / 25 / 10 | 2 / 10 / 0 |
+| Guest or free, extension | 4 / 20 / 10 | 2 / 10 / 0 |
+| Pro, web and mobile each | 5 / 25 / 0 | 4 / 20 / 0 |
+| Pro, extension | 4 / 20 / 0 | 4 / 20 / 0 |
+
+Mounted both watch entry components with stubbed platform services, player and display. A pending preview, Pro resolution, late preview completion and sign-out produced one metadata fetch and three transcript calls (preview, full, preview). Both retained one player mount and the simulated 37-second position. The extension transcript component issued two preview batches, seven paid batches around line 30 and two after sign-out at the start. Flask tests use mock storage, entitlement and providers. These measurements exclude real network delays, device rendering, provider cost and traffic from legacy clients.

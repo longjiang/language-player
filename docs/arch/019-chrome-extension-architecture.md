@@ -1433,3 +1433,7 @@ gap register, acceptance criteria and commit history; this is the as-built.
   own favicons) — each expanding its own panel below. There is no image button
   in the popup; the entry card's source row carries the two L2-scoped
   `buildImageSearchUrls` links (Bing first).
+
+## Watch access migration (ADR-0067)
+
+The extension receives platform cues locally. The transcript panel limits translation, prefetch and rendering to the first ten until a verified Pro result. Account changes invalidate pending plan checks and translation batches. The upgrade banner requires a confirmed free or guest result and a longer track. Generic page translation stays independent. This client-side cap cannot provide Flask verification of third-party cue order.

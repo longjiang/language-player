@@ -23,6 +23,7 @@ const RETRY_COOLDOWN_MS = 30_000;
 type ChunkResult = 'success' | 'aborted' | 'error' | 'not_generated';
 
 interface UseCaptionNormalizationOptions {
+  watch?: import('@langplayer/utils').WatchTrack;
   /** YouTube video id — used to resolve the transcript on /timedtext/clean. */
   youtubeId?: string;
   /** Target-language code (L2) used when resolving the transcript. */
@@ -51,6 +52,7 @@ interface UseCaptionNormalizationOptions {
  * moves into a new chunk region (or via `retry()`).
  */
 export function useCaptionNormalization({
+  watch,
   youtubeId,
   l2Code,
   lines,
@@ -75,6 +77,7 @@ export function useCaptionNormalization({
   /** Incremented to restart the normalization loop from outside (retry). */
   const [retryCounter, setRetryCounter] = useState(0);
 
+  const [source, setSource] = useState(lines);
   const overlayRef = useRef<(string | undefined)[]>([]);
   const doneChunksRef = useRef<Set<number>>(new Set());
   /** True while a chunk request is in flight — prevents the playhead watcher
@@ -97,6 +100,7 @@ export function useCaptionNormalization({
     doneChunksRef.current = new Set();
     notGeneratedRef.current = false;
     lastErrorAtRef.current = 0;
+    setSource(lines);
     setNormalizedLines([]);
     setProgress(0);
     setError(null);
@@ -118,17 +122,20 @@ export function useCaptionNormalization({
     }
 
     try {
-      const res = await fetch(
+      const res = watch
+        ? await watch.batch('clean', start, end - start, controller.signal)
+        : await fetch(
         `${PYTHON_URL}/timedtext/clean?v=${encodeURIComponent(youtubeId)}&l2=${encodeURIComponent(l2Code)}&start=${start}&end=${end}`,
         { signal: controller.signal, cache: 'no-store' },
       );
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
 
       const data = await res.json();
+      if (controller.signal.aborted) return 'aborted';
       if (data?.isGenerated === false) return 'not_generated';
 
       const cleaned = data?.lines;
-      if (!Array.isArray(cleaned) || cleaned.length < end - start) {
+      if (!Array.isArray(cleaned) || cleaned.length !== end - start) {
         logwarn(
           `Caption normalization chunk ${chunkIdx}: expected ${end - start} lines, got ${Array.isArray(cleaned) ? cleaned.length : 'none'}. Retrying next cycle.`,
         );
@@ -151,17 +158,7 @@ export function useCaptionNormalization({
       if (err?.name === 'AbortError' || controller.signal.aborted) return 'aborted';
       return 'error';
     }
-  }, [youtubeId, l2Code, lines, total]);
-
-  // ── Watcher: kick the loop when the playhead moves into a new chunk region ──
-  useEffect(() => {
-    if (!enabled || total === 0 || notGeneratedRef.current) return;
-    const next = _pickNextChunk(activeIndex, doneChunksRef.current, totalChunks);
-    if (next !== -1 && !fetchingRef.current) {
-      if (Date.now() - lastErrorAtRef.current < RETRY_COOLDOWN_MS) return;
-      setRetryCounter((c) => c + 1);
-    }
-  }, [activeIndex, enabled, total, totalChunks]);
+  }, [youtubeId, l2Code, lines, total, watch]);
 
   // ── Normalization loop — cleans the visible chunk + lookahead, then stops ──
   useEffect(() => {
@@ -190,6 +187,7 @@ export function useCaptionNormalization({
 
         fetchingRef.current = true;
         const result = await normalizeChunk(next, controller);
+        if (controller.signal.aborted) return;
         fetchingRef.current = false;
 
         if (result === 'error') {
@@ -212,16 +210,27 @@ export function useCaptionNormalization({
     run();
 
     return () => {
+      fetchingRef.current = false;
       controller.abort();
     };
   }, [enabled, total, totalChunks, normalizeChunk, retryCounter]);
+
+  // ── Watcher: kick the loop when the playhead moves into a new chunk region ──
+  useEffect(() => {
+    if (!enabled || total === 0 || notGeneratedRef.current) return;
+    const next = _pickNextChunk(activeIndex, doneChunksRef.current, totalChunks);
+    if (next !== -1 && !fetchingRef.current) {
+      if (Date.now() - lastErrorAtRef.current < RETRY_COOLDOWN_MS) return;
+      setRetryCounter((c) => c + 1);
+    }
+  }, [activeIndex, enabled, total, totalChunks]);
 
   const retry = useCallback(() => {
     lastErrorAtRef.current = 0;
     setRetryCounter((c) => c + 1);
   }, []);
 
-  return { normalizedLines, loading, progress, total, error, retry };
+  return { normalizedLines: source === lines ? normalizedLines : [], loading, progress, total, error, retry };
 }
 
 /**
@@ -237,6 +246,7 @@ function _pickNextChunk(
   const prio = _chunkOf(activeIndex);
 
   // Visible chunk first
+  if (prio >= totalChunks) return -1;
   if (!done.has(prio)) return prio;
 
   // Then the chunk(s) just ahead — the user is overwhelmingly going forward

@@ -25,6 +25,8 @@ const FREE_TRANSCRIPT_LINES = 10;
 const SINGLELINE_TEXT_SCALE = 1.33;
 
 interface SubtitleDisplayProps {
+  watch?: import('@langplayer/utils').WatchTrack;
+  showLimit?: boolean;
   lines: SubtitleSyncedLine[];
   activeLineIndex: number;
   currentTime: number;
@@ -62,7 +64,7 @@ interface SubtitleDisplayProps {
   videoTitle?: string;
 }
 
-export const SubtitleDisplay = React.memo(function SubtitleDisplay({ lines, activeLineIndex, currentTime, tokenCache, tokenCacheLoaded, onWordPress, onSeekToLine, notes, highlightTerms, defaultLine, singleLine = false, singlelineTextScale = SINGLELINE_TEXT_SCALE, overlay = false, singleLineScroll = false, youtubeId, videoTitle }: SubtitleDisplayProps) {
+export const SubtitleDisplay = React.memo(function SubtitleDisplay({ watch, showLimit, lines, activeLineIndex, currentTime, tokenCache, tokenCacheLoaded, onWordPress, onSeekToLine, notes, highlightTerms, defaultLine, singleLine = false, singlelineTextScale = SINGLELINE_TEXT_SCALE, overlay = false, singleLineScroll = false, youtubeId, videoTitle }: SubtitleDisplayProps) {
   const { l1Lang, l2Lang } = useLanguage();
   const t = useT();
   const tap = useSubtitleTap(onWordPress, onSeekToLine);
@@ -103,6 +105,7 @@ export const SubtitleDisplay = React.memo(function SubtitleDisplay({ lines, acti
     showTranslation,
     activeLineIndex,
     highlightFormsForLines,
+    watch,
   );
 
   // Merge translations into SyncedLine shape
@@ -307,7 +310,7 @@ export const SubtitleDisplay = React.memo(function SubtitleDisplay({ lines, acti
             />
           );
         }}
-        ListFooterComponent={!isPro && displayLines.length > FREE_TRANSCRIPT_LINES ? (
+        ListFooterComponent={(showLimit ?? (!isPro && displayLines.length > FREE_TRANSCRIPT_LINES)) ? (
           <ProBanner
             reason={t('msg.free_subtitle_limit_reached')}
             className="py-4 px-2"

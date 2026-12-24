@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, useRef, useMemo } from 'react';
+import { useEffect, useState, useMemo } from 'react';
 import { useVideos } from '@langplayer/api-client';
 import { TokenCache } from '@langplayer/utils';
 import { logwarn } from '@/lib/logger';
@@ -14,40 +14,26 @@ import { logwarn } from '@/lib/logger';
  */
 export function useVideoTokenCache(videoId: string | undefined, l2Code: string) {
   const { getVideoTokenCache } = useVideos();
-  const cache = useRef(new TokenCache());
-  const [loaded, setLoaded] = useState(false);
-  const fetching = useRef(false);
+  // A new video or a transition to preview must immediately drop the old cache.
+  const source = useMemo(() => ({ videoId, l2Code, cache: new TokenCache() }), [videoId, l2Code]);
+  const [ready, setReady] = useState<TokenCache | null>(null);
 
   useEffect(() => {
-    if (!l2Code) return;
-    // No Directus video id (imported video, not in our DB): there is nothing
-    // to pre-lemmatize, so mark the cache as loaded immediately. TokenizedText
-    // then falls through to on-the-fly per-line lemmatization instead of
-    // waiting forever for a cache that will never arrive.
-    if (!videoId) {
-      cache.current = new TokenCache();
-      setLoaded(true);
-      return;
-    }
-    if (fetching.current) return;
-    fetching.current = true;
-    setLoaded(false);
-
-    getVideoTokenCache(videoId, l2Code)
-      .then((data) => {
-        if (data && typeof data === 'object') {
-          cache.current.load(data);
-        }
-        setLoaded(true);
+    if (!source.videoId || !source.l2Code) return;
+    let cancelled = false;
+    void getVideoTokenCache(source.videoId, source.l2Code)
+      .then(data => {
+        if (cancelled) return;
+        if (data && typeof data === 'object') source.cache.load(data);
+        setReady(source.cache);
       })
-      .catch((err) => {
+      .catch(err => {
+        if (cancelled) return;
         logwarn('[VideoTokenCache] Failed to load:', err);
-        setLoaded(true);
+        setReady(source.cache);
       });
-  }, [videoId, l2Code]);
+    return () => { cancelled = true; };
+  }, [source, getVideoTokenCache]);
 
-  return useMemo(() => ({
-    cache: cache.current,
-    loaded,
-  }), [loaded]);
+  return { cache: source.cache, loaded: !videoId || ready === source.cache };
 }

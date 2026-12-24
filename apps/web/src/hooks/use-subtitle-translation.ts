@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState, useRef, useCallback } from 'react';
+import type { WatchTrack } from '@langplayer/utils';
 import type { SubtitleLine } from '@langplayer/shared';
 import { PYTHON_API_URL } from '@/lib/api-url';
 import { logwarn } from '@/lib/logger';
@@ -39,6 +40,7 @@ export function useSubtitleTranslation(
   /** Optional per-line term to emphasize (parallel to l2Lines). Sent as
    *  `forms` to /translate_array so the server bolds it in the translation. */
   highlightForms?: (string | null | undefined)[],
+  watch?: WatchTrack,
 ): { translatedLines: SubtitleLine[]; loading: boolean; progress: number; error: string | null; retry: () => void } {
   const [translatedLines, setTranslatedLines] = useState<SubtitleLine[]>([]);
   // The l2Lines identity the current translatedLines belong to. While the
@@ -68,9 +70,9 @@ export function useSubtitleTranslation(
     setTranslatedLinesFor(l2Lines);
     setTranslatedLines([]);
     setProgress(0);
-    setLoading(enabled && l2Lines.length > 0);
+
     setError(null);
-  }, [l2Lines]);
+  }, [l2Lines, l1, l2, watch]);
 
   const translateChunk = useCallback(async (
     chunkIdx: number,
@@ -83,28 +85,31 @@ export function useSubtitleTranslation(
     const chunk = l2Lines.slice(start, end).map((s) => s.line);
 
     try {
-      const res = await fetch(`${PYTHON_URL}/translate_array`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          texts: chunk,
-          l1,
-          l2,
-          ...(highlightForms
-            ? { forms: chunk.map((_, i) => highlightForms[start + i] ?? null) }
-            : {}),
-        }),
-        signal: controller.signal,
-      });
+      const res = watch
+        ? await watch.batch('translate', start, end - start, controller.signal, l1)
+        : await fetch(`${PYTHON_URL}/translate_array`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              texts: chunk,
+              l1,
+              l2,
+              ...(highlightForms
+                ? { forms: chunk.map((_, i) => highlightForms[start + i] ?? null) }
+                : {}),
+            }),
+            signal: controller.signal,
+          });
 
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
 
       const data = await res.json();
+      if (controller.signal.aborted) return 'aborted';
       const translated: string[] = data.translated_texts ?? [];
 
       // Guard against malformed server responses — don't mark the chunk
       // as done if we got fewer translations than lines in the chunk.
-      if (translated.length < chunk.length) {
+      if (translated.length !== chunk.length) {
         logwarn(
           `Translation chunk ${chunkIdx}: expected ${chunk.length} results, got ${translated.length}. Retrying next cycle.`,
         );
@@ -129,18 +134,10 @@ export function useSubtitleTranslation(
       if (err?.name === 'AbortError' || controller.signal.aborted) return 'aborted';
       return 'error';
     }
-  }, [l2Lines, l1, l2, highlightForms]);
+  }, [l2Lines, l1, l2, highlightForms, watch]);
 
-  // ── Watcher: restart translation when playhead moves into a new chunk region ──
-  useEffect(() => {
-    if (!enabled || l2Lines.length === 0) return;
-    const next = _pickNextChunk(activeIndex, translatedChunksRef.current, totalChunks);
-    if (next !== -1) {
-      setRetryCounter((c) => c + 1);
-    }
-  }, [activeIndex, enabled, l2Lines.length, totalChunks]);
-
-  // ── Translation loop — translates lookahead chunks, then stops ──
+  // The running loop already follows the playhead. Wake only an idle loop.
+  const running = useRef(false);
   useEffect(() => {
     if (!enabled || l2Lines.length === 0) {
       setLoading(false);
@@ -181,12 +178,25 @@ export function useSubtitleTranslation(
       }
     };
 
-    run();
+    running.current = true;
+    // React may immediately discard a mount. Do not dispatch its first batch.
+    void Promise.resolve().then(() => {
+      if (!controller.signal.aborted) return run();
+    }).finally(() => {
+      if (!controller.signal.aborted) running.current = false;
+    });
 
     return () => {
       controller.abort();
     };
   }, [enabled, l2Lines, l1, l2, totalChunks, translateChunk, retryCounter]);
+
+  useEffect(() => {
+    if (enabled && totalChunks && !running.current &&
+        _pickNextChunk(activeIndex, translatedChunksRef.current, totalChunks) !== -1) {
+      setRetryCounter(c => c + 1);
+    }
+  }, [activeIndex, enabled, totalChunks]);
 
   const retry = useCallback(() => {
     setRetryCounter((c) => c + 1);
@@ -218,6 +228,7 @@ function _pickNextChunk(
     : 0;
 
   // Check priority chunk first
+  if (prio >= totalChunks) return -1;
   if (!done.has(prio)) return prio;
 
   // Expand outward from prio (ahead first — user more likely to go forward)

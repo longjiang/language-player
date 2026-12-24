@@ -161,3 +161,7 @@ The full server mode; the progressive web flow is described above.
 
 - Whether to surface a per-user toggle in the UI (currently server-global).
 - Whether misheard-word correction should be stricter or looser per language.
+
+## ADR-0067 watch migration
+
+The earlier route examples remain available to installed clients. Current web watch loads raw permitted lines via `/watch/transcript` and progressively requests `/watch/clean` with the same revision and access scope. Current mobile requests normalization in the transcript POST with a 60-second cancellation timer. Only the permitted prefix reaches normalization. Translation selects canonical source rows independently of presentation cleanup. A changed revision requires reloading the track. Neither watch client falls back to a legacy transcript route.

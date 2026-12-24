@@ -3,7 +3,7 @@
 ## Metadata
 
 - **Date** 2026-12-23
-- **Status** Proposed, pending a legacy client rollout decision
+- **Status** Accepted for additive migration only. Legacy retirement remains pending.
 
 ## Why a decision is needed
 

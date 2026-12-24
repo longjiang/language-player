@@ -1,6 +1,9 @@
 'use client';
 
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import { useWatchTrack } from '@/hooks/use-watch-track';
+import { PYTHON_API_URL } from '@/lib/api-url';
+import { parseNotes } from '@langplayer/utils';
 import { useParams } from 'next/navigation';
 import { ReportVideo } from '@/components/video/report-video';
 import { useLanguage } from '@/providers/language-provider';
@@ -56,9 +59,19 @@ function savePosition(videoId: string, time: number) {
   } catch { /* quota exceeded — ignore */ }
 }
 
+function parseDuration(d: unknown): number | undefined {
+  if (d == null) return undefined;
+  if (typeof d === 'number') return d;
+  if (typeof d === 'string') {
+    const m = d.match(/PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+(?:\.\d+)?)S)?/);
+    if (m) return (parseInt(m[1] ?? '0') * 3600) + (parseInt(m[2] ?? '0') * 60) + parseFloat(m[3] ?? '0');
+  }
+  return undefined;
+}
+
 export default function WatchPage() {
   const params = useParams<{ videoId: string }>();
-  const { l1, l2 } = useLanguage();
+  const { l2 } = useLanguage();
   const t = useT();
   const { playNext, playPrevious, hasNext, hasPrevious, restoreQueueIfCurrent, setQueue, queueState } = useVideoPlayer();
   const { playback, updatePlayback } = useSettingsContext();
@@ -74,14 +87,15 @@ export default function WatchPage() {
   const [dataError, setDataError] = useState<string | null>(null);
   const [startTime] = useState(() => getSavedPosition(videoId));
 
-  const { cache: tokenCache, loaded: tokenCacheLoaded } = useVideoTokenCache(video?.id, baseCode(l2.code));
+  const watch = useWatchTrack(videoId, l2Code);
+  const { cache: tokenCache, loaded: tokenCacheLoaded } = useVideoTokenCache(watch.track?.full ? video?.id : undefined, l2Code);
   const userLevel = useProgressLevel(baseCode(l2.code));
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [paused, setPaused] = useState(false);
-  const [subtitleStartTimes, setSubtitleStartTimes] = useState<number[]>([]);
-  const [subtitleLines, setSubtitleLines] = useState<SyncedLine[]>([]);
-  const [isGenerated, setIsGenerated] = useState(false);
+  const subtitleLines = watch.lines;
+  const subtitleStartTimes = useMemo(() => subtitleLines.map(line => line.starttime), [subtitleLines]);
+  const isGenerated = watch.track?.generated === true;
   const playerRef = useRef<YouTubePlayerHandle>(null);
   const transcriptScrollRef = useRef<HTMLDivElement>(null);
   const videoWrapperRef = useRef<HTMLDivElement>(null);
@@ -159,15 +173,26 @@ export default function WatchPage() {
   }, []);
 
   useEffect(() => {
+    const controller = new AbortController();
+    setDataError(null);
     const fetchVideo = async () => {
       try {
-        const res = await fetch(`/api/videos/${videoId}?l2=${l2Code}&l1=${baseCode(l1.code)}`);
+        const res = await fetch(
+          `${PYTHON_API_URL}/videos?youtube_id=${encodeURIComponent(videoId)}&l2=${encodeURIComponent(l2Code)}`,
+          { signal: controller.signal },
+        );
+        if (controller.signal.aborted) return;
         if (!res.ok) {
           setDataError('msg.failed_to_load_transcript');
           return;
         }
         const data = await res.json();
-        const v = data.video ?? data;
+        if (controller.signal.aborted) return;
+        const raw = data.video;
+        const v: YouTubeVideo = {
+          ...raw, id: String(raw.id ?? ''), notes: parseNotes(raw.notes),
+          duration: parseDuration(raw.duration), subs_l2: undefined, subs_l1: undefined,
+        };
         setVideo(v);
         // Aspect-ratio trace: log the native aspect ratio returned by the
         // server so the contain-fit can be confirmed end-to-end.
@@ -179,19 +204,15 @@ export default function WatchPage() {
         if (v?.title) {
           document.title = v.title;
         }
-        if (data.lines) {
-          setSubtitleLines(data.lines);
-          setSubtitleStartTimes(data.lines.map((l: any) => l.starttime));
-        }
-        setIsGenerated(data?.isGenerated === true);
       } catch {
-        setDataError('msg.failed_to_load_transcript');
+        if (!controller.signal.aborted) setDataError('msg.failed_to_load_transcript');
       } finally {
-        setDataLoaded(true);
+        if (!controller.signal.aborted) setDataLoaded(true);
       }
     };
-    fetchVideo();
-  }, [videoId, l1, l2, l2Code]);
+    void fetchVideo();
+    return () => controller.abort();
+  }, [videoId, l2Code]);
 
   // ── Watch queue: restore on refresh / build from the video ──
   // The queue is normally set by the grid before navigation (playVideo). When
@@ -279,6 +300,7 @@ export default function WatchPage() {
     youtubeId: video?.youtube_id,
     l2Code,
     lines: rawL2Lines,
+    watch: watch.track,
     enabled: isGenerated && subtitleLines.length > 0,
     activeIndex: activeSubtitleIndex,
   });
@@ -520,7 +542,7 @@ export default function WatchPage() {
           {v && !isSubtitles && isWide && videoInfo}
 
           {v && isSubtitles && !isWide && (
-            <SubtitleDisplay
+            <SubtitleDisplay watch={watch.track} showLimit={watch.showLimit}
               band
               overlay={false}
               initialLines={displaySubtitleLines}
@@ -559,7 +581,7 @@ export default function WatchPage() {
 
         {/* Subtitles overlay (wide) */}
         {v && isSubtitles && isWide && (
-          <SubtitleDisplay
+          <SubtitleDisplay watch={watch.track} showLimit={watch.showLimit}
             band
             overlay
             initialLines={displaySubtitleLines}
@@ -599,7 +621,8 @@ export default function WatchPage() {
             >
               {(tab) => {
                 if (tab === 'subs') {
-                  return <SubtitleDisplay youtubeId={v.youtube_id} videoTitle={v.title} notes={v.notes} tokenCache={tokenCache} tokenCacheLoaded={tokenCacheLoaded} currentTime={currentTime} onLinesLoaded={setSubtitleStartTimes} onSeekToLine={handleSeekToLine} scrollContainerRef={transcriptScrollRef} initialLines={subtitleLines.length > 0 ? subtitleLines : undefined} isGenerated={isGenerated} normalizedOverlay={subtitleLines.length > 0 ? captionOverlay : undefined} onPauseLine={() => { playerRef.current?.pause(); setPaused(true); }} onTranslationProgress={setTranslatingText} />;
+                  if (!watch.track) return <p>{t(watch.failed ? 'msg.failed_to_load_transcript' : 'msg.loading')}</p>;
+                  return <SubtitleDisplay watch={watch.track} showLimit={watch.showLimit} youtubeId={v.youtube_id} videoTitle={v.title} notes={v.notes} tokenCache={tokenCache} tokenCacheLoaded={tokenCacheLoaded} currentTime={currentTime} onSeekToLine={handleSeekToLine} scrollContainerRef={transcriptScrollRef} initialLines={subtitleLines} isGenerated={isGenerated} normalizedOverlay={captionOverlay} onPauseLine={() => { playerRef.current?.pause(); setPaused(true); }} onTranslationProgress={setTranslatingText} />;
                 }
                 if (tab === 'ai') {
                   return (

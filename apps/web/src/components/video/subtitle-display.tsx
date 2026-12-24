@@ -50,6 +50,8 @@ const FREE_TRANSCRIPT_LINES = 10;
 const SINGLELINE_TEXT_SCALE = 1.33;
 
 interface SubtitleDisplayProps {
+  watch?: import('@langplayer/utils').WatchTrack;
+  showLimit?: boolean;
   youtubeId?: string;
   currentTime: number;
   /** Video title for word-saving context */
@@ -128,7 +130,7 @@ function firstMatchingForm(line: string, terms: string[] | undefined): string | 
     .find((f) => lower.includes(f.toLowerCase()));
 }
 
-export function SubtitleDisplay({ youtubeId, currentTime, videoTitle, notes, tokenCache, tokenCacheLoaded, onLinesLoaded, onSeekToLine, scrollContainerRef, initialLines, isGenerated, normalizedOverlay, mode = 'multiline', contextLines = 1, highlightTerms, defaultLine, singlelineTextScale = SINGLELINE_TEXT_SCALE, onPauseLine, onTranslationProgress, band = false, overlay = true, hasPrevVideo, hasNextVideo, onPrevVideo, onNextVideo, onSwitchToTranscriptMode, liked = false, suggestionButton, reportButton, onToggleLike, likeDisabled = false, onSaveToPlaylist, playlistDisabled = false }: SubtitleDisplayProps) {
+export function SubtitleDisplay({ watch, showLimit, youtubeId, currentTime, videoTitle, notes, tokenCache, tokenCacheLoaded, onLinesLoaded, onSeekToLine, scrollContainerRef, initialLines, isGenerated, normalizedOverlay, mode = 'multiline', contextLines = 1, highlightTerms, defaultLine, singlelineTextScale = SINGLELINE_TEXT_SCALE, onPauseLine, onTranslationProgress, band = false, overlay = true, hasPrevVideo, hasNextVideo, onPrevVideo, onNextVideo, onSwitchToTranscriptMode, liked = false, suggestionButton, reportButton, onToggleLike, likeDisabled = false, onSaveToPlaylist, playlistDisabled = false }: SubtitleDisplayProps) {
   const { l1, l2 } = useLanguage();
   const { display, playback, getL2 } = useSettingsContext();
   const { isPro } = useSubscriptionContext();
@@ -137,7 +139,14 @@ export function SubtitleDisplay({ youtubeId, currentTime, videoTitle, notes, tok
   const t = useT();
   const l2Code = baseCode(l2.code);
   const l1Code = baseCode(l1.code);
-  const [l2Lines, setL2Lines] = useState<SubtitleLine[]>([]);
+  const [fetchedLines, setL2Lines] = useState<SubtitleLine[]>([]);
+  // Normalization repaints the band but must not restart canonical translation.
+  const sourceLines = watch?.lines ?? initialLines;
+  const l2Lines = useMemo(() => sourceLines?.map(l => ({
+    line: stripSubtitleDurationPrefix(l.l2Line),
+    starttime: l.starttime,
+    duration: extractSubtitleDuration(l),
+  })) ?? fetchedLines, [sourceLines, fetchedLines]);
   const [fetchedIsGenerated, setFetchedIsGenerated] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
   const isSingleline = mode === 'singleline';
@@ -146,13 +155,7 @@ export function SubtitleDisplay({ youtubeId, currentTime, videoTitle, notes, tok
 
   useEffect(() => {
     if (initialLines) {
-      const l2Only = initialLines.map(l => ({
-        line: stripSubtitleDurationPrefix(l.l2Line),
-        starttime: l.starttime,
-        duration: extractSubtitleDuration(l),
-      }));
-      setL2Lines(l2Only);
-      onLinesLoaded?.(l2Only.map(l => l.starttime));
+      onLinesLoaded?.(initialLines.map(l => l.starttime));
       return;
     }
     // In singleline/band mode, initialLines is required — don't fetch
@@ -226,6 +229,7 @@ export function SubtitleDisplay({ youtubeId, currentTime, videoTitle, notes, tok
     showTranslation && (!band || bandNeedsTranslation),
     activeIndex,
     lineHighlightForms,
+    watch,
   );
 
   const syncedLines = useMemo(() => {
@@ -788,7 +792,7 @@ export function SubtitleDisplay({ youtubeId, currentTime, videoTitle, notes, tok
           );
         })}
       </div>
-      {!isPro && syncedLines.length > FREE_TRANSCRIPT_LINES && (
+      {(showLimit ?? (!isPro && syncedLines.length > FREE_TRANSCRIPT_LINES)) && (
         <ProBanner
           reason={t('msg.free_subtitle_limit_reached')}
           className="mt-4"

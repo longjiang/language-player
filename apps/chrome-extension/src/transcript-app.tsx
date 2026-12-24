@@ -830,7 +830,7 @@ function karaokeWordWeight(text: string): number {
 }
 
 export const TranscriptAppInner: React.FC<TranscriptAppProps> = ({
-  cues,
+  cues: sourceCues,
   activeCueIdx,
   currentTime = 0,
   l2Code,
@@ -893,7 +893,11 @@ export const TranscriptAppInner: React.FC<TranscriptAppProps> = ({
    *  0 = not set → hard-words scope shows all words. */
   const [userLevel, setUserLevel] = useState(0);
 
-  const { isPro, loading: subLoading } = useSubscription();
+  const { isPro: paid, confirmed, generation } = useSubscription();
+  const isPro = confirmed && paid;
+  // Platform tracks are local. Bound every consumer, including prefetch and seek.
+  const cues = useMemo(() => isPro ? sourceCues : sourceCues.slice(0, FREE_TRANSCRIPT_LINES),
+    [sourceCues, isPro]);
   // Auth state for the Pro banner's log-in prompt (SPEC-134): the side panel
   // renders this component inside SavedWordsProvider, whose check also
   // resolves the learner's signed-out state (the provider is also what CueLine
@@ -1056,6 +1060,7 @@ export const TranscriptAppInner: React.FC<TranscriptAppProps> = ({
     l2Code,
     activeCueIdx,
     effectiveShowTranslation,
+    generation,
   );
 
   const handleSeekTo = useCallback((timeSec: number) => {
@@ -1286,7 +1291,7 @@ export const TranscriptAppInner: React.FC<TranscriptAppProps> = ({
     return <EmptyState loadingL2={loadingL2} />;
   }
 
-  const visibleCues = isPro ? cues : cues.slice(0, FREE_TRANSCRIPT_LINES);
+  const visibleCues = cues;
 
   // SPEC-135 EXT-10: publish the Settings → Display values as CSS custom
   // properties on the cue list (content.css consumes them). The legacy 0–4
@@ -1353,7 +1358,7 @@ export const TranscriptAppInner: React.FC<TranscriptAppProps> = ({
             skeleton), any reflow is bounded to ±WINDOW_LOOKAHEAD_LINES lines. */}
         {visibleCues.map((cue, i) => (
           <CueLine
-            key={i}
+            key={`${generation}:${i}`}
             cue={cue}
             index={i}
             isActive={i === activeCueIdx}
@@ -1390,7 +1395,7 @@ export const TranscriptAppInner: React.FC<TranscriptAppProps> = ({
             immediately below the last line (and scrolls with it) rather than
             being pinned to the bottom of the side panel above the control bar.
             When playback reaches the last free line, the CTA pulses. */}
-        {!subLoading && !isPro && cues.length > FREE_TRANSCRIPT_LINES && (
+        {confirmed && !isPro && sourceCues.length > FREE_TRANSCRIPT_LINES && (
           <ProBanner
             reason={t('freeSubtitleLimitReached')}
             l1Code={l1Code}

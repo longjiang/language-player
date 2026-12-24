@@ -17,6 +17,7 @@ import { log } from '@/lib/logger';
 import type { SubscriptionRecord, SubscriptionState } from '@langplayer/shared';
 
 interface SubscriptionContextValue extends SubscriptionState {
+  confirmed: boolean;
   /** Re-run the check (used after a purchase on another surface). */
   fetchSubscription: () => Promise<void>;
   /** Cancel an auto-renewing plan at the end of the period. */
@@ -43,11 +44,13 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
   const [record, setRecord] = useState<{ owner: string; sub: SubscriptionRecord } | null>(null);
   const sub = record && record.owner === userId ? record.sub : null;
   const request = useRef(0);
+  const [verifiedOwner, setVerifiedOwner] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
 
   const fetchSubscription = useCallback(async () => {
     const seq = ++request.current;
     if (!userId) {
+      setVerifiedOwner(null);
       setRecord(null);
       setLoaded(true);
       return;
@@ -63,6 +66,7 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
     }
     if (seq !== request.current) return;
     const outcome = classifySubscriptionResponse(status, body);
+    setVerifiedOwner(outcome.kind === 'sub' || outcome.kind === 'none' ? String(userId) : null);
     if (outcome.kind === 'sub') {
       setRecord({ owner: userId, sub: outcome.sub });
     } else if (outcome.kind === 'none') {
@@ -129,6 +133,7 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
       value={{
         sub,
         loaded,
+        confirmed: !!userId && verifiedOwner === String(userId),
         isPro,
         planType: sub?.type ?? null,
         isLifetime,

@@ -43,6 +43,7 @@ export function useTranslateLines(
   l2Code: string,
   activeCueIdx: number,
   enabled: boolean,
+  generation = 0,
 ): UseTranslateLinesResult {
   const [translated, setTranslated] = useState<Map<number, string>>(new Map());
   const [loading, setLoading] = useState(false);
@@ -52,6 +53,7 @@ export function useTranslateLines(
   const [retryToken, setRetryToken] = useState(0);
   const chunksInFlightRef = useRef<Set<number>>(new Set());
   const chunksFetchedRef = useRef<Set<number>>(new Set());
+  const controllerRef = useRef<AbortController | null>(null);
   const cuesRef = useRef(cues);
   cuesRef.current = cues;
 
@@ -62,16 +64,19 @@ export function useTranslateLines(
   const resetKey = useMemo(() => {
     const first = cues[0]?.text ?? '';
     const last = cues[cues.length - 1]?.text ?? '';
-    return `${l1Code}\u0000${l2Code}\u0000${cues.length}\u0000${first}\u0000${last}`;
-  }, [cues, l1Code, l2Code]);
+    return `${generation}:${l1Code}\u0000${l2Code}\u0000${cues.length}\u0000${first}\u0000${last}`;
+  }, [cues, l1Code, l2Code, generation]);
 
   useEffect(() => {
+    const group = new AbortController();
+    controllerRef.current = group;
     setTranslated(new Map());
     setProgress(0);
     chunksFetchedRef.current = new Set();
     chunksInFlightRef.current = new Set();
     setLoading(false);
     setError(null);
+    return () => group.abort();
   }, [resetKey]);
 
   const fetchChunk = useCallback(async (chunkIdx: number) => {
@@ -88,10 +93,11 @@ export function useTranslateLines(
     }
     if (chunk.length === 0) return;
 
+    const controller = controllerRef.current;
+    if (!controller || controller.signal.aborted) return;
     chunksInFlightRef.current.add(chunkIdx);
     setLoading(true);
     try {
-      const controller = new AbortController();
       const res = await apiFetch(`${API_BASE}/translate_array`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -100,10 +106,11 @@ export function useTranslateLines(
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
+      if (controller.signal.aborted) return;
       const translatedTexts: string[] = data.translated_texts ?? [];
       // SPEC-135 EXT-13: a short response must not be marked complete — it
       // would leave permanent blank lines with no retry path.
-      if (translatedTexts.length < chunk.length) {
+      if (translatedTexts.length !== chunk.length) {
         throw new Error(`short translation response (${translatedTexts.length}/${chunk.length})`);
       }
 
@@ -121,14 +128,16 @@ export function useTranslateLines(
       setError(null);
       setProgress(Math.min(chunksFetchedRef.current.size * WINDOW_CHUNK_SIZE, cues.length));
     } catch (err: any) {
-      if (err.name === 'AbortError') return;
+      if (controller.signal.aborted || err.name === 'AbortError') return;
       logwarn('Translation chunk failed:', err);
       // Leave the chunk unmarked so a retry re-requests it, and surface the
       // failure instead of leaving silent holes (SPEC-135 EXT-13).
       setError(err?.message || 'translation failed');
     } finally {
-      chunksInFlightRef.current.delete(chunkIdx);
-      setLoading(false);
+      if (!controller.signal.aborted) {
+        chunksInFlightRef.current.delete(chunkIdx);
+        setLoading(chunksInFlightRef.current.size > 0);
+      }
     }
   }, [l1Code, l2Code]);
 
@@ -142,7 +151,7 @@ export function useTranslateLines(
     for (const chunkIdx of chunks) {
       fetchChunk(chunkIdx);
     }
-  }, [enabled, activeCueIdx, cues.length, fetchChunk, retryToken]);
+  }, [enabled, activeCueIdx, cues.length, fetchChunk, retryToken, resetKey]);
 
   const retry = useCallback(() => {
     // Failed chunks were never marked fetched, so re-running the window effect

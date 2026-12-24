@@ -1,4 +1,5 @@
 import { useEffect, useState, useRef, useCallback } from 'react';
+import type { WatchTrack } from '@langplayer/utils';
 import type { SubtitleLine } from '@langplayer/shared';
 import { PYTHON_API_URL } from '@/lib/api-url';
 import { logerr } from '@/lib/logger';
@@ -25,6 +26,7 @@ export function useSubtitleTranslation(
   activeIndex?: number,
   /** Optional per-line term to emphasize (parallel to l2Lines). */
   highlightForms?: (string | null | undefined)[],
+  watch?: WatchTrack,
 ): { translatedLines: SubtitleLine[]; loading: boolean; progress: number; error: string | null; retry: () => void } {
   const [translatedLines, setTranslatedLines] = useState<SubtitleLine[]>([]);
   // The l2Lines identity the current translatedLines belong to. While the
@@ -52,9 +54,9 @@ export function useSubtitleTranslation(
     setTranslatedLinesFor(l2Lines);
     setTranslatedLines([]);
     setProgress(0);
-    setLoading(enabled && l2Lines.length > 0);
+
     setError(null);
-  }, [l2Lines]);
+  }, [l2Lines, l1, l2, watch]);
 
   const translateChunk = useCallback(async (
     chunkIdx: number,
@@ -67,28 +69,31 @@ export function useSubtitleTranslation(
     const chunk = l2Lines.slice(start, end).map((s) => s.line);
 
     try {
-      const res = await fetch(`${PYTHON_API_URL}/translate_array`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          texts: chunk,
-          l1,
-          l2,
-          ...(highlightForms
-            ? { forms: chunk.map((_, i) => highlightForms[start + i] ?? null) }
-            : {}),
-        }),
-        signal: controller.signal,
-      });
+      const res = watch
+        ? await watch.batch('translate', start, end - start, controller.signal, l1)
+        : await fetch(`${PYTHON_API_URL}/translate_array`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              texts: chunk,
+              l1,
+              l2,
+              ...(highlightForms
+                ? { forms: chunk.map((_, i) => highlightForms[start + i] ?? null) }
+                : {}),
+            }),
+            signal: controller.signal,
+          });
 
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
 
       const data = await res.json();
+      if (controller.signal.aborted) return 'aborted';
       const translated: string[] = data.translated_texts ?? [];
 
       // Guard against malformed responses — don't mark the chunk done if we
       // got fewer translations than lines.
-      if (translated.length < chunk.length) {
+      if (translated.length !== chunk.length) {
         logerr(`Translation chunk ${chunkIdx}: expected ${chunk.length}, got ${translated.length}`);
         return 'error';
       }
@@ -112,18 +117,10 @@ export function useSubtitleTranslation(
       logerr('Translation chunk failed:', err);
       return 'error';
     }
-  }, [l2Lines, l1, l2, highlightForms]);
+  }, [l2Lines, l1, l2, highlightForms, watch]);
 
-  // Watcher: restart translation when the playhead moves into a new chunk region.
-  useEffect(() => {
-    if (!enabled || l2Lines.length === 0) return;
-    const next = _pickNextChunk(activeIndex, translatedChunksRef.current, totalChunks);
-    if (next !== -1) {
-      setRetryCounter((c) => c + 1);
-    }
-  }, [activeIndex, enabled, l2Lines.length, totalChunks]);
-
-  // Translation loop — translates lookahead chunks, then stops.
+  // The running loop already follows the playhead. Wake only an idle loop.
+  const running = useRef(false);
   useEffect(() => {
     if (!enabled || l2Lines.length === 0) {
       setLoading(false);
@@ -159,9 +156,22 @@ export function useSubtitleTranslation(
       }
     };
 
-    run();
+    running.current = true;
+    // React may immediately discard a mount. Do not dispatch its first batch.
+    void Promise.resolve().then(() => {
+      if (!controller.signal.aborted) return run();
+    }).finally(() => {
+      if (!controller.signal.aborted) running.current = false;
+    });
     return () => { controller.abort(); };
   }, [enabled, l2Lines, l1, l2, totalChunks, translateChunk, retryCounter]);
+
+  useEffect(() => {
+    if (enabled && totalChunks && !running.current &&
+        _pickNextChunk(activeIndex, translatedChunksRef.current, totalChunks) !== -1) {
+      setRetryCounter(c => c + 1);
+    }
+  }, [activeIndex, enabled, totalChunks]);
 
   const retry = useCallback(() => {
     setRetryCounter((c) => c + 1);
@@ -186,6 +196,7 @@ function _pickNextChunk(
     ? Math.floor(activeIndex / CHUNK_SIZE)
     : 0;
 
+  if (prio >= totalChunks) return -1;
   if (!done.has(prio)) return prio;
 
   for (let radius = 1; radius <= LOOKAHEAD_CHUNKS; radius++) {

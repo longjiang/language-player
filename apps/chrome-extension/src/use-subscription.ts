@@ -30,6 +30,8 @@ interface SubscriptionInfo {
 }
 
 export interface UseSubscriptionResult {
+  confirmed: boolean;
+  generation: number;
   isPro: boolean;
   isLifetime: boolean;
   /** True until the first authoritative answer (or the cached plan) is known.
@@ -57,6 +59,8 @@ interface CachedPlan {
 }
 
 interface SubState {
+  confirmed: boolean;
+  generation: number;
   loaded: boolean;
   isPro: boolean;
   isLifetime: boolean;
@@ -66,6 +70,8 @@ interface SubState {
 
 const EMPTY_STATE: SubState = {
   loaded: false,
+  confirmed: false,
+  generation: 0,
   isPro: false,
   isLifetime: false,
   isExpired: false,
@@ -86,7 +92,7 @@ function publish(patch: Partial<SubState>): void {
 }
 
 /** Derive the Pro flags from a subscription record (same rule as web/mobile). */
-function derive(sub: SubscriptionInfo | null): Omit<SubState, 'loaded'> {
+function derive(sub: SubscriptionInfo | null): Omit<SubState, 'loaded' | 'confirmed' | 'generation'> {
   const planType = sub?.type ?? 'free';
   const lifetime = planType === 'lifetime';
   const expiresOn = sub?.expires_on
@@ -137,12 +143,14 @@ async function clearCachedPlan(): Promise<void> {
  * replace the state; `failed` keeps whatever we already knew (the hydrated
  * cache or the previous check), which is the SPEC-053 rule.
  */
-async function checkSubscription(): Promise<void> {
+async function checkSubscription(generation: number): Promise<void> {
   const auth = await getAuthState();
+  if (generation !== state.generation) return;
   if (!auth) {
     // Logged out is authoritative: a signed-out learner is free.
     await clearCachedPlan();
-    publish({ ...derive(null), loaded: true });
+    if (generation !== state.generation) return;
+    publish({ ...derive(null), loaded: true, confirmed: true });
     log('[LP Extension] subscription: no session — free');
     return;
   }
@@ -150,15 +158,17 @@ async function checkSubscription(): Promise<void> {
   // Hydrate the last known plan for THIS user before the network check, so a
   // Pro learner's first paint is Pro even offline.
   const cached = await readCachedPlan();
-  if (cached && cached.userId === auth.userId) {
-    publish({ ...derive(cached.sub), loaded: true });
+  if (generation !== state.generation) return;
+  if (cached && cached.userId === auth.userId && !state.confirmed) {
+    publish({ ...derive(cached.sub), loaded: true, confirmed: false });
     log('[LP Extension] subscription: hydrated last known plan', {
       isPro: derive(cached.sub).isPro,
       checkedAt: cached.checkedAt,
     });
-  } else if (cached) {
+  } else if (cached && cached.userId !== auth.userId) {
     // Another account's plan must never leak into this session.
     await clearCachedPlan();
+    if (generation !== state.generation) return;
   }
 
   let status = 0;
@@ -174,17 +184,18 @@ async function checkSubscription(): Promise<void> {
   }
 
   const outcome = classifySubscriptionResponse(status, body);
+  if (generation !== state.generation) return;
   if (outcome.kind === 'sub') {
     const sub = outcome.sub as unknown as SubscriptionInfo;
     const derived = derive(sub);
-    publish({ ...derived, loaded: true });
+    publish({ ...derived, loaded: true, confirmed: true });
     await writeCachedPlan(auth.userId, sub);
     log('[LP Extension] subscription: authoritative', {
       type: sub.type ?? 'free',
       isPro: derived.isPro,
     });
   } else if (outcome.kind === 'none') {
-    publish({ ...derive(null), loaded: true });
+    publish({ ...derive(null), loaded: true, confirmed: true });
     await writeCachedPlan(auth.userId, null);
     log('[LP Extension] subscription: authoritative free');
   } else {
@@ -207,16 +218,30 @@ function loadSubscription(force = false): Promise<void> {
   if (!force && state.loaded && Date.now() - lastCheckAt < MIN_CHECK_INTERVAL_MS) {
     return Promise.resolve();
   }
-  loadPromise = checkSubscription()
+  const generation = state.generation;
+  loadPromise = checkSubscription(generation)
     .catch((err) => {
+      if (generation !== state.generation) return;
       logwarn('[LP Extension] subscription check crashed', err);
       publish({ loaded: true });
     })
     .finally(() => {
+      if (generation !== state.generation) return;
       loadPromise = null;
       lastCheckAt = Date.now();
     });
   return loadPromise;
+}
+
+// One listener across consumers. Obsolete checks cannot publish after sign-out.
+function onStorageChange(changes: Record<string, chrome.storage.StorageChange>, area: string) {
+  const change = changes.lpv_auth;
+  if (area !== 'local' || !change) return;
+  if (!change.newValue?.userId || change.oldValue?.userId !== change.newValue.userId) {
+    publish({ ...EMPTY_STATE, generation: state.generation + 1 });
+    loadPromise = null;
+  }
+  void loadSubscription(true);
 }
 
 export function useSubscription(): UseSubscriptionResult {
@@ -229,23 +254,21 @@ export function useSubscription(): UseSubscriptionResult {
     sync();
     void loadSubscription();
 
-    // Login/logout (including from another extension context) invalidates the
-    // answer and forces a fresh check.
-    const onStorageChange = (
-      changes: { [key: string]: chrome.storage.StorageChange },
-      area: string,
-    ) => {
-      if (area !== 'local' || !changes.lpv_auth) return;
-      void loadSubscription(true);
-    };
-    chrome.storage.onChanged.addListener(onStorageChange);
+    if (listeners.size === 1) chrome.storage.onChanged.addListener(onStorageChange);
     return () => {
       listeners.delete(sync);
-      chrome.storage.onChanged.removeListener(onStorageChange);
+      if (!listeners.size) {
+        chrome.storage.onChanged.removeListener(onStorageChange);
+        // Auth can change while the panel has no listeners.
+        state = { ...EMPTY_STATE, generation: state.generation + 1 };
+        loadPromise = null;
+      }
     };
   }, [sync]);
 
   return {
+    confirmed: snapshot.confirmed,
+    generation: snapshot.generation,
     isPro: snapshot.isPro,
     isLifetime: snapshot.isLifetime,
     loading: !snapshot.loaded,

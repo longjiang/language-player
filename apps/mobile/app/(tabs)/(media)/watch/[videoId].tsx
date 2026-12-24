@@ -5,6 +5,7 @@ import { useIsFocused, useLocalSearchParams } from 'expo-router';
 import * as SecureStore from 'expo-secure-store';
 import { ReportVideo } from '@/components/video/ReportVideo';
 import { useLanguage } from '@/contexts/LanguageContext';
+import { useWatchTrack } from '@/hooks/use-watch-track';
 import { useAuth } from '@/contexts/AuthContext';
 import { useT } from '@/hooks/use-t';
 import { localizedError } from '@/lib/errors';
@@ -35,9 +36,9 @@ import { YouTubeChannelCard } from '@/components/video/YouTubeChannelCard';
 import { AddToPlaylistDialog } from '@/components/video/AddToPlaylistDialog';
 import { PYTHON_API_URL } from '@/lib/api-url';
 import { ICON_MUTED, ICON_DESTRUCTIVE } from '@/lib/theme-colors';
-import { parseSubtitleCSV, parseNotes } from '@langplayer/utils';
+import { parseNotes } from '@langplayer/utils';
 import { AlertCircle } from 'lucide-react-native';
-import { SITE_ORIGIN, SUPPORTED_L2S, type SubtitleSyncedLine, type YouTubeVideo } from '@langplayer/shared';
+import { SITE_ORIGIN, SUPPORTED_L2S, type YouTubeVideo } from '@langplayer/shared';
 
 const WATCH_POS_PREFIX = 'lp-watch-pos-';
 const SAVE_POS_INTERVAL = 5000;
@@ -116,8 +117,9 @@ export default function WatchScreen() {
   // Visible height of the player column (SPEC-010 wide layout) — the player
   // contain-fits against this so a non-16:9 video renders larger.
   const [playerAvailHeight, setPlayerAvailHeight] = useState(0);
-  const [subtitleLines, setSubtitleLines] = useState<SubtitleSyncedLine[]>([]);
-  const [subtitleStartTimes, setSubtitleStartTimes] = useState<number[]>([]);
+  const watch = useWatchTrack(videoId, l2Code);
+  const subtitleLines = watch.lines;
+  const subtitleStartTimes = useMemo(() => subtitleLines.map(l => l.starttime), [subtitleLines]);
   const [playlistDialogOpen, setPlaylistDialogOpen] = useState(false);
   /** Active transcript/queue/info/ai panel tab (controlled so AI timestamp
    *  clicks can switch back to the transcript). */
@@ -162,7 +164,7 @@ export default function WatchScreen() {
 
   // Token cache — use Directus video ID (not YouTube ID)
   const { cache: tokenCache, loaded: tokenCacheLoaded } = useVideoTokenCache(
-    video?.id ?? '',
+    watch.track?.full ? video?.id ?? '' : '',
     l2Code,
   );
 
@@ -267,27 +269,18 @@ export default function WatchScreen() {
     };
   }, [videoId]);
 
-  // Fetch video metadata + subtitles
+  // Metadata stays mounted through transcript entitlement changes.
   useEffect(() => {
     if (!videoId) return;
     let cancelled = false;
     setLoading(true);
     setPanelTab(tab => tab === 'ai' ? 'transcript' : tab);
-    setSubtitleLines([]);
-    setSubtitleStartTimes([]);
     setError(null);
 
     (async () => {
       try {
-        // Single endpoint: queries Directus, falls back to YouTube.
-        // SPEC-029: mobile consumes SERVER-normalized captions (full mode), so
-        // for a freshly imported video this can take well over 15s while the
-        // server fetches YouTube metadata + raw captions and LLM-normalizes
-        // them (~20s observed for a cold import). The old 15s AbortSignal
-        // timeout fired first, cancelled the fetch, and surfaced a bogus
-        // "video unavailable" error. 60s gives the cold path room to finish.
         const res = await fetch(
-          `${PYTHON_API_URL}/videos?youtube_id=${encodeURIComponent(videoId)}&subs_l2=1&l2=${l2Code}`,
+          `${PYTHON_API_URL}/videos?youtube_id=${encodeURIComponent(videoId)}&l2=${encodeURIComponent(l2Code)}`,
           { signal: AbortSignal.timeout(60000) },
         );
         if (!res.ok) throw new Error(t('msg.video_unavailable'));
@@ -330,56 +323,6 @@ export default function WatchScreen() {
           aspect_ratio: typeof v.aspect_ratio === 'number' ? v.aspect_ratio : null,
         });
 
-        // Parse subtitles
-        let lines: { line: string; starttime: number }[] = [];
-
-        // If video was in Directus, subs_l2 is a raw CSV string
-        if (rawVideo.subs_l2 && typeof rawVideo.subs_l2 === 'string' && rawVideo.subs_l2.length > 100) {
-          lines = parseSubtitleCSV(rawVideo.subs_l2);
-        }
-        // If video was from YouTube fallback, lines are in data.lines
-        else if (data.lines && Array.isArray(data.lines)) {
-          lines = data.lines.map((l: any) => ({
-            line: l.line ?? l.text ?? '',
-            starttime: l.starttime ?? l.start ?? 0,
-          }));
-        }
-
-        // Imported video (not in our DB) or DB video without saved subs: the
-        // /videos response has no lines — fetch captions from YouTube through
-        // the captions endpoint (same best-locale logic Nuxt uses).
-        if (lines.length === 0) {
-          try {
-            // Same generous timeout as the /videos fetch above: this cold path
-            // also normalizes the transcript server-side (SPEC-029 full mode),
-            // which can take well over 15s on a freshly imported video.
-            const captionsRes = await fetch(
-              `${PYTHON_API_URL}/get_best_l2_subs?v=${encodeURIComponent(videoId)}&l2=${l2Code}`,
-              { signal: AbortSignal.timeout(60000) },
-            );
-            if (captionsRes.ok) {
-              const captions: any[] | null = await captionsRes.json();
-              if (Array.isArray(captions)) {
-                lines = captions.map((c: any) => ({
-                  line: c.text ?? '',
-                  starttime: c.start ?? 0,
-                }));
-              }
-            }
-          } catch {
-            // Captions fallback failed — show the video without subtitles.
-          }
-        }
-
-        if (!cancelled && lines.length > 0) {
-          const synced: SubtitleSyncedLine[] = lines.map((l) => ({
-            starttime: l.starttime,
-            l2Line: l.line,
-            l1Line: '',
-          }));
-          setSubtitleLines(synced);
-          setSubtitleStartTimes(synced.map((l) => l.starttime));
-        }
       } catch (err: any) {
         if (!cancelled) setError(localizedError(t, err, 'msg.video_unavailable'));
       } finally {
@@ -606,10 +549,12 @@ export default function WatchScreen() {
     <TranscriptQueuePanel
       activeTab={panelTab}
       onTabChange={setPanelTab}
-      transcript={loading ? (
+      transcript={watch.failed ? (
+        <Text className="text-destructive">{t('msg.failed_to_load_transcript')}</Text>
+      ) : loading || !watch.track ? (
         <View className="flex-1 justify-center">{videoLoadStatus}</View>
       ) : (
-        <SubtitleDisplay
+        <SubtitleDisplay watch={watch.track} showLimit={watch.showLimit}
           lines={subtitleLines}
           activeLineIndex={activeLineIndex}
           currentTime={playback.karaokeMode ? currentTime : 0}
@@ -721,7 +666,7 @@ export default function WatchScreen() {
                     bandLayoutTopRef.current = e.nativeEvent.layout.y;
                   }}
                 >
-                  <SubtitleDisplay
+                  <SubtitleDisplay watch={watch.track} showLimit={watch.showLimit}
                     singleLine
                     overlay
                     lines={subtitleLines}
@@ -800,7 +745,7 @@ export default function WatchScreen() {
                     playlistDisabled={playlistDisabled}
                   />
                 </View>
-                <SubtitleDisplay
+                <SubtitleDisplay watch={watch.track} showLimit={watch.showLimit}
                   singleLine
                   lines={subtitleLines}
                   activeLineIndex={activeLineIndex}

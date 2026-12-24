@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef, useMemo } from 'react';
+import { useEffect, useState, useMemo } from 'react';
 import { useVideos } from '@langplayer/api-client';
 import { logwarn } from '@/lib/logger';
 
@@ -24,41 +24,26 @@ class TokenCache {
  */
 export function useVideoTokenCache(videoId: string, l2Code: string) {
   const { getVideoTokenCache } = useVideos();
-  const cache = useRef(new TokenCache());
-  const [loaded, setLoaded] = useState(false);
+  // A new video or a transition to preview must immediately drop the old cache.
+  const source = useMemo(() => ({ videoId, l2Code, cache: new TokenCache() }), [videoId, l2Code]);
+  const [ready, setReady] = useState<TokenCache | null>(null);
 
   useEffect(() => {
-    if (!l2Code) return;
-    // No Directus video id (imported video, not in our DB): there is nothing
-    // to pre-lemmatize, so mark the cache as loaded immediately. TokenizedText
-    // then falls through to the on-the-fly lemmatization pipeline instead of
-    // waiting forever for a cache that will never arrive.
-    if (!videoId) {
-      cache.current = new TokenCache();
-      setLoaded(true);
-      return;
-    }
-
-    // Reset for new video — clear stale cache and mark as loading.
-    cache.current = new TokenCache();
-    setLoaded(false);
-
-    const controller = new AbortController();
-
-    getVideoTokenCache(videoId, l2Code)
-      .then((data) => {
-        if (controller.signal.aborted) return;
-        if (data && typeof data === 'object') cache.current.load(data);
-        setLoaded(true);
+    if (!source.videoId || !source.l2Code) return;
+    let cancelled = false;
+    void getVideoTokenCache(source.videoId, source.l2Code)
+      .then(data => {
+        if (cancelled) return;
+        if (data && typeof data === 'object') source.cache.load(data);
+        setReady(source.cache);
       })
-      .catch((err) => {
-        if (controller.signal.aborted) return;
+      .catch(err => {
+        if (cancelled) return;
         logwarn('[VideoTokenCache] Failed to load:', err);
-        setLoaded(true); // still mark loaded so TokenizedText falls through to lemmatizeText()
+        setReady(source.cache);
       });
+    return () => { cancelled = true; };
+  }, [source, getVideoTokenCache]);
 
-    return () => controller.abort();
-  }, [videoId, l2Code]);
-
-  return useMemo(() => ({ cache: cache.current, loaded }), [loaded]);
+  return { cache: source.cache, loaded: !videoId || ready === source.cache };
 }
