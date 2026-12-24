@@ -102,7 +102,7 @@ interface RubyTokenSpanProps {
   firstLemma: string | null;
   linkUrl: string | null;
   l2Code: string;
-  quizMode: boolean;
+  quizBlanking: boolean;
   popupEnabled: boolean;
   rubyPull: number;
   readingSize: number;
@@ -120,7 +120,7 @@ export const RubyTokenSpan = memo(function RubyTokenSpan(props: RubyTokenSpanPro
     index, word, displayText, pronunciation, hasRuby, reserveRubySlot, isBlanked, isHighlighted, isLink,
     isBoldFormat, isItalicFormat, isCodeFormat, isStrikethroughFormat, isSearchHighlight, isSpeechHighlight, isSavedWord, isTokenSelected, isKaraokeDimmed, karaokeDimOpacity, showByeonggi, byeonggiText,
     showQuickGloss, quickGlossDef, quickGlossLang, showDefinition, showInterlinear, trimmedDef, firstLemma,
-    linkUrl, l2Code, quizMode, popupEnabled, rubyPull, readingSize, baseLeading, textStyle, textColor,
+    linkUrl, l2Code, quizBlanking, popupEnabled, rubyPull, readingSize, baseLeading, textStyle, textColor,
     onOpenLink, onPressWord, onReveal,
   } = props;
   const overlayText = textColor === 'text-primary-foreground';
@@ -141,12 +141,13 @@ export const RubyTokenSpan = memo(function RubyTokenSpan(props: RubyTokenSpanPro
   }, [hasRuby, pronunciation, displayText, l2Code]);
 
   const handlePress = () => {
-    if (linkUrl && !popupEnabled) {
-      onOpenLink?.(linkUrl);
+    if (quizBlanking) {
+      onReveal(index);
       return;
     }
-    if (quizMode) {
-      onReveal(index);
+    if (isBlanked) return;
+    if (linkUrl && !popupEnabled) {
+      onOpenLink?.(linkUrl);
       return;
     }
     if (popupEnabled) {
@@ -267,7 +268,7 @@ export const RubyTokenFlat = memo(function RubyTokenFlat(props: RubyTokenSpanPro
   const {
     index, word, displayText, pronunciation, hasRuby, reserveRubySlot, isBlanked, isHighlighted, isLink,
     isBoldFormat, isItalicFormat, isCodeFormat, isStrikethroughFormat, isSearchHighlight, isSpeechHighlight, isSavedWord, isTokenSelected, isKaraokeDimmed, karaokeDimOpacity, showByeonggi, byeonggiText,
-    showQuickGloss, quickGlossDef, firstLemma, linkUrl, l2Code, quizMode, popupEnabled,
+    showQuickGloss, quickGlossDef, firstLemma, linkUrl, l2Code, quizBlanking, popupEnabled,
     rubyPull, readingSize, baseLeading, textStyle, textColor, onOpenLink, onPressWord, onReveal,
   } = props;
   const overlayText = textColor === 'text-primary-foreground';
@@ -285,12 +286,13 @@ export const RubyTokenFlat = memo(function RubyTokenFlat(props: RubyTokenSpanPro
   }, [hasRuby, pronunciation, displayText, l2Code]);
 
   const handlePress = () => {
-    if (linkUrl && !popupEnabled) {
-      onOpenLink?.(linkUrl);
+    if (quizBlanking) {
+      onReveal(index);
       return;
     }
-    if (quizMode) {
-      onReveal(index);
+    if (isBlanked) return;
+    if (linkUrl && !popupEnabled) {
+      onOpenLink?.(linkUrl);
       return;
     }
     if (popupEnabled) {
@@ -383,6 +385,8 @@ export interface ParagraphTapAction {
   lemma: string | null;
   pronunciation: string | null;
   linkUrl: string | null;
+  quizBlanking: boolean;
+  isBlanked: boolean;
 }
 
 interface RubyTextParagraphBlockProps {
@@ -405,7 +409,6 @@ interface RubyTextParagraphBlockProps {
   isRtl: boolean;
   textAlign?: 'left' | 'center' | 'right';
   fontWeight?: 'normal' | 'bold';
-  quizMode: boolean;
   popupEnabled: boolean;
   onOpenLink?: (href: string) => void;
   onPressWord: PressWordHandler;
@@ -441,7 +444,6 @@ export const RubyTextParagraphBlock = memo(function RubyTextParagraphBlock(props
     isRtl,
     textAlign,
     fontWeight,
-    quizMode,
     popupEnabled,
     onOpenLink,
     onPressWord,
@@ -456,19 +458,20 @@ export const RubyTextParagraphBlock = memo(function RubyTextParagraphBlock(props
   const handleTokenTap = useCallback((tokenId: number) => {
     const tap = taps[tokenId];
     if (!tap) return;
-    if (tap.linkUrl && !popupEnabled) {
-      onOpenLink?.(tap.linkUrl);
+    if (tap.quizBlanking) {
+      onReveal(tokenId);
       return;
     }
-    if (quizMode) {
-      onReveal(tokenId);
+    if (tap.isBlanked) return;
+    if (tap.linkUrl && !popupEnabled) {
+      onOpenLink?.(tap.linkUrl);
       return;
     }
     if (popupEnabled) {
       log(`[TokenizedText] ⏱ TOKEN-PRESS t=${Date.now()} word="${tap.word}" index=${tokenId}`);
       onPressWord(tokenId, tap.word, tap.lemma, tap.pronunciation, tap.linkUrl);
     }
-  }, [taps, quizMode, popupEnabled, onOpenLink, onPressWord, onReveal]);
+  }, [taps, popupEnabled, onOpenLink, onPressWord, onReveal]);
 
   return (
     <RubyTextParagraph
@@ -524,7 +527,7 @@ interface PlainTokenSpanProps {
   firstLemma: string | null;
   tokenPron: string | null;
   linkUrl: string | null;
-  quizMode: boolean;
+  quizBlanking: boolean;
   popupEnabled: boolean;
   textColor: string;
   textStyle: { fontSize?: number; fontFamily?: string; lineHeight?: number; textAlign?: 'left' | 'center' | 'right' };
@@ -539,17 +542,18 @@ export const PlainTokenSpan = memo(function PlainTokenSpan(props: PlainTokenSpan
   const {
     index, word, displayText, isWordToken, isBlanked, isHighlighted, isLink, isSearchHighlight, isSpeechHighlight,
     isBoldFormat, isItalicFormat, isCodeFormat, isStrikethroughFormat, isSavedWord, isTokenSelected, isPressed, isKaraokeDimmed, karaokeDimOpacity, showByeonggi, byeonggiText,
-    showQuickGloss, quickGlossDef, quickGlossLang, firstLemma, tokenPron, linkUrl, quizMode, popupEnabled,
+    showQuickGloss, quickGlossDef, quickGlossLang, firstLemma, tokenPron, linkUrl, quizBlanking, popupEnabled,
     textColor, textStyle, onOpenLink, onPressWord, onReveal, onPressIn, onPressOut,
   } = props;
 
   const handlePress = () => {
-    if (linkUrl && !popupEnabled) {
-      onOpenLink?.(linkUrl);
+    if (quizBlanking) {
+      onReveal(index);
       return;
     }
-    if (quizMode) {
-      onReveal(index);
+    if (isBlanked) return;
+    if (linkUrl && !popupEnabled) {
+      onOpenLink?.(linkUrl);
       return;
     }
     if (popupEnabled && isWordToken) {

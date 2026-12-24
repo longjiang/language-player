@@ -39,6 +39,7 @@ import { lookupOfflineManyByL2 } from '@/lib/dictionary-db';
 import { isOfflineModeEnabled } from '@/lib/offline-mode';
 import { transcriptSpacing } from '@/lib/transcript-spacing';
 import { computeRubyLayout, typeFaceFontFamily, useMobileRubyColors } from '@/lib/ruby-layout';
+import { isSavedQuizBlank } from '@/lib/quiz-blanking';
 import { getWordDifficulty, type WordDifficulty } from '@/lib/word-difficulty';
 import { PlainTokenSpan, RubyTextParagraphBlock, RubyTokenFlat, RubyTokenSpan, type ParagraphRun, type ParagraphTapAction, type PressWordHandler } from '@/components/tokenized-text-spans';
 import type { GridLine } from '@/lib/aligned-translation';
@@ -939,13 +940,16 @@ function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTe
         const word = token.text;
         const tokenDisplayText = convertedTexts.get(word) ?? word;
         const isWordToken = token.lemmas.length > 0;
-        const isHighlightedToken = tokenMatchesOrContainsTerm(token) || tokenHasTargetEntry(token);
+        const isHighlightedToken = highlightsOccurrence(i) || tokenMatchesOrContainsTerm(token) || tokenHasTargetEntry(token);
         // Effective reading: the saved entry's own reading when its head word is
         // exactly this surface form, otherwise the lemmatizer pronunciation.
         const { firstDef: tokenFirstDef, savedWordId: tokenSavedWordId, reading: tokenReading } =
           getTokenEntryData(token);
+        const isSavedToken = highlightSaved !== false && !!savedRecordForToken(token);
+        const quizBlanking = isSavedQuizBlank(quizMode, isSavedToken, isWordToken, revealedTokens.has(i));
+        const isBlanked = quizBlanking || (isWordToken && blankHighlighted && isHighlightedToken);
         let displayText = tokenDisplayText;
-        if (quizMode && !revealedTokens.has(i) || (blankHighlighted && isHighlightedToken)) {
+        if (isBlanked) {
           displayText = '＿'.repeat(Math.max(1, word.length));
         } else if (
           replaceWithPhonetics && isWordToken && shouldShowPhonetics(token)
@@ -957,8 +961,7 @@ function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTe
         // paragraph now renders the gloss inline as a run, so `rendered` must
         // reproduce ` (‘def’) ` byte-for-byte to keep selection offsets correct.
         // Mirrors the paragraph path's showQuickGloss + gloss-run text exactly.
-        const isSavedToken = highlightSaved !== false && !!savedRecordForToken(token);
-        if (isSavedToken && quickGlossEnabled && !isHighlightedToken) {
+        if (isSavedToken && quickGlossEnabled && !quizBlanking && (!isHighlightedToken || quickGlossOnBlank)) {
           const firstLemma = token.lemmas[0]?.lemma;
           const firstDef = tokenFirstDef;
           const savedWordId = tokenSavedWordId;
@@ -980,7 +983,7 @@ function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTe
     selectionDictionary, displayTokens, convertedTexts, quizMode, blankHighlighted, revealedTokens,
     replaceWithPhonetics, shouldShowPhonetics, phoneticsOnHighlight,
     tokenMatchesOrContainsTerm, tokenHasTargetEntry, leadingIndent,
-    highlightSaved, savedRecordForToken, quickGlossEnabled, l1Glosses, getTokenEntryData,
+    highlightSaved, savedRecordForToken, quickGlossEnabled, quickGlossOnBlank, l1Glosses, getTokenEntryData, tokenRanges, highlightSourceRange,
   ]);
 
   // Lookup term for the selection popup — the selected text as displayed
@@ -1678,16 +1681,16 @@ function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTe
                 && (!isHighlighted || phoneticsOnHighlight)
                 ? tokenReading
                 : traditionalText;
-              const isRevealed = revealedTokens.has(i);
-              const isBlanked = quizMode && !isRevealed || (blankHighlighted && isHighlighted);
+              const isSaved = highlightSaved !== false && !!savedRecordForToken(token);
+              const isQuizBlanking = isSavedQuizBlank(quizMode, isSaved, true, revealedTokens.has(i));
+              const isBlanked = isQuizBlanking || (blankHighlighted && isHighlighted);
               // L1 glosses are keyed by lookup text + saved entry id so two
               // tokens of the same text saved under different entries each get
               // their own gloss; the bare-text fallback covers older state.
               const l1GlossDef = l1Glosses[`${firstLemma ?? word}:${savedWordId ?? ''}`] ?? l1Glosses[firstLemma ?? word] ?? l1Glosses[word] ?? null;
               const quickGlossDef = l1GlossDef ?? firstDef;
-              const showByeonggi = byeonggiEnabled && !!byeonggiText && !suppressSelectionDecorations;
+              const showByeonggi = !isBlanked && byeonggiEnabled && !!byeonggiText && !suppressSelectionDecorations;
               const showTokenPhonetics = shouldShowPhonetics(token);
-              const isSaved = highlightSaved !== false && !!savedRecordForToken(token);
 
               // Trim the interlinear definition to the word's length + 2 chars
               // (one extra character on each side), scaled up because definition
@@ -1706,7 +1709,7 @@ function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTe
               // includes the gloss run, so the selection map (selectionMap below)
               // reproduces it byte-for-byte to keep drag-select offsets correct.
               // Byeonggi stays suppressed in selection contexts (see showByeonggi).
-              const showQuickGloss = isSaved && quickGlossEnabled && !!quickGlossDef && (!isHighlighted || quickGlossOnBlank);
+              const showQuickGloss = !isQuizBlanking && isSaved && quickGlossEnabled && !!quickGlossDef && (!isHighlighted || quickGlossOnBlank);
               const showInterlinear = showDefinition && !!trimmedDef && !isBlanked;
 
               // Ruby only in actual ruby mode (not when View-based is triggered by showDefinition alone)
@@ -1833,6 +1836,8 @@ function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTe
                   lemma: firstLemma,
                   pronunciation: tokenReading ?? null,
                   linkUrl,
+                  quizBlanking: isQuizBlanking,
+                  isBlanked,
                 });
                 return null;
               }
@@ -1869,7 +1874,7 @@ function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTe
                 linkUrl,
                 l2Code,
                 textColor,
-                quizMode,
+                quizBlanking: isQuizBlanking,
                 popupEnabled,
                 rubyPull,
                 readingSize,
@@ -1908,7 +1913,6 @@ function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTe
                     isRtl={isRtl}
                     textAlign={textAlign}
                     fontWeight={textStyle.fontWeight === 'bold' ? 'bold' : 'normal'}
-                    quizMode={quizMode}
                     popupEnabled={popupEnabled}
                     onOpenLink={onOpenLink}
                     onPressWord={handlePressWord}
@@ -1983,16 +1987,16 @@ function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTe
                 && (!isHighlighted || phoneticsOnHighlight)
                 ? tokenReading
                 : tokenDisplayText;
-              const isRevealed = revealedTokens.has(i);
-              const isBlanked = quizMode && !isRevealed || (blankHighlighted && isHighlighted);
+              const isSaved = highlightSaved !== false && !!savedRecordForToken(token);
+              const isQuizBlanking = isSavedQuizBlank(quizMode, isSaved, isWordToken, revealedTokens.has(i));
+              const isBlanked = isQuizBlanking || (isWordToken && blankHighlighted && isHighlighted);
               // L1 glosses are keyed by lookup text + saved entry id so two
               // tokens of the same text saved under different entries each get
               // their own gloss; the bare-text fallback covers older state.
               const l1GlossDef = l1Glosses[`${firstLemma ?? word}:${savedWordId ?? ''}`] ?? l1Glosses[firstLemma ?? word] ?? l1Glosses[word] ?? null;
               const quickGlossDef = l1GlossDef ?? firstDef;
-              const showByeonggi = byeonggiEnabled && !!byeonggiText && !suppressSelectionDecorations;
-              const isSaved = highlightSaved !== false && !!savedRecordForToken(token);
-              const showQuickGloss = isSaved && quickGlossEnabled && !!quickGlossDef && (!isHighlighted || quickGlossOnBlank);
+              const showByeonggi = !isBlanked && byeonggiEnabled && !!byeonggiText && !suppressSelectionDecorations;
+              const showQuickGloss = !isQuizBlanking && isSaved && quickGlossEnabled && !!quickGlossDef && (!isHighlighted || quickGlossOnBlank);
               const isSavedWord = isSaved && !isHighlighted && !isBlanked;
               const tokenFormat = tokenFormatMap[i] ?? null;
               const isLink = !!tokenFormat?.url;
@@ -2038,7 +2042,7 @@ function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTe
                   firstLemma={firstLemma}
                   tokenPron={tokenPron}
                   linkUrl={linkUrl}
-                  quizMode={quizMode}
+                  quizBlanking={isQuizBlanking}
                   popupEnabled={popupEnabled}
                   textColor={textColor}
                   textStyle={textStyle}
@@ -2155,7 +2159,6 @@ function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTe
         isRtl={plainRubyLayout.isRtl}
         textAlign={textAlign}
         fontWeight={textStyle.fontWeight === 'bold' ? 'bold' : 'normal'}
-        quizMode={false}
         popupEnabled={false}
         onPressWord={() => {}}
         onReveal={() => {}}

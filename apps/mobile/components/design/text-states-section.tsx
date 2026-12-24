@@ -69,7 +69,7 @@ function TokenSpecimen({
         firstLemma={sample.word}
         tokenPron={null}
         linkUrl={null}
-        quizMode={false}
+        quizBlanking={false}
         popupEnabled={false}
         textColor="text-foreground"
         textStyle={{ fontSize: 16, lineHeight: 24 }}

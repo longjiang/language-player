@@ -488,3 +488,7 @@ All 6 TokenizedText settings now fully wired and rendered:
 2. ~~**Phase 5B** (TokenizedText — high impact) — 6 settings in `TokenizedText.tsx`~~ ✅
 3. **Phase 5C** (playback — lower priority) — 3 video player features ✅
 3. ~~Update spec and STATUS.md when complete~~ ✅ Updated
+
+### Saved-word Quiz Mode regression (2026-12-24)
+
+Quiz Mode replaces only unrevealed saved lexical tokens with width-matched blanks; unsaved words, spaces and punctuation remain readable. A blank reveals only that occurrence on tap; ordinary/revealed tokens still open the dictionary. The native selectable paragraph, ruby and flat renderers and selection offsets use the same rule. Do not show quiz-hidden word glosses or phonetics; review-specific highlighted blanks remain independently controlled. This fixes the HSK image-reader report where mobile blanked every lexical token.
