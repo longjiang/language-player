@@ -3,10 +3,12 @@ import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { EpubBookshelf } from './epub-bookshelf';
+import { bookCoverUrl } from '@/lib/shelf-sync';
 import type { EpubSummary } from '@/lib/epub-store';
 import type { ShelfItem } from '@langplayer/shared';
 
-vi.mock('@/lib/shelf-sync', () => ({ bookCoverUrl: async () => '/preview.jpg' }));
+vi.mock('next-auth/react', () => ({ useSession: () => ({ status: 'authenticated', data: { user: { id: 'fixture-owner' } } }) }));
+vi.mock('@/lib/shelf-sync', () => ({ bookCoverUrl: vi.fn(async () => '/preview.jpg') }));
 vi.mock('@/hooks/use-t', () => ({ useT: () => (key: string) => key }));
 vi.mock('next-intl', () => ({ useLocale: () => 'en' }));
 vi.mock('@/lib/language-data', () => ({
@@ -244,6 +246,19 @@ it('shows the JPEG preview while keeping the book online-only', async () => {
   fireEvent.error(preview);
   expect(screen.queryByAltText('')).toBeNull();
   expect(screen.getByText('msg.online_only')).toBeTruthy();
+});
+
+it('reuses a loaded online-only cover when returning to the bookshelf', async () => {
+  vi.mocked(bookCoverUrl).mockClear();
+  const item = shelfItem({ coverFileId: 'return-to-shelf-cover' });
+  const first = renderShelf({ remoteBooks: [item] });
+  expect((await screen.findByAltText('')).getAttribute('src')).toBe('/preview.jpg');
+  first.unmount();
+  renderShelf({ remoteBooks: [item] });
+  // A warmed cover is available on the first render rather than briefly
+  // reverting to a cloud icon, and there is no new signed URL request.
+  expect(screen.getByAltText('').getAttribute('src')).toBe('/preview.jpg');
+  expect(bookCoverUrl).toHaveBeenCalledTimes(1);
 });
 
 describe('provisional book cards', () => {

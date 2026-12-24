@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useEffect, useState, useRef, type ReactNode } from 'react';
 import { useSession } from 'next-auth/react';
+import { bindBookCoverSessionOwner } from '@/lib/book-cover-session-cache';
 
 interface UserDataContextValue {
   /** Always null — the legacy full-blob GET /user-data was removed in WS-8. */
@@ -28,6 +29,7 @@ export function UserDataProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (status === 'loading') return;
+    bindBookCoverSessionOwner(status === 'authenticated' ? userId : null);
 
     // Not authenticated — clear any stale data
     if (status !== 'authenticated' || !userId) {

@@ -869,3 +869,15 @@ Phases 5–8 each need a host round-trip probe (SPEC-113 § Verification) before
 - **ADR-0034 / ADR-0053** — the pro-gate and storage decisions amended in ADR-0058.
 - **SPEC-041** — account deletion must remove shelf rows and bytes.
 - **SPEC-039 / ADR-0023** — Flask is the only gateway, and the subscription check is the plan source.
+
+### 2026-12-24 — browser-managed session cover cache (web)
+
+The online-only bookshelf requests covers as they approach the viewport. A
+bounded account-scoped session map retains only signed URL metadata (120
+entries, at most four simultaneous lookups); the browser HTTP cache manages
+the JPEG bytes. Opening and closing books reuses the exact URL until its
+existing token expires, then refreshes it. Sign-out or account switching
+discards the URL map. Signed ebook-cover responses are privately cacheable
+only until that token expires; all other user-file responses retain their prior
+revalidation policy. No extension of token lifetime and no JavaScript-held
+cover bytes, offline book downloads, or changes to online-only status.

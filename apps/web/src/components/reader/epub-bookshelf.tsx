@@ -3,7 +3,8 @@
 import { SearchField } from '@/components/ui/search-field';
 
 import { useEffect, useRef, useState } from 'react';
-import { bookCoverUrl } from '@/lib/shelf-sync';
+import { useSession } from 'next-auth/react';
+import { bindBookCoverSessionOwner, getBookCover, invalidateBookCover, peekBookCover } from '@/lib/book-cover-session-cache';
 import { useLocale } from 'next-intl';
 import { useT } from '@/hooks/use-t';
 import { EpubUpload } from '@/components/reader/epub-upload';
@@ -20,15 +21,53 @@ import { displayLanguageName } from '@/lib/language-data';
 import { bookShelfRowsByRecency } from '@/lib/book-shelf-recency';
 
 function CoverPreview({ fileId }: { fileId: string }) {
-  const [src, setSrc] = useState<string>();
+  const { data: session, status } = useSession();
+  const owner = status === 'authenticated' ? session?.user?.id ?? null : null;
+  const cached = owner ? peekBookCover(owner, fileId) : null;
+  const [loaded, setLoaded] = useState<{ owner: string; fileId: string; src: string } | null>(null);
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const candidate = cached ?? (loaded?.owner === owner && loaded.fileId === fileId ? loaded.src : null);
+  const src = candidate === failedSrc ? null : candidate;
+  const retried = useRef(false);
+  const host = useRef<HTMLSpanElement>(null);
+  const [visible, setVisible] = useState(false);
   useEffect(() => {
+    const element = host.current;
+    if (!element || typeof IntersectionObserver === 'undefined') { setVisible(true); return; }
+    const observer = new IntersectionObserver(entries => {
+      if (entries.some(entry => entry.isIntersecting)) { setVisible(true); observer.disconnect(); }
+    }, { rootMargin: '200px' });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+  useEffect(() => {
+    if (status !== 'loading') bindBookCoverSessionOwner(owner);
+    if (!owner || !visible) return;
     let active = true;
-    void bookCoverUrl(fileId).then(url => { if (active) setSrc(url); }, () => {});
+    void getBookCover(owner, fileId).then(url => {
+      if (active) setLoaded({ owner, fileId, src: url });
+    }, () => {});
     return () => { active = false; };
-  }, [fileId]);
-  if (!src) return null;
-  // eslint-disable-next-line @next/next/no-img-element
-  return <img src={src} alt="" referrerPolicy="no-referrer" className="absolute inset-0 h-full w-full object-cover" onError={() => setSrc(undefined)} />;
+  }, [owner, fileId, visible, status]);
+  return (
+    <span ref={host} className="absolute inset-0 pointer-events-none">
+      {src && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={src} alt="" referrerPolicy="no-referrer" className="absolute inset-0 h-full w-full object-cover"
+          onError={() => {
+            if (owner) invalidateBookCover(owner, fileId, src);
+            setFailedSrc(src);
+            setLoaded(null);
+            if (owner && !retried.current) {
+              retried.current = true;
+              void getBookCover(owner, fileId).then(url => {
+                if (url !== src) setLoaded({ owner, fileId, src: url });
+              }, () => {});
+            }
+          }} />
+      )}
+    </span>
+  );
 }
 
 interface EpubBookshelfProps {
