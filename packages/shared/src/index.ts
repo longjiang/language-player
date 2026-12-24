@@ -53,3 +53,5 @@ export * from './reader-overlay-timer';
 export * from './pdf-overlay-settings';
 
 export * from './reader-voice-pilot';
+
+export * from './justified-image-layout';

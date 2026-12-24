@@ -25,6 +25,8 @@ export function ShelfImageThumb({
   overlay,
   fallback,
   fill = false,
+  contain = false,
+  onAspectRatio,
   online = true,
   renderPreview,
 }: {
@@ -32,6 +34,8 @@ export function ShelfImageThumb({
   alt: string;
   overlay?: ReactNode;
   fill?: boolean;
+  contain?: boolean;
+  onAspectRatio?: (ratio: number) => void;
   online?: boolean;
   /** Dashboard-only opt-in: delegate saved image rendering without changing the library. */
   renderPreview?: (src: string | null, fallback: ReactNode, onMissing: () => void) => ReactNode;
@@ -81,7 +85,11 @@ export function ShelfImageThumb({
           <img
             src={src}
             alt={alt}
-            className={fill ? 'block h-full w-full object-cover' : 'block h-auto w-full'}
+            className={fill ? `block h-full w-full ${contain ? 'object-contain' : 'object-cover'}` : 'block h-auto w-full'}
+            onLoad={(event) => {
+              const { naturalWidth, naturalHeight } = event.currentTarget;
+              if (naturalWidth > 0 && naturalHeight > 0) onAspectRatio?.(naturalWidth / naturalHeight);
+            }}
             onError={() => {
               log('[LP Web] Shelf: thumbnail failed to load', { sha256: sha256.slice(0, 12) });
               setFailed(true);

@@ -36,21 +36,21 @@ import { loadImageGallery, saveImageGallery, takeStagedImageFiles } from '@/lib/
 import { isUnreadableRecordError } from '@/lib/epub-store';
 import { epubStorageErr } from '@/lib/epub-log';
 import { downscaleImage } from '@/lib/downscale-image';
-import { imageFileFromSrc, imageFromHtmlItems } from '@/lib/clipboard-image';
+import { imageFileFromSrc, readClipboardImages } from '@/lib/clipboard-image';
 import {
   FirstEnablePrompt,
   useFirstEnable,
   type ShelfCandidate,
   type ShelfRemoval,
 } from '@/components/reader/shelf-first-enable-prompt';
-import { IMAGE_SYNC_MAX_BYTES, FREE_SHELF_PER_LANGUAGE, PRO_SHELF_PER_LANGUAGE, admitImage, dashboardShelfImageSha, firstDashboardShelfImage, isImageUnsynced, remoteShelfItems, sortByAddedAt } from '@langplayer/shared';
+import { IMAGE_SYNC_MAX_BYTES, FREE_SHELF_PER_LANGUAGE, PRO_SHELF_PER_LANGUAGE, admitImage, dashboardShelfImageSha, firstDashboardShelfImage, isImageUnsynced, remoteShelfItems, sortByAddedAt, justifiedImageGalleryLayout, imageUploadFormats } from '@langplayer/shared';
 import type { ShelfItem } from '@langplayer/shared';
 import { downloadShelfFile, sha256OfBlob, touchShelfItem } from '@/lib/shelf-sync';
 import { log, logerr, logwarn } from '@/lib/logger';
 import { CONTENT_CONTAINER_WIDTH, READER_DEFAULT_LEADING, readerLeadingPx } from '@/lib/reader-layout';
 import { isReaderTapSuppressed } from '@/lib/reader-tap-guard';
 import {
-  ImageIcon, Loader2, Clipboard, Upload, X, Plus, Maximize2, TriangleAlert, RefreshCw,
+  ImageIcon, Loader2, Clipboard, Upload, X, Maximize2, TriangleAlert, RefreshCw,
   CloudDownload, CloudOff, PanelTopOpen,
 } from 'lucide-react';
 
@@ -270,6 +270,12 @@ export default function ImageReaderPage() {
   useEffect(() => { if (original || !currentId) closePlayback(); }, [original, currentId, closePlayback]);
   const [chromeVisible, setChromeVisible] = useState(false);
   const [windowWidth, setWindowWidth] = useState<number | null>(null);
+  const [galleryWidth, setGalleryWidth] = useState(0);
+  const galleryLayoutRef = useRef<HTMLDivElement>(null);
+  const [galleryRatios, setGalleryRatios] = useState<Record<string, number>>({});
+  const recordGalleryRatio = useCallback((key: string, ratio: number) => {
+    if (Number.isFinite(ratio) && ratio > 0) setGalleryRatios(prev => prev[key] === ratio ? prev : { ...prev, [key]: ratio });
+  }, []);
   const fileInputRef = useRef<HTMLInputElement>(null);
   /** True once the persisted gallery has been loaded. Persisting is a no-op until then. */
   const [initialized, setInitialized] = useState(false);
@@ -1218,37 +1224,11 @@ export default function ImageReaderPage() {
    * cannot read an image (iOS Safari — see `pasteIntoBox`).
    */
   const pasteFromButton = useCallback(async () => {
-    const canRead = typeof navigator.clipboard?.read === 'function';
-    log(`image reader paste: navigator.clipboard.read=${canRead ? 'available' : 'unavailable'}`);
-    if (canRead) {
-      try {
-        const items = await navigator.clipboard.read();
-        for (const item of items) {
-          log(`image reader paste: item types=[${item.types.join(', ')}]`);
-          const imageType = item.types.find((type) => type.startsWith('image/'));
-          if (imageType) {
-            const blob = await item.getType(imageType);
-            const file = new File([blob], `clipboard-${Date.now()}.${imageType.split('/')[1] || 'png'}`, { type: imageType });
-            log(`image reader paste: image via api (${imageType})`);
-            addFiles([file]);
-            return;
-          }
-        }
-        const htmlFile = await imageFromHtmlItems(items, log);
-        if (htmlFile) {
-          log(`image reader paste: image via html-data-url (${htmlFile.type})`);
-          addFiles([htmlFile]);
-          return;
-        }
-        log(`image reader paste: no image in ${items.length} clipboard item(s); opening the paste box`);
-      } catch (err) {
-        // non-info-level: the Clipboard API itself failed (a permission
-        // denial, no user gesture, or the platform refusing image reads) —
-        // the stack is the only evidence of which.
-        logerr(`image reader paste: navigator.clipboard.read failed — ${errMsg(err)}`);
-      }
-    } else {
-      log('image reader paste: no clipboard.read; opening the paste box');
+    const files = await readClipboardImages(navigator.clipboard, log, logerr);
+    if (files.length) {
+      setPasteTargetOpen(false);
+      addFiles(files);
+      return;
     }
     setPasteTargetEmpty(false);
     setPasteTargetOpen(true);
@@ -1447,67 +1427,37 @@ export default function ImageReaderPage() {
     removeImage(entry.id);
   }, [removeImage]);
 
-  // Initial empty-state: the drop zone with file-select + paste buttons.
-  const dropZone = (
+  // The empty and populated shelves share the book-style upload control.
+  const formats = imageUploadFormats(typeof navigator !== 'undefined' &&
+    (/iPad|iPhone|iPod/.test(navigator.userAgent) ||
+      (/Macintosh/.test(navigator.userAgent) &&
+        (navigator.maxTouchPoints > 1 || (/Safari/.test(navigator.userAgent) &&
+          !/Chrome|Chromium|Edg|OPR/.test(navigator.userAgent))))));
+  const uploadCard = (compact: boolean) => (
     <div
       onDrop={handleDrop}
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
-      className={`flex flex-1 flex-col items-center justify-center gap-4 rounded-xl border-2 border-dashed p-10 text-center transition-colors ${
-        dragOver ? 'border-primary bg-primary/5' : 'border-border'
-      }`}
+      className={`flex ${compact ? 'h-full w-full gap-2 p-3' : 'flex-1 gap-4 p-8'} flex-col items-center justify-center rounded-xl border-2 border-dashed text-center transition-colors ${dragOver ? 'border-primary bg-primary/5' : 'border-muted-foreground/30'}`}
     >
-      <ImageIcon className="h-10 w-10 text-muted-foreground" />
-      <div className="space-y-1.5">
-        <p className="text-sm font-medium text-foreground">{t('msg.drop_images_here')}</p>
-        <p className="text-xs text-muted-foreground">{t('msg.image_reader_supported')}</p>
-        <p className="text-xs text-muted-foreground">{t('msg.image_reader_empty')}</p>
+      <Upload className={`${compact ? 'h-6 w-6' : 'h-9 w-9'} text-primary`} aria-hidden="true" />
+      <p className="text-sm font-semibold text-foreground">{t('msg.image_upload_drop')}</p>
+      <div dir="ltr" className="flex flex-wrap justify-center gap-1">
+        {formats.map(format => <span key={format} className="rounded-md border border-border bg-muted/30 px-1.5 py-0.5 text-xs text-foreground">{format}</span>)}
       </div>
-      <div className="flex items-center gap-2">
-        <button
-          type="button"
-          onClick={() => fileInputRef.current?.click()}
-          className="inline-flex items-center gap-1.5 rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground transition-colors hover:bg-primary/90"
-        >
-          <Upload className="h-3.5 w-3.5" />
-          {t('action.select_images')}
-        </button>
-        <button
-          type="button"
-          onClick={() => void pasteFromButton()}
-          className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-muted"
-        >
-          <Clipboard className="h-3.5 w-3.5" />
-          {t('action.paste')}
-        </button>
+      <p className="text-xs text-muted-foreground">{t('msg.image_upload_limit', { size: 2 })}</p>
+      <div className="flex flex-wrap items-center justify-center gap-2">
+        <Button variant="outline" size="sm" onClick={() => fileInputRef.current?.click()}>
+          <ImageIcon className="h-4 w-4" />{t('action.browse')}
+        </Button>
+        <Button variant="outline" size="sm" onClick={() => void pasteFromButton()}>
+          <Clipboard className="h-4 w-4" />{t('action.paste')}
+        </Button>
       </div>
     </div>
   );
-
-  /** Placeholder "next image" tile below the last thumbnail. */
-  const addTile = (
-    <div className="flex aspect-[3/2] w-full flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed border-border p-3 text-center">
-      <Plus className="h-5 w-5 text-muted-foreground" />
-      <div className="flex items-center gap-1.5">
-        <button
-          type="button"
-          onClick={() => fileInputRef.current?.click()}
-          className="inline-flex items-center gap-1 rounded-md bg-primary px-2 py-1 text-xs font-medium text-primary-foreground transition-colors hover:bg-primary/90"
-        >
-          <Upload className="h-3 w-3" />
-          {t('action.select_images')}
-        </button>
-        <button
-          type="button"
-          onClick={() => void pasteFromButton()}
-          className="inline-flex items-center gap-1 rounded-md border border-border px-2 py-1 text-xs font-medium text-foreground transition-colors hover:bg-muted"
-        >
-          <Clipboard className="h-3 w-3" />
-          {t('action.paste')}
-        </button>
-      </div>
-    </div>
-  );
+  const dropZone = uploadCard(false);
+  const addTile = uploadCard(true);
 
   // Loaded state: OCR'd reader (main) + right collapsible thumbnail sidebar.
   //
@@ -1548,11 +1498,21 @@ export default function ImageReaderPage() {
     ];
     return sortByAddedAt(rows, (row) => row.addedAt);
   }, [images, remoteImages, shelf.items]);
-  const shelfColumnCount = (windowWidth ?? 0) >= 1024 ? 4 : (windowWidth ?? 0) >= 768 ? 3 : 2;
-  const shelfColumns = Array.from({ length: shelfColumnCount }, () => [] as typeof shelfRows);
-  shelfRows.forEach((row, index) => shelfColumns[index % shelfColumnCount]!.push(row));
+  const shelfWidth = galleryWidth || Math.max(1, Math.min(windowWidth ?? 375, 1280) - 32);
+  const shelfLayout = useMemo(() => justifiedImageGalleryLayout(shelfRows.map(row => ({ key: row.key, ratio: galleryRatios[row.key] })), shelfWidth), [shelfRows, galleryRatios, shelfWidth]);
+  const shelfByKey = useMemo(() => new Map(shelfRows.map(row => [row.key, row])), [shelfRows]);
+  useEffect(() => {
+    const element = galleryLayoutRef.current;
+    if (!element || readerActive || !shelfRows.length) return;
+    const measure = () => { const width = element.clientWidth; if (width > 0) setGalleryWidth(width); };
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [readerActive, shelfRows.length]);
 
-  /** One masonry tile on the image shelf. */
+  /** One ordered justified row tile on the image shelf. */
   const renderShelfTile = (row: {
     key: string;
     local?: ImageEntry;
@@ -1572,11 +1532,11 @@ export default function ImageReaderPage() {
             e.preventDefault();
             selectImage(im.id);
           }}
-          className="group relative block w-full cursor-pointer overflow-hidden rounded-lg border-2 border-border transition-colors hover:border-muted-foreground/50"
+          className="group relative block h-full w-full cursor-pointer overflow-hidden rounded-lg border-2 border-border bg-muted/20 transition-colors hover:border-muted-foreground/50"
         >
           {/* Retain the image's original aspect ratio (no forced crop). */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={im.dataUrl} alt={im.title || im.name} className="block w-full h-auto" />
+          <img src={im.dataUrl} alt={im.title || im.name} className="block h-full w-full object-contain" onLoad={event => { const { naturalWidth, naturalHeight } = event.currentTarget; if (naturalWidth > 0 && naturalHeight > 0) recordGalleryRatio(row.key, naturalWidth / naturalHeight); }} />
           {im.converting && (
             <div className="absolute inset-0 flex items-center justify-center bg-background/60">
               <Loader2 className="h-5 w-5 animate-spin text-primary" />
@@ -1629,12 +1589,14 @@ export default function ImageReaderPage() {
             e.preventDefault();
             void openRemoteImage(item);
           }}
-          className={`group relative block w-full cursor-pointer overflow-hidden rounded-lg border-2 border-dashed bg-muted/40 transition-colors ${
+          className={`group relative block h-full w-full cursor-pointer overflow-hidden rounded-lg border-2 border-dashed bg-muted/40 transition-colors ${
             downloadingSha === item.sha256 ? 'border-primary' : 'border-border hover:border-muted-foreground/50'
           }`}
         >
           <ShelfImageThumb
             sha256={item.sha256}
+            fill contain
+            onAspectRatio={ratio => recordGalleryRatio(row.key, ratio)}
             alt={item.title || item.sha256.slice(0, 8)}
             overlay={(
               <span
@@ -1647,7 +1609,7 @@ export default function ImageReaderPage() {
               </span>
             )}
             fallback={(failed) => (
-              <div className="flex aspect-[3/2] w-full flex-col items-center justify-center gap-1 px-2 text-center">
+              <div className="flex h-full w-full flex-col items-center justify-center gap-1 px-2 text-center">
                 <CloudDownload className="h-6 w-6 text-muted-foreground" />
                 {failed && (
                   <>
@@ -1806,18 +1768,21 @@ export default function ImageReaderPage() {
           ) : shelfRows.length === 0 ? (
             dropZone
           ) : (
-            <div
-              className="flex items-start gap-3"
-              onDrop={handleDrop}
-              onDragOver={handleDragOver}
-              onDragLeave={handleDragLeave}
-            >
-              {shelfColumns.map((column, ci) => (
-                <div key={ci} className="flex min-w-0 flex-1 flex-col gap-3">
-                  {column.map(renderShelfTile)}
-                  {ci === shelfColumns.length - 1 && addTile}
-                </div>
-              ))}
+            <div className="min-h-0 flex-1 overflow-y-auto">
+              <div
+                ref={galleryLayoutRef}
+                className="relative w-full"
+                style={{ height: shelfLayout.height }}
+                onDrop={handleDrop}
+                onDragOver={handleDragOver}
+                onDragLeave={handleDragLeave}
+              >
+                {shelfLayout.tiles.map(tile => (
+                  <div key={tile.key} className="absolute" style={{ left: tile.x, top: tile.y, width: tile.width, height: tile.height }}>
+                    {tile.key === 'upload' ? addTile : renderShelfTile(shelfByKey.get(tile.key)!)}
+                  </div>
+                ))}
+              </div>
             </div>
           )}
         </div>

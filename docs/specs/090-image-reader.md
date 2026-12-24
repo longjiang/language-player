@@ -156,8 +156,8 @@ the epub reader.
 ## Shelf (formerly the sidebar)
 
 **2026-12-15 — the sidebar is now the shelf.** The image reader's home is a
-**masonry shelf** of image tiles (local and online-only images), with the last
-item a dashed **drop/upload block** ("Select images" / "Paste"). Clicking a
+**horizontal, row-first justified shelf** of image tiles (local and online-only images), with the last
+item a dashed **drop/upload block** ("Browse" / "Paste"). Clicking a
 tile opens the image in the reader; **Close** returns to the shelf. There is
 **no in-reader thumbnail carousel and no Show pages button** for the image
 reader. The reader keeps its page counter/prev-next controls over the shelf
@@ -768,7 +768,7 @@ on the error channel with its error name and message. See § Revision, 2026-12-0
 - With an image open, the chrome uses the EPUB pattern: centered muted title,
   muted page counter, Show toolbars and Close; the bottom bar starts hidden.
   Close returns to the image shelf.
-- The image reader's home is a masonry shelf of image tiles with the last item
+- The image reader's home is a horizontal justified shelf of image tiles with the last item
   a dashed drop/upload block; there is no in-reader thumbnail carousel and no
   Show pages button.
 - Re-recognize appears in the bottom bar, replaces the current text with the
@@ -779,7 +779,7 @@ on the error channel with its error name and message. See § Revision, 2026-12-0
 ## Revision
 
 - **Shelf home, no carousel (2026-12-15).** The image reader's home is now a
-  masonry shelf of image tiles with a dashed drop/upload block last; opening a
+  horizontal justified shelf of image tiles with a dashed drop/upload block last; opening a
   tile shows the reader and Close returns to the shelf. The in-reader thumbnail
   sidebar/carousel and Show pages button are gone. The reader keeps its page
   counter/prev-next controls over the shelf order and its Refresh button.
@@ -1106,3 +1106,15 @@ actions; when chrome is open, lift it clear of the bottom toolbar as
 specified in SPEC-085. Preserve
 text-view margins, zoom, swipe, and blank taps. Direct PDF word taps remain a
 web-only prototype.
+
+### 2026-12-24 — ordered image gallery and upload controls
+
+Web and native arrange photos left-to-right, then down to the next row, preserving
+chronological import order and intrinsic aspect ratios. The last item is a
+dashed upload card, with a separate row when it would otherwise be too small.
+Empty and populated shelves use the same book-reader-style upload prompt,
+format chips appropriate to the decoder, a 2 MB per-image compressed-copy
+limit (originals may be larger), Browse, and Paste. Paste on web first reads
+the clipboard directly, checking usable image types and embedded data images;
+only unavailable, denied, or image-less clipboard reads open the editable
+fallback. Ordinary Cmd/Ctrl+V remains direct. Native uses the OS clipboard.

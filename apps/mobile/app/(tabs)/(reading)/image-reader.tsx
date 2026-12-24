@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useReaderOverlay, useReaderOverlayForeground } from '@/hooks/use-reader-overlay';
 import {
   Animated, View, Text, ScrollView, ActivityIndicator, Pressable, Image, Linking, AppState,
-  Modal, useWindowDimensions,
+  Modal, useWindowDimensions, Platform,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
@@ -59,7 +59,7 @@ import {
 } from '@/lib/image-reader-handoff';
 import { downloadShelfFile, sha256Bytes, shelfFileUrl, touchShelfItem } from '@/lib/shelf-sync';
 import { useShelf } from '@/hooks/use-shelf';
-import { admitImage, dashboardShelfImageSha, firstDashboardShelfImage, isImageUnsynced, remoteShelfItems, shelfSurfaceHasContent, sortByAddedAt } from '@langplayer/shared';
+import { admitImage, dashboardShelfImageSha, firstDashboardShelfImage, isImageUnsynced, remoteShelfItems, shelfSurfaceHasContent, sortByAddedAt, justifiedImageGalleryLayout, imageUploadFormats } from '@langplayer/shared';
 import type { ShelfItem } from '@langplayer/shared';
 import {
   base64ByteLength,
@@ -73,10 +73,10 @@ import {
 import { PYTHON_API_URL } from '@/lib/api-url';
 import { log, logerr, logwarn } from '@/lib/logger';
 import { subscribeConnectivity } from '@/lib/connectivity';
-import { ICON_MUTED, ICON_ON_PRIMARY } from '@/lib/theme-colors';
+import { ICON_MUTED, ICON_ON_PRIMARY, ICON_PRIMARY } from '@/lib/theme-colors';
 import {
   ImageIcon, Clipboard as ClipboardIcon, X, Camera, Images, FolderOpen, RefreshCw,
-  CloudDownload, CloudOff, TriangleAlert, Plus, Upload, PanelTopOpen, Maximize2,
+  CloudDownload, CloudOff, TriangleAlert, Upload, PanelTopOpen, Maximize2,
 } from 'lucide-react-native';
 import { OriginalView, ViewSwitch } from '@/components/reader/OriginalView';
 import { ZoomableImage } from '@/components/reader/ZoomableImage';
@@ -232,7 +232,6 @@ function serverMessage(body: string): string {
 /** Aspect ratio a sidebar thumbnail starts at, before its image reports its own.
  *  The sidebar keeps every picture at its real shape (web parity — neither
  *  cropped nor forced to 3:2), so a tall receipt still reads as a tall receipt. */
-const THUMB_FALLBACK_RATIO = 3 / 2;
 
 /**
  * A local gallery image as a sidebar thumbnail: the panel's full width at the
@@ -241,16 +240,15 @@ const THUMB_FALLBACK_RATIO = 3 / 2;
  * not an accessibility element of its own — the card around it is the button and
  * carries the label.
  */
-function SidebarThumb({ uri }: { uri: string }) {
-  const [ratio, setRatio] = useState(THUMB_FALLBACK_RATIO);
+function SidebarThumb({ uri, onAspectRatio }: { uri: string; onAspectRatio: (ratio: number) => void }) {
   return (
     <Image
       source={{ uri }}
-      style={{ width: '100%', aspectRatio: ratio }}
-      resizeMode="cover"
+      style={{ width: '100%', height: '100%' }}
+      resizeMode="contain"
       onLoad={(event) => {
         const { width, height } = event.nativeEvent.source;
-        if (width > 0 && height > 0) setRatio(width / height);
+        if (width > 0 && height > 0) onAspectRatio(width / height);
       }}
     />
   );
@@ -262,16 +260,16 @@ function SidebarThumb({ uri }: { uri: string }) {
  * URL arrives (or if it cannot be loaded) a cloud icon stands in for it.
  */
 function ShelfImageThumb({
-  sha256, title, onlineOnlyLabel,
+  sha256, title, onlineOnlyLabel, onAspectRatio,
 }: {
   sha256: string;
   /** Shown only when the picture cannot be loaded (offline). */
   title: string;
   onlineOnlyLabel: string;
+  onAspectRatio: (ratio: number) => void;
 }) {
   const [uri, setUri] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
-  const [ratio, setRatio] = useState(THUMB_FALLBACK_RATIO);
   useEffect(() => {
     let cancelled = false;
     shelfFileUrl(sha256, 'image').then(
@@ -285,14 +283,14 @@ function ShelfImageThumb({
   }, [sha256]);
   if (uri && !failed) {
     return (
-      <View className="w-full" style={{ aspectRatio: ratio }}>
+      <View className="h-full w-full">
         <Image
           source={{ uri }}
-          style={{ width: '100%', aspectRatio: ratio }}
-          resizeMode="cover"
+          style={{ width: '100%', height: '100%' }}
+          resizeMode="contain"
           onLoad={(event) => {
             const { width, height } = event.nativeEvent.source;
-            if (width > 0 && height > 0) setRatio(width / height);
+            if (width > 0 && height > 0) onAspectRatio(width / height);
           }}
           onError={() => {
             log(`[image-reader] thumbnail failed to load sha=${sha256.slice(0, 12)}`);
@@ -314,7 +312,7 @@ function ShelfImageThumb({
   // No picture: a cloud while it loads. When it cannot be loaded (offline, an
   // expired URL) the card says what it is in words.
   return (
-    <View className="w-full items-center justify-center gap-0.5 px-2" style={{ aspectRatio: THUMB_FALLBACK_RATIO }}>
+    <View className="h-full w-full items-center justify-center gap-0.5 px-2">
       <CloudDownload size={failed ? 16 : 20} color={ICON_MUTED} />
       {failed && (
         <>
@@ -339,6 +337,11 @@ export default function ImageReaderScreen() {
   const { isMd } = useResponsive();
   const insets = useSafeAreaInsets();
   const { width: windowWidth } = useWindowDimensions();
+  const [galleryWidth, setGalleryWidth] = useState(0);
+  const [galleryRatios, setGalleryRatios] = useState<Record<string, number>>({});
+  const recordGalleryRatio = useCallback((key: string, ratio: number) => {
+    if (Number.isFinite(ratio) && ratio > 0) setGalleryRatios(prev => prev[key] === ratio ? prev : { ...prev, [key]: ratio });
+  }, []);
   const { setImmersed } = useReaderChrome();
   // The account's shelf (SPEC-130): images are uploaded as the downscaled OCR
   // copy, with the OCR markdown, so another device does not pay for /vision.
@@ -1745,49 +1748,43 @@ export default function ImageReaderScreen() {
   // empty, and in the reader pane when images exist but none is selected
   // (SPEC-090 § Empty state).
   const nothingAnywhere = !shelfSurfaceHasContent(images.length, remoteImages.length);
+  const formats = imageUploadFormats(Platform.OS === 'ios');
+  const uploadCard = (compact: boolean) => (
+    <View className={`flex-1 items-center justify-center rounded-xl border-2 border-dashed border-border ${compact ? 'gap-2 p-3' : 'gap-4 px-8 py-10'}`}>
+      <Upload size={compact ? 24 : 36} color={ICON_PRIMARY} />
+      <Text className="text-center text-sm font-semibold text-foreground">
+        {t(isMd && Platform.OS === 'ios' ? 'msg.image_upload_drop' : 'action.select_images')}
+      </Text>
+      <View className="flex-row flex-wrap justify-center gap-1">
+        {formats.map(format => <Text key={format} className="rounded-md border border-border bg-muted/30 px-1.5 py-0.5 text-xs text-foreground">{format}</Text>)}
+      </View>
+      <Text className="text-center text-xs text-muted-foreground">{t('msg.image_upload_limit', { size: 2 })}</Text>
+      {!compact && nothingAnywhere && notice && <Text className="text-center text-xs text-destructive">{notice}</Text>}
+      <View className="flex-row flex-wrap items-center justify-center gap-2">
+        <ContextMenu
+          items={imageSourceItems}
+          itemPressDelayMs={SOURCE_SHEET_DISMISS_MS}
+          trigger={(
+            <Pressable className="flex-row items-center gap-1.5 rounded-md border border-border px-3 py-2 active:bg-muted"
+              accessibilityRole="button" accessibilityLabel={t('action.browse')}>
+              <ImageIcon size={14} color={ICON_MUTED} />
+              <Text className="text-xs font-medium text-foreground">{t('action.browse')}</Text>
+            </Pressable>
+          )}
+        />
+        <Pressable onPress={() => void pasteFromClipboard()}
+          className="flex-row items-center gap-1.5 rounded-md border border-border px-3 py-2 active:bg-muted"
+          accessibilityRole="button" accessibilityLabel={t('action.paste')}>
+          <ClipboardIcon size={14} color={ICON_MUTED} />
+          <Text className="text-xs font-medium text-foreground">{t('action.paste')}</Text>
+        </Pressable>
+      </View>
+    </View>
+  );
   const dropPlaceholder = (
     <ImageDropTarget style={{ flex: 1 }} onDrop={addFromDrop}>
-      <ScrollView contentContainerStyle={{ flexGrow: 1 }}>
-        <View className="flex-1 items-center justify-center gap-4 px-8 py-10">
-          <ImageIcon size={44} color={ICON_MUTED} />
-          <Text className="text-center text-sm font-medium text-foreground">
-            {t('msg.drop_images_here')}
-          </Text>
-          <Text className="text-center text-xs text-muted-foreground">
-            {t('msg.image_reader_supported')}
-          </Text>
-          <Text className="text-center text-xs text-muted-foreground">
-            {t('msg.image_reader_empty')}
-          </Text>
-          {/* The reader pane shows the notice itself once the rail exists. */}
-          {nothingAnywhere && notice && <Text className="text-center text-xs text-destructive">{notice}</Text>}
-          <View className="flex-row items-center gap-2">
-            <ContextMenu
-              items={imageSourceItems}
-              itemPressDelayMs={SOURCE_SHEET_DISMISS_MS}
-              trigger={(
-                <Pressable
-                  className="flex-row items-center gap-1.5 rounded-md bg-primary px-3.5 py-2 active:opacity-90"
-                  accessibilityRole="button"
-                  accessibilityLabel={t('action.select_images')}
-                >
-                  <Text className="text-xs font-medium text-primary-foreground">
-                    {t('action.select_images')}
-                  </Text>
-                </Pressable>
-              )}
-            />
-            <Pressable
-              onPress={() => void pasteFromClipboard()}
-              className="flex-row items-center gap-1.5 rounded-md border border-border px-3.5 py-2 active:bg-muted"
-              accessibilityRole="button"
-              accessibilityLabel={t('action.paste')}
-            >
-              <ClipboardIcon size={14} color={ICON_MUTED} />
-              <Text className="text-xs font-medium text-foreground">{t('action.paste')}</Text>
-            </Pressable>
-          </View>
-        </View>
+      <ScrollView contentContainerStyle={{ flexGrow: 1 }} className="p-4">
+        {uploadCard(false)}
       </ScrollView>
     </ImageDropTarget>
   );
@@ -1814,41 +1811,12 @@ export default function ImageReaderScreen() {
   // cards matter. One chronological column, newest at the bottom, plus the
   // dashed "add next image" tile; the reader keeps the rest of the width.
   const addTile = (
-    <ImageDropTarget onDrop={addFromDrop} style={{ width: '100%', aspectRatio: 3 / 2 }}>
-      <View className="flex-1 items-center justify-center gap-2 rounded-lg border-2 border-dashed border-border p-3">
-        <Plus size={20} color={ICON_MUTED} />
-        <View className="flex-row flex-wrap items-center justify-center gap-1.5">
-          <ContextMenu
-            items={imageSourceItems}
-            itemPressDelayMs={SOURCE_SHEET_DISMISS_MS}
-            trigger={(
-              <Pressable
-                className="flex-row items-center gap-1 rounded-md bg-primary px-2 py-1 active:opacity-90"
-                accessibilityRole="button"
-                accessibilityLabel={t('action.select_images')}
-              >
-                <Upload size={12} color={ICON_ON_PRIMARY} />
-                <Text className="text-[11px] font-medium text-primary-foreground">
-                  {t('action.select_images')}
-                </Text>
-              </Pressable>
-            )}
-          />
-          <Pressable
-            onPress={() => void pasteFromClipboard()}
-            className="flex-row items-center gap-1 rounded-md border border-border px-2 py-1 active:bg-muted"
-            accessibilityRole="button"
-            accessibilityLabel={t('action.paste')}
-          >
-            <ClipboardIcon size={12} color={ICON_MUTED} />
-            <Text className="text-[11px] font-medium text-foreground">{t('action.paste')}</Text>
-          </Pressable>
-        </View>
-      </View>
+    <ImageDropTarget onDrop={addFromDrop} style={{ width: '100%', height: '100%' }}>
+      {uploadCard(true)}
     </ImageDropTarget>
   );
 
-  /** One masonry tile on the image shelf. */
+  /** One ordered justified row tile on the image shelf. */
   const renderShelfTile = (row: (typeof railRows)[number]) => {
     const im = row.local;
     const item = row.remote;
@@ -1857,11 +1825,11 @@ export default function ImageReaderScreen() {
         <Pressable
           key={row.key}
           onPress={() => selectImage(im.id)}
-          className="relative w-full overflow-hidden rounded-lg border-2 border-border"
+          className="relative h-full w-full overflow-hidden rounded-lg border-2 border-border bg-muted/20"
           accessibilityRole="button"
           accessibilityLabel={im.title || im.name}
         >
-          <SidebarThumb uri={im.uri} />
+          <SidebarThumb uri={im.uri} onAspectRatio={ratio => recordGalleryRatio(row.key, ratio)} />
           {im.converting && (
             <View className="absolute inset-0 items-center justify-center bg-background/60">
               <ActivityIndicator size="small" color={ICON_MUTED} />
@@ -1903,7 +1871,7 @@ export default function ImageReaderScreen() {
         <Pressable
           key={row.key}
           onPress={() => void openRemoteImage(item)}
-          className={`relative w-full overflow-hidden rounded-lg border-2 border-dashed bg-muted/40 ${downloadingSha === item.sha256 ? 'border-primary' : 'border-border'}`}
+          className={`relative h-full w-full overflow-hidden rounded-lg border-2 border-dashed bg-muted/40 ${downloadingSha === item.sha256 ? 'border-primary' : 'border-border'}`}
           accessibilityRole="button"
           accessibilityLabel={item.title || t('msg.online_only')}
         >
@@ -1911,6 +1879,7 @@ export default function ImageReaderScreen() {
             sha256={item.sha256}
             title={item.title || item.sha256.slice(0, 8)}
             onlineOnlyLabel={t('msg.online_only')}
+            onAspectRatio={ratio => recordGalleryRatio(row.key, ratio)}
           />
           {downloadingSha === item.sha256 && (
             <View className="absolute inset-0 items-center justify-center bg-background/60">
@@ -1931,9 +1900,10 @@ export default function ImageReaderScreen() {
     return null;
   };
 
-  const shelfColumnCount = windowWidth >= 1024 ? 4 : windowWidth >= 768 ? 3 : 2;
-  const shelfColumns = Array.from({ length: shelfColumnCount }, () => [] as typeof railRows);
-  railRows.forEach((row, index) => shelfColumns[index % shelfColumnCount]!.push(row));
+  // Keep cards keyed in one flat parent so learning their intrinsic aspect
+  // ratios can reflow rows without remounting/re-fetching remote thumbnails.
+  const shelfLayout = justifiedImageGalleryLayout(railRows.map(row => ({ key: row.key, ratio: galleryRatios[row.key] })), galleryWidth || Math.max(1, windowWidth - 32));
+  const shelfByKey = new Map(railRows.map(row => [row.key, row]));
 
   return (
     <View className="flex-1 bg-background">
@@ -1990,11 +1960,14 @@ export default function ImageReaderScreen() {
           ) : railRows.length === 0 ? (
             dropPlaceholder
           ) : (
-            <View className="flex-row gap-3">
-              {shelfColumns.map((column, ci) => (
-                <View key={ci} className="flex-1 gap-3">
-                  {column.map(renderShelfTile)}
-                  {ci === shelfColumns.length - 1 && addTile}
+            <View className="relative w-full" style={{ height: shelfLayout.height }}
+              onLayout={event => {
+                const width = event.nativeEvent.layout.width;
+                if (width > 0) setGalleryWidth(width);
+              }}>
+              {shelfLayout.tiles.map(tile => (
+                <View key={tile.key} style={{ position: 'absolute', left: tile.x, top: tile.y, width: tile.width, height: tile.height }}>
+                  {tile.key === 'upload' ? addTile : renderShelfTile(shelfByKey.get(tile.key)!)}
                 </View>
               ))}
             </View>

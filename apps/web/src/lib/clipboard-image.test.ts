@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fileFromDataUrl, imageFileFromSrc, imageFromHtmlItems } from './clipboard-image';
+import { fileFromDataUrl, imageFileFromSrc, imageFromHtmlItems, readClipboardImages } from './clipboard-image';
 
 /** 1x1 transparent PNG. */
 const PNG_DATA_URL =
@@ -72,5 +72,31 @@ describe('imageFromHtmlItems', () => {
     expect(await imageFromHtmlItems([textOnly])).toBeNull();
     expect(await imageFromHtmlItems([itemWithHtml('<p>no picture here</p>')])).toBeNull();
     expect(await imageFromHtmlItems([])).toBeNull();
+  });
+});
+
+describe('Paste button direct read before editable fallback', () => {
+  const readItem = (types: string[], getType: (type: string) => Promise<Blob>) =>
+    ({ types, getType }) as unknown as ClipboardItem;
+  it('uses directly exposed images, including multiple items, without fallback', async () => {
+    const item = readItem(['image/png'], async () => new Blob(['image'], { type: 'image/png' }));
+    expect(await readClipboardImages({ read: async () => [item, item] })).toHaveLength(2);
+  });
+  it('tries a second representation and HTML after an unreadable image type', async () => {
+    const item = readItem(['image/heic', 'image/png'], async type => {
+      if (type === 'image/heic') throw new Error('unreadable');
+      return new Blob(['png'], { type });
+    });
+    expect((await readClipboardImages({ read: async () => [item] }))[0]?.type).toBe('image/png');
+    const html = readItem(['image/png', 'text/html'], async type => {
+      if (type === 'image/png') throw new Error('unreadable');
+      return new Blob([`<img src="${PNG_DATA_URL}">`]);
+    });
+    expect((await readClipboardImages({ read: async () => [html] }))[0]?.type).toBe('image/png');
+  });
+  it('returns no files only when direct access is unavailable, denied or contains no image', async () => {
+    expect(await readClipboardImages(undefined)).toEqual([]);
+    expect(await readClipboardImages({ read: async () => { throw new Error('NotAllowedError'); } })).toEqual([]);
+    expect(await readClipboardImages({ read: async () => [readItem(['text/plain'], async () => new Blob(['text']))] })).toEqual([]);
   });
 });

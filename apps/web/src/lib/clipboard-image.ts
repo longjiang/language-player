@@ -77,3 +77,42 @@ export async function imageFromHtmlItems(
   }
   return null;
 }
+
+/** A button gesture should attempt the actual Clipboard API, regardless of
+ * browser name. An unavailable/denied/empty read is the editable-box fallback.
+ * One unreadable representation must not hide another readable image. */
+export async function readClipboardImages(
+  clipboard: Pick<Clipboard, 'read'> | undefined,
+  log: (message: string) => void = () => {},
+  logError: (message: string) => void = log,
+): Promise<File[]> {
+  if (typeof clipboard?.read !== 'function') {
+    log('image reader paste: clipboard read unavailable');
+    return [];
+  }
+  try {
+    const items = await clipboard.read();
+    const files: File[] = [];
+    for (const item of items) {
+      for (const type of item.types.filter(type => type.startsWith('image/'))) {
+        try {
+          const blob = await item.getType(type);
+          if (!blob.size) continue;
+          files.push(new File([blob], `clipboard-${Date.now()}-${files.length}.${type.split('/')[1] || 'png'}`, { type }));
+          break;
+        } catch (err) {
+          log(`image reader paste: image representation unreadable — ${errMsg(err)}`);
+        }
+      }
+    }
+    if (files.length) {
+      log(`image reader paste: read ${files.length} image(s) directly`);
+      return files;
+    }
+    const embedded = await imageFromHtmlItems(items, log);
+    return embedded ? [embedded] : [];
+  } catch (err) {
+    logError(`image reader paste: direct clipboard read failed — ${errMsg(err)}`);
+    return [];
+  }
+}
