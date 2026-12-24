@@ -709,5 +709,5 @@ function ImportingBookCard({ width, item }: { width: number; item: BookImport })
 
 function BibliographicSubtitle({ author, publicationYear }: { author: string; publicationYear: number | null }) {
   const text = [author, publicationYear].filter(Boolean).join(' · ');
-  return text ? <Text className="mt-0.5 text-xs text-muted-foreground" numberOfLines={2}>{text}</Text> : null;
+  return text ? <Text className="mt-0.5 text-xs text-muted-foreground" numberOfLines={1}>{text}</Text> : null;
 }
