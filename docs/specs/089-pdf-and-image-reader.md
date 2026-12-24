@@ -78,8 +78,8 @@ action inside the epub reader:
 Its **home is a shelf**: a masonry grid of image tiles (local and online-only
 images), with the last item a dashed **drop/upload block** ("Select images" /
 "Paste"). Clicking a tile opens the image in the reader; **Close** returns to
-the shelf. There is **no in-reader thumbnail carousel and no Show pages
-button** for the image reader. The reader shows the vision-OCR result as
+the shelf. The Image Reader now has the PDF-style thumbnail band when full toolbars are
+shown, without a separate Show pages or Contents button. The reader shows the vision-OCR result as
 **tokenized text** in the paginated reader; OCR is lazy per selection and
 cached server-side. The first pasted/dropped/picked image is opened by
 default and OCR'd immediately.
@@ -798,3 +798,11 @@ bookshelf. Wengrow's embedded Chinese PDF still opened the dictionary for
 地址. Native Swift guard is defense in depth and will ship in the next native
 build; the device verification exercised the JS guard with the existing
 native binary.
+
+### Stable thumbnail toolbar in Clean Text (2026-12-24)
+
+PDF and Image Reader Clean Text reserve the full thumbnail-band height
+(112px/pt) regardless of toolbar visibility. The bottom chrome slides over its
+reserved area; showing or hiding it must not resize the measured text
+viewport or reposition text. Page/Image View may still refit the original
+image to its available frame. PDF keeps Contents; Image Reader has no TOC.

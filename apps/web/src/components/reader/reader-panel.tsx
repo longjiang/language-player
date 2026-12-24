@@ -109,6 +109,9 @@ export interface ReaderPanelProps {
   onToggleChrome?: () => void;
   topOverlay?: ReactNode;
   pageInfoOverlay?: (page: number, total: number, isEstimate: boolean) => ReactNode;
+  /** Image reader has no table of contents; the other readers retain it. */
+  hideContents?: boolean;
+  bottomPanel?: ReactNode;
   /** Bottom-bar Re-recognize action and its locally tracked limit state. */
   onReRecognize?: () => void;
   reRecognizeDisabled?: boolean;
@@ -146,6 +149,8 @@ export function ReaderPanel({
   onToggleChrome,
   topOverlay,
   pageInfoOverlay,
+  hideContents = false,
+  bottomPanel,
   onReRecognize,
   reRecognizeDisabled,
 }: ReaderPanelProps) {
@@ -464,8 +469,9 @@ export function ReaderPanel({
           onPageTranslate={onPageTranslate}
           location={jumpLoc}
           jumpNonce={jumpNonce}
-          onOpenToc={openToc}
-          tocDisabled={!tocAvailable}
+          onOpenToc={hideContents ? undefined : openToc}
+          tocDisabled={!hideContents && !tocAvailable}
+          bottomPanel={bottomPanel}
           onOpenSearch={openSearch}
           onOpenHistory={onOpenHistory}
           readerUrl={readerUrl}
@@ -564,7 +570,7 @@ export function ReaderPanel({
       </div>
 
       {/* ── Table of contents modal (article headings + removed site nav) ── */}
-      {(headings.length > 0 || visibleNavigation.length > 0) && (
+      {!hideContents && (headings.length > 0 || visibleNavigation.length > 0) && (
         <Dialog open={tocOpen} onOpenChange={setTocOpen}>
           <DialogContent className="flex max-h-[80vh] flex-col sm:max-w-lg">
             <DialogHeader>

@@ -31,6 +31,7 @@ import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { OriginalView, ViewSwitch } from '@/components/reader/original-view';
 import { ZoomableImage } from '@/components/reader/zoomable-image';
 import { ShelfImageThumb } from '@/components/reader/shelf-image-thumb';
+import { ImageThumbnailBand, IMAGE_THUMBNAIL_BAND_HEIGHT } from '@/components/reader/image-thumbnail-band';
 import { epubLog } from '@/lib/epub-log';
 import { loadImageGallery, saveImageGallery, takeStagedImageFiles } from '@/lib/image-reader-store';
 import { isUnreadableRecordError } from '@/lib/epub-store';
@@ -1475,6 +1476,29 @@ export default function ImageReaderPage() {
     ];
     return sortByAddedAt(rows, (row) => row.addedAt);
   }, [images, remoteImages, shelf.items]);
+  const sourceIndex = shelfRows.findIndex(row => row.local?.id === currentId);
+  const selectSource = (index: number) => {
+    const row = shelfRows[index];
+    if (row?.local) selectImage(row.local.id);
+    else if (row?.remote) void openRemoteImage(row.remote);
+  };
+  const imageCarousel = chromeVisible ? (
+    <ImageThumbnailBand
+      label={t('title.images')}
+      images={shelfRows.map(row => ({
+        key: row.key,
+        title: row.local?.title || row.local?.name || row.remote?.title || t('msg.online_only'),
+        src: row.local?.dataUrl,
+        sha256: row.remote?.sha256,
+        loading: row.local?.converting || (!!downloadingSha && row.remote?.sha256 === downloadingSha),
+      }))}
+      selectedIndex={sourceIndex}
+      onSelect={index => {
+        if (index !== sourceIndex) selectSource(index);
+        else if (!original) { setOriginal(true); setChromeVisible(false); revealOverlay(); }
+      }}
+    />
+  ) : null;
   const shelfWidth = galleryWidth || Math.max(1, Math.min(windowWidth ?? 375, 1280) - 32);
   const shelfLayout = useMemo(() => justifiedImageGalleryLayout(shelfRows.map(row => ({ key: row.key, ratio: galleryRatios[row.key] })), shelfWidth), [shelfRows, galleryRatios, shelfWidth]);
   const shelfByKey = useMemo(() => new Map(shelfRows.map(row => [row.key, row])), [shelfRows]);
@@ -1807,13 +1831,10 @@ export default function ImageReaderPage() {
               original ? (
               <OriginalView src={current.dataUrl} alt={current.title || current.name}
                 chrome={chromeVisible} overlayShown={overlayShown || chromeVisible}
-                page={shelfRows.findIndex(row => row.local?.id === currentId) + 1}
+                page={sourceIndex + 1}
                 total={shelfRows.length}
-                select={page => {
-                  const row = shelfRows[page - 1];
-                  if (row?.local) selectImage(row.local.id);
-                  else if (row?.remote) void openRemoteImage(row.remote);
-                }}
+                select={page => selectSource(page - 1)}
+                carousel={imageCarousel}
               />
             ) : !hasCurrentText(current) && (current.converting || !current.error) ? (
                 <div className="flex min-h-[40vh] flex-1 items-center justify-center gap-2">
@@ -1832,13 +1853,9 @@ export default function ImageReaderPage() {
                 <ReaderPanel
                   playback={playback}
                   source={{
-                    page: shelfRows.findIndex(row => row.local?.id === currentId) + 1,
+                    page: sourceIndex + 1,
                     totalPages: shelfRows.length,
-                    select: page => {
-                      const row = shelfRows[page - 1];
-                      if (row?.local) selectImage(row.local.id);
-                      else if (row?.remote) void openRemoteImage(row.remote);
-                    },
+                    select: page => selectSource(page - 1),
                   }}
                   l2={l2}
                   l1={l1}
@@ -1856,7 +1873,9 @@ export default function ImageReaderPage() {
                   onLemmatize={handleLemmatize}
                   hideModeTabs
                   immersive
-                  immersiveReserve={{ top: TOP_CHROME_RESERVE, bottom: BOTTOM_CHROME_RESERVE }}
+                  immersiveReserve={{ top: TOP_CHROME_RESERVE, bottom: BOTTOM_CHROME_RESERVE + IMAGE_THUMBNAIL_BAND_HEIGHT }}
+                  hideContents
+                  bottomPanel={imageCarousel}
                   chromeVisible={chromeVisible}
                   topOverlay={(
                     <span className="max-w-[85%] truncate text-xs text-muted-foreground">
@@ -1879,6 +1898,7 @@ export default function ImageReaderPage() {
                 </>
               )
             ) : null}
+            {(downloadingSha || (!original && (current?.unconfirmed || (current && (!hasCurrentText(current) || current.error))))) && imageCarousel}
           </div>
 
         </div>

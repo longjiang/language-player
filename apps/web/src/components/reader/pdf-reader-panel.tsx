@@ -750,7 +750,7 @@ export function PdfReaderPanel({
               immersive
               immersiveReserve={{
                 ...immersiveReserve,
-                bottom: immersiveReserve.bottom + (chromeVisible ? CAROUSEL_HEIGHT : 0),
+                bottom: immersiveReserve.bottom + CAROUSEL_HEIGHT,
               }}
               chromeVisible={chromeVisible}
               topOverlay={(

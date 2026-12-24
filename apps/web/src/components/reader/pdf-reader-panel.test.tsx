@@ -23,8 +23,8 @@ vi.mock('@/providers/settings-provider', () => {
   return { useSettingsContext: () => settings };
 });
 vi.mock('@/components/reader/paginated-reader', () => ({
-  PaginatedReader: ({ text, onReRecognize, bottomPanel }: { text: string; onReRecognize: () => void; bottomPanel?: React.ReactNode }) => (
-    <><p>{text}</p>{bottomPanel}<button onClick={onReRecognize}>Re-recognize</button></>
+  PaginatedReader: ({ text, onReRecognize, bottomPanel, immersiveReserve }: { text: string; onReRecognize: () => void; bottomPanel?: React.ReactNode; immersiveReserve?: { bottom: number } }) => (
+    <><p data-testid="pdf-clean-text" data-reserve-bottom={immersiveReserve?.bottom}>{text}</p>{bottomPanel}<button onClick={onReRecognize}>Re-recognize</button></>
   ),
 }));
 vi.mock('@/components/reader/reader-block', () => ({ ReaderTextBlock: () => null, ReaderMarkdownBlock: () => null }));
@@ -171,4 +171,17 @@ describe('web PDF Show Text failure states', () => {
     expect(mocks.error).toHaveBeenCalled();
     expect(screen.getByRole('button', { name: 'action.retry' })).toBeTruthy();
   });
+});
+
+it('keeps the same clean-text viewport reserve when the thumbnail band hides', async () => {
+  mocks.recognize.mockResolvedValueOnce('Stable clean text');
+  const digest = '9'.repeat(64);
+  const view = render(panel(digest, true));
+  fireEvent.click(screen.getByRole('button', { name: 'action.show_text' }));
+  await screen.findByText('Stable clean text');
+  expect(screen.getByTestId('pdf-clean-text').dataset.reserveBottom).toBe('112');
+  expect(screen.getByRole('button', { name: 'msg.pdf_page 2' })).toBeTruthy();
+  view.rerender(panel(digest, false));
+  expect(screen.getByTestId('pdf-clean-text').dataset.reserveBottom).toBe('112');
+  expect(screen.queryByRole('button', { name: 'msg.pdf_page 2' })).toBeNull();
 });

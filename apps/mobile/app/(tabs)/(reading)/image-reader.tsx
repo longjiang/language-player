@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useReaderOverlay, useReaderOverlayForeground } from '@/hooks/use-reader-overlay';
 import {
-  Animated, View, Text, ScrollView, ActivityIndicator, Pressable, Image, Linking, AppState,
+  Animated, View, Text, ScrollView, FlatList, ActivityIndicator, Pressable, Image, Linking, AppState,
   Modal, useWindowDimensions, Platform,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -184,6 +184,8 @@ async function entryFromAsset(asset: Pick<ImagePicker.ImagePickerAsset, 'uri' | 
 /** One OCR request must not spin forever. The vision model can take ~30s for a
  *  dense page and the production front end gives up around 100s. */
 const OCR_TIMEOUT_MS = 90_000;
+/** Same height as the PDF page carousel. */
+const IMAGE_THUMBNAIL_BAND_HEIGHT = 112;
 
 /** Preparing the image (temp file + native re-encode) is a separate step from
  *  the request, so the OCR timeout does not cover it: a manipulator that never
@@ -1676,6 +1678,17 @@ export default function ImageReaderScreen() {
   // Stale text (an older prompt revision) is neither displayed nor paginated.
   const currentText = current && hasCurrentText(current) ? current.md : '';
   const sourceIndex = railRows.findIndex(row => row.local?.id === currentId);
+  const thumbnailRail = useRef<FlatList<(typeof railRows)[number]>>(null);
+  const thumbnailRailWidth = useRef(0);
+  const thumbnailOffset = useCallback((width: number) => {
+    const middle = 16 + Math.max(0, sourceIndex) * 80 + 36;
+    return Math.max(0, Math.min(middle - width / 2, 32 + railRows.length * 80 - width));
+  }, [sourceIndex, railRows.length]);
+  const centerThumbnail = useCallback((width: number) => {
+    if (chromeVisible && width > 0) thumbnailRail.current?.scrollToOffset({ offset: thumbnailOffset(width), animated: false });
+  }, [chromeVisible, thumbnailOffset]);
+  useEffect(() => { centerThumbnail(thumbnailRailWidth.current); }, [centerThumbnail, original]);
+
   const selectSource = (index: number) => {
     if (index < 0 || index >= railRows.length || index === sourceIndex) return;
     const row = railRows[index];
@@ -1903,6 +1916,52 @@ export default function ImageReaderScreen() {
   // ratios can reflow rows without remounting/re-fetching remote thumbnails.
   const shelfLayout = justifiedImageGalleryLayout(railRows.map(row => ({ key: row.key, ratio: galleryRatios[row.key] })), galleryWidth || Math.max(1, windowWidth - 32));
   const shelfByKey = new Map(railRows.map(row => [row.key, row]));
+  const imageCarousel = chromeVisible ? (
+    <View className="border-t border-border bg-background" style={{ height: IMAGE_THUMBNAIL_BAND_HEIGHT }}>
+      <FlatList
+        ref={thumbnailRail}
+        horizontal
+        data={railRows}
+        keyExtractor={row => row.key}
+        onLayout={event => {
+          thumbnailRailWidth.current = event.nativeEvent.layout.width;
+          centerThumbnail(thumbnailRailWidth.current);
+        }}
+        contentOffset={{ x: thumbnailOffset(thumbnailRailWidth.current || windowWidth), y: 0 }}
+        initialScrollIndex={Math.floor(thumbnailOffset(thumbnailRailWidth.current || windowWidth) / 80)}
+        initialNumToRender={Math.max(8, Math.ceil(windowWidth / 80) + 1)}
+        windowSize={5}
+        getItemLayout={(_, index) => ({ index, length: 80, offset: index * 80 })}
+        contentContainerStyle={{ paddingHorizontal: 16, alignItems: 'center' }}
+        showsHorizontalScrollIndicator={false}
+        renderItem={({ item: row, index }) => {
+          const active = index === sourceIndex;
+          return (
+            <Pressable
+              style={{ width: 72, height: 96, marginRight: 8 }}
+              className={`overflow-hidden rounded-lg border-2 bg-muted/20 ${active ? 'border-primary' : 'border-border'}`}
+              accessibilityRole="button"
+              accessibilityLabel={`${index + 1}. ${row.local?.title || row.local?.name || row.remote?.title || t('msg.online_only')}`}
+              accessibilityState={{ selected: active }}
+              onPress={() => {
+                if (!active) selectSource(index);
+                else if (!original) { setOriginal(true); setChromeVisible(false); revealOverlay(); }
+              }}
+            >
+              {row.local ? <Image source={{ uri: row.local.uri }} resizeMode="contain" style={{ width: '100%', height: '100%' }} />
+                : row.remote ? <ShelfImageThumb sha256={row.remote.sha256}
+                  title={row.remote.title || String(index + 1)} onlineOnlyLabel={t('msg.online_only')}
+                  onAspectRatio={() => {}} /> : null}
+              {(row.local?.converting || (!!downloadingSha && row.remote?.sha256 === downloadingSha)) && (
+                <View className="absolute inset-0 items-center justify-center bg-background/40"><ActivityIndicator size="small" color={ICON_MUTED} /></View>
+              )}
+            </Pressable>
+          );
+        }}
+      />
+    </View>
+  ) : null;
+
 
   return (
     <View className="flex-1 bg-background">
@@ -2019,6 +2078,7 @@ export default function ImageReaderScreen() {
                 chrome={chromeVisible} overlayShown={overlayShown || chromeVisible} overlayOpacity={overlayOpacity}
                 page={sourceIndex + 1} total={railRows.length}
                 toggleChrome={toggleChrome} select={page => selectSource(page - 1)}
+                carousel={imageCarousel}
               />
             ) : !hasCurrentText(current) && (current.converting || !current.recognitionFailure) ? (
             <View className="flex-1 items-center justify-center">
@@ -2081,7 +2141,8 @@ export default function ImageReaderScreen() {
                 }
                 onPageTextChange={setCurrentPageText}
                 immersive
-                immersiveReserve={{ top: insets.top + 112, bottom: 59 + insets.bottom }}
+                immersiveReserve={{ top: insets.top + 112, bottom: 59 + insets.bottom + IMAGE_THUMBNAIL_BAND_HEIGHT }}
+                bottomPanel={imageCarousel}
                 chromeVisible={chromeVisible}
                 onToggleChrome={toggleChrome}
                 topOverlay={(
@@ -2104,6 +2165,7 @@ export default function ImageReaderScreen() {
               )}
             </View>
           )) : null}
+          {(downloadingSha || (!original && (current?.unconfirmed || (current && !hasCurrentText(current))))) && imageCarousel}
         </View>
       )}
 

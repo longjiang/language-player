@@ -179,9 +179,10 @@ the epub reader.
 **horizontal, row-first justified shelf** of image tiles (local and online-only images), with the last
 item a dashed **drop/upload block** ("Browse" / "Paste"). Clicking a
 tile opens the image in the reader; **Close** returns to the shelf. There is
-**no in-reader thumbnail carousel and no Show pages button** for the image
-reader. The reader keeps its page counter/prev-next controls over the shelf
-order and its Refresh button. The bullets below describe the shelf's contents
+**a horizontal in-reader thumbnail band** when full toolbars are shown
+(2026-12-24); there is no separate Show pages or Contents button. The reader
+keeps its page counter/prev-next controls over the shelf order and its
+Recognize text again action. The bullets below describe the shelf's contents
 and the historical sidebar behavior they replaced.
 
 - Right-side, **collapsible** standard `Sidebar` (web `components/ui/sidebar`;
@@ -794,8 +795,8 @@ on the error channel with its error name and message. See § Revision, 2026-12-0
   muted page counter, Show toolbars and Close; the bottom bar starts hidden.
   Close returns to the image shelf.
 - The image reader's home is a horizontal justified shelf of image tiles with the last item
-  a dashed drop/upload block; there is no in-reader thumbnail carousel and no
-  Show pages button.
+  a dashed drop/upload block; the in-reader thumbnail band follows full
+  toolbar visibility and has no separate Show pages or Contents button.
 - Re-recognize appears in the bottom bar, replaces the current text with the
   fresh OCR result, and allows 3 attempts per image on that device before
   disabling (accessible label `msg.re_recognize_limit`).
@@ -1157,3 +1158,17 @@ recognizes the previous uncapped encoding to avoid duplicate cloud entries.
 The shared browser encoder also protects PDF-page OCR requests from truncation.
 
 The upload tile omits the compressed file size limit, which remains enforced. Web shows an operating-system-specific ⌘V or Ctrl+V hint beneath Browse/Paste; native retains its system Paste action.
+
+### In-reader thumbnail band and stable clean text (2026-12-24)
+
+Match the PDF toolbar on web and mobile: horizontally scrollable 72 × 96
+image tiles in a 112px/pt strip just above the bottom navigation, visible only
+with full toolbars. Preserve aspect ratio; highlight and center the selected
+image. Use chronological shelf order (local and online-only); selecting another
+tile navigates to that image, and selecting the current tile opens Image View.
+The band does not include the upload tile, remove buttons, or a Contents
+control. Search, translation and recognition remain available. Image View and
+Clean Text share the same band; selecting originals does not trigger OCR.
+Reserve the full band height in Clean Text even with toolbars hidden, as with
+the rest of the immersive chrome, so showing/hiding the band cannot change
+the text viewport, wrapping, scroll position or vertical centering.
