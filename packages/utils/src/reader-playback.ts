@@ -54,12 +54,13 @@ interface Controls {
   pause(): void;
   toggle(): void;
   move(direction: -1 | 1, completed?: boolean, expected?: State): void;
-  requestTurn(page: ReaderSpeechPage, direction: -1 | 1, playing: boolean): void;
+  requestTurn(page: ReaderSpeechPage, direction: -1 | 1, playing: boolean, automatic?: boolean): void;
   scheduleGap(): void;
   updatePage(page: ReaderSpeechPage): void;
   detach(): void;
 }
-type Pending = { from: number; direction: -1 | 1; playing: boolean; preparing: boolean };
+type Pending = { from: number; direction: -1 | 1; playing: boolean; preparing: boolean; automatic: boolean };
+export const MAX_AUTOMATIC_READER_PAGES = 10;
 type Speak = (text: string, code: string, rate?: number, callbacks?: ReaderSpeechCallbacks) => ReaderSpeechSession | void;
 
 /** Center only on crossing the comfort zone; return null for no scroll. */
@@ -90,6 +91,10 @@ export function useReaderPlayback(speak: Speak, stop: () => void, language: stri
   const session = useRef<ReaderSpeechSession | null>(null);
   const pausedNative = useRef(false);
   const spokenOffset = useRef(0);
+  // Count page visits, not unique numbers, so backward/blank-page loops cannot
+  // let an unattended playback run keep fetching text indefinitely.
+  const runPages = useRef(0);
+  const limitReached = useRef(false);
   const engine = useRef({ speak, stop, language });
   engine.current = { speak, stop, language };
 
@@ -114,6 +119,8 @@ export function useReaderPlayback(speak: Speak, stop: () => void, language: stri
       const playing = current.current?.playing && !pending.current && !gap.current;
       clearGap();
       pending.current = null;
+      runPages.current = 0;
+      limitReached.current = false;
       current.current = null;
       setState(null);
       setWaiting(false);
@@ -182,7 +189,11 @@ export function useReaderPlayback(speak: Speak, stop: () => void, language: stri
     start(id: string) {
       const page = pageRef.current;
       const block = page?.blocks.find(b => b.id === id);
-      if (page?.ready && block) controls.current.play(block, page.page, true);
+      if (page?.ready && block) {
+        runPages.current = 1;
+        limitReached.current = false;
+        controls.current.play(block, page.page, true);
+      }
     },
     startFirst(expectedPage: number) {
       const page = pageRef.current;
@@ -215,6 +226,12 @@ export function useReaderPlayback(speak: Speak, stop: () => void, language: stri
       if (!active) return;
       if (active.playing) controls.current.pause();
       else if (gap.current) {
+        // At the safety cap this is an explicit new run: the completed page
+        // stays visible and the next page becomes page one, not a replay.
+        if (limitReached.current) {
+          runPages.current = 0;
+          limitReached.current = false;
+        }
         current.current = { ...active, playing: true };
         setState(current.current);
         controls.current.scheduleGap();
@@ -259,10 +276,15 @@ export function useReaderPlayback(speak: Speak, stop: () => void, language: stri
       generation.current++;
       if (completed && direction === 1) {
         gap.current = 'page';
-        controls.current.scheduleGap();
+        if (runPages.current >= MAX_AUTOMATIC_READER_PAGES) {
+          limitReached.current = true;
+          controls.current.pause();
+        } else controls.current.scheduleGap();
         return;
       }
       const ended = gap.current;
+      // A deliberate cross-page skip starts a fresh run at its destination.
+      if (!completed) { runPages.current = 0; limitReached.current = false; }
       clearGap();
       if (!completed && !ended) cancelUtterance(active.playing);
       controls.current.requestTurn(page, direction, active.playing);
@@ -290,13 +312,13 @@ export function useReaderPlayback(speak: Speak, stop: () => void, language: stri
         }
         if (!page.next) { controls.current.pause(); return; }
         clearGap();
-        controls.current.requestTurn(page, 1, true);
+        controls.current.requestTurn(page, 1, true, true);
       }, kind === 'sentence' ? 500 : 1000);
     },
-    requestTurn(page, direction, playing) {
+    requestTurn(page, direction, playing, automatic = false) {
       const navigate = direction === 1 ? page.next : page.previous;
       if (!navigate) { controls.current.close(); return; }
-      const transition = { from: page.page, direction, playing, preparing: !!page.prepare };
+      const transition = { from: page.page, direction, playing, preparing: !!page.prepare, automatic };
       pending.current = transition;
       setAudioLoading(false);
       setWaiting(true);
@@ -333,12 +355,15 @@ export function useReaderPlayback(speak: Speak, stop: () => void, language: stri
         if (transition.preparing) { controls.current.close(); return; }
         if (!page.ready) return;
         if (page.page !== transition.from + transition.direction) { controls.current.close(); return; }
+        runPages.current++;
         const block = transition.direction === 1 ? page.blocks[0] : page.blocks.at(-1);
         if (block) controls.current.play(block, page.page, transition.playing);
         else {
           const navigate = transition.direction === 1 ? page.next : page.previous;
-          if (!navigate) { controls.current.close(); return; }
-          controls.current.requestTurn(page, transition.direction, transition.playing);
+          // Empty pages also consume the run budget; do not prepare or
+          // navigate beyond page ten. There is no sentence to keep highlighted.
+          if (!navigate || runPages.current >= MAX_AUTOMATIC_READER_PAGES) { controls.current.close(); return; }
+          controls.current.requestTurn(page, transition.direction, transition.playing, transition.automatic);
         }
         return;
       }
@@ -359,6 +384,8 @@ export function useReaderPlayback(speak: Speak, stop: () => void, language: stri
     clearGap();
     current.current = null;
     pending.current = null;
+    runPages.current = 0;
+    limitReached.current = false;
     };
   }, [language]);
 

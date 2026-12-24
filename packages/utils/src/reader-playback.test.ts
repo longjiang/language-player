@@ -362,3 +362,70 @@ it('starts only the first sentence of the ready current page and ignores repeate
   act(()=>view.result.current.startFirst(2));
   expect(speak.mock.calls.map(c=>c[0])).toEqual(['fresh']);
 });
+
+describe('automatic ten-page safety cap', () => {
+  afterEach(() => vi.useRealTimers());
+  it('counts the starting page, pauses on page ten, and starts a new run on deliberate play', () => {
+    vi.useFakeTimers();
+    const { view, speak, done, page, next } = setup();
+    act(() => view.result.current.updatePage(page(5, ['page 5'])));
+    act(() => view.result.current.start('0'));
+    for (let n = 5; n < 14; n++) {
+      act(done);
+      act(() => vi.advanceTimersByTime(1000));
+      act(() => view.result.current.updatePage(page(n + 1, [`page ${n+1}`])));
+    }
+    expect(speak).toHaveBeenCalledTimes(10);
+    expect(next).toHaveBeenCalledTimes(9);
+    expect(speak.mock.calls.at(-1)?.[3]?.nextText).toBeUndefined();
+    const prepare = vi.fn(async () => true);
+    act(() => view.result.current.updatePage({...page(14, ['page 14']), prepare}));
+    const endCallback = speak.mock.calls.at(-1)?.[3]?.onDone;
+    act(done);
+    expect(view.result.current.state).toMatchObject({page:14,playing:false});
+    act(() => vi.advanceTimersByTime(100_000));
+    act(() => endCallback?.());
+    expect(prepare).not.toHaveBeenCalled();
+    expect(next).toHaveBeenCalledTimes(9);
+    act(() => view.result.current.updatePage(page(14, ['page 14'])));
+    act(() => view.result.current.toggle());
+    expect(speak).toHaveBeenCalledTimes(10);
+    act(() => vi.advanceTimersByTime(1000));
+    act(() => view.result.current.updatePage(page(15, ['page 15'])));
+    expect(next).toHaveBeenCalledTimes(10);
+    expect(speak.mock.calls.at(-1)?.[0]).toBe('page 15');
+  });
+  it('does not count repeated sentences as pages, and deliberate next works at the cap', () => {
+    vi.useFakeTimers();
+    const { view, speak, done, page, next } = setup();
+    act(() => view.result.current.updatePage(page(1, ['first','last'])));
+    act(() => view.result.current.start('0'));
+    for (let n=1; n<=10; n++) {
+      act(done);
+      act(()=>vi.advanceTimersByTime(500));
+      expect(view.result.current.state?.id).toBe('1');
+      act(done);
+      act(()=>vi.advanceTimersByTime(1000));
+      if (n<10) act(()=>view.result.current.updatePage(page(n+1,['first','last'])));
+    }
+    expect(speak).toHaveBeenCalledTimes(20);
+    expect(next).toHaveBeenCalledTimes(9);
+    expect(view.result.current.state).toMatchObject({page:10,playing:false});
+    act(()=>view.result.current.move(1));
+    expect(next).toHaveBeenCalledTimes(10);
+    act(()=>view.result.current.updatePage(page(11,['new run'])));
+    expect(view.result.current.state).toMatchObject({page:11,playing:false});
+    act(()=>view.result.current.toggle());
+    expect(speak.mock.calls.at(-1)?.[0]).toBe('new run');
+  });
+  it('counts skipped empty pages and never navigates to page eleven', () => {
+    vi.useFakeTimers();
+    const { view, done, page, next } = setup();
+    act(()=>view.result.current.start('2'));
+    act(done);
+    act(()=>vi.advanceTimersByTime(1000));
+    for (let n=2;n<=10;n++) act(()=>view.result.current.updatePage(page(n,[])));
+    expect(next).toHaveBeenCalledTimes(9);
+    expect(view.result.current.state).toBeNull();
+  });
+});
