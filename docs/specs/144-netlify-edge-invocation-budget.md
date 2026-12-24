@@ -203,3 +203,115 @@ Flask test clients against a4dbf0d and the changed handler, mocked HTTP, indepen
 | Success then timeouts at 3600, 3601 and 86400 | 4 | 3 |
 
 The final scenario returned 200/500/500/500 before and 200/200/200/503 after. The 23 to 11 attempt comparison is a fixture result. No production reduction is established. After deployment verify successful card rendering, attempts per thousand requests, error categories and quota across comparable Pacific days.
+
+
+### Phase 1 sampling results and billing recheck — December 23
+
+The existing seven-day monitoring thread concluded its planned collection window at 19:10 UTC on December 23 and stopped its sampling automation. It classified **7,425** anonymous samples, assigning each to one category:
+
+| Category | Samples | Share |
+| --- | ---: | ---: |
+| Automation passing middleware | 1,585 | 21.3% |
+| Static-looking requests | 556 | 7.5% |
+| Redirects | 522 | 7.0% |
+| Rewrites | 19 | 0.3% |
+| Prefetch | 4 | 0.05% |
+| Remaining traffic | 4,739 | 63.8% |
+
+The rolling project HTTP chart peaked at 242,081 requests in one hour on December 19 (about 39× the weekly hourly median). Search and unclassified browser-like requests dominated corresponding edge samples; this is not proof of bot identity or of the exact source of the spike. Static-looking requests are candidates for safe bypass only after path verification; redirects and self-reported automation are not necessarily waste. The first 35 minutes lost detailed classifications (approximately nine samples); the remainder was reconstructed within log retention. Prefetch is low priority based on the sampled markers. No production change was made during final collection.
+
+At the scheduled cutoff, Netlify's dashboard showed 752K/2M invocations (37.6%). A read-only billing recheck December 23 at approximately 18:33 Vancouver showed 779K edge requests (39%) and 865K serverless requests, team-wide. Daily edge data through December 22: 49K, 86K, 197K, 87K, 151K, 130K, 79K (rounded, reporting days Dec 16–22). The user's separate email reports the 50% threshold; the dashboard omits December 23 edge usage, so the meters cannot yet be reconciled. Do not treat the 779K as real-time or prove an overage. The account is confirmed Legacy Pro, 2M monthly edge invocations; [Netlify's Legacy pricing table](https://docs.netlify.com/manage/billing/billing-for-legacy-plans/legacy-pricing-plans/) lists $2 per extra million. Prefer safe targeted optimization over a plan upgrade.
+
+Next priorities: investigate search/channel/watch automation and residual HTTP bursts, verify additional static asset bypass candidates and Classic iOS reload fix, then compare matched settled billing windows. Do not broadly block crawler or browser traffic without a reproducible signature and routing/security regression checks. Phase 1 collection has ended, but burst attribution remains open.
+
+### December 23 follow-up — where to look first
+
+**Web serverless usage warrants a separate SPEC-108 review.** [Project Functions](https://app.netlify.com/projects/language-player/functions) showed 896,675 calls and 54 hours of runtime for the current cycle at the 18:39 local update (about 217 ms per call). The project lists one Next.js Server Handler. Its usage tab gives no route split. This newer site count exceeds the earlier team snapshot, so compare again after both meters settle. Edge samples exclude API routes and cannot attribute serverless calls.
+
+1. **Search, channel and watch.** Together these account for 906 of 1,585 automation passes (12.2% of all samples). Search had 454, including 451 with neither document nor RSC markers. Channel had 290 (172 documents) and watch 162 (138 documents). The agent label comes from a user-agent pattern. At the December 19 15:00 UTC peak, 219 of 566 samples were browser-like search passes and 232 browser-like other passes. Blocking recognized automation would miss both groups. Keep language validation, Classic redirects and guest limits intact.
+2. **Test redundant navigation first.** The search page calls `router.replace` even when opening a link with the same query. Its ref already guards duplicate auto-search. Compare document, RSC and API counts on a direct query link, resubmit and changed query. Skip identical replacements only if a redundant request reproduces. Verify tag links and back navigation. For channel and watch, repeat public GETs within the existing one-hour cache lifetime and inspect CDN hits across identical and changed language/page keys. Both handlers already use `cachedJson`. Check misses before changing cache rules. Neither mechanism is proven to explain the burst.
+3. **Static paths.** All 556 fell in `static/other`. The classifier accepts file suffixes even on missing files and dotted page paths. The matcher already covers the current public inventory, including the sole avatar. No additional shipped file was identified. Require a specific recurring path and verify its status and routing before adding an exact exclusion.
+4. **Redirects.** Of 522 redirects, 442 had route `other`. The sample lacks destinations and client continuity. A Classic v2 Capacitor reload is a client navigation and need not generate a redirect. Keep the production checks above open. Test the cookie and reload count directly before attributing any savings.
+
+These counts describe exposure. No avoidable volume is confirmed. Sampling remains closed.
+
+### Bounded follow-up checks — search and API cache
+
+**Local development only.** Two fresh Chromium sessions used the existing port 3000 server with external traffic blocked and empty search responses stubbed. Counts below cover the search page and search API only. Each submission used Enter.
+
+| Action | Document 200 | Next.js RSC 200 | Stubbed search calls |
+| --- | ---: | ---: | ---: |
+| Open hello query directly | 1 | 0 | 0 |
+| Submit unchanged hello | 0 | 1 | 1 |
+| Change to world and submit | 0 | 1 | 1 |
+| Open encoded #news directly | 1 | 0 | 0 |
+| Submit unchanged #news | 0 | 1 | 1 |
+
+Both links populated the input but did not auto-search within 2.5 s (title) or 4.5 s (tag). The [search page](../../apps/web/src/app/%5Bl1%5D/%5Bl2%5D/search/page.tsx) marks the query handled before its 100 ms timer fires. Effect cleanup can cancel the timer while leaving that marker set. Test effect replay and cancellation, then mark handled only when search starts. Separately skip router replacement for an unchanged path and query while preserving explicit search, other parameters, tags and history. Require one search on direct load and no RSC on identical resubmit. Verify on an existing production-like preview before claiming savings. Development RSC behavior cannot explain the weekly burst by itself.
+
+**Production API checks.** Eight anonymous GETs returned 200. For video detail the sequence was Japanese, Japanese, Chinese, Japanese (20, 20, 0, 20 subtitle lines). For the associated Japanese channel it was pages 1, 1, 2, 1 at 24 items each. Both sequences showed the same Cache-Status pattern:
+
+1. Durable URI miss and edge miss, stored.
+2. Edge hit, TTL 3600.
+3. Durable vary miss and edge miss, stored with a different body.
+4. Edge hit, TTL 3599, byte-identical to the first body.
+
+Both returned public Cache-Control. Netlify-Vary included l2 for video and l2, page and page_size for channel. The tested keys separated correctly. Keep current cache rules. These checks cover API JSON only, exclude middleware by matcher and cannot establish the fleet hit rate, HTML caching or serverless attribution. Existing SearchField and static path suites passed (15 tests).
+
+### December 19 spike retrospective
+
+Read-only check December 24 UTC. Compare full hours starting 15:00 and 17:00 UTC on December 19. The latter follows the burst and is close to the earlier 5,494 HTTP hourly median. Netlify displayed PDT (UTC−7, 08:00 and 10:00), while the API host access log explicitly used −0800 (07:00 and 09:00). No deployment was listed between these hours.
+
+| Independent measurements | Peak | Control |
+| --- | ---: | ---: |
+| Netlify web HTTP | 242,081 | 4,998 |
+| Web serverless success + error | 85,678 + 2 | 3,018 + 0 |
+| Retained 1% edge samples | 566 | 24 |
+| API host access entries | 52,385 | 3,634 |
+| Host 2xx / 4xx / 5xx | 48,250 / 360 / 3,775 | 3,591 / 17 / 26 |
+| Web referrer / absent / other | 38,194 / 13,710 / 481 | 2,555 / 393 / 686 |
+| OPTIONS across routes | 8,612 | 484 |
+| translate_array (including OPTIONS) | 14,153 | 549 |
+| videos / recommend-videos | 7,159 / 6,041 | 220 / 35 |
+| dictionary / lemmatize-video-normalized | 5,785 / 4,042 | 421 / 166 |
+| channel-info / difficulty-profiles | 3,947 / 3,921 | 23 / 7 |
+| search-videos | 0 | 0 |
+
+Counts overlap across rows. API host totals include requests intercepted before Flask. Browser-like search, other and watch passes accounted for 219, 232 and 81 peak samples respectively. Search-page traffic did not translate into observed title searches. The watch page loads a channel card and the simultaneous growth in video, recommendation, translation and language processing calls is consistent with watch pages executing client code. Of 14,153 translation requests, 8,815 were POST and 5,338 OPTIONS. Web-referred requests spanned 3,890 logged source addresses (control 138). Web-referred channel lookups spanned 3,377 (control 6), at most four per address. Shared proxies, changing addresses and spoofable headers prevent identifying users or bots. A single stable source retrying cannot explain that distribution. No evidence links the burst to Classic reloads.
+
+**Actionable failure.** channel-info contributed 3,706 of 3,775 host 5xx responses, including 3,703 HTTP 500s. All 23 control calls also failed. The peak had 1,093 distinct channel lookup request variants. The [watch card](../../apps/web/src/components/video/youtube-channel-card.tsx) fetches Flask directly. The checked-out Flask handler calls YouTube without an explicit timeout and converts exceptions to 500. Check upstream quota and sanitized error categories first. Avoid returning exception text that may contain credentials. Consider reusing existing channel metadata, coalescing identical requests and caching successful public results. No upstream failure reason or direct Netlify savings established.
+
+**Evidence limits and next capture**
+
+- [Security](https://app.netlify.com/projects/language-player/security) showed seven days, no blocked count and no connected drain. [Function Metrics](https://app.netlify.com/projects/language-player/metrics/functions) provided hourly bars. Series sums matched 904,093 calls including 374 errors. Hour indices use chart start and interval because accessibility labels repeated the current date. Both seven-day log pickers reached December 19. Hour queries displayed up to 200 rows. Visible serverless rows showed duration records without route attribution. Use the previously subdivided edge counts. [Legacy Observability](https://docs.netlify.com/manage/monitoring/observability/overview/) offers only a recent preview. No full historical request trace was available. The [drain](https://docs.netlify.com/manage/monitoring/log-drains/) sales option would require separate approval and cannot backfill.
+- DreamHost site logs had seven dated access rotations (Dec 16–22) plus current, an observed window only. The separate nginx access file was empty and the Gunicorn journal denied access. Site error logs contained 814 vs 4 WAF-related lines including 211 vs 0 denial markers assuming host local time. Lines can repeat per request. Only one peak marker mentioned channel-info. No separate WAF audit stream verified.
+- Supabase dashboard required login and the management logs API returned 401. No API gateway, PostgREST, Auth service, database log or historical CPU series verified. Read-only PostgreSQL showed UTC, an empty Auth audit table and pg_stat_statements last reset August 5. Cumulative statements and transactions cannot reconstruct the hour. Empty audit storage does not imply no authentication. [Published retention](https://supabase.com/pricing) is one day Free, seven days Pro and 28 days Team. Actual plan unverified. Sign in promptly and compare both UTC windows in Logs Explorer before expiry. Group by service, method, status and coarse caller class only. Cache hits can skip the database, direct SQL bypasses PostgREST and one API request may execute multiple statements.
+- For another spike, compare existing dashboards immediately with on-host five-minute UTC counts by allowlisted route, status, method and referrer class. Keep only aggregates, suppress small groups and expire after 30 days. No paid service needed for manual review. If approved later, count outbound calls and cache outcomes per serverless route and sanitized upstream failures per Flask route. Never retain request bodies, full URLs, tokens or source addresses. No new collection was enabled.
+
+### Channel metadata failure follow-up
+
+**Observed.** Read-only aggregation on the production API host used the explicit −0800 offset and counted GETs to channel-info. The December 19 15:00 UTC peak had 239 HTTP 200, 3,703 HTTP 500, three 502, one 418 and one 429. The first five minutes had 183 successes and 155 HTTP 500s. By 15:20–15:25 there were zero successes and 417 HTTP 500s. At 17:00–18:00 UTC all 23 calls returned 500. A recent completed hour (December 24 01:00–02:00 UTC) had 124 successes and one 404. The failure recurs but is intermittent.
+
+| Pacific date before midnight | 23:00 hour, 200 / 500 | Following 00:00 hour, 200 / 500 |
+| --- | ---: | ---: |
+| Dec 18 | 0 / 4 | 21 / 0 |
+| Dec 19 | 0 / 3 | 12 / 0 |
+| Dec 20 | 16 / 0 | 17 / 0 |
+| Dec 21 | 0 / 50 | 11 / 0 |
+| Dec 22 | 1 / 15 | 22 / 0 |
+
+**Inference.** [Daily quota resets at Pacific midnight](https://developers.google.com/youtube/data/determine_quota_cost). The repeated recovery makes quota exhaustion plausible. HTTP 500 and response size cannot identify Google's status or [error reason](https://developers.google.com/youtube/data/reference/rest/v3/errors). The single host 429 does not establish upstream throttling. No quota reason or channel upstream error appeared in the checked site error logs, dated small application logs or bounded tails of two large logs. Journal access was denied. No configured Google Cloud CLI credentials or monitoring connector were available. Historical upstream status and project quota consumption remain unverified.
+
+**Mechanism.** Both watch cards fetch on mount or channel change. Their cleanup ignores late responses. Neither contains an explicit retry loop. The deployed handler makes a synchronous YouTube channels.list call per valid lookup without a local cache or explicit timeout and converts exceptions to 500. Peak 500s covered 1,066 distinct request variants, at most 17 per variant. Repeated lookups across visitors create opportunities for reuse, but do not establish client retries. There were 3,377 distinct logged source addresses across 3,937 web-referred calls, with at most four calls per address. The watch traffic can amplify upstream consumption. Nothing establishes the reverse causal link to the Netlify spike.
+
+**Proposed order, pending approval**
+
+1. Remove exception strings from public errors. The upstream URL can include a credential. Review embedded keys, restrictions and rotation with the owner. Never record full exception text or upstream URLs.
+2. Compare Google Cloud YouTube Data API project quota and response classes for the hours above. Include other methods sharing the quota. If permitted, count only allowlisted reasons (quota, rate, permission, timeout, upstream 5xx, other), outbound attempts, latency buckets and cache outcomes per UTC interval.
+3. Prefer known public channel metadata, coalesce concurrent misses, cache successes and set bounded timeouts. Serve stale public data or omit the optional card on failure. Only suppress until reset on confirmed daily exhaustion. Test with mocked upstream responses, including quota and unrelated 403s, before rollout. Compare upstream attempts per 1,000 card requests, 5xx rate and metadata availability across equivalent traffic windows. Track Netlify calls separately.
+
+### Registration comparison for the December 19 burst
+
+The 15:00 UTC hour recorded 242,081 HTTP requests and zero registrations. The 17:00 UTC control recorded 4,998 requests and two registrations. The full 12:00–17:00 UTC burst recorded 603,141 requests and five registrations. Daily UTC registrations for December 16–22 were 36, 29, 23, 25, 34, 63 and 78 respectively. Counts follow SPEC-100, excluding deleted and migrated accounts. They include all clients. Requests include assets and repeat calls, so these numbers cannot provide visitor conversion rates or prove automation.
+
+For private reconciliation, compare positive payment ledger events by occurrence time, currency and billing reason. Separate renewals from checkout and verify store proceeds independently. A subscription grant is not evidence of cash received. No visitor linkage or attribution window was available. Financial totals remain outside the repository.

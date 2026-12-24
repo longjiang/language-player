@@ -634,3 +634,11 @@ _None open._
 ### Channel metadata scope
 
 The [channel-info change](144-netlify-edge-invocation-budget.md#channel-metadata-protection-contract) reduces repeated Flask-to-YouTube attempts in simulation. Watch cards still call Flask directly. Count neither cached lookups nor suppressed attempts as avoided Netlify invocations. Verify actual quota and availability separately after deployment.
+
+### December 23 — web usage cross-check
+
+Netlify's web project showed 896,675 serverless requests and 54 hours of runtime for the current cycle at the 18:39 update. The single Next.js handler obscures route totals. [SPEC-144 bounded checks](144-netlify-edge-invocation-budget.md#bounded-follow-up-checks--search-and-api-cache) confirmed warm hits and key separation for two public APIs. Their share of total misses remains unknown.
+
+### December 19 hourly comparison
+
+[Cross-service retrospective](144-netlify-edge-invocation-budget.md#december-19-spike-retrospective) found 85,680 web serverless invocations at 15:00 UTC versus 3,018 at 17:00 UTC. Only two peak function errors were reported. The API host separately recorded 3,775 peak 5xx responses, mostly direct channel lookups. These counts cannot be added or joined by request. Prioritize separating page renders, API cache misses and personalized recommendations before assigning costs to routes.
