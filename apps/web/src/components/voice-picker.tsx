@@ -7,7 +7,7 @@ import { useLanguage } from '@/providers/language-provider';
 import { useSettingsContext } from '@/providers/settings-provider';
 import { useT } from '@/hooks/use-t';
 import { languageName } from '@/lib/language-data';
-import { giggyReaderPilot } from '@/lib/giggy-reader';
+import { giggyReaderPilot, GIGGY_READER_PREVIEWS } from '@/lib/giggy-reader';
 import { GiggyReaderVoicePicker } from '@/components/giggy-reader-voice-picker';
 import { Volume2, Square } from 'lucide-react';
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem, SelectSeparator } from '@/components/ui/select';
@@ -48,7 +48,8 @@ export function VoicePicker({ className = '', scope = 'pronunciation', languageC
   const l2Voices = voiceLanguage ? voices.filter(v => v.lang.startsWith(`${voiceLanguage}-`) || v.lang === voiceLanguage) : [];
 
   const autoValue = '__auto__';
-  const enhancedReader = scope === 'reader' && giggyReaderPilot(voiceLanguage);
+  const enhancedLanguage = scope === 'reader' && giggyReaderPilot(voiceLanguage) ? voiceLanguage : undefined;
+  const enhancedReader = !!enhancedLanguage;
 
   const rateSlider = (
       <div className="space-y-1.5">
@@ -114,9 +115,11 @@ export function VoicePicker({ className = '', scope = 'pronunciation', languageC
         </Select>
       </div>}
 
-      {enhancedReader && (
+      {enhancedLanguage && (
         <GiggyReaderVoicePicker
-          preview={(onDone, onInterrupted) => speak('La biblioteca del barrio abre temprano todos los días.', 'es', rate, {
+          key={enhancedLanguage}
+          language={enhancedLanguage}
+          preview={(onDone, onInterrupted) => speak(GIGGY_READER_PREVIEWS[enhancedLanguage], enhancedLanguage, rate, {
             onDone, onInterrupted,
           })}
           stop={stop}

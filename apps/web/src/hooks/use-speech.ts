@@ -122,7 +122,7 @@ export function useSpeech(languageCode?: string) {
     // Only a continuous-reader call has completion callbacks. One-shot
     // pronunciation remains entirely on the existing system voice path.
     const cloudVoice = callbacks && giggyReaderPilot(l2Code) && eligibleGiggySentence(text)
-      ? getGiggyReaderVoice() : null;
+      ? getGiggyReaderVoice(l2Code) : null;
     if (callbacks && cloudVoice) {
       cancelSynth(synth);
       speechActive = true;
@@ -141,7 +141,7 @@ export function useSpeech(languageCode?: string) {
       cloudReaderSpeech = startGiggyReaderSpeech(
         text, cloudVoice, rate ?? fallbackRate ?? 1,
         { onDone: () => finish(true), onInterrupted: () => finish(false), onLoading: callbacks.onLoading, nextText: callbacks.nextText },
-        () => request === speechRequest, setIsSpeaking,
+        () => request === speechRequest, setIsSpeaking, l2Code,
       );
       return cloudReaderSpeech;
     }

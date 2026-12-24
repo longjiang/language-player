@@ -26,7 +26,7 @@ it('only fetches on open, filters on server, selects a voice, and places test af
   await waitFor(() => expect(view.getByRole('option',{name:/Mateo Reyes/})).toBeTruthy());
   fireEvent.click(view.getByRole('button',{name:'Filter voices'}));
   fireEvent.change(view.getByLabelText('Accent'),{target:{value:'Mexican'}});
-  await waitFor(() => expect(list).toHaveBeenLastCalledWith('',0,expect.any(AbortSignal),{accent:'Mexican',gender:'',useCase:''}));
+  await waitFor(() => expect(list).toHaveBeenLastCalledWith('',0,expect.any(AbortSignal),{accent:'Mexican',gender:'',useCase:''},'es'));
   fireEvent.click(view.getByRole('option',{name:/Mateo Reyes/}));
   expect(giggy.getGiggyReaderVoice()?.id).toBe(VOICE.id);
   const button = view.getByRole('button',{name:'Test cloud voice'});
@@ -48,7 +48,22 @@ it('debounces new search and appends the next page on scroll sentinel', async ()
   await waitFor(()=>expect(view.getByRole('option',{name:/Ana Sol/})).toBeTruthy());
   expect(view.getByRole('option',{name:/Mateo Reyes/})).toBeTruthy();
   fireEvent.change(view.getByRole('searchbox'), {target:{value:'narrator'}});
-  await waitFor(()=>expect(list).toHaveBeenLastCalledWith('narrator',0,expect.any(AbortSignal),{accent:'',gender:'',useCase:''}));
+  await waitFor(()=>expect(list).toHaveBeenLastCalledWith('narrator',0,expect.any(AbortSignal),{accent:'',gender:'',useCase:''},'es'));
   expect(view.queryByRole('option',{name:/Ana Sol/})).toBeNull();
+  view.unmount();
+});
+
+it('opens the requested language catalog and saves only that language', async () => {
+  const voice = {...VOICE, name:'Akiko Tanaka'};
+  const list = vi.spyOn(giggy,'listGiggyReaderVoices').mockResolvedValue({voices:[voice],nextOffset:null,facets});
+  giggy.selectGiggyReaderVoice(VOICE,'es');
+  const view = render(<GiggyReaderVoicePicker locale="en" language="ja" preview={vi.fn()} stop={vi.fn()} isSpeaking={false}><div/></GiggyReaderVoicePicker>);
+  expect(view.getByRole('combobox').textContent).toContain('System voice');
+  fireEvent.click(view.getByRole('combobox'));
+  await waitFor(()=>expect(view.getByRole('option',{name:/Akiko Tanaka/})).toBeTruthy());
+  expect(list).toHaveBeenCalledWith('',0,expect.any(AbortSignal),{accent:'',gender:'',useCase:''},'ja');
+  fireEvent.click(view.getByRole('option',{name:/Akiko Tanaka/}));
+  expect(giggy.getGiggyReaderVoice('ja')).toEqual(voice);
+  expect(giggy.getGiggyReaderVoice('es')).toEqual(VOICE);
   view.unmount();
 });

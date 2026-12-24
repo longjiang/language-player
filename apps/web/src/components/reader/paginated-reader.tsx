@@ -792,7 +792,7 @@ export function PaginatedReader({
       <Dialog open={speechSettingsOpen} onOpenChange={changeSpeechSettingsOpen}>
         <DialogContent className="min-w-0 grid-cols-[minmax(0,1fr)] max-h-[calc(100dvh-2rem)] overflow-y-auto">
           <DialogHeader><DialogTitle>{giggyReaderPilot(l2.code) ? localizeSpeech('Continuous reading') : t('setting.speech')}</DialogTitle></DialogHeader>
-          <VoicePicker scope="reader" />
+          <VoicePicker scope="reader" languageCode={l2.code} />
         </DialogContent>
       </Dialog>
 

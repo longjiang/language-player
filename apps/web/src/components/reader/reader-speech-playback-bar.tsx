@@ -20,14 +20,14 @@ export function ReaderSpeechPlaybackBar({ playback, onSettings, onClose, languag
   const t = useT();
   const pressed = useRef<typeof playback.state>(null);
   const enhanced = giggyReaderPilot(language);
-  const [voice, setVoice] = useState(() => enhanced ? getGiggyReaderVoice() : null);
+  const [voice, setVoice] = useState(() => enhanced ? getGiggyReaderVoice(language) : null);
   useEffect(() => {
-    const refresh = () => setVoice(enhanced ? getGiggyReaderVoice() : null);
+    const refresh = () => setVoice(enhanced ? getGiggyReaderVoice(language) : null);
     refresh();
     if (!enhanced) return;
     window.addEventListener(GIGGY_VOICE_CHANGE, refresh);
     return () => window.removeEventListener(GIGGY_VOICE_CHANGE, refresh);
-  }, [enhanced]);
+  }, [enhanced, language]);
   if (!playback.state) return null;
   const playing = playback.state.playing;
   const loading = playing && (playback.audioLoading || playback.waiting);

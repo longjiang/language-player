@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { eligibleGiggySentence, getGiggyReaderVoice, selectGiggyReaderVoice, startGiggyReaderSpeech, listGiggyReaderVoices, type GiggyReaderVoice } from './giggy-reader';
+import { eligibleGiggySentence, getGiggyReaderVoice, selectGiggyReaderVoice, startGiggyReaderSpeech, listGiggyReaderVoices, giggyReaderPilot, GIGGY_READER_PREVIEWS, type GiggyReaderVoice } from './giggy-reader';
 import { authenticatedFetch } from '@/lib/authenticated-fetch';
 import { setAuthTokens } from '@/lib/auth-tokens';
 
@@ -23,7 +23,7 @@ class FakeAudio {
 const settle = async () => { await Promise.resolve(); await Promise.resolve(); await Promise.resolve(); await Promise.resolve(); };
 const mp3 = () => ({ ok: true, headers: new Headers({ 'Content-Type': 'audio/mpeg' }), blob: async () => new Blob(['ID3']) } as Response);
 
-describe('Giggy Spanish continuous-reader pilot', () => {
+describe('Giggy continuous-reader pilot', () => {
   beforeEach(() => {
     fetchMock.mockReset();
     FakeAudio.created = [];
@@ -54,11 +54,58 @@ describe('Giggy Spanish continuous-reader pilot', () => {
     expect(getGiggyReaderVoice()).toBeNull();
   });
 
-  it('sends a Spanish-only query and validates catalog records', async () => {
+  it('sends a Spanish query and validates catalog records', async () => {
     fetchMock.mockResolvedValue({ ok: true, json: async () => ({ voices: [VOICE, { id: 'invalid' }], nextOffset: 30 }) } as Response);
     const result = await listGiggyReaderVoices('narrator', 0, new AbortController().signal);
     expect(result).toEqual({ voices: [VOICE], nextOffset: 30, facets: { accent: [], gender: [], useCase: [] } });
     expect(fetchMock.mock.calls[0]![0]).toContain('l2=es&q=narrator&offset=0');
+  });
+
+  it('enables only the four development pilot languages', () => {
+    vi.stubEnv('NODE_ENV','development');
+    try {
+      for (const lang of ['es','en','zh','ja']) expect(giggyReaderPilot(lang)).toBe(true);
+      for (const lang of ['fr','yue','zh-HK',undefined]) expect(giggyReaderPilot(lang)).toBe(false);
+      vi.stubEnv('NODE_ENV','production');
+      for (const lang of ['es','en','zh','ja']) expect(giggyReaderPilot(lang)).toBe(false);
+    } finally { vi.unstubAllEnvs(); }
+  });
+
+  it('keeps each language choice and catalog query separate', async () => {
+    const mandarin = {...VOICE, name: 'Mandarin', ticket:'b'.repeat(64)};
+    const japanese = {...VOICE, name: 'Japanese', ticket:'c'.repeat(64)};
+    selectGiggyReaderVoice(VOICE);
+    selectGiggyReaderVoice(mandarin,'zh');
+    selectGiggyReaderVoice(japanese,'ja');
+    expect(getGiggyReaderVoice('es')).toEqual(VOICE);
+    expect(getGiggyReaderVoice('zh')).toEqual(mandarin);
+    expect(getGiggyReaderVoice('ja')).toEqual(japanese);
+    expect(getGiggyReaderVoice('en')).toBeNull();
+    selectGiggyReaderVoice(null,'zh');
+    expect(getGiggyReaderVoice('zh')).toBeNull();
+    expect(getGiggyReaderVoice('ja')).toEqual(japanese);
+    fetchMock.mockResolvedValue({ok:true,json:async()=>({voices:[japanese]})} as Response);
+    await listGiggyReaderVoices('',0,new AbortController().signal,{accent:'Standard',gender:'',useCase:''},'ja');
+    expect(fetchMock.mock.calls[0]![0]).toContain('l2=ja&q=&offset=0&browse=1&accent=Standard');
+  });
+
+  it('uses exact fixed preview phrases and never reuses audio across languages', async () => {
+    expect(GIGGY_READER_PREVIEWS.zh).toBe('社区图书馆每天都很早开门。');
+    expect(GIGGY_READER_PREVIEWS.ja).toBe('近所の図書館は毎日早く開きます。');
+    expect(GIGGY_READER_PREVIEWS.en).toBe('The neighborhood library opens early every day.');
+    setAuthTokens('language-cache-owner', null);
+    fetchMock.mockImplementation(async () => mp3());
+    const callbacks = {onDone:vi.fn(),onInterrupted:vi.fn()};
+    const first = startGiggyReaderSpeech('2026',VOICE,1,callbacks,()=>true,vi.fn(),'zh');
+    await settle();
+    FakeAudio.created[0]!.onended?.();
+    const second = startGiggyReaderSpeech('2026',VOICE,1,callbacks,()=>true,vi.fn(),'ja');
+    await settle();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(JSON.parse(String(fetchMock.mock.calls[0]![1]?.body)).l2).toBe('zh');
+    expect(JSON.parse(String(fetchMock.mock.calls[1]![1]?.body)).l2).toBe('ja');
+    first.cancel(); second.cancel();
+    setAuthTokens(null,null);
   });
 
   it('pauses during generation, resumes the same audio, and advances only once', async () => {

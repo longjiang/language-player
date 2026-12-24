@@ -14,12 +14,22 @@ export interface GiggyReaderVoice {
   ticket: string;
   recommended?: boolean;
 }
-const STORAGE_KEY = 'lp:experimental:reader-giggy-es';
+export const GIGGY_READER_PREVIEWS = {
+  es: 'La biblioteca del barrio abre temprano todos los días.',
+  en: 'The neighborhood library opens early every day.',
+  zh: '社区图书馆每天都很早开门。',
+  ja: '近所の図書館は毎日早く開きます。',
+} as const;
+export type GiggyPilotLanguage = keyof typeof GIGGY_READER_PREVIEWS;
+function supportedLanguage(language: string | undefined): language is GiggyPilotLanguage {
+  return !!language && Object.prototype.hasOwnProperty.call(GIGGY_READER_PREVIEWS, language);
+}
+const storageKey = (language: GiggyPilotLanguage) => `lp:experimental:reader-giggy-${language}`;
 export const GIGGY_VOICE_CHANGE = 'lp:reader-voice-change';
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
-export function giggyReaderPilot(language: string | undefined): boolean {
-  return process.env.NODE_ENV === 'development' && language === 'es';
+export function giggyReaderPilot(language: string | undefined): language is GiggyPilotLanguage {
+  return process.env.NODE_ENV === 'development' && supportedLanguage(language);
 }
 
 export function validGiggyVoice(value: unknown): value is GiggyReaderVoice {
@@ -31,18 +41,20 @@ export function validGiggyVoice(value: unknown): value is GiggyReaderVoice {
     && typeof v.ticket === 'string' && /^[a-f0-9]{64}$/.test(v.ticket);
 }
 
-export function getGiggyReaderVoice(): GiggyReaderVoice | null {
+export function getGiggyReaderVoice(language: string = 'es'): GiggyReaderVoice | null {
+  if (!supportedLanguage(language)) return null;
   try {
-    const raw = window.sessionStorage.getItem(STORAGE_KEY);
+    const raw = window.sessionStorage.getItem(storageKey(language));
     const value: unknown = raw ? JSON.parse(raw) : null;
     return validGiggyVoice(value) ? value : null;
   } catch { return null; }
 }
 
-export function selectGiggyReaderVoice(voice: GiggyReaderVoice | null): void {
+export function selectGiggyReaderVoice(voice: GiggyReaderVoice | null, language: string = 'es'): void {
+  if (!supportedLanguage(language)) return;
   try {
-    if (voice) window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify(voice));
-    else window.sessionStorage.removeItem(STORAGE_KEY);
+    if (voice) window.sessionStorage.setItem(storageKey(language), JSON.stringify(voice));
+    else window.sessionStorage.removeItem(storageKey(language));
     window.dispatchEvent(new Event(GIGGY_VOICE_CHANGE));
   } catch { /* System speech remains available if storage is blocked. */ }
 }
@@ -54,8 +66,9 @@ export function eligibleGiggySentence(text: string): boolean {
 export type GiggyVoiceFilters = { accent: string; gender: string; useCase: string };
 export type GiggyVoiceFacets = { [K in keyof GiggyVoiceFilters]: string[] };
 
-export async function listGiggyReaderVoices(query: string, offset: number, signal: AbortSignal, filters?: GiggyVoiceFilters) {
-  const params = new URLSearchParams({ l2: 'es', q: query, offset: String(offset) });
+export async function listGiggyReaderVoices(query: string, offset: number, signal: AbortSignal, filters?: GiggyVoiceFilters, language: string = 'es') {
+  if (!supportedLanguage(language)) throw new Error('Voice catalog unavailable');
+  const params = new URLSearchParams({ l2: language, q: query, offset: String(offset) });
   if (filters) {
     params.set('browse', '1');
     for (const key of ['accent', 'gender', 'useCase'] as const) if (filters[key]) params.set(key, filters[key]);
@@ -91,9 +104,9 @@ function currentCacheToken() {
   return token;
 }
 
-async function loadReaderAudio(text: string, voice: GiggyReaderVoice, signal: AbortSignal): Promise<Blob> {
+async function loadReaderAudio(text: string, voice: GiggyReaderVoice, signal: AbortSignal, language: string): Promise<Blob> {
   const token = currentCacheToken();
-  const cacheKey = JSON.stringify([voice.id, voice.ticket, text]);
+  const cacheKey = JSON.stringify([language, voice.id, voice.ticket, text]);
   const hit = token ? recentAudio.get(cacheKey) : undefined;
   if (hit) {
     recentAudio.delete(cacheKey);
@@ -106,7 +119,7 @@ async function loadReaderAudio(text: string, voice: GiggyReaderVoice, signal: Ab
     method: 'POST',
     signal,
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ l2: 'es', text, voiceId: voice.id, ticket: voice.ticket }),
+    body: JSON.stringify({ l2: language, text, voiceId: voice.id, ticket: voice.ticket }),
   });
   if (!response.ok || !response.headers.get('Content-Type')?.startsWith('audio/mpeg')) throw new Error('Unavailable');
   const blob = await response.blob();
@@ -128,13 +141,13 @@ async function loadReaderAudio(text: string, voice: GiggyReaderVoice, signal: Ab
  * cannot reliably refund it. The next sentence joins the exact same promise
  * if it is still loading. A stopped reader never schedules another request.
  */
-function prefetchNextSentence(text: string | undefined, voice: GiggyReaderVoice) {
+function prefetchNextSentence(text: string | undefined, voice: GiggyReaderVoice, language: string) {
   if (!text || !eligibleGiggySentence(text) || !currentCacheToken()) return;
-  const key = JSON.stringify([voice.id, voice.ticket, text]);
+  const key = JSON.stringify([language, voice.id, voice.ticket, text]);
   if (recentAudio.has(key) || lookahead.has(key) || lookahead.size > 0) return;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 50_000);
-  const pending = loadReaderAudio(text, voice, controller.signal);
+  const pending = loadReaderAudio(text, voice, controller.signal, language);
   lookahead.set(key, pending);
   void pending.catch(() => { /* No speculative retry or user-visible error. */ }).finally(() => {
     clearTimeout(timer);
@@ -150,6 +163,7 @@ export function startGiggyReaderSpeech(
   callbacks: ReaderSpeechCallbacks,
   current: () => boolean,
   speaking: (value: boolean) => void,
+  language: string = 'es',
 ): ReaderSpeechSession {
   const controller = new AbortController();
   let audio: HTMLAudioElement | null = null;
@@ -192,7 +206,7 @@ export function startGiggyReaderSpeech(
   callbacks.onLoading?.(true);
   void (async () => {
     try {
-      const blob = await loadReaderAudio(text, voice, controller.signal);
+      const blob = await loadReaderAudio(text, voice, controller.signal, language);
       if (closed || !current()) { finish(false); return; }
       clearTimeout(timeout);
       objectUrl = URL.createObjectURL(blob);
@@ -206,7 +220,7 @@ export function startGiggyReaderSpeech(
         speaking(true);
         if (!prefetched) {
           prefetched = true;
-          prefetchNextSentence(callbacks.nextText, voice);
+          prefetchNextSentence(callbacks.nextText, voice, language);
         }
       };
       audio.onended = () => finish(started && !paused);

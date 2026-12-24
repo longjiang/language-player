@@ -66,7 +66,7 @@ it('separates Spanish pronunciation settings from the continuous-reading dialog'
     expect(reader.getByLabelText('Continuous reading voice').textContent).toContain('System voice');
     expect(reader.queryByText('label.play_pronunciation_for')).toBeNull();
     fireEvent.click(reader.getByRole('combobox'));
-    await waitFor(() => expect(list).toHaveBeenCalledWith('', 0, expect.any(AbortSignal), { accent: '', gender: '', useCase: '' }));
+    await waitFor(() => expect(list).toHaveBeenCalledWith('', 0, expect.any(AbortSignal), { accent: '', gender: '', useCase: '' }, 'es'));
     reader.unmount();
     const fallback = render(<VoicePicker scope="reader" languageCode="fr" />);
     expect(fallback.getAllByRole('combobox')).toHaveLength(1);
