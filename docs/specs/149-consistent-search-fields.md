@@ -97,3 +97,13 @@ SPEC-147 keyboard visibility; SPEC-148 tabbed popup dictionary.
 This is representative visual/device coverage backed by the component suites,
 not an exhaustive screen-by-screen test in every locale, viewport, theme
 and Android device. No web deployment or new native release was performed.
+
+### Dropdown chevron spacing (2026-12-24)
+
+Radix Select and native single-selects use a consistent trailing inset for the
+chevron. Native browser-painted arrows ignore normal padding, so the shared
+stylesheet replaces only their arrow with a 16px theme-appropriate glyph 14px
+from the trailing edge, allowing enough text clearance. Explicit custom
+arrows, multiple selection/listboxes, hidden form selects and forced-colors
+mode keep their intended behavior. Radix retains its accessible menu and
+a non-shrinking, equally inset Lucide chevron.
