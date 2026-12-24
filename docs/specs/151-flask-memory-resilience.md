@@ -1,0 +1,122 @@
+# Flask Memory Resilience
+
+## Metadata
+- **Spec ID**: SPEC-151
+- **Feature**: Production Flask memory-pressure recovery and bounded language-model retention
+- **Status**: Whisper retirement deployed; spaCy cache local pilot, production pending owner approval
+- **Created**: 2026-12-24
+- **Scope**: Flask service, Gunicorn workers, deployment and monitoring
+- **Related**: [ARCH-029 — Production Deployment Runbook](../arch/029-production-deployment-runbook.md), [SPEC-029 — Caption Normalization](029-caption-normalization.md), [SPEC-057 — Alternative Tokenizers](057-alternative-tokenizers-difficult-l2s.md), [SPEC-150 — Speech and Continuous Reading](150-continuous-reading-speech.md)
+
+## Incident and evidence
+
+On December 24 the production VPS (4 GB plan, two vCPU, no swap) became
+unresponsive to HTTP and SSH despite the frontend remaining healthy. The
+hosting panel reported 173.4% RAM usage with Auto-Boost active, low CPU, and
+roughly half-full storage. Access logs did not show a final request surge;
+completed requests fell sharply before the failure. Retained Gunicorn logs
+recorded simultaneous worker timeouts at 08:56:33 PST and one SIGKILL with
+an explicit possible out-of-memory warning. Kernel journal access is restricted
+on the managed host, so the exact OOM-killed process and per-process memory
+at the time of failure cannot be established after reboot.
+
+The owner rebooted the VPS. HTTP recovered (200); Gunicorn was already
+using approximately 3.8 GiB within four minutes, with three gthread workers
+and four threads each. Workers had already been recycling near 1,000 requests
+with jitter; recycling alone did not prevent the outage.
+
+## 1. Retire unused local Whisper ASR
+
+The Classic admin transcription route `GET /transcribe-youtube` was the only
+caller of `whisper.load_model("base")`. No current application callsites were
+found and there were zero calls in a sampled 14-hour production access log;
+the owner confirmed the legacy feature is no longer used. However
+`app_youtubecaptions.py` globally imported Whisper, bringing PyTorch, NVIDIA
+libraries and associated dependencies into all three workers at import time.
+
+- Retire that endpoint with HTTP 410 and a clear error, and remove its local
+  audio-download/transcription helper and eager Whisper import.
+- Remove `openai-whisper` from the application requirements. Do not uninstall
+  shared dependencies blindly: other optional ML packages may import PyTorch
+  on their own, and removing an installed package is not necessary to stop
+  the retired code from importing it.
+- Ordinary YouTube caption retrieval, LLM normalization and separate
+  `POST /sync-srt` alignment remain unchanged. Giggy TTS is unrelated.
+- Regression test: fresh Flask app import does not import Whisper and the
+  legacy route returns 410; existing caption/cache regressions continue to pass.
+
+Local cold Flask import: 562 MiB peak with the eager Whisper import vs 404 MiB
+without (28% reduction); neither Whisper nor PyTorch loaded after removal.
+28 focused tests passed.
+
+Deployed isolated backend hotfix `824dd41` on 2026-12-24 with owner approval,
+then restarted Gunicorn (not the VPS). HTTP 200, retired route 410, all three
+workers retained. Immediately before restart Gunicorn cgroup memory was
+4.68 GiB; immediately after it was 1.00 GiB, aggregate worker PSS ~1.05 GiB,
+and none of the three mapped Whisper/PyTorch. Cold vs warm is not an
+apples-to-apples measurement of savings: follow-up warm-traffic monitoring
+is required. The unrelated reader-speech queue changes were not deployed.
+
+## 2. Bounded spaCy pipeline cache
+
+spaCy pipelines are already lazy-loaded. Previously each process retained
+every loaded pipeline in a dictionary forever (until worker recycling).
+The active unified tokenizer primarily uses spaCy for German, Spanish,
+Italian, Croatian and Hindi; additional direct legacy endpoints can load
+other supported pipelines. Keep existing model choice, trimmed pipelines,
+lemmatizer outputs and persistent result-cache semantics unchanged.
+
+- Default maximum **three retained pipelines per process**, configurable
+  via `LP_SPACY_MODEL_CACHE_SIZE` (positive integer; invalid text defaults
+  to three, nonpositive integers clamp to one).
+- LRU by package and excluded components: promote on hit, evict the least
+  recent entry before a new cold load. Norwegian aliases and Hindi's
+  multilingual fallback share their identical pipeline. Preserve trimmed
+  de/it/es pipeline identities and cache namespace.
+- A per-process lock serializes cache mutations and cold model loads, avoiding
+  duplicate simultaneous loads and generation bursts. Model execution is
+  outside the lock; callers keep their own reference so eviction cannot
+  invalidate an in-flight request. A failed load is not cached.
+- Log model package, resident count, capacity and cold load duration, never
+  user text or identifiers. Retention bound is not a strict process RSS
+  limit: in-flight references, shared libraries, native allocator retention
+  and other caches remain. Keep Gunicorn worker recycling as a backstop.
+- User accepted local pilot first; do not deploy until they approve.
+
+### Local acceptance measurements
+
+Same eight synthetic passages across Spanish, German, Italian, Croatian,
+Hindi, French, English and Portuguese on the Mac mini, fresh processes,
+uncached lemmatization. Capacity 99 approximates previous unbounded cache;
+capacity 3 is the pilot. Output hashes matched and the reloaded Spanish
+output was identical.
+
+| Metric | Unbounded (99) | Bounded (3) |
+|---|---:|---:|
+| Retained model count | 8 | 3 |
+| First-pass final RSS (MiB) | 1,174 | 849 |
+| Peak RSS (MiB) | 1,174 | 937 |
+| First-pass total (s) | 6.04 | 6.36 |
+| Warm call (ms, mean of 10) | 1.13 | 1.22 |
+| Spanish revisit (ms) | 1 | 154 |
+
+This demonstrates lower resident and peak RAM with comparable warm latency
+and the expected cold reload cost. 41 focused tests passed (LRU promotion,
+aliases, concurrent loads, failure recovery and existing lemma correctness).
+The running local Flask instance auto-reloaded. Six single requests (es, de,
+it, hr, hi, es again) plus one Spanish batch returned HTTP 200. Live logs
+confirmed eviction on the fourth and fifth distinct pipelines, and Spanish
+reloaded in 208 ms with exactly three retained entries. Linux steady-state
+PSS and request latency still require observation.
+
+## 3. Operational follow-through
+
+- Inspect host and workers after traffic warms: free/available memory,
+  Gunicorn cgroup memory and aggregate PSS (not summed RSS, which double-counts
+  shared pages), worker recycle/timeout/SIGKILL events, and HTTP health.
+- Compare like-for-like warm time windows; inspect traffic volumes and cold
+  model load timings. Continue using three workers unless evidence points to
+  need for fewer; no paid plan upgrade without owner approval.
+- Investigate other per-process caches and native allocator retention if
+  pressure recurs. Consider separate worker processes for heavy batch tasks,
+  capacity tuning and alerting before plan upgrades.
