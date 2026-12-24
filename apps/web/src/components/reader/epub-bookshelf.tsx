@@ -12,7 +12,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Button } from '@/components/ui/button';
 import { BookOpen, Check, Cloud, CloudDownload, Loader2, MoreVertical, RotateCw, Trash2, TriangleAlert, X } from 'lucide-react';
 import { PdfCoverBadge } from "./pdf-cover-badge";
-import { bookShelfNameMatches, importStatus, isPdfShelfBook, type BookImport, type ShelfItem } from '@langplayer/shared';
+import { bookBibliographicDisplay, bookBibliographicByline, bookBibliographicMatches, importStatus, isPdfShelfBook, type BookImport, type ShelfItem } from '@langplayer/shared';
 import type { EpubSummary } from '@/lib/epub-store';
 import type { EpubUploadResult } from '@/components/reader/epub-upload';
 import type { EpubUnavailableKind } from '@/hooks/use-epub';
@@ -306,7 +306,7 @@ export function EpubBookshelf({
   // canonically equivalent names from different filesystems.
   const q = filter.trim();
   const filteredBooks = visibleBooks.filter(
-    (b) => bookShelfNameMatches(b.fileName || t('msg.epub_unreadable_book'), q),
+    (b) => bookBibliographicMatches(b, q),
   );
 
   /**
@@ -323,7 +323,7 @@ export function EpubBookshelf({
       (!item.l2 || normalizeLanguageCode(item.l2) === l2Primary),
   );
   const filteredRemoteBooks = remoteVisible.filter(
-    (item) => bookShelfNameMatches(item.title || item.fileId.slice(0, 8), q),
+    (item) => bookBibliographicMatches(item, q),
   );
   const shelfIsEmpty = visibleBooks.length === 0 && remoteVisible.length === 0;
 
@@ -384,8 +384,8 @@ export function EpubBookshelf({
             data-form-type="other"
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
-            placeholder={t('placeholder.filter_books')}
-            aria-label={t('placeholder.filter_books')}
+            placeholder={t('placeholder.filter_books_metadata')}
+            aria-label={t('placeholder.filter_books_metadata')}
             className="flex h-10 w-full rounded-md border border-border bg-background pl-9 pr-9 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
           />
 
@@ -442,9 +442,8 @@ export function EpubBookshelf({
               // title SHORT — the explanation ("could not read this file…") is
               // the recovery notice's job, and a long sentence repeated on every
               // card says nothing about which book is which.
-              const displayName = book.fileName
-                ? book.fileName.replace(/\.(epub|pdf)$/i, '')
-                : t('msg.epub_unreadable_book');
+              const bibliographic = bookBibliographicDisplay(book);
+              const displayName = bibliographic.title || t('msg.epub_unreadable_book');
               // SPEC-130 § States: a stopped upload is *not* a silent local
               // copy. The card says "Upload failed" and offers a retry; the
               // book itself keeps opening from this device.
@@ -555,6 +554,11 @@ export function EpubBookshelf({
                       destructive tint) and offers the single recovery step
                       (remove, then import the file again). The explanation
                       lives in the shelf's recovery notice. */}
+                  {(bibliographic.author || bibliographic.publicationYear != null) && (
+                    <div className="-mt-1.5 w-full truncate text-xs text-muted-foreground">
+                      <span data-testid="book-byline">{bookBibliographicByline(bibliographic)}</span>
+                    </div>
+                  )}
                   {unavailable ? (
                     <button
                       type="button"
@@ -605,6 +609,8 @@ export function EpubBookshelf({
             {/* Online-only books on this account's shelf (SPEC-130). They are
                 listed with no bytes on this device; a tap downloads and opens. */}
             {filteredRemoteBooks.map((item) => {
+              const bibliographic = bookBibliographicDisplay(item);
+              const displayName = bibliographic.title || item.fileId.slice(0, 8);
               const progress = downloadProgress?.[item.sha256];
               const busy = downloadingSha === item.sha256;
               return (
@@ -612,7 +618,7 @@ export function EpubBookshelf({
                   key={item.sha256}
                   role="button"
                   tabIndex={0}
-                  title={item.title || item.fileId}
+                  title={bibliographic.fileName || displayName}
                   onClick={(e) => {
                     if (busy || fromCardMenu(e)) return;
                     (onOpenRemote ?? onMakeOffline)?.(item);
@@ -630,7 +636,7 @@ export function EpubBookshelf({
                     {item.coverFileId ? (
                       <CoverPreview key={item.coverFileId} fileId={item.coverFileId} />
                     ) : (
-                      <GeneratedBookCover name={item.title || item.fileId.slice(0, 8)} />
+                      <GeneratedBookCover name={displayName} />
                     )}
                     {isPdfShelfBook(item) && <PdfCoverBadge />}
                     {busy && (
@@ -641,7 +647,7 @@ export function EpubBookshelf({
                   </div>
                   <div className="flex w-full items-center gap-1">
                     <span className="min-w-0 flex-1 line-clamp-2 [overflow-wrap:anywhere] text-sm font-medium text-foreground">
-                      {item.title || item.fileId.slice(0, 8)}
+                      {displayName}
                     </span>
                     <BookActionsMenu
                       onRemove={() => (onRemoveRemote ?? (() => onRemoveBook(item.sha256)))?.(item)}
@@ -651,6 +657,11 @@ export function EpubBookshelf({
                       }}
                     />
                   </div>
+                  {(bibliographic.author || bibliographic.publicationYear != null) && (
+                    <div className="-mt-1.5 w-full truncate text-xs text-muted-foreground">
+                      <span data-testid="book-byline">{bookBibliographicByline(bibliographic)}</span>
+                    </div>
+                  )}
                   {busy && progress !== undefined ? (
                     <span className="w-full">
                       <span className="mb-1 block text-xs text-muted-foreground">

@@ -24,7 +24,7 @@ import { useShelf } from '@/hooks/use-shelf';
 import { ebookShelf, createBookImports, type BookImport } from '@langplayer/shared';
 import { useBookCovers } from '@/hooks/use-book-covers';
 import { consumeEpubShelfIntent } from '@/lib/epub-reader-url';
-import { clearUploadFailed, setAvailableOffline, sha256OfBlob, type ShelfQuota } from '@/lib/shelf-sync';
+import { clearUploadFailed, setAvailableOffline, sha256OfBlob, updateShelfMetadata, type ShelfQuota } from '@/lib/shelf-sync';
 import {
   FirstEnablePrompt,
   useFirstEnable,
@@ -543,6 +543,7 @@ export default function EpubPage() {
             if (!bytes) throw new Error('Missing local book');
             const result = await shelf.syncImportedBook({
               newImport: true, sha256, bytes, fileName: name, l2: l2.code, onProgress,
+              bookTitle: added.title, author: added.author, publicationYear: added.publicationYear,
               addedAt: card.addedAt,
               mime: /\.pdf$/i.test(name) ? 'application/pdf' : 'application/epub+zip',
             });
@@ -767,7 +768,8 @@ export default function EpubPage() {
         const result = await shelf.syncImportedBook({
           sha256: candidate.id,
           bytes: stored.data,
-          fileName: candidate.name,
+          fileName: stored.meta.fileName || candidate.name,
+          bookTitle: stored.meta.bookTitle, author: stored.meta.author ?? undefined, publicationYear: stored.meta.publicationYear,
           l2: candidate.l2,
           mime: book?.format === 'pdf' ? 'application/pdf' : 'application/epub+zip',
         });
@@ -802,6 +804,32 @@ export default function EpubPage() {
   );
 
   useBookCovers(missingCovers);
+  const bibliographyAttempts = useRef(new Set<string>());
+  useEffect(() => {
+    if (!accountLoaded) return;
+    let cancelled = false;
+    void (async () => {
+      for (const book of epub.books) {
+        if (cancelled) break;
+        const row = items.find(item => item.kind === 'ebook' && item.sha256 === book.id);
+        // Until the additive migration is live, do not write to the legacy
+        // metadata endpoint on the real cloud shelf.
+        if (!row?.fileName) continue;
+        const bookTitle = !row.bookTitle ? book.bookTitle : undefined;
+        const author = !row.author ? book.author ?? undefined : undefined;
+        const publicationYear = row.publicationYear == null ? book.publicationYear : undefined;
+        if (!bookTitle && !author && !publicationYear) continue;
+        const key = JSON.stringify([book.id, bookTitle, author, publicationYear]);
+        if (bibliographyAttempts.current.has(key)) continue;
+        bibliographyAttempts.current.add(key);
+        await updateShelfMetadata(book.id, 'ebook', { bookTitle, author, publicationYear }).catch(() => {
+          bibliographyAttempts.current.delete(key);
+        });
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [epub.books, items, accountLoaded]);
+
 
   // Remember legacy local copies confirmed by the account so a later
   // removal cannot make them look like new imports.

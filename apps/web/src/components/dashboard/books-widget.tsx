@@ -4,7 +4,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
 import { BookOpen } from 'lucide-react';
-import { EBOOK_SYNC_MAX_BYTES, isPdfShelfBook } from '@langplayer/shared';
+import { EBOOK_SYNC_MAX_BYTES, isPdfShelfBook, bookBibliographicDisplay, bookBibliographicByline } from '@langplayer/shared';
+import { GeneratedBookCover } from '@/components/reader/generated-book-cover';
 import { PdfCoverBadge } from '@/components/reader/pdf-cover-badge';
 import { normalizeBookImport } from '@langplayer/utils';
 import { useLanguage } from '@/providers/language-provider';
@@ -26,6 +27,8 @@ import type { DashboardWidgetProps } from './widget-types';
 interface BookCard {
   key: string;
   title: string;
+  author?: string;
+  publicationYear?: number | null;
   localId?: string;
   coverUrl?: string | null;
   coverFileId?: string | null;
@@ -65,7 +68,7 @@ function booksColumns(width: number, height: number, rows: number): number {
   for (let columns = 1; columns <= BOOK_MAX_COLUMNS; columns += 1) {
     const tileWidth = (availableWidth - BOOK_GAP * (columns - 1)) / columns;
     if (tileWidth <= 0) continue;
-    const tileHeight = tileWidth * 1.5;
+    const tileHeight = tileWidth * 1.5 + 30;
     if (tileHeight * rows + BOOK_GAP * (rows - 1) <= availableHeight) return columns;
   }
   return BOOK_MAX_COLUMNS;
@@ -131,9 +134,17 @@ export function BooksWidget({ size, refreshToken = 0 }: DashboardWidgetProps) {
     const localIds = new Set(localForL2.map((book) => book.id));
     const locals: BookCard[] = localForL2.map((book) => {
       const shelfRow = shelf.items.find((item) => item.kind === 'ebook' && item.sha256 === book.id);
+      const bibliographic = bookBibliographicDisplay({
+        fileName: shelfRow?.fileName || shelfRow?.title || book.fileName,
+        bookTitle: shelfRow?.bookTitle || book.bookTitle,
+        author: shelfRow?.author || book.author,
+        publicationYear: shelfRow?.publicationYear ?? book.publicationYear,
+      });
       return {
         key: `local:${book.id}`,
-        title: shelfRow?.title || book.fileName.replace(/\.[^.]+$/, '') || t('title.books'),
+        title: bibliographic.title || t('title.books'),
+        author: bibliographic.author,
+        publicationYear: bibliographic.publicationYear,
         localId: book.id,
         isPdf: isPdfShelfBook({ ...book, mime: shelfRow?.mime }),
         coverUrl: book.coverUrl,
@@ -146,7 +157,8 @@ export function BooksWidget({ size, refreshToken = 0 }: DashboardWidgetProps) {
     const liveRemote: BookCard[] = !signedIn || !shelf.accountLoaded ? [] : shelf.items
       .filter((item) => item.kind === 'ebook' && sameLanguage(item.l2, l2Code) && !localIds.has(item.sha256))
       .map((item) => ({
-        key: `remote:${item.sha256}`, title: item.title || t('title.books'), coverFileId: item.coverFileId ?? null,
+        key: `remote:${item.sha256}`, title: bookBibliographicDisplay(item).title || t('title.books'),
+        author: item.author, publicationYear: item.publicationYear, coverFileId: item.coverFileId ?? null,
         isPdf: isPdfShelfBook(item),
         progressPct: null, lastReadAt: item.lastOpenedAt ?? 0, addedAt: item.addedAt ?? 0,
       }));
@@ -229,6 +241,7 @@ export function BooksWidget({ size, refreshToken = 0 }: DashboardWidgetProps) {
           sha256,
           bytes: file.data,
           fileName: file.fileName,
+          bookTitle: added.title, author: added.author, publicationYear: added.publicationYear,
           l2: l2.code,
           mime: /\.pdf$/i.test(file.fileName) ? 'application/pdf' : 'application/epub+zip',
         });
@@ -307,7 +320,8 @@ export function BooksWidget({ size, refreshToken = 0 }: DashboardWidgetProps) {
                 >
                   {pageItems.map((card) => (
                     <BookTile key={card.key} card={card} shelfHref={shelfHref}
-                      online={online} persist={pageIndex === 0} preferSaved={savedCue} />
+                      online={online} persist={pageIndex === 0} preferSaved={savedCue}
+                      maxHeight={gridBox.height > 12 ? Math.max(40, (gridBox.height - 12 - (rows - 1) * BOOK_GAP) / rows) : undefined} />
                   ))}
                 </div>
               </div>
@@ -320,12 +334,13 @@ export function BooksWidget({ size, refreshToken = 0 }: DashboardWidgetProps) {
   );
 }
 
-function BookTile({ card, shelfHref, online, persist, preferSaved }: {
-  card: BookCard; shelfHref: string; online: boolean; persist: boolean; preferSaved: boolean;
+function BookTile({ card, shelfHref, online, persist, preferSaved, maxHeight }: {
+  card: BookCard; shelfHref: string; online: boolean; persist: boolean; preferSaved: boolean; maxHeight?: number;
 }) {
   const t = useT();
   const pct = card.progressPct ?? 0;
   return (
+    <div className="min-w-0" style={maxHeight ? { height: maxHeight } : undefined}>
     <DashboardRemoteLink
       enabled={online || !!card.localId}
       href={shelfHref}
@@ -338,11 +353,19 @@ function BookTile({ card, shelfHref, online, persist, preferSaved }: {
           window.sessionStorage.removeItem('lp:epub:closed');
         } catch { /* private mode */ }
       }}
-      className="group/tile relative aspect-[2/3] w-full overflow-hidden rounded-lg border border-border bg-muted shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="group/tile relative flex h-full w-full min-w-0 flex-col overflow-hidden rounded-lg border border-border bg-muted shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
-      <BookCover coverUrl={card.coverUrl} coverFileId={card.coverFileId} title={card.title}
-        allowRemote={online} persist={persist && !card.localId} preferSaved={preferSaved} />
-      {card.isPdf && <PdfCoverBadge />}
+      <div className="relative aspect-[2/3] min-h-0 flex-1 overflow-hidden">
+        <BookCover coverUrl={card.coverUrl} coverFileId={card.coverFileId} title={card.title}
+          allowRemote={online} persist={persist && !card.localId} preferSaved={preferSaved} />
+        {card.isPdf && <PdfCoverBadge />}
+      </div>
+      <div className="shrink-0 space-y-0.5 bg-card px-1 pb-1 pt-1">
+        <div className="truncate text-[10px] font-medium leading-tight" data-testid="dashboard-book-title">{card.title}</div>
+        {(card.author || card.publicationYear != null) && (
+          <div className="truncate text-[9px] leading-tight text-muted-foreground" data-testid="dashboard-book-byline">{bookBibliographicByline(card)}</div>
+        )}
+      </div>
       <span
         role="progressbar"
         aria-label={t('dashboard.reading_progress', { pct })}
@@ -354,6 +377,7 @@ function BookTile({ card, shelfHref, online, persist, preferSaved }: {
         <span className="block h-full bg-primary" style={{ width: `${pct}%` }} />
       </span>
     </DashboardRemoteLink>
+    </div>
   );
 }
 
@@ -390,12 +414,12 @@ function BookCover({
       persist={persist && !!coverFileId}
       playable={!!coverUrl && /^(?:data:|blob:)/.test(coverUrl)}
       preferSaved={preferSaved}
-      fallback={
+      fallback={!coverUrl && !coverFileId ? <GeneratedBookCover name={title} /> : (
         <span className="flex h-full w-full flex-col items-center justify-center gap-1 px-1 text-center">
           <BookOpen aria-hidden="true" className="h-5 w-5 text-muted-foreground" />
         </span>
-      }
-      className="h-full w-full object-cover transition-transform duration-300 group-hover/tile:scale-105"
+      )}
+      className="h-full w-full object-contain transition-transform duration-300 group-hover/tile:scale-105"
     />
   );
 }

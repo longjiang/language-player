@@ -1,3 +1,4 @@
+import { bookPublicationYear } from '@langplayer/shared';
 /**
  * EpubBook — the whole-book model on top of epubjs.
  *
@@ -392,9 +393,28 @@ interface EpubjsTocItem {
   subitems?: EpubjsTocItem[];
 }
 
+/** Only explicitly identified publication dates. Never a modification date. */
+export function explicitEpubPublicationYear(document: Document): number | null {
+  for (const el of Array.from(document.getElementsByTagNameNS('*', 'date'))) {
+    const event = Array.from(el.attributes).find(a => a.localName === 'event')?.value;
+    if (event?.toLowerCase() === 'publication') {
+      const year = bookPublicationYear(el.textContent);
+      if (year) return year;
+    }
+  }
+  for (const el of Array.from(document.getElementsByTagNameNS('*', 'meta'))) {
+    if (el.getAttribute('property') === 'dcterms:issued') {
+      const year = bookPublicationYear(el.textContent);
+      if (year) return year;
+    }
+  }
+  return null;
+}
+
 export class EpubBook {
   readonly title: string;
   readonly author: string;
+  readonly publicationYear: number | null;
   readonly coverUrl: string | null;
   readonly pageProgressionDir: 'ltr' | 'rtl';
   readonly spine: EpubSpineItem[];
@@ -415,6 +435,7 @@ export class EpubBook {
     toc: TocNode[],
     coverUrl: string | null,
     pageProgressionDir: 'ltr' | 'rtl',
+    publicationYear: number | null,
   ) {
     this.book = book;
     this.spineRaw = spineRaw;
@@ -424,6 +445,7 @@ export class EpubBook {
     this.pageProgressionDir = pageProgressionDir;
     this.title = book?.package?.metadata?.title ?? '';
     this.author = book?.package?.metadata?.creator ?? '';
+    this.publicationYear = publicationYear;
   }
 
   static async open(data: ArrayBuffer): Promise<EpubBook> {
@@ -513,6 +535,13 @@ export class EpubBook {
     } catch {
       // No cover (or unreadable) — the bookshelf shows a placeholder.
     }
+    let publicationYear: number | null = null;
+    try {
+      if (book.archived && book.path?.path) {
+        const opf = await book.archive.request(book.path.path, 'xml');
+        if (opf?.getElementsByTagNameNS) publicationYear = explicitEpubPublicationYear(opf);
+      }
+    } catch { /* Metadata is optional, never block opening the book. */ }
     const progression = book.package?.metadata?.['page-progression-direction'];
     return new EpubBook(
       book,
@@ -521,6 +550,7 @@ export class EpubBook {
       toc,
       coverUrl,
       progression === 'rtl' ? 'rtl' : 'ltr',
+      publicationYear,
     );
   }
 

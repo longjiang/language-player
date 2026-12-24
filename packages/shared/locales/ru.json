@@ -1851,6 +1851,7 @@
         "exclude_terms": "Исключаемые термины через запятую…",
         "filter": "Фильтр...",
         "filter_books": "Фильтр по названию…",
+        "filter_books_metadata": "Фильтр по названию, автору или году…",
         "filter_by_title": "Фильтр по заголовку",
         "filter_videos": "Фильтр: {n} видео",
         "first_name": "Имя",

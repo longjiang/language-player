@@ -1851,6 +1851,7 @@
         "exclude_terms": "Términos a excluir separados por comas…",
         "filter": "Filtrar...",
         "filter_books": "Filtrar por nombre…",
+        "filter_books_metadata": "Filtrar por título, autor o año…",
         "filter_by_title": "Filtrar por título",
         "filter_videos": "Filtrar {n} videos",
         "first_name": "Nombre",

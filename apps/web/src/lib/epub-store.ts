@@ -295,6 +295,9 @@ export interface EpubMeta {
   /** Stable id derived from the file contents (SHA-256 hex). */
   id: string;
   fileName: string;
+  bookTitle?: string | null;
+  author?: string | null;
+  publicationYear?: number | null;
   fileSize: number;
   /** Book container format. PDFs live on the same shelf with their first
    *  page as the cover; legacy entries default to 'epub'. */

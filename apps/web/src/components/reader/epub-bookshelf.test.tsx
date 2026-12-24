@@ -353,7 +353,7 @@ describe('EpubBookshelf — name filter across local and online-only books', () 
         shelfItem({ sha256: 'e'.repeat(64), title: 'Remote México history' }),
       ],
     });
-    const input = screen.getByRole('textbox', { name: 'placeholder.filter_books' });
+    const input = screen.getByRole('textbox', { name: 'placeholder.filter_books_metadata' });
     fireEvent.change(input, { target: { value: ' WINTER ' } });
     expect(screen.getAllByText('1991 Winter - Diego').length).toBeGreaterThan(0);
     expect(screen.queryByText('msg.no_results')).toBeNull();
@@ -384,7 +384,7 @@ describe('EpubBookshelf — name filter across local and online-only books', () 
       importing: [{ id: 1, fileName: 'Importing.pdf', progress: 48 }],
       remoteBooks: [shelfItem({ title: 'Other online book' })],
     });
-    const input = screen.getByRole('textbox', { name: 'placeholder.filter_books' });
+    const input = screen.getByRole('textbox', { name: 'placeholder.filter_books_metadata' });
     fireEvent.change(input, { target: { value: 'missing' } });
     expect(screen.queryByText('Other online book')).toBeNull();
     expect(screen.queryByText('Broken')).toBeNull();
@@ -406,4 +406,17 @@ it('distinguishes an intentional title cover from a missing or failed real thumb
   fireEvent.error(image);
   expect(screen.getByLabelText('msg.failed_to_load_images')).toBeTruthy();
   expect(screen.getAllByTestId('generated-book-cover')).toHaveLength(1);
+});
+
+it('uses embedded title, separate author/year and searches all bibliographic fields and filename', () => {
+  const item = shelfItem({ title: 'old filename.epub', fileName: 'original filename.epub', bookTitle: 'A True Title', author: 'A Real Author', publicationYear: 1998 });
+  renderShelf({ remoteBooks: [item, shelfItem({ sha256: 'other-meta', title: 'Other book' })] });
+  expect(screen.getAllByText('A True Title').length).toBeGreaterThan(0);
+  expect(screen.getByTestId('book-byline').textContent).toBe('A Real Author · 1998');
+  const input = screen.getByRole('textbox', { name: 'placeholder.filter_books_metadata' });
+  for (const value of ['True Title', 'Real Author', '1998', 'original filename', 'Author 1998']) {
+    fireEvent.change(input, { target: { value } });
+    expect(screen.getAllByText('A True Title').length).toBeGreaterThan(0);
+    expect(screen.queryByText('Other book')).toBeNull();
+  }
 });

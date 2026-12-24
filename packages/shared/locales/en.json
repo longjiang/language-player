@@ -1899,6 +1899,7 @@
         "exclude_terms": "Terms to exclude, comma-separated…",
         "filter": "Filter...",
         "filter_books": "Filter by name…",
+        "filter_books_metadata": "Filter by title, author, or year…",
         "filter_by_title": "Filter by title",
         "filter_videos": "Filter {n} videos",
         "first_name": "First",

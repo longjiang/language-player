@@ -439,6 +439,10 @@ export interface ShelfItem {
   l2: string;
   title: string;
   author: string;
+  /** Ebook-only bibliographic metadata, independent of legacy title/filename. */
+  fileName?: string | null;
+  bookTitle?: string | null;
+  publicationYear?: number | null;
   /** Images only: the OCR text, so another device need not re-run /vision. */
   ocrMarkdown: string | null;
   byteSize: number;

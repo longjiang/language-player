@@ -1851,6 +1851,7 @@
         "exclude_terms": "Terminy do wykluczenia oddzielone przecinkami…",
         "filter": "Filtr...",
         "filter_books": "Filtruj po nazwie…",
+        "filter_books_metadata": "Filtruj według tytułu, autora lub roku…",
         "filter_by_title": "Filtruj po tytule",
         "filter_videos": "Filtruj {n} filmów",
         "first_name": "Imię",

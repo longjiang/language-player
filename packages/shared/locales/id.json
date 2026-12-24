@@ -1851,6 +1851,7 @@
         "exclude_terms": "Istilah yang dikecualikan, dipisahkan koma…",
         "filter": "Filter...",
         "filter_books": "Saring menurut nama…",
+        "filter_books_metadata": "Filter menurut judul, penulis, atau tahun…",
         "filter_by_title": "Saring berdasarkan judul",
         "filter_videos": "Filter {n} video",
         "first_name": "Depan",

@@ -8,6 +8,49 @@ export function bookShelfNameMatches(name: string | null | undefined, query: str
   return !normalizedQuery || (name ?? '').normalize('NFC').toLowerCase().includes(normalizedQuery);
 }
 
+export type BookBibliographicInput = {
+  fileName?: string | null;
+  /** Legacy shelf title is the filename. True title uses bookTitle. */
+  title?: string | null;
+  bookTitle?: string | null;
+  author?: string | null;
+  publicationYear?: number | null;
+};
+
+export function bookBibliographicDisplay(input: BookBibliographicInput) {
+  const fileName = (input.fileName || input.title || '').trim();
+  const title = (input.bookTitle?.trim() || fileName.replace(/\.(?:epub|pdf|fb2|mobi|azw3)$/i, ''));
+  // A common EPUB creator suffix describes the creator's role, not their
+  // name. Strip it only in presentation; preserve the stored source metadata.
+  const author = (input.author?.trim() ?? '')
+    .replace(/\s*[(（]\s*(?:著|著者|作者)\s*[)）]$/u, '')
+    .replace(/\s+(?:著|著者|作者)$/u, '')
+    .replace(/(\p{Script=Han}{2})著$/u, '$1')
+    .trim();
+  const year = input.publicationYear;
+  const publicationYear = typeof year === 'number' && Number.isInteger(year) && year > 0 && year <= 9999 ? year : null;
+  return { fileName, title, author, publicationYear };
+}
+
+export function bookBibliographicByline(input: BookBibliographicInput): string {
+  const display = bookBibliographicDisplay(input);
+  return [display.author, display.publicationYear?.toString()].filter(Boolean).join(' · ');
+}
+
+export function bookBibliographicMatches(input: BookBibliographicInput, query: string): boolean {
+  const display = bookBibliographicDisplay(input);
+  const terms = query.trim().normalize('NFC').toLowerCase().split(/\s+/).filter(Boolean);
+  const values = [display.title, display.author, display.fileName, display.publicationYear?.toString() ?? ''];
+  return terms.every(term => values.some(value => bookShelfNameMatches(value, term)));
+}
+
+/** Parse a declared book publication date, not an arbitrary file timestamp. */
+export function bookPublicationYear(value: string | null | undefined): number | null {
+  const match = value?.trim().match(/^(\d{4})(?:$|[-T])/);
+  const year = match ? Number(match[1]) : 0;
+  return year > 0 && year <= 9999 ? year : null;
+}
+
 export function isPdfShelfBook({ format, mime, fileName }: {
   format?: string | null;
   mime?: string | null;
@@ -19,7 +62,7 @@ export function isPdfShelfBook({ format, mime, fileName }: {
 
 /** Account membership and metadata come from Flask. Only the local library
  * can tell us which of those books actually have a copy on this device. */
-export function ebookShelf<T extends { id: string; fileName: string; language: string | null; coverUrl: string | null }>(
+export function ebookShelf<T extends { id: string; fileName: string; language: string | null; coverUrl: string | null; bookTitle?: string | null; author?: string | null; publicationYear?: number | null }>(
   books: readonly T[],
   items: readonly ShelfItem[],
   accountLoaded: boolean,
@@ -27,7 +70,7 @@ export function ebookShelf<T extends { id: string; fileName: string; language: s
   hashOf: (book: T) => string | undefined = book => book.id,
 ) {
   const live = new Map(items.filter(row => row.kind === 'ebook').map(row => [row.sha256, row]));
-  const local: (T & { coverFileId?: string | null })[] = [];
+  const local: (T & { coverFileId?: string | null; bookTitle?: string | null; author?: string | null; publicationYear?: number | null })[] = [];
   const missingCovers: { sha256: string; uri: string }[] = [];
   const seen = new Set<string>();
   for (const book of books) {
@@ -51,7 +94,10 @@ export function ebookShelf<T extends { id: string; fileName: string; language: s
       ...book,
       coverFileId: row.coverFileId,
       language: row.l2 || null,
-      fileName: row.title || book.fileName,
+      fileName: row.fileName || row.title || book.fileName,
+      bookTitle: row.bookTitle || book.bookTitle,
+      author: row.author || book.author,
+      publicationYear: row.publicationYear ?? book.publicationYear,
     });
   }
   return { local, missingCovers, remote: Array.from(live.values()) };

@@ -37,6 +37,7 @@ export interface PdfInfo {
   outline: PdfOutlineItem[];
   /** Title from the PDF metadata, if any. */
   title?: string;
+  author?: string;
 }
 
 async function openDoc(data: ArrayBuffer) {
@@ -110,8 +111,9 @@ export async function pdfInfo(data: ArrayBuffer): Promise<PdfInfo> {
       pageCount: doc.numPages,
       outline: outline && outline.length > 0 ? await walkOutline(doc, outline) : [],
     };
-    const md = (meta as { info?: { Title?: string } } | null)?.info;
+    const md = (meta as { info?: { Title?: string; Author?: string } } | null)?.info;
     if (md?.Title) info.title = md.Title;
+    if (md?.Author) info.author = md.Author;
     return info;
   } finally {
     void doc.destroy();
@@ -282,4 +284,12 @@ export async function readPdfPageWords(data: ArrayBuffer, pageNumber: number, lo
   } finally {
     void doc.destroy();
   }
+}
+
+export async function pdfBibliographicInfo(data: ArrayBuffer): Promise<{ bookTitle?: string; author?: string }> {
+  const doc = await openDoc(data);
+  try {
+    const info = (await doc.getMetadata().catch(() => null))?.info as { Title?: string; Author?: string } | undefined;
+    return { bookTitle: info?.Title?.trim() || undefined, author: info?.Author?.trim() || undefined };
+  } finally { void doc.destroy(); }
 }

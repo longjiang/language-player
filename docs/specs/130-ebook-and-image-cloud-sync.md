@@ -965,3 +965,19 @@ a curated contrasting palette. Web and mobile share the same color algorithm.
 Books with actual cover URLs remain images; pending cover retrieval uses a
 spinner and failed retrieval uses a warning, not a generated title. No image
 is fabricated or uploaded, and title/filename metadata remains unchanged.
+
+### Bibliographic shelf presentation and existing-book backfill
+
+Display the declared title separately from the original filename, and place the
+author and explicit publication year together as `Author · Year` (omit absent
+pieces and release-role suffixes such as 著 in display only). The shelf and
+dashboard use the same metadata and fallbacks, with tighter title/byline spacing
+than cover/title spacing. Search matches title, author, year and original
+filename. Unknown publication years are omitted; edition publication dates
+need not be the first-ever publication date.
+
+The backend's `scripts/preview_book_metadata_backfill.py` supports a read-only
+preview by explicit owner or all owners, from verified original files or the
+authorized store. Reports remain private (0600), resumable, and content hashes
+must agree with the shelf. Application is a separate, reviewed missing-fields
+only step; reading progress and original file identity never change.

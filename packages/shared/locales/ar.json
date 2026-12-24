@@ -1851,6 +1851,7 @@
         "exclude_terms": "مصطلحات لاستبعادها مفصولة بفواصل…",
         "filter": "تصفية...",
         "filter_books": "تصفية حسب الاسم…",
+        "filter_books_metadata": "تصفية حسب العنوان أو المؤلف أو السنة…",
         "filter_by_title": "تصفية بالعنوان",
         "filter_videos": "تصفية {n} فيديو",
         "first_name": "الاسم الأول",

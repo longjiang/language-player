@@ -181,7 +181,7 @@ describe('BooksWidget (SPEC-146)', () => {
     expect(screen.queryByRole('link', { name: 'new-book' })).toBeNull();
   });
 
-  it('badges PDF covers without showing the book title as visible text', async () => {
+  it('badges PDF covers and shows book title captions', async () => {
     state.localBooks = [{
       id: 'local-pdf', fileName: 'Local PDF.pdf', language: 'es', coverUrl: null,
       lastReadAt: 3, addedAt: 3, readChars: 0, totalChars: 0,
@@ -200,9 +200,9 @@ describe('BooksWidget (SPEC-146)', () => {
     expect(local.querySelector('[data-testid="pdf-cover-badge"]')).toBeTruthy();
     expect(remote.querySelector('[data-testid="pdf-cover-badge"]')).toBeTruthy();
     expect(epub.querySelector('[data-testid="pdf-cover-badge"]')).toBeNull();
-    expect(screen.queryByText('Local PDF')).toBeNull();
-    expect(screen.queryByText('Cloud PDF')).toBeNull();
-    expect(screen.queryByText('Local EPUB')).toBeNull();
+    expect(screen.getAllByText('Local PDF').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Cloud PDF').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Local EPUB').length).toBeGreaterThan(0);
   });
 
   it('lists local books newest-first with a reading-progress bar', async () => {
@@ -247,7 +247,16 @@ describe('BooksWidget (SPEC-146)', () => {
     const unread = await screen.findByRole('link', { name: 'Unread' });
     expect(read.compareDocumentPosition(unread) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(read.querySelector('[role="progressbar"]')?.getAttribute('aria-valuenow')).toBe('64');
-    expect(read.className).toContain('aspect-[2/3]');
+    expect(read.querySelector('[class~="aspect-[2/3]"]')).toBeTruthy();
     expect(unread.querySelector('[role="progressbar"]')).toBeTruthy();
   });
+});
+
+it('shows canonical title, author and year on the dashboard instead of the filename', async () => {
+  state.shelfItems = [{ kind: 'ebook', sha256: 'bibliographic', l2: 'es', fileName: 'legacy.epub', title: 'legacy', bookTitle: 'True Dashboard Title', author: 'Author Example', publicationYear: 1984, addedAt: 1, coverFileId: null }];
+  render(<BooksWidget />);
+  const tile = await screen.findByRole('link', { name: 'True Dashboard Title' });
+  expect(tile.textContent).toContain('Author Example');
+  expect(tile.textContent).toContain('1984');
+  expect(tile.querySelector('[data-testid="dashboard-book-title"]')?.textContent).toBe('True Dashboard Title');
 });

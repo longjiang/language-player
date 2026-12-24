@@ -283,7 +283,10 @@ export async function uploadShelfFile(input: {
   bytes: Blob;
   l2: string;
   title?: string;
+  fileName?: string;
+  bookTitle?: string | null;
   author?: string;
+  publicationYear?: number | null;
   ocrMarkdown?: string | null;
   addedAt?: number;
   onProgress?: (fraction: number) => void;
@@ -330,7 +333,10 @@ export async function uploadShelfFile(input: {
       byteSize: bytes.size,
       l2: input.l2,
       title: input.title ?? '',
+      fileName: input.fileName,
+      bookTitle: input.bookTitle,
       author: input.author ?? '',
+      publicationYear: input.publicationYear,
       ocrMarkdown: input.ocrMarkdown ?? null,
       addedAt: input.addedAt ?? Date.now(),
     }),
@@ -400,7 +406,7 @@ export async function touchShelfItem(sha256: string, kind: ShelfKind, lastOpened
 export async function updateShelfMetadata(
   sha256: string,
   kind: ShelfKind,
-  fields: { title?: string; author?: string; ocrMarkdown?: string },
+  fields: { title?: string; fileName?: string; bookTitle?: string | null; author?: string; publicationYear?: number | null; ocrMarkdown?: string },
 ) {
   return shelfJson<{ item: ShelfItem }>(`/books/${sha256}`, {
     method: 'PUT',

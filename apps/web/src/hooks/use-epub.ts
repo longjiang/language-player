@@ -31,10 +31,11 @@ import {
   sha256Hex,
   isUnreadableRecordError,
   type EpubSummary,
+  type EpubMeta,
   type SpineIndexRecord,
   type StoredEpub,
 } from '@/lib/epub-store';
-import { pdfInfo, renderPdfPage, type PdfOutlineItem } from '@/lib/pdf-book';
+import { pdfInfo, pdfBibliographicInfo, renderPdfPage, type PdfOutlineItem } from '@/lib/pdf-book';
 import {
   isPdfRecord,
   resolveRemoteLocation,
@@ -134,7 +135,7 @@ export interface UseEpubReturn {
   /** Search the open book's whole text, returning located snippets. */
   searchBook: (query: string) => Promise<EpubSearchResult[]>;
   /** Add a file to the bookshelf without opening it. */
-  addBook: (data: ArrayBuffer, fileName: string, importLanguage?: string | null, addedAt?: number) => Promise<{ id: string; title?: string; existing: boolean } | null>;
+  addBook: (data: ArrayBuffer, fileName: string, importLanguage?: string | null, addedAt?: number) => Promise<{ id: string; title?: string; author?: string; publicationYear?: number | null; existing: boolean } | null>;
   /** Remove a stored book from the bookshelf (deletes its handle + index). */
   removeBook: (id: string, options?: { localOnly?: boolean }) => Promise<void>;
   /** Remove several books with ONE shelf reload (the "remove all unreadable"
@@ -525,6 +526,9 @@ export function useEpub(): UseEpubReturn {
         ? normalizeLanguageCode(importLanguage)
         : existing?.meta.language ?? null,
       coverUrl: b.coverUrl,
+      bookTitle: b.title || null,
+      author: b.author || null,
+      publicationYear: b.publicationYear,
       lastReadAt: opts?.addedAt === undefined ? Date.now() : 0,
       ...(opts?.addedAt === undefined ? {} : { addedAt: opts.addedAt }),
     });
@@ -608,6 +612,12 @@ export function useEpub(): UseEpubReturn {
       // Resolve the real page count + outline in the background (rendering
       // the first page for the reader's cover is already done at import).
       void pdfInfo(stored.data).then((info) => {
+        if ((info.title && !stored.meta.bookTitle) || (info.author && !stored.meta.author)) {
+          void updateEpubMeta(id, {
+            ...(info.title && !stored.meta.bookTitle ? { bookTitle: info.title } : {}),
+            ...(info.author && !stored.meta.author ? { author: info.author } : {}),
+          }).catch(() => undefined);
+        }
         setPdfDoc((prev) =>
           prev && prev.id === id
             ? { ...prev, pageCount: info.pageCount, outline: info.outline }
@@ -645,8 +655,14 @@ export function useEpub(): UseEpubReturn {
       failOpen('unreadable');
       return null;
     }
-    if (b.coverUrl && !stored.meta.coverUrl) {
-      void updateEpubMeta(id, { coverUrl: b.coverUrl }).catch(() => undefined);
+    const metadataPatch: Partial<EpubMeta> = {
+      ...(b.coverUrl && !stored.meta.coverUrl ? { coverUrl: b.coverUrl } : {}),
+      ...(b.title && !stored.meta.bookTitle ? { bookTitle: b.title } : {}),
+      ...(b.author && !stored.meta.author ? { author: b.author } : {}),
+      ...(b.publicationYear && !stored.meta.publicationYear ? { publicationYear: b.publicationYear } : {}),
+    };
+    if (Object.keys(metadataPatch).length) {
+      await updateEpubMeta(id, metadataPatch).catch(() => undefined);
     }
     pdfMetaRef.current = null;
     setPdfDoc(null);
@@ -734,7 +750,7 @@ export function useEpub(): UseEpubReturn {
     fName: string,
     importLanguage?: string | null,
     addedAt?: number,
-  ): Promise<{ id: string; title?: string; existing: boolean } | null> => {
+  ): Promise<{ id: string; title?: string; author?: string; publicationYear?: number | null; existing: boolean } | null> => {
     if (/\.pdf$/i.test(fName)) {
       // PDF: first page rendered at import becomes the shelf cover; the
       // reader opens the thumbnails grid and converts pages on demand.
@@ -764,10 +780,12 @@ export function useEpub(): UseEpubReturn {
       // ArrayBuffer reports 0 here — if a PDF with content logs 0 bytes, the
       // cover render detached the buffer (see pdf-book.ts openDoc).
       epubLog(`saving PDF "${fName}" — ${data.byteLength} bytes, cover=${coverUrl ? 'yes' : 'no'}`);
+      const metadata = await pdfBibliographicInfo(data).catch(() => ({} as { bookTitle?: string; author?: string }));
       await saveEpub(id, data, {
         id,
         fileName: fName,
         format: 'pdf',
+        ...metadata,
         language: importLanguage
           ? normalizeLanguageCode(importLanguage)
           : null,
@@ -777,12 +795,12 @@ export function useEpub(): UseEpubReturn {
       });
       clearUnreadable(id);
       await refreshBooks({ localOnly: addedAt !== undefined });
-      return { id, existing: false };
+      return { id, title: metadata.bookTitle, author: metadata.author, existing: false };
     }
     const parsed = await parseAndStore(data, fName, importLanguage, { skipExisting: true, addedAt });
     if (!parsed) return null;
     await refreshBooks({ localOnly: addedAt !== undefined });
-    return { id: parsed.id, title: parsed.b?.title, existing: parsed.existing };
+    return { id: parsed.id, title: parsed.b?.title, author: parsed.b?.author, publicationYear: parsed.b?.publicationYear, existing: parsed.existing };
   }, [parseAndStore, refreshBooks, clearUnreadable]);
 
   /** Search the whole book; results navigate by location. */
