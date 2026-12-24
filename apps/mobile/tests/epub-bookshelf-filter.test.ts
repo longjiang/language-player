@@ -21,9 +21,13 @@ vi.mock('@/components/ui/search-bar', () => ({
 }));
 vi.mock('lucide-react-native', () => {
   const icon = () => null;
-  return { BookOpen: icon, Check: icon, Cloud: icon, CloudDownload: icon, MoreVertical: icon, Trash2: icon, TriangleAlert: icon, Upload: icon };
+  return { ArrowDownUp: icon, ChevronDown: icon, BookOpen: icon, Check: icon, Cloud: icon, CloudDownload: icon, MoreVertical: icon, Trash2: icon, TriangleAlert: icon, Upload: icon };
 });
-vi.mock('@/components/ui/menu-view', () => ({ MenuView: () => null }));
+vi.mock('@/components/ui/menu-view', () => ({
+  MenuView: ({ actions, onPressAction }: { actions: { id: string; title: string }[]; onPressAction?: (event: { nativeEvent: { event: string } }) => void }) =>
+    React.createElement('div', null, actions.map(action =>
+      React.createElement('button', { key: action.id, onClick: () => onPressAction?.({ nativeEvent: { event: action.id } }) }, action.title))),
+}));
 vi.mock('@/components/ui/pressable', () => ({ Pressable: () => null }));
 vi.mock('@/components/ui/button', () => ({ Button: () => null, buttonTextClass: () => '' }));
 vi.mock('@/hooks/use-t', () => ({ useT: () => (key: string) => key }));
@@ -102,4 +106,15 @@ it('searches bibliographic title, author and year on both local and remote books
   fireEvent.change(input, { target: { value: 'Winter 1991 Diego' } });
   expect(screen.queryByTestId('local-a')).toBeNull();
   expect(screen.queryByTestId('remote-uno')).not.toBeNull();
+});
+
+it('sorts one combined native shelf by title, author and year through the menu', () => {
+  open();
+  const cards = () => screen.getAllByTestId(/^(local|remote)-/).map(card => card.getAttribute('data-testid'));
+  fireEvent.click(screen.getByRole('button', { name: 'sort.title' }));
+  expect(cards()).toEqual(['remote-uno', 'local-a', 'local-b', 'remote-dos']);
+  fireEvent.click(screen.getByRole('button', { name: 'sort.author' }));
+  expect(cards().slice(0, 2)).toEqual(['local-a', 'remote-uno']);
+  fireEvent.click(screen.getByRole('button', { name: 'sort.year' }));
+  expect(cards().slice(0, 2)).toEqual(['remote-uno', 'local-a']); // newest publication first
 });
