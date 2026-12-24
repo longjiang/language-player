@@ -14,6 +14,8 @@ import { EpubBookshelf } from '@/components/reader/epub-bookshelf';
 import { PromoBanner } from '@/components/promo/promo-banner';
 import { PROMO_IDS } from '@langplayer/shared';
 import { EpubImportDialog } from '@/components/reader/epub-import-dialog';
+import { EpubImportCapacityDialog } from '@/components/reader/epub-import-capacity-dialog';
+import { bookImportCapacity, type BookImportCapacity } from '@/lib/book-import-capacity';
 import { EpubChapterSidebar } from '@/components/reader/epub-chapter-sidebar';
 import { EpubSearchPanel } from '@/components/reader/epub-search-panel';
 import { normalizeLanguageCode } from '@/lib/epub-book';
@@ -120,7 +122,11 @@ export default function EpubPage() {
   const epub = useEpub();
   const shelf = useShelf(true);
   const [importing, setImporting] = useState<BookImport[]>([]);
-  const [imports] = useState(() => createBookImports(setImporting));
+  const importingRef = useRef<BookImport[]>([]);
+  const [imports] = useState(() => createBookImports(items => {
+    importingRef.current = items;
+    setImporting(items);
+  }));
   const [preparations] = useState(createBookPreparationQueue);
   const [scheduleTransfer] = useState(createBookTransferScheduler);
   const pickedHere = useRef(new Set<string>());
@@ -168,6 +174,9 @@ export default function EpubPage() {
   const [importFailures, setImportFailures] = useState<EpubFileError[]>([]);
   const [importDuplicates, setImportDuplicates] = useState<string[]>([]);
   const [importQuota, setImportQuota] = useState<ShelfQuota | undefined>();
+  const [capacitySelection, setCapacitySelection] = useState<{ selection: EpubUploadResult; capacity: BookImportCapacity; l2: string } | null>(null);
+  const capacitySelectionRef = useRef(false);
+  const cloudCapacity = bookImportCapacity(shelf, l2.code, importing);
   const [location, setLocation] = useState<BookLocation | null>(null);
   /** Active search-match highlight (block + char range), if any. */
   const [highlight, setHighlight] = useState<EpubSearchMatch | null>(null);
@@ -467,7 +476,7 @@ export default function EpubPage() {
     void epub.resolveHref(href, currentSpineHref).then(gotoLocation);
   }, [router, l1.code, l2.code, epub, currentSpineHref, gotoLocation, pushHistory, location]);
 
-  const handleFilesProcessed = useCallback(async ({ files, failures }: EpubUploadResult) => {
+  const runBookImport = useCallback(async ({ files, failures }: EpubUploadResult) => {
     const cards = imports.begin(files.map(file => file.fileName), Date.now());
     const failed = [...failures];
     const duplicates = new Map<number, string>();
@@ -571,6 +580,37 @@ export default function EpubPage() {
     if (failed.length) setImportFailures(prev => [...prev, ...failed]);
     if (duplicates.size) setImportDuplicates(prev => [...prev, ...[...duplicates.entries()].sort(([a], [b]) => a - b).map(([, name]) => name)]);
   }, [epub, imports, l2.code, preparations, scheduleTransfer, shelf]);
+
+  const handleFilesProcessed = useCallback((selection: EpubUploadResult) => {
+    if (capacitySelectionRef.current) return;
+    const capacity = bookImportCapacity(shelf, l2.code, importingRef.current);
+    if (capacity && selection.files.length > capacity.remaining) {
+      // The drop source objects still hold only deferred byte readers. A
+      // cancelled selection never reaches the preparation or upload queue.
+      capacitySelectionRef.current = true;
+      setCapacitySelection({ selection, capacity, l2: l2.code });
+      return;
+    }
+    void runBookImport(selection);
+  }, [shelf, l2.code, runBookImport]);
+
+  const cancelCapacitySelection = useCallback(() => {
+    capacitySelectionRef.current = false;
+    setCapacitySelection(null);
+  }, []);
+
+  const confirmCapacitySelection = useCallback((selection: EpubUploadResult) => {
+    if (!capacitySelection || capacitySelection.l2 !== l2.code) {
+      cancelCapacitySelection();
+      return;
+    }
+    // Pending work can settle while the dialog is open. Re-check against
+    // the latest local view before reserving or reading the chosen files.
+    const capacity = bookImportCapacity(shelf, l2.code, importingRef.current);
+    if (!capacity || selection.files.length > capacity.remaining) return;
+    cancelCapacitySelection();
+    void runBookImport(selection);
+  }, [capacitySelection, l2.code, shelf, cancelCapacitySelection, runBookImport]);
 
   const handleOpenImport = useCallback(async (item: BookImport) => {
     if (openingIdRef.current !== null) return;
@@ -1053,10 +1093,15 @@ export default function EpubPage() {
             ) : (
               <BookOpen className="h-6 w-6 flex-shrink-0 text-primary" />
             )}
-            <div className="min-w-0 flex-1">
-              <h1 className="text-xl font-bold truncate">
+            <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3 gap-y-1">
+              <h1 className="min-w-0 text-xl font-bold truncate">
                 {chapterLabel || epub.fileName || t('title.epub_reader')}
               </h1>
+              {!epub.openBookId && cloudCapacity && (
+                <span className="shrink-0 whitespace-nowrap text-xs tabular-nums text-muted-foreground" data-testid="ebook-cloud-quota">
+                  {t('msg.epub_shelf_quota_count', { count: cloudCapacity.count, limit: cloudCapacity.limit })}
+                </span>
+              )}
             </div>
           </div>
 
@@ -1184,13 +1229,20 @@ export default function EpubPage() {
             ) : null}
           </div>
 
-          {/* Import failure dialog */}
-          <EpubImportDialog
+          {/* Preflight never starts reads or uploads, and the previous batch's
+              outcome dialog waits rather than competing for modal focus. */}
+          {capacitySelection && <EpubImportCapacityDialog
+            selection={capacitySelection.selection}
+            capacity={bookImportCapacity(shelf, l2.code, importing) ?? capacitySelection.capacity}
+            onCancel={cancelCapacitySelection}
+            onConfirm={confirmCapacitySelection}
+          />}
+          {!capacitySelection && <EpubImportDialog
             failures={importFailures}
             duplicates={importDuplicates}
             quota={importQuota}
             onClose={() => { setImportFailures([]); setImportDuplicates([]); setImportQuota(undefined); }}
-          />
+          />}
         </>
       )}
 

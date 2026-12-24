@@ -271,6 +271,25 @@ dialog naming the file and continue the batch. Never delete the selected source,
 book, or remote progress. New failures do not enter automatic retry. Existing library copies
 (including first sync and legacy retries) and images retain the retry behavior below.
 
+**Capacity preflight (web, 2026-12-24).** Before publishing cards, reading
+selected bytes, or starting cloud transfers, compare the selection count to
+the current authenticated shelf's language-specific quota. Count live ebook
+rows for the selected language and reserve one slot for each pending import
+not already on the cloud shelf, collapsing known equal hashes. If too many
+files are selected, show a capacity dialog with the authoritative count and
+limit, pending reservations, remaining slots, and the selected filenames.
+Preselect the first files that fit; the user can change the subset or cancel.
+Cancel performs no local preparation or upload for that drop. Confirmation
+starts only the chosen files in their original order. Existing duplicates do
+not use a slot, but their content cannot be checked until preparation, so the
+preflight is deliberately conservative. If quota data has not yet loaded, do
+not speculate; the definitive server quota check still applies. Re-evaluate
+available slots at confirmation and retain post-transfer quota refusals for
+cross-device races. Show a discreet localized current-language cloud count
+next to the bookshelf heading (live count / plan limit, not filtered by search).
+Hide it until the authenticated shelf count has loaded; do not display a
+placeholder zero or count provisional reservations as synced books. No change to upload limits or rollback policy.
+
 **Batch import outcomes (web, 2026-12-24).** Wait for every selected book's
 local preparation and queued cloud transfer to settle, then show one import
 issues dialog listing quota refusals, other failures, and skipped duplicates.
