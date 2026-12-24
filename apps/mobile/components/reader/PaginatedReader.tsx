@@ -9,7 +9,7 @@ import {
 import * as Clipboard from 'expo-clipboard';
 import { Pressable } from '@/components/ui/pressable';
 import * as Dialog from '@/components/ui/dialog';
-import { VoicePicker } from '@/components/VoicePicker';
+import { ReaderSpeechPlaybackBar } from '@/components/reader/ReaderSpeechPlaybackBar';
 import { useReaderImageAction, type ReaderImageTarget } from '@/contexts/ReaderImageActionContext';
 import { useT } from '@/hooks/use-t';
 import { useSpeech } from '@/hooks/use-speech';
@@ -28,7 +28,7 @@ import { useSettingsContext } from '@/contexts/SettingsContext';
 import type { ContentBlock, TextBlock } from '@/lib/parse-markdown';
 import type { LemmatizedToken } from '@langplayer/shared';
 import type { GridLine } from '@/lib/aligned-translation';
-import { ChevronDown, ChevronLeft, ChevronRight, Pause, Play, Speech, X, Copy, ExternalLink, FilePenLine, History, Languages, List, Loader2, Ellipsis, Search, Sparkles } from 'lucide-react-native';
+import { ChevronDown, ChevronLeft, ChevronRight, X, Copy, ExternalLink, FilePenLine, History, Languages, List, Loader2, Ellipsis, Search, Sparkles } from 'lucide-react-native';
 import { ICON_MUTED } from '@/lib/theme-colors';
 import { ZOOM_TO_REM } from '@/lib/text-scale';
 import { readerLeadingPx, readerHorizontalPadding } from '@/lib/reader-layout';
@@ -550,21 +550,9 @@ export function PaginatedReader({
   const [readerChromeHeight, setReaderChromeHeight] = useState(0);
   const speechBarBottom = bottomPanel && (!immersive || chromeVisible)
     ? Math.max(72, readerChromeHeight + 16) : 72;
-  const speech = useSpeech();
+  const speech = useSpeech(l2Code);
   const localPlayback = useReaderPlayback(speech.speak, speech.stop, l2Code);
   const playback = externalPlayback ?? localPlayback;
-  const [speechSettingsOpen, setSpeechSettingsOpen] = useState(false);
-  const changeSpeechSettingsOpen = (open: boolean) => {
-    if (open) playback.pause();
-    else speech.stop();
-    setSpeechSettingsOpen(open);
-  };
-  const speechPressRef = useRef<typeof playback.state>(null);
-  const moveSpeech = (direction: -1 | 1) => {
-    const expected = speechPressRef.current ?? playback.state;
-    speechPressRef.current = null;
-    playback.move(direction, false, expected);
-  };
   const { updatePage: updateSpeechPage, detach: detachSpeechPage } = playback;
   useEffect(() => {
     updateSpeechPage({
@@ -608,37 +596,7 @@ export function PaginatedReader({
 
   const speechControls = playback.state ? (
     <View pointerEvents="box-none" className="absolute inset-x-0 z-30 items-center" style={{ bottom: speechBarBottom }}>
-      <View accessible={false} className="flex-row items-center gap-1 rounded-full border border-border bg-card p-1">
-        {([
-          [Speech, 'setting.speech', () => changeSpeechSettingsOpen(true), false],
-          [ChevronLeft, 'action.previous', () => moveSpeech(-1), playback.waiting],
-          [playback.state.playing ? Pause : Play, playback.state.playing ? 'action.pause' : 'action.play', playback.toggle, false],
-          [ChevronRight, 'action.next', () => moveSpeech(1), playback.waiting],
-          [X, 'action.close', playback.close, false],
-        ] as const).map(([Icon, label, onPress, disabled]) => (
-          <Pressable key={label} accessibilityRole="button" accessibilityLabel={t(label)} disabled={disabled}
-            className={`h-11 w-11 items-center justify-center rounded-full active:bg-muted ${label === "setting.speech" ? "bg-muted" : ""}`} onPressIn={() => { speechPressRef.current = playback.state; }} onPress={() => { suppressReaderTap(); onPress(); }}>
-            <Icon size={22} color={ICON_MUTED} />
-          </Pressable>
-        ))}
-      </View>
-      <Dialog.Root open={speechSettingsOpen} onOpenChange={changeSpeechSettingsOpen}>
-        <Dialog.Portal>
-          <Dialog.Content containerClassName="px-4" className="max-h-[90%]">
-            <View className="flex-row items-center justify-between">
-              <Dialog.Title>{t('setting.speech')}</Dialog.Title>
-              <Dialog.Close asChild>
-                <Pressable accessibilityRole="button" accessibilityLabel={t('action.close')} className="h-11 w-11 items-center justify-center rounded-full">
-                  <X size={20} color={ICON_MUTED} />
-                </Pressable>
-              </Dialog.Close>
-            </View>
-            <ScrollView style={{ flexShrink: 1 }}>
-              <VoicePicker hideHeading />
-            </ScrollView>
-          </Dialog.Content>
-        </Dialog.Portal>
-      </Dialog.Root>
+      <ReaderSpeechPlaybackBar language={l2Code} playback={playback} onInteract={suppressReaderTap}/>
     </View>
   ) : null;
 

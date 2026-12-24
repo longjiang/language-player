@@ -98,7 +98,7 @@ export function Collocations({ word, l2Code, l1Code = 'en', corpname = null, hig
   }
 
   return (
-    <View className="gap-3" onLayout={() => setVisible(true)}>
+    <View className="gap-1" onLayout={() => setVisible(true)}>
       {data.gramrels.map((gramrel, gramrelIndex) => {
         const words = (gramrel.words || []).filter((w) => w.cm || w.word);
         if (words.length === 0) return null;
@@ -113,8 +113,8 @@ export function Collocations({ word, l2Code, l1Code = 'en', corpname = null, hig
         }
 
         return (
-          <View key={gramrel.name || gramrelIndex} className="rounded-lg border border-border bg-muted/30 p-3">
-            <Text className="mb-2 text-sm font-semibold text-foreground">
+          <View key={gramrel.name || gramrelIndex} className="border-b border-border py-2">
+            <Text className="mb-1 text-sm font-semibold text-foreground">
               {gramrel.description.replace(/{word}/g, word)}
             </Text>
             <View>
@@ -123,7 +123,7 @@ export function Collocations({ word, l2Code, l1Code = 'en', corpname = null, hig
                 const display = stripSpaces ? text.replace(/ /g, '') : text;
                 const translation = translations[flatIdx + wordIndex];
                 return (
-                  <View key={`${gramrel.name || gramrelIndex}-${w.word || w.cm || wordIndex}`} className="rounded-md px-2 py-1">
+                  <View key={`${gramrel.name || gramrelIndex}-${w.word || w.cm || wordIndex}`} className="py-1">
                     <TextActionMenu
                       className="w-full"
                       text={display}
@@ -151,7 +151,7 @@ export function Collocations({ word, l2Code, l1Code = 'en', corpname = null, hig
                 onPress={() => toggleExpanded(gramrelIndex)}
                 variant="link"
                 size="sm"
-                className="mt-2"
+                className="mt-1"
               >
                 {isExpanded ? (
                   <>

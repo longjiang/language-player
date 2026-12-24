@@ -1,0 +1,121 @@
+import { afterEach, expect, it, vi } from 'vitest';
+const mock=vi.hoisted(()=>({
+ fetch:vi.fn(),token:vi.fn(async()=> 'test-owner-token'),stored:new Map<string,string>(),
+ players:[] as Array<{play:ReturnType<typeof vi.fn>;pause:ReturnType<typeof vi.fn>;remove:ReturnType<typeof vi.fn>;status?: (x:Record<string,unknown>)=>void}>,
+ files:[] as Array<{delete:ReturnType<typeof vi.fn>}>,
+}));
+vi.mock('@/lib/api-url',()=>({PYTHON_API_URL:'http://localhost:5001'}));
+vi.mock('@/lib/authenticated-fetch',()=>({authenticatedFetch:mock.fetch}));
+vi.mock('expo-secure-store',()=>({getItemAsync:vi.fn((key:string)=>key==='authToken'?mock.token():Promise.resolve(mock.stored.get(key)??null)),setItemAsync:vi.fn(async(key:string,value:string)=>{mock.stored.set(key,value);})}));
+vi.mock('expo-file-system',()=>({Paths:{cache:'test-cache'},File:class{
+ uri='file:///test.mp3';exists=true;create=vi.fn();write=vi.fn();delete=vi.fn();
+ constructor(){mock.files.push(this);}
+}}));
+vi.mock('expo-audio',()=>({setAudioModeAsync:vi.fn(async()=>{}),createAudioPlayer:vi.fn(()=>{
+ const player={play:vi.fn(),pause:vi.fn(),remove:vi.fn(),setPlaybackRate:vi.fn(),addListener:(_name:string,cb:(x:Record<string,unknown>)=>void)=>{
+ player.status=cb;return {remove:vi.fn()};
+ },status:undefined as ((x:Record<string,unknown>)=>void)|undefined};mock.players.push(player);return player;
+})}));
+import { eligibleGiggyText, getReaderVoice,setReaderVoice,readerUsesCloud,readerCanAttemptCloud,readerAvailability,markReaderCatalogUnavailable,retryReaderCatalog,clearReaderCloudCooldown,resolveDefaultReaderVoice,giggyReaderPilot,listReaderVoices,startGiggyReaderSpeech,stopGiggyReaderSpeech,EMPTY_FILTERS,type GiggyVoice } from './giggy-reader';
+const voice: GiggyVoice={id:'07689490-9698-43dc-9861-39d077b2d7bd',name:'Mateo Reyes',accent:'Mexican',gender:'male',useCase:'narrative_story',ticket:'a'.repeat(64)};
+const mp3=()=>({ok:true,headers:{get:()=> 'audio/mpeg'},arrayBuffer:async()=>new Uint8Array([73,68,51]).buffer}) as unknown as Response;
+const settle=async()=>{for(let i=0;i<30;i++)await Promise.resolve();};
+afterEach(()=>{stopGiggyReaderSpeech();vi.clearAllMocks();vi.unstubAllGlobals();mock.players.splice(0);mock.files.splice(0);});
+
+it('enables only the four languages on local dev, including Mandarin not Cantonese',()=>{
+ vi.stubGlobal('__DEV__',true);
+ for(const l of ['es','en','zh','ja'])expect(giggyReaderPilot(l)).toBe(true);
+ expect(giggyReaderPilot('yue')).toBe(false);expect(giggyReaderPilot('fr')).toBe(false);
+ vi.stubGlobal('__DEV__',false);expect(giggyReaderPilot('es')).toBe(false);
+ expect(eligibleGiggyText('你好')).toBe(true);expect(eligibleGiggyText('Hola')).toBe(true);expect(eligibleGiggyText('...')).toBe(false);
+});
+it('scopes selected voices to account and language and requests the exact catalog',async()=>{
+ setReaderVoice('a','es',voice);
+ expect(getReaderVoice('a','es')).toEqual(voice);
+ expect(getReaderVoice('a','ja')).toBeNull();expect(getReaderVoice('b','es')).toBeNull();
+ mock.fetch.mockResolvedValueOnce({ok:true,json:async()=>({voices:[voice],nextOffset:30,facets:{accent:['Mexican']}})});
+ const result=await listReaderVoices('zh','',0,{...EMPTY_FILTERS,gender:'male'},new AbortController().signal);
+ expect(result.voices).toEqual([voice]);expect(result.nextOffset).toBe(30);
+ expect(mock.fetch.mock.calls[0]![0]).toContain('l2=zh');expect(mock.fetch.mock.calls[0]![0]).toContain('gender=male');
+ setReaderVoice('a','es',null);
+});
+it('holds a pending cloud utterance when paused, resumes, prefetches a short next sentence, and releases the file',async()=>{
+ mock.token.mockResolvedValue('audio-session-a');mock.fetch.mockResolvedValue(mp3());
+ const callbacks={onDone:vi.fn(),onInterrupted:vi.fn(),onLoading:vi.fn(),nextText:'你好'};
+ const session=startGiggyReaderSpeech('owner','zh','社区图书馆',voice,1,callbacks,vi.fn());
+ expect(session.pause()).toBe(true);
+ await settle();expect(mock.players.length).toBe(1);
+ expect(mock.players[0]!.play).not.toHaveBeenCalled();
+ expect(session.resume()).toBe(true);expect(mock.players[0]!.play).toHaveBeenCalledOnce();
+ mock.players[0]!.status?.({playing:true});await settle();
+ expect(mock.fetch.mock.calls.map(call=>JSON.parse(call[1].body).text)).toEqual(['社区图书馆','你好']);
+ mock.players[0]!.status?.({playing:false,didJustFinish:true});expect(callbacks.onDone).toHaveBeenCalledOnce();
+ expect(mock.players[0]!.remove).toHaveBeenCalledOnce();expect(mock.files[0]!.delete).toHaveBeenCalledOnce();
+ const next=startGiggyReaderSpeech('owner','zh','你好',voice,1,{onDone:vi.fn(),onInterrupted:vi.fn()},vi.fn());await settle();
+ expect(mock.fetch).toHaveBeenCalledTimes(2);
+ next.cancel();
+});
+it('cancels pending generation without playing a stale result',async()=>{
+ mock.token.mockResolvedValue('audio-session-b');
+ let resolve!:(value:Response)=>void;
+ mock.fetch.mockImplementation(()=>new Promise<Response>(r=>{resolve=r;}));
+ const callbacks={onDone:vi.fn(),onInterrupted:vi.fn()};
+ const session=startGiggyReaderSpeech('owner','ja','こんにちは',voice,1,callbacks,vi.fn());
+ await settle();session.cancel();resolve(mp3());await settle();
+ expect(mock.players).toHaveLength(0);expect(callbacks.onInterrupted).toHaveBeenCalledOnce();expect(callbacks.onDone).not.toHaveBeenCalled();
+});
+
+it('uses an enhanced default before first read and preserves an explicit System selection',async()=>{
+ const owner='default-test';
+ expect(readerUsesCloud(owner,'en')).toBe(true);
+ mock.fetch.mockResolvedValueOnce({ok:true,json:async()=>({voices:[{...voice,recommended:true}]})});
+ expect(await resolveDefaultReaderVoice(owner,'en',new AbortController().signal)).toMatchObject({id:voice.id});
+ expect(mock.fetch.mock.calls[0]![0]).toContain('default=1');
+ setReaderVoice(owner,'en',null);
+ expect(readerUsesCloud(owner,'en')).toBe(false);
+ expect(await resolveDefaultReaderVoice(owner,'en',new AbortController().signal)).toBeNull();
+ expect(mock.fetch).toHaveBeenCalledOnce();
+});
+it('does not replace an explicit System choice made during default lookup',async()=>{
+ const owner='race-test';
+ let resolve!:(response:unknown)=>void;
+ mock.fetch.mockImplementationOnce(()=>new Promise(r=>{resolve=r;}));
+ const pending=resolveDefaultReaderVoice(owner,'ja',new AbortController().signal);
+ await settle();
+ setReaderVoice(owner,'ja',null);
+ resolve({ok:true,json:async()=>({voices:[voice]})});
+ expect(await pending).toBeNull();expect(readerUsesCloud(owner,'ja')).toBe(false);
+});
+it('falls back once only when generation fails before speech',async()=>{
+ mock.token.mockResolvedValue('fallback-session');
+ mock.fetch.mockRejectedValueOnce(new Error('unavailable'));
+ const callbacks={onDone:vi.fn(),onInterrupted:vi.fn()};
+ const native={pause:vi.fn(()=>true),resume:vi.fn(()=>true),cancel:vi.fn()};
+ const fallback=vi.fn(()=>native);
+ const session=startGiggyReaderSpeech('owner','en','A sentence.',voice,1,callbacks,vi.fn(),fallback);
+ await settle();
+ expect(fallback).toHaveBeenCalledOnce();expect(mock.players).toHaveLength(0);
+ expect(session.pause()).toBe(true);expect(session.resume()).toBe(true);session.cancel();
+ expect(native.cancel).toHaveBeenCalledOnce();expect(callbacks.onInterrupted).not.toHaveBeenCalled();
+ expect(readerCanAttemptCloud('owner','en')).toBe(false);clearReaderCloudCooldown();expect(readerCanAttemptCloud('owner','en')).toBe(true);
+});
+
+it('restores an explicit System choice for a specific account and language before requesting a default',async()=>{
+ const owner='restored-owner';
+ mock.stored.set('lp-reader-voice-v1.restored-owner.zh','null');
+ expect(await resolveDefaultReaderVoice(owner,'zh',new AbortController().signal)).toBeNull();
+ expect(readerUsesCloud(owner,'zh')).toBe(false);
+ expect(mock.fetch).not.toHaveBeenCalled();
+ expect(readerUsesCloud(owner,'es')).toBe(true);
+});
+
+it('reflects catalog failure as unavailable without erasing the preferred voice; Retry restores it',()=>{
+ const owner='catalog-failure';setReaderVoice(owner,'ja',voice);
+ markReaderCatalogUnavailable(owner,'ja');
+ expect(readerAvailability(owner,'ja')).toEqual({catalogAvailable:false,cloudAvailable:false});
+ expect(getReaderVoice(owner,'ja')).toEqual(voice);
+ expect(readerCanAttemptCloud(owner,'ja')).toBe(false);
+ retryReaderCatalog(owner,'ja');
+ expect(readerAvailability(owner,'ja')).toEqual({catalogAvailable:true,cloudAvailable:true});
+ expect(getReaderVoice(owner,'ja')).toEqual(voice);
+});

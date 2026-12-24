@@ -1,0 +1,61 @@
+import React,{useEffect,useRef,useState} from 'react';
+import { Animated,Easing,ScrollView,View } from 'react-native';
+import { ChevronLeft,ChevronRight,Pause,Play,Speech,X } from 'lucide-react-native';
+import type { ReaderPlayback } from '@langplayer/utils';
+import { Pressable } from '@/components/ui/pressable';
+import * as Dialog from '@/components/ui/dialog';
+import { VoicePicker } from '@/components/VoicePicker';
+import { useT } from '@/hooks/use-t';
+import { useSpeech } from '@/hooks/use-speech';
+import { useEffectiveOffline } from '@/contexts/SyncStatusContext';
+import { useAuth } from '@/contexts/AuthContext';
+import { giggyReaderPilot,useReaderVoice,useReaderAvailability } from '@/lib/giggy-reader';
+import { VoiceAvatar } from './VoiceAvatar';
+import { ICON_MUTED,ICON_PRIMARY } from '@/lib/theme-colors';
+
+function LoadingRing(){
+  const spin=useRef(new Animated.Value(0)).current;
+  useEffect(()=>{const loop=Animated.loop(Animated.timing(spin,{toValue:1,duration:850,easing:Easing.linear,useNativeDriver:true}));loop.start();return()=>loop.stop();},[spin]);
+  return <Animated.View pointerEvents="none" style={{position:'absolute',width:42,height:42,borderRadius:21,borderWidth:2,borderColor:'rgba(128,128,128,.25)',borderTopColor:ICON_PRIMARY,transform:[{rotate:spin.interpolate({inputRange:[0,1],outputRange:['0deg','360deg']})}]}}/>;
+}
+export function ReaderSpeechPlaybackBar({language,playback,onClose,onInteract}:{language:string;playback:ReaderPlayback;onClose?:()=>void;onInteract?:()=>void}){
+  const t=useT();const {user}=useAuth();
+  const offline=useEffectiveOffline();const enhanced=!offline&&giggyReaderPilot(language);const voice=useReaderVoice(user?.id,language);
+  const availability=useReaderAvailability(user?.id,language);
+  const avatar=enhanced&&availability.cloudAvailable?voice:null;
+  const speech=useSpeech(language);
+  const [settingsOpen,setSettingsOpen]=useState(false);
+  const expected=useRef<typeof playback.state>(null);
+  const change=(open:boolean)=>{if(open)playback.pause();else speech.stop();setSettingsOpen(open);};
+  const move=(direction:-1|1)=>{const current=expected.current??playback.state;expected.current=null;playback.move(direction,false,current);};
+  if(!playback.state)return null;
+  const playing=playback.state.playing;
+  const loading=playing&&(playback.audioLoading||playback.waiting);
+  return <>
+    <View accessible={false} className="flex-row items-center gap-1 rounded-full border border-border bg-card p-1">
+      {([
+        [Speech,'setting.speech',()=>change(true),false],
+        [ChevronLeft,'action.previous',()=>move(-1),playback.waiting],
+        [playing?Pause:Play,playing?'action.pause':'action.play',playback.toggle,false],
+        [ChevronRight,'action.next',()=>move(1),playback.waiting],
+        [X,'action.close',onClose??playback.close,false],
+      ] as const).map(([Icon,label,onPress,disabled],i)=><Pressable key={i} accessibilityRole="button" accessibilityLabel={t(label)} accessibilityState={{disabled,busy:i===2&&loading}} disabled={disabled}
+        className={`h-11 w-11 items-center justify-center rounded-full active:bg-muted ${i===0&&!avatar?'bg-muted':''}`}
+        onPressIn={()=>{expected.current=playback.state;}} onPress={()=>{onInteract?.();onPress();}}>
+        {i===2&&loading&&<LoadingRing/>}
+        {i===0&&avatar?<VoiceAvatar voice={avatar}/>:<Icon size={22} color={ICON_MUTED}/>}
+      </Pressable>)}
+    </View>
+    <Dialog.Root open={settingsOpen} onOpenChange={change}>
+      <Dialog.Portal>
+        <Dialog.Content containerClassName="px-4" className="max-h-[90%]">
+          <View className="flex-row items-center justify-between">
+            <Dialog.Title>{enhanced?t('reader_voice.title'):t('setting.speech')}</Dialog.Title>
+            <Dialog.Close asChild><Pressable accessibilityRole="button" accessibilityLabel={t('action.close')} className="h-11 w-11 items-center justify-center rounded-full"><X size={20} color={ICON_MUTED}/></Pressable></Dialog.Close>
+          </View>
+          <ScrollView nestedScrollEnabled keyboardShouldPersistTaps="handled" style={{flexShrink:1}}><VoicePicker hideHeading scope="reader" languageCode={language}/></ScrollView>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
+  </>;
+}

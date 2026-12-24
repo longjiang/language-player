@@ -2,6 +2,7 @@ import { Platform } from 'react-native';
 import { setAudioModeAsync } from 'expo-audio';
 import * as Speech from 'expo-speech';
 import type { ReaderSpeechSession } from '@langplayer/utils';
+import { stopGiggyReaderSpeech } from '@/lib/giggy-reader';
 import { speechLogger } from '@/lib/logger';
 
 // Expo has one synthesizer across all reader buttons and settings previews.
@@ -9,6 +10,7 @@ let request = 0;
 
 export function stopSpeech() {
   request++;
+  stopGiggyReaderSpeech();
   void Speech.stop();
 }
 

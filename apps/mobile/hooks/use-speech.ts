@@ -4,6 +4,11 @@ import { captureReaderSpeechSession, playSpeech, stopSpeech } from '@/lib/speech
 import type * as Speech from 'expo-speech';
 import { useSettingsContext } from '@/contexts/SettingsContext';
 import { getInstalledVoices } from '@/lib/device-voices';
+import { useAuth } from '@/contexts/AuthContext';
+import { useEffectiveOffline } from '@/contexts/SyncStatusContext';
+import { isOfflineModeEnabled } from '@/lib/offline-mode';
+import { stopGiggyReaderSpeech } from '@/lib/giggy-reader';
+import { eligibleGiggyText, getReaderVoice, readerCanAttemptCloud, clearReaderCloudCooldown, giggyReaderPilot, startGiggyReaderSpeech } from '@/lib/giggy-reader';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { logwarn, speechLogger } from '@/lib/logger';
 import {
@@ -28,12 +33,21 @@ import {
  * L2, speak() does nothing beyond a warning: the OS default voice would read
  * e.g. Japanese text with English phonetics.
  */
-export function useSpeech() {
+export function useSpeech(languageCode?: string) {
   const { getL2, loaded } = useSettingsContext();
   const { l2Lang } = useLanguage();
+  const { user } = useAuth();
+  const owner = user?.id;
+  const offline = useEffectiveOffline();
+  const wasOffline=useRef(offline);
+  useEffect(()=>{
+    if(offline)stopGiggyReaderSpeech();
+    else if(wasOffline.current)clearReaderCloudCooldown();
+    wasOffline.current=offline;
+  },[offline]);
   const [isSpeaking, setIsSpeaking] = useState(false);
 
-  const l2Settings = loaded ? getL2(l2Lang.code) : null;
+  const l2Settings = loaded ? getL2(languageCode ?? l2Lang.code) : null;
   const speech = l2Settings?.speech ?? SPEECH_DEFAULTS;
   const voiceURI = speech.voiceURI;
   const rate = speech.rate ?? SPEECH_DEFAULTS.rate;
@@ -57,6 +71,7 @@ export function useSpeech() {
   /** Speak text in the given language, using the saved voice + rate. */
   const speak = useCallback((text: string, langCode: string, fallbackRate?: number, callbacks?: ReaderSpeechCallbacks) => {
     stopSpeech();
+    const useCloud = callbacks && owner && !offline && !isOfflineModeEnabled() && giggyReaderPilot(langCode) && eligibleGiggyText(text) && readerCanAttemptCloud(owner, langCode);
     let started = false;
     const options: Speech.SpeechOptions = {
       // Prefer the L2's canonical BCP 47 tag as the base locale (e.g. yue →
@@ -98,33 +113,40 @@ export function useSpeech() {
       };
     };
 
-    const candidates = voicesRef.current;
-    if (candidates.length === 0) {
-      // Enumeration hasn't completed (or failed) — let the OS pick by language.
-      speechLogger.log('voice list unavailable — OS default for l2=%s', langCode);
-      return launch();
-    }
+    const nativeFallback = () => {
+      const candidates = voicesRef.current;
+      if (candidates.length === 0) {
+        // Enumeration hasn't completed (or failed) — let the OS pick by language.
+        speechLogger.log('voice list unavailable — OS default for l2=%s', langCode);
+        return launch();
+      }
 
-    const best = pickBestVoice(candidates, langCode, voiceURI);
-    if (!best) {
-      logwarn('[LP Mobile] no installed voice matches L2 "' + langCode + '" — not speaking (' + candidates.length + ' voices installed)');
+      const best = pickBestVoice(candidates, langCode, voiceURI);
+      if (!best) {
+        logwarn('[LP Mobile] no installed voice matches L2 "' + langCode + '" — not speaking (' + candidates.length + ' voices installed)');
+        speechLogger.log(
+          'no match for l2=%s — installed langs: %o',
+          langCode,
+          [...new Set(candidates.map((v) => normalizeLangTag(v.lang)))].slice(0, 30),
+        );
+        callbacks?.onInterrupted();
+        return;
+      }
+
+      options.voice = best.identifier;
       speechLogger.log(
-        'no match for l2=%s — installed langs: %o',
-        langCode,
-        [...new Set(candidates.map((v) => normalizeLangTag(v.lang)))].slice(0, 30),
+        'l2=%s → "%s" (%s) quality=%s | %d candidates, chosen score-ranked (ARCH-031)',
+        langCode, best.name, best.lang, best.quality ?? 'n/a', candidates.length,
       );
-      callbacks?.onInterrupted();
-      return;
+
+      return launch();
+    };
+    if (callbacks && owner && useCloud) {
+      setIsSpeaking(true);
+      return startGiggyReaderSpeech(owner, langCode, text, getReaderVoice(owner,langCode), rate ?? fallbackRate ?? 1, callbacks, setIsSpeaking, nativeFallback);
     }
-
-    options.voice = best.identifier;
-    speechLogger.log(
-      'l2=%s → "%s" (%s) quality=%s | %d candidates, chosen score-ranked (ARCH-031)',
-      langCode, best.name, best.lang, best.quality ?? 'n/a', candidates.length,
-    );
-
-    return launch();
-  }, [voiceURI, rate]);
+    return nativeFallback();
+  }, [voiceURI, rate, owner, offline]);
 
   const stop = useCallback(() => {
     stopSpeech();

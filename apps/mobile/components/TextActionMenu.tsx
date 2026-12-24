@@ -1,5 +1,5 @@
 import { AskAiDialog } from '@/components/AskAiDialog';
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useEffect } from 'react';
 import {
   View, Text, Modal, ActivityIndicator, Alert, Platform,
 } from 'react-native';
@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button';
 import * as Clipboard from 'expo-clipboard';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useT } from '@/hooks/use-t';
-import { useSpeech } from '@/hooks/use-speech';
+import { StandaloneTextSpeech, claimStandaloneTextSpeech, releaseStandaloneTextSpeech, dismissStandaloneTextSpeech } from '@/components/reader/StandaloneTextSpeech';
 import { PYTHON_API_URL } from '@/lib/api-url';
 import { renderInlineMarkdown } from '@/lib/inline-markdown';
 import { AiExplanation } from '@/components/dictionary/AiExplanation';
@@ -80,7 +80,10 @@ export function TextActionMenu(props: TextActionMenuProps) {
   const triggerFontPx = actionTriggerFontPx(ZOOM_TO_REM[triggerTokenSettings.zoom] ?? 1, triggerTextScale);
   const triggerBoxPx = actionTriggerBoxPx(triggerFontPx, triggerTokenSettings.leading ?? ACTION_TRIGGER_DEFAULT_LEADING);
   const triggerIconPx = actionTriggerIconPx(triggerFontPx);
-  const { speak: speakTts, stop: stopTts, isSpeaking } = useSpeech();
+  const [standalone,setStandalone]=useState<{text:string;language:string}|null>(null);
+  const isSpeaking=standalone?.text===text&&standalone.language===l2Code;
+  const closeSpeech=useCallback(()=>{setStandalone(null);releaseStandaloneTextSpeech(closeSpeech);},[]);
+  useEffect(()=>()=>closeSpeech(),[text,l2Code,closeSpeech]);
 
   const [activeAction, setActiveAction] = useState<ActionKind | null>(null);
   const [translateResult, setTranslateResult] = useState<string | null>(null);
@@ -103,17 +106,12 @@ export function TextActionMenu(props: TextActionMenuProps) {
   }, [text, t]);
 
   const handleSpeak = useCallback(() => {
-    if (props.onReaderSpeak) { props.onReaderSpeak(); return; }
-    if (isSpeaking) {
-      stopTts();
-    } else {
-      try {
-        speakTts(text, l2Code);
-      } catch {
-        Alert.alert(t('error.occurred'));
-      }
-    }
-  }, [text, l2Code, speakTts, stopTts, isSpeaking, t, props.onReaderSpeak]);
+    if(props.onReaderSpeak){dismissStandaloneTextSpeech();props.onReaderSpeak();return;}
+    if(isSpeaking){closeSpeech();return;}
+    if(!text.trim())return;
+    claimStandaloneTextSpeech(closeSpeech);
+    setStandalone({text,language:l2Code});
+  },[props.onReaderSpeak,isSpeaking,closeSpeech,text,l2Code]);
 
   const handleTranslate = useCallback(async () => {
     setActiveAction('translate');
@@ -224,6 +222,8 @@ export function TextActionMenu(props: TextActionMenuProps) {
           menu
         )}
       </View>
+
+      {isSpeaking && standalone && <StandaloneTextSpeech text={standalone.text} language={standalone.language} onClose={closeSpeech}/>}
 
       {/* ── "Ask AI" Modal — the shared AiExplanation chat (the "Let DeepSeek
           Explain" component used everywhere else), auto-streaming a concise

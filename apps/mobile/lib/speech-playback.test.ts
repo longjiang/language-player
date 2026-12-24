@@ -5,6 +5,7 @@ import * as Speech from 'expo-speech';
 import { captureReaderSpeechSession, playSpeech, stopSpeech } from './speech-playback';
 
 vi.mock('react-native', () => ({ Platform: { OS: 'ios' } }));
+vi.mock('@/lib/giggy-reader', () => ({ stopGiggyReaderSpeech: vi.fn() }));
 vi.mock('expo-audio', () => ({ setAudioModeAsync: vi.fn() }));
 vi.mock('expo-speech', () => ({ speak: vi.fn(), stop: vi.fn(), pause: vi.fn(async () => {}), resume: vi.fn(async () => {}) }));
 vi.mock('@/lib/logger', () => ({ speechLogger: { log: vi.fn() } }));
