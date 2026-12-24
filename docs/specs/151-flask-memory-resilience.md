@@ -3,7 +3,7 @@
 ## Metadata
 - **Spec ID**: SPEC-151
 - **Feature**: Production Flask memory-pressure recovery and bounded language-model retention
-- **Status**: Whisper retirement deployed; spaCy cache local pilot, production pending owner approval
+- **Status**: Whisper retirement and two-model spaCy cap deployed; production monitoring
 - **Created**: 2026-12-24
 - **Scope**: Flask service, Gunicorn workers, deployment and monitoring
 - **Related**: [ARCH-029 — Production Deployment Runbook](../arch/029-production-deployment-runbook.md), [SPEC-029 — Caption Normalization](029-caption-normalization.md), [SPEC-057 — Alternative Tokenizers](057-alternative-tokenizers-difficult-l2s.md), [SPEC-150 — Speech and Continuous Reading](150-continuous-reading-speech.md)
@@ -81,7 +81,7 @@ lemmatizer outputs and persistent result-cache semantics unchanged.
   user text or identifiers. Retention bound is not a strict process RSS
   limit: in-flight references, shared libraries, native allocator retention
   and other caches remain. Keep Gunicorn worker recycling as a backstop.
-- User accepted local pilot first; do not deploy until they approve.
+- Owner approved deployment after local validation on December 24.
 
 ### Local acceptance measurements
 
@@ -144,6 +144,18 @@ Gunicorn cgroup memory, despite no Whisper/PyTorch mappings. The cold-start
 improvement alone did not prevent warm memory growth; no specific other
 cache has yet been established as the sole cause. This supports testing
 the separate bounded spaCy change and tracking steady-state memory.
+
+### Production rollout (2026-12-24)
+
+Owner authorized the isolated two-model rollout after local simulation.
+Backend commit `2b4cba5` deployed, with one Gunicorn restart. The unrelated
+reader-speech code remained local. Before restart, warm service memory was
+3.86 GiB (earlier warm observation 4.72 GiB). After restart, HTTP recovered to
+200, the retired route still returned 410, all three workers ran, and cold
+service memory was 1.09 GiB. A synthetic Spanish lemmatization returned 200;
+the live log confirmed capacity=2, resident=1 and 569 ms cold load. During
+early warming service memory reached 2.54 GiB. Continue read-only monitoring
+through the day; do not interpret cold-start readings as steady-state limits.
 
 ## 3. Operational follow-through
 

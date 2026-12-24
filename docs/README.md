@@ -165,7 +165,7 @@ docs/
 | 147 | [Mobile keyboard input visibility](specs/147-mobile-keyboard-input-visibility.md) | — | 🔄 In progress |
 | 149 | [Consistent search and filter fields](specs/149-consistent-search-fields.md) | — | ✅ Complete |
 | 150 | [Speech and continuous reading](specs/150-continuous-reading-speech.md) | 5 | 🚧 90-language local pilot; production pending |
-| 151 | [Flask memory resilience](specs/151-flask-memory-resilience.md) | — | 🔄 Whisper live; spaCy local pilot |
+| 151 | [Flask memory resilience](specs/151-flask-memory-resilience.md) | — | 🔄 Both mitigations live; monitoring |
 
 ## ADRs
 
