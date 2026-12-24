@@ -59,7 +59,7 @@ export function StandaloneTextSpeech({ text, language, anchor, onClose }: {
     <>
       {createPortal(
         <div className={`${modal ? 'absolute bottom-3' : 'fixed bottom-24'} inset-x-0 z-[60] flex justify-center pointer-events-none`}>
-          <ReaderSpeechPlaybackBar language={language} playback={playback} onSettings={() => { playback.pause(); setSettingsOpen(true); }}
+          <ReaderSpeechPlaybackBar mediaControlsEnabled={!settingsOpen} language={language} playback={playback} onSettings={() => { playback.pause(); setSettingsOpen(true); }}
             onClose={() => { close(); onClose(); }} />
         </div>,
         portalTarget,

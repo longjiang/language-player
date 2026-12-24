@@ -30,6 +30,11 @@ Speech is a shared learning experience on web and native: quick, one-shot system
 - Advance on successful speech completion only; on Safari allow native cancellation to settle before a manual skip starts the replacement utterance, and retry an immediate unspoken completion once; cancelled or failed utterances must not advance the reader. System voices require no cloud TTS or new network request. The local-development multilingual cloud pilot below is the exception.
 
 
+### Web hardware and OS media controls
+
+- While the floating speech bar owns a live continuous-reading session, web Media Session handlers map play/pause to the same controller, previous/next track or backward/forward seek to previous/next sentence, and stop to Close. Retain sentence pause state, loading/cancellation and pending page transition guards. Play/pause are idempotent; previous/next do not bypass the controller. Media keys should not intercept ordinary keyboard navigation or any one-shot dictionary pronunciation.
+- Register only while the bar is active; release handlers when it closes, navigates away or enters the voice settings/preview dialog. Ownership tokens prevent an obsolete mounted bar from controlling or clearing another session. Expose playing/paused state without publishing private reading text to the OS. Fall back to delivered hardware-key events solely for unsupported media-session actions. Browser/OS support varies; enhanced audio uses a real HTML audio element and system speech synthesis may not acquire the OS media session. Do not play silent audio to seize hardware controls. Normal video/media playback must remain unaffected when no continuous-reading session is active.
+
 ## Enhanced continuous-reading voices (local pilot)
 
 - For web and native mobile, the local development Giggy Fast pilot supports Spanish (es), English (en), Mandarin Chinese (zh), and Japanese (ja). Mandarin uses the exact provider label **Mandarin Chinese** and only matching returned language labels; regional Mandarin accents (e.g. Northeastern, Beijing, Southwestern) are welcome, non-Mandarin varieties including Cantonese are excluded. Non-pilot languages and individual pronunciation buttons/one-shot dictionary or selection Read aloud retain the existing system-voice contract.

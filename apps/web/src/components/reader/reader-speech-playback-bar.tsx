@@ -7,18 +7,21 @@ import { useT } from '@/hooks/use-t';
 import { useNetworkOnline } from '@/hooks/use-network-online';
 import { GIGGY_VOICE_CHANGE, getEffectiveGiggyReaderVoice, giggyReaderPilot } from '@/lib/giggy-reader';
 import { VoiceAvatar } from './voice-avatar';
+import { useReaderMediaSession } from '@/hooks/use-reader-media-session';
 
 // The general web Button also emits rounded-lg; the shared classname
 // helper only concatenates, so CSS order can override rounded-full.
 const controlClass = 'inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full p-0 text-foreground transition-colors hover:bg-muted active:bg-muted/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50';
 
-export function ReaderSpeechPlaybackBar({ playback, onSettings, onClose, language }: {
+export function ReaderSpeechPlaybackBar({ playback, onSettings, onClose, language, mediaControlsEnabled = true }: {
   playback: ReaderPlayback;
   language: string;
   onSettings: () => void;
   onClose?: () => void;
+  mediaControlsEnabled?: boolean;
 }) {
   const t = useT();
+  useReaderMediaSession(playback, {enabled: mediaControlsEnabled, onClose});
   const pressed = useRef<typeof playback.state>(null);
   const enhanced = useNetworkOnline() && giggyReaderPilot(language);
   const [voice, setVoice] = useState(() => enhanced ? getEffectiveGiggyReaderVoice(language) : null);

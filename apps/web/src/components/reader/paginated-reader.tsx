@@ -786,7 +786,7 @@ export function PaginatedReader({
 
       {playback.state && (
         <div className="absolute inset-x-0 z-30 flex justify-center pointer-events-none" style={{ bottom: speechBarBottom }}>
-          <ReaderSpeechPlaybackBar language={l2.code} playback={playback} onSettings={() => changeSpeechSettingsOpen(true)} />
+          <ReaderSpeechPlaybackBar mediaControlsEnabled={!speechSettingsOpen} language={l2.code} playback={playback} onSettings={() => changeSpeechSettingsOpen(true)} />
         </div>
       )}
 
