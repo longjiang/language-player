@@ -146,7 +146,9 @@ export function GiggyVoicePicker({language,rate,children}:{language:string;rate:
   const test=()=>{
     if(previewActive||speech.isSpeaking){pending.current=false;setPreviewLoading(false);setPreviewActive(false);speech.stop();return;}
     pending.current=true;setPreviewActive(true);setPreviewLoading(!!effective||automatic);setPreviewFailed(false);
-    speech.speak(GIGGY_SAMPLE[language]??GIGGY_SAMPLE.en!,language,rate,{
+    const sample=GIGGY_SAMPLE[language];
+    if(!sample){pending.current=false;setPreviewActive(false);setPreviewLoading(false);return;}
+    speech.speak(sample,language,rate,{
       onLoading:loading=>{if(pending.current)setPreviewLoading(loading);},
       onDone:()=>{pending.current=false;setPreviewLoading(false);setPreviewActive(false);},
       onInterrupted:()=>{if(pending.current)setPreviewFailed(true);pending.current=false;setPreviewLoading(false);setPreviewActive(false);},

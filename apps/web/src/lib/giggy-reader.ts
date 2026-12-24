@@ -1,6 +1,7 @@
 'use client';
 
 import { blockedReaderVoice, type ReaderSpeechCallbacks, type ReaderSpeechSession } from '@langplayer/utils';
+import { GIGGY_READER_PREVIEWS, isGiggyPilotLanguage, type GiggyPilotLanguage } from '@langplayer/shared';
 import { authenticatedFetch } from '@/lib/authenticated-fetch';
 import { getAuthTokens } from '@/lib/auth-tokens';
 import { PYTHON_API_URL } from '@/lib/api-url';
@@ -15,16 +16,8 @@ export interface GiggyReaderVoice {
   ticket: string;
   recommended?: boolean;
 }
-export const GIGGY_READER_PREVIEWS = {
-  es: 'La biblioteca del barrio abre temprano todos los días.',
-  en: 'The neighborhood library opens early every day.',
-  zh: '社区图书馆每天都很早开门。',
-  ja: '近所の図書館は毎日早く開きます。',
-} as const;
-export type GiggyPilotLanguage = keyof typeof GIGGY_READER_PREVIEWS;
-function supportedLanguage(language: string | undefined): language is GiggyPilotLanguage {
-  return !!language && Object.prototype.hasOwnProperty.call(GIGGY_READER_PREVIEWS, language);
-}
+export { GIGGY_READER_PREVIEWS, type GiggyPilotLanguage };
+const supportedLanguage = isGiggyPilotLanguage;
 const storageKey = (language: GiggyPilotLanguage) => `lp:experimental:reader-giggy-${language}`;
 export const GIGGY_VOICE_CHANGE = 'lp:reader-voice-change';
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;

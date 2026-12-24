@@ -3,6 +3,7 @@ import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from 'expo-aud
 import { File, Paths } from 'expo-file-system';
 import * as SecureStore from 'expo-secure-store';
 import { blockedReaderVoice, type ReaderSpeechCallbacks, type ReaderSpeechSession } from '@langplayer/utils';
+import { GIGGY_READER_PREVIEWS, isGiggyPilotLanguage } from '@langplayer/shared';
 import { PYTHON_API_URL } from '@/lib/api-url';
 import { authenticatedFetch } from '@/lib/authenticated-fetch';
 
@@ -19,7 +20,7 @@ const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 export function giggyReaderPilot(language: string) {
   // Only development builds against a local Flask instance; a production
   // build or an override pointing at public production does not expose it.
-  return typeof __DEV__ !== 'undefined' && __DEV__ && ['es','en','zh','ja'].includes(language) &&
+  return typeof __DEV__ !== 'undefined' && __DEV__ && isGiggyPilotLanguage(language) &&
     /^http:\/\/(localhost|127\.0\.0\.1|10\.0\.2\.2|192\.168\.\d{1,3}\.\d{1,3})(:\d+)?\/?$/.test(PYTHON_API_URL);
 }
 export function eligibleGiggyText(text: string) {
@@ -282,9 +283,4 @@ export function startGiggyReaderSpeech(owner:string,language:string,text:string,
   return session;
 }
 
-export const GIGGY_SAMPLE:Record<string,string> = {
-  es:'La biblioteca del barrio abre temprano todos los días.',
-  en:'The neighborhood library opens early every day.',
-  zh:'社区图书馆每天都很早开门。',
-  ja:'近所の図書館は毎日早く開きます。',
-};
+export const GIGGY_SAMPLE:Readonly<Record<string,string>> = GIGGY_READER_PREVIEWS;

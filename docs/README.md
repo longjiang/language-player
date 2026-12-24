@@ -164,7 +164,7 @@ docs/
 
 | 147 | [Mobile keyboard input visibility](specs/147-mobile-keyboard-input-visibility.md) | — | 🔄 In progress |
 | 149 | [Consistent search and filter fields](specs/149-consistent-search-fields.md) | — | ✅ Complete |
-| 150 | [Speech and continuous reading](specs/150-continuous-reading-speech.md) | 5 | 🚧 Local pilot; expansion proposed |
+| 150 | [Speech and continuous reading](specs/150-continuous-reading-speech.md) | 5 | 🚧 90-language local pilot; production pending |
 
 ## ADRs
 

@@ -16,16 +16,18 @@ vi.mock('expo-audio',()=>({setAudioModeAsync:vi.fn(async()=>{}),createAudioPlaye
  player.status=cb;return {remove:vi.fn()};
  },status:undefined as ((x:Record<string,unknown>)=>void)|undefined};mock.players.push(player);return player;
 })}));
-import { eligibleGiggyText, validVoice, getReaderVoice,setReaderVoice,readerUsesCloud,readerCanAttemptCloud,readerAvailability,markReaderCatalogUnavailable,retryReaderCatalog,clearReaderCloudCooldown,resolveDefaultReaderVoice,giggyReaderPilot,listReaderVoices,startGiggyReaderSpeech,stopGiggyReaderSpeech,EMPTY_FILTERS,type GiggyVoice } from './giggy-reader';
+import { GIGGY_SAMPLE, eligibleGiggyText, validVoice, getReaderVoice,setReaderVoice,readerUsesCloud,readerCanAttemptCloud,readerAvailability,markReaderCatalogUnavailable,retryReaderCatalog,clearReaderCloudCooldown,resolveDefaultReaderVoice,giggyReaderPilot,listReaderVoices,startGiggyReaderSpeech,stopGiggyReaderSpeech,EMPTY_FILTERS,type GiggyVoice } from './giggy-reader';
 const voice: GiggyVoice={id:'07689490-9698-43dc-9861-39d077b2d7bd',name:'Mateo Reyes',accent:'Mexican',gender:'male',useCase:'narrative_story',ticket:'a'.repeat(64)};
 const mp3=()=>({ok:true,headers:{get:()=> 'audio/mpeg'},arrayBuffer:async()=>new Uint8Array([73,68,51]).buffer}) as unknown as Response;
 const settle=async()=>{for(let i=0;i<30;i++)await Promise.resolve();};
 afterEach(()=>{stopGiggyReaderSpeech();vi.clearAllMocks();vi.unstubAllGlobals();mock.players.splice(0);mock.files.splice(0);});
 
-it('enables only the four languages on local dev, including Mandarin not Cantonese',()=>{
+it('enables all 90 verified languages only on local dev, with independent Chinese varieties',()=>{
  vi.stubGlobal('__DEV__',true);
- for(const l of ['es','en','zh','ja'])expect(giggyReaderPilot(l)).toBe(true);
- expect(giggyReaderPilot('yue')).toBe(false);expect(giggyReaderPilot('fr')).toBe(false);
+ expect(Object.keys(GIGGY_SAMPLE)).toHaveLength(90);
+ for(const l of Object.keys(GIGGY_SAMPLE))expect(giggyReaderPilot(l)).toBe(true);
+ expect(giggyReaderPilot('yue')).toBe(true);expect(giggyReaderPilot('fr')).toBe(true);
+ for(const l of ['ca','eu','gl','lv','ase','zh-HK'])expect(giggyReaderPilot(l)).toBe(false);
  vi.stubGlobal('__DEV__',false);expect(giggyReaderPilot('es')).toBe(false);
  expect(eligibleGiggyText('你好')).toBe(true);expect(eligibleGiggyText('Hola')).toBe(true);expect(eligibleGiggyText('...')).toBe(false);
 });

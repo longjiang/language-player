@@ -61,11 +61,12 @@ describe('Giggy continuous-reader pilot', () => {
     expect(fetchMock.mock.calls[0]![0]).toContain('l2=es&q=narrator&offset=0');
   });
 
-  it('enables only the four development pilot languages', () => {
+  it('enables all verified development pilot languages', () => {
     vi.stubEnv('NODE_ENV','development');
     try {
-      for (const lang of ['es','en','zh','ja']) expect(giggyReaderPilot(lang)).toBe(true);
-      for (const lang of ['fr','yue','zh-HK',undefined]) expect(giggyReaderPilot(lang)).toBe(false);
+      for (const lang of Object.keys(GIGGY_READER_PREVIEWS)) expect(giggyReaderPilot(lang)).toBe(true);
+      expect(Object.keys(GIGGY_READER_PREVIEWS)).toHaveLength(90);
+      for (const lang of ['ca','eu','gl','lv','ase','zh-HK',undefined]) expect(giggyReaderPilot(lang)).toBe(false);
       vi.stubEnv('NODE_ENV','production');
       for (const lang of ['es','en','zh','ja']) expect(giggyReaderPilot(lang)).toBe(false);
     } finally { vi.unstubAllEnvs(); }
