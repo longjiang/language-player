@@ -35,6 +35,7 @@ import {
   uploadShelfFile,
   updateShelfMetadata,
   type UploadFailure,
+  type ShelfQuota,
 } from '@/lib/shelf-sync';
 
 /** Automatic upload retries are throttled to one pass a minute (images match). */
@@ -81,7 +82,7 @@ export interface UseShelfResult {
     title?: string;
     addedAt?: number;
     onProgress?: (fraction: number) => void;
-  }) => Promise<{ ok: boolean; error?: string }>;
+  }) => Promise<{ ok: boolean; error?: string; quota?: ShelfQuota }>;
   /**
    * Upload one image after its OCR. The bytes are the downscaled copy the
    * reader displays (SPEC-130 / ADR-0058 decision 8), and the OCR text rides
@@ -159,7 +160,7 @@ export function useShelf(watchBooks = false): UseShelfResult {
   const [retryingUploads, setRetryingUploads] = useState<Set<string>>(new Set());
   const inFlight = useRef<Set<string>>(new Set());
   /** Uploads in flight per book, so a second caller joins instead of duplicating. */
-  const uploadsInFlight = useRef<Map<string, Promise<{ ok: boolean; error?: string }>>>(new Map());
+  const uploadsInFlight = useRef<Map<string, Promise<{ ok: boolean; error?: string; quota?: ShelfQuota }>>>(new Map());
   /** The signed-in identity, for callbacks that must not upload while signed out. */
   const shelfIdentityRef = useRef<string | null>(null);
 
@@ -314,7 +315,7 @@ export function useShelf(watchBooks = false): UseShelfResult {
       title?: string;
       addedAt?: number;
       onProgress?: (fraction: number) => void;
-    }): Promise<{ ok: boolean; error?: string }> => {
+    }): Promise<{ ok: boolean; error?: string; quota?: ShelfQuota }> => {
       const { sha256, bytes, fileName, l2: bookL2, mime, title, addedAt, onProgress } = input;
       let serverLimit: number | undefined;
       try {
@@ -367,9 +368,17 @@ export function useShelf(watchBooks = false): UseShelfResult {
           // A refusal, not a failure: the bar explains the plan limit, and the
           // book is not badged as failed (SPEC-130 § States).
           clearUploadFailed(sha256);
-          setLimitHit({ kind: 'ebook', limit: serverLimit ?? 0 });
+          const reportedQuota = err instanceof ShelfError ? err.quota : undefined;
+          const actualLimit = reportedQuota?.limit ?? serverLimit ?? (limit > 0 ? limit : undefined);
+          const quota = actualLimit && actualLimit > 0 ? {
+            ...reportedQuota, limit: actualLimit,
+            isPro: reportedQuota?.isPro ?? (limit > 0 ? isPro : undefined),
+          } : undefined;
+          // An init refusal happens before `serverLimit` is assigned. Never
+          // invent a zero when the error response lacked quota metadata.
+          setLimitHit(actualLimit && actualLimit > 0 ? { kind: 'ebook', limit: actualLimit } : null);
           setLocalVersion((n) => n + 1);
-          return { ok: false, error: code };
+          return { ok: false, error: code, quota };
         }
         // The upload may have landed anyway — a second attempt for the same book
         // loses the race for the parts and answers 422, and a retry can beat the
@@ -393,7 +402,7 @@ export function useShelf(watchBooks = false): UseShelfResult {
         return { ok: false, error: code ?? 'msg.sync_failed' };
       }
     },
-    [refresh, landedOnShelf],
+    [refresh, landedOnShelf, limit, isPro],
   );
 
   const syncImportedBook = useCallback(
@@ -407,7 +416,7 @@ export function useShelf(watchBooks = false): UseShelfResult {
       title?: string;
       addedAt?: number;
       onProgress?: (fraction: number) => void;
-    }): Promise<{ ok: boolean; error?: string }> => {
+    }): Promise<{ ok: boolean; error?: string; quota?: ShelfQuota }> => {
       // Join the upload already running for this book instead of starting a
       // second one. Two concurrent uploads race for the stored parts (measured:
       // init+init, then 201+422 for one sha), and the loser's failure used to be

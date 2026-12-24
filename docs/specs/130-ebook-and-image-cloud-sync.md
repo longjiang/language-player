@@ -271,6 +271,17 @@ dialog naming the file and continue the batch. Never delete the selected source,
 book, or remote progress. New failures do not enter automatic retry. Existing library copies
 (including first sync and legacy retries) and images retain the retry behavior below.
 
+**Batch import outcomes (web, 2026-12-24).** Wait for every selected book's
+local preparation and queued cloud transfer to settle, then show one import
+issues dialog listing quota refusals, other failures, and skipped duplicates.
+Cloud transfer failures use the actual server reason, not an assumed zero
+limit. Preserve the structured `count`, `limit`, and `isPro` fields from a
+`book_limit_reached` response at either init or complete. Explain the exhausted
+per-language quota alongside only the affected files; Pro users are told to
+free space, never to upgrade to their current plan. Free users can also upgrade.
+Do not show a separate quota banner for the batch. The confirmed-limit rollback
+and existing library protection rules remain unchanged.
+
 **One upload per book, and a failure is confirmed before it is shown (added 2026-12-14).** The
 import path and the automatic retry pass can both want to upload the same book; a second upload
 must **join** the one already running rather than start another. Two concurrent uploads of one book

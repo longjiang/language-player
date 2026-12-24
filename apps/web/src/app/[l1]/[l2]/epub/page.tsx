@@ -22,7 +22,7 @@ import { useShelf } from '@/hooks/use-shelf';
 import { ebookShelf, createBookImports, type BookImport } from '@langplayer/shared';
 import { useBookCovers } from '@/hooks/use-book-covers';
 import { consumeEpubShelfIntent } from '@/lib/epub-reader-url';
-import { clearUploadFailed, setAvailableOffline, sha256OfBlob } from '@/lib/shelf-sync';
+import { clearUploadFailed, setAvailableOffline, sha256OfBlob, type ShelfQuota } from '@/lib/shelf-sync';
 import {
   FirstEnablePrompt,
   useFirstEnable,
@@ -50,7 +50,7 @@ import { CONTENT_CONTAINER_WIDTH, READER_DEFAULT_LEADING, readerLeadingPx } from
 import { Header } from '@/components/layout/header';
 import { ReaderChromeProvider, useReaderChrome } from '@/providers/reader-chrome-provider';
 import {
-  ArrowLeft, BookOpen, ChevronLeft, ChevronRight, CloudOff, Loader2, PanelTopOpen, Trash2, TriangleAlert, X } from 'lucide-react';
+  ArrowLeft, BookOpen, ChevronLeft, ChevronRight, Loader2, PanelTopOpen, Trash2, TriangleAlert, X } from 'lucide-react';
 import { epubLog, epubStorageErr } from '@/lib/epub-log';
 import { isReaderTapSuppressed, suppressReaderTap } from '@/lib/reader-tap-guard';
 
@@ -167,6 +167,7 @@ export default function EpubPage() {
   const failedOpenId = epub.openFailureId;
   const [importFailures, setImportFailures] = useState<EpubFileError[]>([]);
   const [importDuplicates, setImportDuplicates] = useState<string[]>([]);
+  const [importQuota, setImportQuota] = useState<ShelfQuota | undefined>();
   const [location, setLocation] = useState<BookLocation | null>(null);
   /** Active search-match highlight (block + char range), if any. */
   const [highlight, setHighlight] = useState<EpubSearchMatch | null>(null);
@@ -470,11 +471,12 @@ export default function EpubPage() {
     const cards = imports.begin(files.map(file => file.fileName), Date.now());
     const failed = [...failures];
     const duplicates = new Map<number, string>();
+    let quota: ShelfQuota | undefined;
     const seen = new Map<string, string>();
     await Promise.all(files.map((source, index) => {
       const card = cards[index]!;
       const { fileName, fileSize } = source;
-      let startTransfer: (() => void) | undefined;
+      let startTransfer: (() => Promise<void>) | undefined;
       const prepared = preparations.enqueue(card.id, async () => {
         try {
           const rejectSize = (size: number) => {
@@ -526,7 +528,8 @@ export default function EpubPage() {
           // Read from storage at the head of the queue so a large selection
           // doesn't retain every ArrayBuffer while the network catches up.
           const original = added.id !== sha256 ? file.data : undefined;
-          startTransfer = () => { void card.upload(async onProgress => {
+          let failureReason = 'msg.book_upload_failed';
+          startTransfer = () => card.upload(async onProgress => {
             const bytes = original ?? (await loadEpub(added.id))?.data;
             if (!bytes) throw new Error('Missing local book');
             const result = await shelf.syncImportedBook({
@@ -534,15 +537,21 @@ export default function EpubPage() {
               addedAt: card.addedAt,
               mime: /\.pdf$/i.test(name) ? 'application/pdf' : 'application/epub+zip',
             });
-            if (!result.ok) throw new Error(result.error);
+            if (!result.ok) {
+              if (result.error === 'book_limit_reached') {
+                failureReason = 'msg.sync_shelf_reason_limit';
+                quota = result.quota ?? quota;
+              }
+              throw new Error(result.error);
+            }
           }, async error => {
             epubLog(`rolling back new book upload: ${errMsg(error)}`);
             clearUploadFailed(sha256);
             await epub.removeBook(added.id, { localOnly: true }).catch(err => {
               epubStorageErr(`book rollback failed: ${errMsg(err)}`);
             });
-            setImportFailures(prev => [...prev, { fileName, fileSize, reasonKey: 'msg.book_upload_failed' }]);
-          }); };
+            failed.push({ fileName, fileSize, reasonKey: failureReason });
+          });
           return added.id;
         } catch (err) {
           card.finish();
@@ -553,10 +562,12 @@ export default function EpubPage() {
       });
       // Register immediately, in drop order; preparation may finish out of
       // order when the user selects a later book, but transfers do not.
-      void scheduleTransfer(prepared, () => startTransfer?.());
-      return prepared;
+      let transfer: Promise<void> | undefined;
+      return scheduleTransfer(prepared, () => { transfer = startTransfer?.(); })
+        .then(() => transfer);
     }));
     epub.clearError();
+    if (quota) setImportQuota(quota);
     if (failed.length) setImportFailures(prev => [...prev, ...failed]);
     if (duplicates.size) setImportDuplicates(prev => [...prev, ...[...duplicates.entries()].sort(([a], [b]) => a - b).map(([, name]) => name)]);
   }, [epub, imports, l2.code, preparations, scheduleTransfer, shelf]);
@@ -1094,26 +1105,6 @@ export default function EpubPage() {
                   onAnswered={booksFirstEnable[1]}
                 />
               )}
-              {shelf.limitHit && (
-                <div className="mb-3 flex flex-wrap items-center gap-3 rounded-lg border border-border bg-muted/40 p-3">
-                  <CloudOff className="h-4 w-4 shrink-0 text-muted-foreground" />
-                  <p className="min-w-0 flex-1 text-xs text-foreground">
-                    {t('msg.book_limit_reached', {
-                      kind: shelf.limitHit.kind === 'image' ? t('title.images') : t('title.my_books'),
-                      limit: shelf.limitHit.limit,
-                      proLimit: PRO_SHELF_PER_LANGUAGE,
-                    })}
-                  </p>
-                  <button
-                    type="button"
-                    onClick={shelf.clearLimitHit}
-                    aria-label={t('action.close')}
-                    className="rounded p-0.5 text-muted-foreground hover:text-foreground"
-                  >
-                    <X className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-              )}
               {/* SPEC-133 A4 — the bookshelf, not the immersive reader: the
                   reader is a full-screen surface, so a card there would fight
                   it. Reading is the session a pocket device wins. */}
@@ -1197,7 +1188,8 @@ export default function EpubPage() {
           <EpubImportDialog
             failures={importFailures}
             duplicates={importDuplicates}
-            onClose={() => { setImportFailures([]); setImportDuplicates([]); }}
+            quota={importQuota}
+            onClose={() => { setImportFailures([]); setImportDuplicates([]); setImportQuota(undefined); }}
           />
         </>
       )}

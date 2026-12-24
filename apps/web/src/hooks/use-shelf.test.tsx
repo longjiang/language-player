@@ -75,3 +75,29 @@ it('does not poll a hidden shelf', async () => {
     hidden.mockRestore();
   }
 });
+
+it('preserves the real Pro quota from an init refusal instead of inventing a zero limit', async () => {
+  request.mockResolvedValueOnce(reply([]));
+  const { result } = renderHook(() => useShelf(true));
+  await waitFor(() => expect(result.current.accountLoaded).toBe(true));
+  request.mockResolvedValueOnce(Response.json({ code: 'book_limit_reached', error: 'shelf limit reached', kind: 'ebook', count: 50, limit: 50, isPro: true }, { status: 403 }));
+  let refusal;
+  await act(async () => {
+    refusal = await result.current.syncImportedBook({ newImport: true, sha256: 'a'.repeat(64), bytes: new ArrayBuffer(10), fileName: 'test.epub', l2: 'zh', mime: 'application/epub+zip' });
+  });
+  expect(refusal).toEqual({ ok: false, error: 'book_limit_reached', quota: { count: 50, limit: 50, isPro: true } });
+  expect(result.current.limitHit).toEqual({ kind: 'ebook', limit: 50 });
+});
+
+it('uses a known shelf limit on older quota responses without inventing a count', async () => {
+  request.mockResolvedValueOnce(reply([]));
+  const { result } = renderHook(() => useShelf(true));
+  await waitFor(() => expect(result.current.accountLoaded).toBe(true));
+  request.mockResolvedValueOnce(Response.json({ code: 'book_limit_reached', error: 'shelf limit reached' }, { status: 403 }));
+  let refusal;
+  await act(async () => {
+    refusal = await result.current.syncImportedBook({ newImport: true, sha256: 'a'.repeat(64), bytes: new ArrayBuffer(10), fileName: 'test.epub', l2: 'zh', mime: 'application/epub+zip' });
+  });
+  expect(refusal).toEqual({ ok: false, error: 'book_limit_reached', quota: { limit: 50, isPro: true } });
+  expect(result.current.limitHit).toEqual({ kind: 'ebook', limit: 50 });
+});

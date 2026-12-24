@@ -24,3 +24,25 @@ it('keeps duplicate notices and actual import failures in the same dialog', () =
   expect(screen.getByText('msg.epub_import_failures')).toBeTruthy();
   expect(screen.getByText('msg.epub_import_duplicates')).toBeTruthy();
 });
+
+it('lists Pro quota refusals, transient errors and duplicates in one dialog without an upgrade message', () => {
+  render(<EpubImportDialog failures={[
+    { fileName: 'Cap.epub', fileSize: 10, reasonKey: 'msg.sync_shelf_reason_limit' },
+    { fileName: 'Slow.epub', fileSize: 20, reasonKey: 'msg.book_upload_failed' },
+  ]} duplicates={['Duplicate.epub']} quota={{ count: 50, limit: 50, isPro: true }} onClose={vi.fn()} />);
+  expect(screen.getAllByRole('dialog')).toHaveLength(1);
+  expect(screen.getByText('msg.epub_import_quota_pro')).toBeTruthy();
+  expect(screen.queryByText('msg.epub_import_quota_free')).toBeNull();
+  expect(screen.getByText('Cap.epub')).toBeTruthy();
+  expect(screen.getByText('Slow.epub')).toBeTruthy();
+  expect(screen.getByText('Duplicate.epub')).toBeTruthy();
+});
+
+it('uses the free-plan message for a confirmed free quota and a neutral message if count is unknown', () => {
+  const failures = [{ fileName: 'Cap.epub', fileSize: 10, reasonKey: 'msg.sync_shelf_reason_limit' }];
+  const view = render(<EpubImportDialog failures={failures} quota={{ count: 3, limit: 3, isPro: false }} onClose={vi.fn()} />);
+  expect(screen.getByText('msg.epub_import_quota_free')).toBeTruthy();
+  view.rerender(<EpubImportDialog failures={failures} quota={{ limit: 50, isPro: true }} onClose={vi.fn()} />);
+  expect(screen.getByText('msg.epub_import_quota_limit')).toBeTruthy();
+  expect(screen.queryByText('msg.epub_import_quota_free')).toBeNull();
+});

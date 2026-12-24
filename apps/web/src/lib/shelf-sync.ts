@@ -171,13 +171,31 @@ export function bookUploadCandidates(
   });
 }
 
+export interface ShelfQuota {
+  count?: number;
+  limit: number;
+  isPro?: boolean;
+}
+
+/** The backend gives authoritative plan information in a quota refusal. */
+function quotaFromBody(body: Record<string, unknown>): ShelfQuota | undefined {
+  if (body.code !== 'book_limit_reached' || typeof body.limit !== 'number' || !Number.isSafeInteger(body.limit) || body.limit <= 0) return undefined;
+  return {
+    limit: body.limit,
+    ...(typeof body.count === 'number' && Number.isSafeInteger(body.count) && body.count >= 0 ? { count: body.count } : {}),
+    ...(typeof body.isPro === 'boolean' ? { isPro: body.isPro } : {}),
+  };
+}
+
 export class ShelfError extends Error {
   status: number;
   code: string | null;
-  constructor(message: string, status: number, code: string | null = null) {
+  quota?: ShelfQuota;
+  constructor(message: string, status: number, code: string | null = null, quota?: ShelfQuota) {
     super(message);
     this.status = status;
     this.code = code;
+    this.quota = quota;
   }
 }
 
@@ -189,6 +207,7 @@ async function shelfJson<T>(path: string, init?: RequestInit): Promise<T> {
       typeof body.error === 'string' ? body.error : `HTTP ${res.status}`,
       res.status,
       typeof body.code === 'string' ? body.code : null,
+      quotaFromBody(body),
     );
   }
   return body as T;
