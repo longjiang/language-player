@@ -27,3 +27,9 @@ Flask exposes raw CSV and parsed captions through several routes. Audit `/videos
 ## Acceptance before rollout
 
 Exercise the real watch entries with synthetic responses for guest, confirmed free, immediate Pro, delayed Pro, upgrade, verification failure, switching and logout. Assert the separate full fetch on promotion, no player remount or seek, no upgrade flash, and no stale response commits in either order. Check raw and generated captions, short tracks, lines 10 and 11, oversized batches, late seeks, and cache reuse between accounts. Compare request counts against SPEC-021. Keep reader translation and authorized example playback working. No endpoint retirement is authorized by this proposal.
+
+## Retirement evidence
+
+Use optional `X-LP-Client` and `X-LP-Version` hints on new watch requests and extension cue batches. Neither field affects access. Keep older callers working without them. Count Flask responses by fixed route label, coarse platform, validated three-part release (extension omits its fourth build component) and status class. Unreported releases stay in a separate unknown bucket. Never log raw request data. Treat untagged browser, Apple network stack and OkHttp hints as transport families only.
+
+Sum the per-worker UTC minute deltas in existing application logs. A worker emits on the next tracked request after the minute changes or on clean exit. Abrupt restarts can lose buffered counts. Version cardinality is bounded. Compare successful new transcript requests to legacy subtitle-bearing endpoints separately. Exclude metadata-only calls, preflights and generic translation from migration ratios. Older clients, examples, bot traffic and cache hits complicate attribution. A request count cannot establish active user counts or prove there are no remaining paid installations. Review unknown versions and legacy usage across release cycles before a separate retirement decision.

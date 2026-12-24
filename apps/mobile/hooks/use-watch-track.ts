@@ -1,3 +1,4 @@
+import { Platform } from 'react-native';
 import { useEffect, useMemo, useState } from 'react';
 import { loadWatchTrack, type WatchTrack } from '@langplayer/utils';
 import type { SubtitleSyncedLine } from '@langplayer/shared';
@@ -6,6 +7,7 @@ import { PYTHON_API_URL } from '@/lib/api-url';
 import { useAuth } from '@/contexts/AuthContext';
 import { useSubscription } from '@/contexts/SubscriptionContext';
 
+const platform = Platform.OS === 'ios' || Platform.OS === 'android' ? Platform.OS : 'mobile';
 const empty: SubtitleSyncedLine[] = [];
 
 export function useWatchTrack(video: string, language: string) {
@@ -26,7 +28,7 @@ export function useWatchTrack(video: string, language: string) {
       setResult({ ticket });
     }, 60_000);
     void loadWatchTrack(ticket.full ? authenticatedFetch : fetch, PYTHON_API_URL,
-      ticket.video, ticket.language, ticket.full ? String(ticket.owner) : undefined, true, signal).then(
+      ticket.video, ticket.language, ticket.full ? String(ticket.owner) : undefined, platform, signal).then(
       track => { if (!signal.aborted) setResult({ ticket, track }); },
       () => { if (!signal.aborted) setResult({ ticket }); },
     ).finally(() => clearTimeout(timeout));

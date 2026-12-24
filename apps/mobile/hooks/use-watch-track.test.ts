@@ -7,6 +7,7 @@ import { useSubtitleTranslation } from './use-subtitle-translation';
 const auth = vi.hoisted(() => ({
   loading: true, owner: '', isPro: false, confirmed: false, paid: vi.fn(),
 }));
+vi.mock('react-native', () => ({ Platform: { OS: 'ios' } }));
 vi.mock('@/contexts/AuthContext', () => ({
   useAuth: () => ({ loading: auth.loading, user: auth.owner ? { id: auth.owner } : null }),
 }));
@@ -47,6 +48,7 @@ it('refetches on delayed Pro and ignores stale preview and full loads', async ()
   await act(async () => finish(fixture(true)));
   expect(result.current.lines).toHaveLength(10);
   expect(auth.paid).toHaveBeenCalledTimes(2);
+  expect(auth.paid.mock.calls[0]![1].headers['X-LP-Client']).toBe('ios');
 });
 
 it('uses only permitted offsets on a late seek and ignores a stale translation', async () => {

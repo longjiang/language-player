@@ -26,7 +26,7 @@ export function useWatchTrack(video: string, language: string) {
       setResult({ ticket });
     }, 60_000);
     void loadWatchTrack(ticket.full ? authenticatedFetch : fetch, PYTHON_API_URL,
-      ticket.video, ticket.language, ticket.full ? String(ticket.owner) : undefined, false, signal).then(
+      ticket.video, ticket.language, ticket.full ? String(ticket.owner) : undefined, 'web', signal).then(
       track => { if (!signal.aborted) setResult({ ticket, track }); },
       () => { if (!signal.aborted) setResult({ ticket }); },
     ).finally(() => clearTimeout(timeout));

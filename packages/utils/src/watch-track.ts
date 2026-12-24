@@ -1,4 +1,4 @@
-import type { SubtitleSyncedLine } from '@langplayer/shared';
+import { PRODUCT_VERSION, type SubtitleSyncedLine } from '@langplayer/shared';
 
 type WatchRequest = (url: string, init: RequestInit) => Promise<Response>;
 
@@ -14,17 +14,21 @@ export interface WatchTrack {
 /** Bind subsequent batches to this revision. Never send caller-supplied caption text. */
 export async function loadWatchTrack(
   request: WatchRequest, base: string, video: string, l2: string,
-  viewer: string | undefined, normalize: boolean, signal: AbortSignal,
+  viewer: string | undefined, platform: 'web' | 'ios' | 'android' | 'mobile', signal: AbortSignal,
 ): Promise<WatchTrack> {
   const full = !!viewer;
   const scope = full ? 'full' : 'preview';
   const post = (action: string, fields: object, cancel: AbortSignal) =>
     request(base + '/watch/' + action, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      method: 'POST', headers: {
+        'Content-Type': 'application/json',
+        'X-LP-Client': platform,
+        'X-LP-Version': PRODUCT_VERSION,
+      },
       cache: 'no-store', signal: cancel,
       body: JSON.stringify({ video, l2, scope, viewer, ...fields }),
     });
-  const res = await post('transcript', { normalize }, signal);
+  const res = await post('transcript', { normalize: platform !== 'web' }, signal);
   if (!res.ok) throw new Error('Watch transcript unavailable');
   const data = await res.json();
   if (data.scope !== scope || !Array.isArray(data.lines) || !data.revision ||

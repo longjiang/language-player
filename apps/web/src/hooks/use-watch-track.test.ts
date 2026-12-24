@@ -99,6 +99,8 @@ it('sends just two bounded preview batches and no hidden seek request', async ()
   expect(preview).toHaveBeenCalledTimes(3);
   expect(preview.mock.calls.slice(1).map(([url, init]) => {
     expect(url).toMatch(/\/watch\/translate$/);
+    expect(init.headers['X-LP-Client']).toBe('web');
+    expect(init.headers['X-LP-Version']).toMatch(/^\d+\.\d+\.\d+$/);
     const body = JSON.parse(init.body);
     expect(body).not.toHaveProperty('texts');
     return [body.offset, body.count];

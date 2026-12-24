@@ -100,7 +100,11 @@ export function useTranslateLines(
     try {
       const res = await apiFetch(`${API_BASE}/translate_array`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'X-LP-Client': 'extension',
+          'X-LP-Version': chrome.runtime.getManifest().version.split('.').slice(0, 3).join('.'),
+        },
         body: JSON.stringify({ texts: chunk, l1: l1Code, l2: l2Code }),
         signal: controller.signal,
       });
