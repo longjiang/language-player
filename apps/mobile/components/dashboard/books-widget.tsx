@@ -72,7 +72,7 @@ export function BooksWidget({ size, refreshToken = 0 }: DashboardWidgetProps) {
       .catch((err) => logwarn('[LP Mobile] dashboard books: local shelf read failed', String(err))); // non-info-level: caught local shelf read error — stack trace needed
   }, [epubReady, refreshBooks, refreshToken]);
 
-  const columns = dashboardBooksColumns(gridBox.width, gridBox.height - 16 - rows * 30, rows);
+  const columns = dashboardBooksColumns(gridBox.width, gridBox.height - 16 - rows * 34, rows);
   const booksPerPage = Math.max(1, columns * rows);
   const localHashes = useMemo(() => new Set(localBooks.filter(book => !book.unavailable).map(book => book.bookId)), [localBooks]);
   const load = useCallback(async () => {
@@ -311,8 +311,10 @@ function BookTile({ card, l2Code, width, offline, cachedCover }: { card: BookCar
         <View className="h-full bg-primary" style={{ width: `${pct}%` }} />
       </View>
       </View>
-      <Text className="mt-0.5 text-[10px] font-medium text-foreground" numberOfLines={1}>{card.title}</Text>
-      <Text className="text-[9px] text-muted-foreground" numberOfLines={1}>{[card.author, card.publicationYear].filter(Boolean).join(' · ')}</Text>
+      <View className="mt-1 gap-0.5">
+        <Text className="text-[10px] font-medium text-foreground" style={{ includeFontPadding: false }} numberOfLines={1}>{card.title}</Text>
+        <Text className="text-[9px] text-muted-foreground" style={{ includeFontPadding: false }} numberOfLines={1}>{[card.author, card.publicationYear].filter(Boolean).join(' · ')}</Text>
+      </View>
     </Pressable>
   );
 }

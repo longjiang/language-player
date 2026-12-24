@@ -356,16 +356,15 @@ export function EpubBookshelf({
           {/* Title row — right padding keeps the truncated title
               clear of the "…" button, which floats above as a
               sibling of the opening Pressable (see below). */}
-          <View className="mt-2 flex-row items-center">
+          <View className="mt-2 gap-0.5">
             <Text
-              className={`min-w-0 flex-1 pr-7 text-sm font-medium ${book.unavailable ? 'text-destructive' : 'text-foreground'}`}
+              className={`min-w-0 pr-7 text-sm font-medium ${book.unavailable ? 'text-destructive' : 'text-foreground'}`}
               numberOfLines={2}
             >
               {bibliography.title}
             </Text>
+            <BibliographicSubtitle {...bibliography} />
           </View>
-
-          <BibliographicSubtitle {...bibliography} />
           {book.unavailable ? (
             <Text className="mt-1 text-xs text-destructive" numberOfLines={2}>
               {t('msg.epub_file_unreadable')}
@@ -486,16 +485,15 @@ export function EpubBookshelf({
             )}
           </View>
 
-          <View className="mt-2 flex-row items-center">
+          <View className="mt-2 gap-0.5">
             <Text
-              className="min-w-0 flex-1 pr-7 text-sm font-medium text-foreground"
+              className="min-w-0 pr-7 text-sm font-medium text-foreground"
               numberOfLines={2}
             >
               {bibliography.title}
             </Text>
+            <BibliographicSubtitle {...bibliography} />
           </View>
-
-          <BibliographicSubtitle {...bibliography} />
           {busy && progress !== undefined ? (
             <View className="mt-2 w-full">
               <Text className="mb-1 text-xs text-muted-foreground">
@@ -709,5 +707,5 @@ function ImportingBookCard({ width, item }: { width: number; item: BookImport })
 
 function BibliographicSubtitle({ author, publicationYear }: { author: string; publicationYear: number | null }) {
   const text = [author, publicationYear].filter(Boolean).join(' · ');
-  return text ? <Text className="mt-0.5 text-xs text-muted-foreground" numberOfLines={1}>{text}</Text> : null;
+  return text ? <Text className="text-xs text-muted-foreground" style={{ includeFontPadding: false }} numberOfLines={1}>{text}</Text> : null;
 }
