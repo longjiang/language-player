@@ -829,6 +829,14 @@ export default function ImageReaderPage() {
             const payload = await downscaleImage(entry.dataUrl);
             sha256 = await sha256OfBlob(await (await fetch(payload)).blob());
             via = 'downscaled';
+            if (!shelfKeys.has(sha256)) {
+              // Older Web uploads used one preferred encode without a payload
+              // ceiling. Match an existing legacy key rather than duplicating
+              // its row merely because adaptive compression is now enabled.
+              const legacy = await downscaleImage(entry.dataUrl, undefined, undefined, Infinity);
+              const legacyKey = await sha256OfBlob(await (await fetch(legacy)).blob());
+              if (shelfKeys.has(legacyKey)) { sha256 = legacyKey; via = 'legacy-downscaled'; }
+            }
           }
           log(`image reader backfill: ${entry.id} keyed ${sha256.slice(0, 12)} via ${via} (on shelf: ${shelfKeys.has(sha256)})`);
           setImages((prev) => prev.map((im) => (im.id === entry.id ? { ...im, sha256 } : im)));

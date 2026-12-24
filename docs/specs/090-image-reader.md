@@ -1118,3 +1118,15 @@ limit (originals may be larger), Browse, and Paste. Paste on web first reads
 the clipboard directly, checking usable image types and embedded data images;
 only unavailable, denied, or image-less clipboard reads open the editable
 fallback. Ordinary Cmd/Ctrl+V remains direct. Native uses the OS clipboard.
+
+### 2026-12-24 — browser compression fallback
+
+The web image reader uses the same encoded 2 MB OCR payload ceiling as native.
+First use the preferred lossless PNG / high-quality JPEG at up to 1600 px;
+only when that output is too large, try high-quality JPEG at the same
+dimensions and progressively lower quality and dimensions. Transparent
+images first try smaller PNGs; a necessary JPEG fallback composites on white.
+The source remains untouched for local preview, and the server's own 2 MB
+decoded-file admission guard remains unchanged. Legacy shelf SHA backfill
+recognizes the previous uncapped encoding to avoid duplicate cloud entries.
+The shared browser encoder also protects PDF-page OCR requests from truncation.
