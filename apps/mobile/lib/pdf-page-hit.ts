@@ -54,6 +54,39 @@ interface Size { width: number; height: number }
 export interface PdfViewPoint { x: number; y: number }
 export interface PdfViewRect extends Size, PdfViewPoint {}
 
+/** PDFKit may include image attachments (U+FFFC) in its text selections.
+ * A dictionary tap must identify an actual short word and a word-sized box,
+ * not an attachment or a page-sized OCR/selection artifact. */
+export function pdfWordHitIsValid(hit: { word: string; text: string; bounds: PdfViewRect } | null | undefined, point: PdfViewPoint): boolean {
+  if (!hit || typeof hit.word !== 'string' || typeof hit.text !== 'string' || !hit.bounds) return false;
+  const word = hit.word.trim();
+  if (!word || word.length > 128 || /[\uFFFC\uFFFD\r\n]/u.test(word) || !/[\p{L}\p{N}]/u.test(normalizePdfKangxiRadicals(word))) return false;
+  const { x, y, width, height } = hit.bounds;
+  if (![x, y, width, height, point.x, point.y].every(Number.isFinite)) return false;
+  if (width <= 0 || height <= 0 || width * height >= 0.15) return false;
+  const epsilon = 0.002;
+  return x >= -epsilon && y >= -epsilon && x + width <= 1 + epsilon && y + height <= 1 + epsilon
+    && point.x >= x - epsilon && point.x <= x + width + epsilon
+    && point.y >= y - epsilon && point.y <= y + height + epsilon;
+}
+
+/** A stuck native hit test must not strand the learner in immersive mode.
+ * Ignore late answers and let the normal blank-page tap reveal the chrome. */
+export async function resolvePdfWordTap<T extends { word: string; text: string; bounds: PdfViewRect }>(
+  point: PdfViewPoint, lookup: () => Promise<T | null>, timeoutMs = 1200,
+): Promise<T | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const hit = await Promise.race([
+      Promise.resolve().then(lookup),
+      new Promise<null>(resolve => { timer = setTimeout(() => resolve(null), timeoutMs); }),
+    ]);
+    return pdfWordHitIsValid(hit, point) ? hit : null;
+  } catch { return null; }
+  finally { if (timer !== undefined) clearTimeout(timer); }
+}
+
+
 /** Same centered aspect-fit as the native Image's contain mode. */
 export function fittedPdfImage(frame: Size, image: Size): PdfViewRect | null {
   if (!(frame.width > 0 && frame.height > 0 && image.width > 0 && image.height > 0)) return null;

@@ -221,7 +221,14 @@ public final class PdfRenderModule: Module {
     guard let selected = selection.string else { return nil }
     let word = selected.trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters))
     let rect = selection.bounds(for: page).applying(transform).standardized.intersection(bounds)
-    guard !word.isEmpty, !rect.isEmpty, rect.contains(drawingPoint) else { return nil }
+    // PDFKit may select a whole image attachment (U+FFFC) as a "word".
+    // Reject non-lexical text and oversized boxes before crossing the bridge.
+    guard !word.isEmpty, word.utf16.count <= 128,
+          !word.contains("\u{FFFC}"), !word.contains("\u{FFFD}"),
+          word.rangeOfCharacter(from: .newlines) == nil,
+          normalizedKangxiText(word).rangeOfCharacter(from: .alphanumerics) != nil,
+          !rect.isEmpty, rect.contains(drawingPoint),
+          (rect.width / bounds.width) * (rect.height / bounds.height) < 0.15 else { return nil }
     // Use the same PDFKit selection for the text range and the bounds.
     // A second hit test (characterIndex(at:)) can return a neighboring
     // character, including punctuation belonging to the preceding sentence.

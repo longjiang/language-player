@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { fittedPdfImage, normalizedPdfTap, pdfQuickGlossLayout, pdfSelectionMenuPosition, pdfWordContext } from './pdf-page-hit';
+import { describe, expect, it, vi } from 'vitest';
+import { fittedPdfImage, normalizedPdfTap, pdfQuickGlossLayout, pdfSelectionMenuPosition, pdfWordContext, pdfWordHitIsValid, resolvePdfWordTap } from './pdf-page-hit';
 
 describe('native PDF page hit coordinates', () => {
   const frame = { width: 800, height: 1000 };
@@ -94,5 +94,34 @@ describe('iPad PDF Quick Gloss layout', () => {
     const left = pdfQuickGlossLayout({ ...box, x: 0 }, fit, 28)!;
     expect(left.left).toBeGreaterThanOrEqual(fit.x);
     expect(left.left + left.width).toBeLessThanOrEqual(fit.x + fit.width);
+  });
+});
+
+describe('PDF dictionary taps reject image placeholders and invalid geometry', () => {
+  const point = { x: 0.5, y: 0.5 };
+  const valid = { word: '骑⼠', text: '骑⼠来了。', offset: 0, bounds: { x: 0.48, y: 0.48, width: 0.06, height: 0.03 } };
+  it('retains verified Chinese, Japanese and Latin words', () => {
+    for (const word of ['骑⼠', '図書館', 'biblioteca', 'école']) {
+      expect(pdfWordHitIsValid({ ...valid, word }, point)).toBe(true);
+    }
+  });
+  it('rejects image replacement characters, page-sized boxes and whitespace', () => {
+    for (const word of ['\uFFFC', 'foo\uFFFC', '', '—', '\uFFFD', 'word\nword']) {
+      expect(pdfWordHitIsValid({ ...valid, word }, point)).toBe(false);
+    }
+    expect(pdfWordHitIsValid({ ...valid, bounds: { x: 0, y: 0, width: 1, height: 1 } }, point)).toBe(false);
+    expect(pdfWordHitIsValid({ ...valid, bounds: { x: 0.08, y: 0.07, width: 0.59, height: 0.37 } }, point)).toBe(false);
+    expect(pdfWordHitIsValid(valid, { x: 0.1, y: 0.1 })).toBe(false);
+  });
+  it('routes native misses/errors and a hanging hit test to the blank-page action', async () => {
+    expect(await resolvePdfWordTap(point, async () => valid)).toEqual(valid);
+    expect(await resolvePdfWordTap(point, async () => ({ ...valid, word: '\uFFFC' }))).toBeNull();
+    expect(await resolvePdfWordTap(point, async () => { throw new Error('PDFKit failed'); })).toBeNull();
+    vi.useFakeTimers();
+    try {
+      const result = resolvePdfWordTap(point, () => new Promise(() => {}), 100);
+      await vi.advanceTimersByTimeAsync(100);
+      expect(await result).toBeNull();
+    } finally { vi.useRealTimers(); }
   });
 });

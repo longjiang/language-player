@@ -778,3 +778,23 @@ pages retain Show clean text.
 **Decision (2026-12-22):** Treat Diego page 20 as an isolated PDFKit decoder edge case. Do not add an alternate decoder or replace the user’s PDF/reading progress. The separate normalized test copy demonstrated the cause; no production workaround is planned for this case.
 
 **Device verification (2026-12-22, iPad 10 on retained debug build 67 with updated Metro JS):** Villalpando printed page 27 (PDF page 31) showed *alcanzar* underlined on opening before tapping it. Cold canonical heads are hydrated by an offline-first bounded exact dictionary batch for visible Spanish page words only when saved IDs remain unresolved. In Clean Text View, hiding the toolbars and tapping the saved *alcanzar* opened its popup while keeping the chrome and thumbnail rail hidden. Native paragraph touches claim the reader tap before the enclosing blank-area handler.
+
+### Scanned PDF and image-attachment tap recovery (2026-12-24)
+
+Treat PDFKit image attachments, replacement characters, empty/non-lexical
+selections, malformed bounding boxes and page/figure-sized word boxes as
+non-word taps. Reject them in native hit testing and defensively in the
+React Native reader, including older native binaries. If a hit test fails or
+exceeds 1.2 seconds, clear the stale highlight/dictionary selection and
+execute the normal blank-page chrome toggle; ignore late results and
+preserve page/document identity guards. Scans still use explicit Show clean
+text/OCR, and ordinary embedded word and saved phrase selection are unchanged.
+
+Physical iPad 10 dev test: Ebrey Cambridge Illustrated History of China,
+page 25, tapping the photo reproduced a purple figure-sized highlight and
+failing dictionary popup. With the JS guard hot-reloaded, the identical tap
+showed toolbars and Close without a highlight/popup; Close returned to the
+bookshelf. Wengrow's embedded Chinese PDF still opened the dictionary for
+地址. Native Swift guard is defense in depth and will ship in the next native
+build; the device verification exercised the JS guard with the existing
+native binary.

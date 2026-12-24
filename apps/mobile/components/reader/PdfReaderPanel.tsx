@@ -36,7 +36,7 @@ import { canLookupPdfWord, canSelectPdfRange, lookupPdfWord, ocrPdfPage, renderP
 import { DictionaryPopup } from '@/components/dictionary/DictionaryPopup';
 import { suppressReaderTap } from '@/lib/reader-tap-guard';
 import { pdfSavedPhraseAt } from '@/lib/pdf-saved-word-spans';
-import { pdfSpanContext, pdfWordContext, type PdfViewPoint } from '@/lib/pdf-page-hit';
+import { pdfSpanContext, pdfWordContext, resolvePdfWordTap, type PdfViewPoint } from '@/lib/pdf-page-hit';
 import {
   consumePdfReRecognize,
   getPdfReRecognizeCount,
@@ -292,15 +292,19 @@ export function PdfReaderPanel({
       return;
     }
     if (!point || !canLookupPdfWord()) {
+      setWordHit(null);
+      setPhraseLookup(null);
       onToggleChrome();
       return;
     }
-    void lookupPdfWord(uri, currentPage, point).then(hit => {
+    void resolvePdfWordTap(point, () => lookupPdfWord(uri, currentPage, point)).then(hit => {
       if (request !== wordLookup.current) return;
       if (hit) setWordHit({ ...hit, page: currentPage, uri });
-      else onToggleChrome();
-    }).catch(() => {
-      if (request === wordLookup.current) onToggleChrome();
+      else {
+        setWordHit(null);
+        setPhraseLookup(null);
+        onToggleChrome();
+      }
     });
   }, [currentPage, focused, onToggleChrome, savedWordMarks, uri]);
 
