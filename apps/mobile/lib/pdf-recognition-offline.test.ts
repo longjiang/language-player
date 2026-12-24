@@ -20,13 +20,15 @@ vi.mock('@/lib/epub-store', () => ({ LIBRARY_DIR: 'file:///local/' }));
 vi.mock('@/lib/api-url', () => ({ PYTHON_API_URL: 'https://example.test' }));
 vi.mock('@/lib/authenticated-fetch', () => ({ authenticatedFetch: fixture.send }));
 vi.mock('@/lib/logger', () => ({ log: vi.fn() }));
-vi.mock('@/lib/offline-mode', () => ({ OfflineModeError: class extends Error { name = 'OfflineModeError'; } }));
+vi.mock('@/lib/offline-mode', () => ({ isOfflineModeEnabled: () => false, OfflineModeError: class extends Error { name = 'OfflineModeError'; } }));
 vi.mock('@/lib/reader-recognition-state', async () => {
   const actual = await import('./reader-recognition-state');
   return { ...actual, isRecognitionOffline: () => fixture.offline };
 });
 vi.mock('./connectivity', () => ({ getConnectivity: () => 'online' }));
-vi.mock('./offline-mode', () => ({ isOfflineModeEnabled: () => false }));
+// Both paths resolve to the same module under the native Vitest alias. Keep
+// both exports in either mock so the last registration cannot erase the error.
+vi.mock('./offline-mode', () => ({ isOfflineModeEnabled: () => false, OfflineModeError: class extends Error { name = 'OfflineModeError'; } }));
 
 import { ocrPdfPage } from './pdf-reader';
 
