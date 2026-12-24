@@ -1429,6 +1429,7 @@
         "image_reader_supported": "Ondersteund: PNG, JPEG, GIF, WebP",
         "image_upload_drop": "Sleep afbeeldingen hierheen",
         "image_upload_limit": "Maximaal {size} MB per afbeelding na compressie",
+        "image_paste_shortcut": "Of druk op {shortcut}",
         "import_finished": "Import voltooid",
         "import_hint": "Zoek video's zonder naar de database te schrijven, controleer hun transcripten en voeg dan afzonderlijke rijen of alle geschikte rijen toe.",
         "initializing": "Initialiseren...",

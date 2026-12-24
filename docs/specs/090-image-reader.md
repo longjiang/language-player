@@ -1113,8 +1113,8 @@ Web and native arrange photos left-to-right, then down to the next row, preservi
 chronological import order and intrinsic aspect ratios. The last item is a
 dashed upload card, with a separate row when it would otherwise be too small.
 Empty and populated shelves use the same book-reader-style upload prompt,
-format chips appropriate to the decoder, a 2 MB per-image compressed-copy
-limit (originals may be larger), Browse, and Paste. Paste on web first reads
+format chips appropriate to the decoder, Browse, and Paste. Originals may be
+larger than the automatic compressed-copy size ceiling. Paste on web first reads
 the clipboard directly, checking usable image types and embedded data images;
 only unavailable, denied, or image-less clipboard reads open the editable
 fallback. Ordinary Cmd/Ctrl+V remains direct. Native uses the OS clipboard.
@@ -1130,3 +1130,5 @@ The source remains untouched for local preview, and the server's own 2 MB
 decoded-file admission guard remains unchanged. Legacy shelf SHA backfill
 recognizes the previous uncapped encoding to avoid duplicate cloud entries.
 The shared browser encoder also protects PDF-page OCR requests from truncation.
+
+The upload tile omits the compressed file size limit, which remains enforced. Web shows an operating-system-specific ⌘V or Ctrl+V hint beneath Browse/Paste; native retains its system Paste action.

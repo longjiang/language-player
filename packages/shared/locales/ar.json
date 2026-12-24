@@ -1429,6 +1429,7 @@
         "image_reader_supported": "المدعوم: PNG، JPEG، GIF، WebP",
         "image_upload_drop": "أفلت الصور هنا",
         "image_upload_limit": "حتى {size} ميغابايت لكل صورة بعد الضغط",
+        "image_paste_shortcut": "أو اضغط على {shortcut}",
         "import_finished": "انتهى الاستيراد",
         "import_hint": "ابحث عن الفيديوهات دون الكتابة في قاعدة البيانات، افحص نصوصها، ثم أضف صفوفًا فردية أو كل الصفوف المؤهلة.",
         "initializing": "جاري التهيئة...",

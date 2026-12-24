@@ -1415,6 +1415,7 @@
         "image_reader_supported": "支持格式：PNG、JPEG、GIF、WebP",
         "image_upload_drop": "将图片拖放到此处",
         "image_upload_limit": "压缩后每张图片最多 {size} MB",
+        "image_paste_shortcut": "或按 {shortcut}",
         "import_finished": "导入完成",
         "import_hint": "查找视频时不写入数据库，检查字幕后，再添加单行或所有符合条件的行。",
         "initializing": "正在初始化...",

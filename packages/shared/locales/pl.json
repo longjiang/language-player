@@ -1429,6 +1429,7 @@
         "image_reader_supported": "Obsługiwane: PNG, JPEG, GIF, WebP",
         "image_upload_drop": "Upuść tutaj obrazy",
         "image_upload_limit": "Do {size} MB na obraz po kompresji",
+        "image_paste_shortcut": "Lub naciśnij {shortcut}",
         "import_finished": "Import zakończony",
         "import_hint": "Znajdź filmy bez zapisywania w bazie, sprawdź ich transkrypcje, a następnie dodaj pojedyncze wiersze lub wszystkie kwalifikujące się.",
         "initializing": "Inicjalizacja...",

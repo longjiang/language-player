@@ -1429,6 +1429,7 @@
         "image_reader_supported": "対応形式：PNG、JPEG、GIF、WebP",
         "image_upload_drop": "画像をここにドロップ",
         "image_upload_limit": "圧縮後、画像1枚あたり最大 {size} MB",
+        "image_paste_shortcut": "または {shortcut} を押す",
         "import_finished": "インポートが完了しました",
         "import_hint": "データベースに書き込まずに動画を探し、トランスクリプトを確認してから、個別の行または条件を満たすすべての行を追加します。",
         "initializing": "初期化中...",

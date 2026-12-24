@@ -118,3 +118,10 @@ export async function readClipboardImages(
     return [];
   }
 }
+
+
+/** Apple keyboards use Command for the standard browser paste gesture. */
+export function imagePasteShortcut(platform: string, userAgent: string): string {
+  return /Mac|iPhone|iPad|iPod/i.test(platform) || /Macintosh|iPhone|iPad|iPod/i.test(userAgent)
+    ? '⌘V' : 'Ctrl+V';
+}

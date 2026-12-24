@@ -1429,6 +1429,7 @@
         "image_reader_supported": "Hỗ trợ: PNG, JPEG, GIF, WebP",
         "image_upload_drop": "Thả ảnh vào đây",
         "image_upload_limit": "Tối đa {size} MB mỗi ảnh sau khi nén",
+        "image_paste_shortcut": "Hoặc nhấn {shortcut}",
         "import_finished": "Nhập đã xong",
         "import_hint": "Tìm video mà không ghi vào cơ sở dữ liệu, kiểm tra bản ghi của chúng, rồi thêm từng hàng hoặc mọi hàng đủ điều kiện.",
         "initializing": "Đang khởi tạo...",

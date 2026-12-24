@@ -1415,6 +1415,7 @@
         "image_reader_supported": "支援格式：PNG、JPEG、GIF、WebP",
         "image_upload_drop": "將圖片拖放到此處",
         "image_upload_limit": "壓縮後每張圖片最多 {size} MB",
+        "image_paste_shortcut": "或按 {shortcut}",
         "import_finished": "匯入完成",
         "import_hint": "尋找影片時不寫入資料庫，檢查字幕後，再新增單列或所有符合條件的列。",
         "initializing": "初始化中...",

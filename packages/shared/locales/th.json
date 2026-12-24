@@ -1429,6 +1429,7 @@
         "image_reader_supported": "รองรับ: PNG, JPEG, GIF, WebP",
         "image_upload_drop": "วางรูปภาพที่นี่",
         "image_upload_limit": "สูงสุด {size} MB ต่อภาพหลังการบีบอัด",
+        "image_paste_shortcut": "หรือกด {shortcut}",
         "import_finished": "นำเข้าเสร็จแล้ว",
         "import_hint": "ค้นหาวิดีโอโดยไม่เขียนลงฐานข้อมูล ตรวจสอบบทถอดเสียง แล้วเพิ่มทีละแถวหรือทุกแถวที่เข้าเกณฑ์",
         "initializing": "กำลังเริ่มต้น...",

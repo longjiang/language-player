@@ -1429,6 +1429,7 @@
         "image_reader_supported": "Поддерживается: PNG, JPEG, GIF, WebP",
         "image_upload_drop": "Перетащите изображения сюда",
         "image_upload_limit": "До {size} МБ на изображение после сжатия",
+        "image_paste_shortcut": "Или нажмите {shortcut}",
         "import_finished": "Импорт завершён",
         "import_hint": "Найдите видео, не записывая в базу, проверьте их транскрипты и добавьте отдельные строки или все подходящие.",
         "initializing": "Инициализация...",

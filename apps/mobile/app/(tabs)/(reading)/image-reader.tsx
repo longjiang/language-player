@@ -1758,7 +1758,6 @@ export default function ImageReaderScreen() {
       <View className="flex-row flex-wrap justify-center gap-1">
         {formats.map(format => <Text key={format} className="rounded-md border border-border bg-muted/30 px-1.5 py-0.5 text-xs text-foreground">{format}</Text>)}
       </View>
-      <Text className="text-center text-xs text-muted-foreground">{t('msg.image_upload_limit', { size: 2 })}</Text>
       {!compact && nothingAnywhere && notice && <Text className="text-center text-xs text-destructive">{notice}</Text>}
       <View className="flex-row flex-wrap items-center justify-center gap-2">
         <ContextMenu

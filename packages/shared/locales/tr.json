@@ -1429,6 +1429,7 @@
         "image_reader_supported": "Desteklenen: PNG, JPEG, GIF, WebP",
         "image_upload_drop": "Görselleri buraya bırakın",
         "image_upload_limit": "Sıkıştırmadan sonra görsel başına en fazla {size} MB",
+        "image_paste_shortcut": "Veya {shortcut} tuşlarına basın",
         "import_finished": "İçe aktarma tamamlandı",
         "import_hint": "Veritabanına yazmadan video bulun, transkriptlerini denetleyin, ardından tek tek satırları veya tüm uygun satırları ekleyin.",
         "initializing": "Başlatılıyor...",

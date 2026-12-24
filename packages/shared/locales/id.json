@@ -1429,6 +1429,7 @@
         "image_reader_supported": "Didukung: PNG, JPEG, GIF, WebP",
         "image_upload_drop": "Jatuhkan gambar di sini",
         "image_upload_limit": "Hingga {size} MB per gambar setelah kompresi",
+        "image_paste_shortcut": "Atau tekan {shortcut}",
         "import_finished": "Impor selesai",
         "import_hint": "Temukan video tanpa menulis ke basis data, periksa transkripnya, lalu tambahkan baris satu per satu atau semua baris yang memenuhi syarat.",
         "initializing": "Memulai...",

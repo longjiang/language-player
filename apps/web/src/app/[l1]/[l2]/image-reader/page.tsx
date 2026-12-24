@@ -36,7 +36,7 @@ import { loadImageGallery, saveImageGallery, takeStagedImageFiles } from '@/lib/
 import { isUnreadableRecordError } from '@/lib/epub-store';
 import { epubStorageErr } from '@/lib/epub-log';
 import { downscaleImage } from '@/lib/downscale-image';
-import { imageFileFromSrc, readClipboardImages } from '@/lib/clipboard-image';
+import { imageFileFromSrc, readClipboardImages, imagePasteShortcut } from '@/lib/clipboard-image';
 import {
   FirstEnablePrompt,
   useFirstEnable,
@@ -257,6 +257,8 @@ export default function ImageReaderPage() {
   const [previewId, setPreviewId] = useState<string | null>(null);
   /** True while the paste box is open (the route for a clipboard the Clipboard
    *  API cannot read, e.g. iOS Safari). */
+  const [pasteShortcut, setPasteShortcut] = useState<string | null>(null);
+  useEffect(() => { setPasteShortcut(imagePasteShortcut(navigator.platform, navigator.userAgent)); }, []);
   const [pasteTargetOpen, setPasteTargetOpen] = useState(false);
   /** True after a paste into that box produced no image. */
   const [pasteTargetEmpty, setPasteTargetEmpty] = useState(false);
@@ -1453,7 +1455,6 @@ export default function ImageReaderPage() {
       <div dir="ltr" className="flex flex-wrap justify-center gap-1">
         {formats.map(format => <span key={format} className="rounded-md border border-border bg-muted/30 px-1.5 py-0.5 text-xs text-foreground">{format}</span>)}
       </div>
-      <p className="text-xs text-muted-foreground">{t('msg.image_upload_limit', { size: 2 })}</p>
       <div className="flex flex-wrap items-center justify-center gap-2">
         <Button variant="outline" size="sm" onClick={() => fileInputRef.current?.click()}>
           <ImageIcon className="h-4 w-4" />{t('action.browse')}
@@ -1462,6 +1463,7 @@ export default function ImageReaderPage() {
           <Clipboard className="h-4 w-4" />{t('action.paste')}
         </Button>
       </div>
+      {pasteShortcut && <p className="text-xs text-muted-foreground">{t('msg.image_paste_shortcut', { shortcut: pasteShortcut })}</p>}
     </div>
   );
   const dropZone = uploadCard(false);

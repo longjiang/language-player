@@ -1429,6 +1429,7 @@
         "image_reader_supported": "지원 형식: PNG, JPEG, GIF, WebP",
         "image_upload_drop": "여기에 이미지 놓기",
         "image_upload_limit": "압축 후 이미지당 최대 {size}MB",
+        "image_paste_shortcut": "또는 {shortcut} 누르기",
         "import_finished": "가져오기 완료",
         "import_hint": "데이터베이스에 쓰지 않고 동영상을 찾아 대본을 확인한 뒤 개별 행 또는 조건을 충족하는 모든 행을 추가하세요.",
         "initializing": "초기화 중...",

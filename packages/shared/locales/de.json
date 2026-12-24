@@ -1429,6 +1429,7 @@
         "image_reader_supported": "Unterstützt: PNG, JPEG, GIF, WebP",
         "image_upload_drop": "Bilder hier ablegen",
         "image_upload_limit": "Bis zu {size} MB pro Bild nach der Komprimierung",
+        "image_paste_shortcut": "Oder {shortcut} drücken",
         "import_finished": "Import abgeschlossen",
         "import_hint": "Finde Videos, ohne in die Datenbank zu schreiben, prüfe ihre Transkripte und füge dann einzelne Zeilen oder alle geeigneten Zeilen hinzu.",
         "initializing": "Wird initialisiert...",

@@ -1429,6 +1429,7 @@
         "image_reader_supported": "Compatible: PNG, JPEG, GIF, WebP",
         "image_upload_drop": "Suelta las imágenes aquí",
         "image_upload_limit": "Hasta {size} MB por imagen después de comprimir",
+        "image_paste_shortcut": "O pulsa {shortcut}",
         "import_finished": "Importación finalizada",
         "import_hint": "Busca vídeos sin escribir en la base de datos, comprueba sus transcripciones y luego añade filas individuales o todas las elegibles.",
         "initializing": "Inicializando...",

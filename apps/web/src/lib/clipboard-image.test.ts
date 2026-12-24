@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fileFromDataUrl, imageFileFromSrc, imageFromHtmlItems, readClipboardImages } from './clipboard-image';
+import { fileFromDataUrl, imageFileFromSrc, imageFromHtmlItems, readClipboardImages, imagePasteShortcut } from './clipboard-image';
 
 /** 1x1 transparent PNG. */
 const PNG_DATA_URL =
@@ -99,4 +99,12 @@ describe('Paste button direct read before editable fallback', () => {
     expect(await readClipboardImages({ read: async () => { throw new Error('NotAllowedError'); } })).toEqual([]);
     expect(await readClipboardImages({ read: async () => [readItem(['text/plain'], async () => new Blob(['text']))] })).toEqual([]);
   });
+});
+
+
+it('uses the native paste shortcut for Apple and other keyboards', () => {
+  expect(imagePasteShortcut('MacIntel', 'Mozilla Macintosh')).toBe('⌘V');
+  expect(imagePasteShortcut('iPad', 'Mozilla iPad')).toBe('⌘V');
+  expect(imagePasteShortcut('Win32', 'Mozilla Windows')).toBe('Ctrl+V');
+  expect(imagePasteShortcut('Linux x86_64', 'Mozilla Linux')).toBe('Ctrl+V');
 });
