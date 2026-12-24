@@ -7,6 +7,8 @@ import { useLanguage } from '@/providers/language-provider';
 import { useSettingsContext } from '@/providers/settings-provider';
 import { useT } from '@/hooks/use-t';
 import { languageName } from '@/lib/language-data';
+import { giggyReaderPilot } from '@/lib/giggy-reader';
+import { GiggyReaderVoicePicker } from '@/components/giggy-reader-voice-picker';
 import { Volume2, Square } from 'lucide-react';
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem, SelectSeparator } from '@/components/ui/select';
 
@@ -82,6 +84,16 @@ export function VoicePicker({ className = '' }: VoicePickerProps) {
           </SelectContent>
         </Select>
       </div>
+
+      {giggyReaderPilot(l2?.code) && (
+        <GiggyReaderVoicePicker
+          preview={(onDone, onInterrupted) => speak('La biblioteca del barrio abre temprano todos los días.', 'es', rate, {
+            onDone, onInterrupted,
+          })}
+          stop={stop}
+          isSpeaking={isSpeaking}
+        />
+      )}
 
       {/* Rate slider */}
       <div className="space-y-1.5">

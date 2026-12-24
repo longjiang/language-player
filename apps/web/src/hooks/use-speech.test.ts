@@ -114,3 +114,38 @@ it('owns native pause/resume, reports word boundaries, and clears pause on repla
     vi.unstubAllGlobals();
   }
 });
+
+it('routes only eligible Spanish reader sessions to Giggy, never one-shot dictionary speech', async () => {
+  const { act } = await import('@testing-library/react');
+  const giggy = await import('@/lib/giggy-reader');
+  vi.spyOn(giggy, 'giggyReaderPilot').mockImplementation(code => code === 'es');
+  vi.spyOn(giggy, 'getGiggyReaderVoice').mockReturnValue({
+    id: '07689490-9698-43dc-9861-39d077b2d7bd', name: 'Mateo', accent: '', gender: '', useCase: '', ticket: 'a'.repeat(64),
+  });
+  const owned = { pause: vi.fn(() => true), resume: vi.fn(() => true), cancel: vi.fn() };
+  const cloud = vi.spyOn(giggy, 'startGiggyReaderSpeech').mockReturnValue(owned);
+  class MockUtterance { constructor(public text: string) {} }
+  const synth = Object.assign(new EventTarget(), {
+    getVoices: () => [{ lang: 'es-ES', name: 'Spanish', voiceURI: 'es', localService: true }],
+    cancel: vi.fn(), speak: vi.fn(),
+  });
+  vi.stubGlobal('speechSynthesis', synth);
+  vi.stubGlobal('SpeechSynthesisUtterance', MockUtterance);
+  const callbacks = { onDone: vi.fn(), onInterrupted: vi.fn() };
+  const view = renderHook(() => useSpeech());
+  try {
+    act(() => view.result.current.speak('La biblioteca abre muy temprano.', 'es'));
+    expect(cloud).not.toHaveBeenCalled();
+    expect(synth.speak).toHaveBeenCalled();
+    act(() => view.result.current.speak('La biblioteca abre muy temprano.', 'es', undefined, callbacks));
+    expect(cloud).toHaveBeenCalledOnce();
+    act(() => view.result.current.speak('Hola', 'es'));
+    expect(owned.cancel).toHaveBeenCalledOnce();
+    expect(cloud).toHaveBeenCalledOnce();
+  } finally {
+    act(() => view.result.current.stop());
+    view.unmount();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  }
+});

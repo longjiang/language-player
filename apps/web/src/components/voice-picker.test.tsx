@@ -41,3 +41,27 @@ it('previews a Spanish sentence with the saved Mónica voice and rate', () => {
     vi.unstubAllGlobals();
   }
 });
+
+it('shows a separate experimental Spanish continuous-reading selector without changing the pronunciation voice', async () => {
+  const { waitFor } = await import('@testing-library/react');
+  const giggy = await import('@/lib/giggy-reader');
+  vi.spyOn(giggy, 'giggyReaderPilot').mockImplementation(code => code === 'es');
+  const list = vi.spyOn(giggy, 'listGiggyReaderVoices').mockResolvedValue({
+    voices: [], nextOffset: null,
+  });
+  const monica = { name: 'Mónica', voiceURI: 'monica', lang: 'es-ES' };
+  vi.stubGlobal('speechSynthesis', Object.assign(new EventTarget(), {
+    getVoices: () => [monica], cancel: vi.fn(), speak: vi.fn(),
+  }));
+  try {
+    const view = render(<VoicePicker />);
+    await waitFor(() => expect(list).toHaveBeenCalledWith('narrator', 0, expect.any(AbortSignal)));
+    expect(view.getAllByRole('combobox')).toHaveLength(2);
+    expect(view.getByLabelText('Continuous reading voice').textContent).toContain('System voice');
+    expect(view.getAllByRole('combobox')[0]?.textContent).toContain('Mónica');
+    view.unmount();
+  } finally {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  }
+});

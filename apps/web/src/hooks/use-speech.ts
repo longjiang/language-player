@@ -7,6 +7,7 @@ import { useLanguage } from '@/providers/language-provider';
 import { assetProxyUrl } from '@/lib/asset-proxy';
 import { log } from '@/lib/logger';
 import { speechLogger } from '@/lib/logger';
+import { eligibleGiggySentence, getGiggyReaderVoice, giggyReaderPilot, startGiggyReaderSpeech } from '@/lib/giggy-reader';
 import { SPEECH_DEFAULTS, LANG_TO_SPEECH_TAG, pickBestVoice, type VoiceCandidate } from '@langplayer/shared';
 
 /**
@@ -54,6 +55,13 @@ function toCandidate(v: SpeechSynthesisVoice): VoiceCandidate & { source: Speech
 // The browser synthesizer is global, including separate hook instances.
 let speechRequest = 0;
 let speechActive = false;
+let cloudReaderSpeech: ReaderSpeechSession | null = null;
+
+function cancelCloudReaderSpeech() {
+  const old = cloudReaderSpeech;
+  cloudReaderSpeech = null;
+  old?.cancel();
+}
 
 // Cancelling a paused global synthesizer does not necessarily clear its
 // paused flag. A new pronunciation must never inherit the reader's pause.
@@ -106,10 +114,37 @@ export function useSpeech() {
   /** Speak text using Web Speech API in the given L2 language. */
   const speak = useCallback((text: string, l2Code: string, fallbackRate?: number, callbacks?: ReaderSpeechCallbacks): ReaderSpeechSession | void => {
     const synth = speechSynthesisOrNull();
-    if (!synth) { callbacks?.onInterrupted(); return; }
     const request = ++speechRequest;
     const replacing = speechActive;
     speechActive = false;
+    cancelCloudReaderSpeech();
+    // Only a continuous-reader call has completion callbacks. One-shot
+    // pronunciation remains entirely on the existing system voice path.
+    const cloudVoice = callbacks && giggyReaderPilot(l2Code) && eligibleGiggySentence(text)
+      ? getGiggyReaderVoice() : null;
+    if (callbacks && cloudVoice) {
+      cancelSynth(synth);
+      speechActive = true;
+      // Also signal the paid generation is in flight, so Preview cannot
+      // start another request while the MP3 is still being generated.
+      setIsSpeaking(true);
+      const finish = (done: boolean) => {
+        if (request === speechRequest) {
+          speechActive = false;
+          cloudReaderSpeech = null;
+          setIsSpeaking(false);
+        }
+        if (done) callbacks.onDone();
+        else callbacks.onInterrupted();
+      };
+      cloudReaderSpeech = startGiggyReaderSpeech(
+        text, cloudVoice, rate ?? fallbackRate ?? 1,
+        { onDone: () => finish(true), onInterrupted: () => finish(false) },
+        () => request === speechRequest, setIsSpeaking,
+      );
+      return cloudReaderSpeech;
+    }
+    if (!synth) { callbacks?.onInterrupted(); return; }
     if (!callbacks || replacing) cancelSynth(synth);
     const allVoices = availableVoices(synth);
     const candidates = allVoices.map(toCandidate);
@@ -218,6 +253,7 @@ export function useSpeech() {
   const playAudio = useCallback((url: string) => {
     speechRequest++;
     speechActive = false;
+    cancelCloudReaderSpeech();
     cancelSynth(speechSynthesisOrNull());
     if (audioRef.current) {
       audioRef.current.pause();
@@ -234,6 +270,7 @@ export function useSpeech() {
   const stop = useCallback(() => {
     speechRequest++;
     speechActive = false;
+    cancelCloudReaderSpeech();
     cancelSynth(speechSynthesisOrNull());
     if (audioRef.current) {
       audioRef.current.pause();

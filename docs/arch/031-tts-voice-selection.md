@@ -193,3 +193,8 @@ real-world fixtures (macOS `speechVoices()` dump, Edge "Online (Natural)"
 naming, Android Google-TTS `cmn-cn-x-…` ids), covering tier parsing, the
 expo premium mislabel repair, tag-family matching, tie-breaks, dedupe,
 stale-preferred fallback, and no-match → null.
+
+
+## Local web Spanish cloud-reader pilot
+
+[SPEC-087](../specs/087-paginated-reader.md#experimental-spanish-continuous-reading-cloud-voice-local-pilot) defines an opt-in, continuous-reader-only Giggy Fast experiment. The system pronunciation voice remains independent. The Flask secret is never a browser value. No automatic model asset download, public rollout, or changes to native voice selection are included.

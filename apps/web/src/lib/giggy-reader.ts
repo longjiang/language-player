@@ -1,0 +1,153 @@
+'use client';
+
+import type { ReaderSpeechCallbacks, ReaderSpeechSession } from '@langplayer/utils';
+import { authenticatedFetch } from '@/lib/authenticated-fetch';
+import { PYTHON_API_URL } from '@/lib/api-url';
+
+export interface GiggyReaderVoice {
+  id: string;
+  name: string;
+  accent: string;
+  gender: string;
+  useCase: string;
+  ticket: string;
+  recommended?: boolean;
+}
+const STORAGE_KEY = 'lp:experimental:reader-giggy-es';
+const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
+export function giggyReaderPilot(language: string | undefined): boolean {
+  return process.env.NODE_ENV === 'development' && language === 'es';
+}
+
+export function validGiggyVoice(value: unknown): value is GiggyReaderVoice {
+  if (!value || typeof value !== 'object') return false;
+  const v = value as Partial<GiggyReaderVoice>;
+  return typeof v.id === 'string' && UUID.test(v.id)
+    && typeof v.name === 'string' && typeof v.accent === 'string'
+    && typeof v.gender === 'string' && typeof v.useCase === 'string'
+    && typeof v.ticket === 'string' && /^[a-f0-9]{64}$/.test(v.ticket);
+}
+
+export function getGiggyReaderVoice(): GiggyReaderVoice | null {
+  try {
+    const raw = window.sessionStorage.getItem(STORAGE_KEY);
+    const value: unknown = raw ? JSON.parse(raw) : null;
+    return validGiggyVoice(value) ? value : null;
+  } catch { return null; }
+}
+
+export function selectGiggyReaderVoice(voice: GiggyReaderVoice | null): void {
+  try {
+    if (voice) window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify(voice));
+    else window.sessionStorage.removeItem(STORAGE_KEY);
+  } catch { /* System speech remains available if storage is blocked. */ }
+}
+
+export function eligibleGiggySentence(text: string): boolean {
+  return Array.from(text).length <= 500 && (text.match(/\p{L}+/gu)?.length ?? 0) >= 4;
+}
+
+export async function listGiggyReaderVoices(query: string, offset: number, signal: AbortSignal) {
+  const params = new URLSearchParams({ l2: 'es', q: query, offset: String(offset) });
+  const response = await authenticatedFetch(`${PYTHON_API_URL}/reader-speech/voices?${params}`, { signal });
+  if (!response.ok) throw new Error('Voice catalog unavailable');
+  const body = await response.json();
+  return {
+    voices: Array.isArray(body.voices) ? body.voices.filter(validGiggyVoice) as GiggyReaderVoice[] : [],
+    nextOffset: Number.isInteger(body.nextOffset) && body.nextOffset > offset ? Number(body.nextOffset) : null,
+  };
+}
+
+/** This session owns its network request, MP3 and playback; no speculative calls. */
+export function startGiggyReaderSpeech(
+  text: string,
+  voice: GiggyReaderVoice,
+  rate: number,
+  callbacks: ReaderSpeechCallbacks,
+  current: () => boolean,
+  speaking: (value: boolean) => void,
+): ReaderSpeechSession {
+  const controller = new AbortController();
+  let audio: HTMLAudioElement | null = null;
+  let objectUrl: string | null = null;
+  let paused = false;
+  let closed = false;
+  let started = false;
+  let playAttempt = 0;
+  const timeout = setTimeout(() => finish(false), 50_000);
+
+  function finish(done: boolean) {
+    if (closed) return;
+    closed = true;
+    playAttempt++;
+    clearTimeout(timeout);
+    controller.abort();
+    if (audio) {
+      audio.onplay = null;
+      audio.onended = null;
+      audio.onerror = null;
+      audio.pause();
+      audio.removeAttribute('src');
+    }
+    if (objectUrl) URL.revokeObjectURL(objectUrl);
+    speaking(false);
+    if (done && current()) callbacks.onDone();
+    else callbacks.onInterrupted();
+  }
+
+  function play() {
+    if (!audio || closed || paused || !current()) return;
+    const attempt = ++playAttempt;
+    void audio.play().catch(() => {
+      if (!closed && !paused && attempt === playAttempt) finish(false);
+    });
+  }
+
+  void (async () => {
+    try {
+      const response = await authenticatedFetch(`${PYTHON_API_URL}/reader-speech/synthesize`, {
+        method: 'POST',
+        signal: controller.signal,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ l2: 'es', text, voiceId: voice.id, ticket: voice.ticket }),
+      });
+      if (!response.ok || !response.headers.get('Content-Type')?.startsWith('audio/mpeg')) throw new Error('Unavailable');
+      const blob = await response.blob();
+      if (closed || !current()) { finish(false); return; }
+      clearTimeout(timeout);
+      objectUrl = URL.createObjectURL(blob);
+      audio = new Audio(objectUrl);
+      audio.playbackRate = Math.max(0.25, Math.min(2, rate));
+      audio.onplay = () => {
+        if (closed || !current()) { finish(false); return; }
+        if (paused) { audio?.pause(); return; }
+        started = true;
+        speaking(true);
+      };
+      audio.onended = () => finish(started && !paused);
+      audio.onerror = () => finish(false);
+      play();
+    } catch {
+      if (!closed) finish(false);
+    }
+  })();
+
+  return {
+    pause() {
+      if (closed || !current()) return false;
+      paused = true;
+      playAttempt++;
+      audio?.pause();
+      speaking(false);
+      return true;
+    },
+    resume() {
+      if (closed || !current() || !paused) return false;
+      paused = false;
+      play();
+      return true;
+    },
+    cancel() { finish(false); },
+  };
+}
