@@ -53,7 +53,7 @@ describe('Giggy continuous-reader pilot', () => {
       await settle(); await settle();
       const late = FakeAudio.created[0]!.onplaying!;
       expect(callbacks.onLoading).toHaveBeenLastCalledWith(true);
-      vi.advanceTimersByTime(8_000);
+      vi.advanceTimersByTime(20_000);
       expect(callbacks.onLoading).toHaveBeenLastCalledWith(false);
       expect(fallback).toHaveBeenCalledOnce();
       expect(callbacks.onDone).not.toHaveBeenCalled();
@@ -77,10 +77,27 @@ describe('Giggy continuous-reader pilot', () => {
       session.pause(); await settle(); await settle();
       vi.advanceTimersByTime(60_000);
       expect(callbacks.onInterrupted).not.toHaveBeenCalled();
-      expect(session.resume()).toBe(true); vi.advanceTimersByTime(8_000);
+      expect(session.resume()).toBe(true); vi.advanceTimersByTime(20_000);
       expect(callbacks.onLoading).toHaveBeenLastCalledWith(false);
       expect(callbacks.onInterrupted).toHaveBeenCalledOnce();
       giggy.clearGiggyReaderPlaybackCooldown('es');
+    } finally { vi.useRealTimers(); }
+  });
+
+  it('waits twenty seconds for a fresh cloud response before falling back', async () => {
+    vi.useFakeTimers();
+    try {
+      fetchMock.mockImplementation(() => new Promise<Response>(() => {}));
+      const fallback = vi.fn();
+      const callbacks = { onDone: vi.fn(), onInterrupted: vi.fn(), onLoading: vi.fn() };
+      const session = startGiggyReaderSpeech(SENTENCE, VOICE, 1, callbacks, () => true, vi.fn(), 'es', fallback);
+      vi.advanceTimersByTime(19_999);
+      expect(fallback).not.toHaveBeenCalled();
+      expect(callbacks.onLoading).toHaveBeenLastCalledWith(true);
+      vi.advanceTimersByTime(1);
+      expect(fallback).toHaveBeenCalledOnce();
+      expect(callbacks.onLoading).toHaveBeenLastCalledWith(false);
+      session.cancel();
     } finally { vi.useRealTimers(); }
   });
 
@@ -333,4 +350,42 @@ it('rejects previously saved or returned owner-excluded voices', async () => {
   window.sessionStorage.setItem('lp:experimental:reader-giggy-en',JSON.stringify(blocked));
   expect(getGiggyReaderSelection('en')).toBeUndefined();
   window.sessionStorage.removeItem('lp:experimental:reader-giggy-en');
+});
+
+
+it('primes one Safari audio element on a tap, then reuses it after the tap expires', async () => {
+  const giggy = await import('./giggy-reader');
+  const activation = {isActive:true,hasBeenActive:true};
+  const ua = vi.spyOn(navigator,'userAgent','get').mockReturnValue('Mozilla/5.0 (iPad) AppleWebKit Safari');
+  Object.defineProperty(navigator,'userActivation',{value:activation,configurable:true});
+  FakeAudio.created = [];
+  FakeAudio.stall = false;
+  vi.stubGlobal('Audio', FakeAudio);
+  Object.defineProperty(URL,'createObjectURL',{value:vi.fn(()=> 'blob:authorized'),configurable:true});
+  Object.defineProperty(URL,'revokeObjectURL',{value:vi.fn(),configurable:true});
+  try {
+    fetchMock.mockReset();
+    let resolve!: (r:Response)=>void;
+    fetchMock.mockImplementationOnce(()=>new Promise<Response>(r=>{resolve=r;})).mockResolvedValue(mp3());
+    giggy.prepareGiggyReaderAudio();
+    expect(FakeAudio.created).toHaveLength(1);
+    expect(FakeAudio.created[0]!.play).toHaveBeenCalledOnce();
+    const first = startGiggyReaderSpeech(SENTENCE,VOICE,1,{onDone:vi.fn(),onInterrupted:vi.fn()},()=>true,vi.fn());
+    activation.isActive=false;
+    await settle();
+    resolve(mp3());await settle();await settle();
+    const authorized = FakeAudio.created[0]!;
+    expect(authorized.src).toBe('blob:authorized');
+    expect(authorized.play).toHaveBeenCalledTimes(2);
+    expect(FakeAudio.created).toHaveLength(1);
+    authorized.onended?.();
+    const second = startGiggyReaderSpeech('Otra oración.',VOICE,1,{onDone:vi.fn(),onInterrupted:vi.fn()},()=>true,vi.fn());
+    await settle();await settle();
+    expect(FakeAudio.created).toHaveLength(1);
+    expect(authorized.play).toHaveBeenCalledTimes(3);
+    first.cancel();second.cancel();
+  } finally {
+    ua.mockRestore();delete (navigator as unknown as Record<string,unknown>).userActivation;
+    vi.unstubAllGlobals();delete (URL as unknown as Record<string,unknown>).createObjectURL;delete (URL as unknown as Record<string,unknown>).revokeObjectURL;
+  }
 });

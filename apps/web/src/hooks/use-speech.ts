@@ -7,7 +7,7 @@ import { useLanguage } from '@/providers/language-provider';
 import { assetProxyUrl } from '@/lib/asset-proxy';
 import { log } from '@/lib/logger';
 import { speechLogger } from '@/lib/logger';
-import { eligibleGiggySentence, getGiggyReaderSelection, getGiggyReaderVoice, giggyReaderPilot, giggyReaderOnline, giggyReaderCoolingDown, markGiggyReaderUnavailable, giggyReaderPlaybackUnavailable, markGiggyReaderPlaybackUnavailable, resolveGiggyReaderVoice, startGiggyReaderSpeech, type GiggyReaderVoice } from '@/lib/giggy-reader';
+import { eligibleGiggySentence, prepareGiggyReaderAudio, getGiggyReaderSelection, getGiggyReaderVoice, giggyReaderPilot, giggyReaderOnline, giggyReaderCoolingDown, markGiggyReaderUnavailable, giggyReaderPlaybackUnavailable, markGiggyReaderPlaybackUnavailable, resolveGiggyReaderVoice, startGiggyReaderSpeech, type GiggyReaderVoice } from '@/lib/giggy-reader';
 import { SPEECH_DEFAULTS, LANG_TO_SPEECH_TAG, pickBestVoice, type VoiceCandidate } from '@langplayer/shared';
 
 /**
@@ -243,6 +243,7 @@ export function useSpeech(languageCode?: string) {
     let selected: GiggyReaderVoice | null | undefined = getGiggyReaderVoice(l2Code) ?? getGiggyReaderSelection(l2Code);
     if (selected === null) return startSystem();
 
+    prepareGiggyReaderAudio();
     cancelSynth(synth);
     speechActive = true;
     setIsSpeaking(true);

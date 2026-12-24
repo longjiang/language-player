@@ -143,3 +143,23 @@ it('holds actual rate-limit failures but lets the following sentence retry tempo
  await settle();expect(readerCanAttemptCloud(owner,'es')).toBe(false);
  clearReaderCloudCooldown();expect(readerCanAttemptCloud(owner,'es')).toBe(true);
 });
+
+
+it('bounds a fresh native cloud load by twenty seconds before fallback', async()=>{
+ vi.useFakeTimers();
+ try{
+  mock.token.mockResolvedValue('native-twenty-second-test');
+  mock.fetch.mockImplementation(()=>new Promise<Response>(()=>{}));
+  const callbacks={onDone:vi.fn(),onInterrupted:vi.fn(),onLoading:vi.fn()};
+  const fallback=vi.fn();
+  const session=startGiggyReaderSpeech('native-twenty','es','Esta frase no está en caché.',voice,1,callbacks,vi.fn(),fallback);
+  await settle();
+  vi.advanceTimersByTime(19999);
+  expect(fallback).not.toHaveBeenCalled();
+  expect(callbacks.onLoading).toHaveBeenLastCalledWith(true);
+  vi.advanceTimersByTime(1);
+  expect(fallback).toHaveBeenCalledOnce();
+  expect(callbacks.onLoading).toHaveBeenLastCalledWith(false);
+  session.cancel();
+ }finally{vi.useRealTimers();}
+});

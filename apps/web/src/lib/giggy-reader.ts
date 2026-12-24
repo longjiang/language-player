@@ -245,6 +245,27 @@ function prefetchNextSentence(text: string | undefined, voice: GiggyReaderVoice,
   });
 }
 
+let authorizedReaderAudio: HTMLAudioElement | null = null;
+let readerAudioOwner: symbol | null = null;
+let primingReaderAudio = false;
+let readerAudioPrimed = false;
+const SILENT_READER_PRIMER = 'data:audio/wav;base64,UklGRsQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YaAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA';
+
+/** WebKit grants audible playback per element. Act inside the explicit Play
+ * gesture, before catalogue or MP3 awaits, and keep that element for the
+ * next sentence. The primer is silence, not content, and never prefetches. */
+export function prepareGiggyReaderAudio() {
+  if (typeof navigator === 'undefined' || !navigator.userActivation?.isActive) return;
+  if (!/AppleWebKit/.test(navigator.userAgent) ||
+      (!/iPad|iPhone|iPod/.test(navigator.userAgent) && /Chrome|Chromium|Edg|OPR/.test(navigator.userAgent))) return;
+  if (readerAudioOwner || primingReaderAudio || readerAudioPrimed) return;
+  try {
+    const audio = authorizedReaderAudio ??= new Audio();
+    audio.src = SILENT_READER_PRIMER;
+    primingReaderAudio = true;
+    void audio.play().then(() => {readerAudioPrimed = true;}).catch(() => {readerAudioPrimed = false;}).finally(() => {primingReaderAudio = false;});
+  } catch { primingReaderAudio = false; readerAudioPrimed = false; }
+}
 /** This session owns its network request, MP3 and playback. */
 export function startGiggyReaderSpeech(
   text: string,
@@ -256,7 +277,10 @@ export function startGiggyReaderSpeech(
   language: string = 'es',
   onUnavailable?: () => void,
 ): ReaderSpeechSession {
+  prepareGiggyReaderAudio();
+  const owner = Symbol('reader utterance');
   const controller = new AbortController();
+  const requestStart = performance.now();
   let audio: HTMLAudioElement | null = null;
   let objectUrl: string | null = null;
   let paused = false;
@@ -269,7 +293,7 @@ export function startGiggyReaderSpeech(
   let timeout: ReturnType<typeof setTimeout> | undefined;
   const clearDeadline = () => { if (timeout !== undefined) clearTimeout(timeout); timeout = undefined; };
   const armDeadline = (ms: number) => { clearDeadline(); timeout = setTimeout(() => finish(false, true), ms); };
-  armDeadline(50_000);
+  armDeadline(20_000);
 
   function finish(done: boolean, unavailable = false, throttle = false) {
     if (closed) return;
@@ -277,7 +301,8 @@ export function startGiggyReaderSpeech(
     playAttempt++;
     clearDeadline();
     controller.abort();
-    if (audio) {
+    if (audio && (audio !== authorizedReaderAudio || readerAudioOwner === owner)) {
+      if (audio === authorizedReaderAudio) readerAudioOwner = null;
       audio.onplaying = null;
       audio.onended = null;
       audio.onerror = null;
@@ -310,11 +335,11 @@ export function startGiggyReaderSpeech(
           for (const next of (callbacks.nextTexts ?? []).slice(0, READER_SPEECH_LOOKAHEAD)) prefetchNextSentence(next, voice, language);
         }
   }
-  function play() {
+  function play(resuming = false) {
     if (!audio || closed || paused || !current()) return;
     const attempt = ++playAttempt;
     // A downloaded MP3 is not proof that Safari has started playback.
-    if (!started) armDeadline(8_000);
+    if (!started) armDeadline(resuming ? 20_000 : Math.max(0, 20_000 - (performance.now() - requestStart)));
     try {
       void audio.play().then(() => {
         if (!closed && !paused && attempt === playAttempt) onPlaying();
@@ -331,7 +356,12 @@ export function startGiggyReaderSpeech(
       if (closed || !current()) { finish(false); return; }
       clearDeadline();
       objectUrl = URL.createObjectURL(blob);
-      audio = new Audio(objectUrl);
+      if (authorizedReaderAudio) {
+        audio = authorizedReaderAudio;
+        readerAudioOwner = owner;
+        audio.pause();
+        audio.src = objectUrl;
+      } else audio = new Audio(objectUrl);
       audio.playbackRate = Math.max(0.25, Math.min(2, rate));
       audio.onplaying = onPlaying;
       audio.onended = () => finish(started && !paused);
@@ -357,7 +387,7 @@ export function startGiggyReaderSpeech(
       if (closed || !current() || !paused) return false;
       paused = false;
       if (!started) callbacks.onLoading?.(true);
-      play();
+      play(true);
       return true;
     },
     cancel() { finish(false); },

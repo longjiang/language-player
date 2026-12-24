@@ -235,7 +235,8 @@ export function startGiggyReaderSpeech(owner:string,language:string,text:string,
   let subscription:{remove:()=>void}|null=null;
   let paused=false,closed=false,started=false;
   let nativeFallback:ReaderSpeechSession|null=null;
-  let timer:ReturnType<typeof setTimeout>|null=setTimeout(()=>finish(false,true),50000);
+  const requestStart=performance.now();
+  let timer:ReturnType<typeof setTimeout>|null=setTimeout(()=>finish(false,true),20000);
   const clearTimer=()=>{if(timer!==null)clearTimeout(timer);timer=null;};
   const finish=(done:boolean,unavailable=false,throttle=false)=>{
     if(closed)return;
@@ -255,14 +256,14 @@ export function startGiggyReaderSpeech(owner:string,language:string,text:string,
       try{nativeFallback=fallback()??null;}catch{callbacks.onInterrupted();}
     }else callbacks.onInterrupted();
   };
-  const play=()=>{
+  const play=(resuming=false)=>{
     if(closed||paused||!player)return;
-    if(!started){clearTimer();timer=setTimeout(()=>finish(false,true),8000);}
+    if(!started){clearTimer();timer=setTimeout(()=>finish(false,true),resuming?20000:Math.max(0,20000-(performance.now()-requestStart)));}
     try{player.play();}catch{finish(false,true);}
   };
   const session:ReaderSpeechSession={
     pause(){if(nativeFallback)return nativeFallback.pause();if(closed)return false;paused=true;if(player)clearTimer();try{player?.pause();}catch{finish(false);return false;}speaking(false);callbacks.onLoading?.(false);return true;},
-    resume(){if(nativeFallback)return nativeFallback.resume();if(closed||!paused)return false;paused=false;if(!started)callbacks.onLoading?.(true);play();return true;},
+    resume(){if(nativeFallback)return nativeFallback.resume();if(closed||!paused)return false;paused=false;if(!started)callbacks.onLoading?.(true);play(true);return true;},
     cancel(){if(nativeFallback){nativeFallback.cancel();nativeFallback=null;}else finish(false);},
   };
   ongoing=session;callbacks.onLoading?.(true);
