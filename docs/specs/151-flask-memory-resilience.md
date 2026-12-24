@@ -66,9 +66,9 @@ Italian, Croatian and Hindi; additional direct legacy endpoints can load
 other supported pipelines. Keep existing model choice, trimmed pipelines,
 lemmatizer outputs and persistent result-cache semantics unchanged.
 
-- Default maximum **three retained pipelines per process**, configurable
+- Initial pilot: three. Revised owner-approved default **two retained pipelines per process**, configurable
   via `LP_SPACY_MODEL_CACHE_SIZE` (positive integer; invalid text defaults
-  to three, nonpositive integers clamp to one).
+  to two, nonpositive integers clamp to one).
 - LRU by package and excluded components: promote on hit, evict the least
   recent entry before a new cold load. Norwegian aliases and Hindi's
   multilingual fallback share their identical pipeline. Preserve trimmed
@@ -88,26 +88,62 @@ lemmatizer outputs and persistent result-cache semantics unchanged.
 Same eight synthetic passages across Spanish, German, Italian, Croatian,
 Hindi, French, English and Portuguese on the Mac mini, fresh processes,
 uncached lemmatization. Capacity 99 approximates previous unbounded cache;
-capacity 3 is the pilot. Output hashes matched and the reloaded Spanish
+capacity 3 was the initial pilot and capacity 2 is the revised pilot. Output hashes matched and the reloaded Spanish
 output was identical.
 
-| Metric | Unbounded (99) | Bounded (3) |
-|---|---:|---:|
-| Retained model count | 8 | 3 |
-| First-pass final RSS (MiB) | 1,174 | 849 |
-| Peak RSS (MiB) | 1,174 | 937 |
-| First-pass total (s) | 6.04 | 6.36 |
-| Warm call (ms, mean of 10) | 1.13 | 1.22 |
-| Spanish revisit (ms) | 1 | 154 |
+| Metric | Unbounded (99) | Bounded (3) | Bounded (2) |
+|---|---:|---:|---:|
+| Retained model count | 8 | 3 | 2 |
+| First-pass final RSS (MiB) | 1,174 | 849 | 742 |
+| Peak RSS (MiB) | 1,174 | 937 | 907 |
+| First-pass total (s) | 6.04 | 6.36 | 6.09 |
+| Warm call (ms, mean of 10) | 1.13 | 1.22 | 1.20 |
+| Spanish revisit (ms) | 1 | 154 | 157 |
 
 This demonstrates lower resident and peak RAM with comparable warm latency
-and the expected cold reload cost. 41 focused tests passed (LRU promotion,
+and the expected cold reload cost. 42 focused tests passed, including the revised two-model default (LRU promotion,
 aliases, concurrent loads, failure recovery and existing lemma correctness).
 The running local Flask instance auto-reloaded. Six single requests (es, de,
 it, hr, hi, es again) plus one Spanish batch returned HTTP 200. Live logs
 confirmed eviction on the fourth and fifth distinct pipelines, and Spanish
 reloaded in 208 ms with exactly three retained entries. Linux steady-state
 PSS and request latency still require observation.
+
+### Owner-led reader validation and two-model decision
+
+With the initial three-model cache, the owner read Spanish, German, Italian,
+French and Croatian on the local site, then Spanish again. French uses a
+lemmatization list, not spaCy; Russian uses PyMorphy. Croatian evicted
+Spanish (227 ms load), and returning to Spanish evicted German (202 ms load).
+All observed reader batch requests returned 200.
+
+New local result-cache files written over the previous seven days on the VPS:
+Spanish 3,687; German 2,486; Italian 1,361; Croatian 207; Hindi 42.
+The three common languages account for 96.8% of these files, a proxy for
+uncached lemmatization work rather than exact request counts or cache hits.
+The owner directed a two-model cap without language-specific worker pools:
+ordinary Gunicorn routes requests to any available worker, and affinity
+would introduce uneven worker load. Three workers now retain at most six
+cached pipelines in total (in-flight references may temporarily exceed this).
+The two-model benchmark improved final RSS by another 107 MiB (12.6%) compared
+with the three-model pilot. Local HTTP es/de/it/es sequence returned 200 with
+exactly two retained models, evicting Spanish and then German.
+
+Simulated local Flask traffic: 60 concurrent batch HTTP requests (four
+threads, two new synthetic text items per request) in a seeded mixed
+sequence of es 28, de 19, it 11, hr 1 and hi 1. All 60 returned 200 with
+both results. Wall time 20.28 s, median 1,193 ms, p95 2,868 ms, maximum
+3,142 ms. Logs showed 47 model loads/evictions, never exceeding two retained
+pipelines. This intentionally interleaved uncached workload exposes reload
+cost; it is not a measured production traffic trace or production SLA.
+Monitor cold load rate and latency alongside RAM; ordinary sustained reading
+of a single language benefits from model and persistent result-cache reuse.
+
+A production warm reading before the spaCy pilot deployment was 4.72 GiB
+Gunicorn cgroup memory, despite no Whisper/PyTorch mappings. The cold-start
+improvement alone did not prevent warm memory growth; no specific other
+cache has yet been established as the sole cause. This supports testing
+the separate bounded spaCy change and tracking steady-state memory.
 
 ## 3. Operational follow-through
 
