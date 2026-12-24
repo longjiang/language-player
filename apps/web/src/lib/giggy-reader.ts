@@ -1,6 +1,6 @@
 'use client';
 
-import type { ReaderSpeechCallbacks, ReaderSpeechSession } from '@langplayer/utils';
+import { blockedReaderVoice, type ReaderSpeechCallbacks, type ReaderSpeechSession } from '@langplayer/utils';
 import { authenticatedFetch } from '@/lib/authenticated-fetch';
 import { getAuthTokens } from '@/lib/auth-tokens';
 import { PYTHON_API_URL } from '@/lib/api-url';
@@ -35,7 +35,7 @@ export function giggyReaderPilot(language: string | undefined): language is Gigg
 export function validGiggyVoice(value: unknown): value is GiggyReaderVoice {
   if (!value || typeof value !== 'object') return false;
   const v = value as Partial<GiggyReaderVoice>;
-  return typeof v.id === 'string' && UUID.test(v.id)
+  return typeof v.id === 'string' && UUID.test(v.id) && !blockedReaderVoice(v.id,typeof v.name==='string'?v.name:undefined)
     && typeof v.name === 'string' && typeof v.accent === 'string'
     && typeof v.gender === 'string' && typeof v.useCase === 'string'
     && typeof v.ticket === 'string' && /^[a-f0-9]{64}$/.test(v.ticket);
@@ -69,7 +69,7 @@ export function getGiggyReaderSelection(language: string = 'es'): GiggyReaderSel
     if (raw === null) return undefined;
     const value: unknown = JSON.parse(raw);
     return value === null ? null : validGiggyVoice(value) ? value : undefined;
-  } catch { return fallbackSelection.get(language); }
+  } catch { const saved=fallbackSelection.get(language); return saved===null||validGiggyVoice(saved)?saved:undefined; }
 }
 
 export function getGiggyReaderVoice(language: string = 'es'): GiggyReaderVoice | null {
@@ -77,7 +77,7 @@ export function getGiggyReaderVoice(language: string = 'es'): GiggyReaderVoice |
 }
 
 export function selectGiggyReaderVoice(voice: GiggyReaderVoice | null, language: string = 'es'): void {
-  if (!supportedLanguage(language)) return;
+  if (!supportedLanguage(language) || (voice && blockedReaderVoice(voice.id,voice.name))) return;
   markGiggyReaderAvailable(language);
   try {
     window.sessionStorage.setItem(storageKey(language), JSON.stringify(voice));
@@ -169,6 +169,7 @@ function currentCacheToken() {
 }
 
 async function loadReaderAudio(text: string, voice: GiggyReaderVoice, signal: AbortSignal, language: string): Promise<Blob> {
+  if (blockedReaderVoice(voice.id,voice.name)) throw new Error('Reader voice excluded');
   const token = currentCacheToken();
   const cacheKey = JSON.stringify([language, voice.id, voice.ticket, text]);
   const hit = token ? recentAudio.get(cacheKey) : undefined;

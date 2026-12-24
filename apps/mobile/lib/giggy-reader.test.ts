@@ -16,7 +16,7 @@ vi.mock('expo-audio',()=>({setAudioModeAsync:vi.fn(async()=>{}),createAudioPlaye
  player.status=cb;return {remove:vi.fn()};
  },status:undefined as ((x:Record<string,unknown>)=>void)|undefined};mock.players.push(player);return player;
 })}));
-import { eligibleGiggyText, getReaderVoice,setReaderVoice,readerUsesCloud,readerCanAttemptCloud,readerAvailability,markReaderCatalogUnavailable,retryReaderCatalog,clearReaderCloudCooldown,resolveDefaultReaderVoice,giggyReaderPilot,listReaderVoices,startGiggyReaderSpeech,stopGiggyReaderSpeech,EMPTY_FILTERS,type GiggyVoice } from './giggy-reader';
+import { eligibleGiggyText, validVoice, getReaderVoice,setReaderVoice,readerUsesCloud,readerCanAttemptCloud,readerAvailability,markReaderCatalogUnavailable,retryReaderCatalog,clearReaderCloudCooldown,resolveDefaultReaderVoice,giggyReaderPilot,listReaderVoices,startGiggyReaderSpeech,stopGiggyReaderSpeech,EMPTY_FILTERS,type GiggyVoice } from './giggy-reader';
 const voice: GiggyVoice={id:'07689490-9698-43dc-9861-39d077b2d7bd',name:'Mateo Reyes',accent:'Mexican',gender:'male',useCase:'narrative_story',ticket:'a'.repeat(64)};
 const mp3=()=>({ok:true,headers:{get:()=> 'audio/mpeg'},arrayBuffer:async()=>new Uint8Array([73,68,51]).buffer}) as unknown as Response;
 const settle=async()=>{for(let i=0;i<30;i++)await Promise.resolve();};
@@ -118,4 +118,12 @@ it('reflects catalog failure as unavailable without erasing the preferred voice;
  retryReaderCatalog(owner,'ja');
  expect(readerAvailability(owner,'ja')).toEqual({catalogAvailable:true,cloudAvailable:true});
  expect(getReaderVoice(owner,'ja')).toEqual(voice);
+});
+
+
+it('excludes a previously saved bad voice and does not reselect it',async()=>{
+ const bad={...voice,id:'6bb1991d-40e3-56d3-9849-11aa27958c15',name:'Trevor K.'};
+ expect(validVoice(bad)).toBe(false);
+ setReaderVoice('excluded','en',bad);
+ expect(getReaderVoice('excluded','en')).toBeNull();
 });

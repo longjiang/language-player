@@ -264,3 +264,14 @@ describe('Giggy continuous-reader pilot', () => {
   });
 
 });
+
+
+it('rejects previously saved or returned owner-excluded voices', async () => {
+  const { validGiggyVoice, getGiggyReaderSelection } = await import('./giggy-reader');
+  const blocked = { ...VOICE, id: '77b713d0-047a-5a06-845f-9ae7b81f57ab', name: 'Renamed voice' };
+  expect(validGiggyVoice(blocked)).toBe(false);
+  expect(validGiggyVoice({ ...VOICE, name: 'Trevor K.' })).toBe(false);
+  window.sessionStorage.setItem('lp:experimental:reader-giggy-en',JSON.stringify(blocked));
+  expect(getGiggyReaderSelection('en')).toBeUndefined();
+  window.sessionStorage.removeItem('lp:experimental:reader-giggy-en');
+});

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from 'expo-audio';
 import { File, Paths } from 'expo-file-system';
 import * as SecureStore from 'expo-secure-store';
-import type { ReaderSpeechCallbacks, ReaderSpeechSession } from '@langplayer/utils';
+import { blockedReaderVoice, type ReaderSpeechCallbacks, type ReaderSpeechSession } from '@langplayer/utils';
 import { PYTHON_API_URL } from '@/lib/api-url';
 import { authenticatedFetch } from '@/lib/authenticated-fetch';
 
@@ -28,7 +28,7 @@ export function eligibleGiggyText(text: string) {
 export function validVoice(v: unknown): v is GiggyVoice {
   if (!v || typeof v !== 'object') return false;
   const x = v as Partial<GiggyVoice>;
-  return typeof x.id === 'string' && UUID.test(x.id) && typeof x.name === 'string' &&
+  return typeof x.id === 'string' && UUID.test(x.id) && !blockedReaderVoice(x.id,typeof x.name==='string'?x.name:undefined) && typeof x.name === 'string' &&
     typeof x.accent === 'string' && typeof x.gender === 'string' && typeof x.useCase === 'string' &&
     typeof x.ticket === 'string' && /^[a-f0-9]{64}$/.test(x.ticket);
 }
@@ -41,9 +41,11 @@ const selectionKey = (owner:string,language:string)=>JSON.stringify([owner,langu
 const storageKey = (owner:string,language:string)=>`lp-reader-voice-v1.${owner}.${language}`;
 const listeners = new Set<() => void>();
 export function getReaderVoice(owner: string | null | undefined, language: string) {
-  return owner ? selected.get(selectionKey(owner,language)) ?? null : null;
+  const voice=owner?selected.get(selectionKey(owner,language)):null;
+  return voice&&!blockedReaderVoice(voice.id,voice.name)?voice:null;
 }
 export function setReaderVoice(owner: string, language: string, voice: GiggyVoice | null) {
+  if(voice&&blockedReaderVoice(voice.id,voice.name))return;
   const key=selectionKey(owner,language);
   selected.set(key,voice);
   hydrated.add(key);
@@ -71,7 +73,10 @@ export async function hydrateReaderVoice(owner:string,language:string) {
   return pending;
 }
 export function readerVoiceIsExplicit(owner:string|null|undefined,language:string) {
-  return !!owner && selected.has(selectionKey(owner,language));
+  if(!owner)return false;
+  const key=selectionKey(owner,language),saved=selected.get(key);
+  if(saved&&blockedReaderVoice(saved.id,saved.name)){selected.delete(key);return false;}
+  return selected.has(key);
 }
 export function readerUsesCloud(owner:string|null|undefined,language:string) {
   return !!owner && (!readerVoiceIsExplicit(owner,language)||!!getReaderVoice(owner,language));
@@ -174,6 +179,7 @@ async function currentToken(owner:string) {
 }
 const audioKey = (language:string,voice:GiggyVoice,text:string)=>JSON.stringify([language,voice.id,voice.ticket,text]);
 async function fetchAudio(owner:string,language:string,text:string,voice:GiggyVoice,signal:AbortSignal,skipPrefetch=false) {
+  if(blockedReaderVoice(voice.id,voice.name))throw new Error('Reader voice excluded');
   const token=await currentToken(owner);
   const key=audioKey(language,voice,text);
   const hit=cache.get(key); if(hit){cache.delete(key);cache.set(key,hit);return hit;}

@@ -513,3 +513,5 @@ export type { ReaderPlayback, ReaderSpeechCallbacks, ReaderSpeechPage, ReaderSpe
 export { matchingPopupSavedWords, matchesPopupSavedId, cachedPopupSavedEntry, type PopupSavedWord } from './popup-saved-entries';
 export { usePopupSavedEntries } from './use-popup-saved-entries';
 export { loadWatchTrack, type WatchTrack } from './watch-track';
+
+export { blockedReaderVoice, BLOCKED_READER_VOICES } from './reader-voice-blocklist';
