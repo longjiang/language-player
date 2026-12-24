@@ -507,7 +507,7 @@ export { toggleAllSubsSearchOptions, isSubsSearchOptionChecked, toggleSubsSearch
 export { LevelTestCognateScreenManager, levelTestCognateKey, buildLevelTestCognatePrompt, parseLevelTestCognateVerdicts, levelTestTransparentLatin } from "./level-test-cognates";
 export type { LevelTestCognatePair, LevelTestCognateStorage } from "./level-test-cognates";
 
-export { useReaderPlayback, readerSpeechScrollTarget, readerSpeechSentences, readerSpeechFirstSentence } from './reader-playback';
+export { useReaderPlayback, readerSpeechScrollTarget, readerSpeechSentences, readerSpeechFirstSentences, READER_SPEECH_LOOKAHEAD } from './reader-playback';
 export type { ReaderPlayback, ReaderSpeechCallbacks, ReaderSpeechPage, ReaderSpeechSession } from './reader-playback';
 
 export { matchingPopupSavedWords, matchesPopupSavedId, cachedPopupSavedEntry, type PopupSavedWord } from './popup-saved-entries';

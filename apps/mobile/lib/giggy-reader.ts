@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from 'expo-audio';
 import { File, Paths } from 'expo-file-system';
 import * as SecureStore from 'expo-secure-store';
-import { blockedReaderVoice, type ReaderSpeechCallbacks, type ReaderSpeechSession } from '@langplayer/utils';
+import { blockedReaderVoice, READER_SPEECH_LOOKAHEAD, type ReaderSpeechCallbacks, type ReaderSpeechSession } from '@langplayer/utils';
 import { GIGGY_READER_PREVIEWS, isGiggyPilotLanguage } from '@langplayer/shared';
 import { PYTHON_API_URL } from '@/lib/api-url';
 import { authenticatedFetch } from '@/lib/authenticated-fetch';
@@ -213,7 +213,7 @@ async function fetchAudio(owner:string,language:string,text:string,voice:GiggyVo
 function prefetchNext(owner:string,language:string,text:string|undefined,voice:GiggyVoice) {
   if(!text||!eligibleGiggyText(text))return;
   const key=audioKey(language,voice,text);
-  if(cacheOwner!==owner||cache.has(key)||prefetching.size)return;
+  if(cacheOwner!==owner||cache.has(key)||prefetching.has(key)||prefetching.size>=READER_SPEECH_LOOKAHEAD)return;
   const controller=new AbortController();
   const timeout=setTimeout(()=>controller.abort(),50000);
   const future=fetchAudio(owner,language,text,voice,controller.signal,true);
@@ -285,7 +285,7 @@ export function startGiggyReaderSpeech(owner:string,language:string,text:string,
         if(status.isLoaded&&paused)clearTimer();
         if(status.didJustFinish){finish(started&&!paused);return;}
         if(status.playing&&!paused){
-          if(!started){started=true;clearTimer();if(transientUnavailable.delete(selectionKey(owner,language)))listeners.forEach(fn=>fn());prefetchNext(owner,language,callbacks.nextText,voice);}
+          if(!started){started=true;clearTimer();if(transientUnavailable.delete(selectionKey(owner,language)))listeners.forEach(fn=>fn());for(const next of (callbacks.nextTexts??[]).slice(0,READER_SPEECH_LOOKAHEAD))prefetchNext(owner,language,next,voice);}
           callbacks.onLoading?.(false);speaking(true);
         }
       });

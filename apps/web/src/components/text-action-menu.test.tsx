@@ -44,7 +44,7 @@ it('opens the shared bar for a standalone review/subtitle block and advances onl
   render(<TextActionMenu text="La biblioteca abre todos los días. Hoy iremos allí." l2Code="es"><span>Sample text</span></TextActionMenu>);
   openSpeak();
   expect(mocks.speak.mock.calls[0]?.[0]).toBe('La biblioteca abre todos los días.');
-  expect(callbacks().nextText).toBe('Hoy iremos allí.');
+  expect(callbacks().nextTexts).toEqual(['Hoy iremos allí.']);
   const bar = screen.getByRole('group', { name: 'action.speak' });
   act(() => callbacks().onLoading?.(true));
   expect(within(bar).getByRole('button', { name: 'action.pause' }).getAttribute('aria-busy')).toBe('true');

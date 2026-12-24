@@ -97,9 +97,9 @@ describe('computeBackwardStart (new spine = new page)', () => {
 describe('measured forward-window speech hint', () => {
   const text = (value: string) => ({kind: 'text', text: value});
   const image = {kind: 'markdown'};
-  it('reads only the immediate next page’s first sentence, respecting its measured end', () => {
+  it('reads only the immediate next page’s first sentences, respecting its measured end', () => {
     const blocks = [text('Current.'), image, text('First next. Later next.'), text('Page after.')];
-    expect(readerSpeechNextForwardPage(blocks, win([0,0,0,0], [100,20,80,100]), 1, 100, false)).toBe('First next.');
+    expect(readerSpeechNextForwardPage(blocks, win([0,0,0,0], [100,20,80,100]), 1, 100, false)).toEqual(['First next.','Later next.']);
     expect(readerSpeechNextForwardPage(blocks, win([0,1,2,3], [100,20,80,100]), 1, 100, false)).toBeUndefined();
     expect(readerSpeechNextForwardPage([text('Current.'), image, text('Page after.')], win([0,0,0], [100,100,100]), 1, 100, true)).toBeUndefined();
   });
@@ -107,7 +107,7 @@ describe('measured forward-window speech hint', () => {
     const blocks = [text('Current.'), text('Next only.')];
     const measurements = win([0,0], [100,20]);
     expect(readerSpeechNextForwardPage(blocks, measurements, 1, 100, false)).toBeUndefined();
-    expect(readerSpeechNextForwardPage(blocks, measurements, 1, 100, true)).toBe('Next only.');
+    expect(readerSpeechNextForwardPage(blocks, measurements, 1, 100, true)).toEqual(['Next only.']);
     expect(readerSpeechNextForwardPage(blocks, measurements.slice(0,1), 1, 100, true)).toBeUndefined();
     expect(readerSpeechNextForwardPage(blocks, measurements, 2, 100, true)).toBeUndefined();
   });

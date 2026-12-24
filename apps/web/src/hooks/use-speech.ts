@@ -268,7 +268,7 @@ export function useSpeech(languageCode?: string) {
     };
     const forwarded: ReaderSpeechCallbacks = {
       onDone: () => finish(true), onInterrupted: () => finish(false),
-      onLoading: callbacks.onLoading, nextText: callbacks.nextText, onBoundary: callbacks.onBoundary,
+      onLoading: callbacks.onLoading, nextTexts: callbacks.nextTexts, onBoundary: callbacks.onBoundary,
     };
     const systemFallback = () => {
       if (!current() || paused) return;

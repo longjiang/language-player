@@ -72,7 +72,7 @@ const heights = (values: number[]) => values.map((height, i) => ({height, top: v
 it('uses only the next page’s known measured blocks, respecting spine boundaries and image-only pages', () => {
   const blocks = [paragraph('Current.'), image, paragraph('First next. Later next.'), paragraph('Page after.')];
   const metrics = heights([100,20,80,100]);
-  expect(readerSpeechNextMeasuredPage(blocks, 1, 4, 100, metrics, new Set())).toBe('First next.');
+  expect(readerSpeechNextMeasuredPage(blocks, 1, 4, 100, metrics, new Set())).toEqual(['First next.','Later next.']);
   expect(readerSpeechNextMeasuredPage(blocks, 1, 4, 100, metrics, new Set([2]))).toBeUndefined();
   expect(readerSpeechNextMeasuredPage(blocks, 1, 4, 100, heights([100,100,80,100]), new Set())).toBeUndefined();
   expect(readerSpeechNextMeasuredPage(blocks, 1, 3, 100, metrics, new Set())).toBeUndefined();
@@ -88,13 +88,13 @@ it('offers the measured next-page sentence without navigation or progress writes
       text:'', resetKey:'fixture', preParsedBlocks:blocks, l1Code:'en', l2Code:'es', showTranslation:false, onBlockChange,
     }));
     await waitFor(() => expect(result.current.blocks).toBe(blocks));
-    expect(result.current.nextPageFirstSentence).toBeUndefined();
+    expect(result.current.nextPageFirstSentences).toBeUndefined();
     act(() => {
       for (let i=0;i<blocks.length;i++) result.current.handleMeasureBlock(i,500,i*500,0);
     });
     await waitFor(() => expect(result.current.hasMeasured).toBe(true));
     expect(result.current.page).toBe(0);
-    expect(result.current.nextPageFirstSentence).toBe('Next first.');
+    expect(result.current.nextPageFirstSentences).toEqual(['Next first.','Next second.']);
     // Initial page progress may be reported, but prefetch must never
     // report a later page's block or cause any new source selection.
     expect(onBlockChange.mock.calls.every(([index]) => index === 0)).toBe(true);

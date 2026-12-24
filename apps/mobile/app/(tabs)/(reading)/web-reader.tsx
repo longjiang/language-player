@@ -583,7 +583,7 @@ export default function WebReaderScreen() {
               <PaginatedReader
               blocks={pagination.blocks}
               visibleBlocks={pagination.visibleBlocks}
-              nextPageFirstSentence={pagination.nextPageFirstSentence}
+              nextPageFirstSentences={pagination.nextPageFirstSentences}
               page={pagination.page}
               totalPages={pagination.totalPages}
               hasMeasured={pagination.hasMeasured}

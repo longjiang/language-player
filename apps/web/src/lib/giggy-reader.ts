@@ -1,6 +1,6 @@
 'use client';
 
-import { blockedReaderVoice, type ReaderSpeechCallbacks, type ReaderSpeechSession } from '@langplayer/utils';
+import { blockedReaderVoice, READER_SPEECH_LOOKAHEAD, type ReaderSpeechCallbacks, type ReaderSpeechSession } from '@langplayer/utils';
 import { GIGGY_READER_PREVIEWS, isGiggyPilotLanguage, type GiggyPilotLanguage } from '@langplayer/shared';
 import { authenticatedFetch } from '@/lib/authenticated-fetch';
 import { getAuthTokens } from '@/lib/auth-tokens';
@@ -226,7 +226,7 @@ async function loadReaderAudio(text: string, voice: GiggyReaderVoice, signal: Ab
   return blob;
 }
 
-/** One paid lookahead at a time, started only after real playback begins.
+/** Up to three paid lookaheads, started only after real playback begins.
  * Once submitted, let it finish into the cache: aborting the client request
  * cannot reliably refund it. The next sentence joins the exact same promise
  * if it is still loading. A stopped reader never schedules another request.
@@ -234,7 +234,7 @@ async function loadReaderAudio(text: string, voice: GiggyReaderVoice, signal: Ab
 function prefetchNextSentence(text: string | undefined, voice: GiggyReaderVoice, language: string) {
   if (!text || !eligibleGiggySentence(text) || !giggyReaderOnline() || !currentCacheToken()) return;
   const key = JSON.stringify([language, voice.id, voice.ticket, text]);
-  if (recentAudio.has(key) || lookahead.has(key) || lookahead.size > 0) return;
+  if (recentAudio.has(key) || lookahead.has(key) || lookahead.size >= READER_SPEECH_LOOKAHEAD) return;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 50_000);
   const pending = loadReaderAudio(text, voice, controller.signal, language);
@@ -307,7 +307,7 @@ export function startGiggyReaderSpeech(
         speaking(true);
         if (!prefetched) {
           prefetched = true;
-          prefetchNextSentence(callbacks.nextText, voice, language);
+          for (const next of (callbacks.nextTexts ?? []).slice(0, READER_SPEECH_LOOKAHEAD)) prefetchNextSentence(next, voice, language);
         }
   }
   function play() {

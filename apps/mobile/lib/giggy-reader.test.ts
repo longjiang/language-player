@@ -47,18 +47,18 @@ it('scopes selected voices to account and language and requests the exact catalo
 });
 it('holds a pending cloud utterance when paused, resumes, prefetches a short next sentence, and releases the file',async()=>{
  mock.token.mockResolvedValue('audio-session-a');mock.fetch.mockResolvedValue(mp3());
- const callbacks={onDone:vi.fn(),onInterrupted:vi.fn(),onLoading:vi.fn(),nextText:'你好'};
+ const callbacks={onDone:vi.fn(),onInterrupted:vi.fn(),onLoading:vi.fn(),nextTexts:['你好','第二句','第三句','第四句']};
  const session=startGiggyReaderSpeech('owner','zh','社区图书馆',voice,1,callbacks,vi.fn());
  expect(session.pause()).toBe(true);
  await settle();expect(mock.players.length).toBe(1);
  expect(mock.players[0]!.play).not.toHaveBeenCalled();
  expect(session.resume()).toBe(true);expect(mock.players[0]!.play).toHaveBeenCalledOnce();
  mock.players[0]!.status?.({playing:true});await settle();
- expect(mock.fetch.mock.calls.map(call=>JSON.parse(call[1].body).text)).toEqual(['社区图书馆','你好']);
+ expect(mock.fetch.mock.calls.map(call=>JSON.parse(call[1].body).text)).toEqual(['社区图书馆','你好','第二句','第三句']);
  mock.players[0]!.status?.({playing:false,didJustFinish:true});expect(callbacks.onDone).toHaveBeenCalledOnce();
  expect(mock.players[0]!.remove).toHaveBeenCalledOnce();expect(mock.files[0]!.delete).toHaveBeenCalledOnce();
  const next=startGiggyReaderSpeech('owner','zh','你好',voice,1,{onDone:vi.fn(),onInterrupted:vi.fn()},vi.fn());await settle();
- expect(mock.fetch).toHaveBeenCalledTimes(2);
+ expect(mock.fetch).toHaveBeenCalledTimes(4);
  next.cancel();
 });
 it('cancels pending generation without playing a stale result',async()=>{

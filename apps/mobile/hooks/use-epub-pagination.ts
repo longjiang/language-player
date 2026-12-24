@@ -4,7 +4,7 @@ import { parseMarkdownBlocks } from '@/lib/parse-markdown';
 import type { ContentBlock, TextBlock } from '@/lib/parse-markdown';
 import { PYTHON_API_URL } from '@/lib/api-url';
 import type { LemmatizedToken } from '@langplayer/shared';
-import { readerSpeechFirstSentence } from '@langplayer/utils';
+import { readerSpeechFirstSentences } from '@langplayer/utils';
 import { lemmatizeLogger, readerLogger, translationLogger, log as appLog } from '@/lib/logger';
 import { isOfflineModeEnabled } from '@/lib/offline-mode';
 import { useSettingsContext } from '@/contexts/SettingsContext';
@@ -196,11 +196,11 @@ export function readerSpeechNextMeasuredPage(
   height: number,
   metrics: (BlockMetrics | undefined)[],
   hardStarts: ReadonlySet<number>,
-): string | undefined {
+): string[] | undefined {
   if (start < 0 || start >= end || start >= blocks.length) return undefined;
   const page = walkForwardEnd(blocks, start, Math.min(end, blocks.length), height, metrics, hardStarts);
   if (page.blocked || page.needsMore) return undefined;
-  return readerSpeechFirstSentence(blocks.slice(start, page.endIndex));
+  return readerSpeechFirstSentences(blocks.slice(start, page.endIndex));
 }
 
 /**
@@ -282,7 +282,7 @@ interface UseEpubPaginationReturn {
   blocks: ContentBlock[] | null;
   visibleBlocks: ContentBlock[] | null;
   /** Exact first sentence of the already measured immediate next page. */
-  nextPageFirstSentence?: string;
+  nextPageFirstSentences?: readonly string[];
   page: number;
   totalPages: number;
   hasMeasured: boolean;
@@ -1564,7 +1564,7 @@ export function useEpubPagination({
   // Reuse the measurements already available to normal navigation; never
   // mount another measuring window or request OCR/tokenization for prefetch.
   const boundariesExact = boundariesExactRef.current;
-  const nextPageFirstSentence = useMemo(() => {
+  const nextPageFirstSentences = useMemo(() => {
     if (singlePage || !blocks || !hasMeasured || measuring || !renderCommitted) return undefined;
     if (estimate) {
       return boundariesExact && lazyPageEnd != null
@@ -1572,14 +1572,14 @@ export function useEpubPagination({
         : undefined;
     }
     return page < pageBreaks.length
-      ? readerSpeechFirstSentence(blocks.slice(pageBreaks[page]!, pageBreaks[page + 1] ?? blocks.length))
+      ? readerSpeechFirstSentences(blocks.slice(pageBreaks[page]!, pageBreaks[page + 1] ?? blocks.length))
       : undefined;
   }, [singlePage, blocks, hasMeasured, measuring, renderCommitted, estimate,
     boundariesExact, lazyPageEnd, measureEnd, availableHeight, hardStarts, page, pageBreaks,
     metricsVersion, measuredBlockCount]);
 
   return {
-    blocks, visibleBlocks, page, totalPages, hasMeasured, nextPageFirstSentence,
+    blocks, visibleBlocks, page, totalPages, hasMeasured, nextPageFirstSentences,
     loadingTokens, tokenCache, blockTranslations, isTranslating,
     prevPage, nextPage, goToPage, goToBlock, blockPage, handleMeasureBlock,
     onVisibleBlocksChange, handleViewportLayout, contentWidth,
