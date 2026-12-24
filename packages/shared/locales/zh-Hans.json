@@ -2389,6 +2389,7 @@
         "loading_default": "正在加载推荐语音…",
         "loading_preview": "正在准备试听…",
         "notice": "云端语音由 Giggy 生成。朗读的句子将发送至其服务器。重复音频可能会被缓存。",
+        "playback_unavailable": "云端语音暂时无法播放。",
         "preview_failed": "试听已停止或暂不可用。请尝试其他语音。",
         "recommended": "推荐云端语音",
         "results": "朗读语音",

@@ -12,7 +12,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useT } from '@/hooks/use-t';
 import { useSpeech } from '@/hooks/use-speech';
-import { EMPTY_FACETS, EMPTY_FILTERS, GIGGY_SAMPLE, listReaderVoices, getReaderVoice, setReaderVoice, useReaderVoice, readerUsesCloud, resolveDefaultReaderVoice, useReaderAvailability, markReaderCatalogUnavailable, retryReaderCatalog, type GiggyVoice, type VoiceFilters, type VoiceFacets } from '@/lib/giggy-reader';
+import { EMPTY_FACETS, EMPTY_FILTERS, GIGGY_SAMPLE, listReaderVoices, getReaderVoice, setReaderVoice, useReaderVoice, readerUsesCloud, readerCanAttemptCloud, resolveDefaultReaderVoice, useReaderAvailability, markReaderCatalogUnavailable, retryReaderCatalog, type GiggyVoice, type VoiceFilters, type VoiceFacets } from '@/lib/giggy-reader';
 import { VoiceAvatar } from './VoiceAvatar';
 import { translateTexts, readerVoiceEnergyLabel, readerVoiceEnergyLevel, READER_VOICE_ENERGY_ARCS, readerVoiceFilterKey, parseReaderVoiceFilters } from '@langplayer/utils';
 import { PYTHON_API_URL } from '@/lib/api-url';
@@ -50,7 +50,7 @@ const FIXED:Record<string,string>={
  'Enhanced voice (automatic)':'reader_voice.automatic','Suggested':'label.suggested',
  'Search voices':'reader_voice.search','Filter voices':'reader_voice.filter','All':'label.all',
  'Clear filters':'action.clear_filters','Loading voices…':'reader_voice.loading',
- 'Cloud voices are unavailable.':'reader_voice.unavailable','Retry':'action.retry',
+ 'Cloud voices are unavailable.':'reader_voice.unavailable','Cloud playback is temporarily unavailable.':'reader_voice.playback_unavailable','Retry':'action.retry',
  'No matching voices.':'reader_voice.empty','Test cloud voice':'reader_voice.test_cloud',
  'Test system voice':'reader_voice.test_system','Loading voice…':'reader_voice.loading_preview',
  'Cancel preview':'reader_voice.cancel_preview','Stop preview':'reader_voice.stop_preview',
@@ -64,7 +64,8 @@ export function GiggyVoicePicker({language,rate,children}:{language:string;rate:
   const {l1Lang}=useLanguage();const speech=useSpeech(language);const t=useT();
   const selected=useReaderVoice(owner,language);
   const availability=useReaderAvailability(owner,language);
-  const effective=availability.cloudAvailable?selected:null;
+  const effective=availability.catalogAvailable?selected:null;
+  const canAttempt=readerCanAttemptCloud(owner,language);
   const automatic=availability.cloudAvailable&&readerUsesCloud(owner,language)&&!selected;
   useEffect(()=>{
     if(!owner||!automatic)return;
@@ -145,7 +146,7 @@ export function GiggyVoicePicker({language,rate,children}:{language:string;rate:
   const more=()=>{if(!loading&&!error&&nextOffset!==null)setOffset(nextOffset);};
   const test=()=>{
     if(previewActive||speech.isSpeaking){pending.current=false;setPreviewLoading(false);setPreviewActive(false);speech.stop();return;}
-    pending.current=true;setPreviewActive(true);setPreviewLoading(!!effective||automatic);setPreviewFailed(false);
+    pending.current=true;setPreviewActive(true);setPreviewLoading(canAttempt);setPreviewFailed(false);
     const sample=GIGGY_SAMPLE[language];
     if(!sample){pending.current=false;setPreviewActive(false);setPreviewLoading(false);return;}
     speech.speak(sample,language,rate,{
@@ -180,10 +181,11 @@ export function GiggyVoicePicker({language,rate,children}:{language:string;rate:
         {owner&&!loading&&!error&&!voices.length&&<Text className="text-xs text-muted-foreground">{tx('No matching voices.')}</Text>}
       </ScrollView>
     </View>}
+    {availability.catalogAvailable&&!availability.cloudAvailable&&selected&&<Text className="text-xs text-muted-foreground">{tx('Cloud playback is temporarily unavailable.')} <Text onPress={()=>owner&&retryReaderCatalog(owner,language)} className="text-primary">{tx('Retry')}</Text></Text>}
     {children}
-    <Pressable onPress={test} accessibilityRole="button" accessibilityState={{busy:previewLoading}} accessibilityLabel={tx(previewLoading?'Cancel preview':previewActive?'Stop preview':(effective||automatic)?'Test cloud voice':'Test system voice')} className="flex-row items-center justify-center gap-2 border border-border rounded-lg px-3 py-3 bg-card">
+    <Pressable onPress={test} accessibilityRole="button" accessibilityState={{busy:previewLoading}} accessibilityLabel={tx(previewLoading?'Cancel preview':previewActive?'Stop preview':canAttempt?'Test cloud voice':'Test system voice')} className="flex-row items-center justify-center gap-2 border border-border rounded-lg px-3 py-3 bg-card">
       {previewLoading?<ActivityIndicator size="small" color={ICON_MUTED}/>:previewActive||speech.isSpeaking?<Square size={16} color={ICON_MUTED}/>:<Volume2 size={16} color={ICON_MUTED}/>}
-      <Text className="text-muted-foreground text-sm font-medium">{tx(previewLoading?'Loading voice…':previewActive||speech.isSpeaking?'Stop preview':(effective||automatic)?'Test cloud voice':'Test system voice')}</Text>
+      <Text className="text-muted-foreground text-sm font-medium">{tx(previewLoading?'Loading voice…':previewActive||speech.isSpeaking?'Stop preview':canAttempt?'Test cloud voice':'Test system voice')}</Text>
     </Pressable>
     {previewFailed&&<Text className="text-xs text-muted-foreground">{tx('Voice preview stopped or was unavailable. Try another voice.')}</Text>}
     <Text className="text-xs text-muted-foreground">{tx(NOTICE)}</Text>

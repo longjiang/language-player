@@ -40,6 +40,7 @@ export function validVoice(v: unknown): v is GiggyVoice {
 }
 const selected = new Map<string,GiggyVoice|null>();
 const unavailableUntil = new Map<string,number>();
+const transientUnavailable = new Set<string>();
 const catalogUnavailableUntil = new Map<string,number>();
 const hydration = new Map<string,Promise<void>>();
 const hydrated = new Set<string>();
@@ -56,6 +57,7 @@ export function setReaderVoice(owner: string, language: string, voice: GiggyVoic
   selected.set(key,voice);
   hydrated.add(key);
   unavailableUntil.delete(key);
+  transientUnavailable.delete(key);
   catalogUnavailableUntil.delete(key);
   // Native choice persists across debug reloads, scoped to the signed-in owner and language.
   void SecureStore.setItemAsync(storageKey(owner,language),JSON.stringify(voice)).catch(()=>{});
@@ -91,22 +93,23 @@ export function readerAvailability(owner:string|null|undefined,language:string){
   const key=owner?selectionKey(owner,language):'';
   const now=Date.now();
   const catalogAvailable=!!owner&&now>=(catalogUnavailableUntil.get(key)??0);
-  return {catalogAvailable,cloudAvailable:catalogAvailable&&now>=(unavailableUntil.get(key)??0)};
+  return {catalogAvailable,cloudAvailable:catalogAvailable&&!transientUnavailable.has(key)&&now>=(unavailableUntil.get(key)??0)};
 }
 export function readerCanAttemptCloud(owner:string|null|undefined,language:string){
-  return readerUsesCloud(owner,language)&&readerAvailability(owner,language).cloudAvailable;
+  return !!owner && readerUsesCloud(owner,language)&&readerAvailability(owner,language).catalogAvailable&&Date.now()>=(unavailableUntil.get(selectionKey(owner,language))??0);
 }
-function markCloudUnavailable(owner:string,language:string,catalog=false){
+function markCloudUnavailable(owner:string,language:string,catalog=false,throttle=false){
   const key=selectionKey(owner,language), until=Date.now()+60000;
-  unavailableUntil.set(key,until);
+  if(catalog||throttle)unavailableUntil.set(key,until);
+  else transientUnavailable.add(key);
   if(catalog)catalogUnavailableUntil.set(key,until);
   listeners.forEach(fn=>fn());
 }
 export function markReaderCatalogUnavailable(owner:string,language:string){markCloudUnavailable(owner,language,true);}
 export function retryReaderCatalog(owner:string,language:string){
-  const key=selectionKey(owner,language);catalogUnavailableUntil.delete(key);unavailableUntil.delete(key);listeners.forEach(fn=>fn());
+  const key=selectionKey(owner,language);catalogUnavailableUntil.delete(key);unavailableUntil.delete(key);transientUnavailable.delete(key);listeners.forEach(fn=>fn());
 }
-export function clearReaderCloudCooldown(){unavailableUntil.clear();catalogUnavailableUntil.clear();listeners.forEach(fn=>fn());}
+export function clearReaderCloudCooldown(){unavailableUntil.clear();catalogUnavailableUntil.clear();transientUnavailable.clear();listeners.forEach(fn=>fn());}
 export function useReaderAvailability(owner:string|null|undefined,language:string){
   const [,refresh]=useState(0);
   useEffect(()=>{
@@ -184,6 +187,7 @@ async function currentToken(owner:string) {
   return token;
 }
 const audioKey = (language:string,voice:GiggyVoice,text:string)=>JSON.stringify([language,voice.id,voice.ticket,text]);
+class ReaderSpeechHttpError extends Error { constructor(readonly status:number){super('Reader speech request failed');} }
 async function fetchAudio(owner:string,language:string,text:string,voice:GiggyVoice,signal:AbortSignal,skipPrefetch=false) {
   if(blockedReaderVoice(voice.id,voice.name))throw new Error('Reader voice excluded');
   const token=await currentToken(owner);
@@ -194,7 +198,8 @@ async function fetchAudio(owner:string,language:string,text:string,voice:GiggyVo
     method:'POST',headers:{'Content-Type':'application/json'},signal,
     body:JSON.stringify({l2:language,text,voiceId:voice.id,ticket:voice.ticket}),
   });
-  if(!res.ok||!res.headers.get('Content-Type')?.startsWith('audio/mpeg')) throw new Error('Reader speech unavailable');
+  if(!res.ok)throw new ReaderSpeechHttpError(res.status);
+  if(!res.headers.get('Content-Type')?.startsWith('audio/mpeg')) throw new Error('Reader speech unavailable');
   const bytes=new Uint8Array(await res.arrayBuffer());
   if(!bytes.length||bytes.length>2*1024*1024)throw new Error('Invalid MP3');
   // Do not retain material across an account or token switch in flight.
@@ -232,7 +237,7 @@ export function startGiggyReaderSpeech(owner:string,language:string,text:string,
   let nativeFallback:ReaderSpeechSession|null=null;
   let timer:ReturnType<typeof setTimeout>|null=setTimeout(()=>finish(false,true),50000);
   const clearTimer=()=>{if(timer!==null)clearTimeout(timer);timer=null;};
-  const finish=(done:boolean,unavailable=false)=>{
+  const finish=(done:boolean,unavailable=false,throttle=false)=>{
     if(closed)return;
     closed=true; clearTimer();controller.abort();
     subscription?.remove();subscription=null;
@@ -242,7 +247,7 @@ export function startGiggyReaderSpeech(owner:string,language:string,text:string,
     file=null;
     if(ongoing===session)ongoing=null;
     speaking(false);callbacks.onLoading?.(false);
-    if(unavailable)markCloudUnavailable(owner,language);
+    if(unavailable)markCloudUnavailable(owner,language,false,throttle);
     if(done)callbacks.onDone();
     else if(unavailable&&!started&&!paused&&fallback) {
       // A provider failure before speech begins may fall back once; never
@@ -252,10 +257,11 @@ export function startGiggyReaderSpeech(owner:string,language:string,text:string,
   };
   const play=()=>{
     if(closed||paused||!player)return;
+    if(!started){clearTimer();timer=setTimeout(()=>finish(false,true),8000);}
     try{player.play();}catch{finish(false,true);}
   };
   const session:ReaderSpeechSession={
-    pause(){if(nativeFallback)return nativeFallback.pause();if(closed)return false;paused=true;try{player?.pause();}catch{finish(false);return false;}speaking(false);callbacks.onLoading?.(false);return true;},
+    pause(){if(nativeFallback)return nativeFallback.pause();if(closed)return false;paused=true;if(player)clearTimer();try{player?.pause();}catch{finish(false);return false;}speaking(false);callbacks.onLoading?.(false);return true;},
     resume(){if(nativeFallback)return nativeFallback.resume();if(closed||!paused)return false;paused=false;if(!started)callbacks.onLoading?.(true);play();return true;},
     cancel(){if(nativeFallback){nativeFallback.cancel();nativeFallback=null;}else finish(false);},
   };
@@ -270,6 +276,7 @@ export function startGiggyReaderSpeech(owner:string,language:string,text:string,
       await setAudioModeAsync({playsInSilentMode:true,interruptionMode:'mixWithOthers'});
       if(closed)return;
       file=new File(Paths.cache,`lp-reader-voice-${Date.now()}-${++serial}.mp3`);file.create();file.write(audio);
+      clearTimer();
       player=createAudioPlayer(file.uri,{updateInterval:100});
       player.shouldCorrectPitch=true;player.setPlaybackRate(Math.max(.25,Math.min(2,rate)));
       subscription=player.addListener('playbackStatusUpdate',status=>{
@@ -278,12 +285,12 @@ export function startGiggyReaderSpeech(owner:string,language:string,text:string,
         if(status.isLoaded&&paused)clearTimer();
         if(status.didJustFinish){finish(started&&!paused);return;}
         if(status.playing&&!paused){
-          if(!started){started=true;clearTimer();prefetchNext(owner,language,callbacks.nextText,voice);}
+          if(!started){started=true;clearTimer();if(transientUnavailable.delete(selectionKey(owner,language)))listeners.forEach(fn=>fn());prefetchNext(owner,language,callbacks.nextText,voice);}
           callbacks.onLoading?.(false);speaking(true);
         }
       });
       play();
-    }catch{if(!closed)finish(false,true);}
+    }catch(error){if(!closed)finish(false,true,error instanceof ReaderSpeechHttpError&&[401,402,403,404,429].includes(error.status));}
   })();
   return session;
 }

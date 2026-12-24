@@ -2411,6 +2411,7 @@
         "loading_default": "Önerilen ses yükleniyor…",
         "loading_preview": "Örnek hazırlanıyor…",
         "notice": "Bulut sesleri Giggy tarafından oluşturulur. Sesli okunan cümleler Giggy sunucularına gönderilir. Tekrarlanan sesler önbelleğe alınabilir.",
+        "playback_unavailable": "Bulut sesi oynatma geçici olarak kullanılamıyor.",
         "preview_failed": "Örnek durdu veya kullanılamıyor. Başka bir ses deneyin.",
         "recommended": "Önerilen bulut sesi",
         "results": "Okuma sesleri",

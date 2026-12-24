@@ -187,7 +187,7 @@ it('waits for the default voice, supports pause/resume, and cancels stale first-
   }
 });
 
-it('uses system speech offline or after a cloud failure without repeated paid attempts', async () => {
+it('uses system speech offline or for a transient failure, then retries the preferred cloud voice on the next sentence', async () => {
   const {act}=await import('@testing-library/react');
   const giggy=await import('@/lib/giggy-reader');
   window.sessionStorage.clear();
@@ -219,11 +219,28 @@ it('uses system speech offline or after a cloud failure without repeated paid at
     expect(synth.speak).toHaveBeenCalledTimes(2);
     act(()=>view.result.current.stop());
     act(()=>view.result.current.speak('Next sentence','en',undefined,callbacks));
-    expect(cloud).toHaveBeenCalledOnce();
-    expect(synth.speak).toHaveBeenCalledTimes(3);
+    expect(cloud).toHaveBeenCalledTimes(2);
+    expect(synth.speak).toHaveBeenCalledTimes(2);
     expect(giggy.getGiggyReaderVoice('en')).toEqual(voice);
   } finally {
     act(()=>view.result.current.stop());view.unmount();
     window.sessionStorage.clear();vi.restoreAllMocks();vi.unstubAllGlobals();window.dispatchEvent(new Event('online'));
   }
+});
+
+
+it('clears system-reader loading if Safari never emits start, end or error', async () => {
+  const { act } = await import('@testing-library/react');
+  vi.useFakeTimers();
+  const synth = Object.assign(new EventTarget(), { getVoices: () => [{lang:'es-ES',name:'Spanish',voiceURI:'es',localService:true}], cancel:vi.fn(),speak:vi.fn() });
+  vi.stubGlobal('speechSynthesis', synth); vi.stubGlobal('SpeechSynthesisUtterance', class { constructor(public text:string) {} });
+  const view=renderHook(()=>useSpeech('es'));
+  try {
+    const callbacks = { onDone:vi.fn(),onInterrupted:vi.fn(),onLoading:vi.fn() };
+    act(()=>view.result.current.speak('Una frase completa','es',undefined,callbacks,true));
+    expect(callbacks.onLoading).toHaveBeenLastCalledWith(true);
+    act(()=>vi.advanceTimersByTime(5_000));
+    expect(callbacks.onLoading).toHaveBeenLastCalledWith(false); expect(callbacks.onInterrupted).toHaveBeenCalledOnce(); expect(callbacks.onDone).not.toHaveBeenCalled();
+    expect(synth.speak).toHaveBeenCalledOnce();
+  } finally { act(()=>view.result.current.stop());view.unmount();vi.useRealTimers();vi.unstubAllGlobals(); }
 });

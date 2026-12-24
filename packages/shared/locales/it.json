@@ -2411,6 +2411,7 @@
         "loading_default": "Caricamento della voce consigliata…",
         "loading_preview": "Preparazione dell’anteprima…",
         "notice": "Le voci cloud sono generate da Giggy. Le frasi lette ad alta voce vengono inviate ai suoi server. L’audio ripetuto può essere memorizzato nella cache.",
+        "playback_unavailable": "La riproduzione vocale dal cloud è temporaneamente non disponibile.",
         "preview_failed": "L’anteprima è stata interrotta o non è disponibile. Prova un’altra voce.",
         "recommended": "Voce cloud consigliata",
         "results": "Voci di lettura",

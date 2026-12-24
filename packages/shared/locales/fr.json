@@ -2411,6 +2411,7 @@
         "loading_default": "Chargement de la voix recommandée…",
         "loading_preview": "Préparation de l’extrait…",
         "notice": "Les voix cloud sont générées par Giggy. Les phrases lues à voix haute sont envoyées à ses serveurs. Les audios répétés peuvent être mis en cache.",
+        "playback_unavailable": "La lecture audio dans le cloud est temporairement indisponible.",
         "preview_failed": "L’extrait a été interrompu ou est indisponible. Essayez une autre voix.",
         "recommended": "Voix cloud recommandée",
         "results": "Voix de lecture",

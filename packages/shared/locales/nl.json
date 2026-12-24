@@ -2411,6 +2411,7 @@
         "loading_default": "Aanbevolen stem laden…",
         "loading_preview": "Voorbeeld voorbereiden…",
         "notice": "Cloudstemmen worden gegenereerd door Giggy. Voorgelezen zinnen worden naar hun servers gestuurd. Herhaald geluid kan worden gecachet.",
+        "playback_unavailable": "Afspelen via de cloud is tijdelijk niet beschikbaar.",
         "preview_failed": "Het voorbeeld is gestopt of niet beschikbaar. Probeer een andere stem.",
         "recommended": "Aanbevolen cloudstem",
         "results": "Voorleesstemmen",

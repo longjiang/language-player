@@ -2411,6 +2411,7 @@
         "loading_default": "Carregando a voz recomendada…",
         "loading_preview": "Preparando a amostra…",
         "notice": "As vozes na nuvem são geradas pelo Giggy. As frases lidas em voz alta são enviadas aos seus servidores. Áudios repetidos podem ser armazenados em cache.",
+        "playback_unavailable": "A reprodução de voz na nuvem está temporariamente indisponível.",
         "preview_failed": "A amostra foi interrompida ou está indisponível. Tente outra voz.",
         "recommended": "Voz recomendada na nuvem",
         "results": "Vozes de leitura",

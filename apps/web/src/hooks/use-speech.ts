@@ -7,7 +7,7 @@ import { useLanguage } from '@/providers/language-provider';
 import { assetProxyUrl } from '@/lib/asset-proxy';
 import { log } from '@/lib/logger';
 import { speechLogger } from '@/lib/logger';
-import { eligibleGiggySentence, getGiggyReaderSelection, getGiggyReaderVoice, giggyReaderPilot, giggyReaderOnline, giggyReaderCoolingDown, markGiggyReaderUnavailable, resolveGiggyReaderVoice, startGiggyReaderSpeech, type GiggyReaderVoice } from '@/lib/giggy-reader';
+import { eligibleGiggySentence, getGiggyReaderSelection, getGiggyReaderVoice, giggyReaderPilot, giggyReaderOnline, giggyReaderCoolingDown, markGiggyReaderUnavailable, giggyReaderPlaybackUnavailable, markGiggyReaderPlaybackUnavailable, resolveGiggyReaderVoice, startGiggyReaderSpeech, type GiggyReaderVoice } from '@/lib/giggy-reader';
 import { SPEECH_DEFAULTS, LANG_TO_SPEECH_TAG, pickBestVoice, type VoiceCandidate } from '@langplayer/shared';
 
 /**
@@ -141,6 +141,8 @@ export function useSpeech(languageCode?: string) {
       systemCallbacks?.onLoading?.(true);
       let started = false;
       let paused = false;
+      let startupTimer: ReturnType<typeof setTimeout> | undefined;
+      const clearStartup = () => { if (startupTimer !== undefined) clearTimeout(startupTimer); startupTimer = undefined; };
       const launch = (attempt = 0) => {
         if (request !== speechRequest) { systemCallbacks?.onInterrupted(); return; }
         started = false;
@@ -155,15 +157,17 @@ export function useSpeech(languageCode?: string) {
         speechActive = true;
         utterance.onstart = () => {
           if (request !== speechRequest || settled) return;
+          clearStartup();
           started = true;
           startedAt = performance.now();
           setIsSpeaking(true);
           systemCallbacks?.onLoading?.(false);
           if (systemCallbacks) speechLogger.log('reader start request=%s attempt=%s chars=%s', request, attempt, text.length);
         };
-        const finish = (failed: boolean) => {
+        const finish = (failed: boolean, timedOut = false) => {
           if (settled) return;
           settled = true;
+          clearStartup();
           if (request !== speechRequest) { systemCallbacks?.onInterrupted(); return; }
           speechActive = false;
           started = false;
@@ -175,7 +179,11 @@ export function useSpeech(languageCode?: string) {
           // not spoken the text, so advancing would silently skip paragraphs.
           const premature = systemCallbacks && (startedAt === null || (text.trim().length >= 8 && elapsed < 100));
           if (systemCallbacks) speechLogger.log('reader end request=%s attempt=%s elapsedMs=%s failed=%s premature=%s', request, attempt, Math.round(elapsed), failed, !!premature);
-          if (premature && attempt === 0) {
+          if (timedOut) {
+            cancelSynth(synth);
+            systemCallbacks?.onLoading?.(false);
+            systemCallbacks?.onInterrupted();
+          } else if (premature && attempt === 0) {
             cancelSynth(synth);
             setTimeout(() => launch(1), READER_RESTART_DELAY_MS);
           } else if (failed || premature) {
@@ -190,7 +198,9 @@ export function useSpeech(languageCode?: string) {
         };
         utterance.onend = () => finish(false);
         utterance.onerror = () => finish(true);
-        synth.speak(utterance);
+        // Safari can fail to emit either start or end after asynchronous fallback.
+        if (systemCallbacks) startupTimer = setTimeout(() => finish(true, true), 5_000);
+        try { synth.speak(utterance); } catch { finish(true, true); }
       };
       // A completed utterance needs no cancel; a manual skip must allow
       // Safari's asynchronous native cancel to finish before enqueueing next.
@@ -219,6 +229,7 @@ export function useSpeech(languageCode?: string) {
         cancel: () => {
           if (request !== speechRequest) return;
           speechRequest++;
+          clearStartup();
           speechActive = false;
           cancelSynth(synth);
           setIsSpeaking(false);
@@ -276,7 +287,7 @@ export function useSpeech(languageCode?: string) {
         () => {
           if (!current()) return;
           // Do not retry paid work for each next sentence after a failure.
-          if (!giggyReaderCoolingDown(l2Code)) markGiggyReaderUnavailable(l2Code);
+          if (!giggyReaderPlaybackUnavailable(l2Code)) markGiggyReaderPlaybackUnavailable(l2Code);
           systemFallback();
         },
       );

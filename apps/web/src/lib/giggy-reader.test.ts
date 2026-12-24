@@ -11,11 +11,12 @@ const SENTENCE = 'La biblioteca abre muy temprano todos los días.';
 
 class FakeAudio {
   static created: FakeAudio[] = [];
-  onplay: (() => void) | null = null;
+  onplaying: (() => void) | null = null;
+  static stall = false;
   onended: (() => void) | null = null;
   onerror: (() => void) | null = null;
   playbackRate = 1;
-  play = vi.fn(async () => { this.onplay?.(); });
+  play = vi.fn(async () => { if (FakeAudio.stall) await new Promise<void>(() => {}); else this.onplaying?.(); });
   pause = vi.fn();
   removeAttribute = vi.fn();
   constructor(public src: string) { FakeAudio.created.push(this); }
@@ -27,6 +28,7 @@ describe('Giggy continuous-reader pilot', () => {
   beforeEach(() => {
     fetchMock.mockReset();
     FakeAudio.created = [];
+    FakeAudio.stall = false;
     vi.stubGlobal('Audio', FakeAudio);
     Object.defineProperty(URL, 'createObjectURL', { value: vi.fn(() => 'blob:audio'), configurable: true });
     Object.defineProperty(URL, 'revokeObjectURL', { value: vi.fn(), configurable: true });
@@ -37,6 +39,49 @@ describe('Giggy continuous-reader pilot', () => {
     vi.unstubAllGlobals();
     delete (URL as unknown as Record<string, unknown>).createObjectURL;
     delete (URL as unknown as Record<string, unknown>).revokeObjectURL;
+  });
+
+  it('times out a Safari audio play promise after the MP3 arrives, without invalidating the catalog', async () => {
+    const giggy = await import('./giggy-reader');
+    vi.useFakeTimers();
+    try {
+      selectGiggyReaderVoice(VOICE, 'es');
+      fetchMock.mockResolvedValue(mp3()); FakeAudio.stall = true;
+      const callbacks = { onDone: vi.fn(), onInterrupted: vi.fn(), onLoading: vi.fn() };
+      const fallback = vi.fn();
+      const session = startGiggyReaderSpeech(SENTENCE, VOICE, 1, callbacks, () => true, vi.fn(), 'es', fallback);
+      await settle(); await settle();
+      const late = FakeAudio.created[0]!.onplaying!;
+      expect(callbacks.onLoading).toHaveBeenLastCalledWith(true);
+      vi.advanceTimersByTime(8_000);
+      expect(callbacks.onLoading).toHaveBeenLastCalledWith(false);
+      expect(fallback).toHaveBeenCalledOnce();
+      expect(callbacks.onDone).not.toHaveBeenCalled();
+      expect(giggy.giggyReaderPlaybackUnavailable('es')).toBe(true);
+      expect(giggy.giggyReaderPlaybackCoolingDown('es')).toBe(false);
+      expect(giggy.giggyReaderUnavailable('es')).toBe(false);
+      expect(getGiggyReaderVoice('es')).toEqual(VOICE);
+      late(); session.cancel();
+      expect(callbacks.onDone).not.toHaveBeenCalled(); expect(fallback).toHaveBeenCalledOnce();
+      giggy.clearGiggyReaderPlaybackCooldown('es');
+    } finally { vi.useRealTimers(); }
+  });
+
+  it('re-arms audio-start timeout when a downloaded clip is resumed', async () => {
+    const giggy = await import('./giggy-reader');
+    vi.useFakeTimers();
+    try {
+      fetchMock.mockResolvedValue(mp3()); FakeAudio.stall = true;
+      const callbacks = { onDone: vi.fn(), onInterrupted: vi.fn(), onLoading: vi.fn() };
+      const session = startGiggyReaderSpeech(SENTENCE, VOICE, 1, callbacks, () => true, vi.fn());
+      session.pause(); await settle(); await settle();
+      vi.advanceTimersByTime(60_000);
+      expect(callbacks.onInterrupted).not.toHaveBeenCalled();
+      expect(session.resume()).toBe(true); vi.advanceTimersByTime(8_000);
+      expect(callbacks.onLoading).toHaveBeenLastCalledWith(false);
+      expect(callbacks.onInterrupted).toHaveBeenCalledOnce();
+      giggy.clearGiggyReaderPlaybackCooldown('es');
+    } finally { vi.useRealTimers(); }
   });
 
   it('supports short phrases and single words while excluding empty or oversized inputs', () => {
@@ -190,6 +235,9 @@ describe('Giggy continuous-reader pilot', () => {
     expect(fetchMock).toHaveBeenCalledOnce();
     expect(callbacks.onDone).not.toHaveBeenCalled();
     expect(callbacks.onInterrupted).toHaveBeenCalledOnce();
+    const giggy = await import('./giggy-reader');
+    expect(giggy.giggyReaderPlaybackCoolingDown('es')).toBe(true);
+    giggy.clearGiggyReaderPlaybackCooldown('es');
   });
 
   it('replays the same sentence and voice from browser memory; account changes bypass it', async () => {

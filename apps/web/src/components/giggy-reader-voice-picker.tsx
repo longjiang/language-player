@@ -5,7 +5,7 @@ import { Check, ChevronDown, ChevronsUpDown, createLucideIcon, LoaderCircle, Sli
 import { useT } from '@/hooks/use-t';
 import { SearchField } from '@/components/ui/search-field';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { getGiggyReaderVoice, getGiggyReaderSelection, giggyReaderUnavailable, giggyReaderRetryDelay, giggyReaderAvailabilityVersion, markGiggyReaderUnavailable, markGiggyReaderAvailable, GIGGY_VOICE_CHANGE, listGiggyReaderVoices, selectGiggyReaderVoice, resolveGiggyReaderVoice, type GiggyReaderVoice, type GiggyReaderSelection, type GiggyVoiceFacets, type GiggyVoiceFilters } from '@/lib/giggy-reader';
+import { getGiggyReaderVoice, getGiggyReaderSelection, giggyReaderUnavailable, giggyReaderPlaybackUnavailable, clearGiggyReaderPlaybackCooldown, giggyReaderRetryDelay, giggyReaderAvailabilityVersion, markGiggyReaderUnavailable, markGiggyReaderAvailable, GIGGY_VOICE_CHANGE, listGiggyReaderVoices, selectGiggyReaderVoice, resolveGiggyReaderVoice, type GiggyReaderVoice, type GiggyReaderSelection, type GiggyVoiceFacets, type GiggyVoiceFilters } from '@/lib/giggy-reader';
 import { translateTexts, readerVoiceEnergyLabel, readerVoiceEnergyLevel, READER_VOICE_ENERGY_ARCS, readerVoiceFilterKey, parseReaderVoiceFilters } from '@langplayer/utils';
 import { PYTHON_API_URL } from '@/lib/api-url';
 import { VoiceAvatar } from './reader/voice-avatar';
@@ -42,9 +42,10 @@ export function useVoiceLabels(values: string[], locale: string) {
 /** Searchable, language-scoped development selector. No provider image requests. */
 export function GiggyReaderVoicePicker({ preview, stop, isSpeaking, locale, language = 'es', children }: Props) {
   const [selected, setSelected] = useState<GiggyReaderSelection>(() => getGiggyReaderSelection(language));
-  const [availability, setAvailability] = useState(() => ({ unavailable: giggyReaderUnavailable(language), version: giggyReaderAvailabilityVersion(language), delay: giggyReaderRetryDelay(language) }));
+  const [availability, setAvailability] = useState(() => ({ unavailable: giggyReaderUnavailable(language), playbackUnavailable: giggyReaderPlaybackUnavailable(language), version: giggyReaderAvailabilityVersion(language), delay: giggyReaderRetryDelay(language) }));
   const [recovering, setRecovering] = useState(false);
   const unavailable = availability.unavailable;
+  const playbackUnavailable = availability.playbackUnavailable;
   const [defaultLoading, setDefaultLoading] = useState(selected === undefined);
   const [defaultFailed, setDefaultFailed] = useState(false);
   const [open, setOpen] = useState(false);
@@ -88,7 +89,7 @@ export function GiggyReaderVoicePicker({ preview, stop, isSpeaking, locale, lang
     const controller = new AbortController();
     const refresh = () => {
       setSelected(getGiggyReaderSelection(language));
-      setAvailability({unavailable: giggyReaderUnavailable(language), version: giggyReaderAvailabilityVersion(language), delay: giggyReaderRetryDelay(language)});
+      setAvailability({unavailable: giggyReaderUnavailable(language), playbackUnavailable: giggyReaderPlaybackUnavailable(language), version: giggyReaderAvailabilityVersion(language), delay: giggyReaderRetryDelay(language)});
     };
     window.addEventListener(GIGGY_VOICE_CHANGE, refresh);
     refresh();
@@ -125,7 +126,7 @@ export function GiggyReaderVoicePicker({ preview, stop, isSpeaking, locale, lang
     void listGiggyReaderVoices(name.slice(0, 80), 0, controller.signal, EMPTY, language).then(result => {
       const current = getGiggyReaderVoice(language);
       const refreshed = result.voices.find(v => v.id === id);
-      if (!controller.signal.aborted && version === giggyReaderAvailabilityVersion(language) && current?.id === id && current.energy === undefined && refreshed?.energy !== undefined) selectGiggyReaderVoice(refreshed, language);
+      if (!controller.signal.aborted && version === giggyReaderAvailabilityVersion(language) && current?.id === id && current.energy === undefined && refreshed?.energy !== undefined) selectGiggyReaderVoice(refreshed, language, false);
     }).catch(() => {});
     return () => controller.abort();
   }, [language, selected?.id, selected?.name, selected?.energy, unavailable]);
@@ -156,7 +157,7 @@ export function GiggyReaderVoicePicker({ preview, stop, isSpeaking, locale, lang
       setVoices(prior => offset === 0 ? result.voices : [...prior, ...result.voices.filter(v => !prior.some(p => p.id === v.id))]);
       const previous = getGiggyReaderVoice(language);
       const refreshed = result.voices.find(v => v.id === previous?.id);
-      if (refreshed) { selectGiggyReaderVoice(refreshed, language); setSelected(refreshed); }
+      if (refreshed) { selectGiggyReaderVoice(refreshed, language, false); setSelected(refreshed); }
     }, () => {
       if (!controller.signal.aborted && version === giggyReaderAvailabilityVersion(language)) {
         setError(true); setOpen(false); markGiggyReaderUnavailable(language);
@@ -188,7 +189,7 @@ export function GiggyReaderVoicePicker({ preview, stop, isSpeaking, locale, lang
         if (controller.signal.aborted || !markGiggyReaderAvailable(language, version)) return;
         const stored = getGiggyReaderVoice(language);
         const refreshed = result.voices.find(v => v.id === stored?.id);
-        if (refreshed) selectGiggyReaderVoice(refreshed, language);
+        if (refreshed) selectGiggyReaderVoice(refreshed, language, false);
         setError(false); setDefaultFailed(false);
       }, () => {
         if (!controller.signal.aborted && version === giggyReaderAvailabilityVersion(language)) markGiggyReaderUnavailable(language);
@@ -270,6 +271,7 @@ export function GiggyReaderVoicePicker({ preview, stop, isSpeaking, locale, lang
         </PopoverContent>
       </Popover>
     </div>
+    {!unavailable && playbackUnavailable && selected && <p role="status" className="text-xs text-muted-foreground">{t('reader_voice.playback_unavailable')} <button type="button" className="text-primary underline" onClick={() => clearGiggyReaderPlaybackCooldown(language)}>{t('action.retry')}</button></p>}
     {(unavailable || (defaultFailed && selected === undefined)) && <p role="status" className="text-xs text-muted-foreground">{t('reader_voice.unavailable')} <button type="button" disabled={recovering} className="text-primary underline disabled:opacity-50" onClick={() => setRetry(n => n + 1)}>{t(recovering ? 'reader_voice.loading' : 'action.retry')}</button></p>}
     {children}
     <div className="space-y-1.5">
@@ -290,10 +292,10 @@ export function GiggyReaderVoicePicker({ preview, stop, isSpeaking, locale, lang
         };
         preview(() => finish(false), () => finish(true), value => {
           if (current()) setPreviewLoading(value);
-        }, unavailable || selected === null);
-      }} aria-label={t(previewActive || isSpeaking ? 'reader_voice.stop_preview' : (unavailable || selected === null) ? 'reader_voice.test_system' : 'reader_voice.test_cloud')} className="flex w-full items-center justify-center gap-2 rounded-lg border border-border bg-background px-4 py-2 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground">
+        }, unavailable || playbackUnavailable || selected === null);
+      }} aria-label={t(previewActive || isSpeaking ? 'reader_voice.stop_preview' : (unavailable || playbackUnavailable || selected === null) ? 'reader_voice.test_system' : 'reader_voice.test_cloud')} className="flex w-full items-center justify-center gap-2 rounded-lg border border-border bg-background px-4 py-2 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground">
         {previewLoading ? <span className="relative flex h-5 w-5 items-center justify-center" aria-hidden="true"><LoaderCircle className="absolute inset-0 h-5 w-5 motion-safe:animate-spin" /><Square className="h-2.5 w-2.5" /></span> : previewActive || isSpeaking ? <Square className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
-        {t(previewLoading ? 'reader_voice.loading_preview' : previewActive || isSpeaking ? 'reader_voice.stop_preview' : (unavailable || selected === null) ? 'reader_voice.test_system' : 'reader_voice.test_cloud')}
+        {t(previewLoading ? 'reader_voice.loading_preview' : previewActive || isSpeaking ? 'reader_voice.stop_preview' : (unavailable || playbackUnavailable || selected === null) ? 'reader_voice.test_system' : 'reader_voice.test_cloud')}
       </button>
       {previewFailed && <p role="status" className="text-xs text-muted-foreground">{t('reader_voice.preview_failed')}</p>}
     </div>

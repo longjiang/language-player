@@ -2411,6 +2411,7 @@
         "loading_default": "추천 음성 불러오는 중…",
         "loading_preview": "미리 듣기 준비 중…",
         "notice": "클라우드 음성은 Giggy에서 생성합니다. 소리 내어 읽는 문장은 Giggy 서버로 전송됩니다. 반복 재생되는 오디오는 캐시될 수 있습니다.",
+        "playback_unavailable": "클라우드 음성 재생을 일시적으로 사용할 수 없습니다.",
         "preview_failed": "미리 듣기가 중지되었거나 사용할 수 없습니다. 다른 음성을 시도해 보세요.",
         "recommended": "추천 클라우드 음성",
         "results": "읽기 음성",

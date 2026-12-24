@@ -2411,6 +2411,7 @@
         "loading_default": "Empfohlene Stimme wird geladen…",
         "loading_preview": "Hörprobe wird vorbereitet…",
         "notice": "Cloud-Stimmen werden von Giggy erzeugt. Vorgelesene Sätze werden an dessen Server gesendet. Wiederholte Audiodaten können zwischengespeichert werden.",
+        "playback_unavailable": "Die Cloud-Wiedergabe ist vorübergehend nicht verfügbar.",
         "preview_failed": "Die Hörprobe wurde beendet oder ist nicht verfügbar. Versuche eine andere Stimme.",
         "recommended": "Empfohlene Cloud-Stimme",
         "results": "Vorlesestimmen",

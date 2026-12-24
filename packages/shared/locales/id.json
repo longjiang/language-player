@@ -2411,6 +2411,7 @@
         "loading_default": "Memuat suara yang disarankan…",
         "loading_preview": "Menyiapkan pratinjau…",
         "notice": "Suara cloud dihasilkan oleh Giggy. Kalimat yang dibacakan dikirim ke servernya. Audio yang diulang dapat disimpan dalam cache.",
+        "playback_unavailable": "Pemutaran suara cloud untuk sementara tidak tersedia.",
         "preview_failed": "Pratinjau terhenti atau tidak tersedia. Coba suara lain.",
         "recommended": "Suara cloud yang disarankan",
         "results": "Suara pembacaan",

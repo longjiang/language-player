@@ -103,7 +103,7 @@ it('falls back once only when generation fails before speech',async()=>{
  expect(fallback).toHaveBeenCalledOnce();expect(mock.players).toHaveLength(0);
  expect(session.pause()).toBe(true);expect(session.resume()).toBe(true);session.cancel();
  expect(native.cancel).toHaveBeenCalledOnce();expect(callbacks.onInterrupted).not.toHaveBeenCalled();
- expect(readerCanAttemptCloud('owner','en')).toBe(false);clearReaderCloudCooldown();expect(readerCanAttemptCloud('owner','en')).toBe(true);
+ expect(readerAvailability('owner','en').cloudAvailable).toBe(false);expect(readerCanAttemptCloud('owner','en')).toBe(true);clearReaderCloudCooldown();expect(readerCanAttemptCloud('owner','en')).toBe(true);
 });
 
 it('restores an explicit System choice for a specific account and language before requesting a default',async()=>{
@@ -132,4 +132,14 @@ it('excludes a previously saved bad voice and does not reselect it',async()=>{
  expect(validVoice(bad)).toBe(false);
  setReaderVoice('excluded','en',bad);
  expect(getReaderVoice('excluded','en')).toBeNull();
+});
+
+
+it('holds actual rate-limit failures but lets the following sentence retry temporary playback failure',async()=>{
+ const owner='quota-test';setReaderVoice(owner,'es',voice);
+ mock.token.mockResolvedValue('quota-session');mock.fetch.mockResolvedValueOnce({ok:false,status:429});
+ const callbacks={onDone:vi.fn(),onInterrupted:vi.fn()};
+ startGiggyReaderSpeech(owner,'es','Hola',voice,1,callbacks,vi.fn());
+ await settle();expect(readerCanAttemptCloud(owner,'es')).toBe(false);
+ clearReaderCloudCooldown();expect(readerCanAttemptCloud(owner,'es')).toBe(true);
 });
