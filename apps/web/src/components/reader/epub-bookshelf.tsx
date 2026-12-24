@@ -11,12 +11,13 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Button } from '@/components/ui/button';
 import { BookOpen, Check, Cloud, CloudDownload, Loader2, MoreVertical, RotateCw, Trash2, TriangleAlert, X } from 'lucide-react';
 import { PdfCoverBadge } from "./pdf-cover-badge";
-import { bookShelfNameMatches, bookShelfRows, importStatus, isPdfShelfBook, type BookImport, type ShelfItem } from '@langplayer/shared';
+import { bookShelfNameMatches, importStatus, isPdfShelfBook, type BookImport, type ShelfItem } from '@langplayer/shared';
 import type { EpubSummary } from '@/lib/epub-store';
 import type { EpubUploadResult } from '@/components/reader/epub-upload';
 import type { EpubUnavailableKind } from '@/hooks/use-epub';
 import { normalizeLanguageCode } from '@/lib/epub-book';
 import { displayLanguageName } from '@/lib/language-data';
+import { bookShelfRowsByRecency } from '@/lib/book-shelf-recency';
 
 function CoverPreview({ fileId }: { fileId: string }) {
   const [src, setSrc] = useState<string>();
@@ -37,6 +38,8 @@ interface EpubBookshelfProps {
   l2Code: string;
   /** Open a stored book at its saved chapter/page. */
   onOpenBook: (id: string) => void;
+  /** Open a selected book before cloud upload completes. */
+  onOpenImport?: (item: BookImport) => void;
   /** Remove a book from the shelf (deletes its stored handle). */
   onRemoveBook: (id: string) => void;
   /** Remove several books at once — the "remove every unreadable book" recovery,
@@ -215,6 +218,7 @@ export function EpubBookshelf({
   books,
   l2Code,
   onOpenBook,
+  onOpenImport,
   onRemoveBook,
   onRemoveBooks,
   importing = [],
@@ -350,20 +354,33 @@ export function EpubBookshelf({
             <p className="py-8 text-center text-sm text-muted-foreground">{t('msg.no_results')}</p>
           ) : (
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5">
-            {bookShelfRows(filteredBooks, importing).map(row => {
+            {bookShelfRowsByRecency(filteredBooks, importing).map(row => {
               if ('item' in row) {
                 const { item } = row;
                 const cover = books.find(book => book.id === (item.localId ?? item.sha256))?.coverUrl;
                 const title = item.title || item.fileName.replace(/\.(epub|pdf)$/i, '');
                 const pct = item.progress ?? 0;
+                const canOpen = Boolean(onOpenImport || item.localId);
+                const opening = openingId === `import-${item.id}` || Boolean(item.localId && openingId === item.localId);
+                const open = () => {
+                  if (openingId !== null) return;
+                  if (onOpenImport) onOpenImport(item);
+                  else if (item.localId) onOpenBook(item.localId);
+                };
                 return (
-                  <div key={`import-${item.id}`} className="flex min-w-0 flex-col gap-2 rounded-lg p-2" aria-busy="true">
+                  <div key={`import-${item.id}`} role={canOpen ? 'button' : undefined}
+                    tabIndex={canOpen ? 0 : undefined} aria-label={canOpen ? title : undefined}
+                    aria-disabled={canOpen ? openingId !== null : undefined} aria-busy="true"
+                    onClick={canOpen ? open : undefined}
+                    onKeyDown={canOpen ? e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } } : undefined}
+                    className={`group flex min-w-0 flex-col gap-2 rounded-lg p-2 ${canOpen ? 'cursor-pointer transition-colors hover:bg-muted/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary' : ''}`}>
                     <div className="relative flex aspect-[2/3] w-full items-center justify-center overflow-hidden rounded-md border border-border bg-muted opacity-50">
                       {cover ? (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img src={cover} alt="" className="h-full w-full object-cover" />
                       ) : <BookOpen className="size-8 animate-pulse text-muted-foreground" />}
                       {isPdfShelfBook(item) && <PdfCoverBadge />}
+                      {opening && <Loader2 className="absolute inset-0 m-auto h-6 w-6 animate-spin text-primary" />}
                     </div>
                     <span className="line-clamp-2 break-words text-sm font-medium text-muted-foreground">{title}</span>
                     <div className="text-xs text-muted-foreground">

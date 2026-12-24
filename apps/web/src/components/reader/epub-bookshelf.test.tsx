@@ -254,6 +254,36 @@ describe('provisional book cards', () => {
     expect(screen.queryByText('msg.epub_library_empty')).toBeNull();
   });
 
+  it('opens preparing and locally prepared cards without waiting for cloud sync', () => {
+    const open = vi.fn();
+    const first = { id: 1, fileName: 'First.epub', addedAt: 20 };
+    const pending = { id: 2, fileName: 'Second.epub', addedAt: 19, localId: 'second' };
+    renderShelf({ importing: [first, pending], onOpenImport: open });
+    fireEvent.click(screen.getByRole('button', { name: 'First' }));
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Second' }), { key: 'Enter' });
+    expect(open.mock.calls).toEqual([[first], [pending]]);
+  });
+
+  it('preserves the dropped-card positions through local preparation and upload completion', () => {
+    const first = { id: 1, fileName: 'First.epub', addedAt: 30, localId: 'first' };
+    const second = { id: 2, fileName: 'Second.epub', addedAt: 29, localId: 'second' };
+    const third = { id: 3, fileName: 'Third.epub', addedAt: 28 };
+    const firstBook = localBook({ id: 'first', fileName: 'First.epub', lastReadAt: 0, addedAt: 30 });
+    const secondBook = localBook({ id: 'second', fileName: 'Second.epub', lastReadAt: 0, addedAt: 29 });
+    const assertOrder = () => {
+      const cards = screen.getAllByRole('button').filter(el => ['First', 'Second', 'Third', 'First.epub', 'Second.epub'].includes(el.getAttribute('aria-label') ?? el.getAttribute('title') ?? ''));
+      expect(cards.map(el => (el.getAttribute('aria-label') ?? el.getAttribute('title'))?.replace(/\.epub$/, ''))).toEqual(['First', 'Second', 'Third']);
+    };
+    const open = vi.fn();
+    const props = { books: [secondBook, firstBook], l2Code: 'fr', onOpenBook: open, onOpenImport: open, onRemoveBook: vi.fn(), onRemoveBooks: vi.fn(), onFilesProcessed: vi.fn(), openingId: null };
+    const { rerender } = render(<EpubBookshelf {...props} importing={[first, second, third]} />);
+    assertOrder();
+    rerender(<EpubBookshelf {...props} importing={[second, third]} />);
+    assertOrder();
+    rerender(<EpubBookshelf {...props} importing={[third]} />);
+    assertOrder();
+  });
+
   it('uses the saved cover but suppresses the normal card and its reading progress until completion', () => {
     const book = localBook({ totalChars: 100, readChars: 35, coverUrl: 'cover.jpg' });
     const card = { id: 1, fileName: book.fileName, localId: book.id, title: 'Book A' };

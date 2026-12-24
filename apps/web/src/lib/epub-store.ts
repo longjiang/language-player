@@ -22,6 +22,7 @@
  *    transient, so the UI can offer the recovery (Remove → re-import).
  */
 
+import { sortBooksByRecency } from './book-shelf-recency';
 import { bookContentHash } from '@/lib/book-content-hash';
 import type { BookLocation } from '@/lib/epub-book-types';
 import { epubLog, epubStorageErr, epubWarn } from '@/lib/epub-log';
@@ -525,7 +526,7 @@ export async function listEpubs(): Promise<EpubSummary[]> {
     // Still show the shelf from the mirror so the reader is never a spinner.
     epubStorageErr(`could not open the library DB — listing from the metadata mirror instead: ${errText(err)}`);
     for (const meta of mirror.values()) summaries.push(normalizeSummary(meta));
-    return summaries.sort((a, b) => (b.lastReadAt ?? 0) - (a.lastReadAt ?? 0));
+    return summaries.sort(sortBooksByRecency);
   }
 
   try {
@@ -605,7 +606,7 @@ export async function listEpubs(): Promise<EpubSummary[]> {
     if (!seen.has(id)) await deleteMetaRow(id);
   }
 
-  summaries.sort((a, b) => (b.lastReadAt ?? 0) - (a.lastReadAt ?? 0));
+  summaries.sort(sortBooksByRecency);
   return summaries;
 }
 

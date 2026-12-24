@@ -123,7 +123,7 @@ export interface UseEpubReturn {
     page: number;
   } | null;
   /** Reload the bookshelf list from IndexedDB. */
-  refreshBooks: () => Promise<EpubSummary[]>;
+  refreshBooks: (opts?: { localOnly?: boolean }) => Promise<EpubSummary[]>;
   /** Open a stored book; returns the location to resume at (or null).
    *
    *  `quiet` reports a failure through the book's shelf badge only — no recovery
@@ -134,7 +134,7 @@ export interface UseEpubReturn {
   /** Search the open book's whole text, returning located snippets. */
   searchBook: (query: string) => Promise<EpubSearchResult[]>;
   /** Add a file to the bookshelf without opening it. */
-  addBook: (data: ArrayBuffer, fileName: string, importLanguage?: string | null) => Promise<{ id: string; title?: string; existing: boolean } | null>;
+  addBook: (data: ArrayBuffer, fileName: string, importLanguage?: string | null, addedAt?: number) => Promise<{ id: string; title?: string; existing: boolean } | null>;
   /** Remove a stored book from the bookshelf (deletes its handle + index). */
   removeBook: (id: string, options?: { localOnly?: boolean }) => Promise<void>;
   /** Remove several books with ONE shelf reload (the "remove all unreadable"
@@ -396,12 +396,12 @@ export function useEpub(): UseEpubReturn {
     return out;
   }, []);
 
-  const refreshBooks = useCallback(async (): Promise<EpubSummary[]> => {
+  const refreshBooks = useCallback(async (opts?: { localOnly?: boolean }): Promise<EpubSummary[]> => {
     let list = await listEpubs();
     // Old folder imports are named after a structural asset directory ("images",
     // "META-INF", …); rename them from the book's own title (ARCH-013 § Uploads).
     list = await repairBookNames(list);
-    list = await mergeRemoteProgress(list);
+    if (!opts?.localOnly) list = await mergeRemoteProgress(list);
     setBooks(list);
     setUnreadable((prev) => {
       const next: Record<string, EpubUnavailableKind> = {};
@@ -427,7 +427,9 @@ export function useEpub(): UseEpubReturn {
         records.push({ spineIndex: i, text, starts });
         totalChars += text.length;
       }
-      indexRef.current = records;
+      // Importing another book behind an open reader must not replace
+      // its live search or progress index. Every index is stored by id.
+      if (currentBookIdRef.current === id) indexRef.current = records;
       await saveBookIndex(id, records);
       epubLog(`search index complete: ${records.length} spines, ${totalChars} chars`);
       // The record may itself be unreadable (its blob file is gone): the index
@@ -487,7 +489,7 @@ export function useEpub(): UseEpubReturn {
     data: ArrayBuffer,
     fName: string,
     importLanguage?: string | null,
-    opts?: { skipExisting?: boolean },
+    opts?: { skipExisting?: boolean; addedAt?: number },
   ): Promise<{ b: EpubBook | null; id: string; existing: boolean } | null> => {
     const id = await sha256Hex(data);
     setError(null);
@@ -523,7 +525,8 @@ export function useEpub(): UseEpubReturn {
         ? normalizeLanguageCode(importLanguage)
         : existing?.meta.language ?? null,
       coverUrl: b.coverUrl,
-      lastReadAt: Date.now(),
+      lastReadAt: opts?.addedAt === undefined ? Date.now() : 0,
+      ...(opts?.addedAt === undefined ? {} : { addedAt: opts.addedAt }),
     });
     // Warm the search index in the background unless a fresh one is cached.
     // Failure is non-fatal (the search rebuilds on demand), but it must not
@@ -730,6 +733,7 @@ export function useEpub(): UseEpubReturn {
     data: ArrayBuffer,
     fName: string,
     importLanguage?: string | null,
+    addedAt?: number,
   ): Promise<{ id: string; title?: string; existing: boolean } | null> => {
     if (/\.pdf$/i.test(fName)) {
       // PDF: first page rendered at import becomes the shelf cover; the
@@ -747,7 +751,7 @@ export function useEpub(): UseEpubReturn {
       // duplicate handle, no re-cover render).
       if (existing) {
         epubLog(`import "${fName}" — PDF already in library, skipped (${id})`);
-        await refreshBooks();
+        await refreshBooks({ localOnly: addedAt !== undefined });
         return { id, existing: true };
       }
       let coverUrl: string | null = null;
@@ -769,14 +773,15 @@ export function useEpub(): UseEpubReturn {
           : null,
         coverUrl,
         lastReadAt: 0,
+        ...(addedAt === undefined ? {} : { addedAt }),
       });
       clearUnreadable(id);
-      await refreshBooks();
+      await refreshBooks({ localOnly: addedAt !== undefined });
       return { id, existing: false };
     }
-    const parsed = await parseAndStore(data, fName, importLanguage, { skipExisting: true });
+    const parsed = await parseAndStore(data, fName, importLanguage, { skipExisting: true, addedAt });
     if (!parsed) return null;
-    await refreshBooks();
+    await refreshBooks({ localOnly: addedAt !== undefined });
     return { id: parsed.id, title: parsed.b?.title, existing: parsed.existing };
   }, [parseAndStore, refreshBooks, clearUnreadable]);
 

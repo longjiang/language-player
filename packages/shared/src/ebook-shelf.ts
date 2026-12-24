@@ -85,6 +85,8 @@ export async function syncBookCovers(
 export interface BookImport {
   id: number;
   fileName: string;
+  /** Selection timestamp, independent of preparation and upload completion. */
+  addedAt?: number;
   localId?: string;
   sha256?: string;
   title?: string;
@@ -105,10 +107,10 @@ export function createBookImports(publish: (items: BookImport[]) => void) {
   let tail = Promise.resolve();
   const emit = () => publish([...cards.values()]);
   return {
-    begin(fileNames: string[]) {
-      const handles = fileNames.map(fileName => {
+    begin(fileNames: string[], droppedAt?: number) {
+      const handles = fileNames.map((fileName, index) => {
         const id = ++nextId;
-        cards.set(id, { id, fileName });
+        cards.set(id, { id, fileName, ...(droppedAt === undefined ? {} : { addedAt: droppedAt - index }) });
         const update = (patch: Partial<BookImport>) => {
           const item = cards.get(id);
           if (!item) return;
@@ -117,6 +119,8 @@ export function createBookImports(publish: (items: BookImport[]) => void) {
         };
         const finish = () => { if (cards.delete(id)) emit(); };
         return {
+          id,
+          addedAt: droppedAt === undefined ? undefined : droppedAt - index,
           update,
           finish,
           upload(

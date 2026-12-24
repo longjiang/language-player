@@ -245,10 +245,25 @@ while earlier ones upload. Show Upload pending with an empty bar until a
 book's turn. While uploading, show the percentage of bytes acknowledged in
 2 MiB multipart chunks, reserving 100% for completion. Use the reading-progress
 slot without changing the saved reading position. Suppress duplicate local and
-remote tiles during import. Once a local row exists, render its dimmed cover in the normal shelf sort order. Upload progress and completion change the card in place. On success or reconciliation, restore the normal
+remote tiles during import. Once a local row exists, render its dimmed cover in the normal shelf sort order. Upload progress and completion change the card in place. On web, the sort key is the later of the original selection date and last reading date, descending. Within one selection preserve the order of files in the drop. Persist the original drop timestamp on the local record instead of deriving it from preparation or upload completion; only opening/reading can change recency. On success or reconciliation, restore the normal
 card with its offline check and reading progress. Skip duplicate placeholders
 and remove unreadable inputs without blocking the rest of the batch. Keep
 existing plan-limit handling. Images retain their existing import stages.
+
+**Open while importing (web, 2026-12-24).** Every valid file selected or
+dropped onto the bookshelf gets its provisional filename card immediately.
+The card remains openable throughout preparation, upload pending, and uploading.
+Tapping a not-yet-prepared card promotes that book to the next local preparation
+slot; the in-progress preparation can finish, but no cloud transfer is awaited.
+Once its canonical local bytes are saved, open the normal local reader and keep
+preparation and one-at-a-time cloud transfer running behind it, preserving original selection order even when local preparation is promoted. Repeated taps
+must not start duplicate reads, imports or uploads. A duplicate opens the
+existing local record. At the end of local preparation, list all skipped
+duplicates, named by their selected filenames, in one localized import dialog:
+these books already exist on the bookshelf and will not be imported again.
+Nonduplicates continue preparing/uploading even when the dialog is open.
+Failures use the existing import dialog and rollback rules. Background indexing of another imported title must never replace the
+open book’s active search/progress index.
 
 **New book imports (web and mobile, revised 2026-12-17).** After reconciliation, a failed
 upload immediately removes the new library copy and provisional card. Show an import error

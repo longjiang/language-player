@@ -79,6 +79,7 @@ export interface UseShelfResult {
     l2: string;
     mime: string;
     title?: string;
+    addedAt?: number;
     onProgress?: (fraction: number) => void;
   }) => Promise<{ ok: boolean; error?: string }>;
   /**
@@ -311,9 +312,10 @@ export function useShelf(watchBooks = false): UseShelfResult {
       l2: string;
       mime: string;
       title?: string;
+      addedAt?: number;
       onProgress?: (fraction: number) => void;
     }): Promise<{ ok: boolean; error?: string }> => {
-      const { sha256, bytes, fileName, l2: bookL2, mime, title, onProgress } = input;
+      const { sha256, bytes, fileName, l2: bookL2, mime, title, addedAt, onProgress } = input;
       let serverLimit: number | undefined;
       try {
         onProgress?.(0);
@@ -323,6 +325,7 @@ export function useShelf(watchBooks = false): UseShelfResult {
           l2: bookL2,
           byteSize: bytes.byteLength,
           title: title ?? fileName.replace(/\.[^.]+$/, ''),
+          addedAt,
         });
         serverLimit = init.limit;
         if (init.duplicate) {
@@ -345,6 +348,7 @@ export function useShelf(watchBooks = false): UseShelfResult {
           bytes: new Blob([bytes], { type: mime }),
           l2: bookL2,
           title: title ?? fileName.replace(/\.[^.]+$/, ''),
+          addedAt,
           onProgress,
         });
         setAvailableOffline(sha256, true);
@@ -401,6 +405,7 @@ export function useShelf(watchBooks = false): UseShelfResult {
       l2: string;
       mime: string;
       title?: string;
+      addedAt?: number;
       onProgress?: (fraction: number) => void;
     }): Promise<{ ok: boolean; error?: string }> => {
       // Join the upload already running for this book instead of starting a
@@ -451,6 +456,7 @@ export function useShelf(watchBooks = false): UseShelfResult {
           fileName: meta.fileName,
           l2: meta.language ?? '',
           mime: meta.format === 'pdf' ? 'application/pdf' : 'application/epub+zip',
+          addedAt: meta.addedAt,
         });
         return result.ok;
       } finally {

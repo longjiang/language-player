@@ -33,6 +33,7 @@ import type { ShelfItem } from '@langplayer/shared';
 import { EBOOK_SYNC_MAX_BYTES, FREE_SHELF_PER_LANGUAGE, PRO_SHELF_PER_LANGUAGE } from '@langplayer/shared';
 import type { EpubSummary } from '@/lib/epub-store';
 import { loadEpub } from '@/lib/epub-store';
+import { createBookPreparationQueue, createBookTransferScheduler } from '@/lib/book-preparation-queue';
 import type { BookLocation, TocMarker } from '@/lib/epub-book-types';
 import type { EpubFileError, EpubUploadResult } from '@/components/reader/epub-upload';
 import type { EpubSearchMatch, EpubSearchResult } from '@/hooks/use-epub';
@@ -120,6 +121,8 @@ export default function EpubPage() {
   const shelf = useShelf(true);
   const [importing, setImporting] = useState<BookImport[]>([]);
   const [imports] = useState(() => createBookImports(setImporting));
+  const [preparations] = useState(createBookPreparationQueue);
+  const [scheduleTransfer] = useState(createBookTransferScheduler);
   const pickedHere = useRef(new Set<string>());
   /** Stable callback, destructured so the retry-pass effect can depend on it. */
   const syncLocalOnlyBooks = shelf.syncLocalOnlyBooks;
@@ -163,6 +166,7 @@ export default function EpubPage() {
    *  import the file again. */
   const failedOpenId = epub.openFailureId;
   const [importFailures, setImportFailures] = useState<EpubFileError[]>([]);
+  const [importDuplicates, setImportDuplicates] = useState<string[]>([]);
   const [location, setLocation] = useState<BookLocation | null>(null);
   /** Active search-match highlight (block + char range), if any. */
   const [highlight, setHighlight] = useState<EpubSearchMatch | null>(null);
@@ -463,84 +467,126 @@ export default function EpubPage() {
   }, [router, l1.code, l2.code, epub, currentSpineHref, gotoLocation, pushHistory, location]);
 
   const handleFilesProcessed = useCallback(async ({ files, failures }: EpubUploadResult) => {
-    const cards = imports.begin(files.map(file => file.fileName));
+    const cards = imports.begin(files.map(file => file.fileName), Date.now());
     const failed = [...failures];
-    const seen = new Set<string>();
-    for (const [index, source] of files.entries()) {
+    const duplicates = new Map<number, string>();
+    const seen = new Map<string, string>();
+    await Promise.all(files.map((source, index) => {
       const card = cards[index]!;
       const { fileName, fileSize } = source;
-      try {
-        const rejectSize = (size: number) => {
-          failed.push({ fileName, fileSize: size, reasonKey: 'msg.sync_shelf_reason_size',
-            reasonValues: { size: String(EBOOK_SYNC_MAX_BYTES / (1024 * 1024)) } });
+      let startTransfer: (() => void) | undefined;
+      const prepared = preparations.enqueue(card.id, async () => {
+        try {
+          const rejectSize = (size: number) => {
+            failed.push({ fileName, fileSize: size, reasonKey: 'msg.sync_shelf_reason_size',
+              reasonValues: { size: String(EBOOK_SYNC_MAX_BYTES / (1024 * 1024)) } });
+            card.finish();
+          };
+          if (!/\.zip$/i.test(fileName) && fileSize > EBOOK_SYNC_MAX_BYTES) {
+            rejectSize(fileSize);
+            return null;
+          }
+          const raw = await source.read();
+          if (!raw) {
+            failed.push({ fileName, fileSize, reasonKey: 'msg.epub_not_supported' });
+            card.finish();
+            return null;
+          }
+          const file = await normalizeBookImport(raw.data, raw.fileName);
+          if (file.data.byteLength > EBOOK_SYNC_MAX_BYTES) {
+            rejectSize(file.data.byteLength);
+            return null;
+          }
+          const sha256 = await sha256OfBlob(new Blob([file.data]));
+          const duplicateId = seen.get(sha256);
+          if (duplicateId) {
+            duplicates.set(index, fileName);
+            card.finish();
+            return duplicateId;
+          }
+          card.update({ sha256, fileName: file.fileName });
+          const added = await epub.addBook(file.data, file.fileName, l2.code, card.addedAt);
+          if (!added) {
+            failed.push({
+              fileName, fileSize, reasonKey: 'msg.file_open_failed',
+              reasonValues: { format: /\.pdf$/i.test(file.fileName) ? 'PDF' : 'EPUB' },
+            });
+            card.finish();
+            return null;
+          }
+          seen.set(sha256, added.id);
+          if (added.existing) {
+            duplicates.set(index, fileName);
+            card.finish();
+            return added.id;
+          }
+          pickedHere.current.add(added.id);
+          const name = file.fileName;
+          card.update({ localId: added.id, title: added.title });
+          // Read from storage at the head of the queue so a large selection
+          // doesn't retain every ArrayBuffer while the network catches up.
+          const original = added.id !== sha256 ? file.data : undefined;
+          startTransfer = () => { void card.upload(async onProgress => {
+            const bytes = original ?? (await loadEpub(added.id))?.data;
+            if (!bytes) throw new Error('Missing local book');
+            const result = await shelf.syncImportedBook({
+              newImport: true, sha256, bytes, fileName: name, l2: l2.code, onProgress,
+              addedAt: card.addedAt,
+              mime: /\.pdf$/i.test(name) ? 'application/pdf' : 'application/epub+zip',
+            });
+            if (!result.ok) throw new Error(result.error);
+          }, async error => {
+            epubLog(`rolling back new book upload: ${errMsg(error)}`);
+            clearUploadFailed(sha256);
+            await epub.removeBook(added.id, { localOnly: true }).catch(err => {
+              epubStorageErr(`book rollback failed: ${errMsg(err)}`);
+            });
+            setImportFailures(prev => [...prev, { fileName, fileSize, reasonKey: 'msg.book_upload_failed' }]);
+          }); };
+          return added.id;
+        } catch (err) {
           card.finish();
-        };
-        if (!/\.zip$/i.test(fileName) && fileSize > EBOOK_SYNC_MAX_BYTES) {
-          rejectSize(fileSize);
-          continue;
+          epubStorageErr(`book import failed: ${errMsg(err)}`);
+          failed.push({ fileName, fileSize, reasonKey: 'msg.epub_file_unreadable' });
+          return null;
         }
-        const raw = await source.read();
-        if (!raw) {
-          failed.push({ fileName, fileSize, reasonKey: 'msg.epub_not_supported' });
-          card.finish();
-          continue;
-        }
-        const file = await normalizeBookImport(raw.data, raw.fileName);
-        if (file.data.byteLength > EBOOK_SYNC_MAX_BYTES) {
-          rejectSize(file.data.byteLength);
-          continue;
-        }
-        const sha256 = await sha256OfBlob(new Blob([file.data]));
-        if (seen.has(sha256)) {
-          card.finish();
-          continue;
-        }
-        card.update({ sha256, fileName: file.fileName });
-        const added = await epub.addBook(file.data, file.fileName, l2.code);
-        if (!added) {
-          failed.push({
-            fileName, fileSize, reasonKey: 'msg.file_open_failed',
-            reasonValues: { format: /\.pdf$/i.test(file.fileName) ? 'PDF' : 'EPUB' },
-          });
-          card.finish();
-          continue;
-        }
-        seen.add(sha256);
-        if (added.existing) {
-          card.finish();
-          continue;
-        }
-        pickedHere.current.add(added.id);
-        const name = file.fileName;
-        card.update({ localId: added.id, title: added.title });
-        // Read from storage at the head of the queue so a large selection
-        // doesn't retain every ArrayBuffer while the network catches up.
-        const original = added.id !== sha256 ? file.data : undefined;
-        void card.upload(async onProgress => {
-          const bytes = original ?? (await loadEpub(added.id))?.data;
-          if (!bytes) throw new Error('Missing local book');
-          const result = await shelf.syncImportedBook({
-            newImport: true, sha256, bytes, fileName: name, l2: l2.code, onProgress,
-            mime: /\.pdf$/i.test(name) ? 'application/pdf' : 'application/epub+zip',
-          });
-          if (!result.ok) throw new Error(result.error);
-        }, async error => {
-          epubLog(`rolling back new book upload: ${errMsg(error)}`);
-          clearUploadFailed(sha256);
-          await epub.removeBook(added.id, { localOnly: true }).catch(err => {
-            epubStorageErr(`book rollback failed: ${errMsg(err)}`);
-          });
-          setImportFailures(prev => [...prev, { fileName, fileSize, reasonKey: 'msg.book_upload_failed' }]);
-        });
-      } catch (err) {
-        card.finish();
-        epubStorageErr(`book import failed: ${errMsg(err)}`);
-        failed.push({ fileName, fileSize, reasonKey: 'msg.epub_file_unreadable' });
-      }
-    }
+      });
+      // Register immediately, in drop order; preparation may finish out of
+      // order when the user selects a later book, but transfers do not.
+      void scheduleTransfer(prepared, () => startTransfer?.());
+      return prepared;
+    }));
     epub.clearError();
     if (failed.length) setImportFailures(prev => [...prev, ...failed]);
-  }, [epub, imports, l2.code, shelf]);
+    if (duplicates.size) setImportDuplicates(prev => [...prev, ...[...duplicates.entries()].sort(([a], [b]) => a - b).map(([, name]) => name)]);
+  }, [epub, imports, l2.code, preparations, scheduleTransfer, shelf]);
+
+  const handleOpenImport = useCallback(async (item: BookImport) => {
+    if (openingIdRef.current !== null) return;
+    if (item.localId) {
+      await handleOpenBook(item.localId);
+      return;
+    }
+    const preparation = preparations.prioritize(item.id);
+    if (!preparation) return;
+    // Reuse the usual open guard during preparation. Opening must wait for
+    // the local write, not for the independent sequential upload queue.
+    const provisionalId = `import-${item.id}`;
+    openingIdRef.current = provisionalId;
+    setOpeningId(provisionalId);
+    try {
+      const id = await preparation;
+      if (id) {
+        openingIdRef.current = null;
+        await handleOpenBook(id);
+      }
+    } finally {
+      if (openingIdRef.current === provisionalId) {
+        openingIdRef.current = null;
+        setOpeningId(null);
+      }
+    }
+  }, [handleOpenBook, preparations]);
 
   // Close the book and return to the bookshelf (the handle is kept).
   const handleClose = useCallback(async () => {
@@ -1082,6 +1128,7 @@ export default function EpubPage() {
                 importing={importing}
                 l2Code={l2.code}
                 onOpenBook={handleOpenBook}
+                onOpenImport={handleOpenImport}
                 onRemoveBook={handleRemoveBook}
                 onRemoveBooks={handleRemoveBooks}
                 onFilesProcessed={handleFilesProcessed}
@@ -1149,7 +1196,8 @@ export default function EpubPage() {
           {/* Import failure dialog */}
           <EpubImportDialog
             failures={importFailures}
-            onClose={() => setImportFailures([])}
+            duplicates={importDuplicates}
+            onClose={() => { setImportFailures([]); setImportDuplicates([]); }}
           />
         </>
       )}
