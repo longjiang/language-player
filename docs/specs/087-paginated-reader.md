@@ -372,3 +372,16 @@ measuring-window prop still defaulted.
 ## Read-aloud playback (web and mobile)
 
 The complete cross-platform speech behavior, controls, voice picker, enhanced provider, cache and language-mapping requirements are now centralized in [SPEC-150 — Speech and Continuous Reading](150-continuous-reading-speech.md). Reader-specific pagination and text layout remain governed by this spec.
+
+### Translation loading geometry (2026-12-24)
+
+With translations enabled, preserve the side-by-side source/translation column
+widths, outer insets, top alignment, and divider footprint before and during
+loading and once translation arrives. The web skeleton previously omitted
+the draggable divider, changing source wrapping as the translation loaded;
+mobile already included it during loading but could collapse the side column
+before a request or after failure. Keep the same layout on both clients even
+when the translation is temporarily absent. Disable the side column only
+when translation is off or the reader uses the narrow stacked layout. Actual
+translation length and baseline alignment may still change block height; do
+not artificially truncate translated text to match a skeleton.

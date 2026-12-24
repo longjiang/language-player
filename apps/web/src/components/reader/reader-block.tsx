@@ -132,6 +132,7 @@ export function ReaderTextBlock({
           sideBySideBreakpoint="md"
           sideBySideGapPx={sideBySideGapPx}
           loading={isLoading}
+          reserveTranslationColumn={showTranslation}
         >
           <Tag
             className={blockClass(block)}

@@ -1739,7 +1739,9 @@ function renderBlock(
         <TranslationSkeleton text={block.text} />
       </View>
     ) : null;
-    const sideBySide = translationSideBySide && transEl;
+    // Reserve the exact same two-column geometry before, during and after
+    // a translation request, even if it has not started or failed.
+    const sideBySide = translationSideBySide && showTranslation;
     // SPEC-082 Task 3: resizable text|translation split. The handle renders
     // between the columns when a change handler is wired (side-by-side active).
     const splitHandle = sideBySide && onSplitChange ? (

@@ -77,3 +77,29 @@ it('stops when the underlying review card changes rather than automatically read
   expect(mocks.speak).toHaveBeenCalledTimes(1);
   expect(screen.queryByRole('group', { name: 'action.speak' })).toBeNull();
 });
+
+it('keeps reader column geometry and split handle unchanged before, during and after translation', () => {
+  const props = {
+    text: 'La biblioteca abre todos los días.', l2Code: 'es',
+    sideBySideBreakpoint: 'md' as const, translationSplit: 0.55,
+    onTranslationSplitChange: vi.fn(), reserveTranslationColumn: true,
+  };
+  const view = render(<TextActionMenu {...props}><span>Source</span></TextActionMenu>);
+  const sourceColumn = screen.getByText('Source').parentElement!;
+  const layout = sourceColumn.parentElement!;
+  const translation = layout.querySelector<HTMLElement>('[data-reader-translation-column]')!;
+  const divider = layout.querySelector('[data-reader-translation-divider]')!;
+  expect(divider).toBeTruthy();
+  expect(layout.className).toContain('md:items-start');
+  expect(sourceColumn.style.flexGrow).toBe('0.55');
+  expect(Number(translation.style.flexGrow)).toBeCloseTo(0.45);
+  expect(translation.textContent).toBe('');
+  const geometry = [layout.className, sourceColumn.style.cssText, translation.style.flexGrow, translation.style.flexBasis, divider.className];
+  view.rerender(<TextActionMenu {...props} loading><span>Source</span></TextActionMenu>);
+  expect(layout.querySelector('.animate-pulse')).toBeTruthy();
+  expect([layout.className, sourceColumn.style.cssText, translation.style.flexGrow, translation.style.flexBasis, divider.className]).toEqual(geometry);
+  view.rerender(<TextActionMenu {...props} translationAligned={{ text: 'The library opens every day.', map: null, active: null }}><span>Source</span></TextActionMenu>);
+  expect(screen.getByText('The library opens every day.')).toBeTruthy();
+  expect(layout.querySelector('[data-reader-translation-column]')).toBe(translation);
+  expect([layout.className, sourceColumn.style.cssText, translation.style.flexGrow, translation.style.flexBasis, divider.className]).toEqual(geometry);
+});

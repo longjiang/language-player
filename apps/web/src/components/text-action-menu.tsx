@@ -86,6 +86,8 @@ interface TextActionMenuProps {
   translationFontSize?: number;
   /** When true and no translation, show skeleton placeholder lines. */
   loading?: boolean;
+  /** Readers reserve the same translation column geometry while awaiting text. */
+  reserveTranslationColumn?: boolean;
   /** Per-line baseline alignment (readers): the translation column is sliced
    *  into its visual lines and each line is baseline-aligned to the L2
    *  block's line grid (same leading, top-aligned). Replaces `translation`
@@ -133,6 +135,7 @@ export function TextActionMenu({
   translationFactor,
   translationFontSize,
   loading = false,
+  reserveTranslationColumn = false,
   translationAligned = null,
   translationSplit,
   onTranslationSplitChange,
@@ -185,7 +188,8 @@ export function TextActionMenu({
   // A side column renders either the real translation (`renderColumn`) or the
   // loading skeleton while a translation is in flight.
   const loadingColumn = showTranslation && loading && !translation && !aligned;
-  const hasSideColumn = renderColumn || loadingColumn;
+  const hasSideColumn = renderColumn || loadingColumn || (showTranslation && reserveTranslationColumn);
+  const alignedReaderLayout = !!aligned || reserveTranslationColumn;
   // Translation content is L1, not L2. Tag it explicitly so browsers choose
   // the user's regional glyph domain (e.g. zh-Hans) instead of inheriting the
   // browser/device language, which can make Chinese glyphs render as Japanese.
@@ -291,7 +295,7 @@ export function TextActionMenu({
         ref={wrapperRef}
         className={centered
           ? 'col-start-2 min-w-0 max-w-full flex flex-col items-center gap-y-1'
-          : contentLayoutClass ?? `flex-1 min-w-0 flex flex-col gap-y-2 ${translationBelow ? '' : `${sideBySideBreakpoint}:flex-row ${sideBySideGapClass}`} ${aligned && !translationBelow ? `${sideBySideBreakpoint}:items-start` : translationBelow ? '' : `${sideBySideBreakpoint}:items-center`}`}
+          : contentLayoutClass ?? `flex-1 min-w-0 flex flex-col gap-y-2 ${translationBelow ? '' : `${sideBySideBreakpoint}:flex-row ${sideBySideGapClass}`} ${alignedReaderLayout && !translationBelow ? `${sideBySideBreakpoint}:items-start` : translationBelow ? '' : `${sideBySideBreakpoint}:items-center`}`}
         style={sideBySideGapStyle}
       >
         <div
@@ -302,15 +306,16 @@ export function TextActionMenu({
         >
           {children}
         </div>
-        {resizable && renderColumn && !translationBelow && (
+        {resizable && hasSideColumn && !translationBelow && (
           <TranslationSplitHandle
             ratio={translationSplit!}
             onChange={onTranslationSplitChange!}
             onCommit={onTranslationSplitCommit}
           />
         )}
-        {renderColumn && (
+        {hasSideColumn && (
           <div
+            data-reader-translation-column={reserveTranslationColumn || undefined}
             className={centered
               ? `w-full whitespace-pre-line text-center text-muted-foreground ${translationClass}`
               : `min-w-0 whitespace-pre-line ${translationBelow ? '' : `${sideBySideBreakpoint}:pt-0`} text-muted-foreground ${translationClass}`}
@@ -324,7 +329,7 @@ export function TextActionMenu({
                 : { fontSize: `${translationFontSize ?? (translationRatio * l2Scale)}rem`, flexBasis: 0, flexGrow: trGrow, flexShrink: 1, lineHeight: scaleLeading ? stackedLeading : translationLeading }
             }
           >
-            {useAlignedTranslation ? (
+            {useAlignedTranslation && aligned ? (
               <AlignedTranslation
                 text={aligned.text}
                 map={aligned.map}
@@ -333,26 +338,16 @@ export function TextActionMenu({
                 anchorRef={l2Ref}
                 translationFactor={translationRatio}
               />
-            ) : aligned ? (
+            ) : renderColumn && aligned ? (
               <SegmentedTranslation text={aligned.text} map={aligned.map} active={aligned.active} />
-            ) : typeof translation === 'string' ? renderInlineMarkdown(translation) : translation}
-          </div>
-        )}
-        {loadingColumn && (
-          <div
-            className={centered
-              ? `w-full text-center ${translationClass || 'text-sm'}`
-              : `min-w-0 pt-1 ${translationBelow ? '' : `${sideBySideBreakpoint}:pt-0`} ${translationClass || 'text-sm'}`}
-            lang={translationGlyphLang}
-            dir={translationDir}
-            style={centered
-              ? { fontSize: `${translationFontSize ?? (translationRatio * l2Scale)}rem`, lineHeight: scaleLeading ? stackedLeading : translationLeading }
-              : { fontSize: `${translationFontSize ?? (translationRatio * l2Scale)}rem`, flexBasis: 0, flexGrow: trGrow, flexShrink: 1, lineHeight: translationLeading }}
-          >
-            <TranslationSkeleton
-              text={text}
-              className={translationClass.includes('text-center') ? 'items-center' : ''}
-            />
+            ) : renderColumn ? (
+              typeof translation === 'string' ? renderInlineMarkdown(translation) : translation
+            ) : loadingColumn ? (
+              <TranslationSkeleton
+                text={text}
+                className={translationClass.includes('text-center') ? 'items-center' : ''}
+              />
+            ) : null}
           </div>
         )}
       </div>
