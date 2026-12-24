@@ -2,6 +2,7 @@
 
 import type { ReaderSpeechCallbacks, ReaderSpeechSession } from '@langplayer/utils';
 import { authenticatedFetch } from '@/lib/authenticated-fetch';
+import { getAuthTokens } from '@/lib/auth-tokens';
 import { PYTHON_API_URL } from '@/lib/api-url';
 
 export interface GiggyReaderVoice {
@@ -59,6 +60,53 @@ export async function listGiggyReaderVoices(query: string, offset: number, signa
   };
 }
 
+// Browser-only bounded LRU. Clear on any access-token change, including logout;
+// the durable shared cache is server-side and only accessible after auth.
+const recentAudio = new Map<string, Blob>();
+let recentToken: string | null = null;
+const MAX_RECENT_BYTES = 8 * 1024 * 1024;
+const MAX_RECENT_ENTRIES = 24;
+
+function currentCacheToken() {
+  const { accessToken, expiresAt } = getAuthTokens();
+  const token = accessToken && (!expiresAt || expiresAt > Date.now()) ? accessToken : null;
+  if (recentToken !== token) {
+    recentAudio.clear();
+    recentToken = token;
+  }
+  return token;
+}
+
+async function loadReaderAudio(text: string, voice: GiggyReaderVoice, signal: AbortSignal): Promise<Blob> {
+  const token = currentCacheToken();
+  const cacheKey = JSON.stringify([voice.id, voice.ticket, text]);
+  const hit = token ? recentAudio.get(cacheKey) : undefined;
+  if (hit) {
+    recentAudio.delete(cacheKey);
+    recentAudio.set(cacheKey, hit);
+    return hit;
+  }
+  const response = await authenticatedFetch(`${PYTHON_API_URL}/reader-speech/synthesize`, {
+    method: 'POST',
+    signal,
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ l2: 'es', text, voiceId: voice.id, ticket: voice.ticket }),
+  });
+  if (!response.ok || !response.headers.get('Content-Type')?.startsWith('audio/mpeg')) throw new Error('Unavailable');
+  const blob = await response.blob();
+  if (token && token === currentCacheToken() && !signal.aborted && blob.size <= MAX_RECENT_BYTES) {
+    recentAudio.set(cacheKey, blob);
+    let size = Array.from(recentAudio.values()).reduce((total, entry) => total + entry.size, 0);
+    while (recentAudio.size > MAX_RECENT_ENTRIES || size > MAX_RECENT_BYTES) {
+      const oldest = recentAudio.keys().next().value;
+      if (oldest === undefined) break;
+      size -= recentAudio.get(oldest)?.size ?? 0;
+      recentAudio.delete(oldest);
+    }
+  }
+  return blob;
+}
+
 /** This session owns its network request, MP3 and playback; no speculative calls. */
 export function startGiggyReaderSpeech(
   text: string,
@@ -106,14 +154,7 @@ export function startGiggyReaderSpeech(
 
   void (async () => {
     try {
-      const response = await authenticatedFetch(`${PYTHON_API_URL}/reader-speech/synthesize`, {
-        method: 'POST',
-        signal: controller.signal,
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ l2: 'es', text, voiceId: voice.id, ticket: voice.ticket }),
-      });
-      if (!response.ok || !response.headers.get('Content-Type')?.startsWith('audio/mpeg')) throw new Error('Unavailable');
-      const blob = await response.blob();
+      const blob = await loadReaderAudio(text, voice, controller.signal);
       if (closed || !current()) { finish(false); return; }
       clearTimeout(timeout);
       objectUrl = URL.createObjectURL(blob);

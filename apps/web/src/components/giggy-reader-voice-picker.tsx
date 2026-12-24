@@ -55,7 +55,7 @@ export function GiggyReaderVoicePicker({ preview, stop, isSpeaking }: Props) {
   return (
     <div className="space-y-2 border-t border-border pt-3">
       <label className="text-sm font-medium text-muted-foreground" htmlFor="giggy-reader-voice">Continuous reading voice</label>
-      <p className="text-xs text-muted-foreground">Spanish cloud voice pilot. Selecting Giggy sends spoken sentences to its service; system pronunciation is unchanged.</p>
+      <p className="text-xs text-muted-foreground">Spanish cloud voice pilot. Selecting Giggy sends spoken sentences to its service; repeated audio is cached. System pronunciation is unchanged.</p>
       <form className="flex items-center gap-2" onSubmit={event => {
         event.preventDefault();
         setOffset(0);
@@ -112,9 +112,10 @@ export function GiggyReaderVoicePicker({ preview, stop, isSpeaking }: Props) {
           );
         }} disabled={loading || error}
           className="rounded-md border border-border px-3 py-2 text-sm hover:bg-muted disabled:opacity-50">
-          {isSpeaking ? 'Stop preview' : 'Test cloud voice (uses credits)'}
+          {isSpeaking ? 'Stop preview' : 'Test cloud voice'}
         </button>}
       </div>
+      {selected && <p className="text-xs text-muted-foreground">The first generation uses credits; cached replays are free.</p>}
       {previewFailed && <p role="status" className="text-xs text-muted-foreground">Cloud preview stopped or was unavailable. Try the system voice or choose another narrator.</p>}
     </div>
   );

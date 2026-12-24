@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { eligibleGiggySentence, getGiggyReaderVoice, selectGiggyReaderVoice, startGiggyReaderSpeech, listGiggyReaderVoices, type GiggyReaderVoice } from './giggy-reader';
 import { authenticatedFetch } from '@/lib/authenticated-fetch';
+import { setAuthTokens } from '@/lib/auth-tokens';
 
 vi.mock('@/lib/authenticated-fetch', () => ({ authenticatedFetch: vi.fn() }));
 const fetchMock = vi.mocked(authenticatedFetch);
@@ -30,6 +31,7 @@ describe('Giggy Spanish continuous-reader pilot', () => {
     Object.defineProperty(URL, 'createObjectURL', { value: vi.fn(() => 'blob:audio'), configurable: true });
     Object.defineProperty(URL, 'revokeObjectURL', { value: vi.fn(), configurable: true });
     window.sessionStorage.clear();
+    setAuthTokens(null, null);
   });
   afterEach(() => {
     vi.unstubAllGlobals();
@@ -99,4 +101,26 @@ describe('Giggy Spanish continuous-reader pilot', () => {
     expect(callbacks.onDone).not.toHaveBeenCalled();
     expect(callbacks.onInterrupted).toHaveBeenCalledOnce();
   });
+
+  it('replays the same sentence and voice from browser memory; account changes bypass it', async () => {
+    setAuthTokens('test-owner-session-a', null);
+    fetchMock.mockImplementation(async () => mp3());
+    const first = startGiggyReaderSpeech(SENTENCE, VOICE, 1, { onDone: vi.fn(), onInterrupted: vi.fn() }, () => true, vi.fn());
+    await settle();
+    await settle();
+    FakeAudio.created[0]!.onended?.();
+    const next = startGiggyReaderSpeech(SENTENCE, VOICE, 0.75, { onDone: vi.fn(), onInterrupted: vi.fn() }, () => true, vi.fn());
+    await settle();
+    expect(fetchMock).toHaveBeenCalledOnce();
+    expect(FakeAudio.created[1]!.playbackRate).toBe(0.75);
+    next.cancel();
+    setAuthTokens('test-owner-session-b', null);
+    const other = startGiggyReaderSpeech(SENTENCE, VOICE, 1, { onDone: vi.fn(), onInterrupted: vi.fn() }, () => true, vi.fn());
+    await settle();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    first.cancel();
+    other.cancel();
+    setAuthTokens(null, null);
+  });
+
 });
