@@ -1,0 +1,36 @@
+'use client';
+
+import { useRef } from 'react';
+import { ChevronLeft, ChevronRight, Pause, Play, Speech, X } from 'lucide-react';
+import type { ReaderPlayback } from '@langplayer/utils';
+import { Button } from '@/components/ui/button';
+import { useT } from '@/hooks/use-t';
+
+export function ReaderSpeechPlaybackBar({ playback, onSettings, onClose }: {
+  playback: ReaderPlayback;
+  onSettings: () => void;
+  onClose?: () => void;
+}) {
+  const t = useT();
+  const pressed = useRef<typeof playback.state>(null);
+  if (!playback.state) return null;
+  const playing = playback.state.playing;
+  const loading = playing && (playback.audioLoading || playback.waiting);
+  const move = (direction: -1 | 1) => {
+    const expected = pressed.current ?? playback.state;
+    pressed.current = null;
+    playback.move(direction, false, expected);
+  };
+  return (
+    <div className="pointer-events-auto flex items-center gap-1 rounded-full border border-border bg-card p-1 shadow-lg" role="group" aria-label={t('action.speak')} onClick={event => event.stopPropagation()}>
+      <Button variant="ghost" size="icon" className="bg-muted rounded-full" aria-label={t('setting.speech')} title={t('setting.speech')} onClick={onSettings}><Speech className="h-5 w-5" /></Button>
+      <Button variant="ghost" size="icon" className="rounded-full" aria-label={t('action.previous')} title={t('action.previous')} disabled={playback.waiting} onPointerDown={() => { pressed.current = playback.state; }} onPointerCancel={() => { pressed.current = null; }} onClick={() => move(-1)}><ChevronLeft className="h-5 w-5" /></Button>
+      <Button variant="ghost" size="icon" className="relative rounded-full" aria-label={t(playing ? 'action.pause' : 'action.play')} aria-busy={loading} title={loading ? t('msg.loading') : t(playing ? 'action.pause' : 'action.play')} onClick={playback.toggle}>
+        {loading && <span aria-hidden="true" className="pointer-events-none absolute inset-0 rounded-full border-2 border-primary/25 border-t-primary motion-safe:animate-spin" />}
+        {playing ? <Pause className="h-5 w-5" /> : <Play className="h-5 w-5" />}
+      </Button>
+      <Button variant="ghost" size="icon" className="rounded-full" aria-label={t('action.next')} title={t('action.next')} disabled={playback.waiting} onPointerDown={() => { pressed.current = playback.state; }} onPointerCancel={() => { pressed.current = null; }} onClick={() => move(1)}><ChevronRight className="h-5 w-5" /></Button>
+      <Button variant="ghost" size="icon" className="rounded-full" aria-label={t('action.close')} title={t('action.close')} onClick={onClose ?? playback.close}><X className="h-5 w-5" /></Button>
+    </div>
+  );
+}

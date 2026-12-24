@@ -4,7 +4,6 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLanguage } from '@/providers/language-provider';
 import { useT } from '@/hooks/use-t';
 import { useTextScale } from '@/hooks/use-text-scale';
-import { useSpeech } from '@/hooks/use-speech';
 import { languageName } from '@/lib/language-data';
 import { log, logwarn } from '@/lib/logger';
 import { copyText } from '@/lib/clipboard';
@@ -27,7 +26,7 @@ export interface UseTextActionsOptions {
 }
 
 /**
- * Shared copy / speak / AI-explain / translate logic for TextActionMenu
+ * Shared copy / AI-explain / translate logic for TextActionMenu
  * (the per-block ⋯ menu).
  */
 export function useTextActions({ text, l2Code, l1Code, context }: UseTextActionsOptions) {
@@ -35,7 +34,6 @@ export function useTextActions({ text, l2Code, l1Code, context }: UseTextActions
   const effectiveL1 = l1Code ?? l1.code;
   const t = useT();
   const textZoomFactor = useTextScale();
-  const { speak: speakTts, stop: stopTts, isSpeaking } = useSpeech();
   const {
     text: explainText,
     error: explainError,
@@ -66,15 +64,6 @@ export function useTextActions({ text, l2Code, l1Code, context }: UseTextActions
     }
     close();
   }, [text, t, close]);
-
-  const handleSpeak = useCallback(() => {
-    if (isSpeaking) {
-      stopTts();
-    } else {
-      speakTts(text, l2Code);
-    }
-    close();
-  }, [text, l2Code, speakTts, stopTts, isSpeaking, close]);
 
   const handleExplain = useCallback(() => {
     setActiveAction('explain');
@@ -135,10 +124,8 @@ export function useTextActions({ text, l2Code, l1Code, context }: UseTextActions
     close,
     resetTranslate,
     handleCopy,
-    handleSpeak,
     handleExplain,
     handleTranslate,
-    isSpeaking,
     explainText,
     explainError,
     explainLoading,

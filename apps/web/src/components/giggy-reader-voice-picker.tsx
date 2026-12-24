@@ -53,10 +53,10 @@ export function GiggyReaderVoicePicker({ preview, stop, isSpeaking }: Props) {
   const entries = selected && !voices.some(v => v.id === selected.id) ? [selected, ...voices] : voices;
 
   return (
-    <div className="space-y-2 border-t border-border pt-3">
+    <div className="min-w-0 w-full max-w-full space-y-2">
       <label className="text-sm font-medium text-muted-foreground" htmlFor="giggy-reader-voice">Continuous reading voice</label>
       <p className="text-xs text-muted-foreground">Spanish cloud voice pilot. Selecting Giggy sends spoken sentences to its service; repeated audio is cached. System pronunciation is unchanged.</p>
-      <form className="flex items-center gap-2" onSubmit={event => {
+      <form className="flex min-w-0 items-center gap-2" onSubmit={event => {
         event.preventDefault();
         setOffset(0);
         setQuery(input.trim() || 'narrator');
@@ -66,9 +66,9 @@ export function GiggyReaderVoicePicker({ preview, stop, isSpeaking }: Props) {
           onChange={event => setInput(event.target.value)}
           onClear={() => { setInput(''); setOffset(0); setQuery('narrator'); }}
           clearLabel="Clear voice search" placeholder="Search Spanish voices"
-          wrapperClassName="flex-1"
+          wrapperClassName="min-w-0 flex-1"
         />
-        <button type="submit" className="rounded-md border border-border px-3 py-2 text-sm hover:bg-muted">Search</button>
+        <button type="submit" className="shrink-0 rounded-md border border-border px-3 py-2 text-sm hover:bg-muted">Search</button>
       </form>
       <Select value={selected?.id ?? SYSTEM} onValueChange={value => {
         const voice = entries.find(v => v.id === value) ?? null;
@@ -78,15 +78,19 @@ export function GiggyReaderVoicePicker({ preview, stop, isSpeaking }: Props) {
         selectGiggyReaderVoice(voice);
         setSelected(getGiggyReaderVoice());
       }}>
-        <SelectTrigger id="giggy-reader-voice" className="w-full">
-          <SelectValue placeholder="System voice" />
+        <SelectTrigger id="giggy-reader-voice" className="w-full min-w-0 max-w-full">
+          <SelectValue className="min-w-0 flex-1 truncate" placeholder="System voice">
+            {selected ? `${selected.name}${selected.recommended ? ' (suggested)' : ''}${selected.accent ? ` · ${selected.accent}` : ''}` : 'System voice (default)'}
+          </SelectValue>
         </SelectTrigger>
         <SelectContent className="max-h-[min(var(--radix-select-content-available-height),20rem)]">
           <SelectItem value={SYSTEM}>System voice (default)</SelectItem>
           {entries.map(v => (
             <SelectItem key={v.id} value={v.id}>
-              <span className="truncate">{v.name}{v.recommended ? ' (suggested)' : ''}</span>
-              <span className="ml-2 text-xs text-muted-foreground">{[v.accent, v.useCase.replaceAll('_', ' '), v.gender].filter(Boolean).join(' · ')}</span>
+              <div className="min-w-0 flex-1">
+                <div className="truncate">{v.name}{v.recommended ? ' (suggested)' : ''}</div>
+                <div className="truncate text-xs text-muted-foreground">{[v.accent, v.useCase.replaceAll('_', ' '), v.gender].filter(Boolean).join(' · ')}</div>
+              </div>
             </SelectItem>
           ))}
         </SelectContent>

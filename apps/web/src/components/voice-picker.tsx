@@ -14,18 +14,21 @@ import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem, SelectSe
 
 interface VoicePickerProps {
   className?: string;
+  scope?: 'pronunciation' | 'reader';
+  languageCode?: string;
 }
 
 /** Voice picker dropdown for TTS settings. Auto-selects best voice per language.
  *  Speech settings are persisted via l2.speech (V2 unified store). */
-export function VoicePicker({ className = '' }: VoicePickerProps) {
+export function VoicePicker({ className = '', scope = 'pronunciation', languageCode }: VoicePickerProps) {
   const { l1, l2 } = useLanguage();
   const t = useT();
   const { getL2, updateL2, loaded } = useSettingsContext();
-  const { getAllVoices, speak, stop, isSpeaking } = useSpeech();
+  const voiceLanguage = languageCode ?? l2?.code;
+  const { getAllVoices, speak, stop, isSpeaking } = useSpeech(voiceLanguage);
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
 
-  const l2Settings = loaded && l2 ? getL2(l2.code) : null;
+  const l2Settings = loaded && voiceLanguage ? getL2(voiceLanguage) : null;
   const voiceURI = l2Settings?.speech.voiceURI ?? undefined;
   const rate = l2Settings?.speech.rate ?? 1.0;
 
@@ -42,24 +45,25 @@ export function VoicePicker({ className = '' }: VoicePickerProps) {
 
   // Only voices for the current L2 are offered — unrelated voices don't apply
   // to this language and would read it with the wrong phonetics.
-  const l2Voices = l2 ? voices.filter(v => v.lang.startsWith(`${l2.code}-`) || v.lang === l2.code) : [];
+  const l2Voices = voiceLanguage ? voices.filter(v => v.lang.startsWith(`${voiceLanguage}-`) || v.lang === voiceLanguage) : [];
 
   const autoValue = '__auto__';
+  const enhancedReader = scope === 'reader' && giggyReaderPilot(voiceLanguage);
 
   return (
-    <div className={`space-y-3 ${className}`}>
-      {/* Voice selector */}
-      <div className="space-y-1.5">
+    <div className={`min-w-0 w-full max-w-full space-y-3 ${className}`}>
+      {/* Only the pronunciation settings (or reader fallback outside the pilot) expose system voices. */}
+      {!enhancedReader && <div className="min-w-0 space-y-1.5">
         <label className="text-sm font-medium text-muted-foreground">{t('label.pronunciation_voice')}</label>
         <Select
           value={voiceURI ?? autoValue}
           onValueChange={(v) => {
-            if (!l2 || !l2Settings) return;
-            updateL2(l2.code, { speech: { ...l2Settings.speech, voiceURI: v === autoValue ? null : v } });
+            if (!voiceLanguage || !l2Settings) return;
+            updateL2(voiceLanguage, { speech: { ...l2Settings.speech, voiceURI: v === autoValue ? null : v } });
           }}
         >
-          <SelectTrigger className="w-full">
-            <SelectValue placeholder={t('label.auto_best_for', { l2: l2?.code?.toUpperCase() ?? 'L2' })} />
+          <SelectTrigger className="w-full min-w-0 max-w-full">
+            <SelectValue className="min-w-0 flex-1 truncate" placeholder={t('label.auto_best_for', { l2: voiceLanguage?.toUpperCase() ?? 'L2' })} />
           </SelectTrigger>
           <SelectContent className="max-h-[min(var(--radix-select-content-available-height),20rem)]">
             {/* Auto option */}
@@ -83,9 +87,9 @@ export function VoicePicker({ className = '' }: VoicePickerProps) {
             )}
           </SelectContent>
         </Select>
-      </div>
+      </div>}
 
-      {giggyReaderPilot(l2?.code) && (
+      {enhancedReader && (
         <GiggyReaderVoicePicker
           preview={(onDone, onInterrupted) => speak('La biblioteca del barrio abre temprano todos los días.', 'es', rate, {
             onDone, onInterrupted,
@@ -107,8 +111,8 @@ export function VoicePicker({ className = '' }: VoicePickerProps) {
           step="0.05"
           value={rate}
           onChange={e => {
-            if (!l2 || !l2Settings) return;
-            updateL2(l2.code, { speech: { ...l2Settings.speech, rate: parseFloat(e.target.value) } });
+            if (!voiceLanguage || !l2Settings) return;
+            updateL2(voiceLanguage, { speech: { ...l2Settings.speech, rate: parseFloat(e.target.value) } });
           }}
           className="w-full accent-primary"
         />
@@ -118,8 +122,8 @@ export function VoicePicker({ className = '' }: VoicePickerProps) {
         </div>
       </div>
 
-      {/* Test button */}
-      <div className="space-y-1.5 pt-2 border-t border-border">
+      {/* System voice preview remains in pronunciation settings only. */}
+      {!enhancedReader && <div className="space-y-1.5 pt-2 border-t border-border">
         <label className="text-sm font-medium text-muted-foreground">{t('label.test_voice')}</label>
         {isSpeaking ? (
           <button
@@ -131,15 +135,15 @@ export function VoicePicker({ className = '' }: VoicePickerProps) {
           </button>
         ) : (
           <button
-            onClick={() => { if (l2) speak(getSampleSentence(l2.code), l2.code, rate); }}
-            disabled={!l2}
+            onClick={() => { if (voiceLanguage) speak(getSampleSentence(voiceLanguage), voiceLanguage, rate); }}
+            disabled={!voiceLanguage}
             className="flex w-full items-center justify-center gap-2 rounded-lg border border-border bg-background px-4 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-50"
           >
             <Volume2 className="h-4 w-4" />
-            {t('label.play_pronunciation_for', { language: l2 ? languageName(l2.code, l1.code) : '' })}
+            {t('label.play_pronunciation_for', { language: voiceLanguage ? languageName(voiceLanguage, l1.code) : '' })}
           </button>
         )}
-      </div>
+      </div>}
     </div>
   );
 }

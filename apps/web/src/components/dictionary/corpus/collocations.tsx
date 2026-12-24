@@ -10,6 +10,7 @@ import { useCorpusFetch } from './use-corpus-fetch';
 import { useLazyTranslations } from '@/hooks/use-lazy-translations';
 import { renderInlineMarkdown } from '@/components/text-action-panels';
 import { TokenizedText } from '@/components/tokenized-text';
+import { TextActionMenu } from '@/components/text-action-menu';
 
 interface CollocationsProps {
   word: string;
@@ -115,8 +116,8 @@ export function Collocations({ word, l2Code, l1Code = 'en', corpname = null, hig
 
   return (
     <>
-      {/* Two categories per row on sm+, single column on narrow screens. */}
-      <div ref={containerRef} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      {/* Compact full-width groups leave room for long phrases and text actions even in a narrow popup. */}
+      <div ref={containerRef} className="min-w-0 divide-y divide-border">
         {data.gramrels.map((gramrel, gramrelIndex) => {
           // Some gramrels contain null cm/word tokens (ARCH-020 §9) — drop
           // them so they never render as empty rows or collide on keys.
@@ -130,9 +131,9 @@ export function Collocations({ word, l2Code, l1Code = 'en', corpname = null, hig
           return (
             <div
               key={gramrel.name || gramrelIndex}
-              className="rounded-lg border border-border bg-muted/30 p-3"
+              className="min-w-0 py-3 first:pt-0 last:pb-0"
             >
-              <h4 className="mb-2 text-sm font-semibold text-foreground">
+              <h4 className="mb-1 text-sm font-semibold text-foreground">
                 {gramrel.description.replace(/{word}/g, word)}
               </h4>
               <ul className="flex flex-col">
@@ -144,22 +145,24 @@ export function Collocations({ word, l2Code, l1Code = 'en', corpname = null, hig
                   return (
                     <li
                       key={`${gramrel.name || gramrelIndex}-${w.word || w.cm || wordIndex}-${wordIndex}`}
-                      className="rounded-md px-2 py-1 text-sm text-foreground transition-colors hover:bg-background"
+                      className="min-w-0 py-1 text-sm text-foreground"
                     >
-                      <TokenizedText
-                        text={display}
-                        l2Code={l2Code}
-                        // 1rem base, scaled by the user's zoom setting
-                        textScale={1}
-                        highlightSaved={false}
-                        highlightForms={highlightForms}
-                        highlightEntryIds={highlightEntryIds}
-                      />
-                      {translation ? (
-                        <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground/70">
-                          {renderInlineMarkdown(translation, { markBold: true })}
-                        </p>
-                      ) : null}
+                      <TextActionMenu text={display} l2Code={l2Code} l1Code={l1Code} noMargin alwaysShow>
+                        <TokenizedText
+                          text={display}
+                          l2Code={l2Code}
+                          // 1rem base, scaled by the user's zoom setting
+                          textScale={1}
+                          highlightSaved={false}
+                          highlightForms={highlightForms}
+                          highlightEntryIds={highlightEntryIds}
+                        />
+                        {translation ? (
+                          <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground/70">
+                            {renderInlineMarkdown(translation, { markBold: true })}
+                          </p>
+                        ) : null}
+                      </TextActionMenu>
                     </li>
                   );
                 })}

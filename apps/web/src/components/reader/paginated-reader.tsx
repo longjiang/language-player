@@ -13,6 +13,8 @@ import { TextActionMenu } from '@/components/text-action-menu';
 import { Switch } from '@/components/ui/switch';
 import { Button } from '@/components/ui/button';
 import { VoicePicker } from '@/components/voice-picker';
+import { ReaderSpeechPlaybackBar } from '@/components/reader/reader-speech-playback-bar';
+import { giggyReaderPilot } from '@/lib/giggy-reader';
 import {
   Dialog,
   DialogContent,
@@ -32,7 +34,7 @@ import type { BookLocation } from '@/lib/epub-book-types';
 import { READER_DEFAULT_LEADING, readerHorizontalPadding as defaultReaderHorizontalPadding } from '@/lib/reader-layout';
 import { isReaderTapSuppressed } from '@/lib/reader-tap-guard';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { ArrowDown, Copy, Ellipsis, Pause, Play, Speech, X, ChevronLeft, ChevronRight, ExternalLink, FilePenLine, History, Languages, List, Loader2, RefreshCw, Search, Sparkles } from 'lucide-react';
+import { ArrowDown, Copy, Ellipsis, ChevronLeft, ChevronRight, ExternalLink, FilePenLine, History, Languages, List, Loader2, RefreshCw, Search, Sparkles } from 'lucide-react';
 
 export type { BlockRenderCtx, ReaderLoc, ReaderPageItem } from '@/hooks/use-paginated-reader';
 
@@ -293,12 +295,6 @@ export function PaginatedReader({
     if (open) playback.pause();
     else speech.stop();
     setSpeechSettingsOpen(open);
-  };
-  const speechPressRef = useRef<typeof playback.state>(null);
-  const moveSpeech = (direction: -1 | 1) => {
-    const expected = speechPressRef.current ?? playback.state;
-    speechPressRef.current = null;
-    playback.move(direction, false, expected);
   };
   const { updatePage: updateSpeechPage, detach: detachSpeechPage } = playback;
   useEffect(() => {
@@ -787,25 +783,14 @@ export function PaginatedReader({
 
       {playback.state && (
         <div className="absolute inset-x-0 z-30 flex justify-center pointer-events-none" style={{ bottom: speechBarBottom }}>
-          <div className="pointer-events-auto flex items-center gap-1 rounded-full border border-border bg-card p-1 shadow-lg" role="group" aria-label={t('action.speak')} onClick={event => event.stopPropagation()}>
-            <Button variant="ghost" size="icon" className="bg-muted" style={{ borderRadius: "50%" }} aria-label={t('setting.speech')} title={t('setting.speech')} onClick={() => changeSpeechSettingsOpen(true)}><Speech className="h-5 w-5" /></Button>
-            <Button variant="ghost" size="icon" style={{ borderRadius: "50%" }} aria-label={t('action.previous')} title={t('action.previous')} disabled={playback.waiting} onPointerDown={() => { speechPressRef.current = playback.state; }} onPointerCancel={() => { speechPressRef.current = null; }} onClick={() => moveSpeech(-1)}><ChevronLeft className="h-5 w-5" /></Button>
-            <Button variant="ghost" size="icon" className="relative" style={{ borderRadius: "50%" }} aria-label={t(playback.state.playing ? 'action.pause' : 'action.play')} aria-busy={playback.state.playing && (playback.audioLoading || playback.waiting)} title={playback.state.playing && (playback.audioLoading || playback.waiting) ? t('msg.loading') : t(playback.state.playing ? 'action.pause' : 'action.play')} onClick={playback.toggle}>
-              {playback.state.playing && (playback.audioLoading || playback.waiting) && (
-                <span aria-hidden="true" className="pointer-events-none absolute inset-0 rounded-full border-2 border-primary/25 border-t-primary motion-safe:animate-spin" />
-              )}
-              {playback.state.playing ? <Pause className="h-5 w-5" /> : <Play className="h-5 w-5" />}
-            </Button>
-            <Button variant="ghost" size="icon" style={{ borderRadius: "50%" }} aria-label={t('action.next')} title={t('action.next')} disabled={playback.waiting} onPointerDown={() => { speechPressRef.current = playback.state; }} onPointerCancel={() => { speechPressRef.current = null; }} onClick={() => moveSpeech(1)}><ChevronRight className="h-5 w-5" /></Button>
-            <Button variant="ghost" size="icon" style={{ borderRadius: "50%" }} aria-label={t('action.close')} title={t('action.close')} onClick={playback.close}><X className="h-5 w-5" /></Button>
-          </div>
+          <ReaderSpeechPlaybackBar playback={playback} onSettings={() => changeSpeechSettingsOpen(true)} />
         </div>
       )}
 
       <Dialog open={speechSettingsOpen} onOpenChange={changeSpeechSettingsOpen}>
-        <DialogContent>
-          <DialogHeader><DialogTitle>{t('setting.speech')}</DialogTitle></DialogHeader>
-          <VoicePicker />
+        <DialogContent className="min-w-0 grid-cols-[minmax(0,1fr)] max-h-[calc(100dvh-2rem)] overflow-y-auto">
+          <DialogHeader><DialogTitle>{giggyReaderPilot(l2.code) ? 'Continuous reading' : t('setting.speech')}</DialogTitle></DialogHeader>
+          <VoicePicker scope="reader" />
         </DialogContent>
       </Dialog>
 

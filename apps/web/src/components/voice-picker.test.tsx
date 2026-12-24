@@ -42,7 +42,7 @@ it('previews a Spanish sentence with the saved Mónica voice and rate', () => {
   }
 });
 
-it('shows a separate experimental Spanish continuous-reading selector without changing the pronunciation voice', async () => {
+it('separates Spanish pronunciation settings from the continuous-reading dialog', async () => {
   const { waitFor } = await import('@testing-library/react');
   const giggy = await import('@/lib/giggy-reader');
   vi.spyOn(giggy, 'giggyReaderPilot').mockImplementation(code => code === 'es');
@@ -54,12 +54,22 @@ it('shows a separate experimental Spanish continuous-reading selector without ch
     getVoices: () => [monica], cancel: vi.fn(), speak: vi.fn(),
   }));
   try {
-    const view = render(<VoicePicker />);
+    const main = render(<VoicePicker />);
+    expect(main.getAllByRole('combobox')).toHaveLength(1);
+    expect(main.getAllByRole('combobox')[0]?.textContent).toContain('Mónica');
+    expect(main.queryByLabelText('Continuous reading voice')).toBeNull();
+    expect(list).not.toHaveBeenCalled();
+    main.unmount();
+    const reader = render(<VoicePicker scope="reader" />);
     await waitFor(() => expect(list).toHaveBeenCalledWith('narrator', 0, expect.any(AbortSignal)));
-    expect(view.getAllByRole('combobox')).toHaveLength(2);
-    expect(view.getByLabelText('Continuous reading voice').textContent).toContain('System voice');
-    expect(view.getAllByRole('combobox')[0]?.textContent).toContain('Mónica');
-    view.unmount();
+    expect(reader.getAllByRole('combobox')).toHaveLength(1);
+    expect(reader.getByLabelText('Continuous reading voice').textContent).toContain('System voice');
+    expect(reader.queryByText('label.play_pronunciation_for')).toBeNull();
+    reader.unmount();
+    const fallback = render(<VoicePicker scope="reader" languageCode="fr" />);
+    expect(fallback.getAllByRole('combobox')).toHaveLength(1);
+    expect(fallback.queryByLabelText('Continuous reading voice')).toBeNull();
+    fallback.unmount();
   } finally {
     vi.restoreAllMocks();
     vi.unstubAllGlobals();

@@ -111,3 +111,8 @@ Classic's WordBlockPopup.vue provides the selection and entry actions. The curre
 - Regression examples: *captando* in a clipped long sentence; *cargos* source attribution; *viejo* saved status; *Y no es para menos* whole-phrase explanation; *veía* conjugations; and linked lemmas *vela* and *silvestre* in an explanation.
 
 **Device verification (2026-12-22, iPad 10 on retained debug build 67 with updated Metro JS):** The merged *alcanzar* header displayed its saved-status dot beside the bookmark. In both Page View and Clean Text View, the clipped Context excerpt displayed leading/trailing ellipses and no translation while collapsed; the final Clean Text View check showed exactly two rendered lines. The decorated excerpt is remeasured and edge context is trimmed without cutting the focused token.
+
+
+### Corpus row speech and compact layout (web)
+
+Show collocation groups as full-width heading-separated compact rows (no padded cards in the popup). Each collocation and corpus example has the standard text action menu; its Speak opens the same [sentence playback controls](087-paginated-reader.md#experimental-spanish-continuous-reading-cloud-voice-local-pilot) as Review and reader text. Individual dictionary pronunciation buttons remain unchanged.

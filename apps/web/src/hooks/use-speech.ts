@@ -84,7 +84,7 @@ const READER_RESTART_DELAY_MS = 120;
  * speak() does nothing (beyond a warning): reading e.g. Japanese text with
  * an English voice produces gibberish.
  */
-export function useSpeech() {
+export function useSpeech(languageCode?: string) {
   const { getL2, loaded } = useSettingsContext();
   const { l2 } = useLanguage();
   const [isSpeaking, setIsSpeaking] = useState(false);
@@ -106,7 +106,8 @@ export function useSpeech() {
     return () => synth.removeEventListener('voiceschanged', onVoicesChanged);
   }, []);
 
-  const l2Settings = loaded && l2 ? getL2(l2.code) : null;
+  const effectiveL2 = languageCode ?? l2?.code;
+  const l2Settings = loaded && effectiveL2 ? getL2(effectiveL2) : null;
   const speech = l2Settings?.speech ?? SPEECH_DEFAULTS;
   const voiceURI = speech.voiceURI;
   const rate = speech.rate ?? SPEECH_DEFAULTS.rate;

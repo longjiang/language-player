@@ -1,8 +1,9 @@
 'use client';
 
-import { useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { useT } from '@/hooks/use-t';
 import { ReaderPlaybackBlockContext } from '@/components/reader/reader-playback-context';
+import { StandaloneTextSpeech, claimStandaloneTextSpeech, dismissStandaloneTextSpeech, releaseStandaloneTextSpeech } from '@/components/reader/standalone-text-speech';
 import { useLanguage } from '@/providers/language-provider';
 import { useGlyphLang } from '@/hooks/use-glyph-lang';
 import { useSettingsContext } from '@/providers/settings-provider';
@@ -146,6 +147,25 @@ export function TextActionMenu({
   const { l1 } = useLanguage();
   const { getL2, tokenizedText } = useSettingsContext();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [standaloneRequest, setStandaloneRequest] = useState<{ text: string; language: string } | null>(null);
+  const standaloneOpen = standaloneRequest?.text === text && standaloneRequest.language === l2Code;
+  const closeStandalone = useCallback(() => {
+    setStandaloneRequest(null);
+    releaseStandaloneTextSpeech(closeStandalone);
+  }, []);
+  // A changed review card, subtitle line, or route does not auto-read new text.
+  useEffect(() => () => closeStandalone(), [text, l2Code, closeStandalone]);
+  const speakBlock = () => {
+    if (readerPlayback) {
+      dismissStandaloneTextSpeech();
+      readerPlayback.start();
+      return;
+    }
+    if (standaloneOpen) { closeStandalone(); return; }
+    if (!text.trim()) return;
+    claimStandaloneTextSpeech(closeStandalone);
+    setStandaloneRequest({ text, language: l2Code });
+  };
   const [isSideBySide, setIsSideBySide] = useState(false);
   /** "Ask AI" (the shared AiExplanation chat) open for this text block. */
   const [askAiOpen, setAskAiOpen] = useState(false);
@@ -249,9 +269,7 @@ export function TextActionMenu({
     close,
     resetTranslate,
     handleCopy,
-    handleSpeak,
     handleTranslate,
-    isSpeaking,
     translateText,
     translateError,
     textZoomFactor,
@@ -261,7 +279,7 @@ export function TextActionMenu({
     { kind: 'copy', icon: Copy, label: t('action.copy'), onClick: handleCopy },
     ...(hideSpeak
       ? []
-      : [{ kind: 'speak', icon: isSpeaking ? Square : Volume2, label: isSpeaking ? t('action.stop') : t('action.speak'), onClick: readerPlayback ? () => readerPlayback.start() : handleSpeak }]),
+      : [{ kind: 'speak', icon: standaloneOpen ? Square : Volume2, label: standaloneOpen ? t('action.stop') : t('action.speak'), onClick: speakBlock }]),
     { kind: 'explain', icon: Sparkles, label: t('action.let_ai_explain'), onClick: () => setAskAiOpen(true) },
     { kind: 'translate', icon: Languages, label: t('action.translation'), onClick: handleTranslate, loading: activeAction === 'translate' && !translateText && !translateError },
   ];
@@ -370,6 +388,8 @@ export function TextActionMenu({
           ))}
         </PopoverContent>
       </Popover>
+
+      {standaloneOpen && !readerPlayback && <StandaloneTextSpeech text={text} language={l2Code} anchor={rowRef.current} onClose={closeStandalone} />}
 
       {/* "Ask AI" — the shared AiExplanation chat (the "Let DeepSeek Explain"
           component used everywhere else), auto-streaming a concise

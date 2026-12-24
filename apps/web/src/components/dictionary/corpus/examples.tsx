@@ -12,6 +12,7 @@ import { useCorpusFetch } from './use-corpus-fetch';
 import { useLazyTranslations } from '@/hooks/use-lazy-translations';
 import { renderInlineMarkdown } from '@/components/text-action-panels';
 import { TokenizedText } from '@/components/tokenized-text';
+import { TextActionMenu } from '@/components/text-action-menu';
 
 interface CorpusExamplesProps {
   word: string;
@@ -105,22 +106,24 @@ export function CorpusExamples({ word, l2Code, l1Code = 'en', corpname = null, h
           const display = displayTexts[index] ?? '';
           return (
             <li key={`${example.l2}-${index}`} className="py-3">
-              <p lang={glyphLang} className="text-sm leading-relaxed text-foreground">
-                <TokenizedText
-                  text={display}
-                  l2Code={l2}
-                  // 1rem base, scaled by the user's zoom setting
-                  textScale={1}
-                  highlightSaved={false}
-                  highlightForms={highlightForms}
-                  highlightEntryIds={highlightEntryIds}
-                />
-              </p>
-              {translations[index] ? (
-                <p lang={baseCode(l1Code)} className="mt-1 text-xs leading-relaxed text-muted-foreground/70">
-                  {renderInlineMarkdown(translations[index]!, { markBold: true })}
+              <TextActionMenu text={display} l2Code={l2} l1Code={l1Code} noMargin alwaysShow>
+                <p lang={glyphLang} className="text-sm leading-relaxed text-foreground">
+                  <TokenizedText
+                    text={display}
+                    l2Code={l2}
+                    // 1rem base, scaled by the user's zoom setting
+                    textScale={1}
+                    highlightSaved={false}
+                    highlightForms={highlightForms}
+                    highlightEntryIds={highlightEntryIds}
+                  />
                 </p>
-              ) : null}
+                {translations[index] ? (
+                  <p lang={baseCode(l1Code)} className="mt-1 text-xs leading-relaxed text-muted-foreground/70">
+                    {renderInlineMarkdown(translations[index]!, { markBold: true })}
+                  </p>
+                ) : null}
+              </TextActionMenu>
               {example.ref ? (
                 <p className="mt-1 text-xs text-muted-foreground/70">{example.ref}</p>
               ) : null}
