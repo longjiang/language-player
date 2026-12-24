@@ -19,13 +19,16 @@ import type { EpubUnavailableKind } from '@/hooks/use-epub';
 import { normalizeLanguageCode } from '@/lib/epub-book';
 import { displayLanguageName } from '@/lib/language-data';
 import { bookShelfRowsByRecency } from '@/lib/book-shelf-recency';
+import { GeneratedBookCover } from './generated-book-cover';
 
 function CoverPreview({ fileId }: { fileId: string }) {
+  const t = useT();
   const { data: session, status } = useSession();
   const owner = status === 'authenticated' ? session?.user?.id ?? null : null;
   const cached = owner ? peekBookCover(owner, fileId) : null;
   const [loaded, setLoaded] = useState<{ owner: string; fileId: string; src: string } | null>(null);
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const [lookupFailed, setLookupFailed] = useState(false);
   const candidate = cached ?? (loaded?.owner === owner && loaded.fileId === fileId ? loaded.src : null);
   const src = candidate === failedSrc ? null : candidate;
   const retried = useRef(false);
@@ -34,13 +37,13 @@ function CoverPreview({ fileId }: { fileId: string }) {
     if (!owner) return;
     let active = true;
     void getBookCover(owner, fileId).then(url => {
-      if (active) setLoaded({ owner, fileId, src: url });
-    }, () => {});
+      if (active) { setLoaded({ owner, fileId, src: url }); setLookupFailed(false); }
+    }, () => { if (active) setLookupFailed(true); });
     return () => { active = false; };
   }, [owner, fileId, status]);
   return (
     <span className="absolute inset-0 pointer-events-none">
-      {src && (
+      {src ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img src={src} alt="" loading="eager" referrerPolicy="no-referrer" className="absolute inset-0 h-full w-full object-cover"
           onError={() => {
@@ -51,9 +54,17 @@ function CoverPreview({ fileId }: { fileId: string }) {
               retried.current = true;
               void getBookCover(owner, fileId).then(url => {
                 if (url !== src) setLoaded({ owner, fileId, src: url });
-              }, () => {});
+              }, () => { setLookupFailed(true); });
             }
           }} />
+      ) : (
+        <span className="absolute inset-0 flex items-center justify-center bg-muted">
+          {lookupFailed || failedSrc ? (
+            <TriangleAlert className="h-8 w-8 text-muted-foreground" aria-label={t('msg.failed_to_load_images')} />
+          ) : (
+            <Loader2 className="h-7 w-7 animate-spin text-muted-foreground" aria-label={t('msg.loading')} />
+          )}
+        </span>
       )}
     </span>
   );
@@ -467,17 +478,14 @@ export function EpubBookshelf({
                         alt={book.fileName}
                         className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.03]"
                       />
-                    ) : (
+                    ) : unavailable ? (
                       <div className="flex h-full w-full items-center justify-center">
-                        {unavailable ? (
-                          <TriangleAlert className="h-8 w-8 text-destructive/70" />
-                        ) : (
-                          <BookOpen className="h-8 w-8 text-muted-foreground/50" />
-                        )}
+                        <TriangleAlert className="h-8 w-8 text-destructive/70" />
                       </div>
-                    )}
-                    {!book.coverUrl && !unavailable && book.coverFileId && (
+                    ) : book.coverFileId ? (
                       <CoverPreview key={book.coverFileId} fileId={book.coverFileId} />
+                    ) : (
+                      <GeneratedBookCover name={displayName} />
                     )}
                     {openingId === book.id && (
                       <div className="absolute inset-0 flex items-center justify-center bg-background/60">
@@ -619,10 +627,11 @@ export function EpubBookshelf({
                   className="group flex cursor-pointer flex-col items-start gap-2 rounded-lg p-2 transition-colors hover:bg-muted/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                 >
                   <div className="relative aspect-[2/3] w-full overflow-hidden rounded-md border border-border bg-muted">
-                    <div className="flex h-full w-full items-center justify-center">
-                      <CloudDownload className="h-8 w-8 text-muted-foreground/50" />
-                    </div>
-                    {item.coverFileId && <CoverPreview key={item.coverFileId} fileId={item.coverFileId} />}
+                    {item.coverFileId ? (
+                      <CoverPreview key={item.coverFileId} fileId={item.coverFileId} />
+                    ) : (
+                      <GeneratedBookCover name={item.title || item.fileId.slice(0, 8)} />
+                    )}
                     {isPdfShelfBook(item) && <PdfCoverBadge />}
                     {busy && (
                       <div className="absolute inset-0 flex items-center justify-center bg-background/60">

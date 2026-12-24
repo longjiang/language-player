@@ -85,7 +85,7 @@ describe('EpubBookshelf — online-only items', () => {
   it('lists an online-only book even when no local books remain', () => {
     renderShelf({ books: [], remoteBooks: [shelfItem()] });
 
-    expect(screen.getByText('online-only-book')).toBeTruthy();
+    expect(screen.getAllByText('online-only-book').length).toBeGreaterThan(0);
     expect(screen.getByText('msg.online_only')).toBeTruthy();
     // The empty-library copy must not appear: the shelf is not empty.
     expect(screen.queryByText('msg.epub_library_empty')).toBeNull();
@@ -114,14 +114,14 @@ describe('EpubBookshelf — online-only items', () => {
       ],
     });
 
-    expect(screen.getByText('french-cloud-book')).toBeTruthy();
+    expect(screen.getAllByText('french-cloud-book').length).toBeGreaterThan(0);
     expect(screen.queryByText('japanese-cloud-book')).toBeNull();
   });
 
   it('renders local and online-only books side by side', () => {
     renderShelf({ books: [localBook()], remoteBooks: [shelfItem()] });
-    expect(screen.getByText('local-book')).toBeTruthy();
-    expect(screen.getByText('online-only-book')).toBeTruthy();
+    expect(screen.getAllByText('local-book').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('online-only-book').length).toBeGreaterThan(0);
   });
 });
 
@@ -173,7 +173,7 @@ describe('EpubBookshelf — kind separation', () => {
       ],
     });
 
-    expect(screen.getByText('a book')).toBeTruthy();
+    expect(screen.getAllByText('a book').length).toBeGreaterThan(0);
     expect(screen.queryByText('a museum photo')).toBeNull();
   });
 
@@ -355,27 +355,27 @@ describe('EpubBookshelf — name filter across local and online-only books', () 
     });
     const input = screen.getByRole('textbox', { name: 'placeholder.filter_books' });
     fireEvent.change(input, { target: { value: ' WINTER ' } });
-    expect(screen.getByText('1991 Winter - Diego')).toBeTruthy();
+    expect(screen.getAllByText('1991 Winter - Diego').length).toBeGreaterThan(0);
     expect(screen.queryByText('msg.no_results')).toBeNull();
     expect(screen.queryByText('Local Diego biography')).toBeNull();
     expect(screen.queryByText('Remote México history')).toBeNull();
     fireEvent.change(input, { target: { value: 'villalpando' } });
-    expect(screen.getByText('2009 Villalpando - La independencia de Me\u0301xico')).toBeTruthy();
+    expect(screen.getAllByText('2009 Villalpando - La independencia de Me\u0301xico').length).toBeGreaterThan(0);
     expect(screen.queryByText('1991 Winter - Diego')).toBeNull();
     expect(screen.queryByText('Remote México history')).toBeNull();
     fireEvent.change(input, { target: { value: 'MÉXICO' } });
-    expect(screen.getByText('2009 Villalpando - La independencia de Me\u0301xico')).toBeTruthy();
-    expect(screen.getByText('Remote México history')).toBeTruthy();
+    expect(screen.getAllByText('2009 Villalpando - La independencia de Me\u0301xico').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Remote México history').length).toBeGreaterThan(0);
     fireEvent.change(input, { target: { value: 'missing' } });
     expect(screen.getByText('msg.no_results')).toBeTruthy();
     expect(screen.queryByText('msg.epub_library_empty')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'action.clear' }));
     expect((input as HTMLInputElement).value).toBe('');
     expect(screen.queryByText('msg.no_results')).toBeNull();
-    expect(screen.getByText('1991 Winter - Diego')).toBeTruthy();
-    expect(screen.getByText('Local Diego biography')).toBeTruthy();
-    expect(screen.getByText('Remote México history')).toBeTruthy();
-    expect(screen.getByText('2009 Villalpando - La independencia de Me\u0301xico')).toBeTruthy();
+    expect(screen.getAllByText('1991 Winter - Diego').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Local Diego biography').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Remote México history').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('2009 Villalpando - La independencia de Me\u0301xico').length).toBeGreaterThan(0);
   });
 
   it('keeps in-progress imports visible while filtering normal local and remote cards', () => {
@@ -395,4 +395,15 @@ describe('EpubBookshelf — name filter across local and online-only books', () 
     expect(screen.getByRole('progressbar', { name: 'Importing' })).toBeTruthy();
     expect(screen.getByText('action.remove')).toBeTruthy();
   });
+});
+
+it('distinguishes an intentional title cover from a missing or failed real thumbnail', async () => {
+  const textOnly = shelfItem({ sha256: 'text-only', title: 'Text only', coverFileId: null });
+  const actual = shelfItem({ sha256: 'real-cover', title: 'Real cover', coverFileId: 'real-cover-file' });
+  renderShelf({ remoteBooks: [textOnly, actual] });
+  expect(screen.getByTestId('generated-book-cover').textContent).toBe('Text only');
+  const image = await screen.findByAltText('');
+  fireEvent.error(image);
+  expect(screen.getByLabelText('msg.failed_to_load_images')).toBeTruthy();
+  expect(screen.getAllByTestId('generated-book-cover')).toHaveLength(1);
 });

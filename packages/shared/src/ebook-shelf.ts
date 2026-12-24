@@ -169,3 +169,26 @@ export function bookShelfRows<T extends { id: string }>(books: T[], imports: Boo
   });
   return [...preparing.map(item => ({ item })), ...sorted];
 }
+
+/** Intentionally designed fallback for books with no embedded cover.
+ * Derive color from the current display name, not device-specific state. */
+const GENERATED_BOOK_PALETTE = [
+  { background: '#30485D', foreground: '#F7F0DA', accent: '#AFC4D4' },
+  { background: '#633A38', foreground: '#FFF1D9', accent: '#E1BAAC' },
+  { background: '#38564A', foreground: '#F5F0D9', accent: '#BDD2B4' },
+  { background: '#504364', foreground: '#FBF2E4', accent: '#D5C5E7' },
+  { background: '#6B5033', foreground: '#FFF0D5', accent: '#DEC29A' },
+  { background: '#344D58', foreground: '#E5F4F0', accent: '#96C6C4' },
+  { background: '#5C4452', foreground: '#FFF0E8', accent: '#E4C0D1' },
+  { background: '#D9C6A0', foreground: '#353024', accent: '#806E4C' },
+] as const;
+
+export function generatedBookCover(displayName: string) {
+  const title = displayName.normalize('NFC').trim().replace(/\.(?:epub|pdf|fb2|mobi|azw3)$/i, '');
+  let hash = 2166136261;
+  for (const char of title.toLowerCase()) {
+    hash ^= char.codePointAt(0)!;
+    hash = Math.imul(hash, 16777619);
+  }
+  return { title, ...GENERATED_BOOK_PALETTE[(hash >>> 0) % GENERATED_BOOK_PALETTE.length]! };
+}

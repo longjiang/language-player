@@ -15,20 +15,27 @@ import { Button, buttonTextClass } from '@/components/ui/button';
 import { SearchBar } from '@/components/ui/search-bar';
 import type { EpubSummary } from '@/lib/epub-store';
 import { bookCoverUrl } from '@/lib/shelf-sync';
+import { GeneratedBookCover } from './GeneratedBookCover';
 
 function CoverPreview({ fileId, getCover }: {
   fileId: string;
   getCover: (fileId: string) => Promise<string>;
 }) {
+  const t = useT();
   const [uri, setUri] = useState<string>();
+  const [failed, setFailed] = useState(false);
   useEffect(() => {
     let active = true;
-    void getCover(fileId).then(url => { if (active) setUri(url); }, () => {});
+    void getCover(fileId).then(url => { if (active) { setUri(url); setFailed(false); } }, () => { if (active) setFailed(true); });
     return () => { active = false; };
   }, [fileId, getCover]);
   return uri ? (
-    <Image source={{ uri }} className="absolute inset-0 h-full w-full" resizeMode="cover" resizeMethod="resize" onError={() => setUri(undefined)} />
-  ) : null;
+    <Image source={{ uri }} className="absolute inset-0 h-full w-full" resizeMode="cover" resizeMethod="resize" onError={() => { setUri(undefined); setFailed(true); }} />
+  ) : (
+    <View className="absolute inset-0 items-center justify-center bg-muted">
+      {failed ? <TriangleAlert size={28} color={ICON_MUTED} accessibilityLabel={t('msg.failed_to_load_images')} /> : <ActivityIndicator color={ICON_MUTED} accessibilityLabel={t('msg.loading')} />}
+    </View>
+  );
 }
 
 /**
@@ -316,9 +323,11 @@ export function EpubBookshelf({
                   })
                 }
               />
+            ) : !book.coverUrl && !book.coverFileId ? (
+              <GeneratedBookCover name={book.fileName} width={cardWidth - 16} />
             ) : (
               <View className="h-full w-full items-center justify-center">
-                <BookOpen size={32} color={ICON_MUTED} style={{ opacity: 0.5 }} />
+                {coverFailedIds.has(book.id) && !book.coverFileId ? <TriangleAlert size={28} color={ICON_MUTED} /> : <ActivityIndicator color={ICON_MUTED} />}
               </View>
             )}
             {showCover && !book.unavailable && (!book.coverUrl || coverFailedIds.has(book.id)) && book.coverFileId && (
@@ -460,9 +469,11 @@ export function EpubBookshelf({
             className="relative w-full overflow-hidden rounded-md border border-border bg-muted"
             style={{ aspectRatio: 2 / 3 }}
           >
-            <View className="h-full w-full items-center justify-center">
-              <CloudDownload size={32} color={ICON_MUTED} style={{ opacity: 0.5 }} />
-            </View>
+            {item.coverFileId ? (
+              <View className="h-full w-full items-center justify-center"><ActivityIndicator color={ICON_MUTED} /></View>
+            ) : (
+              <GeneratedBookCover name={item.title || item.sha256.slice(0, 8)} width={cardWidth - 16} />
+            )}
             {showCover && item.coverFileId && <CoverPreview key={item.coverFileId} fileId={item.coverFileId} getCover={getCover} />}
             {isPdfShelfBook(item) && <PdfCoverBadge />}
             {busy && (

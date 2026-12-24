@@ -894,3 +894,12 @@ shared internal paths such as the OPF, container XML, cover and chapter names
 can otherwise overwrite another book's bytes while retaining the first folder's
 filename. Reject duplicate internal paths and ambiguous ZIPs containing multiple
 EPUB roots rather than silently combining them.
+
+### 2026-12-24 — intentional covers for text-only books
+
+When an EPUB has no cover image (no local cover or cloud cover file), use a
+typographic card based on the existing display name, with a stable hash choosing
+a curated contrasting palette. Web and mobile share the same color algorithm.
+Books with actual cover URLs remain images; pending cover retrieval uses a
+spinner and failed retrieval uses a warning, not a generated title. No image
+is fabricated or uploaded, and title/filename metadata remains unchanged.
