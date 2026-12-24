@@ -515,3 +515,5 @@ export { usePopupSavedEntries } from './use-popup-saved-entries';
 export { loadWatchTrack, type WatchTrack } from './watch-track';
 
 export { blockedReaderVoice, BLOCKED_READER_VOICES } from './reader-voice-blocklist';
+
+export { readerVoiceEnergyLevel, readerVoiceEnergyLabel, READER_VOICE_ENERGY_ARCS } from './reader-voice-energy';

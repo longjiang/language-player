@@ -1,6 +1,6 @@
 import React,{useEffect,useMemo,useRef,useState,type ReactNode} from 'react';
 import { ActivityIndicator, ScrollView, Text, View } from 'react-native';
-import { Check, ChevronsUpDown, SlidersHorizontal, Square, Volume2 } from 'lucide-react-native';
+import { Check, ChevronsUpDown, createLucideIcon, SlidersHorizontal, Square, Volume2 } from 'lucide-react-native';
 import { Pressable } from '@/components/ui/pressable';
 import { SearchBar } from '@/components/ui/search-bar';
 import { MenuView } from '@/components/ui/menu-view';
@@ -9,12 +9,14 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useT } from '@/hooks/use-t';
 import { useSpeech } from '@/hooks/use-speech';
-import { EMPTY_FACETS, EMPTY_FILTERS, GIGGY_SAMPLE, listReaderVoices, setReaderVoice, useReaderVoice, readerUsesCloud, resolveDefaultReaderVoice, useReaderAvailability, markReaderCatalogUnavailable, retryReaderCatalog, type GiggyVoice, type VoiceFilters, type VoiceFacets } from '@/lib/giggy-reader';
+import { EMPTY_FACETS, EMPTY_FILTERS, GIGGY_SAMPLE, listReaderVoices, getReaderVoice, setReaderVoice, useReaderVoice, readerUsesCloud, resolveDefaultReaderVoice, useReaderAvailability, markReaderCatalogUnavailable, retryReaderCatalog, type GiggyVoice, type VoiceFilters, type VoiceFacets } from '@/lib/giggy-reader';
 import { VoiceAvatar } from './VoiceAvatar';
-import { translateTexts } from '@langplayer/utils';
+import { translateTexts, readerVoiceEnergyLabel, readerVoiceEnergyLevel, READER_VOICE_ENERGY_ARCS } from '@langplayer/utils';
 import { PYTHON_API_URL } from '@/lib/api-url';
 
 const labelsByLocale = new Map<string,string>();
+const energyIcons = [1, 2, 3].map(level => createLucideIcon('VoiceEnergy' + level, READER_VOICE_ENERGY_ARCS.map((d, i) => ['path', { d, opacity: i < level ? '1' : '0.22' }])));
+
 const human=(value:string)=>value.replaceAll('_',' ').replace(/^./u,ch=>ch.toLocaleUpperCase());
 export function useVoiceLabels(values:string[],locale:string) {
   const [,rerender]=useState(0);
@@ -69,11 +71,26 @@ export function GiggyVoicePicker({language,rate,children}:{language:string;rate:
   const [voices,setVoices]=useState<GiggyVoice[]>([]),[loading,setLoading]=useState(false),[error,setError]=useState(false),[retry,setRetry]=useState(0);
   const [previewLoading,setPreviewLoading]=useState(false),[previewActive,setPreviewActive]=useState(false),[previewFailed,setPreviewFailed]=useState(false);
   const pending=useRef(false),list=useRef<ScrollView>(null);
-  const labels=useMemo(()=>[...Object.values(facets).flat(),...voices.flatMap(v=>[v.accent,v.gender,v.useCase]),...(selected?[selected.accent,selected.gender,selected.useCase]:[])],[facets,voices,selected]);
+  const labels=useMemo(()=>[...Object.values(facets).flat(),...voices.flatMap(v=>[v.accent,v.gender,v.useCase,readerVoiceEnergyLabel(v.energy)]),...(selected?[selected.accent,selected.gender,selected.useCase,readerVoiceEnergyLabel(selected.energy)]:[])],[facets,voices,selected]);
   const localize=useVoiceLabels(labels,l1Lang.code);
   const tx=(value:string)=>FIXED[value]?t(FIXED[value]!):localize(value);
   const describe=(v:GiggyVoice)=>[v.accent,v.useCase,v.gender].filter(Boolean).map(localize).join(' · ');
+  const voiceDetails=(v:GiggyVoice)=>{
+    const Icon=energyIcons[readerVoiceEnergyLevel(v.energy)-1];
+    return <View className="flex-row items-center gap-1 min-w-0">{Icon&&<Icon size={13} color={ICON_MUTED} accessibilityLabel={localize(readerVoiceEnergyLabel(v.energy))}/>}<Text numberOfLines={1} className="flex-1 text-xs text-muted-foreground">{describe(v)}</Text></View>;
+  };
   const active=KEYS.filter(k=>!!filters[k]).length;
+  useEffect(()=>{
+    if(!owner||!effective||effective.energy!==undefined||!availability.catalogAvailable)return;
+    const controller=new AbortController();
+    const {id,name}=effective;
+    void listReaderVoices(language,name.slice(0,80),0,EMPTY_FILTERS,controller.signal).then(result=>{
+      const current=getReaderVoice(owner,language);
+      const refreshed=result.voices.find(v=>v.id===id);
+      if(!controller.signal.aborted&&current?.id===id&&current.energy===undefined&&refreshed?.energy!==undefined)setReaderVoice(owner,language,refreshed);
+    }).catch(()=>{});
+    return()=>controller.abort();
+  },[owner,language,effective?.id,effective?.name,effective?.energy,availability.catalogAvailable]);
   useEffect(()=>{
     if(!open)return;
     const timer=setTimeout(()=>{setOffset(0);setQuery(input.trim());},250);
@@ -110,8 +127,8 @@ export function GiggyVoicePicker({language,rate,children}:{language:string;rate:
     });
   };
   return <View className="gap-3">
-    <Pressable disabled={!availability.catalogAvailable} accessibilityRole="button" accessibilityLabel={tx('Continuous reading')} accessibilityState={{expanded:open,disabled:!availability.catalogAvailable}} onPress={()=>open?closeList():setOpen(true)} className={`flex-row items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 ${availability.catalogAvailable?'':'opacity-50'}`}>
-      <VoiceAvatar voice={effective}/><View className="flex-1 min-w-0"><Text className="text-foreground" numberOfLines={1}>{effective?.name??tx(automatic?'Enhanced voice (automatic)':'System voice')}</Text>{effective&&<Text className="text-xs text-muted-foreground" numberOfLines={1}>{describe(effective)}</Text>}</View><ChevronsUpDown size={16} color={ICON_MUTED}/>
+    <Pressable disabled={!availability.catalogAvailable} accessibilityRole="button" accessibilityLabel={[tx('Continuous reading'),effective?.name,effective&&readerVoiceEnergyLabel(effective.energy)?localize(readerVoiceEnergyLabel(effective.energy)):null,effective?describe(effective):null].filter(Boolean).join(', ')} accessibilityState={{expanded:open,disabled:!availability.catalogAvailable}} onPress={()=>open?closeList():setOpen(true)} className={`flex-row items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 ${availability.catalogAvailable?'':'opacity-50'}`}>
+      <VoiceAvatar voice={effective}/><View className="flex-1 min-w-0"><Text className="text-foreground" numberOfLines={1}>{effective?.name??tx(automatic?'Enhanced voice (automatic)':'System voice')}</Text>{effective&&voiceDetails(effective)}</View><ChevronsUpDown size={16} color={ICON_MUTED}/>
     </Pressable>
     {!availability.catalogAvailable&&<View className="flex-row gap-2"><Text className="text-xs text-muted-foreground">{tx('Cloud voices are unavailable.')}</Text>{owner&&<Pressable accessibilityRole="button" onPress={()=>{retryReaderCatalog(owner,language);setRetry(x=>x+1);setOpen(true);}}><Text className="text-xs text-primary">{tx('Retry')}</Text></Pressable>}</View>}
     {open&&availability.catalogAvailable&&<View className="rounded-lg border border-border bg-card p-2 gap-2">
@@ -129,7 +146,7 @@ export function GiggyVoicePicker({language,rate,children}:{language:string;rate:
       </View>}
       <ScrollView ref={list} nestedScrollEnabled keyboardShouldPersistTaps="handled" style={{maxHeight:240}} onScroll={({nativeEvent})=>{if(nativeEvent.layoutMeasurement.height+nativeEvent.contentOffset.y>=nativeEvent.contentSize.height-100)more();}} scrollEventThrottle={80}>
         <Pressable className="flex-row items-center gap-2 px-2 py-2 rounded-md active:bg-muted" onPress={()=>choose(null)}><VoiceAvatar/><Text className="flex-1 text-sm text-foreground">{tx('System voice')}</Text>{!effective&&!automatic&&<Check size={16} color={ICON_PRIMARY}/>}</Pressable>
-        {voices.map(v=><Pressable accessibilityRole="button" accessibilityState={{selected:effective?.id===v.id}} key={v.id} onPress={()=>choose(v)} className="flex-row items-center gap-2 px-2 py-2 rounded-md active:bg-muted"><VoiceAvatar voice={v}/><View className="flex-1 min-w-0"><Text className="text-sm text-foreground" numberOfLines={1}>{v.name}{v.recommended?' ('+tx('Suggested')+')':''}</Text><Text numberOfLines={1} className="text-xs text-muted-foreground">{describe(v)}</Text></View>{effective?.id===v.id&&<Check size={16} color={ICON_PRIMARY}/>}</Pressable>)}
+        {voices.map(v=><Pressable accessibilityRole="button" accessibilityState={{selected:effective?.id===v.id}} accessibilityLabel={[v.name,readerVoiceEnergyLabel(v.energy)?localize(readerVoiceEnergyLabel(v.energy)):null,describe(v)].filter(Boolean).join(', ')} key={v.id} onPress={()=>choose(v)} className="flex-row items-center gap-2 px-2 py-2 rounded-md active:bg-muted"><VoiceAvatar voice={v}/><View className="flex-1 min-w-0"><Text className="text-sm text-foreground" numberOfLines={1}>{v.name}{v.recommended?' ('+tx('Suggested')+')':''}</Text>{voiceDetails(v)}</View>{effective?.id===v.id&&<Check size={16} color={ICON_PRIMARY}/>}</Pressable>)}
         {loading&&<ActivityIndicator color={ICON_MUTED} />}
         {(!owner||error)&&<Text className="text-xs text-muted-foreground">{tx('Cloud voices are unavailable.')} {owner&&<Text onPress={()=>setRetry(v=>v+1)} className="text-primary">{tx('Retry')}</Text>}</Text>}
         {owner&&!loading&&!error&&!voices.length&&<Text className="text-xs text-muted-foreground">{tx('No matching voices.')}</Text>}

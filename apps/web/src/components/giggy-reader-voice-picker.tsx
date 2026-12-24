@@ -1,12 +1,12 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Check, ChevronsUpDown, LoaderCircle, SlidersHorizontal, Square, Volume2 } from 'lucide-react';
+import { Check, ChevronsUpDown, createLucideIcon, LoaderCircle, SlidersHorizontal, Square, Volume2 } from 'lucide-react';
 import { useT } from '@/hooks/use-t';
 import { SearchField } from '@/components/ui/search-field';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { getGiggyReaderVoice, getGiggyReaderSelection, giggyReaderUnavailable, giggyReaderRetryDelay, giggyReaderAvailabilityVersion, markGiggyReaderUnavailable, markGiggyReaderAvailable, GIGGY_VOICE_CHANGE, listGiggyReaderVoices, selectGiggyReaderVoice, resolveGiggyReaderVoice, type GiggyReaderVoice, type GiggyReaderSelection, type GiggyVoiceFacets, type GiggyVoiceFilters } from '@/lib/giggy-reader';
-import { translateTexts } from '@langplayer/utils';
+import { translateTexts, readerVoiceEnergyLabel, readerVoiceEnergyLevel, READER_VOICE_ENERGY_ARCS } from '@langplayer/utils';
 import { PYTHON_API_URL } from '@/lib/api-url';
 import { VoiceAvatar } from './reader/voice-avatar';
 export { voiceInitials } from './reader/voice-avatar';
@@ -18,6 +18,8 @@ const EMPTY_FACETS: GiggyVoiceFacets = { accent: [], gender: [], useCase: [] };
 const FILTER_TITLES = { accent: 'reader_voice.accent', gender: 'title.gender', useCase: 'reader_voice.style' } as const;
 const human = (value: string) => value.replaceAll('_', ' ').replace(/^./u, ch => ch.toLocaleUpperCase());
 const labelCache = new Map<string, string>();
+const energyIcons = [1, 2, 3].map(level => createLucideIcon('VoiceEnergy' + level, READER_VOICE_ENERGY_ARCS.map((d, i) => ['path', { d, key: String(i), opacity: i < level ? '1' : '0.22' }])));
+
 
 export function useVoiceLabels(values: string[], locale: string) {
   const [, redraw] = useState(0);
@@ -66,10 +68,14 @@ export function GiggyReaderVoicePicker({ preview, stop, isSpeaking, locale, lang
   const sentinelRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const t = useT();
-  const labels = useMemo(() => [...Object.values(facets).flat(), ...voices.flatMap(v => [v.accent, v.gender, v.useCase]), ...(selected ? [selected.accent, selected.gender, selected.useCase] : [])], [facets, voices, selected]);
+  const labels = useMemo(() => [...Object.values(facets).flat(), ...voices.flatMap(v => [v.accent, v.gender, v.useCase, readerVoiceEnergyLabel(v.energy)]), ...(selected ? [selected.accent, selected.gender, selected.useCase, readerVoiceEnergyLabel(selected.energy)] : [])], [facets, voices, selected]);
   const localize = useVoiceLabels(labels, locale);
   const activeFilters = FILTER_KEYS.filter(key => !!filters[key]).length;
-  const describeVoice = (v: GiggyReaderVoice) => [v.accent,v.useCase,v.gender].filter(Boolean).map(localize).join(' · ');
+  const describeVoice = (v: GiggyReaderVoice) => {
+    const Icon = energyIcons[readerVoiceEnergyLevel(v.energy) - 1];
+    const label = localize(readerVoiceEnergyLabel(v.energy));
+    return <span className="flex min-w-0 items-center gap-1 text-xs text-muted-foreground">{Icon && <span role="img" aria-label={label} title={label} className="shrink-0"><Icon size={13} aria-hidden="true" /></span>}<span className="truncate">{[v.accent,v.useCase,v.gender].filter(Boolean).map(localize).join(' · ')}</span></span>;
+  };
 
   useEffect(() => {
     const controller = new AbortController();
@@ -101,6 +107,21 @@ export function GiggyReaderVoicePicker({ preview, stop, isSpeaking, locale, lang
     setDefaultLoading(false);
     return () => window.removeEventListener(GIGGY_VOICE_CHANGE, refresh);
   }, [language, unavailable]);
+
+  // Existing saved voices predate energy metadata. Refresh only their exact
+  // matching ID, and never overwrite an explicit selection made meanwhile.
+  useEffect(() => {
+    if (!selected || selected.energy !== undefined || unavailable) return;
+    const controller = new AbortController();
+    const version = giggyReaderAvailabilityVersion(language);
+    const { id, name } = selected;
+    void listGiggyReaderVoices(name.slice(0, 80), 0, controller.signal, EMPTY, language).then(result => {
+      const current = getGiggyReaderVoice(language);
+      const refreshed = result.voices.find(v => v.id === id);
+      if (!controller.signal.aborted && version === giggyReaderAvailabilityVersion(language) && current?.id === id && current.energy === undefined && refreshed?.energy !== undefined) selectGiggyReaderVoice(refreshed, language);
+    }).catch(() => {});
+    return () => controller.abort();
+  }, [language, selected?.id, selected?.name, selected?.energy, unavailable]);
 
   useEffect(() => {
     if (!open) return;
@@ -194,7 +215,7 @@ export function GiggyReaderVoicePicker({ preview, stop, isSpeaking, locale, lang
             <VoiceAvatar voice={unavailable ? undefined : selected ?? undefined} />
             <span className="min-w-0 flex-1">
               <span className="block truncate text-sm">{!unavailable && selected ? selected.name : t(unavailable || selected === null ? 'reader_voice.system' : defaultLoading ? 'reader_voice.loading_default' : 'reader_voice.recommended')}</span>
-              {!unavailable && selected && <span className="block truncate text-xs text-muted-foreground">{describeVoice(selected)}</span>}
+              {!unavailable && selected && describeVoice(selected)}
             </span>
             <ChevronsUpDown className="h-4 w-4 shrink-0 text-muted-foreground" />
           </button>
@@ -231,7 +252,7 @@ export function GiggyReaderVoicePicker({ preview, stop, isSpeaking, locale, lang
               <VoiceAvatar /><span className="flex-1">{t('reader_voice.system')}</span>{selected === null && <Check className="h-4 w-4 shrink-0 text-primary" />}
             </button>
             {voices.map(v => <button type="button" role="option" aria-selected={v.id === selected?.id} key={v.id} onClick={() => choose(v)} className="flex w-full items-center gap-2 rounded-md px-2 py-2 text-left hover:bg-muted focus-visible:bg-muted">
-              <VoiceAvatar voice={v} /><span className="min-w-0 flex-1"><span className="block truncate text-sm">{v.name}{v.recommended ? ` (${t('label.suggested')})` : ''}</span><span className="block truncate text-xs text-muted-foreground">{describeVoice(v)}</span></span>
+              <VoiceAvatar voice={v} /><span className="min-w-0 flex-1"><span className="block truncate text-sm">{v.name}{v.recommended ? ` (${t('label.suggested')})` : ''}</span>{describeVoice(v)}</span>
               {v.id === selected?.id && <Check className="h-4 w-4 shrink-0 text-primary" />}
             </button>)}
             {loading && <p role="status" className="px-2 py-2 text-xs text-muted-foreground">{t('reader_voice.loading')}</p>}

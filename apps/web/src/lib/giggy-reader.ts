@@ -11,6 +11,7 @@ export interface GiggyReaderVoice {
   accent: string;
   gender: string;
   useCase: string;
+  energy?: string;
   ticket: string;
   recommended?: boolean;
 }

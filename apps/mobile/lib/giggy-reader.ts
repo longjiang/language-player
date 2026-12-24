@@ -7,7 +7,7 @@ import { PYTHON_API_URL } from '@/lib/api-url';
 import { authenticatedFetch } from '@/lib/authenticated-fetch';
 
 export interface GiggyVoice {
-  id: string; name: string; accent: string; gender: string; useCase: string; ticket: string; recommended?: boolean;
+  id: string; name: string; accent: string; gender: string; useCase: string; energy?: string; ticket: string; recommended?: boolean;
 }
 export type VoiceFilters = { accent: string; gender: string; useCase: string };
 export type VoiceFacets = { [K in keyof VoiceFilters]: string[] };
