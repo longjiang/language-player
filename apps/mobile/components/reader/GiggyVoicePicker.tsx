@@ -1,5 +1,7 @@
 import React,{useEffect,useMemo,useRef,useState,type ReactNode} from 'react';
 import { ActivityIndicator, ScrollView, Text, View } from 'react-native';
+import { useColorScheme } from 'nativewind';
+import { darkSemantic, lightSemantic, hslToHex } from '@langplayer/shared';
 import { Check, ChevronsUpDown, createLucideIcon, SlidersHorizontal, Square, Volume2 } from 'lucide-react-native';
 import { Pressable } from '@/components/ui/pressable';
 import { SearchBar } from '@/components/ui/search-bar';
@@ -15,7 +17,10 @@ import { translateTexts, readerVoiceEnergyLabel, readerVoiceEnergyLevel, READER_
 import { PYTHON_API_URL } from '@/lib/api-url';
 
 const labelsByLocale = new Map<string,string>();
-const energyIcons = [1, 2, 3].map(level => createLucideIcon('VoiceEnergy' + level, READER_VOICE_ENERGY_ARCS.map((d, i) => ['path', { d, opacity: i < level ? '1' : '0.22' }])));
+const energyIcons = Object.fromEntries((['light', 'dark'] as const).map(theme => {
+  const palette = theme === 'light' ? lightSemantic : darkSemantic;
+  return [theme, [1, 2, 3].map(level => createLucideIcon('VoiceEnergy' + level, READER_VOICE_ENERGY_ARCS.map((d, i) => ['path', { d, stroke: hslToHex(i < level ? palette.highlightForeground : palette.mutedForeground) }])))] as const;
+}));
 
 const human=(value:string)=>value.replaceAll('_',' ').replace(/^./u,ch=>ch.toLocaleUpperCase());
 export function useVoiceLabels(values:string[],locale:string) {
@@ -53,6 +58,7 @@ const FIXED:Record<string,string>={
 
 export function GiggyVoicePicker({language,rate,children}:{language:string;rate:number;children:ReactNode}){
   const {user}=useAuth();const owner=user?.id;
+  const {colorScheme}=useColorScheme();
   const {l1Lang}=useLanguage();const speech=useSpeech(language);const t=useT();
   const selected=useReaderVoice(owner,language);
   const availability=useReaderAvailability(owner,language);
@@ -76,7 +82,7 @@ export function GiggyVoicePicker({language,rate,children}:{language:string;rate:
   const tx=(value:string)=>FIXED[value]?t(FIXED[value]!):localize(value);
   const describe=(v:GiggyVoice)=>[v.accent,v.useCase,v.gender].filter(Boolean).map(localize).join(' · ');
   const voiceDetails=(v:GiggyVoice)=>{
-    const Icon=energyIcons[readerVoiceEnergyLevel(v.energy)-1];
+    const Icon=energyIcons[colorScheme==='light'?'light':'dark']?.[readerVoiceEnergyLevel(v.energy)-1];
     return <View className="flex-row items-center gap-1 min-w-0">{Icon&&<Icon size={13} color={ICON_MUTED} accessibilityLabel={localize(readerVoiceEnergyLabel(v.energy))}/>}<Text numberOfLines={1} className="flex-1 text-xs text-muted-foreground">{describe(v)}</Text></View>;
   };
   const active=KEYS.filter(k=>!!filters[k]).length;
