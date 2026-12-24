@@ -7,7 +7,7 @@ import { useLanguage } from '@/providers/language-provider';
 import { assetProxyUrl } from '@/lib/asset-proxy';
 import { log } from '@/lib/logger';
 import { speechLogger } from '@/lib/logger';
-import { eligibleGiggySentence, getGiggyReaderVoice, giggyReaderPilot, startGiggyReaderSpeech } from '@/lib/giggy-reader';
+import { eligibleGiggySentence, getGiggyReaderSelection, getGiggyReaderVoice, giggyReaderPilot, giggyReaderOnline, giggyReaderCoolingDown, markGiggyReaderUnavailable, resolveGiggyReaderVoice, startGiggyReaderSpeech, type GiggyReaderVoice } from '@/lib/giggy-reader';
 import { SPEECH_DEFAULTS, LANG_TO_SPEECH_TAG, pickBestVoice, type VoiceCandidate } from '@langplayer/shared';
 
 /**
@@ -119,133 +119,218 @@ export function useSpeech(languageCode?: string) {
     const replacing = speechActive;
     speechActive = false;
     cancelCloudReaderSpeech();
-    // Only a continuous-reader call has completion callbacks. One-shot
-    // pronunciation remains entirely on the existing system voice path.
-    const cloudVoice = callbacks && giggyReaderPilot(l2Code) && eligibleGiggySentence(text)
-      ? getGiggyReaderVoice(l2Code) : null;
-    if (callbacks && cloudVoice) {
-      cancelSynth(synth);
-      speechActive = true;
-      // Also signal the paid generation is in flight, so Preview cannot
-      // start another request while the MP3 is still being generated.
-      setIsSpeaking(true);
-      const finish = (done: boolean) => {
-        if (request === speechRequest) {
-          speechActive = false;
-          cloudReaderSpeech = null;
-          setIsSpeaking(false);
-        }
-        if (done) callbacks.onDone();
-        else callbacks.onInterrupted();
-      };
-      cloudReaderSpeech = startGiggyReaderSpeech(
-        text, cloudVoice, rate ?? fallbackRate ?? 1,
-        { onDone: () => finish(true), onInterrupted: () => finish(false), onLoading: callbacks.onLoading, nextText: callbacks.nextText },
-        () => request === speechRequest, setIsSpeaking, l2Code,
+    const startSystem = (systemCallbacks = callbacks): ReaderSpeechSession | void => {
+      if (!synth) { systemCallbacks?.onInterrupted(); return; }
+      if (!systemCallbacks || replacing) cancelSynth(synth);
+      const allVoices = availableVoices(synth).filter(v => giggyReaderOnline() || v.localService !== false);
+      const candidates = allVoices.map(toCandidate);
+      const best = pickBestVoice(candidates, l2Code, voiceURI ?? undefined);
+      if (!best) {
+        log('[LP Web] no TTS voice matches L2 "' + l2Code + '" — not speaking (' + allVoices.length + ' voices installed)');
+        speechLogger.log('no match for l2=%s — available langs: %o', l2Code, allVoices.map(v => v.lang));
+        systemCallbacks?.onInterrupted();
+        return;
+      }
+
+      const voice = best.source;
+      speechLogger.log(
+        'l2=%s → "%s" (%s) local=%s | %d candidates, chosen score-ranked (ARCH-031)',
+        l2Code, voice.name, voice.lang, voice.localService, candidates.length,
       );
-      return cloudReaderSpeech;
-    }
-    if (!synth) { callbacks?.onInterrupted(); return; }
-    if (!callbacks || replacing) cancelSynth(synth);
-    const allVoices = availableVoices(synth);
-    const candidates = allVoices.map(toCandidate);
-    const best = pickBestVoice(candidates, l2Code, voiceURI ?? undefined);
-    if (!best) {
-      log('[LP Web] no TTS voice matches L2 "' + l2Code + '" — not speaking (' + allVoices.length + ' voices installed)');
-      speechLogger.log('no match for l2=%s — available langs: %o', l2Code, allVoices.map(v => v.lang));
-      callbacks?.onInterrupted();
-      return;
-    }
 
-    const voice = best.source;
-    speechLogger.log(
-      'l2=%s → "%s" (%s) local=%s | %d candidates, chosen score-ranked (ARCH-031)',
-      l2Code, voice.name, voice.lang, voice.localService, candidates.length,
-    );
-
-    let started = false;
-    let paused = false;
-    const launch = (attempt = 0) => {
-      if (request !== speechRequest) { callbacks?.onInterrupted(); return; }
-      started = false;
-      paused = false;
-      const utterance = new SpeechSynthesisUtterance(text);
-      utterance.voice = voice;
-      utterance.lang = voice.lang;
-      utterance.rate = rate ?? fallbackRate ?? 1.0;
-      utterance.volume = 1;
-      let startedAt: number | null = null;
-      let settled = false;
-      speechActive = true;
-      utterance.onstart = () => {
-        if (request !== speechRequest || settled) return;
-        started = true;
-        startedAt = performance.now();
-        setIsSpeaking(true);
-        if (callbacks) speechLogger.log('reader start request=%s attempt=%s chars=%s', request, attempt, text.length);
-      };
-      const finish = (failed: boolean) => {
-        if (settled) return;
-        settled = true;
-        if (request !== speechRequest) { callbacks?.onInterrupted(); return; }
-        speechActive = false;
+      let started = false;
+      let paused = false;
+      const launch = (attempt = 0) => {
+        if (request !== speechRequest) { systemCallbacks?.onInterrupted(); return; }
         started = false;
         paused = false;
-        setIsSpeaking(false);
-        const elapsed = startedAt === null ? 0 : performance.now() - startedAt;
-        // iOS Safari can deliver an immediate end for a replacement utterance
-        // while the previous native cancellation is still settling. It has
-        // not spoken the text, so advancing would silently skip paragraphs.
-        const premature = callbacks && (startedAt === null || (text.trim().length >= 8 && elapsed < 100));
-        if (callbacks) speechLogger.log('reader end request=%s attempt=%s elapsedMs=%s failed=%s premature=%s', request, attempt, Math.round(elapsed), failed, !!premature);
-        if (premature && attempt === 0) {
-          cancelSynth(synth);
-          setTimeout(() => launch(1), READER_RESTART_DELAY_MS);
-        } else if (failed || premature) {
-          callbacks?.onInterrupted();
-        } else {
-          callbacks?.onDone();
-        }
-      };
-      utterance.onboundary = (event) => {
-        if (request === speechRequest && !settled && event.name === 'word') callbacks?.onBoundary?.(event.charIndex);
-      };
-      utterance.onend = () => finish(false);
-      utterance.onerror = () => finish(true);
-      synth.speak(utterance);
-    };
-    // A completed utterance needs no cancel; a manual skip must allow
-    // Safari's asynchronous native cancel to finish before enqueueing next.
-    if (callbacks && replacing) setTimeout(() => launch(), READER_RESTART_DELAY_MS);
-    else launch();
-    if (callbacks) return {
-      pause: () => {
-        if (request !== speechRequest || !speechActive || !started) return false;
-        try {
-          synth.pause();
-          if (!synth.paused) return false;
-          paused = true;
-          setIsSpeaking(false);
-          return true;
-        } catch { return false; }
-      },
-      resume: () => {
-        if (request !== speechRequest || !speechActive || !paused || !synth.paused) return false;
-        try {
-          synth.resume();
-          paused = false;
+        const utterance = new SpeechSynthesisUtterance(text);
+        utterance.voice = voice;
+        utterance.lang = voice.lang;
+        utterance.rate = rate ?? fallbackRate ?? 1.0;
+        utterance.volume = 1;
+        let startedAt: number | null = null;
+        let settled = false;
+        speechActive = true;
+        utterance.onstart = () => {
+          if (request !== speechRequest || settled) return;
+          started = true;
+          startedAt = performance.now();
           setIsSpeaking(true);
-          return true;
-        } catch { return false; }
-      },
-      cancel: () => {
-        if (request !== speechRequest) return;
-        speechRequest++;
+          if (systemCallbacks) speechLogger.log('reader start request=%s attempt=%s chars=%s', request, attempt, text.length);
+        };
+        const finish = (failed: boolean) => {
+          if (settled) return;
+          settled = true;
+          if (request !== speechRequest) { systemCallbacks?.onInterrupted(); return; }
+          speechActive = false;
+          started = false;
+          paused = false;
+          setIsSpeaking(false);
+          const elapsed = startedAt === null ? 0 : performance.now() - startedAt;
+          // iOS Safari can deliver an immediate end for a replacement utterance
+          // while the previous native cancellation is still settling. It has
+          // not spoken the text, so advancing would silently skip paragraphs.
+          const premature = systemCallbacks && (startedAt === null || (text.trim().length >= 8 && elapsed < 100));
+          if (systemCallbacks) speechLogger.log('reader end request=%s attempt=%s elapsedMs=%s failed=%s premature=%s', request, attempt, Math.round(elapsed), failed, !!premature);
+          if (premature && attempt === 0) {
+            cancelSynth(synth);
+            setTimeout(() => launch(1), READER_RESTART_DELAY_MS);
+          } else if (failed || premature) {
+            systemCallbacks?.onInterrupted();
+          } else {
+            systemCallbacks?.onDone();
+          }
+        };
+        utterance.onboundary = (event) => {
+          if (request === speechRequest && !settled && event.name === 'word') systemCallbacks?.onBoundary?.(event.charIndex);
+        };
+        utterance.onend = () => finish(false);
+        utterance.onerror = () => finish(true);
+        synth.speak(utterance);
+      };
+      // A completed utterance needs no cancel; a manual skip must allow
+      // Safari's asynchronous native cancel to finish before enqueueing next.
+      if (systemCallbacks && replacing) setTimeout(() => launch(), READER_RESTART_DELAY_MS);
+      else launch();
+      if (systemCallbacks) return {
+        pause: () => {
+          if (request !== speechRequest || !speechActive || !started) return false;
+          try {
+            synth.pause();
+            if (!synth.paused) return false;
+            paused = true;
+            setIsSpeaking(false);
+            return true;
+          } catch { return false; }
+        },
+        resume: () => {
+          if (request !== speechRequest || !speechActive || !paused || !synth.paused) return false;
+          try {
+            synth.resume();
+            paused = false;
+            setIsSpeaking(true);
+            return true;
+          } catch { return false; }
+        },
+        cancel: () => {
+          if (request !== speechRequest) return;
+          speechRequest++;
+          speechActive = false;
+          cancelSynth(synth);
+          setIsSpeaking(false);
+        },
+      };
+    };
+    // Only continuous-reader calls use enhanced voices. Offline, explicit
+    // System, non-pilot languages and word pronunciation go straight to OS.
+    if (!callbacks || !giggyReaderPilot(l2Code) || !eligibleGiggySentence(text)
+        || !giggyReaderOnline() || giggyReaderCoolingDown(l2Code)) return startSystem();
+    let selected: GiggyReaderVoice | null | undefined = getGiggyReaderVoice(l2Code) ?? getGiggyReaderSelection(l2Code);
+    if (selected === null) return startSystem();
+
+    cancelSynth(synth);
+    speechActive = true;
+    setIsSpeaking(true);
+    let child: ReaderSpeechSession | void;
+    let closed = false;
+    let paused = false;
+    const controller = new AbortController();
+    let lookupTimer: ReturnType<typeof setTimeout> | undefined;
+    const current = () => !closed && request === speechRequest;
+    const clearLookup = () => { if (lookupTimer !== undefined) clearTimeout(lookupTimer); };
+    const finish = (done: boolean) => {
+      if (closed) return;
+      closed = true;
+      clearLookup();
+      controller.abort();
+      if (request === speechRequest) {
         speechActive = false;
-        cancelSynth(synth);
+        cloudReaderSpeech = null;
         setIsSpeaking(false);
+        callbacks.onLoading?.(false);
+      }
+      if (done) callbacks.onDone(); else callbacks.onInterrupted();
+    };
+    const forwarded: ReaderSpeechCallbacks = {
+      onDone: () => finish(true), onInterrupted: () => finish(false),
+      onLoading: callbacks.onLoading, nextText: callbacks.nextText, onBoundary: callbacks.onBoundary,
+    };
+    const systemFallback = () => {
+      if (!current() || paused) return;
+      callbacks.onLoading?.(false);
+      child = startSystem(forwarded);
+    };
+    const launchSelected = () => {
+      if (!current() || paused || selected === undefined) return;
+      if (selected === null || !giggyReaderOnline() || giggyReaderCoolingDown(l2Code)) {
+        systemFallback();
+        return;
+      }
+      child = startGiggyReaderSpeech(
+        text, selected, rate ?? fallbackRate ?? 1, forwarded, current,
+        value => { if (current()) setIsSpeaking(value); }, l2Code,
+        () => {
+          if (!current()) return;
+          // Do not retry paid work for each next sentence after a failure.
+          markGiggyReaderUnavailable(l2Code);
+          systemFallback();
+        },
+      );
+    };
+    const owned: ReaderSpeechSession = {
+      pause() {
+        if (!current()) return false;
+        if (child) return child.pause();
+        if (paused) return false;
+        paused = true;
+        callbacks.onLoading?.(false);
+        setIsSpeaking(false);
+        return true;
+      },
+      resume() {
+        if (!current()) return false;
+        if (child) return child.resume();
+        if (!paused) return false;
+        paused = false;
+        setIsSpeaking(true);
+        callbacks.onLoading?.(true);
+        launchSelected();
+        return true;
+      },
+      cancel() {
+        if (closed) return;
+        // The owned delegate may synchronously report interruption on cancel.
+        // Settle once, then cancel it; old requests cannot clear the newer one.
+        finish(false);
+        child?.cancel();
       },
     };
+    cloudReaderSpeech = owned;
+    if (selected !== undefined) launchSelected();
+    else {
+      callbacks.onLoading?.(true);
+      lookupTimer = setTimeout(() => {
+        if (!current()) return;
+        controller.abort();
+        markGiggyReaderUnavailable(l2Code);
+        selected = null;
+        launchSelected();
+      }, 10_000);
+      void resolveGiggyReaderVoice(l2Code, controller.signal).then(voice => {
+        if (!current() || controller.signal.aborted) return;
+        clearLookup();
+        selected = voice;
+        launchSelected();
+      }).catch(() => {
+        if (!current() || controller.signal.aborted) return;
+        clearLookup();
+        markGiggyReaderUnavailable(l2Code);
+        selected = null;
+        launchSelected();
+      });
+    }
+    return owned;
     // voicesReady is only here to re-create `speak` once the voice list
     // arrives, so pickBestVoice can see it.
   }, [voiceURI, rate, voicesReady]);

@@ -6,6 +6,7 @@ import { speechSynthesisOrNull, useSpeech } from '@/hooks/use-speech';
 import { useLanguage } from '@/providers/language-provider';
 import { useSettingsContext } from '@/providers/settings-provider';
 import { useT } from '@/hooks/use-t';
+import { useNetworkOnline } from '@/hooks/use-network-online';
 import { languageName } from '@/lib/language-data';
 import { giggyReaderPilot, GIGGY_READER_PREVIEWS } from '@/lib/giggy-reader';
 import { GiggyReaderVoicePicker } from '@/components/giggy-reader-voice-picker';
@@ -23,6 +24,7 @@ interface VoicePickerProps {
 export function VoicePicker({ className = '', scope = 'pronunciation', languageCode }: VoicePickerProps) {
   const { l1, l2 } = useLanguage();
   const t = useT();
+  const online = useNetworkOnline();
   const { getL2, updateL2, loaded } = useSettingsContext();
   const voiceLanguage = languageCode ?? l2?.code;
   const { getAllVoices, speak, stop, isSpeaking } = useSpeech(voiceLanguage);
@@ -45,10 +47,10 @@ export function VoicePicker({ className = '', scope = 'pronunciation', languageC
 
   // Only voices for the current L2 are offered — unrelated voices don't apply
   // to this language and would read it with the wrong phonetics.
-  const l2Voices = voiceLanguage ? voices.filter(v => v.lang.startsWith(`${voiceLanguage}-`) || v.lang === voiceLanguage) : [];
+  const l2Voices = voiceLanguage ? voices.filter(v => (online || v.localService !== false) && (v.lang.startsWith(`${voiceLanguage}-`) || v.lang === voiceLanguage)) : [];
 
   const autoValue = '__auto__';
-  const enhancedLanguage = scope === 'reader' && giggyReaderPilot(voiceLanguage) ? voiceLanguage : undefined;
+  const enhancedLanguage = online && scope === 'reader' && giggyReaderPilot(voiceLanguage) ? voiceLanguage : undefined;
   const enhancedReader = !!enhancedLanguage;
 
   const rateSlider = (

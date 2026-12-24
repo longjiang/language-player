@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { eligibleGiggySentence, getGiggyReaderVoice, selectGiggyReaderVoice, startGiggyReaderSpeech, listGiggyReaderVoices, giggyReaderPilot, GIGGY_READER_PREVIEWS, type GiggyReaderVoice } from './giggy-reader';
+import { eligibleGiggySentence, getGiggyReaderVoice, getGiggyReaderSelection, resolveGiggyReaderVoice, selectGiggyReaderVoice, startGiggyReaderSpeech, listGiggyReaderVoices, giggyReaderPilot, GIGGY_READER_PREVIEWS, type GiggyReaderVoice } from './giggy-reader';
 import { authenticatedFetch } from '@/lib/authenticated-fetch';
 import { setAuthTokens } from '@/lib/auth-tokens';
 
@@ -106,6 +106,35 @@ describe('Giggy continuous-reader pilot', () => {
     expect(JSON.parse(String(fetchMock.mock.calls[1]![1]?.body)).l2).toBe('ja');
     first.cancel(); second.cancel();
     setAuthTokens(null,null);
+  });
+
+  it('resolve default only on first use and preserve an explicit System choice', async () => {
+    fetchMock.mockResolvedValue({ok:true,json:async()=>({voices:[VOICE]})} as Response);
+    expect(getGiggyReaderSelection('en')).toBeUndefined();
+    expect(await resolveGiggyReaderVoice('en',new AbortController().signal)).toEqual(VOICE);
+    expect(fetchMock.mock.calls[0]![0]).toContain('l2=en&default=1');
+    expect(getGiggyReaderSelection('en')).toEqual(VOICE);
+    selectGiggyReaderVoice(null,'en');
+    expect(getGiggyReaderSelection('en')).toBeNull();
+    expect(await resolveGiggyReaderVoice('en',new AbortController().signal)).toBeNull();
+    expect(fetchMock).toHaveBeenCalledOnce();
+    expect(getGiggyReaderSelection('es')).toBeUndefined();
+  });
+
+  it('does not overwrite a voice or System selected during default lookup, or save after cancellation', async () => {
+    let complete!: (r:Response)=>void;
+    fetchMock.mockReturnValue(new Promise(resolve => { complete=resolve; }));
+    const first = resolveGiggyReaderVoice('zh',new AbortController().signal);
+    selectGiggyReaderVoice(null,'zh');
+    complete({ok:true,json:async()=>({voices:[VOICE]})} as Response);
+    expect(await first).toBeNull();
+    expect(getGiggyReaderSelection('zh')).toBeNull();
+    const secondController = new AbortController();
+    const second = resolveGiggyReaderVoice('ja',secondController.signal);
+    secondController.abort();
+    complete({ok:true,json:async()=>({voices:[VOICE]})} as Response);
+    await expect(second).rejects.toThrow('cancelled');
+    expect(getGiggyReaderSelection('ja')).toBeUndefined();
   });
 
   it('pauses during generation, resumes the same audio, and advances only once', async () => {

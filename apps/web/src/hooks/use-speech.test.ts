@@ -149,3 +149,81 @@ it('routes only eligible Spanish reader sessions to Giggy, never one-shot dictio
     vi.unstubAllGlobals();
   }
 });
+
+it('waits for the default voice, supports pause/resume, and cancels stale first-use lookup', async () => {
+  const { act } = await import('@testing-library/react');
+  const giggy = await import('@/lib/giggy-reader');
+  window.sessionStorage.clear();
+  vi.spyOn(giggy,'giggyReaderPilot').mockImplementation(code => code === 'ja');
+  const voice = {id:'07689490-9698-43dc-9861-39d077b2d7bd',name:'Akiko',accent:'Standard',gender:'female',useCase:'narrator',ticket:'a'.repeat(64)};
+  let resolve!: (choice: typeof voice) => void;
+  const lookup = vi.spyOn(giggy,'resolveGiggyReaderVoice').mockImplementation(() => new Promise(r=>{resolve=r;}));
+  const owned = {pause:vi.fn(()=>true),resume:vi.fn(()=>true),cancel:vi.fn()};
+  const cloud = vi.spyOn(giggy,'startGiggyReaderSpeech').mockReturnValue(owned);
+  const synth = Object.assign(new EventTarget(),{getVoices:()=>[{lang:'ja-JP',name:'Japanese',voiceURI:'ja',localService:true}],cancel:vi.fn(),speak:vi.fn()});
+  vi.stubGlobal('speechSynthesis',synth);
+  const view = renderHook(()=>useSpeech('ja'));
+  try {
+    const callbacks = {onDone:vi.fn(),onInterrupted:vi.fn(),onLoading:vi.fn()};
+    let session: ReturnType<typeof view.result.current.speak>;
+    act(()=>{session=view.result.current.speak('こんにちは','ja',undefined,callbacks);});
+    expect(callbacks.onLoading).toHaveBeenLastCalledWith(true);
+    expect(cloud).not.toHaveBeenCalled(); expect(synth.speak).not.toHaveBeenCalled();
+    act(()=>{expect(session?.pause()).toBe(true);});
+    await act(async()=>{resolve(voice);});
+    expect(cloud).not.toHaveBeenCalled(); expect(synth.speak).not.toHaveBeenCalled();
+    act(()=>{expect(session?.resume()).toBe(true);});
+    expect(cloud).toHaveBeenCalledOnce();
+    act(()=>view.result.current.stop());
+    act(()=>{view.result.current.speak('こんにちは','ja',undefined,callbacks);});
+    const signal=lookup.mock.calls.at(-1)![1];
+    act(()=>view.result.current.stop());
+    expect(signal.aborted).toBe(true);
+    await act(async()=>{resolve(voice);});
+    expect(cloud).toHaveBeenCalledOnce();
+  } finally {
+    act(()=>view.result.current.stop());view.unmount();
+    window.sessionStorage.clear();vi.restoreAllMocks();vi.unstubAllGlobals();
+  }
+});
+
+it('uses system speech offline or after a cloud failure without repeated paid attempts', async () => {
+  const {act}=await import('@testing-library/react');
+  const giggy=await import('@/lib/giggy-reader');
+  window.sessionStorage.clear();
+  vi.spyOn(giggy,'giggyReaderPilot').mockImplementation(code=>code==='en');
+  const voice={id:'07689490-9698-43dc-9861-39d077b2d7bd',name:'Charlotte',accent:'US General',gender:'female',useCase:'narrator',ticket:'a'.repeat(64)};
+  giggy.selectGiggyReaderVoice(voice,'en');
+  const online=vi.spyOn(navigator,'onLine','get').mockReturnValue(false);
+  const owned={pause:vi.fn(()=>true),resume:vi.fn(()=>true),cancel:vi.fn()};
+  let unavailable: (()=>void)|undefined;
+  const cloud=vi.spyOn(giggy,'startGiggyReaderSpeech').mockImplementation((...args)=>{ unavailable=args[7];return owned; });
+  const synth=Object.assign(new EventTarget(),{
+    getVoices:()=>[{lang:'en-US',name:'System English',voiceURI:'en',localService:true}],
+    cancel:vi.fn(),speak:vi.fn(),
+  });
+  vi.stubGlobal('speechSynthesis',synth);
+  vi.stubGlobal('SpeechSynthesisUtterance',class {constructor(public text:string){}});
+  const view=renderHook(()=>useSpeech('en'));
+  try {
+    const callbacks={onDone:vi.fn(),onInterrupted:vi.fn()};
+    act(()=>view.result.current.speak('First offline sentence','en',undefined,callbacks));
+    expect(cloud).not.toHaveBeenCalled();
+    expect(synth.speak).toHaveBeenCalledOnce();
+    expect(giggy.getGiggyReaderVoice('en')).toEqual(voice);
+    act(()=>view.result.current.stop());
+    act(()=>{online.mockReturnValue(true);window.dispatchEvent(new Event('online'));});
+    act(()=>view.result.current.speak('Online sentence','en',undefined,callbacks));
+    expect(cloud).toHaveBeenCalledOnce();
+    act(()=>unavailable?.());
+    expect(synth.speak).toHaveBeenCalledTimes(2);
+    act(()=>view.result.current.stop());
+    act(()=>view.result.current.speak('Next sentence','en',undefined,callbacks));
+    expect(cloud).toHaveBeenCalledOnce();
+    expect(synth.speak).toHaveBeenCalledTimes(3);
+    expect(giggy.getGiggyReaderVoice('en')).toEqual(voice);
+  } finally {
+    act(()=>view.result.current.stop());view.unmount();
+    window.sessionStorage.clear();vi.restoreAllMocks();vi.unstubAllGlobals();window.dispatchEvent(new Event('online'));
+  }
+});

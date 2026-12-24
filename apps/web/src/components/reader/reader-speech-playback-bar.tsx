@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Pause, Play, Speech, X } from 'lucide-react';
 import type { ReaderPlayback } from '@langplayer/utils';
 import { useT } from '@/hooks/use-t';
+import { useNetworkOnline } from '@/hooks/use-network-online';
 import { GIGGY_VOICE_CHANGE, getGiggyReaderVoice, giggyReaderPilot } from '@/lib/giggy-reader';
 import { VoiceAvatar } from './voice-avatar';
 
@@ -19,7 +20,7 @@ export function ReaderSpeechPlaybackBar({ playback, onSettings, onClose, languag
 }) {
   const t = useT();
   const pressed = useRef<typeof playback.state>(null);
-  const enhanced = giggyReaderPilot(language);
+  const enhanced = useNetworkOnline() && giggyReaderPilot(language);
   const [voice, setVoice] = useState(() => enhanced ? getGiggyReaderVoice(language) : null);
   useEffect(() => {
     const refresh = () => setVoice(enhanced ? getGiggyReaderVoice(language) : null);

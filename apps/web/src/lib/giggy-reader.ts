@@ -41,22 +41,64 @@ export function validGiggyVoice(value: unknown): value is GiggyReaderVoice {
     && typeof v.ticket === 'string' && /^[a-f0-9]{64}$/.test(v.ticket);
 }
 
-export function getGiggyReaderVoice(language: string = 'es'): GiggyReaderVoice | null {
+export type GiggyReaderSelection = GiggyReaderVoice | null | undefined;
+const fallbackSelection = new Map<string, GiggyReaderSelection>();
+const cooldowns = new Map<string, number>();
+
+/** Undefined = first use; null = explicit, sticky system voice. */
+export function getGiggyReaderSelection(language: string = 'es'): GiggyReaderSelection {
   if (!supportedLanguage(language)) return null;
   try {
     const raw = window.sessionStorage.getItem(storageKey(language));
-    const value: unknown = raw ? JSON.parse(raw) : null;
-    return validGiggyVoice(value) ? value : null;
-  } catch { return null; }
+    if (raw === null) return undefined;
+    const value: unknown = JSON.parse(raw);
+    return value === null ? null : validGiggyVoice(value) ? value : undefined;
+  } catch { return fallbackSelection.get(language); }
+}
+
+export function getGiggyReaderVoice(language: string = 'es'): GiggyReaderVoice | null {
+  return getGiggyReaderSelection(language) ?? null;
 }
 
 export function selectGiggyReaderVoice(voice: GiggyReaderVoice | null, language: string = 'es'): void {
   if (!supportedLanguage(language)) return;
+  cooldowns.delete(language);
   try {
-    if (voice) window.sessionStorage.setItem(storageKey(language), JSON.stringify(voice));
-    else window.sessionStorage.removeItem(storageKey(language));
-    window.dispatchEvent(new Event(GIGGY_VOICE_CHANGE));
-  } catch { /* System speech remains available if storage is blocked. */ }
+    window.sessionStorage.setItem(storageKey(language), JSON.stringify(voice));
+  } catch { fallbackSelection.set(language, voice); }
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event(GIGGY_VOICE_CHANGE));
+}
+
+export function giggyReaderOnline(): boolean {
+  return typeof navigator !== 'undefined' && navigator.onLine !== false;
+}
+export function giggyReaderCoolingDown(language: string): boolean {
+  return (cooldowns.get(language) ?? 0) > Date.now();
+}
+export function markGiggyReaderUnavailable(language: string): void {
+  // Failures should not trigger a paid retry for every following sentence.
+  cooldowns.set(language, Date.now() + 60_000);
+}
+if (typeof window !== 'undefined') window.addEventListener('online', () => cooldowns.clear());
+
+/** Resolve a signed recommended voice only on first use. Never overwrite a
+ * user choice made while the lookup was in flight, including explicit System. */
+export async function resolveGiggyReaderVoice(language: string, signal: AbortSignal): Promise<GiggyReaderVoice | null> {
+  if (!supportedLanguage(language)) return null;
+  const before = getGiggyReaderSelection(language);
+  if (before !== undefined) return before;
+  if (signal.aborted || !giggyReaderOnline() || giggyReaderCoolingDown(language)) return null;
+  const params = new URLSearchParams({ l2: language, default: '1' });
+  const response = await authenticatedFetch(`${PYTHON_API_URL}/reader-speech/voices?${params}`, { signal });
+  if (!response.ok) throw new Error('Default voice unavailable');
+  const body = await response.json();
+  if (signal.aborted) throw new Error('Voice lookup cancelled');
+  const current = getGiggyReaderSelection(language);
+  if (current !== undefined) return current;
+  const voice = Array.isArray(body.voices) ? body.voices.find(validGiggyVoice) : undefined;
+  if (!voice) throw new Error('Default voice unavailable');
+  selectGiggyReaderVoice(voice, language);
+  return voice;
 }
 
 export function eligibleGiggySentence(text: string): boolean {
@@ -142,7 +184,7 @@ async function loadReaderAudio(text: string, voice: GiggyReaderVoice, signal: Ab
  * if it is still loading. A stopped reader never schedules another request.
  */
 function prefetchNextSentence(text: string | undefined, voice: GiggyReaderVoice, language: string) {
-  if (!text || !eligibleGiggySentence(text) || !currentCacheToken()) return;
+  if (!text || !eligibleGiggySentence(text) || !giggyReaderOnline() || !currentCacheToken()) return;
   const key = JSON.stringify([language, voice.id, voice.ticket, text]);
   if (recentAudio.has(key) || lookahead.has(key) || lookahead.size > 0) return;
   const controller = new AbortController();
@@ -164,6 +206,7 @@ export function startGiggyReaderSpeech(
   current: () => boolean,
   speaking: (value: boolean) => void,
   language: string = 'es',
+  onUnavailable?: () => void,
 ): ReaderSpeechSession {
   const controller = new AbortController();
   let audio: HTMLAudioElement | null = null;
@@ -173,9 +216,9 @@ export function startGiggyReaderSpeech(
   let started = false;
   let prefetched = false;
   let playAttempt = 0;
-  const timeout = setTimeout(() => finish(false), 50_000);
+  const timeout = setTimeout(() => finish(false, true), 50_000);
 
-  function finish(done: boolean) {
+  function finish(done: boolean, unavailable = false) {
     if (closed) return;
     closed = true;
     playAttempt++;
@@ -192,6 +235,7 @@ export function startGiggyReaderSpeech(
     speaking(false);
     callbacks.onLoading?.(false);
     if (done && current()) callbacks.onDone();
+    else if (unavailable && !started && !paused && current() && onUnavailable) onUnavailable();
     else callbacks.onInterrupted();
   }
 
@@ -199,7 +243,7 @@ export function startGiggyReaderSpeech(
     if (!audio || closed || paused || !current()) return;
     const attempt = ++playAttempt;
     void audio.play().catch(() => {
-      if (!closed && !paused && attempt === playAttempt) finish(false);
+      if (!closed && !paused && attempt === playAttempt) finish(false, true);
     });
   }
 
@@ -224,10 +268,10 @@ export function startGiggyReaderSpeech(
         }
       };
       audio.onended = () => finish(started && !paused);
-      audio.onerror = () => finish(false);
+      audio.onerror = () => finish(false, true);
       play();
     } catch {
-      if (!closed) finish(false);
+      if (!closed) finish(false, true);
     }
   })();
 

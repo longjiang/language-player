@@ -8,6 +8,7 @@ import { useT } from '@/hooks/use-t';
 import { useLanguage } from '@/providers/language-provider';
 import { giggyReaderPilot } from '@/lib/giggy-reader';
 import { VoicePicker } from '@/components/voice-picker';
+import { useNetworkOnline } from '@/hooks/use-network-online';
 import { useVoiceLabels } from '@/components/giggy-reader-voice-picker';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { ReaderSpeechPlaybackBar } from './reader-speech-playback-bar';
@@ -38,7 +39,9 @@ export function StandaloneTextSpeech({ text, language, anchor, onClose }: {
   const playback = useReaderPlayback(speech.speak, speech.stop, language);
   const { updatePage, start, detach, close } = playback;
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const localize = useVoiceLabels(settingsOpen && giggyReaderPilot(language) ? ['Continuous reading'] : [], l1.code);
+  const online = useNetworkOnline();
+  const enhanced = online && giggyReaderPilot(language);
+  const localize = useVoiceLabels(settingsOpen && enhanced ? ['Continuous reading'] : [], l1.code);
   const blocks = useMemo(() => readerSpeechSentences('standalone', text), [text]);
   const hadState = useRef(false);
   useEffect(() => {
@@ -71,7 +74,7 @@ export function StandaloneTextSpeech({ text, language, anchor, onClose }: {
         setSettingsOpen(open);
       }}>
         <DialogContent className="min-w-0 grid-cols-[minmax(0,1fr)] max-h-[calc(100dvh-2rem)] overflow-y-auto">
-          <DialogHeader><DialogTitle>{giggyReaderPilot(language) ? localize('Continuous reading') : t('setting.speech')}</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>{enhanced ? localize('Continuous reading') : t('setting.speech')}</DialogTitle></DialogHeader>
           <VoicePicker scope="reader" languageCode={language} />
         </DialogContent>
       </Dialog>

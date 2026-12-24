@@ -46,6 +46,7 @@ it('separates Spanish pronunciation settings from the continuous-reading dialog'
   const { waitFor } = await import('@testing-library/react');
   const giggy = await import('@/lib/giggy-reader');
   vi.spyOn(giggy, 'giggyReaderPilot').mockImplementation(code => code === 'es');
+  giggy.selectGiggyReaderVoice(null,'es');
   const list = vi.spyOn(giggy, 'listGiggyReaderVoices').mockResolvedValue({
     voices: [], nextOffset: null, facets: { accent: [], gender: [], useCase: [] },
   });
@@ -73,6 +74,34 @@ it('separates Spanish pronunciation settings from the continuous-reading dialog'
     expect(fallback.queryByLabelText('Continuous reading voice')).toBeNull();
     fallback.unmount();
   } finally {
+    window.sessionStorage.clear();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  }
+});
+
+it('replaces enhanced picker offline, restores it online, and retains the selected voice', async () => {
+  const { act } = await import('@testing-library/react');
+  const giggy = await import('@/lib/giggy-reader');
+  vi.spyOn(giggy, 'giggyReaderPilot').mockImplementation(code => code === 'zh');
+  const voice = {id:'07689490-9698-43dc-9861-39d077b2d7bd',name:'Standard Mandarin',accent:'Standard Mandarin',gender:'female',useCase:'narrator',ticket:'a'.repeat(64)};
+  giggy.selectGiggyReaderVoice(voice,'zh');
+  const online = vi.spyOn(navigator,'onLine','get').mockReturnValue(true);
+  vi.stubGlobal('speechSynthesis', Object.assign(new EventTarget(), {
+    getVoices: () => [{name:'System Mandarin',voiceURI:'zh',lang:'zh-CN',localService:true}],cancel:vi.fn(),speak:vi.fn(),
+  }));
+  try {
+    const view = render(<VoicePicker scope="reader" languageCode="zh" />);
+    expect(view.getByLabelText('Continuous reading voice').textContent).toContain('Standard Mandarin');
+    act(() => { online.mockReturnValue(false); window.dispatchEvent(new Event('offline')); });
+    expect(view.queryByLabelText('Continuous reading voice')).toBeNull();
+    expect(view.getByText('label.play_pronunciation_for')).toBeTruthy();
+    expect(giggy.getGiggyReaderVoice('zh')).toEqual(voice);
+    act(() => { online.mockReturnValue(true); window.dispatchEvent(new Event('online')); });
+    expect(view.getByLabelText('Continuous reading voice').textContent).toContain('Standard Mandarin');
+    view.unmount();
+  } finally {
+    window.sessionStorage.clear();
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
   }

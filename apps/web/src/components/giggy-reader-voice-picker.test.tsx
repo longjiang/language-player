@@ -19,6 +19,7 @@ it('generates initials without breaking East Asian scripts, one-word names or ac
 
 it('only fetches on open, filters on server, selects a voice, and places test after rate', async () => {
   const list = vi.spyOn(giggy,'listGiggyReaderVoices').mockResolvedValue({voices:[VOICE],nextOffset:null,facets});
+  giggy.selectGiggyReaderVoice(null,'es');
   const preview = vi.fn();
   const view = render(<GiggyReaderVoicePicker locale="en" preview={preview} stop={vi.fn()} isSpeaking={false}><input aria-label="Speech rate" type="range" /></GiggyReaderVoicePicker>);
   expect(list).not.toHaveBeenCalled();
@@ -41,6 +42,7 @@ it('debounces new search and appends the next page on scroll sentinel', async ()
   vi.stubGlobal('IntersectionObserver', class { constructor(cb: IntersectionObserverCallback) {observe=cb;} observe(){} disconnect(){} });
   const other={...VOICE,id:'e76eb3d3-b76d-40ec-8415-8f41177b40f0',name:'Ana Sol'};
   const list=vi.spyOn(giggy,'listGiggyReaderVoices').mockImplementation(async (q,offset) => ({voices:offset ? [other] : [VOICE],nextOffset:offset || q ? null : 30,facets}));
+  giggy.selectGiggyReaderVoice(null,'es');
   const view=render(<GiggyReaderVoicePicker locale="en" preview={vi.fn()} stop={vi.fn()} isSpeaking={false}><div/></GiggyReaderVoicePicker>);
   fireEvent.click(view.getByRole('combobox'));
   await waitFor(()=>expect(observe).toBeTypeOf('function'));
@@ -57,6 +59,7 @@ it('opens the requested language catalog and saves only that language', async ()
   const voice = {...VOICE, name:'Akiko Tanaka'};
   const list = vi.spyOn(giggy,'listGiggyReaderVoices').mockResolvedValue({voices:[voice],nextOffset:null,facets});
   giggy.selectGiggyReaderVoice(VOICE,'es');
+  giggy.selectGiggyReaderVoice(null,'ja');
   const view = render(<GiggyReaderVoicePicker locale="en" language="ja" preview={vi.fn()} stop={vi.fn()} isSpeaking={false}><div/></GiggyReaderVoicePicker>);
   expect(view.getByRole('combobox').textContent).toContain('System voice');
   fireEvent.click(view.getByRole('combobox'));
@@ -65,5 +68,17 @@ it('opens the requested language catalog and saves only that language', async ()
   fireEvent.click(view.getByRole('option',{name:/Akiko Tanaka/}));
   expect(giggy.getGiggyReaderVoice('ja')).toEqual(voice);
   expect(giggy.getGiggyReaderVoice('es')).toEqual(VOICE);
+  view.unmount();
+});
+
+it('shows a default cloud voice on first open, before any browse', async () => {
+  vi.spyOn(giggy,'resolveGiggyReaderVoice').mockImplementation(async language => {
+    giggy.selectGiggyReaderVoice(VOICE,language); return VOICE;
+  });
+  const list = vi.spyOn(giggy,'listGiggyReaderVoices');
+  const view = render(<GiggyReaderVoicePicker locale="en" language="es" preview={vi.fn()} stop={vi.fn()} isSpeaking={false}><div/></GiggyReaderVoicePicker>);
+  await waitFor(() => expect(view.getByRole('combobox').textContent).toContain('Mateo Reyes'));
+  expect(list).not.toHaveBeenCalled();
+  expect(view.getByRole('button',{name:'Test cloud voice'})).toBeTruthy();
   view.unmount();
 });
