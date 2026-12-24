@@ -82,3 +82,25 @@ it('shows a default cloud voice on first open, before any browse', async () => {
   expect(view.getByRole('button',{name:'Test cloud voice'})).toBeTruthy();
   view.unmount();
 });
+
+it('shows cancellable preparation, stops on playback, and ignores stale preview callbacks', () => {
+  giggy.selectGiggyReaderVoice(VOICE,'es');
+  const preview = vi.fn<(done: () => void, interrupted: () => void, loading: (value: boolean) => void) => void>();
+  const stop = vi.fn();
+  const view = render(<GiggyReaderVoicePicker locale="en" preview={preview} stop={stop} isSpeaking={false}><div/></GiggyReaderVoicePicker>);
+  fireEvent.click(view.getByRole('button',{name:'Test cloud voice'}));
+  expect(view.getByRole('button',{name:'Stop preview'}).textContent).toContain('Preparing preview');
+  const first = preview.mock.calls[0]!;
+  fireEvent.click(view.getByRole('button',{name:'Stop preview'}));
+  expect(stop).toHaveBeenCalledOnce();
+  fireEvent.click(view.getByRole('button',{name:'Test cloud voice'}));
+  act(() => first[1]());
+  expect(view.getByRole('button',{name:'Stop preview'}).textContent).toContain('Preparing preview');
+  expect(view.queryByRole('status')).toBeNull();
+  const [, interrupted, loading] = preview.mock.calls[1]!;
+  act(() => loading(false));
+  expect(view.getByRole('button',{name:'Stop preview'}).textContent).toBe('Stop preview');
+  act(() => interrupted());
+  expect(view.getByRole('status').textContent).toContain('unavailable');
+  view.unmount();
+});

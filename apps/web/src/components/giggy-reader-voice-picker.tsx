@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Check, ChevronsUpDown, SlidersHorizontal, Square, Volume2 } from 'lucide-react';
+import { Check, ChevronsUpDown, LoaderCircle, SlidersHorizontal, Square, Volume2 } from 'lucide-react';
 import { SearchField } from '@/components/ui/search-field';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { getGiggyReaderVoice, getGiggyReaderSelection, GIGGY_VOICE_CHANGE, listGiggyReaderVoices, selectGiggyReaderVoice, resolveGiggyReaderVoice, type GiggyReaderVoice, type GiggyReaderSelection, type GiggyVoiceFacets, type GiggyVoiceFilters } from '@/lib/giggy-reader';
@@ -10,7 +10,7 @@ import { PYTHON_API_URL } from '@/lib/api-url';
 import { VoiceAvatar } from './reader/voice-avatar';
 export { voiceInitials } from './reader/voice-avatar';
 
-type Props = { preview: (done: () => void, interrupted: () => void) => void; stop: () => void; isSpeaking: boolean; locale: string; language?: string; children: ReactNode };
+type Props = { preview: (done: () => void, interrupted: () => void, loading: (value: boolean) => void) => void; stop: () => void; isSpeaking: boolean; locale: string; language?: string; children: ReactNode };
 const FILTER_KEYS = ['accent', 'gender', 'useCase'] as const;
 const EMPTY: GiggyVoiceFilters = { accent: '', gender: '', useCase: '' };
 const EMPTY_FACETS: GiggyVoiceFacets = { accent: [], gender: [], useCase: [] };
@@ -21,7 +21,7 @@ const UI_LABELS = [
   'Search voices', 'Search Giggy voices', 'Clear voice search', 'Filter voices',
   'All', 'Clear filters', 'Reading voices', 'Loading voices…',
   'Cloud voices are unavailable.', 'Retry', 'No matching voices.',
-  'Stop preview',
+  'Stop preview', 'Preparing preview…',
   'Test cloud voice', 'Test system voice', 'Voice preview stopped or was unavailable. Try another voice.',
 ];
 const human = (value: string) => value.replaceAll('_', ' ').replace(/^./u, ch => ch.toLocaleUpperCase());
@@ -64,7 +64,8 @@ export function GiggyReaderVoicePicker({ preview, stop, isSpeaking, locale, lang
   const [retry, setRetry] = useState(0);
   const [previewFailed, setPreviewFailed] = useState(false);
   const [previewLoading, setPreviewLoading] = useState(false);
-  const previewPending = useRef(false);
+  const previewGeneration = useRef(0);
+  const [previewActive, setPreviewActive] = useState(false);
   const listRef = useRef<HTMLDivElement>(null);
   const sentinelRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
@@ -143,7 +144,8 @@ export function GiggyReaderVoicePicker({ preview, stop, isSpeaking, locale, lang
   }, [open, loading, error, nextOffset]);
 
   const choose = (voice: GiggyReaderVoice | null) => {
-    previewPending.current = false;
+    previewGeneration.current++;
+    setPreviewActive(false);
     setPreviewLoading(false);
     setPreviewFailed(false);
     stop();
@@ -218,17 +220,25 @@ export function GiggyReaderVoicePicker({ preview, stop, isSpeaking, locale, lang
     {children}
     <div className="space-y-1.5">
       <button type="button" onClick={() => {
-        if (isSpeaking || previewLoading) { previewPending.current = false; setPreviewLoading(false); stop(); return; }
-        previewPending.current = true;
+        if (previewActive || isSpeaking) {
+          previewGeneration.current++;
+          setPreviewActive(false); setPreviewLoading(false); stop(); return;
+        }
+        const generation = ++previewGeneration.current;
+        const current = () => generation === previewGeneration.current;
+        setPreviewActive(true);
         setPreviewLoading(true);
         setPreviewFailed(false);
-        preview(() => { previewPending.current = false; setPreviewLoading(false); }, () => {
-          if (previewPending.current) setPreviewFailed(true);
-          previewPending.current = false; setPreviewLoading(false);
+        const finish = (failed: boolean) => {
+          if (!current()) return;
+          setPreviewActive(false); setPreviewLoading(false); setPreviewFailed(failed);
+        };
+        preview(() => finish(false), () => finish(true), value => {
+          if (current()) setPreviewLoading(value);
         });
-      }} className="flex w-full items-center justify-center gap-2 rounded-lg border border-border bg-background px-4 py-2 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground">
-        {isSpeaking || previewLoading ? <Square className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
-        {localize(isSpeaking || previewLoading ? 'Stop preview' : selected === null ? 'Test system voice' : 'Test cloud voice')}
+      }} aria-label={localize(previewActive || isSpeaking ? 'Stop preview' : selected === null ? 'Test system voice' : 'Test cloud voice')} className="flex w-full items-center justify-center gap-2 rounded-lg border border-border bg-background px-4 py-2 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground">
+        {previewLoading ? <span className="relative flex h-5 w-5 items-center justify-center" aria-hidden="true"><LoaderCircle className="absolute inset-0 h-5 w-5 motion-safe:animate-spin" /><Square className="h-2.5 w-2.5" /></span> : previewActive || isSpeaking ? <Square className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
+        {localize(previewLoading ? 'Preparing preview…' : previewActive || isSpeaking ? 'Stop preview' : selected === null ? 'Test system voice' : 'Test cloud voice')}
       </button>
       {previewFailed && <p role="status" className="text-xs text-muted-foreground">{localize('Voice preview stopped or was unavailable. Try another voice.')}</p>}
     </div>

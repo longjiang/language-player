@@ -138,6 +138,7 @@ export function useSpeech(languageCode?: string) {
         l2Code, voice.name, voice.lang, voice.localService, candidates.length,
       );
 
+      systemCallbacks?.onLoading?.(true);
       let started = false;
       let paused = false;
       const launch = (attempt = 0) => {
@@ -157,6 +158,7 @@ export function useSpeech(languageCode?: string) {
           started = true;
           startedAt = performance.now();
           setIsSpeaking(true);
+          systemCallbacks?.onLoading?.(false);
           if (systemCallbacks) speechLogger.log('reader start request=%s attempt=%s chars=%s', request, attempt, text.length);
         };
         const finish = (failed: boolean) => {
@@ -177,6 +179,7 @@ export function useSpeech(languageCode?: string) {
             cancelSynth(synth);
             setTimeout(() => launch(1), READER_RESTART_DELAY_MS);
           } else if (failed || premature) {
+            systemCallbacks?.onLoading?.(false);
             systemCallbacks?.onInterrupted();
           } else {
             systemCallbacks?.onDone();
