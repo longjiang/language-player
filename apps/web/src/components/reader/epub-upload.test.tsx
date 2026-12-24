@@ -78,3 +78,22 @@ it('keeps the dashboard upload action above individually wrapping formats and th
   expect(click).toHaveBeenCalledTimes(3);
   expect(processed).not.toHaveBeenCalled();
 });
+
+it('registers every dropped package and ordinary file before traversal begins', async () => {
+  const selected = vi.fn<(result: EpubUploadResult) => void>();
+  const { container } = render(<EpubUpload slot onFilesProcessed={selected} />);
+  const openDir = vi.fn();
+  const file = { name: 'middle.pdf', size: 10, arrayBuffer: vi.fn(async () => new ArrayBuffer(10)) };
+  const directory = (name: string) => ({ webkitGetAsEntry: () => ({
+    name, isDirectory: true, isFile: false, createReader: openDir,
+  }) });
+  fireEvent.drop(container.querySelector('[role=button]')!, {
+    dataTransfer: { items: [directory('first.epub'), { getAsFile: () => file }, directory('last.epub')], files: [file] },
+  });
+  const batch = selected.mock.calls[0]![0];
+  expect(batch.files.map(book => book.fileName)).toEqual(['first.epub', 'middle.pdf', 'last.epub']);
+  expect(batch.failures).toEqual([]);
+  expect(openDir).not.toHaveBeenCalled();
+  expect(file.arrayBuffer).not.toHaveBeenCalled();
+  expect((await batch.files[1]!.read())?.fileName).toBe('middle.pdf');
+});

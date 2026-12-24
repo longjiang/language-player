@@ -92,31 +92,48 @@ export async function readDirectoryEntry(
   return [];
 }
 
-/**
- * Extract entries from a drag-drop DataTransfer, or null when unsupported.
- *
- * The returned paths are relative to the dropped directory, so an extracted
- * EPUB folder keeps `mimetype` (and `META-INF/`, the OPF…) at the zip root —
- * that is what makes the re-zipped book valid. The book's name therefore comes
- * from `folderName`, never from the paths: taking it from the first nested path
- * (the old behaviour) named a Calibre export after its first subdirectory, so
- * an EPUB whose tree starts with `images/` was imported as **"images"**.
- */
-export async function folderFilesFromDrop(
-  items: DataTransferItemList | DataTransferItem[],
-): Promise<EpubFolderDrop | null> {
-  const list = Array.from(items);
-  const entries: FileSystemEntry[] = [];
-  for (const item of list) {
+/** Each top-level selection is a separate book source. Capture handles
+ * synchronously during the drop event; defer directory traversal until that
+ * particular book is prepared. Never combine package roots. */
+export type CapturedBookDrop =
+  | { kind: 'folder'; name: string; read: () => Promise<EpubFolderDrop> }
+  | { kind: 'file'; name: string; size: number; read: () => Promise<File> };
+
+export function captureBookDropItems(items: DataTransferItemList | DataTransferItem[]): CapturedBookDrop[] {
+  const sources: CapturedBookDrop[] = [];
+  for (const item of Array.from(items)) {
     const getEntry = (item as unknown as { webkitGetAsEntry?: () => FileSystemEntry | null }).webkitGetAsEntry;
     const entry = getEntry?.call(item);
-    if (entry) entries.push(entry);
+    if (entry?.isDirectory) {
+      const folderName = entry.name;
+      sources.push({
+        kind: 'folder', name: folderName,
+        read: async () => ({ folderName, files: await readDirectoryEntry(entry) }),
+      });
+      continue;
+    }
+    const file = item.getAsFile?.();
+    if (file) {
+      sources.push({ kind: 'file', name: file.name, size: file.size, read: async () => file });
+    } else if (entry?.isFile) {
+      sources.push({ kind: 'file', name: entry.name, size: 0, read: () => fileFromEntry(entry as FileSystemFileEntry) });
+    }
   }
-  if (entries.length === 0) return null;
-  const files = (await Promise.all(entries.map((e) => readDirectoryEntry(e)))).flat();
-  if (files.length === 0) return null;
-  const droppedDir = entries.find((e) => e.isDirectory);
-  return { files, folderName: droppedDir?.name || 'book.epub' };
+  return sources;
+}
+
+/** Single-folder compatibility helper. Reject multi-root selections instead
+ * of ever flattening one folder's files over another book's files. */
+export async function folderFilesFromDrop(items: DataTransferItemList | DataTransferItem[]): Promise<EpubFolderDrop | null> {
+  const sources = captureBookDropItems(items);
+  if (sources.length !== 1) return null;
+  const source = sources[0]!;
+  if (source.kind === 'folder') {
+    const dropped = await source.read();
+    return dropped.files.length ? dropped : null;
+  }
+  const file = await source.read();
+  return { folderName: 'book.epub', files: [{ path: source.name, file }] };
 }
 
 /**
@@ -152,7 +169,10 @@ export async function zipEpubFolder(files: EpubFolderFile[]): Promise<ArrayBuffe
     if (b.path === 'mimetype') return 1;
     return a.path.localeCompare(b.path);
   });
+  const paths = new Set<string>();
   for (const { path, file } of sorted) {
+    if (paths.has(path)) throw new Error('Duplicate EPUB package path');
+    paths.add(path);
     const data = await file.arrayBuffer();
     if (path === 'mimetype') {
       zip.file(path, data, { ...REPRODUCIBLE_ENTRY, compression: 'STORE' });
@@ -207,13 +227,15 @@ export async function unwrapEpubZip(
 
   // Zip contains the extracted EPUB folder (container.xml nested under a
   // top-level folder) — rezip with the folder stripped from every path.
-  const container = entries.find((f) => /(^|\/)META-INF\/container\.xml$/i.test(f.name));
+  const containers = entries.filter((f) => /(^|\/)META-INF\/container\.xml$/i.test(f.name) && !f.name.startsWith('__MACOSX/'));
+  if (containers.length > 1) return null; // ambiguous archive; never combine books
+  const container = containers[0];
   if (container) {
     const prefix = container.name.replace(/META-INF\/container\.xml$/i, '');
     const rezip = new JSZip();
     for (const f of entries) {
-      if (f.name.startsWith('__MACOSX/')) continue;
-      const rel = f.name.startsWith(prefix) ? f.name.slice(prefix.length) : f.name;
+      if (f.name.startsWith('__MACOSX/') || !f.name.startsWith(prefix)) continue;
+      const rel = f.name.slice(prefix.length);
       if (!rel) continue;
       const data = await f.async('arraybuffer');
       if (rel === 'mimetype') {

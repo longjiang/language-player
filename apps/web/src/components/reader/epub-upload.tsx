@@ -4,33 +4,15 @@ import { useState, useRef, useCallback, useId } from 'react';
 import { EBOOK_SYNC_MAX_BYTES } from '@langplayer/shared';
 import { BOOK_IMPORT_FORMATS } from '@langplayer/utils';
 import { useT } from '@/hooks/use-t';
-import { logwarn } from '@/lib/logger';
 import { Button } from '@/components/ui/button';
 import {
   Upload, FileText,
 } from 'lucide-react';
 import {
-  folderFilesFromDrop,
+  captureBookDropItems,
   unwrapEpubZip,
   zipEpubFolder,
-  type EpubFolderDrop,
 } from '@/lib/epub-folder';
-
-/**
- * True when any item in a drag-drop `DataTransfer` is a directory (an
- * extracted EPUB folder). A drop of one or more plain files — including a
- * multi-file selection of `.epub` files — never contains a directory entry,
- * so it must go through the normal file handler, not the folder-EPUB import.
- */
-function dropHasDirectory(items: DataTransferItemList | DataTransferItem[]): boolean {
-  const list = Array.from(items);
-  for (const item of list) {
-    const getEntry = (item as unknown as { webkitGetAsEntry?: () => FileSystemEntry | null }).webkitGetAsEntry;
-    const entry = getEntry?.call(item);
-    if (entry?.isDirectory) return true;
-  }
-  return false;
-}
 
 /** A successfully read .epub file, ready to be stored. */
 export interface EpubFileInput {
@@ -95,86 +77,70 @@ export function EpubUpload({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [dragOver, setDragOver] = useState(false);
 
-  const handleFiles = useCallback(async (files: FileList | File[]) => {
-    const list = Array.from(files);
+  const addFileSource = useCallback((
+    fileName: string, fileSize: number, getFile: () => Promise<File>,
+    selected: EpubUploadResult['files'], failures: EpubFileError[],
+  ) => {
+    if (!/\.(epub|pdf|fb2|mobi|azw3|zip)$/i.test(fileName)) {
+      failures.push({ fileName, fileSize, reasonKey: 'msg.epub_not_supported' });
+      return;
+    }
+    if (fileSize > EBOOK_SYNC_MAX_BYTES) {
+      failures.push({ fileName, fileSize, reasonKey: 'msg.sync_shelf_reason_size', reasonValues: { size: String(maxMb) } });
+      return;
+    }
+    selected.push({
+      fileName, fileSize,
+      async read() {
+        const file = await getFile();
+        if (/\.zip$/i.test(fileName)) {
+          const book = await unwrapEpubZip(file);
+          return book ? { ...book, fileSize: book.data.byteLength } : null;
+        }
+        return { data: await file.arrayBuffer(), fileName, fileSize: file.size };
+      },
+    });
+  }, [maxMb]);
+
+  const handleFiles = useCallback((files: FileList | File[]) => {
     const failures: EpubFileError[] = [];
     const selected: EpubUploadResult['files'] = [];
-    for (const file of list) {
-      const fileName = file.name;
-      const fileSize = file.size;
-      if (!/\.(epub|pdf|fb2|mobi|azw3|zip)$/i.test(fileName)) {
-        failures.push({ fileName, fileSize, reasonKey: 'msg.epub_not_supported' });
+    for (const file of Array.from(files)) addFileSource(file.name, file.size, async () => file, selected, failures);
+    onFilesProcessed({ files: selected, failures });
+  }, [addFileSource, onFilesProcessed]);
+
+  const handleDrop = useCallback((e: React.DragEvent) => {
+    e.preventDefault();
+    setDragOver(false);
+    // Capture all top-level package handles within the drop event, then
+    // publish every provisional card immediately in the original order.
+    // The preparation queue traverses and zips one independent package per
+    // card, so duplicate internal paths in other books cannot overwrite it.
+    const sources = captureBookDropItems(e.dataTransfer.items ?? []);
+    if (!sources.some(source => source.kind === 'folder')) {
+      if (e.dataTransfer.files.length > 0) handleFiles(e.dataTransfer.files);
+      return;
+    }
+    const selected: EpubUploadResult['files'] = [];
+    const failures: EpubFileError[] = [];
+    for (const source of sources) {
+      if (source.kind === 'file') {
+        addFileSource(source.name, source.size, source.read, selected, failures);
         continue;
       }
-      if (fileSize > EBOOK_SYNC_MAX_BYTES) {
-        failures.push({ fileName, fileSize, reasonKey: 'msg.sync_shelf_reason_size', reasonValues: { size: String(maxMb) } });
-        continue;
-      }
+      const fileName = /\.epub$/i.test(source.name) ? source.name : source.name + '.epub';
       selected.push({
-        fileName, fileSize,
+        fileName, fileSize: 0,
         async read() {
-          if (/\.zip$/i.test(fileName)) {
-            const book = await unwrapEpubZip(file);
-            return book ? { ...book, fileSize: book.data.byteLength } : null;
-          }
-          return { data: await file.arrayBuffer(), fileName, fileSize };
+          const folder = await source.read();
+          if (!folder.files.some(f => f.path === 'META-INF/container.xml' || f.path === 'mimetype')) return null;
+          const data = await zipEpubFolder(folder.files);
+          return { data, fileName, fileSize: data.byteLength };
         },
       });
     }
     onFilesProcessed({ files: selected, failures });
-  }, [maxMb, onFilesProcessed]);
-
-  const importFolderFiles = useCallback(async (dropped: EpubFolderDrop) => {
-    const { files: folderFiles, folderName } = dropped;
-    const looksLikeEpub = folderFiles.some(
-      (f) => f.path === 'mimetype' || /(^|\/)content\.opf$/i.test(f.path),
-    );
-    if (!looksLikeEpub) {
-      onFilesProcessed({
-        files: [],
-        failures: [{ fileName: folderName, fileSize: 0, reasonKey: 'msg.epub_not_supported' }],
-      });
-      return;
-    }
-    const fileName = /\.epub$/i.test(folderName) ? folderName : folderName + '.epub';
-    onFilesProcessed({
-      files: [{
-        fileName, fileSize: 0,
-        async read() {
-          const data = await zipEpubFolder(folderFiles);
-          return { data, fileName, fileSize: data.byteLength };
-        },
-      }],
-      failures: [],
-    });
-  }, [onFilesProcessed]);
-
-  const handleDrop = useCallback(async (e: React.DragEvent) => {
-    e.preventDefault();
-    setDragOver(false);
-    // A drop is a folder-EPUB import only when it actually contains a
-    // directory entry. A single `.epub`/`.zip` file — and, crucially, a
-    // multi-file selection of `.epub` files — never does, so it must go
-    // through the normal file handler. (Previously a multi-file `.epub` drop
-    // was misrouted here and rejected as "not an epub".)
-    if (dropHasDirectory(e.dataTransfer.items)) {
-      // Reading a dropped directory can reject (a file was moved/deleted while
-      // the drop was in flight, a permission error): report it in the import
-      // dialog instead of leaving an unhandled rejection in the drop handler.
-      try {
-        const dropped = await folderFilesFromDrop(e.dataTransfer.items);
-        if (dropped) await importFolderFiles(dropped);
-      } catch (err) {
-        logwarn(`EPUB drop: the dropped folder could not be read — ${(err as Error)?.message ?? err}`);
-        onFilesProcessed({
-          files: [],
-          failures: [{ fileName: 'folder', fileSize: 0, reasonKey: 'msg.epub_file_unreadable' }],
-        });
-      }
-      return;
-    }
-    if (e.dataTransfer.files.length > 0) handleFiles(e.dataTransfer.files);
-  }, [handleFiles, importFolderFiles, onFilesProcessed]);
+  }, [addFileSource, handleFiles, onFilesProcessed]);
 
   const input = (
     <input

@@ -883,3 +883,14 @@ discards the URL map. Signed ebook-cover responses are privately cacheable
 only until that token expires; all other user-file responses retain their prior
 revalidation policy. No extension of token lifetime and no JavaScript-held
 cover bytes, offline book downloads, or changes to online-only status.
+
+### 2026-12-24 — multi-package EPUB directory drops
+
+A macOS EPUB may be an extracted directory package. Capture each top-level
+directory or ordinary file independently and publish its provisional card
+immediately in original drop order. Read and ZIP only that directory's relative
+paths for its own card. Never flatten multiple package roots into one archive:
+shared internal paths such as the OPF, container XML, cover and chapter names
+can otherwise overwrite another book's bytes while retaining the first folder's
+filename. Reject duplicate internal paths and ambiguous ZIPs containing multiple
+EPUB roots rather than silently combining them.

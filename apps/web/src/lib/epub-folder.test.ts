@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import JSZip from 'jszip';
 import {
   folderFilesFromDrop,
+  captureBookDropItems,
   folderNameFromFiles,
   unwrapEpubZip,
   zipEpubFolder,
@@ -181,5 +182,53 @@ describe('folderFilesFromDrop', () => {
 
   it('returns null when the items carry no file-system entries', async () => {
     await expect(folderFilesFromDrop([{} as DataTransferItem])).resolves.toBeNull();
+  });
+});
+
+describe('separate package roots', () => {
+  const makeBook = (name: string, title: string, chapter: string) => dirEntry(name, [
+    fileEntry('mimetype', 'application/epub+zip'),
+    dirEntry('META-INF', [fileEntry('container.xml', '<container/>')]),
+    dirEntry('OEBPS', [
+      fileEntry('content.opf', `<package><title>${title}</title></package>`),
+      fileEntry('chapter.xhtml', chapter),
+    ]),
+  ]);
+  it('never grafts a second folder’s title or contents onto the first, even with the same internal paths', async () => {
+    const sources = captureBookDropItems([
+      droppedItem(makeBook('A.epub', 'A', 'first content')),
+      droppedItem(fileEntry('middle.pdf', 'plain file')),
+      droppedItem(makeBook('B.epub', 'B', 'second content')),
+    ]);
+    expect(sources.map(s => [s.kind, s.name])).toEqual([
+      ['folder', 'A.epub'], ['file', 'middle.pdf'], ['folder', 'B.epub'],
+    ]);
+    // Prioritize B (as a user may open a queued book before A) without
+    // changing any other source's filename or contents.
+    for (const index of [2, 0]) {
+      const source = sources[index]!;
+      if (source.kind !== 'folder') throw Error('expected folder');
+      const folder = await source.read();
+      const archive = await JSZip.loadAsync(await zipEpubFolder(folder.files));
+      expect(folder.folderName).toBe(index === 2 ? 'B.epub' : 'A.epub');
+      expect(await archive.file('OEBPS/content.opf')!.async('string')).toContain(index === 2 ? '<title>B</title>' : '<title>A</title>');
+      expect(await archive.file('OEBPS/chapter.xhtml')!.async('string')).toBe(index === 2 ? 'second content' : 'first content');
+    }
+    const middle = sources[1]!;
+    if (middle.kind !== 'file') throw Error('expected file');
+    expect(await (await middle.read()).text()).toBe('plain file');
+  });
+  it('refuses to flatten multiple roots through the legacy helper', async () => {
+    expect(await folderFilesFromDrop([droppedItem(makeBook('A.epub', 'A', 'a')), droppedItem(makeBook('B.epub', 'B', 'b'))])).toBeNull();
+  });
+  it('rejects duplicate internal paths rather than overwriting', async () => {
+    await expect(zipEpubFolder([file('content.opf', 'A'), file('content.opf', 'B')])).rejects.toThrow('Duplicate EPUB package path');
+  });
+  it('rejects ZIP wrappers that contain multiple separate EPUB folder roots', async () => {
+    const input = await zipFile('ambiguous.zip', [
+      ['A/META-INF/container.xml', '<container/>'],
+      ['B/META-INF/container.xml', '<container/>'],
+    ]);
+    await expect(unwrapEpubZip(input)).resolves.toBeNull();
   });
 });
