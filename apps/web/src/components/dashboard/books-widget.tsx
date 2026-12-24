@@ -340,7 +340,7 @@ function BookTile({ card, shelfHref, online, persist, preferSaved, maxHeight }: 
   const t = useT();
   const pct = card.progressPct ?? 0;
   return (
-    <div className="min-w-0" style={maxHeight ? { height: maxHeight } : undefined}>
+    <div className="mx-auto min-w-0 w-full" style={maxHeight ? { maxWidth: Math.max(0, (maxHeight - 26) / 1.5) } : undefined}>
     <DashboardRemoteLink
       enabled={online || !!card.localId}
       href={shelfHref}
@@ -353,9 +353,9 @@ function BookTile({ card, shelfHref, online, persist, preferSaved, maxHeight }: 
           window.sessionStorage.removeItem('lp:epub:closed');
         } catch { /* private mode */ }
       }}
-      className="group/tile relative flex h-full w-full min-w-0 flex-col gap-1 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="group/tile relative flex w-full min-w-0 flex-col gap-1 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
-      <div className="relative aspect-[2/3] min-h-0 flex-1 overflow-hidden rounded-lg border border-border bg-muted shadow-sm">
+      <div className="relative aspect-[2/3] w-full overflow-hidden rounded-lg border border-border bg-muted shadow-sm">
         <BookCover coverUrl={card.coverUrl} coverFileId={card.coverFileId} title={card.title}
           allowRemote={online} persist={persist && !card.localId} preferSaved={preferSaved} />
         {card.isPdf && <PdfCoverBadge />}
@@ -416,7 +416,7 @@ function BookCover({
           <BookOpen aria-hidden="true" className="h-5 w-5 text-muted-foreground" />
         </span>
       )}
-      className="h-full w-full object-contain transition-transform duration-300 group-hover/tile:scale-105"
+      className="h-full w-full object-cover transition-transform duration-300 group-hover/tile:scale-105"
     />
   );
 }

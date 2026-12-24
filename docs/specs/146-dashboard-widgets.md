@@ -883,3 +883,10 @@ chips to one horizontal content inset (reserve the carousel's control gutter
 when paged). Use consistent compact gaps and nonoverlapping rows within the
 fixed dashboard cell. Preserve swipe/chevron navigation and the compact
 suggested-search chips.
+
+### Compact Books cover presentation
+
+Keep the rounded 2:3 cover image edge-to-edge, with its progress bar and PDF
+badge on the cover itself. The smaller title-only two-line caption sits below
+the cover. The cover box must not stretch vertically to fill widget-row height
+or introduce letterboxed padding; size the column to fit available row height.

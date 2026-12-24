@@ -259,5 +259,8 @@ it('shows only the canonical title as a two-line dashboard caption', async () =>
   expect(tile.textContent).not.toContain('Author Example');
   expect(tile.textContent).not.toContain('1984');
   expect(tile.querySelector('[data-testid="dashboard-book-title"]')?.classList.contains('line-clamp-2')).toBe(true);
+  const cover = tile.querySelector('[class*="aspect-"]');
+  expect(cover?.classList.contains('flex-1')).toBe(false);
+  expect(tile.querySelector('[role="progressbar"]')?.parentElement).toBe(cover);
   expect(tile.querySelector('[data-testid="dashboard-book-title"]')?.textContent).toBe('True Dashboard Title');
 });
