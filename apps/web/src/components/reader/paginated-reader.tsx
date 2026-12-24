@@ -14,7 +14,6 @@ import { Switch } from '@/components/ui/switch';
 import { Button } from '@/components/ui/button';
 import { VoicePicker } from '@/components/voice-picker';
 import { useNetworkOnline } from '@/hooks/use-network-online';
-import { useVoiceLabels } from '@/components/giggy-reader-voice-picker';
 import { ReaderSpeechPlaybackBar } from '@/components/reader/reader-speech-playback-bar';
 import { giggyReaderPilot } from '@/lib/giggy-reader';
 import {
@@ -295,7 +294,6 @@ export function PaginatedReader({
   const [speechSettingsOpen, setSpeechSettingsOpen] = useState(false);
   const speechOnline = useNetworkOnline();
   const speechEnhanced = speechOnline && giggyReaderPilot(l2.code);
-  const localizeSpeech = useVoiceLabels(speechSettingsOpen && speechEnhanced ? ['Continuous reading'] : [], l1.code);
   const changeSpeechSettingsOpen = (open: boolean) => {
     if (open) playback.pause();
     else speech.stop();
@@ -794,7 +792,7 @@ export function PaginatedReader({
 
       <Dialog open={speechSettingsOpen} onOpenChange={changeSpeechSettingsOpen}>
         <DialogContent className="min-w-0 grid-cols-[minmax(0,1fr)] max-h-[calc(100dvh-2rem)] overflow-y-auto">
-          <DialogHeader><DialogTitle>{speechEnhanced ? localizeSpeech('Continuous reading') : t('setting.speech')}</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>{speechEnhanced ? t('reader_voice.title') : t('setting.speech')}</DialogTitle></DialogHeader>
           <VoicePicker scope="reader" languageCode={l2.code} />
         </DialogContent>
       </Dialog>

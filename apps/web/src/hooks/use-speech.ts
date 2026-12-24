@@ -113,7 +113,7 @@ export function useSpeech(languageCode?: string) {
   const rate = speech.rate ?? SPEECH_DEFAULTS.rate;
 
   /** Speak text using Web Speech API in the given L2 language. */
-  const speak = useCallback((text: string, l2Code: string, fallbackRate?: number, callbacks?: ReaderSpeechCallbacks): ReaderSpeechSession | void => {
+  const speak = useCallback((text: string, l2Code: string, fallbackRate?: number, callbacks?: ReaderSpeechCallbacks, forceSystem = false): ReaderSpeechSession | void => {
     const synth = speechSynthesisOrNull();
     const request = ++speechRequest;
     const replacing = speechActive;
@@ -227,7 +227,7 @@ export function useSpeech(languageCode?: string) {
     };
     // Only continuous-reader calls use enhanced voices. Offline, explicit
     // System, non-pilot languages and word pronunciation go straight to OS.
-    if (!callbacks || !giggyReaderPilot(l2Code) || !eligibleGiggySentence(text)
+    if (forceSystem || !callbacks || !giggyReaderPilot(l2Code) || !eligibleGiggySentence(text)
         || !giggyReaderOnline() || giggyReaderCoolingDown(l2Code)) return startSystem();
     let selected: GiggyReaderVoice | null | undefined = getGiggyReaderVoice(l2Code) ?? getGiggyReaderSelection(l2Code);
     if (selected === null) return startSystem();
@@ -276,7 +276,7 @@ export function useSpeech(languageCode?: string) {
         () => {
           if (!current()) return;
           // Do not retry paid work for each next sentence after a failure.
-          markGiggyReaderUnavailable(l2Code);
+          if (!giggyReaderCoolingDown(l2Code)) markGiggyReaderUnavailable(l2Code);
           systemFallback();
         },
       );

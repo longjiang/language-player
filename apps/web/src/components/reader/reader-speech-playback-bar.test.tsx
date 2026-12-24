@@ -26,6 +26,11 @@ it('uses the selected voice avatar immediately and falls back to the speaking he
     }
     act(()=>giggy.selectGiggyReaderVoice(voice));
     expect(button.textContent).toContain('MR');
+    act(()=>giggy.markGiggyReaderUnavailable('es'));
+    expect(button.querySelector('svg.lucide-speech')).toBeTruthy();
+    expect(giggy.getGiggyReaderVoice('es')).toEqual(voice);
+    act(()=>giggy.markGiggyReaderAvailable('es'));
+    expect(button.textContent).toContain('MR');
     act(()=>giggy.selectGiggyReaderVoice(null));
     expect(button.querySelector('svg.lucide-speech')).toBeTruthy();
     view.unmount();

@@ -5,7 +5,7 @@ import { ChevronLeft, ChevronRight, Pause, Play, Speech, X } from 'lucide-react'
 import type { ReaderPlayback } from '@langplayer/utils';
 import { useT } from '@/hooks/use-t';
 import { useNetworkOnline } from '@/hooks/use-network-online';
-import { GIGGY_VOICE_CHANGE, getGiggyReaderVoice, giggyReaderPilot } from '@/lib/giggy-reader';
+import { GIGGY_VOICE_CHANGE, getEffectiveGiggyReaderVoice, giggyReaderPilot } from '@/lib/giggy-reader';
 import { VoiceAvatar } from './voice-avatar';
 
 // The general web Button also emits rounded-lg; the shared classname
@@ -21,9 +21,9 @@ export function ReaderSpeechPlaybackBar({ playback, onSettings, onClose, languag
   const t = useT();
   const pressed = useRef<typeof playback.state>(null);
   const enhanced = useNetworkOnline() && giggyReaderPilot(language);
-  const [voice, setVoice] = useState(() => enhanced ? getGiggyReaderVoice(language) : null);
+  const [voice, setVoice] = useState(() => enhanced ? getEffectiveGiggyReaderVoice(language) : null);
   useEffect(() => {
-    const refresh = () => setVoice(enhanced ? getGiggyReaderVoice(language) : null);
+    const refresh = () => setVoice(enhanced ? getEffectiveGiggyReaderVoice(language) : null);
     refresh();
     if (!enhanced) return;
     window.addEventListener(GIGGY_VOICE_CHANGE, refresh);

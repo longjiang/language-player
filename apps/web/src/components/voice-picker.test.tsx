@@ -12,7 +12,7 @@ vi.mock('@/providers/settings-provider', () => ({
 vi.mock('@/providers/language-provider', () => ({
   useLanguage: () => ({ l1: { code: 'en' }, l2: { code: 'es', name: 'Spanish' } }),
 }));
-vi.mock('@/hooks/use-t', () => ({ useT: () => (key: string) => key }));
+vi.mock('@/hooks/use-t', () => ({ useT: () => (key: string) => ({'reader_voice.selector':'Continuous reading voice','reader_voice.system':'System voice'} as Record<string,string>)[key] ?? key }));
 vi.mock('@/lib/language-data', () => ({ languageName: () => 'Spanish' }));
 
 it('previews a Spanish sentence with the saved Mónica voice and rate', () => {

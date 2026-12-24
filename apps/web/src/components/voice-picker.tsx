@@ -121,9 +121,9 @@ export function VoicePicker({ className = '', scope = 'pronunciation', languageC
         <GiggyReaderVoicePicker
           key={enhancedLanguage}
           language={enhancedLanguage}
-          preview={(onDone, onInterrupted, onLoading) => speak(GIGGY_READER_PREVIEWS[enhancedLanguage], enhancedLanguage, rate, {
+          preview={(onDone, onInterrupted, onLoading, forceSystem) => speak(GIGGY_READER_PREVIEWS[enhancedLanguage], enhancedLanguage, rate, {
             onDone, onInterrupted, onLoading,
-          })}
+          }, forceSystem)}
           stop={stop}
           isSpeaking={isSpeaking}
           locale={l1.code}
