@@ -1,18 +1,30 @@
 'use client';
 
-import { useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Pause, Play, Speech, X } from 'lucide-react';
 import type { ReaderPlayback } from '@langplayer/utils';
 import { Button } from '@/components/ui/button';
 import { useT } from '@/hooks/use-t';
+import { GIGGY_VOICE_CHANGE, getGiggyReaderVoice, giggyReaderPilot } from '@/lib/giggy-reader';
+import { VoiceAvatar } from './voice-avatar';
 
-export function ReaderSpeechPlaybackBar({ playback, onSettings, onClose }: {
+export function ReaderSpeechPlaybackBar({ playback, onSettings, onClose, language }: {
   playback: ReaderPlayback;
+  language: string;
   onSettings: () => void;
   onClose?: () => void;
 }) {
   const t = useT();
   const pressed = useRef<typeof playback.state>(null);
+  const enhanced = giggyReaderPilot(language);
+  const [voice, setVoice] = useState(() => enhanced ? getGiggyReaderVoice() : null);
+  useEffect(() => {
+    const refresh = () => setVoice(enhanced ? getGiggyReaderVoice() : null);
+    refresh();
+    if (!enhanced) return;
+    window.addEventListener(GIGGY_VOICE_CHANGE, refresh);
+    return () => window.removeEventListener(GIGGY_VOICE_CHANGE, refresh);
+  }, [enhanced]);
   if (!playback.state) return null;
   const playing = playback.state.playing;
   const loading = playing && (playback.audioLoading || playback.waiting);
@@ -23,7 +35,7 @@ export function ReaderSpeechPlaybackBar({ playback, onSettings, onClose }: {
   };
   return (
     <div className="pointer-events-auto flex items-center gap-1 rounded-full border border-border bg-card p-1 shadow-lg" role="group" aria-label={t('action.speak')} onClick={event => event.stopPropagation()}>
-      <Button variant="ghost" size="icon" className="bg-muted rounded-full" aria-label={t('setting.speech')} title={t('setting.speech')} onClick={onSettings}><Speech className="h-5 w-5" /></Button>
+      <Button variant="ghost" size="icon" className="bg-muted rounded-full p-0" aria-label={t('setting.speech')} title={t('setting.speech')} onClick={onSettings}>{enhanced && voice ? <VoiceAvatar voice={voice} /> : <Speech className="h-5 w-5" />}</Button>
       <Button variant="ghost" size="icon" className="rounded-full" aria-label={t('action.previous')} title={t('action.previous')} disabled={playback.waiting} onPointerDown={() => { pressed.current = playback.state; }} onPointerCancel={() => { pressed.current = null; }} onClick={() => move(-1)}><ChevronLeft className="h-5 w-5" /></Button>
       <Button variant="ghost" size="icon" className="relative rounded-full" aria-label={t(playing ? 'action.pause' : 'action.play')} aria-busy={loading} title={loading ? t('msg.loading') : t(playing ? 'action.pause' : 'action.play')} onClick={playback.toggle}>
         {loading && <span aria-hidden="true" className="pointer-events-none absolute inset-0 rounded-full border-2 border-primary/25 border-t-primary motion-safe:animate-spin" />}

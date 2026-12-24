@@ -53,7 +53,7 @@ describe('Giggy Spanish continuous-reader pilot', () => {
   it('sends a Spanish-only query and validates catalog records', async () => {
     fetchMock.mockResolvedValue({ ok: true, json: async () => ({ voices: [VOICE, { id: 'invalid' }], nextOffset: 30 }) } as Response);
     const result = await listGiggyReaderVoices('narrator', 0, new AbortController().signal);
-    expect(result).toEqual({ voices: [VOICE], nextOffset: 30 });
+    expect(result).toEqual({ voices: [VOICE], nextOffset: 30, facets: { accent: [], gender: [], useCase: [] } });
     expect(fetchMock.mock.calls[0]![0]).toContain('l2=es&q=narrator&offset=0');
   });
 

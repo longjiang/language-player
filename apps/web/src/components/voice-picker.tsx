@@ -50,6 +50,31 @@ export function VoicePicker({ className = '', scope = 'pronunciation', languageC
   const autoValue = '__auto__';
   const enhancedReader = scope === 'reader' && giggyReaderPilot(voiceLanguage);
 
+  const rateSlider = (
+      <div className="space-y-1.5">
+        <label className="text-sm font-medium text-muted-foreground">
+          {t('label.speech_rate', { rate: rate.toFixed(2) })}
+        </label>
+        <input
+          type="range"
+          min="0.25"
+          max="2"
+          step="0.05"
+          value={rate}
+          onChange={e => {
+            if (!voiceLanguage || !l2Settings) return;
+            updateL2(voiceLanguage, { speech: { ...l2Settings.speech, rate: parseFloat(e.target.value) } });
+          }}
+          className="w-full accent-primary"
+        />
+        <div className="flex justify-between text-xs text-muted-foreground">
+          <span>{t('setting.slow')}</span>
+          <span>{t('setting.fast')}</span>
+        </div>
+      </div>
+
+  );
+
   return (
     <div className={`min-w-0 w-full max-w-full space-y-3 ${className}`}>
       {/* Only the pronunciation settings (or reader fallback outside the pilot) expose system voices. */}
@@ -96,31 +121,11 @@ export function VoicePicker({ className = '', scope = 'pronunciation', languageC
           })}
           stop={stop}
           isSpeaking={isSpeaking}
-        />
+          locale={l1.code}
+        >{rateSlider}</GiggyReaderVoicePicker>
       )}
 
-      {/* Rate slider */}
-      <div className="space-y-1.5">
-        <label className="text-sm font-medium text-muted-foreground">
-          {t('label.speech_rate', { rate: rate.toFixed(2) })}
-        </label>
-        <input
-          type="range"
-          min="0.25"
-          max="2"
-          step="0.05"
-          value={rate}
-          onChange={e => {
-            if (!voiceLanguage || !l2Settings) return;
-            updateL2(voiceLanguage, { speech: { ...l2Settings.speech, rate: parseFloat(e.target.value) } });
-          }}
-          className="w-full accent-primary"
-        />
-        <div className="flex justify-between text-xs text-muted-foreground">
-          <span>{t('setting.slow')}</span>
-          <span>{t('setting.fast')}</span>
-        </div>
-      </div>
+      {!enhancedReader && rateSlider}
 
       {/* System voice preview remains in pronunciation settings only. */}
       {!enhancedReader && <div className="space-y-1.5 pt-2 border-t border-border">

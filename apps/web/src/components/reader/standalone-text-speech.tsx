@@ -5,8 +5,10 @@ import { createPortal } from 'react-dom';
 import { useReaderPlayback, readerSpeechSentences } from '@langplayer/utils';
 import { useSpeech } from '@/hooks/use-speech';
 import { useT } from '@/hooks/use-t';
+import { useLanguage } from '@/providers/language-provider';
 import { giggyReaderPilot } from '@/lib/giggy-reader';
 import { VoicePicker } from '@/components/voice-picker';
+import { useVoiceLabels } from '@/components/giggy-reader-voice-picker';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { ReaderSpeechPlaybackBar } from './reader-speech-playback-bar';
 
@@ -31,10 +33,12 @@ export function StandaloneTextSpeech({ text, language, anchor, onClose }: {
   text: string; language: string; anchor: HTMLElement | null; onClose: () => void;
 }) {
   const t = useT();
+  const { l1 } = useLanguage();
   const speech = useSpeech(language);
   const playback = useReaderPlayback(speech.speak, speech.stop, language);
   const { updatePage, start, detach, close } = playback;
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const localize = useVoiceLabels(settingsOpen && giggyReaderPilot(language) ? ['Continuous reading'] : [], l1.code);
   const blocks = useMemo(() => readerSpeechSentences('standalone', text), [text]);
   const hadState = useRef(false);
   useEffect(() => {
@@ -56,7 +60,7 @@ export function StandaloneTextSpeech({ text, language, anchor, onClose }: {
     <>
       {createPortal(
         <div className={`${modal ? 'absolute bottom-3' : 'fixed bottom-24'} inset-x-0 z-[60] flex justify-center pointer-events-none`}>
-          <ReaderSpeechPlaybackBar playback={playback} onSettings={() => { playback.pause(); setSettingsOpen(true); }}
+          <ReaderSpeechPlaybackBar language={language} playback={playback} onSettings={() => { playback.pause(); setSettingsOpen(true); }}
             onClose={() => { close(); onClose(); }} />
         </div>,
         portalTarget,
@@ -67,7 +71,7 @@ export function StandaloneTextSpeech({ text, language, anchor, onClose }: {
         setSettingsOpen(open);
       }}>
         <DialogContent className="min-w-0 grid-cols-[minmax(0,1fr)] max-h-[calc(100dvh-2rem)] overflow-y-auto">
-          <DialogHeader><DialogTitle>{giggyReaderPilot(language) ? 'Continuous reading' : t('setting.speech')}</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>{giggyReaderPilot(language) ? localize('Continuous reading') : t('setting.speech')}</DialogTitle></DialogHeader>
           <VoicePicker scope="reader" languageCode={language} />
         </DialogContent>
       </Dialog>

@@ -15,6 +15,7 @@ export interface GiggyReaderVoice {
   recommended?: boolean;
 }
 const STORAGE_KEY = 'lp:experimental:reader-giggy-es';
+export const GIGGY_VOICE_CHANGE = 'lp:reader-voice-change';
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 export function giggyReaderPilot(language: string | undefined): boolean {
@@ -42,6 +43,7 @@ export function selectGiggyReaderVoice(voice: GiggyReaderVoice | null): void {
   try {
     if (voice) window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify(voice));
     else window.sessionStorage.removeItem(STORAGE_KEY);
+    window.dispatchEvent(new Event(GIGGY_VOICE_CHANGE));
   } catch { /* System speech remains available if storage is blocked. */ }
 }
 
@@ -49,12 +51,22 @@ export function eligibleGiggySentence(text: string): boolean {
   return Array.from(text).length <= 500 && (text.match(/\p{L}+/gu)?.length ?? 0) >= 4;
 }
 
-export async function listGiggyReaderVoices(query: string, offset: number, signal: AbortSignal) {
+export type GiggyVoiceFilters = { accent: string; gender: string; useCase: string };
+export type GiggyVoiceFacets = { [K in keyof GiggyVoiceFilters]: string[] };
+
+export async function listGiggyReaderVoices(query: string, offset: number, signal: AbortSignal, filters?: GiggyVoiceFilters) {
   const params = new URLSearchParams({ l2: 'es', q: query, offset: String(offset) });
+  if (filters) {
+    params.set('browse', '1');
+    for (const key of ['accent', 'gender', 'useCase'] as const) if (filters[key]) params.set(key, filters[key]);
+  }
   const response = await authenticatedFetch(`${PYTHON_API_URL}/reader-speech/voices?${params}`, { signal });
   if (!response.ok) throw new Error('Voice catalog unavailable');
   const body = await response.json();
+  const facet = (key: keyof GiggyVoiceFilters): string[] =>
+    Array.isArray(body.facets?.[key]) ? body.facets[key].filter((v: unknown) => typeof v === 'string' && v.length <= 80) : [];
   return {
+    facets: { accent: facet('accent'), gender: facet('gender'), useCase: facet('useCase') },
     voices: Array.isArray(body.voices) ? body.voices.filter(validGiggyVoice) as GiggyReaderVoice[] : [],
     nextOffset: Number.isInteger(body.nextOffset) && body.nextOffset > offset ? Number(body.nextOffset) : null,
   };
