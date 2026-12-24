@@ -28,7 +28,7 @@ import { useSettingsContext } from '@/contexts/SettingsContext';
 import type { ContentBlock, TextBlock } from '@/lib/parse-markdown';
 import type { LemmatizedToken } from '@langplayer/shared';
 import type { GridLine } from '@/lib/aligned-translation';
-import { ChevronDown, ChevronLeft, ChevronRight, X, Copy, ExternalLink, FilePenLine, History, Languages, List, Loader2, Ellipsis, Search, Sparkles } from 'lucide-react-native';
+import { ChevronDown, ChevronLeft, ChevronRight, X, Copy, ExternalLink, FilePenLine, History, Languages, List, Loader2, Ellipsis, Play, Search, Sparkles } from 'lucide-react-native';
 import { ICON_MUTED } from '@/lib/theme-colors';
 import { ZOOM_TO_REM } from '@/lib/text-scale';
 import { readerLeadingPx, readerHorizontalPadding } from '@/lib/reader-layout';
@@ -554,17 +554,26 @@ export function PaginatedReader({
   const localPlayback = useReaderPlayback(speech.speak, speech.stop, l2Code);
   const playback = externalPlayback ?? localPlayback;
   const { updatePage: updateSpeechPage, detach: detachSpeechPage } = playback;
+  const speechPageBlocks = useMemo(() => (visibleBlocks ?? []).flatMap((block, index) => block.kind === 'text' && block.text.trim()
+    ? readerSpeechSentences(String(index), block.text) : []), [visibleBlocks]);
+  const speechPageReady = !!hasMeasured && !flipping && !!visibleBlocks?.length;
+  const startPageSpeech = !playback.state && speechPageBlocks.length > 0 ? (
+    <Pressable accessibilityRole="button" accessibilityLabel={t('reader_voice.title')} accessibilityState={{disabled:!speechPageReady}}
+      disabled={!speechPageReady} onPress={() => { suppressReaderTap(); playback.startFirst(page); }}
+      className={`rounded p-1 ${speechPageReady ? 'active:bg-muted' : 'opacity-30'}`}>
+      <Play size={18} color={ICON_MUTED} />
+    </Pressable>
+  ) : null;
   useEffect(() => {
     updateSpeechPage({
       page,
-      ready: !!hasMeasured && !flipping && !!visibleBlocks?.length,
-      blocks: (visibleBlocks ?? []).flatMap((block, index) => block.kind === 'text' && block.text.trim()
-        ? readerSpeechSentences(String(index), block.text) : []),
+      ready: speechPageReady,
+      blocks: speechPageBlocks,
       previous: hasPrev ? prevPage : undefined,
       next: hasNext ? nextPage : undefined,
       prepare: prepareSpeechPage,
     });
-  }, [updateSpeechPage, page, hasMeasured, flipping, visibleBlocks, hasPrev, hasNext, prevPage, nextPage, prepareSpeechPage]);
+  }, [updateSpeechPage, page, speechPageReady, speechPageBlocks, hasPrev, hasNext, prevPage, nextPage, prepareSpeechPage]);
   useEffect(() => () => detachSpeechPage(), [detachSpeechPage]);
   const activeSpeechIndex = !playback.waiting && playback.state?.playing && playback.state.page === page ? Number(playback.state.blockId) : -1;
   const activeSpeechRange = activeSpeechIndex >= 0 && playback.state?.start !== undefined && playback.state.end !== undefined
@@ -926,12 +935,15 @@ export function PaginatedReader({
           )}
         </View>
         {speechControls}
-        {onToggleTranslation && (
+        {(onToggleTranslation || startPageSpeech) && (
           <View className="flex-row items-center justify-end gap-2 border-t border-border px-4" style={{ paddingBottom: insets.bottom, paddingTop: 8 }}>
-            <View accessible accessibilityLabel={t('action.translation')}>
-              <Languages size={18} color={ICON_MUTED} />
-            </View>
-            <Switch checked={showTranslation} onCheckedChange={onToggleTranslation} />
+            {onToggleTranslation && <>
+              <View accessible accessibilityLabel={t('action.translation')}>
+                <Languages size={18} color={ICON_MUTED} />
+              </View>
+              <Switch checked={showTranslation} onCheckedChange={onToggleTranslation} />
+            </>}
+            {startPageSpeech}
           </View>
         )}
       </View>
@@ -1099,13 +1111,14 @@ export function PaginatedReader({
             <ChevronRight size={18} color={ICON_MUTED} />
           )}
           {onToggleTranslation && (
-            <View className="flex-row items-center gap-1.5 ml-3 pl-3 border-l border-border">
+            <View className="flex-row items-center gap-1.5">
               <View accessible accessibilityLabel={t('action.translation')}>
                 <Languages size={18} color={ICON_MUTED} />
               </View>
               <Switch checked={showTranslation} onCheckedChange={onToggleTranslation} />
             </View>
           )}
+          {startPageSpeech}
           {(onOpenToc || tocDisabled) && (
             <Pressable
               onPress={onOpenToc}

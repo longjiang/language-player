@@ -349,3 +349,16 @@ it('reports current-audio loading, gives exactly one ready next sentence and ign
   act(() => view.result.current.close());
   expect(view.result.current.audioLoading).toBe(false);
 });
+
+it('starts only the first sentence of the ready current page and ignores repeated start taps', () => {
+  const {view, speak, page} = setup();
+  act(()=>view.result.current.startFirst(2));
+  expect(speak).not.toHaveBeenCalled();
+  act(()=>view.result.current.updatePage(page(2,['fresh','later'],false)));
+  act(()=>view.result.current.startFirst(2));
+  expect(speak).not.toHaveBeenCalled();
+  act(()=>view.result.current.updatePage(page(2,['fresh','later'])));
+  act(()=>view.result.current.startFirst(2));
+  act(()=>view.result.current.startFirst(2));
+  expect(speak.mock.calls.map(c=>c[0])).toEqual(['fresh']);
+});

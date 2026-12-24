@@ -49,6 +49,7 @@ interface Controls {
   close(): void;
   play(block: ReaderSpeechBlock, page: number, playing: boolean, offset?: number): void;
   start(id: string): void;
+  startFirst(expectedPage: number): void;
   startBlock(blockId: string, offset?: number): void;
   pause(): void;
   toggle(): void;
@@ -182,6 +183,12 @@ export function useReaderPlayback(speak: Speak, stop: () => void, language: stri
       const page = pageRef.current;
       const block = page?.blocks.find(b => b.id === id);
       if (page?.ready && block) controls.current.play(block, page.page, true);
+    },
+    startFirst(expectedPage: number) {
+      const page = pageRef.current;
+      if (current.current || !page?.ready || page.page !== expectedPage) return;
+      const first = page.blocks[0];
+      if (first) controls.current.start(first.id);
     },
     startBlock(blockId: string, offset = 0) {
       const sentences = pageRef.current?.blocks.filter(b => b.blockId === blockId) ?? [];

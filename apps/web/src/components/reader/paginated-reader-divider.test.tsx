@@ -128,3 +128,19 @@ it('shows a busy ring around the still-clickable Pause button and clears it on p
   expect(play.getAttribute('aria-busy')).toBe('false');
   expect(play.querySelector('.border-t-primary')).toBeNull();
 });
+
+it('starts the first sentence from the bottom-bar Play shortcut and restores the shortcut after Close', () => {
+  const session = {pause:vi.fn(()=>true),resume:vi.fn(()=>true),cancel:vi.fn()};
+  mocks.speak.mockImplementation(()=>session);
+  render(<PaginatedReader blocks={[]} onLemmatize={async () => []}
+    onPageTranslate={async () => ({})} l1={{ code: 'en' }} l2={{ code: 'es' }} ctx={{}}
+    immersive renderBlock={() => <StartSpeech />} renderMeasureBlock={() => null} />);
+  const shortcut = screen.getByRole('button',{name:'reader_voice.title'});
+  expect(shortcut).toBeTruthy();
+  fireEvent.click(shortcut);
+  expect(mocks.speak).toHaveBeenCalledWith('Hola mundo.','es',undefined,expect.any(Object));
+  expect(screen.queryByRole('button',{name:'reader_voice.title'})).toBeNull();
+  expect(screen.getByRole('button',{name:'action.pause'})).toBeTruthy();
+  fireEvent.click(screen.getByRole('button',{name:'action.close'}));
+  expect(screen.getByRole('button',{name:'reader_voice.title'})).toBeTruthy();
+});

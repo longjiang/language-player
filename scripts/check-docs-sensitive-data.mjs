@@ -140,7 +140,7 @@ const PUBLIC_GIGGY_SPEC_VOICE_IDS = new Set([
   '8c31374b-42d9-5d99-8298-7560811f879d',
   '8cb31f6b-da27-5ec8-a59e-a3ea43fddc1b',
   '8e396ac0-9775-5597-a43b-adb574aae933',
-  '8e7ce54e-4789-43f4-bfe7-823345fc899a',
+  'c3139335-137d-4a30-a462-9e0b020ee340',
   '9057cca6-9f50-5fe2-b60a-ccdee4a4029f',
   '980abdd8-fcd2-475b-891c-b27ea2fdad94',
   '98dbbf3c-f361-5d35-87c8-840a47f5cfc8',

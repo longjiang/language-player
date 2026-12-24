@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { OCR_RERECOGNIZE_LIMIT, type LemmatizedToken, type SavedWordContext } from '@langplayer/shared';
 import { useT } from '@/hooks/use-t';
 import { useSpeech } from '@/hooks/use-speech';
@@ -35,7 +35,7 @@ import type { BookLocation } from '@/lib/epub-book-types';
 import { READER_DEFAULT_LEADING, readerHorizontalPadding as defaultReaderHorizontalPadding } from '@/lib/reader-layout';
 import { isReaderTapSuppressed } from '@/lib/reader-tap-guard';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { ArrowDown, Copy, Ellipsis, ChevronLeft, ChevronRight, ExternalLink, FilePenLine, History, Languages, List, Loader2, RefreshCw, Search, Sparkles } from 'lucide-react';
+import { ArrowDown, Copy, Ellipsis, ChevronLeft, ChevronRight, ExternalLink, FilePenLine, History, Languages, List, Loader2, Play, RefreshCw, Search, Sparkles } from 'lucide-react';
 
 export type { BlockRenderCtx, ReaderLoc, ReaderPageItem } from '@/hooks/use-paginated-reader';
 
@@ -300,16 +300,18 @@ export function PaginatedReader({
     setSpeechSettingsOpen(open);
   };
   const { updatePage: updateSpeechPage, detach: detachSpeechPage } = playback;
+  const speechPageBlocks = useMemo(() => pager.pageBlocks.flatMap((item, index) => item.kind === 'text' && item.text.trim()
+    ? readerSpeechSentences(String(index), item.text) : []), [pager.pageBlocks]);
+  const speechPageReady = !pager.measuring && pager.pageBlocks.length > 0 && (!source || !blocks || pager.pageBlocks.every(item => blocks.includes(item.block)));
   useEffect(() => {
     updateSpeechPage({
-      page: pager.page, ready: !pager.measuring && pager.pageBlocks.length > 0 && (!source || !blocks || pager.pageBlocks.every(item => blocks.includes(item.block))),
-      blocks: pager.pageBlocks.flatMap((item, index) => item.kind === 'text' && item.text.trim()
-        ? readerSpeechSentences(String(index), item.text) : []),
+      page: pager.page, ready: speechPageReady,
+      blocks: speechPageBlocks,
       previous: pager.hasPrev ? pager.prevPage : undefined,
       next: pager.hasNext ? pager.nextPage : undefined,
       prepare: prepareSpeechPage,
     });
-  }, [updateSpeechPage, pager.page, pager.pageBlocks, pager.measuring, pager.hasPrev, pager.hasNext, pager.prevPage, pager.nextPage, prepareSpeechPage, source, blocks]);
+  }, [updateSpeechPage, pager.page, speechPageBlocks, speechPageReady, pager.hasPrev, pager.hasNext, pager.prevPage, pager.nextPage, prepareSpeechPage]);
   useEffect(() => () => detachSpeechPage(), [detachSpeechPage]);
   useEffect(() => {
     if (playback.waiting || !playback.state?.playing || playback.state.page !== pager.page) return;
@@ -836,7 +838,6 @@ export function PaginatedReader({
           className="rounded p-1 hover:bg-muted disabled:opacity-30">
           <ChevronRight className="h-4 w-4" />
         </button>
-        <span className="mx-2 text-muted-foreground/30">|</span>
         <label
           className="flex items-center gap-2 cursor-pointer select-none"
           aria-label={t('action.translation')}
@@ -851,6 +852,13 @@ export function PaginatedReader({
             className="shrink-0"
           />
         </label>
+        {!playback.state && speechPageBlocks.length > 0 && (
+          <button type="button" disabled={!speechPageReady} onClick={(event) => { event.stopPropagation(); playback.startFirst(pager.page); }}
+            className="rounded p-1 hover:bg-muted disabled:opacity-30"
+            aria-label={t('reader_voice.title')} title={t('reader_voice.title')}>
+            <Play className="h-4 w-4" />
+          </button>
+        )}
         {(onOpenToc || tocDisabled) && (
           <button
             onClick={onOpenToc}
