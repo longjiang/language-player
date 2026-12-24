@@ -806,3 +806,16 @@ PDF and Image Reader Clean Text reserve the full thumbnail-band height
 reserved area; showing or hiding it must not resize the measured text
 viewport or reposition text. Page/Image View may still refit the original
 image to its available frame. PDF keeps Contents; Image Reader has no TOC.
+
+### Persistent source-reader chrome during recognition (2026-12-24)
+
+Clean Text uses the same bottom thumbnail strip and pagination/action bar
+while recognizing or waiting for text as it does after recognition. Respect
+Show/Hide toolbars; prev/next, page jump, thumbnail selection and translation
+preference remain usable. PDF Contents remains available; Image Reader has
+none. Play, Search, Ask AI and repeat-recognition actions are disabled until
+text is ready; never expose the previous source's text during a transition.
+The progress/error panel occupies the same measured viewport as text.
+Reserve exactly the thumbnail strip plus the navigation bar, not the
+additional hidden page-counter margin, and position the scroll-down affordance
+above (not behind) the strip. Normal EPUB and web-reader spacing is unchanged.

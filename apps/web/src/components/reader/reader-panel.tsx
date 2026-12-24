@@ -112,6 +112,7 @@ export interface ReaderPanelProps {
   /** Image reader has no table of contents; the other readers retain it. */
   hideContents?: boolean;
   bottomPanel?: ReactNode;
+  pendingContent?: ReactNode;
   /** Bottom-bar Re-recognize action and its locally tracked limit state. */
   onReRecognize?: () => void;
   reRecognizeDisabled?: boolean;
@@ -151,6 +152,7 @@ export function ReaderPanel({
   pageInfoOverlay,
   hideContents = false,
   bottomPanel,
+  pendingContent,
   onReRecognize,
   reRecognizeDisabled,
 }: ReaderPanelProps) {
@@ -454,7 +456,7 @@ export function ReaderPanel({
       )}
 
       {/* Read mode — shared paginated reader */}
-      {activeTab === 'read' && text && (
+      {activeTab === 'read' && (text || pendingContent != null) && (
         <PaginatedReader
           playback={playback}
           source={source}
@@ -472,6 +474,7 @@ export function ReaderPanel({
           onOpenToc={hideContents ? undefined : openToc}
           tocDisabled={!hideContents && !tocAvailable}
           bottomPanel={bottomPanel}
+          pendingContent={pendingContent}
           onOpenSearch={openSearch}
           onOpenHistory={onOpenHistory}
           readerUrl={readerUrl}
@@ -509,7 +512,7 @@ export function ReaderPanel({
       )}
 
       {/* Empty state */}
-      {activeTab === 'read' && !text && !loading && (
+      {activeTab === 'read' && !text && !loading && pendingContent == null && (
         <div className="flex min-h-[40vh] flex-col items-center justify-center text-center">
           <FileText className="mb-3 h-12 w-12 text-muted-foreground/40" />
           <h2 className="text-lg font-semibold text-muted-foreground">{t('title.notes_reader')}</h2>

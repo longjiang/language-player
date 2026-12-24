@@ -1,7 +1,7 @@
 'use client';
 
 import { useReaderOverlay } from '@/hooks/use-reader-overlay';
-import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type ClipboardEvent as ReactClipboardEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type DragEvent, type ClipboardEvent as ReactClipboardEvent } from 'react';
 import {
   classifyTextRecognitionError,
   imageReaderOcrPrompt,
@@ -73,7 +73,7 @@ const browserOffline = () => navigator.onLine === false;
 /** Immersive chrome geometry (SPEC-085 §6.2), same as the EPUB page. */
 const HEADER_HEIGHT = 57;
 const TOP_CHROME_RESERVE = HEADER_HEIGHT + 55;
-const BOTTOM_CHROME_RESERVE = 41 + 32;
+const BOTTOM_CHROME_RESERVE = 41;
 
 /** One loaded image and its vision-OCR result (lazy, per selection). */
 interface ImageEntry {
@@ -1499,6 +1499,54 @@ export default function ImageReaderPage() {
       }}
     />
   ) : null;
+  const renderTextPanel = (pendingContent?: ReactNode) => (
+                <ReaderPanel
+                  playback={playback}
+                  source={{
+                    page: sourceIndex + 1,
+                    totalPages: shelfRows.length,
+                    select: page => selectSource(page - 1),
+                  }}
+                  l2={l2}
+                  l1={l1}
+                  text={pendingContent ? '' : current?.md ?? ''}
+                  pendingContent={pendingContent}
+                  loading={false}
+                  activeTab="read"
+                  translating={false}
+                  blocks={pendingContent ? null : current?.blocks ?? null}
+                  ctx={ctx}
+                  onTextChange={() => {}}
+                  onTabChange={() => {}}
+                  onTokenize={() => {}}
+                  onFillSample={() => {}}
+                  onPageTranslate={handlePageTranslate}
+                  onLemmatize={handleLemmatize}
+                  hideModeTabs
+                  immersive
+                  immersiveReserve={{ top: TOP_CHROME_RESERVE, bottom: BOTTOM_CHROME_RESERVE + IMAGE_THUMBNAIL_BAND_HEIGHT }}
+                  hideContents
+                  bottomPanel={imageCarousel}
+                  chromeVisible={chromeVisible}
+                  topOverlay={(
+                    <span className="max-w-[85%] truncate text-xs text-muted-foreground">
+                      {current?.title || current?.name || t('title.image_reader')}
+                    </span>
+                  )}
+                  pageInfoOverlay={(page, total, isEstimate) => (
+                    <span className="text-xs text-muted-foreground">
+                      {page}
+                      {total > 0 ? ` / ${isEstimate ? '~' : ''}${total}` : ''}
+                    </span>
+                  )}
+                  onReRecognize={() => { if (current) reRecognizeOcr(current); }}
+                  reRecognizeDisabled={
+                    !current || !online || current.converting
+                    || (current?.reRecognizeCount ?? 0) >= OCR_RERECOGNIZE_LIMIT
+                  }
+                  askAiStorageKey={currentId ? `lp-ask-ai:image:${currentId}` : undefined}
+                />
+  );
   const shelfWidth = galleryWidth || Math.max(1, Math.min(windowWidth ?? 375, 1280) - 32);
   const shelfLayout = useMemo(() => justifiedImageGalleryLayout(shelfRows.map(row => ({ key: row.key, ratio: galleryRatios[row.key] })), shelfWidth), [shelfRows, galleryRatios, shelfWidth]);
   const shelfByKey = useMemo(() => new Map(shelfRows.map(row => [row.key, row])), [shelfRows]);
@@ -1794,10 +1842,10 @@ export default function ImageReaderPage() {
             {downloadingSha ? (
               /* An online-only image was selected: it is downloaded
                  automatically and opens as soon as it has arrived. */
-              <div className="flex min-h-[40vh] flex-1 items-center justify-center gap-2">
+              renderTextPanel(<div role="status" className="flex min-h-full flex-1 items-center justify-center gap-2">
                 <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
                 <span className="text-sm text-muted-foreground">{t('msg.loading')}</span>
-              </div>
+              </div>)
             ) : showDropZone ? (
               /* Nothing selected: the usual drop / select / paste placeholder. */
               dropZone
@@ -1837,68 +1885,24 @@ export default function ImageReaderPage() {
                 carousel={imageCarousel}
               />
             ) : !hasCurrentText(current) && (current.converting || !current.error) ? (
-                <div className="flex min-h-[40vh] flex-1 items-center justify-center gap-2">
+                renderTextPanel(<div role="status" className="flex min-h-full flex-1 items-center justify-center gap-2">
                   <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
                   <span className="text-sm text-muted-foreground">{t('msg.recognizing_text')}</span>
-                </div>
+                </div>)
               ) : current.error ? (
-                <TextRecognitionFailure reader="image" reason={online ? current.ocrFailure ?? 'failed' : 'offline'}
-                  onRetry={() => retryOcr(current)} onShowOriginal={() => setOriginal(true)} />
+                renderTextPanel(<TextRecognitionFailure reader="image" reason={online ? current.ocrFailure ?? 'failed' : 'offline'}
+                  onRetry={() => retryOcr(current)} onShowOriginal={() => setOriginal(true)} />)
               ) : (
                 <>
                 {!current.converting && current.ocrFailure && (
                   <TextRecognitionFailure compact reader="image" reason={online ? current.ocrFailure : 'offline'}
                     onRetry={() => retryOcr(current)} onShowOriginal={() => setOriginal(true)} />
                 )}
-                <ReaderPanel
-                  playback={playback}
-                  source={{
-                    page: sourceIndex + 1,
-                    totalPages: shelfRows.length,
-                    select: page => selectSource(page - 1),
-                  }}
-                  l2={l2}
-                  l1={l1}
-                  text={current.md}
-                  loading={false}
-                  activeTab="read"
-                  translating={false}
-                  blocks={current.blocks}
-                  ctx={ctx}
-                  onTextChange={() => {}}
-                  onTabChange={() => {}}
-                  onTokenize={() => {}}
-                  onFillSample={() => {}}
-                  onPageTranslate={handlePageTranslate}
-                  onLemmatize={handleLemmatize}
-                  hideModeTabs
-                  immersive
-                  immersiveReserve={{ top: TOP_CHROME_RESERVE, bottom: BOTTOM_CHROME_RESERVE + IMAGE_THUMBNAIL_BAND_HEIGHT }}
-                  hideContents
-                  bottomPanel={imageCarousel}
-                  chromeVisible={chromeVisible}
-                  topOverlay={(
-                    <span className="max-w-[85%] truncate text-xs text-muted-foreground">
-                      {current?.title || current?.name || t('title.image_reader')}
-                    </span>
-                  )}
-                  pageInfoOverlay={(page, total, isEstimate) => (
-                    <span className="text-xs text-muted-foreground">
-                      {page}
-                      {total > 0 ? ` / ${isEstimate ? '~' : ''}${total}` : ''}
-                    </span>
-                  )}
-                  onReRecognize={() => reRecognizeOcr(current)}
-                  reRecognizeDisabled={
-                    !online || current.converting
-                    || (current.reRecognizeCount ?? 0) >= OCR_RERECOGNIZE_LIMIT
-                  }
-                  askAiStorageKey={currentId ? `lp-ask-ai:image:${currentId}` : undefined}
-                />
+                {renderTextPanel()}
                 </>
               )
             ) : null}
-            {(downloadingSha || (!original && (current?.unconfirmed || (current && (!hasCurrentText(current) || current.error))))) && imageCarousel}
+            {!original && current?.unconfirmed && !current.converting && imageCarousel}
           </div>
 
         </div>

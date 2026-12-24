@@ -1963,6 +1963,79 @@ export default function ImageReaderScreen() {
   ) : null;
 
 
+  const renderTextPanel = (pendingContent?: React.ReactNode) => (
+              <PaginatedReader
+                playback={playback}
+                pendingContent={pendingContent}
+                blocks={pagination.blocks}
+                visibleBlocks={pagination.visibleBlocks}
+                page={sourceIndex}
+                totalPages={railRows.length}
+                hasMeasured={pagination.hasMeasured}
+                loadingTokens={pagination.loadingTokens}
+                tokenCache={pagination.tokenCache}
+                blockTranslations={pagination.blockTranslations}
+                isTranslating={pagination.isTranslating || showTranslation !== savedTranslation}
+                prevPage={() => selectSource(sourceIndex - 1)}
+                nextPage={() => selectSource(sourceIndex + 1)}
+                goToPage={selectSource}
+                handleMeasureBlock={pagination.handleMeasureBlock}
+                onVisibleBlocksChange={pagination.onVisibleBlocksChange}
+                contentWidth={pagination.contentWidth}
+                measureStart={pagination.measureStart}
+                measureEnd={pagination.measureEnd}
+                measureNonce={pagination.measureNonce}
+                onViewportLayout={pagination.handleViewportLayout}
+                hasPrev={sourceIndex > 0}
+                hasNext={sourceIndex < railRows.length - 1}
+                flipping={pagination.flipping}
+                measuring={pagination.measuring}
+                l2Code={l2Lang.code}
+                l1Code={l1Lang.code}
+                showTranslation={showTranslation}
+                onToggleTranslation={() => {
+                  const next = !showTranslation;
+                  React.startTransition(() => {
+                    previewTranslation(next);
+                    updateL2(l2Lang.code, {
+                      display: { ...getL2(l2Lang.code).display, translation: next },
+                    });
+                  });
+                }}
+                showTextActions
+                translationSideBySide={isMd}
+                selectionDictionary
+                firstLineIndent
+                onOpenLink={handleOpenLink}
+                onOpenSearch={tocSearch.openSearch}
+                onOpenAskAi={() => setAskAiOpen(true)}
+                onReRecognize={() => { if (current) reRecognizeOcr(current); }}
+                reRecognizeDisabled={
+                  !current || current.converting
+                  || (current?.reRecognizeCount ?? 0) >= OCR_RERECOGNIZE_LIMIT
+                }
+                onPageTextChange={setCurrentPageText}
+                immersive
+                immersiveReserve={{ top: insets.top + 112, bottom: 38 + insets.bottom + IMAGE_THUMBNAIL_BAND_HEIGHT }}
+                bottomPanel={imageCarousel}
+                chromeVisible={chromeVisible}
+                onToggleChrome={toggleChrome}
+                topOverlay={(
+                  <Text className="max-w-[85%] text-xs text-muted-foreground" numberOfLines={1}>
+                    {current?.title || current?.name || t('title.image_reader')}
+                  </Text>
+                )}
+                pageInfoOverlay={(page, total) => (
+                  <Text className="text-xs text-muted-foreground">{page} / {total}</Text>
+                )}
+                // Saved words carry the OCR `# title` (web parity: apps/web
+                // image-reader passes `title || name || Image Reader`).
+                ctx={{ readerKind: 'image', textTitle: current?.title || current?.name || t('title.image_reader') }}
+                textScale={1}
+                t={t}
+              />
+  );
+
   return (
     <View className="flex-1 bg-background">
       {firstEnablePrompt}
@@ -2036,10 +2109,10 @@ export default function ImageReaderScreen() {
           {downloadingSha ? (
             // An online-only image was selected: it is downloaded automatically
             // and opens as soon as it has arrived.
-            <View className="flex-1 items-center justify-center">
+            renderTextPanel(<View className="flex-1 items-center justify-center">
               <ActivityIndicator size="large" color={ICON_MUTED} />
               <Text className="mt-3 text-sm text-muted-foreground">{t('msg.loading')}</Text>
-            </View>
+            </View>)
           ) : !current ? (
             // Nothing selected: the usual drop / select / paste placeholder.
             dropPlaceholder
@@ -2081,91 +2154,23 @@ export default function ImageReaderScreen() {
                 carousel={imageCarousel}
               />
             ) : !hasCurrentText(current) && (current.converting || !current.recognitionFailure) ? (
-            <View className="flex-1 items-center justify-center">
+            renderTextPanel(<View className="flex-1 items-center justify-center">
               <ActivityIndicator size="large" color={ICON_MUTED} />
               <Text className="mt-3 text-sm text-muted-foreground">{t('msg.recognizing_text')}</Text>
-            </View>
+            </View>)
           ) : current.recognitionFailure && !hasCurrentText(current) ? (
-            <TextRecognitionError source="image" kind={current.recognitionFailure}
-              onRetry={() => retryOcr(current)} onOriginal={() => setOriginal(true)} />
+            renderTextPanel(<TextRecognitionError source="image" kind={current.recognitionFailure}
+              onRetry={() => retryOcr(current)} onOriginal={() => setOriginal(true)} />)
           ) : (
             <View className="min-h-0 flex-1">
-              <PaginatedReader
-                playback={playback}
-                blocks={pagination.blocks}
-                visibleBlocks={pagination.visibleBlocks}
-                page={sourceIndex}
-                totalPages={railRows.length}
-                hasMeasured={pagination.hasMeasured}
-                loadingTokens={pagination.loadingTokens}
-                tokenCache={pagination.tokenCache}
-                blockTranslations={pagination.blockTranslations}
-                isTranslating={pagination.isTranslating || showTranslation !== savedTranslation}
-                prevPage={() => selectSource(sourceIndex - 1)}
-                nextPage={() => selectSource(sourceIndex + 1)}
-                goToPage={selectSource}
-                handleMeasureBlock={pagination.handleMeasureBlock}
-                onVisibleBlocksChange={pagination.onVisibleBlocksChange}
-                contentWidth={pagination.contentWidth}
-                measureStart={pagination.measureStart}
-                measureEnd={pagination.measureEnd}
-                measureNonce={pagination.measureNonce}
-                onViewportLayout={pagination.handleViewportLayout}
-                hasPrev={sourceIndex > 0}
-                hasNext={sourceIndex < railRows.length - 1}
-                flipping={pagination.flipping}
-                measuring={pagination.measuring}
-                l2Code={l2Lang.code}
-                l1Code={l1Lang.code}
-                showTranslation={showTranslation}
-                onToggleTranslation={() => {
-                  const next = !showTranslation;
-                  React.startTransition(() => {
-                    previewTranslation(next);
-                    updateL2(l2Lang.code, {
-                      display: { ...getL2(l2Lang.code).display, translation: next },
-                    });
-                  });
-                }}
-                showTextActions
-                translationSideBySide={isMd}
-                selectionDictionary
-                firstLineIndent
-                onOpenLink={handleOpenLink}
-                onOpenSearch={tocSearch.openSearch}
-                onOpenAskAi={() => setAskAiOpen(true)}
-                onReRecognize={() => reRecognizeOcr(current)}
-                reRecognizeDisabled={
-                  current.converting
-                  || (current.reRecognizeCount ?? 0) >= OCR_RERECOGNIZE_LIMIT
-                }
-                onPageTextChange={setCurrentPageText}
-                immersive
-                immersiveReserve={{ top: insets.top + 112, bottom: 59 + insets.bottom + IMAGE_THUMBNAIL_BAND_HEIGHT }}
-                bottomPanel={imageCarousel}
-                chromeVisible={chromeVisible}
-                onToggleChrome={toggleChrome}
-                topOverlay={(
-                  <Text className="max-w-[85%] text-xs text-muted-foreground" numberOfLines={1}>
-                    {current?.title || current?.name || t('title.image_reader')}
-                  </Text>
-                )}
-                pageInfoOverlay={(page, total) => (
-                  <Text className="text-xs text-muted-foreground">{page} / {total}</Text>
-                )}
-                // Saved words carry the OCR `# title` (web parity: apps/web
-                // image-reader passes `title || name || Image Reader`).
-                ctx={{ readerKind: 'image', textTitle: current?.title || current?.name || t('title.image_reader') }}
-                textScale={1}
-                t={t}
-              />
+              {renderTextPanel()}
               {current.recognitionFailure && (
                 <TextRecognitionError source="image" kind={current.recognitionFailure}
                   onRetry={() => retryOcr(current)} compact />
               )}
             </View>
           )) : null}
-          {(downloadingSha || (!original && (current?.unconfirmed || (current && !hasCurrentText(current))))) && imageCarousel}
+          {!original && current?.unconfirmed && !current.converting && imageCarousel}
         </View>
       )}
 

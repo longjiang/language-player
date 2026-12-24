@@ -194,6 +194,8 @@ interface PaginatedReaderProps {
   tocDisabled?: boolean;
   /** Optional panel rendered above the bottom bar (the PDF page carousel). */
   bottomPanel?: React.ReactNode;
+  /** Source OCR progress/error, in the regular measured text viewport. */
+  pendingContent?: React.ReactNode;
   /** Renders the Refresh button in the bottom bar (PDF/image readers — forces
    *  a fresh Vision call, bypassing the server cache). */
   onReRecognize?: () => void;
@@ -259,6 +261,7 @@ export function PaginatedReader({
   onOpenToc,
   tocDisabled = false,
   bottomPanel,
+  pendingContent,
   onOpenSearch,
   onOpenHistory,
   readerUrl,
@@ -559,8 +562,10 @@ export function PaginatedReader({
   const { updatePage: updateSpeechPage, detach: detachSpeechPage } = playback;
   const speechPageBlocks = useMemo(() => (visibleBlocks ?? []).flatMap((block, index) => block.kind === 'text' && block.text.trim()
     ? readerSpeechSentences(String(index), block.text) : []), [visibleBlocks]);
-  const speechPageReady = !!hasMeasured && !flipping && !!visibleBlocks?.length;
-  const startPageSpeech = !playback.state && speechPageBlocks.length > 0 ? (
+  const textPending = pendingContent != null;
+  const navigationReady = hasMeasured || textPending;
+  const speechPageReady = !textPending && !!hasMeasured && !flipping && !!visibleBlocks?.length;
+  const startPageSpeech = !playback.state && (textPending || speechPageBlocks.length > 0) ? (
     <Pressable accessibilityRole="button" accessibilityLabel={t('reader_voice.title')} accessibilityState={{disabled:!speechPageReady}}
       disabled={!speechPageReady} onPress={() => { suppressReaderTap(); playback.startFirst(page); }}
       className={`rounded p-1 ${speechPageReady ? 'active:bg-muted' : 'opacity-30'}`}>
@@ -571,13 +576,13 @@ export function PaginatedReader({
     updateSpeechPage({
       page,
       ready: speechPageReady,
-      blocks: speechPageBlocks,
+      blocks: textPending ? [] : speechPageBlocks,
       nextPageFirstSentences,
       previous: hasPrev ? prevPage : undefined,
       next: hasNext ? nextPage : undefined,
       prepare: prepareSpeechPage,
     });
-  }, [updateSpeechPage, page, speechPageReady, speechPageBlocks, nextPageFirstSentences, hasPrev, hasNext, prevPage, nextPage, prepareSpeechPage]);
+  }, [updateSpeechPage, page, speechPageReady, speechPageBlocks, textPending, nextPageFirstSentences, hasPrev, hasNext, prevPage, nextPage, prepareSpeechPage]);
   useEffect(() => () => detachSpeechPage(), [detachSpeechPage]);
   const activeSpeechIndex = !playback.waiting && playback.state?.playing && playback.state.page === page ? Number(playback.state.blockId) : -1;
   const activeSpeechRange = activeSpeechIndex >= 0 && playback.state?.start !== undefined && playback.state.end !== undefined
@@ -967,13 +972,14 @@ export function PaginatedReader({
 
   return (
     <TapSurfaceView tapSurface={tapSurface} onPress={onToggleChrome} style={containerStyle}>
-      {blocks && !hasMeasured && (
+      {textPending && <View className="flex-1" onLayout={handleViewportLayout}>{pendingContent}</View>}
+      {!textPending && blocks && !hasMeasured && (
         <View className="flex-1 items-center justify-center" onLayout={handleViewportLayout}>
           <ActivityIndicator size="small" color={ICON_MUTED} />
         </View>
       )}
 
-      {blocks && hasMeasured && visibleBlocks && (
+      {!textPending && blocks && hasMeasured && visibleBlocks && (
         <View className="flex-1 flex-col">
           <GestureDetector gesture={panGesture}>
             <View className="flex-1">
@@ -1058,11 +1064,11 @@ export function PaginatedReader({
           page counter (or the bottom bar) when the current page overflows
           the viewport. Tapping scrolls to the bottom; hidden at the bottom
           and when the page fits. */}
-      {pageOverflow && !atPageBottom && (
+      {!textPending && pageOverflow && !atPageBottom && (
         <View
           pointerEvents="box-none"
           className="absolute inset-x-0 z-10 items-center"
-          style={{ bottom: immersive ? (immersiveReserve?.bottom ?? 0) - (onReRecognize ? 12 : 32) : 56 }}
+          style={{ bottom: immersive ? (immersiveReserve?.bottom ?? 0) + (onReRecognize ? 4 : -32) : 56 }}
         >
           <Pressable
             onPress={() => scrollRef.current?.scrollToEnd({ animated: true })}
@@ -1079,12 +1085,12 @@ export function PaginatedReader({
           open so the measured viewport excludes it (web parity). The immersive
           reader floats it over the reserved bottom strip (slides away with the
           chrome); non-immersive readers keep it in flow. */}
-      {blocks && (
+      {(blocks || textPending) && (
         <Animated.View
           onLayout={event => setReaderChromeHeight(event.nativeEvent.layout.height)}
           pointerEvents={immersive ? (chromeVisible ? 'auto' : 'none') : 'auto'}
           className={`${immersive ? 'absolute inset-x-0 bottom-0 z-20' : 'flex-shrink-0'} ${
-            !hasMeasured ? 'opacity-40' : ''
+            !navigationReady ? 'opacity-40' : ''
           }`}
           style={immersive ? { transform: [{ translateY: barTranslateY }] } : undefined}
         >
@@ -1093,21 +1099,21 @@ export function PaginatedReader({
             className="flex-row items-center justify-center border-t border-border bg-background px-4 gap-3"
             style={{ paddingBottom: insets.bottom, paddingTop: 8 }}
           >
-          {hasMeasured ? (
+          {navigationReady ? (
             <Pressable onPress={prevPage} disabled={!hasPrev || !prevPage} className={`rounded p-1 ${!hasPrev || !prevPage ? 'opacity-30' : 'active:bg-muted'}`}>
               <ChevronLeft size={18} color={ICON_MUTED} />
             </Pressable>
           ) : (
             <ChevronLeft size={18} color={ICON_MUTED} />
           )}
-          {hasMeasured ? (
+          {navigationReady ? (
             <Pressable onPress={handlePageNumberTap} disabled={!goToPage} className={`rounded px-2 py-0.5 ${!goToPage ? 'opacity-50' : 'active:bg-muted'}`}>
               <Text className="text-xs text-muted-foreground">{page + 1} / {totalPages}</Text>
             </Pressable>
           ) : (
             <Text className="text-xs text-muted-foreground">{page + 1} / {Math.max(1, totalPages)}</Text>
           )}
-          {hasMeasured ? (
+          {navigationReady ? (
             <Pressable onPress={nextPage} disabled={!hasNext || !nextPage} className={`rounded p-1 ${!hasNext || !nextPage ? 'opacity-30' : 'active:bg-muted'}`}>
               <ChevronRight size={18} color={ICON_MUTED} />
             </Pressable>
@@ -1142,9 +1148,9 @@ export function PaginatedReader({
                   id: 'ocr',
                   title: t('action.re_recognize'),
                   subtitle: reRecognizeDisabled ? t('msg.re_recognize_limit', { limit: String(OCR_RERECOGNIZE_LIMIT) }) : undefined,
-                  attributes: { disabled: reRecognizeDisabled },
+                  attributes: { disabled: textPending || reRecognizeDisabled },
                 }]}
-                onPressAction={() => { if (!reRecognizeDisabled) onReRecognize(); }}
+                onPressAction={() => { if (!textPending && !reRecognizeDisabled) onReRecognize(); }}
               >
                 <View
                   accessible
@@ -1160,7 +1166,9 @@ export function PaginatedReader({
           {onOpenSearch && (
             <Pressable
               onPress={onOpenSearch}
-              className="rounded p-1 active:bg-muted"
+              disabled={textPending}
+              accessibilityState={{ disabled: textPending }}
+              className={`rounded p-1 ${textPending ? 'opacity-30' : 'active:bg-muted'}`}
               accessibilityLabel={t('action.search')}
             >
               <Search size={18} color={ICON_MUTED} />
@@ -1169,7 +1177,9 @@ export function PaginatedReader({
           {onOpenAskAi && (
             <Pressable
               onPress={onOpenAskAi}
-              className="rounded p-1 active:bg-muted"
+              disabled={textPending}
+              accessibilityState={{ disabled: textPending }}
+              className={`rounded p-1 ${textPending ? 'opacity-30' : 'active:bg-muted'}`}
               accessibilityLabel={t('action.ask_ai')}
             >
               <Sparkles size={18} color={ICON_MUTED} />

@@ -720,14 +720,6 @@ export function PdfReaderPanel({
           carousel={chromeVisible ? pageCarousel : null}
           contents={() => setTocOpen(true)}
         />
-      ) : converting && !converted ? (
-        <div className="flex min-h-[40vh] flex-1 items-center justify-center gap-2">
-          <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-          <span className="text-sm text-muted-foreground">{t('msg.recognizing_text')}</span>
-        </div>
-      ) : ocrFailure && !converted ? (
-        <TextRecognitionFailure reader="pdf" reason={online ? ocrFailure : 'offline'}
-          onRetry={() => void openPage(currentPage)} onShowOriginal={toggleOriginal} />
       ) : (
         <PaginatedReader
               playback={playback}
@@ -735,6 +727,13 @@ export function PdfReaderPanel({
               source={{ page: currentPage, totalPages: pageCount, select: openPage }}
               blocks={converted?.blocks ?? []}
               text={converted?.md}
+              pendingContent={!converted ? (ocrFailure && !converting
+                ? <TextRecognitionFailure reader="pdf" reason={online ? ocrFailure : 'offline'}
+                    onRetry={() => void openPage(currentPage)} onShowOriginal={toggleOriginal} />
+                : <div role="status" className="flex min-h-full flex-1 items-center justify-center gap-2">
+                    <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+                    <span className="text-sm text-muted-foreground">{t('msg.recognizing_text')}</span>
+                  </div>) : undefined}
               l1={l1}
               l2={l2}
               ctx={ctx}
@@ -750,7 +749,7 @@ export function PdfReaderPanel({
               immersive
               immersiveReserve={{
                 ...immersiveReserve,
-                bottom: immersiveReserve.bottom + CAROUSEL_HEIGHT,
+                bottom: 41 + CAROUSEL_HEIGHT,
               }}
               chromeVisible={chromeVisible}
               topOverlay={(

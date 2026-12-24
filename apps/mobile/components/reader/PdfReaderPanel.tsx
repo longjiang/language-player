@@ -529,8 +529,7 @@ export function PdfReaderPanel({
     // Do not render the previous page's blocks during the hook's effect commit.
     // A recognised result is published atomically with its parsed block array.
     const ready = !!cleanText && pagination.blocks === cleanText.blocks && pagination.hasMeasured;
-    if (!ready) {
-      return (
+    const pendingContent = !ready ? (
         <PdfTextPendingPage page={currentPage} pageCount={pageCount}
           select={page => { void openPage(page, { text: true }); }}>
           {failure && !hasText && !converting ? (
@@ -544,12 +543,12 @@ export function PdfReaderPanel({
             </View>
           )}
         </PdfTextPendingPage>
-      );
-    }
+      ) : undefined;
     return (
       <View className="min-h-0 flex-1">
         <PaginatedReader
           playback={playback}
+          pendingContent={pendingContent}
           prepareSpeechPage={async index => !!(await recognizePage(index + 1, false)).trim()}
           blocks={pagination.blocks}
           visibleBlocks={pagination.visibleBlocks}
@@ -596,7 +595,7 @@ export function PdfReaderPanel({
           immersive
           immersiveReserve={{
             ...immersiveReserve,
-            bottom: immersiveReserve.bottom + CAROUSEL_HEIGHT,
+            bottom: immersiveReserve.bottom - 21 + CAROUSEL_HEIGHT,
           }}
           chromeVisible={chromeVisible}
           onToggleChrome={onToggleChrome}
@@ -614,7 +613,7 @@ export function PdfReaderPanel({
           textScale={1}
           t={t}
         />
-        {failure && <TextRecognitionError source="pdf" kind={failure} onRetry={retry} compact />}
+        {ready && failure && <TextRecognitionError source="pdf" kind={failure} onRetry={retry} compact />}
       </View>
     );
   })();

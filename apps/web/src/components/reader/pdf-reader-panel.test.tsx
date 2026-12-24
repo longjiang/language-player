@@ -23,8 +23,8 @@ vi.mock('@/providers/settings-provider', () => {
   return { useSettingsContext: () => settings };
 });
 vi.mock('@/components/reader/paginated-reader', () => ({
-  PaginatedReader: ({ text, onReRecognize, bottomPanel, immersiveReserve }: { text: string; onReRecognize: () => void; bottomPanel?: React.ReactNode; immersiveReserve?: { bottom: number } }) => (
-    <><p data-testid="pdf-clean-text" data-reserve-bottom={immersiveReserve?.bottom}>{text}</p>{bottomPanel}<button onClick={onReRecognize}>Re-recognize</button></>
+  PaginatedReader: ({ text, onReRecognize, bottomPanel, immersiveReserve, pendingContent, source }: { text: string; onReRecognize: () => void; bottomPanel?: React.ReactNode; immersiveReserve?: { bottom: number }; pendingContent?: React.ReactNode; source?: { page: number; totalPages: number; select: (n: number) => void } }) => (
+    <><div data-testid="pdf-clean-text" data-reserve-bottom={immersiveReserve?.bottom}>{pendingContent ?? text}</div>{bottomPanel}<button onClick={onReRecognize}>Re-recognize</button>{source && <button onClick={() => source.select(source.page + 1)}>{source.page} / {source.totalPages}</button>}</>
   ),
 }));
 vi.mock('@/components/reader/reader-block', () => ({ ReaderTextBlock: () => null, ReaderMarkdownBlock: () => null }));
@@ -179,9 +179,23 @@ it('keeps the same clean-text viewport reserve when the thumbnail band hides', a
   const view = render(panel(digest, true));
   fireEvent.click(screen.getByRole('button', { name: 'action.show_text' }));
   await screen.findByText('Stable clean text');
-  expect(screen.getByTestId('pdf-clean-text').dataset.reserveBottom).toBe('112');
+  expect(screen.getByTestId('pdf-clean-text').dataset.reserveBottom).toBe('153');
   expect(screen.getByRole('button', { name: 'msg.pdf_page 2' })).toBeTruthy();
   view.rerender(panel(digest, false));
-  expect(screen.getByTestId('pdf-clean-text').dataset.reserveBottom).toBe('112');
+  expect(screen.getByTestId('pdf-clean-text').dataset.reserveBottom).toBe('153');
   expect(screen.queryByRole('button', { name: 'msg.pdf_page 2' })).toBeNull();
+});
+
+it('keeps PDF thumbnails and source-page controls mounted while OCR is pending', async () => {
+  let finish!: (md: string) => void;
+  mocks.recognize.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+  setup('8'.repeat(64));
+  await screen.findByText('msg.recognizing_text');
+  expect(screen.getByRole('button', { name: 'msg.pdf_page 2' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: '2 / 3' })).toBeTruthy();
+  expect(screen.getByTestId('pdf-clean-text').dataset.reserveBottom).toBe('153');
+  await act(async () => { finish('Recognized now'); });
+  await screen.findByText('Recognized now');
+  expect(screen.getByRole('button', { name: '2 / 3' })).toBeTruthy();
+  expect(screen.getByTestId('pdf-clean-text').dataset.reserveBottom).toBe('153');
 });

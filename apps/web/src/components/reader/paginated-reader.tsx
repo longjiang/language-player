@@ -156,6 +156,8 @@ export interface PaginatedReaderProps {
   onPageTextChange?: (text: string) => void;
   /** Optional panel rendered above the bottom bar (the PDF page carousel). */
   bottomPanel?: ReactNode;
+  /** Source OCR pending/error surface, rendered in the normal text viewport. */
+  pendingContent?: ReactNode;
   /** Renders the Refresh button in the bottom bar (PDF/image readers —
    *  forces a fresh Vision call, bypassing the server cache). */
   onReRecognize?: () => void;
@@ -220,6 +222,7 @@ export function PaginatedReader({
   onPageTextChange,
   source,
   bottomPanel,
+  pendingContent,
   onReRecognize,
   reRecognizeDisabled = false,
   topOverlay,
@@ -302,19 +305,21 @@ export function PaginatedReader({
   const { updatePage: updateSpeechPage, detach: detachSpeechPage } = playback;
   const speechPageBlocks = useMemo(() => pager.pageBlocks.flatMap((item, index) => item.kind === 'text' && item.text.trim()
     ? readerSpeechSentences(String(index), item.text) : []), [pager.pageBlocks]);
-  const speechPageReady = !pager.measuring && pager.pageBlocks.length > 0 && (!source || !blocks || pager.pageBlocks.every(item => blocks.includes(item.block)));
+  const textPending = pendingContent != null;
+  const navigationReady = !!source || !pager.measuring;
+  const speechPageReady = !textPending && !pager.measuring && pager.pageBlocks.length > 0 && (!source || !blocks || pager.pageBlocks.every(item => blocks.includes(item.block)));
   // A source-indexed PDF/image page has no adjacent reliable text here.
   const nextPageFirstSentences = source ? undefined : pager.nextPageFirstSentences;
   useEffect(() => {
     updateSpeechPage({
       page: pager.page, ready: speechPageReady,
-      blocks: speechPageBlocks,
+      blocks: textPending ? [] : speechPageBlocks,
       nextPageFirstSentences,
       previous: pager.hasPrev ? pager.prevPage : undefined,
       next: pager.hasNext ? pager.nextPage : undefined,
       prepare: prepareSpeechPage,
     });
-  }, [updateSpeechPage, pager.page, speechPageBlocks, speechPageReady, nextPageFirstSentences, pager.hasPrev, pager.hasNext, pager.prevPage, pager.nextPage, prepareSpeechPage]);
+  }, [updateSpeechPage, pager.page, speechPageBlocks, speechPageReady, textPending, nextPageFirstSentences, pager.hasPrev, pager.hasNext, pager.prevPage, pager.nextPage, prepareSpeechPage]);
   useEffect(() => () => detachSpeechPage(), [detachSpeechPage]);
   useEffect(() => {
     if (playback.waiting || !playback.state?.playing || playback.state.page !== pager.page) return;
@@ -758,8 +763,8 @@ export function PaginatedReader({
           lang={glyphLang}
           dir={dir}
         >
-          {pager.pageBlocks.length > 0 && header}
-          {showFallback ? (
+          {!textPending && pager.pageBlocks.length > 0 && header}
+          {textPending ? pendingContent : showFallback ? (
             <TextActionMenu text={stripMarkdown(text!)} l2Code={l2.code} l1Code={l1.code}>
               <TokenizedText text={stripMarkdown(text!)} l2Code={l2.code} textScale={1} context={ctx} selectionDictionary />
             </TextActionMenu>
@@ -822,14 +827,14 @@ export function PaginatedReader({
       >
         {bottomPanel}
         <div className="flex items-center justify-center gap-3 border-t border-border bg-background py-2 text-xs text-muted-foreground">
-        <button onClick={pager.prevPage} disabled={!pager.hasPrev || pager.measuring}
+        <button onClick={pager.prevPage} disabled={!pager.hasPrev || !navigationReady}
           className="rounded p-1 hover:bg-muted disabled:opacity-30">
           <ChevronLeft className="h-4 w-4" />
         </button>
         {/* Page counter — click to jump to an arbitrary page (mobile parity). */}
         <button
           onClick={(event) => { event.stopPropagation(); openJump(); }}
-          disabled={pager.measuring}
+          disabled={!navigationReady}
           aria-label={t('action.go_to_page')}
           title={t('action.go_to_page')}
           className="select-none rounded px-1.5 py-0.5 hover:bg-muted disabled:opacity-50 disabled:hover:bg-transparent"
@@ -837,7 +842,7 @@ export function PaginatedReader({
           {pager.page}
           {pager.totalPages > 0 ? ` / ${pager.totalPagesIsEstimate ? '~' : ''}${pager.totalPages}` : ''}
         </button>
-        <button onClick={pager.nextPage} disabled={!pager.hasNext || pager.measuring}
+        <button onClick={pager.nextPage} disabled={!pager.hasNext || !navigationReady}
           className="rounded p-1 hover:bg-muted disabled:opacity-30">
           <ChevronRight className="h-4 w-4" />
         </button>
@@ -855,7 +860,7 @@ export function PaginatedReader({
             className="shrink-0"
           />
         </label>
-        {!playback.state && speechPageBlocks.length > 0 && (
+        {!playback.state && (textPending || speechPageBlocks.length > 0) && (
           <button type="button" disabled={!speechPageReady} onClick={(event) => { event.stopPropagation(); playback.startFirst(pager.page); }}
             className="rounded p-1 hover:bg-muted disabled:opacity-30"
             aria-label={t('reader_voice.title')} title={t('reader_voice.title')}>
@@ -877,7 +882,8 @@ export function PaginatedReader({
         {onOpenSearch && (
           <button
             onClick={onOpenSearch}
-            className="rounded p-1 hover:bg-muted"
+            disabled={textPending}
+            className="rounded p-1 hover:bg-muted disabled:opacity-30"
             aria-label={t('action.search')}
             title={t('action.search')}
           >
@@ -887,7 +893,8 @@ export function PaginatedReader({
         {onOpenAskAi && (
           <button
             onClick={onOpenAskAi}
-            className="rounded p-1 hover:bg-muted"
+            disabled={textPending}
+            className="rounded p-1 hover:bg-muted disabled:opacity-30"
             aria-label={t('action.ask_ai')}
             title={t('action.ask_ai')}
           >
@@ -961,13 +968,13 @@ export function PaginatedReader({
         {onReRecognize && (
           <Popover open={moreOpen} onOpenChange={setMoreOpen}>
             <PopoverTrigger asChild>
-              <button aria-label={t('action.more')} className="rounded p-1 hover:bg-muted">
+              <button aria-label={t('action.more')} disabled={textPending} className="rounded p-1 hover:bg-muted disabled:opacity-30">
                 <Ellipsis className="h-4 w-4" />
               </button>
             </PopoverTrigger>
             <PopoverContent side="top" align="end" className="w-auto">
               <button
-                disabled={reRecognizeDisabled}
+                disabled={textPending || reRecognizeDisabled}
                 onClick={() => { setMoreOpen(false); onReRecognize(); }}
                 className="flex items-center gap-2 rounded p-2 hover:bg-muted disabled:opacity-50"
               >
@@ -1013,10 +1020,10 @@ export function PaginatedReader({
           page counter (or the bottom bar) when the current page overflows
           the viewport. Tapping scrolls to the bottom; hidden at the bottom
           and when the page fits. */}
-      {canScrollDown && !atPageBottom && (
+      {!textPending && canScrollDown && !atPageBottom && (
         <div
           className="pointer-events-none absolute inset-x-0 z-10 flex justify-center"
-          style={{ bottom: immersive ? (immersiveReserve?.bottom ?? 0) - (onReRecognize ? 12 : 32) : 56 }}
+          style={{ bottom: immersive ? (immersiveReserve?.bottom ?? 0) + (onReRecognize ? 4 : -32) : 56 }}
         >
           <button
             onClick={scrollPageToBottom}

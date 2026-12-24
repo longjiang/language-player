@@ -144,3 +144,27 @@ it('starts the first sentence from the bottom-bar Play shortcut and restores the
   fireEvent.click(screen.getByRole('button',{name:'action.close'}));
   expect(screen.getByRole('button',{name:'reader_voice.title'})).toBeTruthy();
 });
+
+it('keeps the pending source navigation active and disables text actions', () => {
+  const select = vi.fn();
+  const search = vi.fn();
+  const ask = vi.fn();
+  render(<PaginatedReader source={{ page: 2, totalPages: 3, select }} blocks={[]}
+    onLemmatize={async () => []} onPageTranslate={async () => ({})}
+    l1={{ code: 'en' }} l2={{ code: 'es' }} ctx={{}} immersive
+    immersiveReserve={{ top: 112, bottom: 153 }}
+    bottomPanel={<div data-testid="thumbnail-band">Thumbnails</div>}
+    pendingContent={<div>Recognizing text</div>}
+    onOpenSearch={search} onOpenAskAi={ask} onReRecognize={vi.fn()}
+    renderBlock={() => <div>Previous page text</div>} renderMeasureBlock={() => null} />);
+  expect(screen.getByTestId('thumbnail-band')).toBeTruthy();
+  expect(screen.getByText('Recognizing text')).toBeTruthy();
+  expect(screen.queryByText('Previous page text')).toBeNull();
+  expect((screen.getByRole('button', {name: 'action.go_to_page'}) as HTMLButtonElement).disabled).toBe(false);
+  expect((screen.getByRole('button', {name: 'reader_voice.title'}) as HTMLButtonElement).disabled).toBe(true);
+  expect((screen.getByRole('button', {name: 'action.search'}) as HTMLButtonElement).disabled).toBe(true);
+  expect((screen.getByRole('button', {name: 'action.ask_ai'}) as HTMLButtonElement).disabled).toBe(true);
+  expect((screen.getByRole('button', {name: 'action.more'}) as HTMLButtonElement).disabled).toBe(true);
+  fireEvent.keyDown(window, {key: 'ArrowRight'});
+  expect(select).toHaveBeenCalledWith(3);
+});

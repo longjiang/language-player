@@ -1177,3 +1177,16 @@ The immersive Image Reader fills the same outer frame as the PDF reader.
 Only the shared reader measure applies text insets; the shelf retains its
 own margins, but the reading view must not add a second max-width wrapper,
 side padding, or bottom padding around the thumbnail and navigation bars.
+
+### Persistent source-reader chrome during recognition (2026-12-24)
+
+Clean Text uses the same bottom thumbnail strip and pagination/action bar
+while recognizing or waiting for text as it does after recognition. Respect
+Show/Hide toolbars; prev/next, page jump, thumbnail selection and translation
+preference remain usable. PDF Contents remains available; Image Reader has
+none. Play, Search, Ask AI and repeat-recognition actions are disabled until
+text is ready; never expose the previous source's text during a transition.
+The progress/error panel occupies the same measured viewport as text.
+Reserve exactly the thumbnail strip plus the navigation bar, not the
+additional hidden page-counter margin, and position the scroll-down affordance
+above (not behind) the strip. Normal EPUB and web-reader spacing is unchanged.
