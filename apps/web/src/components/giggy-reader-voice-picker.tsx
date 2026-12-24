@@ -18,7 +18,7 @@ const EMPTY_FACETS: GiggyVoiceFacets = { accent: [], gender: [], useCase: [] };
 const FILTER_TITLES = { accent: 'reader_voice.accent', gender: 'title.gender', useCase: 'reader_voice.style' } as const;
 const human = (value: string) => value.replaceAll('_', ' ').replace(/^./u, ch => ch.toLocaleUpperCase());
 const labelCache = new Map<string, string>();
-const energyIcons = [1, 2, 3].map(level => createLucideIcon('VoiceEnergy' + level, READER_VOICE_ENERGY_ARCS.map((d, i) => ['path', { d, key: String(i), stroke: i < level ? 'hsl(var(--highlight-foreground))' : 'currentColor' }])));
+const energyIcons = [1, 2, 3].map(level => createLucideIcon('VoiceEnergy' + level, READER_VOICE_ENERGY_ARCS.map((d, i) => ['path', { d, key: String(i), stroke: i < level ? 'hsl(var(--highlight-foreground))' : 'currentColor', opacity: i < level ? '1' : '0.5' }])));
 
 
 export function useVoiceLabels(values: string[], locale: string) {

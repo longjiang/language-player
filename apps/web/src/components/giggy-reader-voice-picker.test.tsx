@@ -146,15 +146,15 @@ it('renders one, two and three energy waves immediately before voice metadata, a
   vi.spyOn(giggy,'listGiggyReaderVoices').mockResolvedValue({voices,nextOffset:null,facets});
   giggy.selectGiggyReaderVoice(voices[2]!, 'es');
   const view = render(<GiggyReaderVoicePicker locale="en" preview={vi.fn()} stop={vi.fn()} isSpeaking={false}><div/></GiggyReaderVoicePicker>);
-  expect(view.getByRole('img',{name:'Medium energy'}).querySelectorAll('path[stroke="hsl(var(--highlight-foreground))"]')).toHaveLength(2);
+  expect(view.getByRole('img',{name:'Medium energy'}).querySelectorAll('path[stroke="hsl(var(--highlight-foreground))"][opacity="1"]')).toHaveLength(2);
   fireEvent.click(view.getByRole('combobox'));
   await waitFor(() => expect(view.getByRole('option',{name:/Voice 3/})).toBeTruthy());
   expect(view.getByRole('option',{name:/Voice 0/}).querySelector('[role="img"]')).toBeNull();
   for (const [i,label] of [[1,'Low energy'],[2,'Medium energy'],[3,'High energy']] as const) {
     const icon=view.getByRole('option',{name:new RegExp('Voice '+i)}).querySelector('[aria-label="'+label+'"]');
     expect(icon?.querySelectorAll('path')).toHaveLength(3);
-    expect(icon?.querySelectorAll('path[stroke="currentColor"]')).toHaveLength(3-i);
-    expect(icon?.querySelectorAll('path[stroke="hsl(var(--highlight-foreground))"]')).toHaveLength(i);
+    expect(icon?.querySelectorAll('path[stroke="currentColor"][opacity="0.5"]')).toHaveLength(3-i);
+    expect(icon?.querySelectorAll('path[stroke="hsl(var(--highlight-foreground))"][opacity="1"]')).toHaveLength(i);
   }
   view.unmount();
 });

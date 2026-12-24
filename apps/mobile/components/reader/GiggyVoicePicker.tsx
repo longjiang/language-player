@@ -19,7 +19,7 @@ import { PYTHON_API_URL } from '@/lib/api-url';
 const labelsByLocale = new Map<string,string>();
 const energyIcons = Object.fromEntries((['light', 'dark'] as const).map(theme => {
   const palette = theme === 'light' ? lightSemantic : darkSemantic;
-  return [theme, [1, 2, 3].map(level => createLucideIcon('VoiceEnergy' + level, READER_VOICE_ENERGY_ARCS.map((d, i) => ['path', { d, stroke: hslToHex(i < level ? palette.highlightForeground : palette.mutedForeground) }])))] as const;
+  return [theme, [1, 2, 3].map(level => createLucideIcon('VoiceEnergy' + level, READER_VOICE_ENERGY_ARCS.map((d, i) => ['path', { d, stroke: hslToHex(i < level ? palette.highlightForeground : palette.mutedForeground), opacity: i < level ? '1' : '0.5' }])))] as const;
 }));
 
 const human=(value:string)=>value.replaceAll('_',' ').replace(/^./u,ch=>ch.toLocaleUpperCase());
