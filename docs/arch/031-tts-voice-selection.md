@@ -198,3 +198,8 @@ stale-preferred fallback, and no-match → null.
 ## Local web Spanish cloud-reader pilot
 
 [SPEC-087](../specs/087-paginated-reader.md#experimental-spanish-continuous-reading-cloud-voice-local-pilot) defines an opt-in, continuous-reader-only Giggy Fast experiment. The system pronunciation voice remains independent. The Flask secret is never a browser value. No automatic model asset download, public rollout, or changes to native voice selection are included.
+
+
+## Enhanced reader voice provider (2026-12-24)
+
+The system voice ranking above remains authoritative for device pronunciation and offline/fallback. Continuous reading additionally has a local-development Giggy provider; see [SPEC-150](../specs/150-continuous-reading-speech.md) for the complete selection, playback, security and cache requirements and audited candidate table. Map canonical L2 codes at the provider boundary, following [ADR-0021](../adr/0021-migrate-video-content-to-supabase.md) and [ADR-0028](../adr/0028-consolidate-arb-into-ar.md); never change product L2 codes, settings or stored data to match a provider. Catalog language labels and verified provider codes are distinct from a device BCP-47 speech tag. The four-language pilot remains the only enabled scope.
