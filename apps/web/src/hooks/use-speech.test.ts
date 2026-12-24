@@ -137,7 +137,7 @@ it('routes only eligible Spanish reader sessions to Giggy, never one-shot dictio
     act(() => view.result.current.speak('La biblioteca abre muy temprano.', 'es'));
     expect(cloud).not.toHaveBeenCalled();
     expect(synth.speak).toHaveBeenCalled();
-    act(() => view.result.current.speak('La biblioteca abre muy temprano.', 'es', undefined, callbacks));
+    act(() => view.result.current.speak('galería fotográfica', 'es', undefined, callbacks));
     expect(cloud).toHaveBeenCalledOnce();
     act(() => view.result.current.speak('Hola', 'es'));
     expect(owned.cancel).toHaveBeenCalledOnce();

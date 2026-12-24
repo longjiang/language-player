@@ -48,7 +48,7 @@ export function selectGiggyReaderVoice(voice: GiggyReaderVoice | null): void {
 }
 
 export function eligibleGiggySentence(text: string): boolean {
-  return Array.from(text).length <= 500 && (text.match(/\p{L}+/gu)?.length ?? 0) >= 4;
+  return Array.from(text).length <= 500 && /[\p{L}\p{N}]/u.test(text);
 }
 
 export type GiggyVoiceFilters = { accent: string; gender: string; useCase: string };

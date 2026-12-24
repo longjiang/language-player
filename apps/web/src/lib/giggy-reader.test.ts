@@ -39,8 +39,12 @@ describe('Giggy Spanish continuous-reader pilot', () => {
     delete (URL as unknown as Record<string, unknown>).revokeObjectURL;
   });
 
-  it('keeps short, oversized and unsupported inputs off the paid path', () => {
-    expect(eligibleGiggySentence('Hola amigo')).toBe(false);
+  it('supports short phrases and single words while excluding empty or oversized inputs', () => {
+    expect(eligibleGiggySentence('Hola amigo')).toBe(true);
+    expect(eligibleGiggySentence('¡Hola!')).toBe(true);
+    expect(eligibleGiggySentence('2026')).toBe(true);
+    expect(eligibleGiggySentence('  ')).toBe(false);
+    expect(eligibleGiggySentence('...')).toBe(false);
     expect(eligibleGiggySentence('sí '.repeat(200))).toBe(false);
     expect(eligibleGiggySentence(SENTENCE)).toBe(true);
     expect(getGiggyReaderVoice()).toBeNull();
@@ -126,7 +130,7 @@ describe('Giggy Spanish continuous-reader pilot', () => {
 
   it('starts one lookahead after playback starts and joins it when advancing', async () => {
     setAuthTokens('lookahead-session', null);
-    const nextText = 'La niña encontró un libro muy interesante.';
+    const nextText = '¡Hola!';
     let nextResolve!: (r: Response) => void;
     fetchMock.mockImplementation((_url, init) => {
       const body = JSON.parse(String(init?.body));
