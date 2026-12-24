@@ -60,6 +60,14 @@ describe('image gallery upload card', () => {
     expect(new Set(result.tiles.map(tile => tile.row)).size).toBe(1);
     expect(result.tiles.at(-1)!.height).toBe(200);
   });
+  it('avoids a half-empty preceding row just to fill the final upload row', () => {
+    const photos = [1.5, .75, .66, 1.5, 1.77, .74].map((ratio, i) => ({ key: String(i), ratio }));
+    const result = justifiedImageGalleryLayout(photos, 1248);
+    const first = result.tiles.filter(t => t.row === 0);
+    expect(first.length).toBeGreaterThanOrEqual(4);
+    expect(first.at(-1)!.x + first.at(-1)!.width).toBeGreaterThan(1100);
+    expect(result.tiles.at(-1)?.key).toBe('upload');
+  });
   it('advertises HEIC/HEIF only for Apple image decoding', () => {
     expect(imageUploadFormats(true)).toContain('HEIC');
     expect(imageUploadFormats(false)).not.toContain('HEIC');

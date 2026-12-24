@@ -13,7 +13,7 @@ export function imageGalleryTargetHeight(width: number): number {
 
 export function justifiedImageLayout(
   items: readonly JustifiedImageItem[], width: number,
-  targetHeight = imageGalleryTargetHeight(width), gap = IMAGE_GALLERY_GAP,
+  targetHeight = imageGalleryTargetHeight(width), gap = IMAGE_GALLERY_GAP, justifyFinal = false,
 ): { tiles: JustifiedImageTile[]; height: number } {
   if (!Number.isFinite(width) || width <= 0 || !items.length) return { tiles: [], height: 0 };
   const ratio = (r: number | undefined) => r != null && Number.isFinite(r) && r > 0
@@ -45,7 +45,7 @@ export function justifiedImageLayout(
     pending.push(next); sum += next.ratio;
     if (ideal(pending.length, sum) <= targetHeight || pending.length >= 8) flush(false);
   }
-  flush(true);
+  flush(!justifyFinal);
   return { tiles, height: Math.max(0, y - gap) };
 }
 
@@ -54,26 +54,33 @@ export function justifiedImageLayout(
 export function justifiedImageGalleryLayout(items: readonly JustifiedImageItem[], width: number) {
   if (!Number.isFinite(width) || width <= 0) return { tiles: [], height: 0 };
   const cardWidth = Math.min(width, 260);
-  let cardHeight = 220;
   // Reserve room for the upload card, then pack as many trailing photos as
   // fit alongside it at a common row height. The prefix keeps normal rows.
-  let tailCount = 0;
   const ratio = (r: number | undefined) => r != null && Number.isFinite(r) && r > 0
     ? Math.max(0.28, Math.min(4, r)) : IMAGE_GALLERY_FALLBACK_RATIO;
-  // Prefer the tallest readable card, but shrink to 200 to avoid leaving a
-  // one-photo ragged row when another photo can fit beside the upload card.
+  // Consider each possible final row, instead of greedily stealing photos
+  // from the preceding one. Full preceding rows take priority over filling
+  // the last row; that is what keeps the shelf reading naturally left to right.
+  let best: { score: number; count: number; height: number; prefix: ReturnType<typeof justifiedImageLayout> } | undefined;
   for (const height of [220, 210, 200]) {
-    let count = 0, total = 0;
-    for (let i = items.length - 1; i >= 0 && count < 7; i--) {
-      const nextWidth = ratio(items[i]!.ratio) * height;
-      if (total + nextWidth + (count + 1) * IMAGE_GALLERY_GAP + cardWidth > width) break;
-      total += nextWidth;
-      count += 1;
+    let total = 0;
+    for (let count = 0; count <= Math.min(items.length, 7); count++) {
+      if (count > 0) total += ratio(items[items.length - count]!.ratio) * height;
+      const used = total + count * IMAGE_GALLERY_GAP + cardWidth;
+      if (used > width) break;
+      const prefix = justifiedImageLayout(items.slice(0, items.length - count), width, imageGalleryTargetHeight(width), IMAGE_GALLERY_GAP, true);
+      const rowEnds = new Map<number, number>();
+      for (const t of prefix.tiles) rowEnds.set(t.row, t.x + t.width);
+      const prefixGap = [...rowEnds.values()].reduce((sum, end) => sum + ((width - end) / width) ** 2, 0);
+      const finalGap = ((width - used) / width) ** 2;
+      const score = 4 * prefixGap + .65 * finalGap + .18 * rowEnds.size + (220 - height) * .002
+        + (count === 0 && items.length ? 1 : 0);
+      if (!best || score < best.score) best = { score, count, height, prefix };
     }
-    if (count > tailCount) { tailCount = count; cardHeight = height; }
   }
-  const split = items.length - tailCount;
-  const prefix = justifiedImageLayout(items.slice(0, split), width);
+  const cardHeight = best?.height ?? 220;
+  const split = items.length - (best?.count ?? 0);
+  const prefix = best?.prefix ?? justifiedImageLayout(items, width);
   const y = prefix.tiles.length ? prefix.height + IMAGE_GALLERY_GAP : 0;
   const row = (prefix.tiles.at(-1)?.row ?? -1) + 1;
   const tiles = [...prefix.tiles];
