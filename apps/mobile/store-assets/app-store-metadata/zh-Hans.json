@@ -1,0 +1,17 @@
+{
+  "version": "3.30.4",
+  "appInfo": {
+    "locale": "zh-Hans",
+    "name": "Language Player 3",
+    "subtitle": "看视频、读原文、积累词汇",
+    "privacyPolicyUrl": "https://languageplayer.io/privacy-policy/"
+  },
+  "versionLocalization": {
+    "locale": "zh-Hans",
+    "description": "Language Player 3 将真实视频变成互动语言课程。观看来自 YouTube 等平台的真实视频内容，学习 110 多种语言；应用界面支持 18 种语言。\n\n轻点双语字幕中的任意单词，即可查看词典释义、例句、固定搭配、动词变形和汉字拆解。将生词收藏到词汇表，使用间隔重复进行复习，还可以通过内置的 EPUB 电子书阅读器练习阅读。\n\n免费版：浏览 60 万多个视频、查词，并查看每个交互式字幕文本的前 10 行。\nPro 专业版：解锁完整的交互式字幕及中文翻译、丰富的词汇例句、搭配等更多功能。支持按月订阅、按年订阅或一次性购买终身版，具体价格以所在地区 App Store 显示为准。",
+    "keywords": "英语,日语,西班牙语,法语,韩语,双语字幕,词典,背单词,电子书,听力,阅读",
+    "marketingUrl": "https://languageplayer.io/",
+    "supportUrl": "https://languageplayer.io/support?l1=zh-Hans",
+    "whatsNew": "Language Player 3.30.4\n\n• 全新设计的学习首页，支持自定义小组件，并可直接打开书架。\n• PDF 阅读器：保留原始页面排版，点词查释义、选取短语、查看生词标记和快速注释，放大时画面更加清晰。使用整理后文本视图可阅读重新排版的文本，并在需要时使用 OCR 文字识别。\n• 更紧凑的词典弹窗，集合上下文、解释和外部资源。\n• 改进中文 PDF 查词，包括特殊文本编码的处理；小屏幕上的语言选择也更加可靠。\n• 改进图片阅读器、EPUB 阅读、跨设备阅读进度、笔记和书架同步。\n• 改进词汇复习、水平设置、AI 对话、教材练习、播放和离线性能。\n• 新增连续朗读和句子对应高亮；统一搜索框和词汇收藏图标，并新增支持页面。\n\n感谢你使用 Language Player 学习语言！"
+  }
+}

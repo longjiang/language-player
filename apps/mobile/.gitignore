@@ -49,3 +49,7 @@ android/build/
 
 expo-env.d.ts
 # @end expo-cli
+
+# Current App Store marketing screenshots are version-controlled, unlike native iOS build folders.
+!store-assets/screenshots/ios/
+!store-assets/screenshots/ios/**

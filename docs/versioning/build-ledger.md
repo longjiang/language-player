@@ -135,7 +135,7 @@ uploads and dev (Debug) builds, one row per commit, chronological.
 | 116 | 0af23466 | 2026-12-21 | — | dev 62 (Debug; archived; lp-dev-62-ios-device-0af234665f3f.zip; e3686c4c47a35eef285c1aa5830ffe0922d537017a705848281bd9dba7e76cf0) |
 | 117 | 7df8af4d | 2026-12-21 | — | dev 63 (Debug; archived; lp-dev-63-android-7df8af4dd6f1.apk; 111f526de07dfe38724703a7cab618681a91d4c027f3739f3dce005aab01f9d7) |
 | 118 | db66f43f | 2026-12-21 | — | dev 64 (Debug; archived; lp-dev-64-ios-device-db66f43f38f1.zip; f76a3d92873ce6a20c5d9b283acbb3cb5b796168e78aebe2da684a4c4a102820) |
-| 119 | 42a8da11 | 2026-12-21 | — | dev 65 (Debug; active; lp-dev-65-android-42a8da113cad.apk; a0fd7d9f400ed393b4a8057d3a5cad9e1c907a34cac53b3ebfc19dca99c89762) |
+| 119 | 42a8da11 | 2026-12-21 | — | dev 65 (Debug; archived; lp-dev-65-android-42a8da113cad.apk; a0fd7d9f400ed393b4a8057d3a5cad9e1c907a34cac53b3ebfc19dca99c89762) |
 | 120 | c19b9eac | 2026-12-21 | — | dev 66 (Debug; active; lp-dev-66-ios-device-c19b9eac1d35.zip; c0601d7aaa271a4b6ad660addca6a77a57c10f0c38763be2f0caee1b0e763ad2) |
 | 121 | 6ec9e427 | 2026-12-21 | 3.30.1 — iOS TestFlight (b62, consumed) | — |
 | 122 | 83261f30 | 2026-12-21 | 3.30.1 — iOS TestFlight (b63, consumed) | — |
@@ -143,6 +143,8 @@ uploads and dev (Debug) builds, one row per commit, chronological.
 | 124 | 711d24b9 | 2026-12-21 | 3.30.2 — iOS TestFlight (b64, consumed) · 3.30.2 — Android Internal testing (b64, consumed) · iOS App Store (b64, resubmitted 2026-12-21; d33f117f; AFTER_APPROVAL; Waiting for Review) · Android Production (b64, submitted 2026-12-21; full rollout; Changes in review) | — |
 | 125 | cbc271f5 | 2026-12-22 | 3.30.2 — iOS TestFlight (b65, consumed) | — |
 | 126 | 8a17e0da | 2026-12-22 | 3.30.3 — iOS TestFlight (b66, consumed) · 3.30.3 — Android Internal testing (b66, consumed) | — |
+| 127 | a4ac93d7 | 2026-12-23 | — | dev 68 (Debug; active; lp-dev-68-ios-device-a4ac93d7d41f.zip; e2154f785bd905bd81709b3720097ca436de5f0ca4855e0bf45d4d49d27a41d3) |
+| 128 | ebef3b59 | 2026-12-23 | 3.30.4 — iOS TestFlight (b67, consumed) · iOS App Store (b67, resubmitted 2026-12-23; d33f117f; AFTER_APPROVAL; Waiting for Review) | — |
 
 Android build 38 shipped through Play Console → Internal testing → Create new release after the API rejected the foreground-service declaration at commit (ARCH-029 §5.5). Play confirmed availability to internal testers.
 

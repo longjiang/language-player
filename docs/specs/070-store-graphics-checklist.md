@@ -155,12 +155,7 @@ Identical editorial content does not establish a matching native layout.
 
 **Verified 2026-12-23:**
 
-- The previous screenshots are **already tracked in Git**, not merely
-  local ignored files: `apps/mobile/store-assets/screenshots/` contains 61
-  tracked PNGs (also present in `origin/master`), all present in the working
-  copy, totaling about 57 MiB. No untracked/ignored files
-  were found inside that existing store-assets tree. This includes 20
-  originals, 40 derived screenshots and one feature graphic (see history).
+- The August 2026 screenshots were **tracked in Git** at commit `506d6d2855315cfa55aa71f78297fbeb015b8c65`: 20 historical originals, 40 derived screenshots and one feature graphic (about 57 MiB total). All 61 files were checked against the remote-tracking commit before replacing the working-copy screenshots. The 60 superseded screenshot PNGs remain recoverable from Git history; the separately useful Play feature graphic is preserved at `apps/mobile/store-assets/google-play/feature-graphic-1024x500.png`.
 - The repository's `tmp/` is gitignored; its iPad QA captures
   (`tmp/qa-ipad-2026-12-23/`) are private temporary testing evidence, not
   approved store images. Use `tmp/store-graphics/` as gitignored staging
@@ -169,12 +164,9 @@ Identical editorial content does not establish a matching native layout.
   `Work/Language Player/Graphics/Language Player Go/Screenshots/`.
   The folder contains 35 older image files, including App Store iPhone
   size subfolders and named iPad screenshots. It is a suitable existing
-  parent for the new versioned capture sets; no new files have been moved
-  or created there by this documentation update.
+  parent for versioned capture sets. The December 23 original capture archive remains there.
 
-**For the new refresh:** keep the checklist/spec in the repository but put
-the screenshot originals, reviewed outputs, and manifest in a new versioned
-subfolder of the existing private asset folder, e.g.:
+**Capture archive:** retain the private versioned originals in Dropbox, e.g.:
 
 ```text
 Screenshots/
@@ -190,16 +182,25 @@ Screenshots/
     exports/
 ```
 
-Use the device's actual dimensions and actual store locale in the folder
-names. Stage native captures under `candidates/` rather than writing into
-the repository while Metro is running; promote the selected originals only
-after visual review. The manifest should contain build/
+**Current Git working directory:** keep only the current screenshot set under `apps/mobile/store-assets/screenshots/`, organized as platform / storefront locale / native device resolution. The four current iOS folders each contain ten PNGs and the root manifest records capture provenance.
+
+```text
+screenshots/
+  manifest.md
+  ios/
+    en-US/
+      iphone-1290x2796/
+      ipad-2064x2752/
+    zh-Hans/
+      iphone-1290x2796/
+      ipad-2064x2752/
+```
+
+Future Android screenshots use the same platform / locale / device pattern. Stage native captures in Dropbox or ignored temporary folders while Metro is running. Copy the current selected images into the working directory for review and store preparation; preserve original dimensions and export opaque RGB PNGs. The manifest should contain build/
 commit, device model/resolution, orientation, filename, capture state, alt
 text (Play) and upload status. Keep existing access restrictions, do not
 share a public link, and ensure no new screenshot/manifest is staged in Git
-unless explicitly requested. The repository is public: preserve historical
-tracked files as-is for now; removing a tracked asset or rewriting history
-would be a separate authorized cleanup, not part of a refresh.
+unless explicitly requested. The repository is public: check screenshot content and rights before committing or uploading. Superseded assets remain recoverable in Git history; do not rewrite history.
 
 ## Content rules (both stores)
 
@@ -225,7 +226,7 @@ on a Pixel and 10 tablet shots on an 11-inch iPad; it derived multiple store
 sets by scaling/cropping those originals. That is the procedure being
 superseded here.
 
-| Tracked folder relative to `apps/mobile/store-assets/screenshots/` | PNGs | Historic output |
+| Historical tracked folder (at commit `506d6d285`) relative to `apps/mobile/store-assets/screenshots/` | PNGs | Historic output |
 |---|---:|---|
 | `phone/zh/original/` | 10 | Android original 1080 × 2400 |
 | `phone/zh/apple-app-store-iphone-1320x2868/` | 10 | Derived iPhone-size exports from old Android originals |
@@ -260,7 +261,7 @@ uploads recorded yet.
 
 ## Open questions
 
-1. Confirm final public-use rights and select the approved candidates before uploading. Replace any unnecessarily sensitive vocabulary/context or transient UI.
+1. Confirm final public-use rights and that the release build matches the selected screenshots before submitting. On December 23, 2026, the refreshed four sets (40 screenshots) were placed and verified on the editable 3.30.2 version in App Store Connect, in en-CA (English UI) and zh-Hans. Simplified Chinese metadata is saved in `apps/mobile/store-assets/app-store-metadata/zh-Hans.json`. The same screenshots and metadata were carried forward to version 3.30.4 (build 67), submitted for App Review December 23, 2026; see the build ledger and capture manifest.
 2. If a preferred English Image Reader image is supplied, compare it with the original fallback in the demo and retake the affected dashboard if stronger.
 3. Add other storefront localizations in later rounds only if their audience and content warrant separate sets.
 
