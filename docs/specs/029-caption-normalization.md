@@ -32,6 +32,15 @@ mis-reported as a "video unavailable" error for a video that is actually
 available. Per video the cost is one-time — the cleaned captions are cached
 server-side for subsequent loads.
 
+## Legacy local transcription retirement (2026-12-24)
+
+The Classic admin-only `GET /transcribe-youtube` local Whisper transcription
+route is retired and returns HTTP 410. Flask no longer imports Whisper at
+startup or declares it as an application dependency; ordinary YouTube caption
+retrieval, LLM cleanup, and the separate `/sync-srt` alignment route are
+unchanged. This avoids loading the Whisper/PyTorch dependency stack in every
+Gunicorn worker. Actual VPS memory savings must be measured after deployment.
+
 ## Behavior
 
 - Normalization runs only for **auto-generated** transcripts
