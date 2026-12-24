@@ -154,6 +154,9 @@ export function buildShelfInitPayload(input: {
 
 /** `POST /books/<sha256>/complete` body. */
 export interface ShelfCompletePayload {
+  fileName?: string;
+  bookTitle?: string;
+  publicationYear?: number;
   kind: ShelfKind;
   mime: string;
   total: number;
@@ -166,6 +169,9 @@ export interface ShelfCompletePayload {
 }
 
 export function buildShelfCompletePayload(input: {
+  fileName?: string;
+  bookTitle?: string;
+  publicationYear?: number;
   kind: ShelfKind;
   mime: string;
   total: number;
@@ -187,6 +193,9 @@ export function buildShelfCompletePayload(input: {
     // `null` (not undefined) is what the server reads as "no text"; an empty
     // string would be stored as an empty OCR result.
     ocrMarkdown: input.ocrMarkdown ?? null,
+    ...(input.fileName ? { fileName: input.fileName } : {}),
+    ...(input.bookTitle ? { bookTitle: input.bookTitle } : {}),
+    ...(input.publicationYear ? { publicationYear: input.publicationYear } : {}),
     addedAt: input.addedAt ?? Date.now(),
   };
 }
@@ -194,6 +203,9 @@ export function buildShelfCompletePayload(input: {
 /** `PUT /books/<sha256>` body — only the fields actually being changed, so a
  *  title edit cannot blank the OCR text and vice versa. */
 export interface ShelfMetadataPayload {
+  fileName?: string;
+  bookTitle?: string;
+  publicationYear?: number;
   kind: ShelfKind;
   title?: string;
   author?: string;
@@ -202,6 +214,9 @@ export interface ShelfMetadataPayload {
 }
 
 export function buildShelfMetadataPayload(input: {
+  fileName?: string;
+  bookTitle?: string;
+  publicationYear?: number;
   kind: ShelfKind;
   title?: string;
   author?: string;
@@ -209,6 +224,9 @@ export function buildShelfMetadataPayload(input: {
   lastOpenedAt?: number;
 }): ShelfMetadataPayload {
   const payload: ShelfMetadataPayload = { kind: input.kind };
+  if (input.fileName) payload.fileName = input.fileName;
+  if (input.bookTitle) payload.bookTitle = input.bookTitle;
+  if (input.publicationYear) payload.publicationYear = input.publicationYear;
   if (input.title !== undefined) payload.title = input.title;
   if (input.author !== undefined) payload.author = input.author;
   if (input.ocrMarkdown !== undefined) payload.ocrMarkdown = input.ocrMarkdown;

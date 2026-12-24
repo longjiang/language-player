@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { View, Text, Pressable, Image, type LayoutChangeEvent } from 'react-native';
 import { router } from 'expo-router';
 import { BookOpen, Upload } from 'lucide-react-native';
-import { EBOOK_SYNC_MAX_BYTES, isPdfShelfBook, type BookImport } from '@langplayer/shared';
+import { EBOOK_SYNC_MAX_BYTES, bookBibliographicDisplay, isPdfShelfBook, type BookImport } from '@langplayer/shared';
 import { PdfCoverBadge } from '@/components/reader/PdfCoverBadge';
 import { baseCode, BOOK_IMPORT_FORMATS } from '@langplayer/utils';
 import { useLanguage } from '@/contexts/LanguageContext';
@@ -25,6 +25,8 @@ import { OfflinePreviewMessage, PreviewCue, useRemotePreviewAction } from './pre
 interface BookCard {
   key: string;
   title: string;
+  author?: string;
+  publicationYear?: number | null;
   localId?: string;
   sha256?: string;
   coverUrl?: string | null;
@@ -70,14 +72,14 @@ export function BooksWidget({ size, refreshToken = 0 }: DashboardWidgetProps) {
       .catch((err) => logwarn('[LP Mobile] dashboard books: local shelf read failed', String(err))); // non-info-level: caught local shelf read error — stack trace needed
   }, [epubReady, refreshBooks, refreshToken]);
 
-  const columns = dashboardBooksColumns(gridBox.width, gridBox.height - 16, rows);
+  const columns = dashboardBooksColumns(gridBox.width, gridBox.height - 16 - rows * 30, rows);
   const booksPerPage = Math.max(1, columns * rows);
   const localHashes = useMemo(() => new Set(localBooks.filter(book => !book.unavailable).map(book => book.bookId)), [localBooks]);
   const load = useCallback(async () => {
     const { items } = await listShelf('ebook');
     return items.filter((item) => item.kind === 'ebook' && sameLanguage(item.l2, l2Code))
       .map((item): BookCard => ({
-        key: `remote:${item.sha256}`, title: item.title, sha256: item.sha256, coverFileId: item.coverFileId ?? null,
+        key: `remote:${item.sha256}`, ...bookBibliographicDisplay(item), sha256: item.sha256, coverFileId: item.coverFileId ?? null,
         isPdf: isPdfShelfBook(item),
         progressPct: null, lastReadAt: item.lastOpenedAt ?? 0, addedAt: item.addedAt ?? 0,
       }))
@@ -101,7 +103,7 @@ export function BooksWidget({ size, refreshToken = 0 }: DashboardWidgetProps) {
       .filter((book) => sameLanguage(book.language, l2Code))
       .map((book): BookCard => ({
         key: `local:${book.id}`,
-        title: book.title || book.fileName.replace(/\.[^.]+$/, '') || t('title.books'),
+        ...bookBibliographicDisplay({ ...book, bookTitle: book.bookTitle || book.title, fileName: book.fileName || t('title.books') }),
         localId: book.unavailable ? undefined : book.id,
         isPdf: isPdfShelfBook(book),
         coverUrl: book.coverUrl,
@@ -276,11 +278,12 @@ function BookTile({ card, l2Code, width, offline, cachedCover }: { card: BookCar
     <Pressable
       onPress={() => card.localId ? void open() : remoteAction(() => void open())}
       accessibilityRole="link"
-      accessibilityLabel={(card.isPdf ? card.title + ", PDF" : card.title) + (offline && !card.localId ? " — " + t('dashboard.online_preview_requires_connection') : "")}
+      accessibilityLabel={(card.isPdf ? card.title + ", PDF" : card.title) + ([card.author, card.publicationYear].filter(Boolean).length ? ", " + [card.author, card.publicationYear].filter(Boolean).join(", ") : "") + (offline && !card.localId ? " — " + t('dashboard.online_preview_requires_connection') : "")}
       // The badge is part of the link's spoken name, not a separate control.
       style={{ width: width ?? '19%' }}
-      className="relative aspect-[2/3] overflow-hidden rounded-lg border border-border bg-muted shadow-sm"
+      className="min-w-0"
     >
+      <View className="relative aspect-[2/3] overflow-hidden rounded-lg border border-border bg-muted shadow-sm">
       {coverUri && !failed ? (
         <Image
           source={{ uri: coverUri }}
@@ -307,6 +310,9 @@ function BookTile({ card, l2Code, width, offline, cachedCover }: { card: BookCar
       >
         <View className="h-full bg-primary" style={{ width: `${pct}%` }} />
       </View>
+      </View>
+      <Text className="mt-0.5 text-[10px] font-medium text-foreground" numberOfLines={1}>{card.title}</Text>
+      <Text className="text-[9px] text-muted-foreground" numberOfLines={1}>{[card.author, card.publicationYear].filter(Boolean).join(' · ')}</Text>
     </Pressable>
   );
 }

@@ -145,6 +145,9 @@ export async function initShelfUpload(input: {
  * item. `onProgress` is a 0–1 fraction across the parts + complete.
  */
 export async function uploadShelfFile(input: {
+  fileName?: string;
+  bookTitle?: string;
+  publicationYear?: number;
   kind: ShelfKind;
   sha256: string;
   mime: string;
@@ -215,6 +218,9 @@ export async function uploadShelfFile(input: {
         byteSize: bytes.byteLength,
         l2: input.l2,
         title: input.title,
+        fileName: input.fileName,
+        bookTitle: input.bookTitle,
+        publicationYear: input.publicationYear,
         author: input.author,
         ocrMarkdown: input.ocrMarkdown,
         addedAt: input.addedAt,
@@ -349,7 +355,7 @@ export async function touchShelfItem(
 export async function updateShelfMetadata(
   sha256: string,
   kind: ShelfKind,
-  fields: { title?: string; author?: string; ocrMarkdown?: string },
+  fields: { title?: string; author?: string; ocrMarkdown?: string; fileName?: string; bookTitle?: string; publicationYear?: number },
 ): Promise<{ item: ShelfItem }> {
   return shelfJson<{ item: ShelfItem }>(`/books/${sha256}`, {
     method: 'PUT',

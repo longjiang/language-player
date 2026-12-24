@@ -41,6 +41,7 @@ export interface EpubBookModel {
   fileName: string;
   title: string;
   author: string;
+  publicationYear?: number | null;
   toc: TocItem[];
   markers: TocMarker[];
   /** Whole-book flow: every linear spine item's blocks, in spine order. */
@@ -348,6 +349,7 @@ async function extractCover(
 export interface InspectEpubResult {
   title: string;
   author: string;
+  publicationYear?: number | null;
   toc: TocItem[];
   spineHrefs: string[];
   coverUrl: string | null;
@@ -375,6 +377,7 @@ export async function inspectEpubBook(
   return {
     title: meta.title,
     author: meta.author,
+    publicationYear: meta.publicationYear,
     toc,
     spineHrefs: meta.spine.map((s) => s.href),
     coverUrl,
@@ -550,6 +553,7 @@ export async function openEpubBook(
     fileName,
     title: meta.title,
     author: meta.author,
+    publicationYear: meta.publicationYear,
     toc,
     markers,
     blocks,

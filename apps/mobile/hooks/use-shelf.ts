@@ -104,6 +104,9 @@ export interface UseShelfResult {
     l2: string;
     mime?: string;
     title?: string;
+    bookTitle?: string;
+    author?: string;
+    publicationYear?: number;
     onProgress?: (fraction: number) => void;
   }) => Promise<SyncResult>;
   /**
@@ -159,6 +162,7 @@ function localIdForShelfItem(item: ShelfItem): string {
 
 /** The name a downloaded book shows on the shelf. */
 function fileNameForShelfItem(item: ShelfItem): string {
+  if (item.fileName) return item.fileName;
   const ext = ebookExtForShelfItem(item);
   const title = item.title.trim();
   return title ? `${title}.${ext}` : `${item.sha256.slice(0, 8)}.${ext}`;
@@ -273,6 +277,9 @@ export function useShelf(booksOnly = false): UseShelfResult {
       l2: string;
       mime?: string;
       title?: string;
+      bookTitle?: string;
+      author?: string;
+      publicationYear?: number;
       onProgress?: (fraction: number) => void;
     }): Promise<SyncResult> => {
       const { fileUri, fileName, l2: bookL2, mime = EBOOK_MIME, title, onProgress } = input;
@@ -309,7 +316,8 @@ export function useShelf(booksOnly = false): UseShelfResult {
           mime,
           bytes,
           l2: bookL2,
-          title: title ?? fileName.replace(/\.[^.]+$/, ''),
+          title: fileName.replace(/\.[^.]+$/, ''),
+          fileName, bookTitle: input.bookTitle, author: input.author, publicationYear: input.publicationYear,
           onProgress,
         });
         markAvailable(sha256, true);
@@ -472,8 +480,10 @@ export function useShelf(booksOnly = false): UseShelfResult {
         // A legacy row may have no preview. Extract it only once the user
         // has requested the book itself. No progress or reader state changes.
         let coverUrl: string | null = null;
+        let declared: { title: string; author: string; publicationYear?: number | null } | null = null;
         try {
           const info = format === 'pdf' ? null : await inspectEpubBook(target, localId);
+          declared = info;
           try {
             coverUrl = await persistBookCover(localId, target, format === 'pdf', info?.coverUrl);
           } finally {
@@ -493,8 +503,10 @@ export function useShelf(booksOnly = false): UseShelfResult {
           fileSize: item.byteSize,
           language: item.l2 || null,
           coverUrl,
-          title: item.title,
-          author: item.author,
+          title: item.bookTitle || declared?.title || item.title,
+          bookTitle: item.bookTitle || declared?.title || null,
+          author: item.author || declared?.author || "",
+          publicationYear: item.publicationYear ?? declared?.publicationYear,
           lastLocation: null,
           totalChars: 0,
           readChars: 0,

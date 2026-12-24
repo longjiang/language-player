@@ -51,6 +51,8 @@ export interface EpubMeta {
   coverUrl: string | null;
   title: string;
   author: string;
+  bookTitle?: string | null;
+  publicationYear?: number | null;
   /** Last reading position in the whole-book block stream. */
   lastLocation: BookLocation | null;
   /** Last reading position in the portable (web/mobile-neutral) shape. Kept

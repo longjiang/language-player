@@ -33,6 +33,7 @@ import {
   type EpubMeta,
   type EpubSummary,
 } from '@/lib/epub-store';
+import { listShelf, updateShelfMetadata } from '@/lib/shelf-sync';
 import { persistBookCover } from '@/lib/book-cover';
 import { sha256FileHex } from '@/lib/book-hash';
 import {
@@ -58,6 +59,33 @@ import { isOfflineModeError } from '@/lib/offline-mode';
 
 /** One SHA-256 backfill per app session, however often the shelf reloads. */
 let bookIdMigrationStarted = false;
+
+function bibliographicPatch(meta: EpubMeta, declared: { title?: string | null; author?: string | null; publicationYear?: number | null }): Partial<EpubMeta> {
+  return {
+    ...(!meta.bookTitle && declared.title?.trim() ? { bookTitle: declared.title.trim(), title: declared.title.trim() } : {}),
+    ...(!meta.author && declared.author?.trim() ? { author: declared.author.trim() } : {}),
+    ...(!meta.publicationYear && declared.publicationYear ? { publicationYear: declared.publicationYear } : {}),
+  };
+}
+
+// Backfill only declared fields still missing on the account shelf, not the
+// legacy filename or reading state. An offline or absent shelf is harmless.
+async function backfillShelfBibliography(meta: EpubMeta, patch: Partial<EpubMeta>) {
+  if (!meta.bookId || !Object.keys(patch).length) return;
+  try {
+    const { items } = await listShelf('ebook');
+    const row = items.find(item => item.sha256 === meta.bookId);
+    if (!row) return;
+    const fields = {
+      ...(!row.bookTitle && patch.bookTitle ? { bookTitle: patch.bookTitle } : {}),
+      ...(!row.author && patch.author ? { author: patch.author } : {}),
+      ...(!row.publicationYear && patch.publicationYear ? { publicationYear: patch.publicationYear } : {}),
+    };
+    if (Object.keys(fields).length) await updateShelfMetadata(meta.bookId, 'ebook', fields);
+  } catch (error) {
+    log('[LP Mobile] Shelf: bibliography backfill skipped', String(error));
+  }
+}
 
 /**
  * An open PDF shelf entry (SPEC-089 / ADR-0061).
@@ -106,6 +134,9 @@ export interface ImportedBookUpload {
   /** Language the book counts against on the shelf. */
   l2: string;
   title: string;
+  bookTitle?: string;
+  author?: string;
+  publicationYear?: number;
   /** 0–1 fraction of the upload stage. */
   onProgress: (fraction: number) => void;
 }
@@ -493,6 +524,8 @@ export function useEpub(l2Code?: string, options?: UseEpubOptions): UseEpubRetur
             coverUrl: null,
             title: m.title,
             author: m.author,
+            bookTitle: m.title || null,
+            publicationYear: m.publicationYear,
             lastLocation,
             totalChars: m.totalChars,
             readChars: lastLocation ? m.prefixChars[lastLocation.blockIndex] ?? 0 : 0,
@@ -560,7 +593,8 @@ export function useEpub(l2Code?: string, options?: UseEpubOptions): UseEpubRetur
       const result = await upload({
         sha256: bookId ?? null, fileUri: libraryFileUri(id), fileName, l2,
         mime: book.format === 'pdf' ? 'application/pdf' : undefined,
-        title: title || fileName.replace(/\.[^.]+$/, ''), onProgress,
+        title: fileName.replace(/\.[^.]+$/, ''), bookTitle: book.bookTitle || undefined,
+        author: book.author || undefined, publicationYear: book.publicationYear ?? undefined, onProgress,
       });
       if (!result.ok) throw new Error(result.error);
       if (!retry) publishProgress();
@@ -735,6 +769,8 @@ export function useEpub(l2Code?: string, options?: UseEpubOptions): UseEpubRetur
           reserved.add(id);
           const isPdf = isPdfFileName(displayName);
           const m = isPdf ? null : await inspectEpubBook(dest, displayName);
+          const pdfMeta = isPdf ? await openPdf(dest).catch(() => null) : null;
+          if (pdfMeta) await closePdf(dest).catch(() => {});
           const coverUrl = await persistBookCover(id, dest, isPdf, m?.coverUrl);
           const info = await FileSystem.getInfoAsync(dest);
           const fallbackLanguage = importLanguage
@@ -757,8 +793,10 @@ export function useEpub(l2Code?: string, options?: UseEpubOptions): UseEpubRetur
             // 'epub' is the implicit default for legacy entries, so only PDFs
             // write the field (web does the same).
             ...(isPdf ? { format: 'pdf' as const } : {}),
-            title: m?.title ?? displayName.replace(/\.[^.]+$/, ''),
-            author: m?.author ?? '',
+            title: m?.title || pdfMeta?.title || displayName.replace(/\.[^.]+$/, ''),
+            bookTitle: m?.title || pdfMeta?.title || null,
+            author: m?.author || pdfMeta?.author || '',
+            publicationYear: m?.publicationYear,
             lastLocation: null,
             // totalChars is only known after the full openEpubBook conversion;
             // it is filled in when the book is opened (openBook). Until then the
@@ -930,8 +968,10 @@ export function useEpub(l2Code?: string, options?: UseEpubOptions): UseEpubRetur
           setOpenFailureId(null);
           clearUnavailable(id);
           const openedAt = Date.now();
-          await updateEpubMeta(id, { lastReadAt: openedAt });
-          setBooks(prev => prev.map((b) => (b.id === id ? { ...b, lastReadAt: openedAt } : b)));
+          const patch = bibliographicPatch(meta, info);
+          await updateEpubMeta(id, { ...patch, lastReadAt: openedAt });
+          setBooks(prev => prev.map((b) => (b.id === id ? { ...b, ...patch, lastReadAt: openedAt } : b)));
+          void backfillShelfBibliography(meta, patch);
           if (l2Ref.current) {
             void setLastOpenBook(l2Ref.current, id).then(() => setLastOpenBookState(id));
           }
@@ -966,7 +1006,9 @@ export function useEpub(l2Code?: string, options?: UseEpubOptions): UseEpubRetur
       // totalChars is only known here (full openEpubBook conversion); the lazy
       // import set it to 0, so persist it now so the shelf's progress bar works.
       const openedAt = Date.now();
-      const patch: Partial<EpubMeta> = { lastReadAt: openedAt, totalChars: m.totalChars };
+      const bibliography = bibliographicPatch(meta, m);
+      const patch: Partial<EpubMeta> = { ...bibliography, lastReadAt: openedAt, totalChars: m.totalChars };
+      void backfillShelfBibliography(meta, bibliography);
       if (fromSync && resume) {
         // The portable position won: bring the native location and the character
         // progress in line with it, so the shelf percentage and the next save are

@@ -29,6 +29,7 @@ export interface PdfInfo {
   pageCount: number;
   /** PDF metadata title when the document carries one; the reader still shows the file name. */
   title: string | null;
+  author?: string | null;
   outline: PdfOutlineNode[];
 }
 
@@ -79,6 +80,7 @@ interface NativePdfRenderModule {
   open(uri: string): Promise<{
     pageCount: number;
     title: string | null;
+  author?: string | null;
     outline: { title: string; page: number; children?: unknown[] }[];
   }>;
   render(uri: string, page: number, options?: PdfRenderOptions): Promise<PdfRenderResult>;
@@ -120,6 +122,7 @@ export async function openPdf(uri: string): Promise<PdfInfo> {
   return {
     pageCount: info.pageCount,
     title: info.title,
+    author: info.author ?? null,
     outline: toOutline(info.outline),
   };
 }

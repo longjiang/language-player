@@ -558,7 +558,8 @@ export default function EpubReaderScreen() {
         fileUri: libraryFileUri(book.id),
         fileName: book.fileName,
         l2: candidate.l2,
-        title: book.title,
+        title: book.fileName.replace(/\.[^.]+$/, ''),
+        bookTitle: book.bookTitle || undefined, author: book.author || undefined, publicationYear: book.publicationYear ?? undefined,
       });
       if (!result.ok) {
         // A failed upload keeps the book: it was never in the removal list.

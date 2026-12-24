@@ -246,3 +246,10 @@ describe('display helpers', () => {
     expect(groups[1]![1].map((row) => row.id)).toEqual(['1', '3']);
   });
 });
+
+it('sends bibliographic fields separately from the legacy title, without touching progress', () => {
+  const fields = { fileName: 'scan.epub', bookTitle: 'A Novel', author: 'An Author', publicationYear: 1978 };
+  expect(buildShelfCompletePayload({ ...fields, title: 'scan', kind: 'ebook', mime: 'application/epub+zip', total: 1, byteSize: 42, l2: 'en' })).toMatchObject(fields);
+  expect(buildShelfMetadataPayload({ kind: 'ebook', ...fields })).toEqual({ kind: 'ebook', ...fields });
+  expect(buildShelfMetadataPayload({ kind: 'ebook', lastOpenedAt: 123 })).toEqual({ kind: 'ebook', lastOpenedAt: 123 });
+});

@@ -37,6 +37,7 @@ public final class PdfRenderModule: Module {
       return [
         "pageCount": doc.pageCount,
         "title": doc.documentAttributes?[PDFDocumentAttribute.titleAttribute] as? String ?? NSNull(),
+        "author": doc.documentAttributes?[PDFDocumentAttribute.authorAttribute] as? String ?? NSNull(),
         "outline": outline,
       ]
     }

@@ -37,12 +37,12 @@ import { EpubBookshelf } from '../components/reader/EpubBookshelf';
 
 type Props = React.ComponentProps<typeof EpubBookshelf>;
 const localBooks = [
-  { id: 'a', fileName: 'Cien años de soledad.epub', language: 'es' },
+  { id: 'a', fileName: 'Cien años de soledad.epub', bookTitle: 'One Hundred Years of Solitude', author: 'García Márquez', publicationYear: 1967, language: 'es' },
   { id: 'b', fileName: 'Otro.epub', language: 'es' },
   { id: 'foreign', fileName: 'Cien años.epub', language: 'fr' },
 ] as Props['books'];
 const remoteBooks = [
-  { sha256: 'uno', title: 'Diego Rivera', kind: 'ebook', l2: 'es' },
+  { sha256: 'uno', title: 'Diego Rivera', bookTitle: 'Diego', author: 'Jonah Winter', publicationYear: 1991, kind: 'ebook', l2: 'es' },
   { sha256: 'dos', title: 'Palacio de las Bellas Artes', kind: 'ebook', l2: 'es' },
   { sha256: 'foreign', title: 'Diego Rivera', kind: 'ebook', l2: 'fr' },
   { sha256: 'image', title: 'Diego Rivera', kind: 'image', l2: 'es' },
@@ -53,7 +53,7 @@ function open() {
     loading: false, openingId: null, onOpenBook: vi.fn(),
     onRemoveBook: vi.fn(), onRemoveBooks: vi.fn(), onAddBook: vi.fn(),
   }));
-  return screen.getByLabelText('placeholder.filter_books');
+  return screen.getByLabelText('placeholder.filter_books_metadata');
 }
 afterEach(cleanup);
 
@@ -92,4 +92,14 @@ describe('native ebook shelf filtering', () => {
     expect(screen.queryByTestId('local-a')).not.toBeNull();
     expect(screen.queryByTestId('local-b')).not.toBeNull();
   });
+});
+
+it('searches bibliographic title, author and year on both local and remote books', () => {
+  const input = open();
+  fireEvent.change(input, { target: { value: 'García 1967 solitude' } });
+  expect(screen.queryByTestId('local-a')).not.toBeNull();
+  expect(screen.queryByTestId('remote-uno')).toBeNull();
+  fireEvent.change(input, { target: { value: 'Winter 1991 Diego' } });
+  expect(screen.queryByTestId('local-a')).toBeNull();
+  expect(screen.queryByTestId('remote-uno')).not.toBeNull();
 });

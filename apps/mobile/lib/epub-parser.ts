@@ -1,5 +1,7 @@
 import {
   htmlToMarkdown,
+  bookPublicationYear,
+  decodeHtmlEntities,
   parseMarkdownBlocks,
   type ContentBlock,
   type FormatRange,
@@ -55,6 +57,7 @@ export interface EpubMetadata {
   opfDir: string;
   title: string;
   author: string;
+  publicationYear?: number | null;
 }
 
 /** Strip fragment identifier (#...) from a URI. */
@@ -159,18 +162,27 @@ export function parseOPF(
   // ── DC metadata: title & author ──
   let title = '';
   let author = '';
+  let publicationYear: number | null = null;
   const metaMatch = opfXml.match(/<metadata[^>]*>([\s\S]*?)<\/metadata>/i);
   if (metaMatch) {
     const metaXml = metaMatch[1]!;
     // dc:title (with optional xml:lang; handle both dc:title and bare title elements)
     const titleM = metaXml.match(/<dc:title[^>]*>([^<]+)<\/dc:title>/i);
-    if (titleM) title = titleM[1]!.trim();
+    if (titleM) title = decodeHtmlEntities(titleM[1]!).trim();
     // dc:creator (author)
     const creatorM = metaXml.match(/<dc:creator[^>]*>([^<]+)<\/dc:creator>/i);
-    if (creatorM) author = creatorM[1]!.trim();
+    if (creatorM) author = decodeHtmlEntities(creatorM[1]!).trim();
+    // Unqualified dc:date is the EPUB publication date; exclude explicitly
+    // non-publication events and never use dcterms:modified.
+    for (const date of metaXml.matchAll(/<dc:date\b([^>]*)>([^<]+)<\/dc:date>/gi)) {
+      const event = extractAttr(date[1]!, 'event');
+      if (event && !/^(publication|published|issued)$/i.test(event)) continue;
+      publicationYear = bookPublicationYear(date[2]);
+      if (publicationYear !== null) break;
+    }
   }
 
-  return { spine, toc, coverBase64, coverItemId, opfDir, title, author };
+  return { spine, toc, coverBase64, coverItemId, opfDir, title, author, publicationYear };
 }
 
 // ── EPUB 3 nav document parser ──

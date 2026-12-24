@@ -9,7 +9,7 @@ import { useT } from '@/hooks/use-t';
 import { useResponsive } from '@/hooks/use-responsive';
 import { baseCode, BOOK_IMPORT_FORMATS } from '@langplayer/utils';
 import { PdfCoverBadge } from "./PdfCoverBadge";
-import { bookShelfNameMatches, bookShelfRows, importStatus, isPdfShelfBook, type BookImport, type ShelfItem } from '@langplayer/shared';
+import { bookBibliographicDisplay, bookBibliographicMatches, bookShelfRows, importStatus, isPdfShelfBook, type BookImport, type ShelfItem } from '@langplayer/shared';
 import { ICON_MUTED, ICON_DESTRUCTIVE, ICON_PRIMARY } from '@/lib/theme-colors';
 import { Button, buttonTextClass } from '@/components/ui/button';
 import { SearchBar } from '@/components/ui/search-bar';
@@ -214,10 +214,10 @@ export function EpubBookshelf({
   // fallback name for unreadable/untitled items) without dropping either pool.
   const q = filter.trim();
   const filteredBooks = q
-    ? visibleBooks.filter((b) => bookShelfNameMatches(b.fileName || t('msg.epub_unreadable_book'), q))
+    ? visibleBooks.filter((b) => bookBibliographicMatches({ ...b, fileName: b.fileName || t('msg.epub_unreadable_book'), bookTitle: b.bookTitle || b.title }, q))
     : visibleBooks;
   const filteredRemote = q
-    ? remoteVisible.filter((item) => bookShelfNameMatches(item.title || item.sha256.slice(0, 8), q))
+    ? remoteVisible.filter((item) => bookBibliographicMatches({ ...item, title: item.title || item.sha256.slice(0, 8) }, q))
     : remoteVisible;
 
   if (loading) {
@@ -283,6 +283,7 @@ export function EpubBookshelf({
       return <ImportingBookCard key={`import-${item.id}`} width={cardWidth} item={item} />;
     }
     const { book } = row;
+    const bibliography = bookBibliographicDisplay({ ...book, fileName: book.fileName || t('msg.epub_unreadable_book'), bookTitle: book.bookTitle || book.title });
     const showCover = visibleKeys.has(`local-${book.id}`);
     const pct = book.totalChars > 0
       ? Math.min(100, Math.round((book.readChars / book.totalChars) * 100))
@@ -324,7 +325,7 @@ export function EpubBookshelf({
                 }
               />
             ) : !book.coverUrl && !book.coverFileId ? (
-              <GeneratedBookCover name={book.fileName} width={cardWidth - 16} />
+              <GeneratedBookCover name={bibliography.title} width={cardWidth - 16} />
             ) : (
               <View className="h-full w-full items-center justify-center">
                 {coverFailedIds.has(book.id) && !book.coverFileId ? <TriangleAlert size={28} color={ICON_MUTED} /> : <ActivityIndicator color={ICON_MUTED} />}
@@ -360,10 +361,11 @@ export function EpubBookshelf({
               className={`min-w-0 flex-1 pr-7 text-sm font-medium ${book.unavailable ? 'text-destructive' : 'text-foreground'}`}
               numberOfLines={2}
             >
-              {book.fileName ? book.fileName.replace(/\.(epub|pdf)$/i, '') : t('msg.epub_unreadable_book')}
+              {bibliography.title}
             </Text>
           </View>
 
+          <BibliographicSubtitle {...bibliography} />
           {book.unavailable ? (
             <Text className="mt-1 text-xs text-destructive" numberOfLines={2}>
               {t('msg.epub_file_unreadable')}
@@ -448,6 +450,7 @@ export function EpubBookshelf({
   };
 
   const renderRemote = (item: ShelfItem) => {
+    const bibliography = bookBibliographicDisplay({ ...item, title: item.title || item.sha256.slice(0, 8) });
     const progress = downloadProgress?.[item.sha256];
     const busy = downloadingSha === item.sha256;
     const showCover = visibleKeys.has(`remote-${item.sha256}`);
@@ -462,7 +465,7 @@ export function EpubBookshelf({
           }}
           disabled={busy}
           accessibilityRole="button"
-          accessibilityLabel={(item.title || item.sha256.slice(0, 8)) + (isPdfShelfBook(item) ? ", PDF" : "")}
+          accessibilityLabel={[bibliography.title, bibliography.author, bibliography.publicationYear, isPdfShelfBook(item) ? "PDF" : ""].filter(Boolean).join(", ")}
           className="rounded-lg p-2 active:bg-muted"
         >
           <View
@@ -472,7 +475,7 @@ export function EpubBookshelf({
             {item.coverFileId ? (
               <View className="h-full w-full items-center justify-center"><ActivityIndicator color={ICON_MUTED} /></View>
             ) : (
-              <GeneratedBookCover name={item.title || item.sha256.slice(0, 8)} width={cardWidth - 16} />
+              <GeneratedBookCover name={bibliography.title} width={cardWidth - 16} />
             )}
             {showCover && item.coverFileId && <CoverPreview key={item.coverFileId} fileId={item.coverFileId} getCover={getCover} />}
             {isPdfShelfBook(item) && <PdfCoverBadge />}
@@ -488,10 +491,11 @@ export function EpubBookshelf({
               className="min-w-0 flex-1 pr-7 text-sm font-medium text-foreground"
               numberOfLines={2}
             >
-              {item.title || item.sha256.slice(0, 8)}
+              {bibliography.title}
             </Text>
           </View>
 
+          <BibliographicSubtitle {...bibliography} />
           {busy && progress !== undefined ? (
             <View className="mt-2 w-full">
               <Text className="mb-1 text-xs text-muted-foreground">
@@ -587,7 +591,7 @@ export function EpubBookshelf({
             size="large"
             value={filter}
             onChangeText={setFilter}
-            placeholder={t('placeholder.filter_books')}
+            placeholder={t('placeholder.filter_books_metadata')}
             inputProps={{
               autoComplete: 'off',
               textContentType: 'none',
@@ -701,4 +705,9 @@ function ImportingBookCard({ width, item }: { width: number; item: BookImport })
       </View>
     </View>
   );
+}
+
+function BibliographicSubtitle({ author, publicationYear }: { author: string; publicationYear: number | null }) {
+  const text = [author, publicationYear].filter(Boolean).join(' · ');
+  return text ? <Text className="mt-0.5 text-xs text-muted-foreground" numberOfLines={2}>{text}</Text> : null;
 }
