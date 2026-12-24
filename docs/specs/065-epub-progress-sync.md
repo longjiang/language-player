@@ -89,6 +89,15 @@ Key finding: the server already has a `/bookshelf` endpoint and a `bookshelf` sy
 
 - Same-book cross-device resume: web ↔ mobile and mobile ↔ mobile.
 - Progress bars and shelf metadata (title, author, file name, L2, `readChars`/`totalChars`) sync per book.
+
+**Bibliographic ownership update (2026-12-24):** SPEC-130 now defines
+`user_book_files` as the canonical shelf source of filename, embedded title,
+author and explicit publication year. The current `epub_book` progress schema
+and API still retain their legacy title/author/fileName fields for compatibility
+with older clients and portable resume. Removing those redundant fields and
+migrating all readers to canonical shelf metadata is a separate pending
+cleanup after client rollout; do not change or backfill progress rows as part
+of this additive shelf metadata migration.
 - Mobile works fully offline: every local mutation (import, page turn, delete) is durable and syncs when connectivity returns.
 - Deterministic conflict resolution: LWW by `updated_at`, delete tombstones, no resurrection.
 - Parser-tolerant positions: when web and mobile block streams differ, resume falls back from exact block → chapter href → percentage.

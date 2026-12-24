@@ -202,6 +202,49 @@ Why this shape:
   accessed books.
 - **RLS**: owner-only, the same policy shape as `user_files` (SPEC-113 § RLS and grants).
 
+### Canonical bibliographic metadata (additive, 2026-12-24)
+
+The authoritative bibliographic record is the ebook row in `user_book_files`,
+not the reading-progress row. The schema migration
+`202612240001_user_book_bibliographic_metadata.sql` adds nullable `file_name`,
+`book_title`, and `publication_year` (integer 1–9999); the existing `author`
+column is reused. It copies legacy nonempty `title` to `file_name` for ebooks
+only, exactly as stored, including extensionless names. There is no inferred
+bibliographic title or year backfill in the migration and no change to images,
+file identity, quota, cover, permissions, or progress.
+
+Public ebook `ShelfItem` retains legacy `title` exactly as before, and exposes
+`fileName`, `bookTitle`, `author`, and `publicationYear`. `fileName` describes
+the original imported filename, `bookTitle` is a real embedded title, `author`
+is the embedded author/creator if known, and `publicationYear` is an explicit
+publication year if available. Unknown bibliographic fields are null (author
+retains its legacy empty string when unknown). `POST /books/<hash>/complete`
+and `PUT /books/<hash>` accept the new fields optionally and remain compatible
+with legacy request bodies. Nonempty canonical metadata can enrich a record;
+missing/blank values never clear it. An older client's title remains a legacy
+display value and cannot change the canonical filename, title, or year. Its
+author can fill a missing author but cannot overwrite an existing one. The
+same protection applies to legacy sync replay. New explicit metadata updates
+can correct existing nonempty values. No server guesses a publication year
+from a PDF creation/modification date or a filename.
+
+Rollout: apply the additive migration before enabling canonical writes in
+production, then deploy the tested backend and clients. During a local
+schema-first rollout, the backend detects the unmigrated schema and serves
+legacy metadata without failing reads or pretending new columns are stored;
+canonical values are available after migration. This change is prepared and
+tested locally only; actual migration/backfill requires separate authorization.
+
+**Later backfill, dry-run first:** process one authorized source file at a time,
+verify its SHA-256 matches the shelf record, inspect only package metadata
+(EPUB root container/OPF; PDF document metadata/XMP), and propose only nonempty
+fields with sufficient evidence. EPUB publication year comes only from an
+explicit publication date; PDF creation/modification dates are never a proxy.
+Do not inspect unrelated content, download the whole library, or log actual
+personal titles/authors to shared logs. Produce a scoped user-private report,
+review it, and only apply approved proposals to matching existing rows with
+no byte upload, new record, duplicate, or reading-progress mutation.
+
 Reading progress stays in SPEC-065's `epub_book` rows, keyed by the same `sha256` as the shelf
 entry.
 
