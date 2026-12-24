@@ -890,3 +890,7 @@ Keep the rounded 2:3 cover image edge-to-edge, with its progress bar and PDF
 badge on the cover itself. The smaller title-only two-line caption sits below
 the cover. The cover box must not stretch vertically to fill widget-row height
 or introduce letterboxed padding; size the column to fit available row height.
+
+Book cover corners use the smaller medium radius. Loading skeletons match the
+measured row/column layout, 2:3 cover proportions, radius, and reserved two-line
+caption height instead of stretching into generic strip placeholders.

@@ -21,7 +21,7 @@ import { DashboardOfflineEmpty, DashboardPreviewImage, DashboardRemoteLink, Dash
   useDashboardOnline, useDashboardStoredPage } from './offline-preview';
 import { DashboardWidgetShell } from './widget-shell';
 import { WidgetCarousel } from './widget-carousel';
-import { WidgetErrorState, WidgetMessage, WidgetSignInState, WidgetSkeleton } from './widget-state';
+import { WidgetErrorState, WidgetMessage, WidgetSignInState } from './widget-state';
 import type { DashboardWidgetProps } from './widget-types';
 
 interface BookCard {
@@ -101,6 +101,7 @@ export function BooksWidget({ size, refreshToken = 0 }: DashboardWidgetProps) {
 
   const columns = booksColumns(gridBox.width, gridBox.height, rows);
   const booksPerPage = columns * rows;
+  const rowMaxHeight = gridBox.height > 12 ? Math.max(40, (gridBox.height - 12 - (rows - 1) * BOOK_GAP) / rows) : undefined;
   const { items: storedCards, lookingUp, pending, write: saveCards } = useDashboardStoredPage<BookCard>(
     'books', JSON.stringify([session?.user?.id, l1.code, l2.code]),
   );
@@ -193,7 +194,7 @@ export function BooksWidget({ size, refreshToken = 0 }: DashboardWidgetProps) {
     const observer = new ResizeObserver(measure);
     observer.observe(el);
     return () => observer.disconnect();
-  }, [size?.rows, ready, visibleCards.length]);
+  }, [size?.rows, ready, sessionStatus, visibleCards.length]);
 
   const handleFilesProcessed = useCallback(async ({ files, failures }: EpubUploadResult) => {
     setUploadError(null);
@@ -278,7 +279,22 @@ export function BooksWidget({ size, refreshToken = 0 }: DashboardWidgetProps) {
       bodyClassName="px-1.5 pb-1.5"
     >
       {sessionStatus === 'loading' || !ready ? (
-        <WidgetSkeleton variant="strip" columns={columns} rows={rows} />
+        <div ref={gridBoxRef} className="flex min-h-0 flex-1 flex-col" aria-hidden="true">
+          <div className="flex h-full min-h-0 items-center justify-center p-1.5">
+            <div className="grid w-full gap-2" style={{ gridTemplateColumns: 'repeat(' + columns + ', minmax(0, 1fr))' }}>
+              {Array.from({ length: booksPerPage }, (_, index) => (
+                <div key={index} data-testid="dashboard-book-skeleton" className="mx-auto flex w-full min-w-0 flex-col gap-1"
+                  style={bookTileWidthStyle(rowMaxHeight)}>
+                  <div data-testid="dashboard-book-skeleton-cover" className="aspect-[2/3] w-full rounded-md bg-muted motion-safe:animate-pulse" />
+                  <div className="flex min-h-[22px] flex-col gap-1 pt-0.5">
+                    <div className="h-1.5 w-4/5 rounded-sm bg-muted motion-safe:animate-pulse" />
+                    <div className="h-1.5 w-3/5 rounded-sm bg-muted motion-safe:animate-pulse" />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
       ) : !online && visibleCards.length === 0 ? (
         storedCards === null ? <DashboardOfflineEmpty /> : (
           <WidgetMessage compact icon={BookOpen} message={t('msg.no_results')} />
@@ -321,7 +337,7 @@ export function BooksWidget({ size, refreshToken = 0 }: DashboardWidgetProps) {
                   {pageItems.map((card) => (
                     <BookTile key={card.key} card={card} shelfHref={shelfHref}
                       online={online} persist={pageIndex === 0} preferSaved={savedCue}
-                      maxHeight={gridBox.height > 12 ? Math.max(40, (gridBox.height - 12 - (rows - 1) * BOOK_GAP) / rows) : undefined} />
+                      maxHeight={rowMaxHeight} />
                   ))}
                 </div>
               </div>
@@ -334,13 +350,17 @@ export function BooksWidget({ size, refreshToken = 0 }: DashboardWidgetProps) {
   );
 }
 
+function bookTileWidthStyle(maxHeight?: number) {
+  return maxHeight ? { maxWidth: Math.max(0, (maxHeight - 26) / 1.5) } : undefined;
+}
+
 function BookTile({ card, shelfHref, online, persist, preferSaved, maxHeight }: {
   card: BookCard; shelfHref: string; online: boolean; persist: boolean; preferSaved: boolean; maxHeight?: number;
 }) {
   const t = useT();
   const pct = card.progressPct ?? 0;
   return (
-    <div className="mx-auto min-w-0 w-full" style={maxHeight ? { maxWidth: Math.max(0, (maxHeight - 26) / 1.5) } : undefined}>
+    <div className="mx-auto min-w-0 w-full" style={bookTileWidthStyle(maxHeight)}>
     <DashboardRemoteLink
       enabled={online || !!card.localId}
       href={shelfHref}
@@ -353,9 +373,9 @@ function BookTile({ card, shelfHref, online, persist, preferSaved, maxHeight }: 
           window.sessionStorage.removeItem('lp:epub:closed');
         } catch { /* private mode */ }
       }}
-      className="group/tile relative flex w-full min-w-0 flex-col gap-1 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="group/tile relative flex w-full min-w-0 flex-col gap-1 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
-      <div className="relative aspect-[2/3] w-full overflow-hidden rounded-lg border border-border bg-muted shadow-sm">
+      <div className="relative aspect-[2/3] w-full overflow-hidden rounded-md border border-border bg-muted shadow-sm">
         <BookCover coverUrl={card.coverUrl} coverFileId={card.coverFileId} title={card.title}
           allowRemote={online} persist={persist && !card.localId} preferSaved={preferSaved} />
         {card.isPdf && <PdfCoverBadge />}

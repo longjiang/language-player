@@ -264,3 +264,16 @@ it('shows only the canonical title as a two-line dashboard caption', async () =>
   expect(tile.querySelector('[role="progressbar"]')?.parentElement).toBe(cover);
   expect(tile.querySelector('[data-testid="dashboard-book-title"]')?.textContent).toBe('True Dashboard Title');
 });
+
+it('uses portrait cover and caption skeletons instead of stretched strip boxes', () => {
+  state.refreshBooks.mockImplementationOnce(() => new Promise(() => {}));
+  render(<BooksWidget size={{ cols: 2, rows: 2 }} />);
+  const placeholders = screen.getAllByTestId('dashboard-book-skeleton');
+  expect(placeholders).toHaveLength(10);
+  for (const cover of screen.getAllByTestId('dashboard-book-skeleton-cover')) {
+    expect(cover.classList.contains('aspect-[2/3]')).toBe(true);
+    expect(cover.classList.contains('rounded-md')).toBe(true);
+    expect(cover.classList.contains('flex-1')).toBe(false);
+    expect(cover.nextElementSibling?.children.length).toBe(2);
+  }
+});

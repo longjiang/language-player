@@ -17,7 +17,7 @@ import { logwarn } from '@/lib/logger';
 import { ICON_MUTED } from '@/lib/theme-colors';
 import { DashboardWidgetShell } from './widget-shell';
 import { WidgetCarousel } from './widget-carousel';
-import { WidgetErrorState, WidgetSignInState, WidgetSkeleton } from './widget-state';
+import { WidgetErrorState, WidgetSignInState } from './widget-state';
 import type { DashboardWidgetProps } from './widget-types';
 import { useDashboardPreview } from './use-dashboard-preview';
 import { OfflinePreviewMessage, PreviewCue, useRemotePreviewAction } from './preview-state';
@@ -74,6 +74,11 @@ export function BooksWidget({ size, refreshToken = 0 }: DashboardWidgetProps) {
 
   const columns = dashboardBooksColumns(gridBox.width, gridBox.height - 16 - rows * 26, rows);
   const booksPerPage = Math.max(1, columns * rows);
+  const tileWidth = gridBox.width > 0 ? (gridBox.width - 12 - 8 * (columns - 1)) / columns : undefined;
+  const measureGrid = (event: LayoutChangeEvent) => {
+    const { width, height } = event.nativeEvent.layout;
+    setGridBox({ width, height });
+  };
   const localHashes = useMemo(() => new Set(localBooks.filter(book => !book.unavailable).map(book => book.bookId)), [localBooks]);
   const load = useCallback(async () => {
     const { items } = await listShelf('ebook');
@@ -146,7 +151,21 @@ export function BooksWidget({ size, refreshToken = 0 }: DashboardWidgetProps) {
     >
       <PreviewCue saved={preview.saved} />
       {!settingsLoaded || waiting ? (
-        <WidgetSkeleton variant="strip" columns={columns} rows={rows} />
+        <View className="flex-1 flex-col" onLayout={measureGrid} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          <View className="h-full w-full justify-center p-1.5">
+            <View className="w-full flex-row flex-wrap gap-2">
+              {Array.from({ length: booksPerPage }, (_, index) => (
+                <View key={index} className="min-w-0" style={{ width: tileWidth ?? '19%' }}>
+                  <View className="aspect-[2/3] w-full rounded-md bg-muted" />
+                  <View className="mt-1 min-h-[22px] gap-1 pt-0.5">
+                    <View className="h-1.5 w-4/5 rounded-sm bg-muted" />
+                    <View className="h-1.5 w-3/5 rounded-sm bg-muted" />
+                  </View>
+                </View>
+              ))}
+            </View>
+          </View>
+        </View>
       ) : !signedIn && cards.length === 0 ? (
         <WidgetSignInState compact onSignIn={() => router.push('/login' as any)} />
       ) : cards.length === 0 && preview.offline ? <OfflinePreviewMessage />
@@ -187,10 +206,7 @@ export function BooksWidget({ size, refreshToken = 0 }: DashboardWidgetProps) {
       ) : (
         <View
           className="flex-1 flex-col"
-          onLayout={(event: LayoutChangeEvent) => {
-            const { width, height } = event.nativeEvent.layout;
-            setGridBox({ width, height });
-          }}
+          onLayout={measureGrid}
         >
           <WidgetCarousel
             items={cards}
@@ -209,7 +225,7 @@ export function BooksWidget({ size, refreshToken = 0 }: DashboardWidgetProps) {
                       offline={preview.offline}
                       cachedCover={preview.images[card.key]}
                       l2Code={l2Code}
-                      width={gridBox.width > 0 ? (gridBox.width - 12 - 8 * (columns - 1)) / columns : undefined}
+                      width={tileWidth}
                     />
                   ))}
                 </View>
@@ -283,7 +299,7 @@ function BookTile({ card, l2Code, width, offline, cachedCover }: { card: BookCar
       style={{ width: width ?? '19%' }}
       className="min-w-0"
     >
-      <View className="relative aspect-[2/3] overflow-hidden rounded-lg border border-border bg-muted shadow-sm">
+      <View className="relative aspect-[2/3] overflow-hidden rounded-md border border-border bg-muted shadow-sm">
       {coverUri && !failed ? (
         <Image
           source={{ uri: coverUri }}
