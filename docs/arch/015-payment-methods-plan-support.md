@@ -62,6 +62,56 @@ Pre-subscription era: verified captured Stripe sales exist since June 2022; surv
 
 When pricing changes, append dated provider IDs/rates and status transitions to the versioned catalog, record actual launch/retirement dates when known, document applicable channels, currency, billing cadence and discount policy here, and link the change in release/spec history. Never overwrite historical prices or backfill customer payments from catalog values. SPEC-152 reconciles actual captured amount, currency and occurrence date; the catalog is supporting classification evidence only.
 
+### Historical regular prices by effective era (reconstructed 2026-12-24)
+
+The owner confirms that **all historical public promotional events discounted Lifetime Pro only**; monthly and annual plans were never promotionally discounted. PayPal has always been a USD lifetime-only payment method. Stripe legacy recurring customers may keep their original rates after a list-price change. Native prices, taxes and any independently administered store repricing are storefront-specific. These are historical offered base prices, not a guarantee that every payment exactly equals a list price.
+
+| Effective era | Monthly USD / CNY | Annual USD / CNY | Lifetime USD / CNY | Source |
+|---|---:|---:|---:|---|
+| Jun 2022–2023-04-09 (pre-subscriptions) | — | — | $89 / ¥598 | Classic `66e42e93`, `fc2a2fb7` legacy comments; Stripe regular objects created Jun 15 2022. First captured payments Jun 12; pricing before first known object is not established. |
+| 2023-04-10–2024-05-22 | $6 / ¥39 | $59 / ¥399 | $119 / ¥799 | Classic `fc2a2fb7` (new prices), `3b7f5b7d`; Stripe live lifetime objects created Apr 8 2023. |
+| 2024-05-23–2024-06-15 | $6 / ¥39 | $59 / ¥399 | $129 / ¥908 | Classic `2bed3597`, backend `75658b8`, `d886f13`, verified live objects created May 23. |
+| 2024-06-16 onward | $10 / ¥73 | $90 / ¥653 | $169 / ¥1,227 | Backend `ad83468`, present catalog; verify actual provider price ID, grandfathered renewals remain $6/$59. |
+
+### Historical Lifetime Pro promotion calendar
+
+Sources: Git history of [Classic Nuxt](https://github.com/longjiang/zerotohero-nuxt) (`pages/go-pro.vue`, `components/Pricing.vue`, `PurchaseStripe.vue`, `PurchasePayPal.vue`, `lib/utils/variables.js`), backend `data/prices.csv` history, archived live Stripe price objects verified read-only, and LP3 [ADR-0048](../adr/0048-client-side-sale-window-gating.md)/[SPEC-112](../specs/112-coupon-driven-sales.md) and production featured-coupon records. All cited Classic campaign commits are ancestors of `origin/master`. Earlier 2021, Jan–Feb 2022 and Apr 2022 banners promote **Chinese Zero to Hero courses**, not Language Player Pro, and are excluded. First explicit LP campaign found is Aug 2022. A commit date or configured client-local date is evidence of intended availability, not a deployment log; comments with stale dates or discount values are superseded by executable `new Date(...)`/`SALE_DISCOUNT` values. Before May 2024, `SALE` was manually toggled. From May 2024 dates were client-local inclusive windows, with midnight/end-of-day bug corrected in `b4202ee1`. Observed counts below are positive captured payments matching the specified sale price on UTC calendar dates in the indicated window (existing provider snapshots; refunds not subtracted); they corroborate the offer, but are **not** exact campaign attribution or complete campaign sales. PayPal counts only previously attributable captures. Client timezone and deployment/old links can produce purchases outside the configured period.
+
+| Promotion / name | Advertised or configured dates | Discount | USD lifetime / CNY | Stripe / PayPal observed matching captures | Evidence and caveats |
+|---|---|---:|---|---:|---|
+| Fall 2022 | Aug 24–28 (off Aug 29) | 50% | $44.50 / ¥299 | 39 / 27 | Classic `66e42e93`, `58d475ad`; Stripe USD price object created Aug 25; CNY observed. |
+| Black Friday 2022 | Nov 24–29 (off Dec 3) | 30% | PayPal US$62.30; **Stripe C$62.30** / ¥418 | 23 / 29 (through Dec 2) | Classic `f4a25ef0`, `9afb7ce0`; live Stripe price `price_1M7c8BG5EbMGvOafC1NmkFYf` is CAD, not USD; 22 CAD + 1 CNY captures. |
+| Valentine's Day 2023 | Feb 11–14 (off Feb 14) | 50% | $44.50 / ¥299 | 17 / 18 | Classic `244cd479`, `e1779aff`; actual time of switch not known. |
+| Summer 2023 | Jun 27–Jul 5 (off Jul 6) | 30% | $83 / ¥559 | 26 / 16 | `3b7f5b7d`, `f982ce16` month correction, `8f820523`; live Stripe objects created Jun 28. |
+| Back to School 2023 | Aug 28–Sep 3 (off Sep 4; beta re-enabled Sep 4, off Sep 7) | 30% | $83 / ¥559 | 15 / 16 | `0e351a14`, `14a0d054`, `fd66e4a5`, `2d4b6e10`; additional four USD $83 captures Sep 4–7; separate extension evidence, not another public campaign. |
+| Black Friday 2023 | Nov 22–28 (off Nov 29) | 30% | $83 / ¥559 | 43 / 33 | `cec310b6`, `e1ba5af8`. |
+| Year End 2023 | Dec 23–Jan 1 2024 (off Jan 5) | 30% | $83 / ¥559 | 20 / 13 (through Jan 4) | `02a7da75`, `2d57979b`; USD sale captures continued after advertised Jan 1. |
+| Summer 2024 | May 14–21 (off May 22) | 30% | $83 / ¥559 | 30 / 18 | `94f15d6f`, `6e69453e`; legacy $119 base. |
+| Dragon Boat 2024 | Jun 10–12 | 20% | $103 / ¥726 | 7 / 1 | `2bed3597`, backend `75658b8`/`d886f13`; $129 base. |
+| Vacation 2024 | Jul 15–21 | 25% | $127 / ¥920 | 5 / 3 | `d089af28`, backend `ad83468`; $169 base. |
+| Back to School 2024 | Aug 24–31 | 45% | $93 / ¥675 | 33 / 12 | `997df57f` + `7bcde63f` actual start override, `b4202ee1`, backend `e15b4d4`. |
+| Mid-Autumn 2024 | Sep 17–20 | 35% | $110 / ¥798 | 5 / 7 | `e9eddd21` committed Sep 18, backend `328a3c2`; provider prices created Sep 13. |
+| Chongyang 2024 | Oct 11–14 | 35% | $110 / ¥798 | 12 / 0 | `e7f54ecd`, same backend price rows. |
+| Black Friday 2024 | Nov 24–Dec 3 | 50% | $84.50 / ¥608 | 51 / 38 | `5b06c813`, backend `a9d8be2`. |
+| New Year 2025 | Jan 1–5 | 50% | $84.50 / ¥608 | 19 / 10 | `d07ee377`; reused Black Friday prices. |
+| Chinese New Year 2025 | Jan 25–31 | 50% | $84.50 / ¥608 | 24 / 7 | `16f28203`. |
+| Spring 2025 | Apr 15–20 | 50% | $84.50 / ¥608 | 29 / 22 | `6f8664e0`. |
+| Back to School 2025 | Aug 25–31 | 50% | $84.50 / ¥608 | 27 / 15 | `df914028` executable Aug 25, stale comment ignored. |
+| Mid-Autumn 2025 | Oct 1–7 | 50% | $84.50 / ¥608 | 23 / 14 | `0d62a0c4`. |
+| Singles Day 2025 | Nov 11–14 | 50% | $84.50 / ¥608 | 4 / 0 | `0b47d0be`. |
+| Black Friday 2025 | Nov 24–Dec 1 | 50% | $84.50 / ¥608 | 36 / 18 | `1fe05c79` initially Nov 26, `0bb5c8bc` moved start to Nov 24. |
+| Chinese New Year 2026 | Feb 9–20 | 50% | $84.50 / ¥608 | 36 / 14 | `4bb10b3f`. |
+| Mid-Autumn 2026 (LP3) | Sep 21–27, client-local window | 50% | $84.50 / ¥608 | 8 / 0 | LP3 `24bcfc826`, `13ef78ee4`, ADR-0048; commits Sep 22, storefront prices individually managed. |
+| Black Friday 2026 (LP3) | Public feature deployed Nov 25; stored coupon expiry Dec 10 10:59 UTC (Pacific/Niue); exact unfeature time not logged | 50% | $84.50 USD, no web CNY coupon | 47 / 0 | SPEC-112, ADR-0054, `e5f57b0ba`; live public coupon created Nov 23 22:25 UTC, updated Dec 2 14:41 UTC, currently unfeatured, 47 confirmed redemptions Nov 25 21:04 UTC–Dec 5 05:01 UTC. Coupon creation/expiry do not establish entire featured interval. |
+
+Historical provider price IDs for old lifetime prices, verified against live Stripe API 2026-12-24 (amounts are actual native units, creation dates not promotion dates): 2022-06-15 `$89` `price_1LArBtG5EbMGvOaflIKUthub`, `¥598` `price_1LAr9NG5EbMGvOafz1UBoihK`; 2022-08-25 `$44.50` `price_1LaUOfG5EbMGvOaf3HQLg8sL`; 2022-11-24 **C$62.30** `price_1M7c8BG5EbMGvOafC1NmkFYf`; 2023-04-08 `$119` `price_1Muh8kG5EbMGvOafeKMCODAG`, `¥799` `price_1MuhBrG5EbMGvOafqwjKPV0I`; 2023-06-28 `$83` `price_1NNm6ZG5EbMGvOafFZS7kEBO`, `¥559` `price_1NNm9cG5EbMGvOafNU70TOrS`; 2024-05-23 `$129` `price_1PJXzFG5EbMGvOafUQQsWQds`, `¥908` `price_1PJY5tG5EbMGvOafcuY2KHsq`, `$103` `price_1PJYNdG5EbMGvOafjNbWU2CV`, `¥726` `price_1PJYOLG5EbMGvOafx7KQD30V`; 2024-06-16 `$127` `price_1PSNC7G5EbMGvOafa8HfWTjn`, `¥920` `price_1PSNCaG5EbMGvOafKeCRYvKI`; 2024-08-22 `$93` `price_1PqaguG5EbMGvOafDaj4D7Ri`, `¥675` `price_1PqahRG5EbMGvOafa9XTVgZ9`; 2024-09-13 `$110` `price_1Pyf54G5EbMGvOaf8tHsww3u`, `¥798` `price_1Pyf7xG5EbMGvOaffhfkhSEl`. Existing current and archived 2024-Nov prices remain in `data/prices.csv`. Keep historical IDs as evidence; do not activate them in checkout. Early CNY sale amounts are observed captured values; their individual historical price IDs were not retrieved.
+
+### Applying the calendar to historical PayPal attribution
+
+The owner confirms PayPal never handled monthly or annual subscriptions. For otherwise unlabeled incoming completed USD sale-like records, compare the exact historical lifetime base or promotional amount on the transaction date (allow separately flagged client timezone boundaries and observed delayed switch-off; never assume a discount outside the evidence window). Exact payer email plus a contemporaneous verified historical subscription/payment date can corroborate a candidate. A price/date match alone is not definitive product attribution because this merchant account contains unrelated income; known non-LP items, transfers, payouts, expenses, invoices/bills without a capture, currency conversions and refund-only rows are excluded. Keep unverified candidates separate from verified/explicitly tagged sales and do not create user entitlements, affiliate commissions, or ledger entries from the heuristic alone. Do not discard exact provider-reference/product-tag evidence merely because the price deviates from the historical list price; investigate taxes, discounts or other valid price exceptions.
+
+Read-only comparison with the eight historical PayPal CSVs and existing 522 high-confidence capture IDs: 117 remaining completed positive credits, of which 102 Mass Pay credits and 6 currency conversions are excluded, and 4 other item-titled checkout payments are outside the unlabeled scope. Five unlabeled USD sale-like General/Mobile Payments remain. One $83 payment on 2023-11-26 matches the 2023 Black Friday window. Two more $83 payments on Dec 1 and Dec 3 are near but after the advertised Nov 28/off Nov 29 end; require additional evidence. The remaining $85 (Mar 2022, before known LP captured-payment history) and $94 (Sep 25 2024) do not match an established contemporaneous LP price. No confirmed additions or writes; the 522 captured payments/16 refunds preview remains unchanged pending specific candidate review. The price calendar is a screening tool, not a new source of financial events.
+
 ---
 
 ## Why Some Methods Are Lifetime-Only
