@@ -237,3 +237,11 @@ describe('PDF Page View overlay offsets', () => {
     expect(normalizeL2Settings(null).display.pdfOverlay).toBeUndefined();
   });
 });
+
+it('normalizes the enhanced reader choice independently from system speech', () => {
+  const id='07689490-9698-43dc-9861-39d077b2d7bd';
+  expect(normalizeL2Settings({speech:{voiceURI:'system',rate:1.2,readerVoiceId:id}}).speech).toEqual({voiceURI:'system',rate:1.2,readerVoiceId:id});
+  expect(normalizeL2Settings({speech:{voiceURI:null,rate:1,readerVoiceId:null}}).speech.readerVoiceId).toBeNull();
+  expect(normalizeL2Settings({speech:{voiceURI:null,rate:1,readerVoiceId:'invalid'}}).speech.readerVoiceId).toBeUndefined();
+  expect(normalizeL2Settings(null).speech.readerVoiceId).toBeUndefined();
+});

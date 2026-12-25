@@ -406,3 +406,24 @@ it('primes one Safari audio element on a tap, then reuses it after the tap expir
     vi.unstubAllGlobals();delete (URL as unknown as Record<string,unknown>).createObjectURL;delete (URL as unknown as Record<string,unknown>).revokeObjectURL;
   }
 });
+
+it('resolves a synced ID with a fresh ticket, isolates accounts, and retains System through a race', async () => {
+  const g = await import('./giggy-reader');
+  fetchMock.mockReset();
+  window.sessionStorage.clear();
+  g.applyGiggyReaderSettings('sync-a', {es: VOICE.id});
+  expect(g.getGiggyReaderSelection('es')).toBeUndefined();
+  fetchMock.mockResolvedValueOnce({ok:true,json:async()=>({voices:[VOICE]})} as Response);
+  expect(await g.resolveGiggyReaderVoice('es', new AbortController().signal)).toEqual(VOICE);
+  expect(fetchMock.mock.calls[0]![0]).toContain('voiceId='+VOICE.id);
+  g.applyGiggyReaderSettings('sync-b', {es: VOICE.id, ja: null});
+  expect(g.getGiggyReaderSelection('es')).toBeUndefined();
+  expect(g.getGiggyReaderSelection('ja')).toBeNull();
+  let finish!: (value: Response) => void;
+  fetchMock.mockImplementationOnce(() => new Promise(resolve => { finish=resolve; }));
+  const pending=g.resolveGiggyReaderVoice('es',new AbortController().signal);
+  g.chooseGiggyReaderVoice(null,'es');
+  finish({ok:true,json:async()=>({voices:[VOICE]})} as Response);
+  expect(await pending).toBeNull();
+  expect(g.getGiggyReaderSelection('es')).toBeNull();
+});

@@ -12,7 +12,8 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useT } from '@/hooks/use-t';
 import { useSpeech } from '@/hooks/use-speech';
-import { EMPTY_FACETS, EMPTY_FILTERS, GIGGY_SAMPLE, listReaderVoices, getReaderVoice, setReaderVoice, useReaderVoice, readerUsesCloud, readerCanAttemptCloud, resolveDefaultReaderVoice, useReaderAvailability, markReaderCatalogUnavailable, retryReaderCatalog, type GiggyVoice, type VoiceFilters, type VoiceFacets } from '@/lib/giggy-reader';
+import { useSettingsContext } from '@/contexts/SettingsContext';
+import { EMPTY_FACETS, EMPTY_FILTERS, GIGGY_SAMPLE, listReaderVoices, getReaderVoice, setReaderVoice, chooseReaderVoice, useReaderVoice, readerUsesCloud, readerCanAttemptCloud, resolveDefaultReaderVoice, useReaderAvailability, markReaderCatalogUnavailable, retryReaderCatalog, type GiggyVoice, type VoiceFilters, type VoiceFacets } from '@/lib/giggy-reader';
 import { VoiceAvatar } from './VoiceAvatar';
 import { translateTexts, readerVoiceEnergyLabel, readerVoiceEnergyLevel, READER_VOICE_ENERGY_ARCS, readerVoiceFilterKey, parseReaderVoiceFilters } from '@langplayer/utils';
 import { PYTHON_API_URL } from '@/lib/api-url';
@@ -60,6 +61,7 @@ const FIXED:Record<string,string>={
 
 export function GiggyVoicePicker({language,rate,children}:{language:string;rate:number;children:ReactNode}){
   const {user}=useAuth();const owner=user?.id;
+  const {getL2,updateL2,cloudHydrated}=useSettingsContext();
   const {colorScheme}=useColorScheme();
   const {l1Lang}=useLanguage();const speech=useSpeech(language);const t=useT();
   const selected=useReaderVoice(owner,language);
@@ -141,7 +143,11 @@ export function GiggyVoicePicker({language,rate,children}:{language:string;rate:
   const closeList=()=>{setOpen(false);setInput('');setQuery('');setFiltersOpen(false);setOffset(0);};
   const choose=(voice:GiggyVoice|null)=>{
     pending.current=false;setPreviewLoading(false);setPreviewActive(false);setPreviewFailed(false);speech.stop();
-    if(owner)setReaderVoice(owner,language,voice);closeList();
+    if(owner && cloudHydrated){
+      chooseReaderVoice(owner,language,voice);
+      updateL2(language,{speech:{...getL2(language).speech,readerVoiceId:voice?.id??null}});
+    }
+    closeList();
   };
   const more=()=>{if(!loading&&!error&&nextOffset!==null)setOffset(nextOffset);};
   const test=()=>{

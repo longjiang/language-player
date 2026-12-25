@@ -1,4 +1,6 @@
-import React, { createContext, useContext, useEffect, type ReactNode } from 'react';
+import React, { createContext, useContext, useEffect, useRef, type ReactNode } from 'react';
+import { useAuth } from '@/contexts/AuthContext';
+import { applyReaderVoiceSettings } from '@/lib/giggy-reader';
 import { useSettings } from '@/hooks/use-settings';
 import { useLanguage } from '@/contexts/LanguageContext';
 import type {
@@ -54,6 +56,18 @@ export function useSettingsContext(): SettingsContextValue {
 
 export function SettingsProvider({ children }: { children: ReactNode }) {
   const settings = useSettings();
+  const {user} = useAuth();
+  const priorOwner = useRef<string | null | undefined>(undefined);
+  useEffect(() => {
+    const owner = user?.id ?? null;
+    if (priorOwner.current !== owner) { priorOwner.current = owner; return; }
+    if (!user?.id || !settings.loaded || !settings.cloudHydrated) return;
+    const preferences: Record<string, string | null> = {};
+    for (const [code, entry] of Object.entries(settings.settings.l2)) {
+      if (entry.speech.readerVoiceId !== undefined) preferences[code] = entry.speech.readerVoiceId;
+    }
+    applyReaderVoiceSettings(user.id, preferences);
+  }, [user?.id, settings.loaded, settings.cloudHydrated, settings.settings.l2]);
   const { l1Lang, l2Lang } = useLanguage();
 
   // Record the last-used pair in the cloud settings whenever the learner's

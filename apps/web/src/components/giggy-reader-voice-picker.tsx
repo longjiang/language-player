@@ -2,10 +2,11 @@
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Check, ChevronDown, ChevronsUpDown, createLucideIcon, LoaderCircle, SlidersHorizontal, Square, Volume2 } from 'lucide-react';
+import { useSettingsContext } from '@/providers/settings-provider';
 import { useT } from '@/hooks/use-t';
 import { SearchField } from '@/components/ui/search-field';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { getGiggyReaderVoice, getGiggyReaderSelection, giggyReaderUnavailable, giggyReaderPlaybackUnavailable, giggyReaderPlaybackLimited, clearGiggyReaderPlaybackCooldown, giggyReaderRetryDelay, giggyReaderAvailabilityVersion, markGiggyReaderUnavailable, markGiggyReaderAvailable, GIGGY_VOICE_CHANGE, listGiggyReaderVoices, selectGiggyReaderVoice, resolveGiggyReaderVoice, type GiggyReaderVoice, type GiggyReaderSelection, type GiggyVoiceFacets, type GiggyVoiceFilters } from '@/lib/giggy-reader';
+import { getGiggyReaderVoice, getGiggyReaderSelection, giggyReaderUnavailable, giggyReaderPlaybackUnavailable, giggyReaderPlaybackLimited, clearGiggyReaderPlaybackCooldown, giggyReaderRetryDelay, giggyReaderAvailabilityVersion, markGiggyReaderUnavailable, markGiggyReaderAvailable, GIGGY_VOICE_CHANGE, listGiggyReaderVoices, selectGiggyReaderVoice, chooseGiggyReaderVoice, resolveGiggyReaderVoice, type GiggyReaderVoice, type GiggyReaderSelection, type GiggyVoiceFacets, type GiggyVoiceFilters } from '@/lib/giggy-reader';
 import { translateTexts, readerVoiceEnergyLabel, readerVoiceEnergyLevel, READER_VOICE_ENERGY_ARCS, readerVoiceFilterKey, parseReaderVoiceFilters } from '@langplayer/utils';
 import { PYTHON_API_URL } from '@/lib/api-url';
 import { VoiceAvatar } from './reader/voice-avatar';
@@ -41,7 +42,9 @@ export function useVoiceLabels(values: string[], locale: string) {
 
 /** Searchable, language-scoped development selector. No provider image requests. */
 export function GiggyReaderVoicePicker({ preview, stop, isSpeaking, locale, language = 'es', children }: Props) {
+  const {getL2, updateL2, cloudHydrated} = useSettingsContext();
   const [selected, setSelected] = useState<GiggyReaderSelection>(() => getGiggyReaderSelection(language));
+  const needsResolution = selected === undefined;
   const [availability, setAvailability] = useState(() => ({ unavailable: giggyReaderUnavailable(language), playbackUnavailable: giggyReaderPlaybackUnavailable(language), version: giggyReaderAvailabilityVersion(language), delay: giggyReaderRetryDelay(language) }));
   const [recovering, setRecovering] = useState(false);
   const unavailable = availability.unavailable;
@@ -114,7 +117,7 @@ export function GiggyReaderVoicePicker({ preview, stop, isSpeaking, locale, lang
     }
     setDefaultLoading(false);
     return () => window.removeEventListener(GIGGY_VOICE_CHANGE, refresh);
-  }, [language, unavailable]);
+  }, [language, unavailable, needsResolution, availability.version]);
 
   // Existing saved voices predate energy metadata. Refresh only their exact
   // matching ID, and never overwrite an explicit selection made meanwhile.
@@ -204,7 +207,9 @@ export function GiggyReaderVoicePicker({ preview, stop, isSpeaking, locale, lang
     setPreviewLoading(false);
     setPreviewFailed(false);
     stop();
-    selectGiggyReaderVoice(voice, language);
+    if (!cloudHydrated) return;
+    chooseGiggyReaderVoice(voice, language);
+    updateL2(language, { speech: {...getL2(language).speech, readerVoiceId: voice?.id ?? null} });
     setSelected(getGiggyReaderSelection(language));
     setDefaultLoading(false); setDefaultFailed(false);
     setInput(''); setQuery(''); setOffset(0); setFiltersOpen(false);

@@ -1070,6 +1070,8 @@ export interface L2DisplaySettings {
 }
 
 export interface SpeechSettings {
+  /** Enhanced continuous reader only: absent = automatic, null = explicit System. */
+  readerVoiceId?: string | null;
   /** Preferred TTS voice URI. `null` = auto-detect. */
   voiceURI: string | null;
   /** Speech rate: 0.5 (slowest) to 2.0 (fastest). */
@@ -1248,6 +1250,8 @@ export function normalizeL2Settings(
   inheritedTranslation?: boolean,
 ): L2Settings {
   const e = entry ?? {};
+  const speech = { ...SPEECH_DEFAULTS, ...(e.speech ?? {}) };
+  if (speech.readerVoiceId !== null && (typeof speech.readerVoiceId !== 'string' || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(speech.readerVoiceId))) delete speech.readerVoiceId;
   const display: Partial<L2DisplaySettings> = e.display ?? {};
   const tokenSpan: Partial<TokenSpanSettings> = e.tokenSpan ?? {};
   const phonetics = tokenSpan.phonetics ?? ({} as Partial<TokenSpanSettings['phonetics']>);
@@ -1266,7 +1270,7 @@ export function normalizeL2Settings(
         ?? inheritedTranslation
         ?? L2_DISPLAY_DEFAULTS.translation,
     },
-    speech: { ...SPEECH_DEFAULTS, ...(e.speech ?? {}) },
+    speech,
     content: {
       ...CONTENT_DEFAULTS,
       ...(e.content ?? {}),

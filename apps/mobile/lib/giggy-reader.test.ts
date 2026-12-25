@@ -176,3 +176,18 @@ it('treats queue congestion as sentence-level fallback, not a throttle',async()=
  expect(readerAvailability(owner,'es').usageLimited).toBe(false);
  expect(getReaderVoice(owner,'es')).toEqual(voice);
 });
+
+it('restores a synchronized nondefault ID, rejects stale account metadata, and honors explicit System', async()=>{
+ const g=await import('./giggy-reader');
+ const owner='synced-native';
+ g.applyReaderVoiceSettings(owner,{es:voice.id,ja:null});
+ expect(g.readerUsesCloud(owner,'es')).toBe(true);
+ expect(g.readerUsesCloud(owner,'ja')).toBe(false);
+ mock.fetch.mockResolvedValueOnce({ok:true,json:async()=>({voices:[voice]})});
+ expect(await g.resolveDefaultReaderVoice(owner,'es',new AbortController().signal)).toEqual(voice);
+ expect(mock.fetch.mock.calls[0]![0]).toContain('voiceId='+voice.id);
+ g.applyReaderVoiceSettings(owner,{es:null});
+ expect(g.getReaderVoice(owner,'es')).toBeNull();
+ expect(g.readerUsesCloud(owner,'es')).toBe(false);
+ expect(g.getReaderVoice('different-native','es')).toBeNull();
+});

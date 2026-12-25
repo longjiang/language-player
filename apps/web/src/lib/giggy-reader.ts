@@ -18,7 +18,12 @@ export interface GiggyReaderVoice {
 }
 export { GIGGY_READER_PREVIEWS, type GiggyPilotLanguage };
 const supportedLanguage = isGiggyPilotLanguage;
-const storageKey = (language: GiggyPilotLanguage) => `lp:experimental:reader-giggy-${language}`;
+let settingsOwner: string | null | undefined;
+let readerPreferences: Record<string, string | null> = {};
+const storageKey = (language: GiggyPilotLanguage) => settingsOwner === undefined
+  ? `lp:experimental:reader-giggy-${language}`
+  : `lp:reader-giggy-v2:${settingsOwner ?? 'anonymous'}:${language}`;
+const preference = (language: string): string | null | undefined => readerPreferences[language];
 export const GIGGY_VOICE_CHANGE = 'lp:reader-voice-change';
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
@@ -46,8 +51,35 @@ const playbackCooldowns = new Map<string, number>();
 const playbackLimits = new Set<string>(); // paid generation/audio-start failures
 const playbackRecovery = new Map<string, ReturnType<typeof setTimeout>>();
 const availabilityVersions = new Map<string, number>();
+let ownerEpoch = 0;
 const notifyVoiceChange = () => { if (typeof window !== 'undefined') window.dispatchEvent(new Event(GIGGY_VOICE_CHANGE)); };
-export const giggyReaderAvailabilityVersion = (language: string) => availabilityVersions.get(language) ?? 0;
+/** Called by SettingsProvider after account settings hydration, not by playback. */
+export function applyGiggyReaderSettings(owner: string | null, preferences: Record<string, string | null>) {
+  const changed = owner !== settingsOwner;
+  const languages = new Set([...Object.keys(readerPreferences), ...Object.keys(preferences), ...availabilityVersions.keys(), ...cooldowns.keys(), ...playbackCooldowns.keys()]);
+  if (!changed && [...languages].every(language => preference(language) === preferences[language])) return;
+  if (changed) { fallbackSelection.clear(); ownerEpoch++; }
+  for (const language of languages) {
+    if (changed || preference(language) !== preferences[language]) {
+      cooldowns.delete(language);
+      clearGiggyReaderPlaybackCooldown(language);
+      availabilityVersions.set(language, (availabilityVersions.get(language) ?? 0) + 1);
+    }
+  }
+  settingsOwner = owner;
+  readerPreferences = {...preferences};
+  notifyVoiceChange();
+}
+export function activateGiggyReaderOwner(owner: string | null): boolean {
+  if (settingsOwner === owner) return false;
+  applyGiggyReaderSettings(owner, {});
+  return true;
+}
+export function chooseGiggyReaderVoice(voice: GiggyReaderVoice | null, language: string) {
+  if (settingsOwner) readerPreferences = {...readerPreferences, [language]: voice?.id ?? null};
+  selectGiggyReaderVoice(voice, language);
+}
+export const giggyReaderAvailabilityVersion = (language: string) => ownerEpoch + (availabilityVersions.get(language) ?? 0);
 export const giggyReaderUnavailable = (language: string) => cooldowns.has(language);
 export const giggyReaderRetryDelay = (language: string) => Math.max(0, (cooldowns.get(language) ?? 0) - Date.now());
 export function markGiggyReaderAvailable(language: string, version = giggyReaderAvailabilityVersion(language)): boolean {
@@ -64,13 +96,16 @@ export function getEffectiveGiggyReaderVoice(language: string): GiggyReaderVoice
 
 /** Undefined = first use; null = explicit, sticky system voice. */
 export function getGiggyReaderSelection(language: string = 'es'): GiggyReaderSelection {
-  if (!supportedLanguage(language)) return null;
+  if (!supportedLanguage(language) || settingsOwner === null) return null;
+  const desired = preference(language);
+  if (desired === null) return null;
+  const matches = (value: unknown): GiggyReaderSelection => value === null && desired === undefined ? null : validGiggyVoice(value) && (desired === undefined || value.id === desired) ? value : undefined;
   try {
     const raw = window.sessionStorage.getItem(storageKey(language));
     if (raw === null) return undefined;
     const value: unknown = JSON.parse(raw);
-    return value === null ? null : validGiggyVoice(value) ? value : undefined;
-  } catch { const saved=fallbackSelection.get(language); return saved===null||validGiggyVoice(saved)?saved:undefined; }
+    return matches(value);
+  } catch { return matches(fallbackSelection.get(language)); }
 }
 
 export function getGiggyReaderVoice(language: string = 'es'): GiggyReaderVoice | null {
@@ -78,7 +113,8 @@ export function getGiggyReaderVoice(language: string = 'es'): GiggyReaderVoice |
 }
 
 export function selectGiggyReaderVoice(voice: GiggyReaderVoice | null, language: string = 'es', resetPlayback = true): void {
-  if (!supportedLanguage(language) || (voice && blockedReaderVoice(voice.id,voice.name))) return;
+  const desired = preference(language);
+  if (!supportedLanguage(language) || (voice && blockedReaderVoice(voice.id,voice.name)) || (desired !== undefined && desired !== (voice?.id ?? null))) return;
   markGiggyReaderAvailable(language);
   if (resetPlayback) clearGiggyReaderPlaybackCooldown(language);
   try {
@@ -117,7 +153,7 @@ export function giggyReaderCoolingDown(language: string): boolean {
 export function markGiggyReaderUnavailable(language: string): void {
   // Failures should not trigger a paid retry for every following sentence.
   cooldowns.set(language, Date.now() + 60_000);
-  availabilityVersions.set(language, giggyReaderAvailabilityVersion(language) + 1);
+  availabilityVersions.set(language, (availabilityVersions.get(language) ?? 0) + 1);
   notifyVoiceChange();
 }
 if (typeof window !== 'undefined') window.addEventListener('online', () => {
@@ -134,14 +170,16 @@ export async function resolveGiggyReaderVoice(language: string, signal: AbortSig
   if (before !== undefined) return before;
   if (signal.aborted || !giggyReaderOnline() || giggyReaderCoolingDown(language)) return null;
   const version = giggyReaderAvailabilityVersion(language);
-  const params = new URLSearchParams({ l2: language, default: '1' });
+  const owner = settingsOwner, desired = preference(language);
+  const params = new URLSearchParams({ l2: language, ...(desired ? {voiceId: desired} : {default: '1'}) });
   const response = await authenticatedFetch(`${PYTHON_API_URL}/reader-speech/voices?${params}`, { signal });
   if (!response.ok) throw new Error('Default voice unavailable');
   const body = await response.json();
   if (signal.aborted) throw new Error('Voice lookup cancelled');
   const current = getGiggyReaderSelection(language);
+  if (owner !== settingsOwner || desired !== preference(language)) return current ?? null;
   if (current !== undefined) return current;
-  const voice = Array.isArray(body.voices) ? body.voices.find(validGiggyVoice) : undefined;
+  const voice = Array.isArray(body.voices) ? body.voices.find((v: unknown) => validGiggyVoice(v) && (!desired || v.id === desired)) : undefined;
   if (!voice || version !== giggyReaderAvailabilityVersion(language)) throw new Error('Default voice unavailable');
   selectGiggyReaderVoice(voice, language);
   return voice;

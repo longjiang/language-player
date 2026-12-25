@@ -1,6 +1,8 @@
 'use client';
 
-import React, { createContext, useContext, type ReactNode } from 'react';
+import React, { createContext, useContext, useEffect, type ReactNode } from 'react';
+import { useSession } from 'next-auth/react';
+import { activateGiggyReaderOwner, applyGiggyReaderSettings } from '@/lib/giggy-reader';
 import { useSettings } from '@/hooks/use-settings';
 import type { SettingsV2, TokenizedTextSettings, DisplaySettings, PlaybackSettings, ReviewSettings, SearchSettings, L2Settings, DashboardSettings } from '@langplayer/shared';
 
@@ -43,5 +45,17 @@ export function useSettingsContext(): SettingsContextValue {
 
 export function SettingsProvider({ children }: { children: ReactNode }) {
   const value = useSettings();
+  const {data: session, status} = useSession();
+  const owner = session?.user?.id ?? null;
+  useEffect(() => {
+    if (status === 'loading') return;
+    if (activateGiggyReaderOwner(owner) || !owner) return;
+    if (!value.loaded || !value.cloudHydrated) return;
+    const preferences: Record<string, string | null> = {};
+    for (const [code, entry] of Object.entries(value.settings.l2)) {
+      if (entry.speech.readerVoiceId !== undefined) preferences[code] = entry.speech.readerVoiceId;
+    }
+    applyGiggyReaderSettings(owner, preferences);
+  }, [owner, status, value.loaded, value.cloudHydrated, value.settings.l2]);
   return <SettingsContext.Provider value={value}>{children}</SettingsContext.Provider>;
 }

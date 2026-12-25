@@ -48,12 +48,36 @@ const hydrated = new Set<string>();
 const selectionKey = (owner:string,language:string)=>JSON.stringify([owner,language]);
 const storageKey = (owner:string,language:string)=>`lp-reader-voice-v1.${owner}.${language}`;
 const listeners = new Set<() => void>();
+const syncedPreferences = new Map<string, string | null>();
+const preference = (owner: string, language: string) => syncedPreferences.get(selectionKey(owner, language));
+export function applyReaderVoiceSettings(owner: string, preferences: Record<string, string | null>) {
+  let changed = false;
+  for (const key of syncedPreferences.keys()) {
+    const [account, language] = JSON.parse(key) as [string, string];
+    if (account === owner && !(language in preferences)) { syncedPreferences.delete(key); changed = true; }
+  }
+  for (const [language, value] of Object.entries(preferences)) {
+    const key = selectionKey(owner, language);
+    if (syncedPreferences.get(key) === value) continue;
+    syncedPreferences.set(key, value);
+    retryReaderCatalog(owner, language);
+    changed = true;
+  }
+  if (changed) listeners.forEach(fn => fn());
+}
+export function chooseReaderVoice(owner: string, language: string, voice: GiggyVoice | null) {
+  syncedPreferences.set(selectionKey(owner, language), voice?.id ?? null);
+  setReaderVoice(owner, language, voice);
+}
+
 export function getReaderVoice(owner: string | null | undefined, language: string) {
   const voice=owner?selected.get(selectionKey(owner,language)):null;
-  return voice&&!blockedReaderVoice(voice.id,voice.name)?voice:null;
+  const desired = owner ? preference(owner, language) : undefined;
+  return voice && desired !== null && (desired === undefined || voice.id === desired) && !blockedReaderVoice(voice.id,voice.name) ? voice : null;
 }
 export function setReaderVoice(owner: string, language: string, voice: GiggyVoice | null) {
-  if(voice&&blockedReaderVoice(voice.id,voice.name))return;
+  const desired = preference(owner,language);
+  if((voice&&blockedReaderVoice(voice.id,voice.name)) || (desired !== undefined && desired !== (voice?.id ?? null)))return;
   const key=selectionKey(owner,language);
   selected.set(key,voice);
   hydrated.add(key);
@@ -85,8 +109,10 @@ export async function hydrateReaderVoice(owner:string,language:string) {
 export function readerVoiceIsExplicit(owner:string|null|undefined,language:string) {
   if(!owner)return false;
   const key=selectionKey(owner,language),saved=selected.get(key);
+  const desired = preference(owner, language);
+  if (desired === null) return true;
   if(saved&&blockedReaderVoice(saved.id,saved.name)){selected.delete(key);return false;}
-  return selected.has(key);
+  return desired !== undefined ? !!getReaderVoice(owner,language) : selected.has(key);
 }
 export function readerUsesCloud(owner:string|null|undefined,language:string) {
   return !!owner && (!readerVoiceIsExplicit(owner,language)||!!getReaderVoice(owner,language));
@@ -160,14 +186,15 @@ export async function resolveDefaultReaderVoice(owner:string,language:string,sig
   if(signal.aborted)throw new Error('Voice catalog cancelled');
   if(readerVoiceIsExplicit(owner,language))return getReaderVoice(owner,language);
   try{
-    const params=new URLSearchParams({l2:language,default:'1'});
+    const desired = preference(owner, language);
+    const params=new URLSearchParams({l2:language,...(desired ? {voiceId: desired} : {default:'1'})});
     const response=await authenticatedFetch(`${PYTHON_API_URL}/reader-speech/voices?${params}`,{signal});
     if(!response.ok)throw new Error('Default reader voice unavailable');
     const body=await response.json();
     const voices:Array<GiggyVoice>=Array.isArray(body.voices)?body.voices.filter(validVoice):[];
     if(signal.aborted)throw new Error('Voice catalog cancelled');
-    if(readerVoiceIsExplicit(owner,language))return getReaderVoice(owner,language);
-    const recommended=voices.find(v=>v.recommended)??voices[0];
+    if (desired !== preference(owner, language) || readerVoiceIsExplicit(owner,language)) return getReaderVoice(owner,language);
+    const recommended=desired ? voices.find(v=>v.id===desired) : voices.find(v=>v.recommended)??voices[0];
     if(!recommended)throw new Error('No available enhanced voice');
     setReaderVoice(owner,language,recommended);
     return recommended;
