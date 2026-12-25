@@ -1048,6 +1048,7 @@ export default function EpubPage() {
                 key={epub.pdfDoc!.id}
                 onToggleChrome={toggleChrome}
                 data={epub.pdfDoc!.data}
+                fixedLayout={epub.pdfDoc!.fixedLayout}
                 pageCount={epub.pdfDoc!.pageCount}
                 outline={epub.pdfDoc!.outline}
                 fileName={epub.fileName ?? 'book.pdf'}

@@ -10,6 +10,7 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
 import { findTextMatches, pdfLocation, pdfResumePage } from '@langplayer/utils';
 import { EpubBook, normalizeLanguageCode } from '@/lib/epub-book';
+import { openFixedLayoutEpub, type FixedLayoutEpub } from '@/lib/fixed-layout-epub';
 import {
   deleteProgress,
   fetchProgress,
@@ -118,6 +119,7 @@ export interface UseEpubReturn {
   pdfDoc: {
     id: string;
     data: ArrayBuffer;
+    fixedLayout?: FixedLayoutEpub;
     pageCount: number;
     outline: PdfOutlineItem[];
     /** Page the reader should open (1-based, from the stored resume point). */
@@ -269,6 +271,7 @@ export function useEpub(): UseEpubReturn {
   const [pdfDoc, setPdfDoc] = useState<{
     id: string;
     data: ArrayBuffer;
+    fixedLayout?: FixedLayoutEpub;
     pageCount: number;
     outline: PdfOutlineItem[];
     /** Page the reader should open (1-based, from the stored resume point). */
@@ -640,6 +643,28 @@ export function useEpub(): UseEpubReturn {
       void updateEpubMeta(id, { lastReadAt: Date.now() }).catch((err) => {
         epubStorageErr(`could not save PDF open time for ${id}: ${errMessage(err)}`);
       });
+      return null;
+    }
+
+    // Image-only fixed-layout EPUBs use the page-based reader without
+    // converting or changing the EPUB shelf record or its original bytes.
+    const fixedLayout = await openFixedLayoutEpub(stored.data);
+    if (fixedLayout) {
+      if (currentBookIdRef.current !== id) return null;
+      pdfMetaRef.current = stored.meta;
+      bookRef.current = null;
+      indexRef.current = null;
+      setBook(null);
+      setToc([]);
+      setMarkers(null);
+      setPdfDoc({
+        id, data: stored.data, fixedLayout, pageCount: fixedLayout.pages.length,
+        outline: [], page: Math.max(1, Math.min(fixedLayout.pages.length, stored.meta.pdfPage ?? 1)),
+      });
+      setCoverTapped(true);
+      setOpenFailureId(null);
+      setError(null);
+      void updateEpubMeta(id, { lastReadAt: Date.now() }).catch(() => undefined);
       return null;
     }
 

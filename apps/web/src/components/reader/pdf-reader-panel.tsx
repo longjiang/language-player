@@ -25,6 +25,7 @@ import { copyText } from '@/lib/clipboard';
 import { pdfSavedGlossTargets, pdfSavedMatches, pdfSavedPhraseForWord, pdfSelectionEnd, pdfWordAt, pdfWordRange, type PdfGlossLabel, type PdfPageWord, type PdfPageWordMap, type PdfWordBounds } from '@/lib/pdf-page-words';
 import { pdfPageTranslations, pdfTranslatedSentence, pdfTextViewSentence } from '@/lib/pdf-page-translation';
 import type { BeginImageSelection, ResolveImageTap } from '@/components/reader/zoomable-image';
+import type { FixedLayoutEpub } from '@/lib/fixed-layout-epub';
 import { createPdfZoomRenderer, lookupPage, renderPdfPage, readPdfPageWords, pdfPageToMarkdown, type PdfOutlineItem } from '@/lib/pdf-book';
 import {
   consumePdfReRecognize,
@@ -67,6 +68,7 @@ const CAROUSEL_HEIGHT = 112;
 
 export function PdfReaderPanel({
   data,
+  fixedLayout,
   pageCount,
   outline,
   fileName,
@@ -87,6 +89,7 @@ export function PdfReaderPanel({
   immersiveReserve,
 }: {
   data: ArrayBuffer;
+  fixedLayout?: FixedLayoutEpub;
   pageCount: number;
   outline: PdfOutlineItem[];
   fileName: string;
@@ -113,6 +116,7 @@ export function PdfReaderPanel({
   immersiveReserve: { top: number; bottom: number };
 }) {
   const t = useT();
+  const renderSourcePage = useCallback((page: number, scale: number) => fixedLayout ? fixedLayout.renderPage(page, scale) : renderPdfPage(data, page, scale), [data, fixedLayout]);
   const online = useNetworkOnline();
   const { savedWords } = useSavedWordsContext();
   const { display, tokenizedText, updateDisplay, getL2 } = useSettingsContext();
@@ -163,14 +167,14 @@ export function PdfReaderPanel({
   const previewPage = original ? currentPage : null;
   const zoomRenderer = useRef<ReturnType<typeof createPdfZoomRenderer> | null>(null);
   useEffect(() => {
-    if (!original) return;
+    if (!original || fixedLayout) return;
     const renderer = createPdfZoomRenderer(data);
     zoomRenderer.current = renderer;
     return () => {
       zoomRenderer.current = null;
       renderer.dispose();
     };
-  }, [data, original]);
+  }, [data, original, fixedLayout]);
   const renderZoomRaster = useCallback((quality: number, signal: AbortSignal) => {
     if (previewPage === null || !zoomRenderer.current) return Promise.resolve(null);
     return zoomRenderer.current.render(previewPage, quality, signal);
@@ -205,7 +209,7 @@ export function PdfReaderPanel({
   useEffect(() => {
     setWordSelection(null);
     setRangeSelection(null);
-    if (previewPage === null) return;
+    if (previewPage === null || fixedLayout) { setWordLayer(null); return; }
     let stale = false;
     void readPdfPageWords(data, previewPage, locale).then((map) => {
       if (!stale) setWordLayer({ data, page: previewPage, map });
@@ -213,7 +217,7 @@ export function PdfReaderPanel({
       if (!stale) setWordLayer(null);
     });
     return () => { stale = true; };
-  }, [data, locale, previewPage]);
+  }, [data, locale, previewPage, fixedLayout]);
   const activeWordMap = renderedPage === currentPage && wordLayer?.data === data && wordLayer.page === currentPage ? wordLayer.map : null;
   const savedForms = getSavedFormIndex(savedWords[l2.code]).savedFormSet;
   const savedMatches = useMemo(() => activeWordMap ? pdfSavedMatches(activeWordMap, savedForms) : null, [activeWordMap, savedForms]);
@@ -312,7 +316,7 @@ export function PdfReaderPanel({
     renderingRef.current.add(page);
     setRendering((prev) => new Set(prev).add(page));
     try {
-      const url = await renderPdfPage(data, page, 0.5);
+      const url = await renderSourcePage(page, fixedLayout ? 0.25 : 0.5);
       setThumbs((prev) => (prev[page] ? prev : { ...prev, [page]: url }));
     } catch (err) {
       log('[LP Web] pdf thumbnail render failed', { page, error: (err as Error)?.message ?? err });
@@ -324,7 +328,7 @@ export function PdfReaderPanel({
         return next;
       });
     }
-  }, [data, thumbs]);
+  }, [renderSourcePage, fixedLayout, thumbs]);
 
   // Pre-render the first few thumbnails so the sidebar isn't empty on open.
   useEffect(() => {
@@ -372,16 +376,16 @@ export function PdfReaderPanel({
         },
       }, async identity => {
         if (navigator.onLine === false) throw new DOMException('Browser is offline', 'OfflineModeError');
-        const img = await renderPdfPage(data, page, 1.5);
+        const img = await renderSourcePage(page, 1.5);
         return pdfPageToMarkdown(img, { fresh, identity, background });
-      }, { lookup: identity => navigator.onLine === false ? Promise.resolve(null) : lookupPage(identity), background }), [data, sourceId]);
+      }, { lookup: identity => navigator.onLine === false ? Promise.resolve(null) : lookupPage(identity), background }), [renderSourcePage, sourceId]);
 
   useEffect(() => {
-    if (original || !currentPage || !converted?.md.trim() || converting || !online) return;
+    if (fixedLayout || original || !currentPage || !converted?.md.trim() || converting || !online) return;
     return schedulePdfNeighbors(sourceId, currentPage, pageCount,
       () => document.visibilityState === 'visible' && !!getAuthTokens().accessToken,
       (page, active) => loadPage(page, false, active));
-  }, [original, sourceId, currentPage, converted, converting, pageCount, loadPage, online]);
+  }, [original, sourceId, currentPage, converted, converting, pageCount, loadPage, online, fixedLayout]);
 
   const textPage = useRef<number | null>(null);
   // Remember the Text View's actual results, not a fresh translation of OCR.
@@ -508,13 +512,13 @@ export function PdfReaderPanel({
       return;
     }
     let cancelled = false;
-    void renderPdfPage(data, previewPage, 1.5).then((url) => {
+    void renderSourcePage(previewPage, 1.5).then((url) => {
       if (!cancelled) { setPreviewUrl(url); setRenderedPage(previewPage); }
     }).catch(() => {
       if (!cancelled) setPreviewFailed(true);
     });
     return () => { cancelled = true; };
-  }, [previewPage, data]);
+  }, [previewPage, renderSourcePage]);
 
   /** Flatten the nested outline for the TOC dialog (page-jump list). */
   const flatOutline = useMemo(() => {
@@ -631,7 +635,7 @@ export function PdfReaderPanel({
           onToggleChrome?.();
         }
       }}
-      className={`group relative h-24 w-[72px] shrink-0 cursor-pointer overflow-hidden rounded-lg border-2 transition-colors ${
+      className={`group relative h-24 ${fixedLayout && (fixedLayout.pages[page - 1]?.width ?? 0) > (fixedLayout.pages[page - 1]?.height ?? 0) ? 'w-[150px]' : 'w-[72px]'} shrink-0 cursor-pointer overflow-hidden rounded-lg border-2 transition-colors ${
         page === currentPage ? 'border-primary' : 'border-border hover:border-muted-foreground/50'
       }`}
       aria-label={t('msg.pdf_page', { page: String(page) })}
@@ -643,7 +647,7 @@ export function PdfReaderPanel({
         <img
           src={thumbs[page]}
           alt=""
-          className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.03]"
+          className={`h-full w-full ${fixedLayout ? 'object-contain' : 'object-cover'} transition-transform duration-200 group-hover:scale-[1.03]`}
         />
       ) : (
         <div className="flex h-full w-full items-center justify-center">
@@ -657,7 +661,7 @@ export function PdfReaderPanel({
         </div>
       )}
     </button>
-  ), [original, currentPage, onToggleChrome, openPage, rendering, thumbs, t]);
+  ), [original, currentPage, onToggleChrome, openPage, rendering, thumbs, t, fixedLayout]);
 
   // The thumbnail strip is part of the full toolbar in both PDF views.
   const pageCarousel = (

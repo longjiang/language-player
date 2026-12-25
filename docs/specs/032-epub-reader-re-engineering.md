@@ -142,7 +142,7 @@ node and is excluded.
 
 ## Non-goals
 
-- Rendering original EPUB CSS/layout, embedded fonts, or fixed-layout EPUBs (the reader is intentionally a text-flow reader).
+- Rendering arbitrary original EPUB CSS/layout or embedded fonts (the reflowable reader is intentionally a text-flow reader). Image-only fixed-layout EPUBs use the separate page-based path below.
 - Full CFI support (we define our own simpler location over our block stream; see below).
 - RTL mirror-layout (v1 reverses next/prev semantics only — same as today).
 - Mobile keeps its own hand-rolled parser (ADR-0012) for now; unifying the parsers is a future, separate effort.
@@ -418,3 +418,8 @@ Run against the fixtures in `tmp/testing-assets/epub/`:
 - **Restore**: open, read to a mid-spine fragment, close, reopen — lands on the same block/offset without any text-anchor seek.
 - **Pagination**: page count continuous across spine boundaries; resize invalidates and recomputes without jumping away from the current block.
 - Type-check web (`cd apps/web && ./node_modules/.bin/tsc --noEmit`) and the new package before merging.
+
+
+## Image-only fixed-layout EPUB extension (web)
+
+For EPUB 3 packages explicitly declaring `rendition:layout=pre-paginated` (or the legacy fixed-layout flag), recognize image-only spine documents: direct raster images or simply positioned inline CSS background images. Preserve the original book bytes and EPUB shelf identity; render the spread in spine order onto a local canvas, including blank margins, and use the existing PDF Page View/Clean Text interface. OCR starts only when the user requests Clean Text; never OCR all spreads at import. Persist the source-page resume position using the existing page-based progress protocol. Use the original EPUB hash for OCR cache identity. Render only archive-local raster assets; never execute publication scripts or load external URLs. Reflowable EPUBs retain their existing model. Arbitrary CSS/vector/text-layer fixed-layout EPUBs and native fixed-layout rendering are not covered by this initial web extension. Regression fixture: image-only two-page spread with absolute background positioning and a standalone cover image; the original 2016 Amelia Earhart EPUB is private test input and must not be committed.
