@@ -21,7 +21,7 @@ one-tap preset follow-up buttons — **Inflection**, **Morphemes**,
 flow. Each preset streams a new explanation focused on that aspect of the
 looked-up word.
 
-The completion provider is selected by Flask (ARCH-003), including for streaming and multi-turn follow-ups; clients retain the same SSE contract. Dedicated reader web search and fetch are not part of this provider switch.
+The completion provider is selected by Flask (ARCH-003), including for streaming and multi-turn follow-ups; clients retain the same SSE contract. Dedicated reader web search and fetch are not part of this provider switch. If the selected OpenCode completion fails before its first visible token, Flask can retry once using direct DeepSeek. After any visible token, it reports the error without replaying or caching the partial response.
 
 ## Behavior
 

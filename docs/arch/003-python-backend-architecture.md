@@ -254,7 +254,8 @@ Each loader uses thread-local read-only SQLite connections (`threading.local()`)
 ### DeepSeek V4 Flash (`app_chatgpt.py`)
 
 - Uses the OpenAI-compatible SDK. `LP_LLM_PROVIDER=deepseek` (default) points to `api.deepseek.com/v1`; `opencode-console` selects the paid OpenCode Console endpoint with `OPENCODE_API_KEY`. The current OpenCode DeepSeek V4.1 Flash model accepts text and image inputs, so the existing text and vision aliases map to `deepseek-v4.1-flash`.
-- `opencode-go` is a development-only compatibility setting (requires `FLASK_ENV=development`), not a production customer-inference route. It uses a truthful client identifier and a per-conversation session ID. It does not automatically fall back onto a different paid provider. Production requires an explicitly funded Console route or the existing DeepSeek route.
+- `opencode-go` is a development-only compatibility setting (requires `FLASK_ENV=development`), not a production customer-inference route. It uses a truthful client identifier and a per-conversation session ID. Production requires an explicitly funded Console route or the existing DeepSeek route.
+- OpenCode completions (text, streaming and vision) fall back once to direct DeepSeek on missing primary credentials, connection/timeout failures, HTTP 401/402/408/429 or 5xx. `LP_LLM_DEEPSEEK_FALLBACK=0` disables this behavior. The original DeepSeek model alias and request are preserved; OpenCode-only headers are not forwarded. Invalid requests and policy refusals are not retried. For streaming, the fallback is allowed only before the first visible token; a partial stream fails through its existing error path and is not cached. OpenCode primary and fallback each use one SDK attempt with bounded connect/read timeouts. Logs record provider and error category, never credentials or payloads. Direct DeepSeek primary behavior is unchanged.
 - The separately implemented DeepSeek reader Search and Fetch APIs still require `DEEPSEEK_API_KEY` and never use the selected completion provider. OpenCode has a separate hosted search API, not a hosted page-fetch equivalent.
 - Development verification (2026-12-25): uncached translation and streamed Ask AI both succeeded through OpenCode Go using the local Flask server and Brave Notes Reader; the production provider remains unchanged.
 - `ask(prompt)` — direct API call
@@ -414,6 +415,7 @@ Directus 8 is **legacy**: the video-content cutover completed (ADR-0021) and `ut
 | `DEEPSEEK_API_KEY` | Direct DeepSeek AI completions (default), dedicated reader search and fetch |
 | `LP_LLM_PROVIDER` | `deepseek` (default), `opencode-console` (paid), `opencode-go` (local development only) |
 | `OPENCODE_API_KEY` | OpenCode API key; server-only |
+| `LP_LLM_DEEPSEEK_FALLBACK` | `1` (default) enables one direct DeepSeek fallback for OpenCode completion failures; `0` disables |
 | `DB_USER`, `DB_PASSWORD`, `DB_HOST`, `DB_NAME` | Legacy MySQL connection, only read by `utils_db.py` |
 | `FLASK_LIMITER_ENABLED` | Enable/disable rate limiting |
 | `AZURE_TRANSLATOR_KEY` | Azure Translator API key (alternative translation) |
