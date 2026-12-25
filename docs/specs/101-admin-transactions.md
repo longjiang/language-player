@@ -342,3 +342,5 @@ Active status badges are omitted; monthly/annual products with an unexpired subs
 The transaction amount heading identifies USD as the default; USD rows show the dollar symbol only, while any non-USD row retains its currency code. Summary and CSV retain original currencies.
 
 Exceptional event labels (renewal, refund, chargeback, adjustment, unverified) are muted secondary text below the amount, rather than badges.
+
+Refund amounts and their secondary labels use the theme destructive color to distinguish reversals; renewal labels remain muted.

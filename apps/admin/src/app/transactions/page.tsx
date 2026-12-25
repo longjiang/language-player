@@ -468,11 +468,11 @@ export default function TransactionsPage() {
                         </div>
                       </td>
                       <td className="whitespace-nowrap px-3 py-3 text-right tabular-nums">
-                        <div>
+                        <div className={cn(row.kind === 'refund' && 'text-destructive')}>
                           {row.price == null ? '—' : (row.priceSource === 'regular' ? '≈ ' : '') + money(row.price, row.currency, true)}
                         </div>
                         {(row.kind !== 'payment' || row.renewal) && (
-                          <div className="text-xs text-muted-foreground"><EventLabel row={row} /></div>
+                          <div className={cn('text-xs', row.kind === 'refund' ? 'text-destructive' : 'text-muted-foreground')}><EventLabel row={row} /></div>
                         )}
                       </td>
                     </tr>

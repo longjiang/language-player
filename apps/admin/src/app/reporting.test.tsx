@@ -68,7 +68,9 @@ it('keeps both payments and the linked reversal visible and passes currency to l
   expect(screen.getAllByLabelText('label.auto_renews')).toHaveLength(1);
   expect(screen.getByText('→ #2')).toBeTruthy();
   expect(screen.getByText('-USD 3.00')).toBeTruthy();
-  expect(screen.getByText('-$3.00')).toBeTruthy();
+  expect(screen.getByText('-$3.00').className).toContain('text-destructive');
+  const refund = screen.getAllByText('label.ledger_refund').find(el => el.closest('tbody'));
+  expect(refund?.className).toContain('text-destructive');
   expect(screen.getByText('$42.00')).toBeTruthy();
   expect(screen.getAllByText('EUR 8.00')).toHaveLength(3);
   expect(screen.getByText('pricing.price (USD)')).toBeTruthy();
