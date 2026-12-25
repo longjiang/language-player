@@ -3,9 +3,9 @@
 import { useT } from '@/hooks/use-t';
 import type { TransactionSummary, TransactionRow } from '@/types/transactions';
 
-export function money(value: number, currency: string) {
+export function money(value: number, currency: string, compactUsd = false) {
   return new Intl.NumberFormat('en', {
-    style: 'currency', currency, currencyDisplay: 'code',
+    style: 'currency', currency, currencyDisplay: compactUsd && currency.toUpperCase() === 'USD' ? 'symbol' : 'code',
     minimumFractionDigits: 2, maximumFractionDigits: 2,
   }).format(value);
 }

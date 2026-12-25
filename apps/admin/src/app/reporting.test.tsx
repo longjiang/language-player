@@ -65,7 +65,11 @@ it('keeps both payments and the linked reversal visible and passes currency to l
   expect(screen.queryByText('label.status_active')).toBeNull();
   expect(screen.getAllByLabelText('label.auto_renews')).toHaveLength(1);
   expect(screen.getByText('→ #2')).toBeTruthy();
-  expect(screen.getAllByText('-USD 3.00')).toHaveLength(2);
+  expect(screen.getByText('-USD 3.00')).toBeTruthy();
+  expect(screen.getByText('-$3.00')).toBeTruthy();
+  expect(screen.getByText('$42.00')).toBeTruthy();
+  expect(screen.getAllByText('EUR 8.00')).toHaveLength(3);
+  expect(screen.getByText('pricing.price (USD)')).toBeTruthy();
   const currency = screen.getByLabelText('label.ledger_currency');
   fireEvent.change(currency, { target: { value: 'eur' } });
   fireEvent.submit(currency.closest('form')!);

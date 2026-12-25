@@ -397,7 +397,7 @@ export default function TransactionsPage() {
                   <th className="px-3 py-2 font-medium">{t('label.product')}</th>
                   <th className="px-3 py-2 text-right font-medium">
                     <SortButton
-                      label={t('pricing.price')}
+                      label={t('pricing.price') + ' (USD)'}
                       active={priceSortActive}
                       direction={sort === 'price_asc' ? 'asc' : 'desc'}
                       onClick={togglePriceSort}
@@ -469,7 +469,7 @@ export default function TransactionsPage() {
                       </td>
                       <td className="whitespace-nowrap px-3 py-3 text-right tabular-nums">
                         <div className="flex items-center justify-end gap-1.5">
-                          {row.price == null ? '—' : (row.priceSource === 'regular' ? '≈ ' : '') + money(row.price, row.currency)}
+                          {row.price == null ? '—' : (row.priceSource === 'regular' ? '≈ ' : '') + money(row.price, row.currency, true)}
                           {(row.kind !== 'payment' || row.renewal) && (
                             <Badge variant="secondary"><EventLabel row={row} /></Badge>
                           )}
