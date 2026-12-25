@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { baseCode, buildSentenceMap, sentenceIndexAt } from '@langplayer/utils';
 import { API_BASE } from '../api-config';
-import { apiFetch } from '../api-fetch';
+import { authenticatedTranslationFetch,useTranslationOwner } from '../translation-auth';
 import { log, logwarn, t } from '../i18n';
 import { Button } from './ui/button';
 import { Ellipsis } from './Icons';
@@ -31,6 +31,7 @@ interface PageTranslationPanelProps {
   lookup?: PageLookup | null;
   /** SPEC-135 EXT-18: open the line-explanation surface for a block. */
   onExplainBlock?: (text: string) => void;
+  onRequireLogin?:()=>void;
 }
 
 const TRANSLATION_BATCH_SIZE = 5;
@@ -56,7 +57,7 @@ export const PageTranslationPanel: React.FC<PageTranslationPanelProps> = ({
   l2Code,
   pageUrl,
   lookup,
-  onExplainBlock,
+  onExplainBlock,onRequireLogin,
 }) => {
   const [blocks, setBlocks] = useState<PageBlock[]>([]);
   const [status, setStatus] = useState<TranslationStatus>('idle');
@@ -82,6 +83,9 @@ export const PageTranslationPanel: React.FC<PageTranslationPanelProps> = ({
 
   // Translating a language into itself is meaningless (l1 === l2) — disable
   // page translation entirely in that case.
+  const owner=useTranslationOwner();
+  const ownerRef=useRef(owner);ownerRef.current=owner;
+  const loadedOwner=useRef<string|null>(null);
   const canTranslate = baseCode(l1Code) !== baseCode(l2Code);
 
   useEffect(() => {
@@ -90,6 +94,8 @@ export const PageTranslationPanel: React.FC<PageTranslationPanelProps> = ({
   }, [status, error, blocks.length, canTranslate, l1Code, l2Code, pageUrl]);
 
   const loadSnapshot = useCallback(async () => {
+    if(!owner)return;
+    loadedOwner.current=owner;
     const generation = ++requestGenerationRef.current;
     setStatus('loading');
     setError(null);
@@ -142,14 +148,14 @@ export const PageTranslationPanel: React.FC<PageTranslationPanelProps> = ({
         }
         await new Promise((resolve) => window.setTimeout(resolve, RETRY_DELAY_MS));
       }
-      if (generation !== requestGenerationRef.current) return;
+      if (ownerRef.current!==owner||generation !== requestGenerationRef.current) return;
       if (!response?.ok) throw new Error(response?.error || t('pageUnavailable'));
       const nextBlocks = Array.isArray(response.blocks) ? response.blocks : [];
       blocksRef.current = nextBlocks;
       setBlocks(nextBlocks);
       setStatus(nextBlocks.length > 0 ? 'ready' : 'empty');
     } catch (err: any) {
-      if (generation !== requestGenerationRef.current) return;
+      if (ownerRef.current!==owner||generation !== requestGenerationRef.current) return;
       setStatus('error');
       // Never surface internal protocol tokens (e.g. "page translation is not
       // active") or Chrome's generic "Could not establish connection. Receiving
@@ -166,21 +172,22 @@ export const PageTranslationPanel: React.FC<PageTranslationPanelProps> = ({
         name: err?.name,
       });
     }
-  }, [l1Code, l2Code, pageUrl, tabId]);
+  }, [l1Code, l2Code, pageUrl, tabId,owner]);
 
   useEffect(() => {
-    if (!canTranslate) return;
+    if (!canTranslate||!owner) return;
     loadSnapshot();
     return () => {
       requestGenerationRef.current += 1;
       if (flushTimerRef.current !== null) window.clearTimeout(flushTimerRef.current);
+      flushTimerRef.current=null;
       queueRef.current = [];
       inFlightRef.current.clear();
     };
-  }, [canTranslate, loadSnapshot]);
+  }, [canTranslate, loadSnapshot,owner]);
 
   const translateBlocks = useCallback(async (ids: string[], generation: number) => {
-    if (generation !== requestGenerationRef.current) return;
+    if (!owner||ownerRef.current!==owner||generation !== requestGenerationRef.current) return;
     const selected = ids
       .map((id) => blocksRef.current.find((block) => block.id === id))
       .filter((block): block is PageBlock => !!block);
@@ -188,7 +195,7 @@ export const PageTranslationPanel: React.FC<PageTranslationPanelProps> = ({
     selected.forEach((block) => inFlightRef.current.add(block.id));
 
     try {
-      const response = await apiFetch(`${API_BASE}/translate_array`, {
+      const response = await authenticatedTranslationFetch(owner,`${API_BASE}/translate_array`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -210,7 +217,7 @@ export const PageTranslationPanel: React.FC<PageTranslationPanelProps> = ({
         });
       }
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      if (generation !== requestGenerationRef.current) return;
+      if (ownerRef.current!==owner||generation !== requestGenerationRef.current) return;
 
       const values: string[] = Array.isArray(data.translated_texts) ? data.translated_texts : [];
       if (values.length !== selected.length) {
@@ -237,7 +244,7 @@ export const PageTranslationPanel: React.FC<PageTranslationPanelProps> = ({
         return next;
       });
     } catch (err: any) {
-      if (generation !== requestGenerationRef.current) return;
+      if (ownerRef.current!==owner||generation !== requestGenerationRef.current) return;
       logwarn('[PAGE] page translation failed', {
         generation,
         ids: selected.map((block) => block.id),
@@ -246,8 +253,8 @@ export const PageTranslationPanel: React.FC<PageTranslationPanelProps> = ({
       });
       setFailed((current) => new Set([...current, ...selected.map((block) => block.id)]));
     } finally {
-      selected.forEach((block) => inFlightRef.current.delete(block.id));
-      if (generation === requestGenerationRef.current) {
+      if (generation === requestGenerationRef.current && ownerRef.current===owner) {
+        selected.forEach((block) => inFlightRef.current.delete(block.id));
         setPending((current) => {
           const next = new Set(current);
           selected.forEach((block) => next.delete(block.id));
@@ -255,11 +262,12 @@ export const PageTranslationPanel: React.FC<PageTranslationPanelProps> = ({
         });
       }
     }
-  }, [l1Code, l2Code]);
+  }, [l1Code, l2Code,owner]);
 
   translateBlocksRef.current = translateBlocks;
 
   const queueBlock = useCallback((id: string) => {
+    if (!owner || ownerRef.current!==owner)return;
     if (translatedRef.current.has(id) || inFlightRef.current.has(id) || queueRef.current.includes(id)) return;
     queueRef.current.push(id);
     setPending((current) => new Set(current).add(id));
@@ -272,7 +280,7 @@ export const PageTranslationPanel: React.FC<PageTranslationPanelProps> = ({
       };
       flushTimerRef.current = window.setTimeout(flush, 60);
     }
-  }, []);
+  }, [owner]);
 
   useEffect(() => {
     const root = scrollRef.current;
@@ -395,6 +403,8 @@ export const PageTranslationPanel: React.FC<PageTranslationPanelProps> = ({
     );
   };
 
+  if (!owner) return <div className="lpv-ui-empty-state"><Button variant="outline" size="sm" onClick={onRequireLogin}>{t('login')}</Button></div>;
+  if(loadedOwner.current!==owner)return null;
   if (!canTranslate) {
     // l1 === l2: translating a page into its own language is meaningless.
     return <div className="lpv-ui-empty-state" role="status"><p>{t('pageUnavailable')}</p></div>;

@@ -33,6 +33,8 @@ const ROOT = resolve(__dirname, '..');
 const DOCS_DIR = resolve(ROOT, 'packages/docs/content');
 const OUT_DIR = resolve(ROOT, 'packages/docs/i18n');
 const CSV_PATH = resolve(ROOT, 'translations.csv');
+const translationToken = process.env.LP_TRANSLATION_ACCESS_TOKEN?.trim();
+if (!translationToken) { console.error('LP_TRANSLATION_ACCESS_TOKEN (short-lived authenticated user access token) is required'); process.exit(1); }
 const API_URL = process.env.PYTHON_API_URL || 'http://localhost:5001';
 
 // ── Parse CSV ──────────────────────────────────────────────────────────
@@ -129,7 +131,7 @@ for (const locale of locales) {
     try {
       const resp = await fetch(`${API_URL}/translate`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${translationToken}` },
         body: JSON.stringify({ text: content, l1: locale, l2: 'en' }),
         signal: AbortSignal.timeout(30000),
       });
@@ -142,7 +144,7 @@ for (const locale of locales) {
         if (!hasKeys) {
           const titleResp = await fetch(`${API_URL}/translate`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${translationToken}` },
             body: JSON.stringify({ text: title, l1: locale, l2: 'en' }),
             signal: AbortSignal.timeout(15000),
           });

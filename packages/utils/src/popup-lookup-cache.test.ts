@@ -15,11 +15,11 @@ describe('popup session lookup',()=>{
  });
  it('deduplicates repeated translations, but retries failed translations',async()=>{
    const load=vi.fn(async()=> 'wild ducks');
-   await Promise.all([cachedPopupTranslation('patos silvestres','en','es',load),cachedPopupTranslation('patos silvestres','en','es',load)]);
+   await Promise.all([cachedPopupTranslation('patos silvestres','en','es','owner-a',load),cachedPopupTranslation('patos silvestres','en','es','owner-a',load)]);
    expect(load).toHaveBeenCalledTimes(1);
    const fail=vi.fn(async()=>null);
-   await cachedPopupTranslation('otra','en','es',fail);
-   await cachedPopupTranslation('otra','en','es',fail);
+   await cachedPopupTranslation('otra','en','es','owner-a',fail);
+   await cachedPopupTranslation('otra','en','es','owner-a',fail);
    expect(fail).toHaveBeenCalledTimes(2);
  });
  it('checks exact singular alternative without fuzzy compound matches',()=>{
@@ -52,3 +52,5 @@ describe('contextual lemma display boundary',()=>{
    expect(contextualLemmaDisplayText('LEMMA: chino | noun')).toBe('');
  });
 });
+
+it('popup translation guest and other owner scopes cannot reuse cached results',async()=>{const load=vi.fn(async()=> 'test');await cachedPopupTranslation('scope','en','es','a',load);expect(await cachedPopupTranslation('scope','en','es',null,load)).toBeNull();expect(load).toHaveBeenCalledTimes(1);await cachedPopupTranslation('scope','en','es','b',load);expect(load).toHaveBeenCalledTimes(2);});

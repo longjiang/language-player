@@ -111,6 +111,8 @@ if (docs.length === 0) {
 
 mkdirSync(OUT_DIR, { recursive: true });
 
+const translationToken = process.env.LP_TRANSLATION_ACCESS_TOKEN?.trim();
+if (!translationToken) { console.error('LP_TRANSLATION_ACCESS_TOKEN (short-lived authenticated user access token) is required'); process.exit(1); }
 const API_URL = process.env.PYTHON_API_URL || 'http://127.0.0.1:5001';
 
 for (const locale of locales) {
@@ -132,7 +134,7 @@ for (const locale of locales) {
         console.log(`  Translating ${doc.slug} to ${locale}…`);
         const resp = await fetch(`${API_URL}/translate`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${translationToken}` },
           body: JSON.stringify({
             text: content,
             l1: locale,
@@ -146,7 +148,7 @@ for (const locale of locales) {
           if (!hasKeys) {
             const titleResp = await fetch(`${API_URL}/translate`, {
               method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
+              headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${translationToken}` },
               body: JSON.stringify({
                 text: title,
                 l1: locale,

@@ -3,7 +3,7 @@
  * definitions and lexical lookup remain independent of that preference. */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { baseCode } from '@langplayer/utils';
-import { apiFetch } from './api-fetch';
+import { authenticatedTranslationFetch, useTranslationOwner } from './translation-auth';
 import { API_BASE } from './api-config';
 
 function useTranslationSetting(): boolean | null {
@@ -26,10 +26,13 @@ function useTranslationSetting(): boolean | null {
 }
 type Result={key:string;translation:string|null;pending:boolean;failed?:boolean};
 export function useDictionaryContextTranslation(text:string,l1:string,l2:string){
-  const enabled=useTranslationSetting()===true&&baseCode(l1)!==baseCode(l2)&&!!text.trim();
-  const key=JSON.stringify([l1,l2,text]);
+  const owner=useTranslationOwner();
+  const enabled=useTranslationSetting()===true&&!!owner&&baseCode(l1)!==baseCode(l2)&&!!text.trim();
+  const key=JSON.stringify([owner,l1,l2,text]);
   const [result,setResult]=useState<Result|null>(null);
   const results=useRef(new Map<string,Result>());
+  const ownerState=useRef({owner,generation:0});
+  if(ownerState.current.owner!==owner){ownerState.current={owner,generation:ownerState.current.generation+1};results.current.clear();}
   const mounted=useRef(true);
   const currentKey=useRef(key);currentKey.current=key;
   useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;};},[]);
@@ -37,13 +40,15 @@ export function useDictionaryContextTranslation(text:string,l1:string,l2:string)
     if(!enabled)return;
     const existing=results.current.get(key);
     if(existing&&(!existing.failed||!retry)){setResult(existing);return;}
+    const generation=ownerState.current.generation;
     const pending={key,translation:null,pending:true};
     results.current.set(key,pending);setResult(pending);
     const finish=(next:Result)=>{
+      if(ownerState.current.generation!==generation)return;
       results.current.set(key,next);
       if(mounted.current&&currentKey.current===key)setResult(next);
     };
-    void apiFetch(API_BASE+'/translate_array',{
+    void authenticatedTranslationFetch(owner,API_BASE+'/translate_array',{
       method:'POST',headers:{'Content-Type':'application/json'},
       body:JSON.stringify({texts:[text],l1,l2}),
     }).then(async res=>{
@@ -51,7 +56,7 @@ export function useDictionaryContextTranslation(text:string,l1:string,l2:string)
       const data=await res.json(),value=Array.isArray(data.translated_texts)?data.translated_texts[0]:undefined;
       finish({key,translation:typeof value==='string'&&value!==text?value:null,pending:false});
     }).catch(()=>finish({key,translation:null,pending:false,failed:true}));
-  },[enabled,key,text,l1,l2]);
+  },[enabled,key,text,l1,l2,owner]);
   useEffect(()=>{fetchTranslation();},[fetchTranslation]);
   return {
     enabled,

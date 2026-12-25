@@ -21,6 +21,8 @@ import { readCSV, writeCSV } from './lib/csv-utils.mjs';
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(__dirname, '..');
 const CSV_PATH = resolve(ROOT, 'translations.csv');
+const translationToken = process.env.LP_TRANSLATION_ACCESS_TOKEN?.trim();
+if (!translationToken) { console.error('LP_TRANSLATION_ACCESS_TOKEN (short-lived authenticated user access token) is required'); process.exit(1); }
 const API_URL = process.env.API_URL || 'http://127.0.0.1:5001';
 const BATCH_SIZE = 15;
 const DELAY_MS = 2000; // between batches
@@ -35,7 +37,7 @@ async function translateBatch(texts, l2) {
 
   const res = await fetch(`${API_URL}/translate_array`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${translationToken}` },
     body: JSON.stringify({ texts, l1: l2Code, l2: 'en' }),
   });
 

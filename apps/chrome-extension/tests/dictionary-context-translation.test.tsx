@@ -2,17 +2,27 @@
 import {afterEach,beforeEach,describe,expect,it,vi} from 'vitest';
 import {act,cleanup,renderHook,waitFor} from '@testing-library/react';
 import {useDictionaryContextTranslation} from '../src/use-dictionary-context-translation';
-const api=vi.hoisted(()=>({apiFetch:vi.fn()}));
-vi.mock('../src/api-fetch',()=>api);
+const api=vi.hoisted(()=>({apiFetch:vi.fn(),owner:'a' as string|null}));
+vi.mock('../src/translation-auth',()=>({useTranslationOwner:()=>api.owner,authenticatedTranslationFetch:(_:string,url:string,init:any)=>api.apiFetch(url,init)}));
 let listeners=new Set<(changes:any,area:string)=>void>();
 let settings:boolean|undefined=false;
 function change(value:boolean){settings=value;act(()=>{for(const listener of listeners)listener({showTranslation:{newValue:value}},'local');});}
 beforeEach(()=>{
-  settings=false;listeners=new Set();api.apiFetch.mockReset();
+  settings=false;api.owner='a';listeners=new Set();api.apiFetch.mockReset();
   vi.stubGlobal('chrome',{storage:{local:{get:vi.fn(async()=>({showTranslation:settings}))},onChanged:{addListener:(fn:any)=>listeners.add(fn),removeListener:(fn:any)=>listeners.delete(fn)}}});
 });
 afterEach(()=>{cleanup();vi.unstubAllGlobals();});
 describe('dictionary context follows translation Settings',()=>{
+  it('guest does not dispatch and owner switch cannot show cached prior result',async()=>{
+    settings=true;api.owner=null;
+    api.apiFetch.mockResolvedValue({ok:true,json:async()=>({translated_texts:['Hello']})});
+    const {result,rerender}=renderHook(()=>useDictionaryContextTranslation('Hola','en','es'));
+    await act(async()=>{});expect(api.apiFetch).not.toHaveBeenCalled();
+    api.owner='a';rerender();await waitFor(()=>expect(result.current.translation).toBe('Hello'));
+    api.owner=null;rerender();expect(result.current.translation).toBeNull();
+    api.owner='b';rerender();expect(result.current.translation).toBeNull();
+    await waitFor(()=>expect(api.apiFetch).toHaveBeenCalledTimes(2));
+  });
   it('does not translate while off; enables, hides and restores without duplicate calls',async()=>{
     api.apiFetch.mockResolvedValue({ok:true,json:async()=>({translated_texts:['Hello']})});
     const {result}=renderHook(()=>useDictionaryContextTranslation('Hola','en','es'));

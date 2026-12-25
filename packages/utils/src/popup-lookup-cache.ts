@@ -15,8 +15,9 @@ export const readPopupResult = (key:string) => results.get(key);
 export function storePopupResult(key:string,value:PopupResult) {
   if (value.entries.length) boundedSet(results,key,value);
 }
-export function cachedPopupTranslation(context:string,l1:string,l2:string,load:()=>Promise<string|null|undefined>) {
-  const key = JSON.stringify([context,l1,l2]);
+export function cachedPopupTranslation(context:string,l1:string,l2:string,ownerId:string|null,load:()=>Promise<string|null|undefined>) {
+  if (!ownerId) return Promise.resolve(null);
+  const key = JSON.stringify([ownerId,context,l1,l2]);
   const saved=translations.get(key);
   if (saved) return saved;
   const request=Promise.resolve().then(load).then(value=>{

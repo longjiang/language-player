@@ -17,7 +17,7 @@
 import { useState, useRef, useCallback, useEffect, useMemo } from 'react';
 
 import { API_BASE } from './api-config';
-import { apiFetch } from './api-fetch';
+import { authenticatedTranslationFetch } from './translation-auth';
 import { WINDOW_CHUNK_SIZE, orderedWindowChunks } from './lazy-window';
 import { logwarn } from './i18n';
 
@@ -44,6 +44,7 @@ export function useTranslateLines(
   activeCueIdx: number,
   enabled: boolean,
   generation = 0,
+  ownerId: string|null = null,
 ): UseTranslateLinesResult {
   const [translated, setTranslated] = useState<Map<number, string>>(new Map());
   const [loading, setLoading] = useState(false);
@@ -64,10 +65,14 @@ export function useTranslateLines(
   const resetKey = useMemo(() => {
     const first = cues[0]?.text ?? '';
     const last = cues[cues.length - 1]?.text ?? '';
-    return `${generation}:${l1Code}\u0000${l2Code}\u0000${cues.length}\u0000${first}\u0000${last}`;
-  }, [cues, l1Code, l2Code, generation]);
+    return `${ownerId}:${generation}:${l1Code}\u0000${l2Code}\u0000${cues.length}\u0000${first}\u0000${last}`;
+  }, [cues, l1Code, l2Code, generation, ownerId]);
 
+  const activeKeyRef = useRef(resetKey);
+  const [resultKey,setResultKey] = useState(resetKey);
+  activeKeyRef.current=resetKey;
   useEffect(() => {
+    setResultKey(resetKey);
     const group = new AbortController();
     controllerRef.current = group;
     setTranslated(new Map());
@@ -80,6 +85,7 @@ export function useTranslateLines(
   }, [resetKey]);
 
   const fetchChunk = useCallback(async (chunkIdx: number) => {
+    if(!ownerId)return;
     const cues = cuesRef.current;
     if (chunksFetchedRef.current.has(chunkIdx) || chunksInFlightRef.current.has(chunkIdx)) return;
 
@@ -98,7 +104,7 @@ export function useTranslateLines(
     chunksInFlightRef.current.add(chunkIdx);
     setLoading(true);
     try {
-      const res = await apiFetch(`${API_BASE}/translate_array`, {
+      const res = await authenticatedTranslationFetch(ownerId, `${API_BASE}/translate_array`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -110,7 +116,7 @@ export function useTranslateLines(
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
-      if (controller.signal.aborted) return;
+      if (controller.signal.aborted || activeKeyRef.current!==resetKey) return;
       const translatedTexts: string[] = data.translated_texts ?? [];
       // SPEC-135 EXT-13: a short response must not be marked complete — it
       // would leave permanent blank lines with no retry path.
@@ -143,13 +149,13 @@ export function useTranslateLines(
         setLoading(chunksInFlightRef.current.size > 0);
       }
     }
-  }, [l1Code, l2Code]);
+  }, [l1Code, l2Code, ownerId, resetKey]);
 
   // Lazy: when enabled, translate every chunk in the rolling window (priority
   // chunks first). Already-fetched chunks are skipped inside fetchChunk, so
   // translations persist as the active cue advances instead of being cleared.
   useEffect(() => {
-    if (!enabled) return;
+    if (!enabled || !ownerId) return;
     if (cues.length === 0) return;
     const chunks = orderedWindowChunks(activeCueIdx, cues.length);
     for (const chunkIdx of chunks) {
@@ -164,5 +170,5 @@ export function useTranslateLines(
     setRetryToken((n) => n + 1);
   }, []);
 
-  return { translated, loading, progress, error, retry };
+  return ownerId && resultKey===resetKey ? { translated, loading, progress, error, retry } : {translated:new Map(),loading:false,progress:0,error:null,retry};
 }

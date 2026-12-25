@@ -20,6 +20,8 @@ export interface TranslateRequest {
   /** Base URL of the Python backend. */
   apiBaseUrl: string;
   signal?: AbortSignal;
+  ownerId: string | null;
+  fetcher: (input: string, init?: RequestInit) => Promise<Response>;
 }
 
 const TIMEOUT_MS = 30_000;
@@ -33,8 +35,8 @@ const TIMEOUT_MS = 30_000;
  */
 const cache = new Map<string, string>();
 
-function cacheKey(l1: string, l2: string, text: string): string {
-  return `${l1}\u0000${l2}\u0000${text}`;
+function cacheKey(ownerId: string, l1: string, l2: string, text: string): string {
+  return `${ownerId}\u0000${l1}\u0000${l2}\u0000${text}`;
 }
 
 /** Drop the cache. Exported for tests, which must not leak state between cases. */
@@ -54,41 +56,42 @@ export async function translateTexts({
   l1,
   l2,
   apiBaseUrl,
-  signal,
+  signal, ownerId, fetcher,
 }: TranslateRequest): Promise<string[] | null> {
+  if (!ownerId || signal?.aborted) return null;
   if (texts.length === 0) return [];
   // Same language: nothing to translate, and the backend would echo anyway.
   if (l1 === l2) return texts;
 
-  const missing = texts.filter((t) => t.trim() && !cache.has(cacheKey(l1, l2, t)));
+  const missing = texts.filter((t) => t.trim() && !cache.has(cacheKey(ownerId, l1, l2, t)));
   if (missing.length === 0) {
-    return texts.map((t) => cache.get(cacheKey(l1, l2, t)) ?? t);
+    return texts.map((t) => cache.get(cacheKey(ownerId, l1, l2, t)) ?? t);
   }
 
   try {
     const base = apiBaseUrl.replace(/\/+$/, '');
-    const res = await fetch(`${base}/translate_array`, {
+    const res = await fetcher(`${base}/translate_array`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ texts: missing, l1, l2 }),
       signal: signal ?? AbortSignal.timeout(TIMEOUT_MS),
     });
-    if (!res.ok) return null;
+    if (!res.ok || signal?.aborted) return null;
 
     const data = (await res.json()) as { translated_texts?: unknown };
     const translated = Array.isArray(data.translated_texts) ? data.translated_texts : null;
     // A short response would silently misalign translations with their sources,
     // so a mismatch is treated as a failure rather than partially applied.
-    if (!translated || translated.length !== missing.length) return null;
+    if (signal?.aborted || !translated || translated.length !== missing.length) return null;
 
     missing.forEach((source, i) => {
       const value = translated[i];
       if (typeof value === 'string' && value.trim()) {
-        cache.set(cacheKey(l1, l2, source), value);
+        cache.set(cacheKey(ownerId, l1, l2, source), value);
       }
     });
 
-    return texts.map((t) => cache.get(cacheKey(l1, l2, t)) ?? t);
+    return texts.map((t) => cache.get(cacheKey(ownerId, l1, l2, t)) ?? t);
   } catch {
     // Offline, timeout, aborted, CORS — all the same outcome from here.
     return null;

@@ -832,6 +832,7 @@ function SidePanelApp() {
 
   const pageTranslationContent = activeTab === 'page-translation' ? (
       <PageTranslationPanel
+        onRequireLogin={()=>openPageModal({kind:'login'})}
         tabId={tabId}
         l1Code={pageState?.l1Code || l1Code}
         l2Code={pageState?.l2Code || l2Code}
