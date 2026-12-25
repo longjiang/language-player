@@ -38,7 +38,7 @@ import { Button } from './ui/button';
 import { log, logwarn, logerr, t } from '../i18n';
 import { applySpeechToUtterance, loadSpeechSettings } from '../extension-settings';
 import { languageName } from '../language-names';
-import { chatOnce, type ChatTurn } from '../ai-chat';
+import { chatOnce, assistantReplyDisplayText, type ChatTurn } from '../ai-chat';
 import { RareGlyphText } from '../rare-glyph';
 
 // ── Types ──────────────────────────────────────────────────────────────────
@@ -1117,7 +1117,7 @@ export const DictionaryCard: React.FC<DictionaryCardProps> = ({
   /** Copy a reply and flash its icon into a check (web `handleCopy` parity:
    *  same 1.5 s confirmation, same failure log). */
   const handleCopyReply = useCallback((id: string, text: string) => {
-    navigator.clipboard.writeText(text).then(() => {
+    navigator.clipboard.writeText(assistantReplyDisplayText('assistant',text)).then(() => {
       setCopiedId(id);
       if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
       copyTimerRef.current = setTimeout(() => setCopiedId(null), 1500);
@@ -1335,7 +1335,7 @@ export const DictionaryCard: React.FC<DictionaryCardProps> = ({
                       className={`lpv-chat-turn lpv-chat-${message.role}${message.failed ? ' is-failed' : ''}`}
                     >
                       {message.text
-                        ? <Markdown text={message.text} onCodeClick={message.role === 'assistant' ? onLookupWord : undefined} />
+                        ? <Markdown text={assistantReplyDisplayText(message.role,message.text,chatBusy&&message.id===lastAssistantId)} onCodeClick={message.role === 'assistant' ? onLookupWord : undefined} />
                         : message.failed
                           ? <span className="lpv-chat-failed">{t('aiChatReplyFailed')}</span>
                           : <div className="lpv-explain-loading"><span className="lpv-spinner lpv-spinner-sm" /> {t('gettingAiResponse')}</div>}

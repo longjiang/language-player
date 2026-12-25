@@ -54,6 +54,10 @@ another meaning. This recovery is independent of AI lemma guesses.
 - On a narrow phone and browser, select External Search with Context and all entry tools available. Verify the active label is readable and all inactive icons remain reachable. Widen the popup and verify all labels return when they fit.
 - Test both themes, long labels and phonetic text, RTL, touch and keyboard focus, and the phone keyboard with search and AI follow-ups.
 
+## Explain contextual metadata (2026-12-25 polish)
+
+The Explain tab renders the learner-facing explanation, never the leading bare `LEMMA: ... | ...` machine protocol line. Apply the single leading-line presentation projection defined in [SPEC-035](035-ai-explanation-follow-ups.md#contextual-lemma-protocol-is-not-explanation-text-2026-12-25) on web, mobile and extension, including streamed partial-prefix/header and cached replies. The existing contextual lemma/POS resolver still consumes the raw model response and raw history/cache remain intact. Keep body mentions of lemma, inline dictionary links and other markdown; the Copy action copies visible explanation text only. This does not alter the dictionary entry header or its displayed lemma.
+
 ## Vocabulary bookmark state (2026-12-23 polish)
 
 The same plain bookmark glyph represents the selected vocabulary record on

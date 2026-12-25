@@ -6,7 +6,7 @@
 - **Feature**: Multi-turn "Ask AI" follow-ups on the DeepSeek explanation card — free-form input plus preset aspect buttons
 - **Status**: complete (web + mobile; Chrome extension, 2026-12-09 in `e5750148e`/`6630f0ad2`/`9de831cc7`) — extension items SPEC-135 EXT-22..25 (EXT-24 deferred by product decision)
 - **Created**: 2026-08-03
-- **Last Updated**: 2026-12-09 — Chrome extension added to scope
+- **Last Updated**: 2026-12-25 — contextual lemma protocol presentation (web, mobile and extension)
 - **ROADMAP Phase**: Phase 4 — Dictionary
 - **Scope**: Web (Next.js), Mobile (React Native/Expo), Python (Flask), Chrome extension (`apps/chrome-extension` dictionary popup `DictionaryCard` and the line-explanation surface)
 - **Related specs**: [SPEC-135](135-chrome-extension-web-parity.md) (Chrome extension parity program — the extension's AI surface is EXT-22/EXT-23/EXT-24/EXT-25), [SPEC-033](033-selection-actions.md) (the tokenized-text action menu this spec extends)
@@ -37,6 +37,17 @@ The completion provider is selected by Flask (ARCH-003), including for streaming
   removed. Copy copies that reply's text.
 - Preset prompts reuse the same backtick formatting instruction as the main prompt, so L2 words and examples stay tokenized and clickable.
 - When there is a context sentence, it is included in the prompt; the dictionary entry page (no context) uses the generic variants.
+
+### Contextual lemma protocol is not explanation text (2026-12-25)
+
+For a contextual dictionary Explain request, the response may begin with a machine-readable plain-text line of the form `LEMMA: <citation form> | <English part of speech>`. Its purpose is to help the existing contextual dictionary-candidate resolver; it is not a user-visible heading or explanation.
+
+- Apply the shared display projection at the assistant-reply rendering and Copy boundaries on web, native mobile and Chrome extension. Remove only the **first leading bare protocol line** (case-insensitive, allowing leading blank whitespace). Render the remaining explanation normally through the existing Markdown, inline vocabulary/quote and other interactive content. Ordinary later uses of “lemma” and literal `LEMMA:` lines in the explanation body remain unchanged; user-authored turns and replies without this leading metadata remain intact.
+- During streaming, withhold a partial protocol prefix/header (including across arbitrary chunk boundaries) until it can be classified or its line is complete. Render useful body text progressively as before, with the existing loading affordance while only metadata is available. Do not briefly flash the machine header, even on a cached reply or regeneration.
+- Keep the full raw assistant response in the existing parsing, cache and conversation history pipeline, including contextual lemma/POS extraction and subsequent requests. This is a presentation-only change; do not change the prompt protocol, API/SSE shape, cache keys, provider routing, contextual dictionary selection, or raw transcript persisted for follow-ups. Copy should contain only visible assistant explanation text, not the hidden protocol line.
+- Regression: streamed `L` → `LEMMA:` → header/line ending → body, leading blanks/CRLF, cached completed replies, ordinary markdown and later literal lemma mentions, and an existing parser fixture with valid contextual lemma/POS. Assert raw response and next-turn history are unchanged, while Render/Copy output contains no leading metadata. Test each platform's actual explanation presentation path, including existing interactive examples.
+
+**Local verification (2026-12-25):** the shared `contextualLemmaDisplayText` helper in `packages/utils/src/popup-lookup-cache.ts` passed 6/6 tests. Web Explain stream/restore/follow-up presentation and raw parser/history passed 5/5 focused tests. Native `components/dictionary/AiExplanation.tsx` passed the presentation-consumer regression (1/1) and full mobile TypeScript; Markdown, quote chips, timestamps and Copy are based on the visible text and the spinner remains until a visible body arrives. Chrome extension dictionary Explain rendering/clipboard and raw history passed 43/43 focused tests, including two new presentation cases; the extension currently assembles the SSE response before displaying it, so the shared partial-prefix guard is tested without claiming progressive extension playback. No release or device/provider QA is implied by these local checks.
 
 ### Regenerate rewrites history (one live branch)
 

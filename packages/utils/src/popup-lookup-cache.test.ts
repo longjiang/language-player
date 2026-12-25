@@ -1,5 +1,5 @@
 import { describe,it,expect,vi } from 'vitest';
-import { cachedPopupTranslation, parseContextLemma, parseContextLemmaPos, contextLemmaKey, storeContextLemma, readContextLemma, popupLookupTexts, popupLookupKey, storePopupResult, readPopupResult, relevantPopupFallback } from './popup-lookup-cache';
+import { cachedPopupTranslation, parseContextLemma, parseContextLemmaPos, contextualLemmaDisplayText, contextLemmaKey, storeContextLemma, readContextLemma, popupLookupTexts, popupLookupKey, storePopupResult, readPopupResult, relevantPopupFallback } from './popup-lookup-cache';
 import type { DictionaryEntry } from '@langplayer/shared';
 const card = (head:string, match_type:DictionaryEntry['match_type']) => ({head,match_type,id:head} as DictionaryEntry);
 describe('popup session lookup',()=>{
@@ -32,5 +32,23 @@ describe('popup session lookup',()=>{
    expect(parseContextLemmaPos('LEMMA: vela | noun\nCandle.')).toBe('noun');
    expect(parseContextLemma('LEMMA: gis\nChalk.')).toBe('gis');
    expect(parseContextLemma('LEMMA: {"invalid": true}\n')).toBeNull();
+ });
+});
+
+describe('contextual lemma display boundary',()=>{
+ it('suppresses split streaming first line without exposing partial header',()=>{
+   for(const chunk of ['', 'L', 'LE', 'LEMMA', 'LEMMA:', 'LEMMA: chino | no'])expect(contextualLemmaDisplayText(chunk,true)).toBe('');
+   expect(contextualLemmaDisplayText('LEMMA: chino | noun\n',true)).toBe('');
+   expect(contextualLemmaDisplayText('LEMMA: chino | noun\n\nThis means',true)).toBe('This means');
+ });
+ it('hides leading metadata from completed/cached text but preserves body and parser input',()=>{
+   const raw='\nLEMMA: chino | noun\r\n\r\nA noun.\nLEMMA: ordinary text in body';
+   expect(contextualLemmaDisplayText(raw)).toBe('A noun.\nLEMMA: ordinary text in body');
+   expect(parseContextLemma(raw)).toBe('chino');
+   expect(parseContextLemmaPos(raw)).toBe('noun');
+   expect(contextualLemmaDisplayText('Lemma is a citation form.')).toBe('Lemma is a citation form.');
+   expect(contextualLemmaDisplayText('Lem',false)).toBe('Lem');
+   expect(contextualLemmaDisplayText('Lemon',true)).toBe('Lemon');
+   expect(contextualLemmaDisplayText('LEMMA: chino | noun')).toBe('');
  });
 });

@@ -36,6 +36,18 @@ export function parseContextLemmaPos(text:string):string|undefined {
   const match = text.match(/^\s*LEMMA:[^\r\n|]+\|\s*([a-z ]+)\r?\n/i);
   return match?.[1]?.trim().toLowerCase();
 }
+/** Only the assistant display/copy boundary strips protocol metadata.
+ * Keep raw streamed/cache content intact for parseContextLemma and history.
+ * Hold an unfinished leading prefix until we can distinguish it from prose. */
+export function contextualLemmaDisplayText(text:string,streaming=false):string {
+  const candidate=text.trimStart();
+  const lead='LEMMA:';
+  if(streaming&&lead.toLowerCase().startsWith(candidate.toLowerCase()))return '';
+  if(!/^LEMMA:/i.test(candidate))return text;
+  const end=candidate.indexOf('\n');
+  if(end<0)return '';
+  return candidate.slice(end+1).replace(/^(?:[ \t]*\r?\n)+/,'');
+}
 export const contextualLemmaInstruction = '\n\nStart the response with one plain-text line exactly in the format LEMMA: <dictionary citation form of the selected word or expression IN THIS SENTENCE> | <English part of speech, e.g. noun, adjective, verb, phrase>. For a plural noun use its singular, for an inflected verb its infinitive, for a fixed phrase its canonical phrase. Ignore a proposed dictionary head if it does not fit the selected text. Do not translate the lemma. Then explain normally.';
 
 /** The fallback endpoint may return substring-only guesses for spaced languages. */

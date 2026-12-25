@@ -231,3 +231,19 @@ describe('AiExplanation restored session (storageKey)', () => {
     expect(sent[1]!.content).toBe(INITIAL_REPLY);
   });
 });
+
+it('renders a contextual explanation without its metadata but preserves raw lemma and transcript',async()=>{
+  const raw='LEMMA: 加わる | verb\n\n'+INITIAL_REPLY;
+  vi.stubGlobal('fetch',vi.fn(async(url:string,init?:RequestInit)=>{
+    const body=init?.body?JSON.parse(String(init.body)):{};
+    requests.push({url:String(url),body});
+    return new Response(sse(raw),{status:200,headers:{'Content-Type':'text/event-stream'}});
+  }));
+  const onContextLemma=vi.fn();
+  renderCard({onContextLemma});
+  await openCard();
+  expect(screen.queryByText(/LEMMA:/)).toBeNull();
+  expect(onContextLemma).toHaveBeenCalledWith('加わる','verb');
+  const followUp=await sendFollowUp('再举一个例子',2);
+  expect(followUp.body.messages![1]!.content).toBe(raw);
+});

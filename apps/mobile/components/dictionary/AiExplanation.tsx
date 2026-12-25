@@ -1,4 +1,4 @@
-import { parseContextLemma, parseContextLemmaPos, contextualLemmaInstruction } from '@langplayer/utils';
+import { parseContextLemma, parseContextLemmaPos, contextualLemmaInstruction, contextualLemmaDisplayText } from '@langplayer/utils';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, ActivityIndicator, TextInput, KeyboardAvoidingView, Platform } from 'react-native';
 import { Pressable } from '@/components/ui/pressable';
@@ -1005,7 +1005,9 @@ export function AiExplanation({ onContextLemma, word, contextForm, contextText, 
   const handleCopy = useCallback(async (messageId: number) => {
     const target = messages.find((m) => m.id === messageId);
     if (!target?.text) return;
-    await Clipboard.setStringAsync(target.text);
+    const displayText=target.role==='assistant'?contextualLemmaDisplayText(target.text):target.text;
+    if(!displayText.trim())return;
+    await Clipboard.setStringAsync(displayText);
     setCopiedId(messageId);
     if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
     copyTimerRef.current = setTimeout(() => setCopiedId(null), 1500);
@@ -1187,8 +1189,10 @@ export function AiExplanation({ onContextLemma, word, contextForm, contextText, 
             between a user follow-up bubble and the AI response that follows
             is always visible, independent of container space-y support. */}
         <View>
-          {messages.map((message) =>
-            message.role === 'user' ? (
+          {messages.map((message) => {
+            const streaming = loading && message.id === streamingId;
+            const displayText = contextualLemmaDisplayText(message.text, streaming);
+            return message.role === 'user' ? (
               <View key={message.id} className="mb-3 items-end">
                 <View className="max-w-[85%] rounded-2xl rounded-br-sm bg-primary px-3 py-2">
                   <Text className="text-sm text-primary-foreground">{message.label}</Text>
@@ -1202,9 +1206,9 @@ export function AiExplanation({ onContextLemma, word, contextForm, contextText, 
                       <ActivityIndicator size="small" color={ICON_MUTED} />
                       <Text className="text-xs text-muted-foreground">{t('msg.getting_ai_response')}</Text>
                     </View>
-                  ) : loading && message.id === streamingId && !message.text ? (
+                  ) : streaming && !displayText.trim() ? (
                     <ActivityIndicator size="small" color={ICON_MUTED} />
-                  ) : !message.text && (message.examples?.length ?? 0) === 0 ? (
+                  ) : !displayText.trim() && (message.examples?.length ?? 0) === 0 ? (
                     // A finished reply with no text at all used to render as a
                     // silent empty bubble (the reported bug). Say so instead,
                     // and leave the regenerate button as the way out.
@@ -1226,15 +1230,15 @@ export function AiExplanation({ onContextLemma, word, contextForm, contextText, 
                         </Text>
                       );
                     })()
-                  ) : quoteChips && onQuotePress && message.text ? (
-                    renderInlineQuotes(message.text)
-                  ) : onTimestampPress && message.text ? (
-                    renderTimestampedText(message.text)
+                  ) : quoteChips && onQuotePress && displayText ? (
+                    renderInlineQuotes(displayText)
+                  ) : onTimestampPress && displayText ? (
+                    renderTimestampedText(displayText)
                   ) : (
                     <MarkdownExplanation
-                      text={message.text}
+                      text={displayText}
                       l2Code={l2Lang.code}
-                      streaming={loading && message.id === streamingId}
+                      streaming={streaming}
                     />
                   )}
                   {(message.examples?.length ?? 0) > 0 && (
@@ -1287,7 +1291,7 @@ export function AiExplanation({ onContextLemma, word, contextForm, contextText, 
                   )}
                   <Button
                     onPress={() => handleCopy(message.id)}
-                    disabled={loading || message.loading || !message.text}
+                    disabled={loading || message.loading || !displayText.trim()}
                     variant="ghost"
                     size="icon"
                     accessibilityLabel={t('action.copy')}
@@ -1300,8 +1304,8 @@ export function AiExplanation({ onContextLemma, word, contextForm, contextText, 
                   </Button>
                 </View>
               </View>
-            ),
-          )}
+            );
+          })}
         </View>
 
         {error && (

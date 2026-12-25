@@ -1,5 +1,5 @@
 'use client';
-import { parseContextLemma, parseContextLemmaPos, contextualLemmaInstruction } from '@langplayer/utils';
+import { parseContextLemma, parseContextLemmaPos, contextualLemmaDisplayText, contextualLemmaInstruction } from '@langplayer/utils';
 
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useLanguage } from '@/providers/language-provider';
@@ -920,7 +920,7 @@ export function AiExplanation({ onContextLemma, word, contextText, contextForm, 
 
   const handleCopy = useCallback(async (messageId: number) => {
     const target = messages.find((m) => m.id === messageId);
-    const text = target?.text;
+    const text = target?.text ? contextualLemmaDisplayText(target.text) : undefined;
     if (!text) return;
     try {
       await navigator.clipboard.writeText(text);
@@ -1106,6 +1106,7 @@ export function AiExplanation({ onContextLemma, word, contextText, contextForm, 
             ) : (
               (() => {
                 const streamingThis = loading && message.id === streamingId;
+                const displayText=contextualLemmaDisplayText(message.text??'',streamingThis);
                 const examplesLoading = Boolean(message.loading);
                 if (
                   !message.text &&
@@ -1126,7 +1127,7 @@ export function AiExplanation({ onContextLemma, word, contextText, contextForm, 
                 }
                 const isExamplesMessage = (message.examples?.length ?? 0) > 0;
                 const quoteChipsConfig =
-                  readerQuoteChipsConfig && message.text ? readerQuoteChipsConfig : undefined;
+                  readerQuoteChipsConfig && displayText ? readerQuoteChipsConfig : undefined;
                 return (
                   <div key={message.id} className="flex justify-start">
                     <div className="max-w-[95%]">
@@ -1136,12 +1137,12 @@ export function AiExplanation({ onContextLemma, word, contextText, contextForm, 
                         <Loader2 className="h-3.5 w-3.5 animate-spin" />
                         {t('msg.getting_ai_response')}
                       </div>
-                    ) : loading && message.id === streamingId && !message.text ? (
+                    ) : streamingThis && !displayText ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin text-muted-foreground" />
-                    ) : message.text ? (
+                    ) : displayText ? (
                       <div className="prose prose-sm max-w-none dark:prose-invert text-sm leading-relaxed">
                         <MarkdownExplanation
-                          text={message.text}
+                          text={displayText}
                           l2Code={l2.code}
                           streaming={loading && message.id === streamingId}
                           quoteChips={quoteChipsConfig}

@@ -12,10 +12,16 @@
 import { apiFetch } from './api-fetch';
 import { API_BASE } from './api-config';
 import { log } from './i18n';
+import { contextualLemmaDisplayText } from '@langplayer/utils';
 
 export interface ChatTurn {
   role: 'user' | 'assistant';
   content: string;
+}
+
+/** Presentation only. Raw assistant turns remain untouched for history. */
+export function assistantReplyDisplayText(role:'user'|'assistant',text:string,streaming=false):string{
+  return role==='assistant'?contextualLemmaDisplayText(text,streaming):text;
 }
 
 /**
