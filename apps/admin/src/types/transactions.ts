@@ -22,6 +22,11 @@ export interface TransactionRow {
   product: string | null;
   /** Signed in the row currency. Regular estimates never enter the totals. */
   price: number | null;
+  usdAmount?: number | null;
+  usdAmountCents?: number | null;
+  fxRate?: string | null;
+  fxRateDate?: string | null;
+  fxSource?: string | null;
   priceSource: TransactionPriceSource;
   currency: string;
   paymentProcessor: string | null;
@@ -35,6 +40,8 @@ export interface TransactionSummary {
     gross: number; refunds: number; chargebacks: number; adjustments: number;
     net: number; payments: number;
   }>;
+  usdTotals?: TransactionSummary['byCurrency'][string];
+  missingFx?: number;
   unverified: number;
   count: number;
   totalSales: number;

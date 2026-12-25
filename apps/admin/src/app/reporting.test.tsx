@@ -84,3 +84,14 @@ it('keeps both payments and the linked reversal visible and passes currency to l
   expect(api.mock.calls[2]?.[0]).toContain('currency=EUR');
   expect(api.mock.calls[2]?.[0]).not.toMatch(/limit=|offset=/);
 });
+
+
+it('shows combined estimated USD and the original foreign transaction amount', async () => {
+  const converted = {...summary, usdTotals: {...totals, gross: 104, net: 101}, missingFx: 0};
+  const convertedRows = transactions.map(r => r.currency === 'EUR' ? {...r, usdAmount: 9, fxRateDate: '2025-05-01'} : r);
+  api.mockResolvedValue(Response.json({summary: converted, transactions: convertedRows, total: 4, offset: 0}));
+  render(<TransactionsPage />);
+  expect(await screen.findByText('≈ $101.00')).toBeTruthy();
+  expect(screen.getByText('≈ $9.00')).toBeTruthy();
+  expect(screen.getAllByText('EUR 8.00').length).toBeGreaterThan(0);
+});

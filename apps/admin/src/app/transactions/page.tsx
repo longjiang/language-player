@@ -475,8 +475,13 @@ export default function TransactionsPage() {
                       </td>
                       <td className="whitespace-nowrap px-3 py-3 text-right tabular-nums">
                         <div className={cn(row.kind === 'refund' && 'text-destructive')}>
-                          {row.price == null ? '—' : (row.priceSource === 'regular' ? '≈ ' : '') + money(row.price, row.currency, true)}
+                          {row.currency !== 'USD' && row.usdAmount !== undefined
+                            ? row.usdAmount == null ? '—' : '≈ ' + money(row.usdAmount, 'USD', true)
+                            : row.price == null ? '—' : (row.priceSource === 'regular' ? '≈ ' : '') + money(row.price, row.currency, true)}
                         </div>
+                        {row.currency !== 'USD' && row.usdAmount !== undefined && row.price != null && (
+                          <div className="text-xs text-muted-foreground" title={row.fxRateDate ?? undefined}>{money(row.price, row.currency)}</div>
+                        )}
                         {(row.kind !== 'payment' || row.renewal) && (
                           <div className={cn('text-xs', row.kind === 'refund' ? 'text-destructive' : 'text-muted-foreground')}><EventLabel row={row} /></div>
                         )}

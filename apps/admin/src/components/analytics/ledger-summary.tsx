@@ -25,22 +25,22 @@ export function LedgerSummary({ summary, compact = false }: { summary: Transacti
   const t = useT();
   if (compact) {
     const entries = Object.entries(summary.byCurrency);
-    const primary = entries.find(([currency]) => currency === 'USD') ?? entries[0];
+    const primary: [string, TransactionSummary['byCurrency'][string]] | undefined = summary.usdTotals ? ['USD', summary.usdTotals] : entries.find(([currency]) => currency === 'USD') ?? entries[0];
     const other = entries.filter(entry => entry !== primary);
-    const renderCurrency = ([currency, totals]: [string, TransactionSummary['byCurrency'][string]]) => (
+    const renderCurrency = ([currency, totals]: [string, TransactionSummary['byCurrency'][string]], estimated = false) => (
         <div key={currency} className="rounded-lg border border-border bg-muted/20 p-3 sm:p-4">
           <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3">
             <div className="col-span-2 min-w-0 sm:col-span-1">
               <dt className="text-xs font-medium text-muted-foreground">{t('label.ledger_net')} · {currency}</dt>
-              <dd className="mt-1 text-2xl font-semibold tracking-tight tabular-nums">{money(totals.net, currency, true)}</dd>
+              <dd className="mt-1 text-2xl font-semibold tracking-tight tabular-nums">{estimated ? '≈ ' : ''}{money(totals.net, currency, true)}</dd>
             </div>
             <div className="min-w-0">
               <dt className="text-xs font-medium text-muted-foreground">{t('label.ledger_gross')} ({totals.payments})</dt>
-              <dd className="mt-1 font-semibold tabular-nums">{money(totals.gross, currency, true)}</dd>
+              <dd className="mt-1 font-semibold tabular-nums">{estimated ? '≈ ' : ''}{money(totals.gross, currency, true)}</dd>
             </div>
             <div className="min-w-0">
               <dt className="text-xs font-medium text-muted-foreground">{t('label.ledger_refund')}</dt>
-              <dd className={totals.refunds ? 'mt-1 font-semibold tabular-nums text-destructive' : 'mt-1 font-semibold tabular-nums'}>{money(-totals.refunds || 0, currency, true)}</dd>
+              <dd className={totals.refunds ? 'mt-1 font-semibold tabular-nums text-destructive' : 'mt-1 font-semibold tabular-nums'}>{estimated && totals.refunds ? '≈ ' : ''}{money(-totals.refunds || 0, currency, true)}</dd>
             </div>
           </dl>
           <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground tabular-nums">
@@ -51,17 +51,18 @@ export function LedgerSummary({ summary, compact = false }: { summary: Transacti
     );
     return (
       <div className="space-y-3">
-        {primary && renderCurrency(primary)}
+        {primary && renderCurrency(primary, Boolean(summary.usdTotals && entries.some(([currency]) => currency !== 'USD')))}
         {other.length > 0 && (
           <details className="rounded-lg border border-border px-3 py-2 text-sm">
             <summary className="cursor-pointer select-none text-muted-foreground">
               {t('label.other')} · {t('label.ledger_currency')} ({other.length})
             </summary>
-            <div className="mt-3 space-y-2">{other.map(renderCurrency)}</div>
+            <div className="mt-3 space-y-2">{other.map(entry => renderCurrency(entry))}</div>
           </details>
         )}
         <p className="text-xs text-muted-foreground">
           {t('label.transactions')} {summary.count - summary.unverified} · {t('label.email_unverified')} {summary.unverified}
+          {!!summary.missingFx && <span> · FX {t('label.email_unverified')} {summary.missingFx}</span>}
         </p>
       </div>
     );
