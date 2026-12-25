@@ -35,7 +35,7 @@ const summary = { count: 4, unverified: 0, byCurrency: {
 const payment = { id: 1, status: 'active', product: 'lifetime', currency: 'USD',
   kind: 'payment', priceSource: 'ledger', date: '2025-05-01T12:00:00Z' };
 const transactions = [
-  { ...payment, eventId: '1', price: 42 },
+  { ...payment, eventId: '1', price: 42, status: 'draft' },
   { ...payment, eventId: '2', price: 53 },
   { ...payment, eventId: '3', price: -3, kind: 'refund', originalEventId: '2' },
   { ...payment, id: 2, product: 'monthly', eventId: '4', currency: 'EUR', price: 8, renewal: true, autoRenews: true },
@@ -68,6 +68,7 @@ it('keeps both payments and the linked reversal visible and passes currency to l
   expect(container.querySelectorAll('tbody tr')).toHaveLength(4);
   expect(screen.queryByText('label.charged')).toBeNull();
   expect(screen.queryByText('label.status_active')).toBeNull();
+  expect(screen.queryByText('label.status_draft')).toBeNull();
   expect(screen.getAllByLabelText('label.auto_renews')).toHaveLength(1);
   expect(screen.getByText('→ #2')).toBeTruthy();
   expect(screen.getAllByText('-$3.00')).toHaveLength(2);

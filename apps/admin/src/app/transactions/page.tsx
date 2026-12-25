@@ -482,7 +482,7 @@ export default function TransactionsPage() {
                               <Repeat className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
                             </span>
                           )}
-                          {row.status && row.status !== 'active' && (
+                          {row.status && row.status !== 'active' && row.status !== 'draft' && (
                             <Badge variant="secondary">
                               {['active', 'cancelled', 'draft', 'expired'].includes(row.status)
                                 ? t('label.status_' + row.status) : row.status}
