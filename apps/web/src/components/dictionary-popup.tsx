@@ -15,7 +15,7 @@ import type { PopupContextRange } from '@langplayer/utils';
 import { translateText } from '@/lib/translate';
 import { useT } from '@/hooks/use-t';
 import { useNetworkOnline } from '@/hooks/use-network-online';
-import { usePopupTranslationPreference } from '@/hooks/use-popup-translation-preference';
+import { useSettingsContext } from '@/providers/settings-provider';
 import { useGlyphLang } from '@/hooks/use-glyph-lang';
 import { useSavedWordsContext } from '@/providers/saved-words-provider';
 import { removeCardFromStorage } from '@/hooks/use-srs';
@@ -31,7 +31,6 @@ import { DictionaryEntryTabs } from './dictionary-entry-tabs';
 import { SpeakButton } from './speak-button';
 import { SaveButton } from './save-button';
 import { SearchField } from '@/components/ui/search-field';
-import { Switch } from './ui/switch';
 import { DictionaryEntryCardSkeleton } from '@/components/dictionary/dictionary-entry-card-skeleton';
 import { buildEntryRoute } from '@/lib/entry-route';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
@@ -82,7 +81,8 @@ function ContextSentenceSection({ context, surface, highlightRange, l2Code, l1Co
   l1Code: string;
 }) {
   const t = useT();
-  const [shown, setShown] = usePopupTranslationPreference();
+  const { getL2, loaded } = useSettingsContext();
+  const shown = loaded && getL2(l2Code).display.translation;
   const [translation, setTranslation] = useState<string | null | undefined>(undefined);
   const online = useNetworkOnline();
   const canTranslate = l1Code !== l2Code && (online || readerTranslation !== undefined);
@@ -101,15 +101,7 @@ function ContextSentenceSection({ context, surface, highlightRange, l2Code, l1Co
     <PopupContextPreview source={context} surface={surface} target={highlightRange} l2Code={l2Code}
       translation={shown && canTranslate ? line : undefined}
       wrapSource={content => <TextActionMenu text={context} l2Code={l2Code} l1Code={l1Code} noMargin>{content}</TextActionMenu>}
-      translationControl={canTranslate && (
-        <div className="flex shrink-0 items-center gap-2">
-          {t('action.translation')}
-          <Switch checked={shown} onCheckedChange={checked => {
-            if (checked && translation === null) setTranslation(undefined);
-            setShown(checked);
-          }} aria-label={t('action.translation')} />
-        </div>
-      )}>
+      >
       {(excerpt, start, collapsed, focus) => {
         const toSource = (range?: PopupContextRange) => range && { start: range.start + start, end: range.end + start };
         const visibleRange = focus && focus.end > start && focus.start < start + excerpt.length

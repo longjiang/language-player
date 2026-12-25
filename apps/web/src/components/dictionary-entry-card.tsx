@@ -334,7 +334,7 @@ export function DictionaryEntryCard({
   // default labeled button. The popup opts into the extra-small size via
   // `saveButtonSize="xs"`.
   const saveBtn = (size: 'xs' | 'sm' | 'icon' | 'popup-icon' | 'default' = 'icon') => saveContext ? (
-    <div onClick={(e) => e.stopPropagation()}>
+    <div className={!isFull && size === 'popup-icon' ? '-me-3' : undefined} onClick={(e) => e.stopPropagation()}>
       <SaveButton
         wordId={entry.id}
         entry={entry}

@@ -9,13 +9,15 @@ const cache = vi.hoisted(() => ({
   entriesByHead: undefined as Record<string,DictionaryEntry[]> | undefined,
   finish: undefined as (() => void) | undefined,
   translate: vi.fn(),
+  translationShown: true,
+  settingsLoaded: true,
   savedWords: {} as Record<string, { id: string; forms: string[]; context?: { form: string } }[]>,
 }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock('@/hooks/use-t', () => ({ useT: () => (key: string) => key }));
 vi.mock('@/hooks/use-glyph-lang', () => ({ useGlyphLang: () => 'es' }));
-vi.mock('@/hooks/use-popup-translation-preference', () => ({
-  usePopupTranslationPreference: () => [true, vi.fn()],
+vi.mock('@/providers/settings-provider', () => ({
+  useSettingsContext: () => ({ loaded: cache.settingsLoaded, getL2: (_code:string) => ({ display: { translation: cache.translationShown } }) }),
 }));
 vi.mock('@/hooks/use-saved-words', () => ({ normalizeInstances: () => [] }));
 vi.mock('@/hooks/use-srs', () => ({ removeCardFromStorage: vi.fn() }));
@@ -296,4 +298,31 @@ it.each([true, false])('recovers a missing saved noun by exact ID (matching resp
   } finally {
     view.unmount(); cache.savedWords = {}; cache.entriesByHead = undefined; vi.unstubAllGlobals();
   }
+});
+
+
+it('follows the language Settings translation switch without an independent popup switch or request while off', async () => {
+  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
+  cache.settingsLoaded=false;
+  cache.translationShown=true;
+  cache.translate.mockClear();
+  const props={token:{text:'frase',lemmas:[]},l1Code:'en',l2Code:'es',context:{form:'frase',text:'Esta frase no se había traducido.'},onClose:()=>{}};
+  const view=render(<DictionaryPopup {...props}/>);
+  try {
+    expect(view.queryByRole('switch',{name:'action.translation'})).toBeNull();
+    expect(cache.translate).not.toHaveBeenCalled();
+    cache.settingsLoaded=true;
+    cache.translationShown=false;
+    view.rerender(<DictionaryPopup {...props}/>);
+    expect(cache.translate).not.toHaveBeenCalled();
+    cache.translate.mockResolvedValueOnce('This sentence had not been translated.');
+    cache.translationShown=true;
+    await act(async()=>view.rerender(<DictionaryPopup {...props}/>));
+    expect(cache.translate).toHaveBeenCalledTimes(1);
+    expect(view.getByText('This sentence had not been translated.')).toBeTruthy();
+    cache.translationShown=false;
+    view.rerender(<DictionaryPopup {...props}/>);
+    expect(view.queryByText('This sentence had not been translated.')).toBeNull();
+    expect(cache.translate).toHaveBeenCalledTimes(1);
+  } finally {view.unmount();cache.translationShown=true;cache.settingsLoaded=true;cache.translate.mockClear();vi.unstubAllGlobals();}
 });

@@ -210,3 +210,5 @@ The owner authorized local implementation after the design discussion. The share
 - The local implementation is not authorization to perform a production release or migrate historical rows. No production changes are part of the local specification work.
 
 - 2026-12-25: owner authorized production backend/web rollout and mobile/extension releases. Deploy backend first; separate native/store builds and verify their status. The SPEC-154 draft is excluded from this release.
+
+- 2026-12-25 release: backend `c7f7e3e` live after fast-forward; 171 focused tests passed, existing deployed schema/RLS/unique constraints and advisory lock permissions verified read-only. Live health and dictionary lookup HTTP 200; anonymous saved-word/shelf metadata HTTP 401. A disposable PostgreSQL server was unavailable, so real concurrent test-DB writes remain unverified. Production provider remains official DeepSeek. Owner approved pushing the full repository for web deployment while holding iOS build 71 and extension submission.

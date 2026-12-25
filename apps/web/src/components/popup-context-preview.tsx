@@ -30,14 +30,13 @@ function measureLines(element: HTMLElement): PopupContextRange[] | undefined {
   return lines;
 }
 
-export function PopupContextPreview({ source, surface, target, translation, l2Code, wrapSource, translationControl, children }: {
+export function PopupContextPreview({ source, surface, target, translation, l2Code, wrapSource, children }: {
   source: string;
   surface: string;
   target?: PopupContextRange;
   translation?: string;
   l2Code: string;
   wrapSource: (content: ReactNode) => ReactNode;
-  translationControl?: ReactNode;
   children: (excerpt: string, start: number, collapsed: boolean, focus?: PopupContextRange) => ReactNode;
 }) {
   const t = useT();
@@ -128,8 +127,8 @@ export function PopupContextPreview({ source, surface, target, translation, l2Co
           </p>
         </div>
       )}
-      {(clipped || translationOverflow || translationControl) && (
-        <div className="flex items-center justify-between gap-2 py-1 text-sm text-muted-foreground">
+      {(clipped || translationOverflow) && (
+        <div className="flex items-center gap-2 py-1 text-sm text-muted-foreground">
           <div>
             {(clipped || translationOverflow) && (
               <button type="button" aria-expanded={expanded} aria-controls={id}
@@ -138,7 +137,6 @@ export function PopupContextPreview({ source, surface, target, translation, l2Co
               </button>
             )}
           </div>
-          {translationControl}
         </div>
       )}
     </div>

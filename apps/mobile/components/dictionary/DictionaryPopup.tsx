@@ -17,7 +17,6 @@ import { SaveButton } from '@/components/dictionary/SaveButton';
 import { DictionaryEntryTabs } from './DictionaryEntryTabs';
 import { SpeakButton } from './SpeakButton';
 import { SearchBar } from './SearchBar';
-import { Root as Switch } from '@/components/ui/switch';
 import {
   getCachedEntries,
   setCachedEntries,
@@ -41,7 +40,8 @@ import { useDictionaryContext } from '@/contexts/DictionaryContext';
 import { useEffectiveOffline } from '@/contexts/SyncStatusContext';
 import { useT } from '@/hooks/use-t';
 import { useSavedWords } from '@/hooks/use-saved-words';
-import { usePopupTranslationPreference } from '@/hooks/use-popup-translation-preference';
+import { useSettingsContext } from '@/contexts/SettingsContext';
+import { popupContextTranslationState } from '@/lib/popup-context-translation';
 import { useGlyphLang } from '@/hooks/use-glyph-lang';
 import { useResponsive } from '@/hooks/use-responsive';
 import { ExternalLink, Copy, Check, Search, ArrowLeft, X } from 'lucide-react-native';
@@ -66,11 +66,12 @@ function ContextSentenceSection({ context, surface, highlightRange, l2Code, l1Co
   offline?: boolean;
 }) {
   const t = useT();
-  const [shown, setShown] = usePopupTranslationPreference();
+  const { getL2, loaded } = useSettingsContext();
+  const enabled = getL2(baseCode(l2Code)).display.translation;
   const [translation, setTranslation] = useState<string | null | undefined>(undefined);
-  const canTranslate = l1Code !== l2Code && (!offline || readerTranslation !== undefined);
+  const translationState = popupContextTranslationState({enabled,settingsLoaded:loaded,l1Code,l2Code,offline,readerTranslation,translation});
   useEffect(() => {
-    if (!shown || !canTranslate || offline || readerTranslation !== undefined || translation !== undefined) return;
+    if (!translationState.fetch) return;
     let active = true;
     void cachedPopupTranslation(context,l1Code,l2Code,()=>fetch(`${PYTHON_API_URL}/translate`, {
       method: 'POST',
@@ -80,24 +81,16 @@ function ContextSentenceSection({ context, surface, highlightRange, l2Code, l1Co
       if (active) setTranslation(tr);
     }).catch(() => { if (active) setTranslation(null); });
     return () => { active = false; };
-  }, [shown, canTranslate, offline, readerTranslation, context, l1Code, l2Code, translation]);
+  }, [translationState.fetch, context, l1Code, l2Code]);
   const focus = popupContextFocus(context,surface,highlightRange);
   const line = readerTranslation ?? (readerTranslation === null || translation === undefined
     ? t('msg.loading') : translation || t('error.loading_failed'));
   return (
     <View className="pt-3">
       <PopupContextPreview source={context} surface={surface} target={focus} l2Code={l2Code}
-        translation={shown && canTranslate ? line : undefined}
+        translation={translationState.show ? line : undefined}
         wrapSource={content => <TextActionMenu text={context} l2Code={l2Code} l1Code={l1Code}>{content}</TextActionMenu>}
-        translationControl={canTranslate && (
-          <View className="flex-row items-center justify-end gap-2">
-            <Text className="text-sm text-muted-foreground">{t('action.translation')}</Text>
-            <Switch checked={shown} onCheckedChange={checked => {
-              if (checked && translation === null) setTranslation(undefined);
-              setShown(checked);
-            }} accessibilityLabel={t('action.translation')} />
-          </View>
-        )}>
+        >
         {(excerpt, start, collapsed, onRenderedLineCount) => {
           const absoluteRange = (range?: ContextRange | null) => range && { start: range.start + start, end: range.end + start };
           const visibleRange = focus && focus.end > start && focus.start < start + excerpt.length

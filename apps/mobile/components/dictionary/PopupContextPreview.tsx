@@ -8,14 +8,13 @@ import { useT } from '@/hooks/use-t';
 import { typeFaceFontFamily } from '@/lib/ruby-layout';
 import { ZOOM_TO_REM } from '@/lib/text-scale';
 
-export function PopupContextPreview({ source, surface, target, translation, l2Code, wrapSource, translationControl, children }: {
+export function PopupContextPreview({ source, surface, target, translation, l2Code, wrapSource, children }: {
   source: string;
   surface: string;
   target?: PopupContextRange | null;
   translation?: string;
   l2Code: string;
   wrapSource: (content: ReactNode) => ReactNode;
-  translationControl?: ReactNode;
   children: (excerpt: string, start: number, collapsed: boolean, onRenderedLineCount?: (count: number) => void) => ReactNode;
 }) {
   const t = useT();
@@ -91,7 +90,7 @@ export function PopupContextPreview({ source, surface, target, translation, l2Co
         <Text className="text-sm leading-relaxed text-muted-foreground" numberOfLines={expanded ? undefined : 2}>{translation}</Text>
       </View>
     )}
-    {(clipped || translationOverflow || translationControl) && (
+    {(clipped || translationOverflow) && (
       <View className="flex-row items-center justify-between gap-2 pt-3">
         <View>
           {(clipped || translationOverflow) && (
@@ -101,7 +100,6 @@ export function PopupContextPreview({ source, surface, target, translation, l2Co
             </Pressable>
           )}
         </View>
-        {translationControl}
       </View>
     )}
   </>;

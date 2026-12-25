@@ -30,6 +30,7 @@ import { fetchInflectedForms } from '../saved-words';
 import { captureExtensionContext } from '../saved-source';
 import { SavedContextCard } from './SavedContextCard';
 import { apiFetch } from '../api-fetch';
+import { useDictionaryContextTranslation } from '../use-dictionary-context-translation';
 import { Markdown } from './Markdown';
 import { ProBanner } from './ProBanner';
 import { Bookmark, BookmarkCheck, Check, ChevronDown, ChevronUp, Copy, Ellipsis, Globe, Image, Loader, Quote, RefreshCw, Sparkles, Volume2, X } from './Icons';
@@ -200,39 +201,10 @@ interface ContextCardProps {
 }
 
 function ContextSentenceCard({ contextText, l1Code, l2Code }: ContextCardProps) {
-  const [translation, setTranslation] = useState<string | null>(null);
-  const [translating, setTranslating] = useState(false);
+  const {translation, translating, enabled: canTranslate, retry: fetchTranslation} =
+    useDictionaryContextTranslation(contextText,l1Code,l2Code);
   const [menuOpen, setMenuOpen] = useState(false);
-  const fetchedRef = useRef(false);
   const menuRef = useRef<HTMLDivElement | null>(null);
-
-  const canTranslate = baseCode(l1Code) !== baseCode(l2Code);
-
-  // The card is mounted only while the "Context sentence" toggle is open, so
-  // fetch the L1 translation on mount (web fetches when the card expands).
-  const fetchTranslation = useCallback(() => {
-    if (fetchedRef.current || !canTranslate) return;
-    fetchedRef.current = true;
-    setTranslating(true);
-    apiFetch(`${API_BASE}/translate_array`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ texts: [contextText], l1: l1Code, l2: l2Code }),
-    })
-      .then(async (res) => {
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const data = await res.json();
-        const value = Array.isArray(data.translated_texts) ? data.translated_texts[0] : undefined;
-        setTranslation(value && value !== contextText ? value : null);
-      })
-      .catch((err: any) => {
-        logwarn('[DICT] context translation failed', { message: err?.message });
-        setTranslation(null);
-      })
-      .finally(() => setTranslating(false));
-  }, [contextText, l1Code, l2Code, canTranslate]);
-
-  useEffect(() => { fetchTranslation(); }, [fetchTranslation]);
 
   // Close the text-action menu on outside click / Escape.
   useEffect(() => {
@@ -264,10 +236,10 @@ function ContextSentenceCard({ contextText, l1Code, l2Code }: ContextCardProps) 
     setMenuOpen(false);
   }, [contextText, l2Code]);
 
-  const translateText = useCallback(() => {
+  const translateText = () => {
     fetchTranslation();
     setMenuOpen(false);
-  }, [fetchTranslation]);
+  };
 
   return (
     <div className="lpv-dict-context">

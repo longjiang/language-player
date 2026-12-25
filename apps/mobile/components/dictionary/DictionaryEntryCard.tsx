@@ -414,7 +414,15 @@ export function DictionaryEntryCard({
           </View>
           {!popup && badges}
           {srsDot}
-          {popup && !mergedPopupHeader && saveButton}
+          {/* Centering a 20pt bookmark in its 44pt target adds 12pt
+              of visual inset. Offset just the compact trailing target so
+              the glyph aligns with the card's 16pt leading text padding;
+              preserve the full 44pt hit area inside the card. */}
+          {popup && !mergedPopupHeader && saveButton && (
+            <View style={{ marginEnd: -12 }} testID="compact-dictionary-bookmark-inset">
+              {saveButton}
+            </View>
+          )}
         </View>
 
         {popup ? (
