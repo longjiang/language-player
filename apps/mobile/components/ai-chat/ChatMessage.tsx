@@ -1,3 +1,4 @@
+import { makeMobileSnippet } from '@/lib/saved-source-navigation';
 import React from 'react';
 import { Text, View } from 'react-native';
 import type {
@@ -46,6 +47,7 @@ function NarrationSegment({
             <View>
               <TokenizedText
                 text={segment.text}
+                ctx={{source:makeMobileSnippet('generated')}}
                 l2Code={l2Code}
                 textColor="text-muted-foreground"
               />
@@ -84,7 +86,7 @@ function DialogueSegment({
         ) : (
           <TextActionMenu fitContent text={segment.text} l2Code={l2Code} l1Code={l1Code}>
             <View className="rounded-2xl rounded-bl-md border border-border bg-card px-3.5 py-2">
-              <TokenizedText text={segment.text} l2Code={l2Code} />
+              <TokenizedText text={segment.text} l2Code={l2Code} ctx={{source:makeMobileSnippet('generated')}} />
             </View>
           </TextActionMenu>
         )}

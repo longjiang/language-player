@@ -1,3 +1,4 @@
+import { makeMobileSnippet } from '@/lib/saved-source-navigation';
 import React, { useMemo, useState } from 'react';
 import { Image, Pressable, Text, View } from 'react-native';
 import { createAssetResolver } from '@langplayer/textbooks';
@@ -107,7 +108,7 @@ export function PictureOptionTile({
       ) : null}
       {/* A spent option is dimmed (the tile carries `opacity-60`); React Native has no
           inherited strike-through for tokenized text, so the dim is the marker here. */}
-      <TokenizedText
+      <TokenizedText ctx={{source:makeMobileSnippet('textbook')}}
         text={item.label || item.letter}
         l2Code={l2Lang.code}
         inline
@@ -191,7 +192,7 @@ export function PictureOptionTile({
         </Text>
         {/* A spent option is dimmed (the tile carries `opacity-60`); React Native has no
             inherited strike-through for tokenized text, so the dim is the marker here. */}
-        <TokenizedText
+        <TokenizedText ctx={{source:makeMobileSnippet('textbook')}}
           text={item.label}
           l2Code={l2Lang.code}
           inline

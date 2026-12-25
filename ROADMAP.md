@@ -66,6 +66,8 @@
 
 ## Phase 4: Dictionary ✅
 
+- 🔄 [SPEC-153](docs/specs/153-saved-word-context-sources.md) — Unified context cards and navigable saved source references across web, mobile and extension (implemented locally; release QA pending).
+
 - [SPEC-148](docs/specs/148-tabbed-popup-dictionary.md) — Tabbed dictionary popup with context, entry tools and in-place search on web and mobile.
 
 - ✅ Tap-to-lookup (click a word → dictionary popup)

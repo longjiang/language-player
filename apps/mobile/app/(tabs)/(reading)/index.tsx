@@ -1,9 +1,11 @@
+import { makeMobileSource, findSavedQuote, peekSavedSourceIntent, finishSavedSourceIntent, type SourceIntent } from '@/lib/saved-source-navigation';
+import { useAuth } from '@/contexts/AuthContext';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { View, Text, Alert, ActivityIndicator, Keyboard } from 'react-native';
 import { KeyboardHeightSpacer } from '@/components/ui/keyboard-height-spacer';
 import * as DocumentPicker from 'expo-document-picker';
 import * as Clipboard from 'expo-clipboard';
-import { useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams, router } from 'expo-router';
 import { Pressable } from '@/components/ui/pressable';
 import { Button, buttonTextClass } from '@/components/ui/button';
 import { Input, Textarea } from '@/components/ui/input';
@@ -35,13 +37,14 @@ export default function ReaderScreen() {
   const t = useT();
   // Translation lines are PER-L2 (`l2[code].display.translation`).
   const showTranslation = getL2(l2Lang.code).display.translation;
-  const notes = useReaderNotes(l2Lang.code);
+  const { user }=useAuth();
+  const { noteId: noteIdParam, savedSource }=useLocalSearchParams<{ noteId?:string; savedSource?:string }>();
+  const notes = useReaderNotes(l2Lang.code,!!savedSource);
   // SPEC-146: the dashboard Notes widget (and its "Start a note" empty action)
   // deep-links here with `?noteId=<id>`; open that note once it is available.
-  const { noteId: noteIdParam } = useLocalSearchParams<{ noteId?: string }>();
   const urlNoteHandled = useRef<string | null>(null);
   useEffect(() => {
-    if (typeof noteIdParam !== 'string' || !noteIdParam.trim()) return;
+    if (savedSource || typeof noteIdParam !== 'string' || !noteIdParam.trim()) return;
     const requested = Number(noteIdParam);
     if (!Number.isFinite(requested) || requested === 0) return;
     // Run once per deep-link value: `selectNote` loads the note by id even
@@ -51,7 +54,7 @@ export default function ReaderScreen() {
     urlNoteHandled.current = noteIdParam;
     log('[LP Mobile] notes reader: opening note from URL', { noteId: requested });
     void notes.selectNote(requested);
-  }, [noteIdParam, notes]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [noteIdParam, savedSource, notes]); // eslint-disable-line react-hooks/exhaustive-deps
   const { isWide, sidebarOpen, setSidebarOpen, mobileOpen, setMobileOpen, toggle } = useSidebar();
   // Reader translation goes side-by-side from md (>=768px) — portrait iPads —
   // while the outer sidebar layout still switches at the wider breakpoint.
@@ -59,6 +62,17 @@ export default function ReaderScreen() {
 
   const [text, setText] = useState('');
   const [activeTab, setActiveTab] = useState<'edit' | 'read'>('edit');
+  const [sourceTarget,setSourceTarget]=useState<SourceIntent|null>(null);
+  const sourceHandled=useRef<string|null>(null);
+  const sourceStarted=useRef<string|null>(null);
+  const ownerRef=useRef(user?.id);ownerRef.current=user?.id;
+  useEffect(()=>{
+    if(!savedSource||!user||sourceStarted.current===savedSource)return;
+    const intent=peekSavedSourceIntent(savedSource,user.id,l2Lang.code,['note']);if(!intent)return;
+    sourceStarted.current=savedSource;setSourceTarget(intent);setInitialAnchor(null);setActiveTab('read');
+    void notes.selectNote(Number(intent.destination.id));
+  },[savedSource,user?.id,l2Lang.code,notes.selectNote]);
+  useEffect(()=>{if(sourceTarget&&sourceTarget.owner!==user?.id){setSourceTarget(null);notes.setCurrentNoteId(null);}},[sourceTarget,user?.id]);
   const [saving, setSaving] = useState(false);
   const [savedFlash, setSavedFlash] = useState(false);
   const [loadingSample, setLoadingSample] = useState(false);
@@ -166,14 +180,14 @@ export default function ReaderScreen() {
     setText(body);
     const asEdit = justCreatedRef.current || !body.trim();
     justCreatedRef.current = false;
-    setActiveTab(asEdit ? 'edit' : 'read');
+    setActiveTab(savedSource ? 'read' : asEdit ? 'edit' : 'read');
     if (asEdit) {
       // New/empty note — nothing to restore a position in.
       setInitialAnchor(null);
     } else {
       // Load saved anchor for this note
       (async () => {
-        const anchor = await getNoteAnchor(noteId);
+        const anchor = savedSource ? null : await getNoteAnchor(noteId);
         // The user may have opened another note while this was loading.
         if (sessionNoteIdRef.current === noteId) setInitialAnchor(anchor);
       })();
@@ -184,10 +198,10 @@ export default function ReaderScreen() {
   }, [notes.currentNote, notes.currentNoteId, notes.notes, text]);
 
   const handleAnchorChange = useCallback((anchor: string) => {
-    if (notes.currentNoteId != null) {
+    if (notes.currentNoteId != null && (!savedSource || sourceHandled.current===savedSource)) {
       saveNoteAnchor(notes.currentNoteId, anchor);
     }
-  }, [notes.currentNoteId]);
+  }, [notes.currentNoteId,savedSource]);
 
   const pagination = useEpubPagination({
     // Only tokenize/measure when the Read tab is actually visible — the
@@ -210,6 +224,18 @@ export default function ReaderScreen() {
     currentBlockIndex,
   });
 
+  useEffect(()=>{
+    if(!sourceTarget||!savedSource||sourceTarget.owner!==ownerRef.current||sourceHandled.current===savedSource)return;
+    if(notes.notesError&&notes.currentNoteId!==Number(sourceTarget.destination.id)){
+      sourceHandled.current=savedSource;finishSavedSourceIntent(savedSource);Alert.alert(t('msg.saved_source_unavailable'));router.back();return;
+    }
+    if(notes.currentNoteId!==Number(sourceTarget.destination.id)||!notes.currentNote)return;
+    if(!text.trim()){sourceHandled.current=savedSource;finishSavedSourceIntent(savedSource);Alert.alert(t('msg.saved_source_quote_not_found'));return;}
+    if(activeTab!=='read'||!pagination.hasMeasured||!pagination.blocks)return;
+    const match=findSavedQuote(pagination.blocks,sourceTarget.context.text);
+    sourceHandled.current=savedSource;finishSavedSourceIntent(savedSource);
+    if(match)tocSearch.handleSearchSelect(match);else Alert.alert(t('msg.saved_source_quote_not_found'));
+  },[sourceTarget,savedSource,notes.currentNoteId,notes.currentNote,notes.notesError,text,activeTab,pagination.hasMeasured,pagination.blocks,tocSearch.handleSearchSelect,t]);
   // Auto-save with 2s debounce
   const autoSave = useCallback((newText: string) => {
     // Show "Saving…" from the moment typing stops (the debounce window), not
@@ -717,7 +743,7 @@ export default function ReaderScreen() {
                 highlight={tocSearch.highlight}
                 // Saved words carry the note's title (web parity:
                 // apps/web reader page passes `title || 'Reader'`).
-                ctx={{ readerKind: 'note', textTitle: notes.currentNote?.title || t('title.notes_reader') }}
+                ctx={{ readerKind: 'note', textTitle: notes.currentNote?.title || t('title.notes_reader'), source: notes.currentNoteId && notes.currentNoteId > 0 ? makeMobileSource(notes.currentNote?.title || t('title.notes_reader'),{kind:'note',noteId:String(notes.currentNoteId)}) : undefined }}
                 t={t}
               />
             </View>

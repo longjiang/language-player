@@ -7,6 +7,7 @@ import type {
 } from '@langplayer/shared';
 import { isAbsorbedAction } from '@langplayer/utils';
 import { Footprints, Loader2 } from 'lucide-react';
+import { snippetContext } from '@/lib/saved-source-navigation';
 import { TokenizedText } from '@/components/tokenized-text';
 import { TextActionMenu } from '@/components/text-action-menu';
 import { ChatAvatar } from '@/components/ai-chat/chat-avatar';
@@ -47,7 +48,7 @@ function NarrationSegment({
       noMargin
     >
       <p className="text-sm leading-relaxed text-muted-foreground">
-        <TokenizedText text={segment.text} l2Code={l2Code} />
+        <TokenizedText text={segment.text} l2Code={l2Code} context={snippetContext('generated','AI generated')} />
       </p>
     </TextActionMenu>
   );
@@ -92,7 +93,7 @@ function DialogueSegment({
             noMargin
           >
             <div className="rounded-2xl rounded-bl-md border border-border bg-card px-3.5 py-2 text-sm leading-relaxed text-foreground">
-              <TokenizedText text={segment.text} l2Code={l2Code} />
+              <TokenizedText text={segment.text} l2Code={l2Code} context={snippetContext('generated','AI generated')} />
             </div>
           </TextActionMenu>
         )}

@@ -1094,5 +1094,32 @@
   },
   "phrases": {
     "message": "Cụm từ"
+  },
+  "sourceNote": {
+    "message": "Ghi chú"
+  },
+  "sourceImage": {
+    "message": "Hình ảnh"
+  },
+  "sourceWeb": {
+    "message": "Trang web"
+  },
+  "sourceExternalVideo": {
+    "message": "Video bên ngoài"
+  },
+  "sourceVideo": {
+    "message": "Video"
+  },
+  "sourceText": {
+    "message": "Văn bản"
+  },
+  "sourcePage": {
+    "message": "Trang"
+  },
+  "sourceUnavailable": {
+    "message": "Không khả dụng"
+  },
+  "sourceOpen": {
+    "message": "Mở"
   }
 }

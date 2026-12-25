@@ -6,6 +6,7 @@ import {
   ACTION_TRIGGER_SIZE_PX,
   actionTriggerBoxPx,
   actionTriggerFontPx,
+  hashBlockText,
 } from '@langplayer/utils';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
@@ -59,6 +60,7 @@ function readerUrlTransform(url: string): string {
 
 interface EpubReaderPanelProps {
   book: EpubBook;
+  chapterLabel?:string;
   /** Desired reading location (restore / TOC / search / link jumps). */
   location: BookLocation;
   /** Increment to re-apply `location` after a jump. */
@@ -107,6 +109,7 @@ interface EpubReaderPanelProps {
 
 export function EpubReaderPanel({
   book,
+  chapterLabel,
   location,
   jumpNonce,
   l2,
@@ -230,7 +233,10 @@ export function EpubReaderPanel({
         key={item.key}
         block={tb}
         rctx={rctx}
-        ctx={ctx}
+        ctx={ctx.source && ctx.source.resource.kind==='epub' ? {...ctx,source:{...ctx.source,location:{kind:'epub',portable:{
+          formatVersion:1,spineIndex:bookLoc.spineIndex,blockIndex:bookLoc.blockIndex,offset:bookLoc.offset??0,
+          chapterHref:book.spine[bookLoc.spineIndex]?.href??null,chapterLabel:chapterLabel??null,blockTextHash:hashBlockText(tb.text),
+        }}}} : ctx}
         extraFormats={extraFormats}
         href={href}
         onOpenLink={onOpenLink}
@@ -243,7 +249,7 @@ export function EpubReaderPanel({
         l1Code={l1.code}
       />
     );
-  }, [highlight, ctx, onOpenLink, markdownComponents, measureNonce, appliedSplit, onTranslationSplitChange, onTranslationSplitCommit, readerLeading, l2.code, l1.code]);
+  }, [highlight, ctx, book, chapterLabel, onOpenLink, markdownComponents, measureNonce, appliedSplit, onTranslationSplitChange, onTranslationSplitCommit, readerLeading, l2.code, l1.code]);
 
   /** Mirror of the visible rendering for the measuring container — one root
    *  element per block. Mirrors the shared web-reader measurement (dual-column

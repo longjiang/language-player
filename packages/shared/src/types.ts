@@ -665,6 +665,48 @@ export type PlayerState = (typeof PLAYER_STATES)[keyof typeof PLAYER_STATES];
 
 // ── Saved Words ───────────────────────────────
 
+/** Portable source reference (SPEC-153). Resource identity is distinct from the
+ * original sentence and its optional locator. This structure intentionally
+ * carries no complete document, prompt, conversation, signed URL or user token. */
+export type SavedSourceProvider = 'netflix' | 'prime-video' | 'disney-plus' | 'hulu' | 'max' | 'other';
+export type SavedSourceKind = 'note' | 'epub' | 'pdf' | 'image' | 'web' | 'youtube' | 'external-video' | 'other';
+export type SavedSourceTextCategory = 'dictionary' | 'grammar' | 'textbook' | 'corpus' | 'generated' | 'unknown';
+export type SavedSourceCaptureSurface = 'web' | 'mobile' | 'extension';
+export type SavedSourceResource =
+  | { kind: 'note'; noteId: string }
+  | { kind: 'epub' | 'pdf' | 'image'; sha256: string; fileName?: string }
+  | { kind: 'epub' | 'pdf' | 'image'; localId: string; deviceScope: string; fileName?: string }
+  | { kind: 'youtube'; videoId: string }
+  | { kind: 'web'; url: string }
+  | { kind: 'external-video'; provider: SavedSourceProvider; url: string; mediaId?: string; seasonNumber?: number; episodeNumber?: number }
+  | { kind: 'other'; category: SavedSourceTextCategory; url?: string };
+/** Structurally matches PortableEpubLocation in @langplayer/utils without a dependency cycle. */
+export interface SavedSourcePortableEpubLocation {
+  formatVersion: 1;
+  pdfPage?: number;
+  spineIndex: number;
+  blockIndex: number;
+  offset: number;
+  chapterHref: string | null;
+  chapterLabel: string | null;
+  blockTextHash: string | null;
+}
+export interface SavedSourceNormalizedRect { x: number; y: number; width: number; height: number }
+export type SavedSourceLocation =
+  | { kind: 'note'; blockId?: string; offset?: number }
+  | { kind: 'epub'; portable: SavedSourcePortableEpubLocation }
+  | { kind: 'page'; page: number; region?: SavedSourceNormalizedRect }
+  | { kind: 'image'; region?: SavedSourceNormalizedRect }
+  | { kind: 'web'; fragment?: string }
+  | { kind: 'cue'; startMs: number; endMs?: number };
+export interface SavedSourceV1 {
+  version: 1;
+  title: string;
+  capturedVia: SavedSourceCaptureSurface;
+  resource: SavedSourceResource;
+  location?: SavedSourceLocation;
+}
+
 /** Context describing where a word was saved from. Mirrors Classic's context shape. */
 export interface SavedWordContext {
   /** The word form that was tapped/clicked */
@@ -683,6 +725,8 @@ export interface SavedWordContext {
   readerKind?: 'image' | 'note' | 'epub' | 'web' | 'pdf';
   /** L1 translation of the line (future use) */
   translation?: string;
+  /** Optional resource identity and locator; old clients may omit it. */
+  source?: SavedSourceV1;
 }
 
 /** A single occurrence of a saved lexical item — one surface form in one context.

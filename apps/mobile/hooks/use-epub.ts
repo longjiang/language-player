@@ -1,3 +1,5 @@
+import { findSavedQuote, type SourceIntent } from '@/lib/saved-source-navigation';
+import type { PortableEpubLocation } from '@langplayer/utils';
 import { Alert } from 'react-native';
 import { EBOOK_SYNC_MAX_BYTES, createBookImports, type BookImport } from '@langplayer/shared';
 import { useState, useCallback, useRef, useEffect } from 'react';
@@ -292,7 +294,7 @@ export interface UseEpubReturn {
    *  banner. The mount-time auto-open uses it: the user did not ask for that
    *  book, so a banner about it (naming nothing, when its metadata is gone) is
    *  noise on top of the badges. */
-  openBook: (id: string, opts?: { skipCover?: boolean; quiet?: boolean }) => Promise<BookLocation | null>;
+  openBook: (id: string, opts?: { skipCover?: boolean; quiet?: boolean; sourceIntent?: SourceIntent }) => Promise<BookLocation | null>;
   /** Close the book and return to the bookshelf (the handle is kept). */
   close: () => Promise<void>;
   /** Enter the reader after the cover has been tapped. */
@@ -301,6 +303,8 @@ export interface UseEpubReturn {
   saveLocation: (loc: BookLocation) => Promise<void>;
   /** Remember the PDF page being read (SPEC-089 § Reading position). */
   savePdfPage: (page: number) => Promise<void>;
+  toPortableLocation: (loc: BookLocation) => PortableEpubLocation | undefined;
+  resolvePortableLocation: (location: PortableEpubLocation) => BookLocation | null;
   /** Resolve a TOC/internal link href to a location in the open book. */
   resolveHref: (href: string, fromHref?: string) => Promise<BookLocation | null>;
   /** Remove a book from the shelf (deletes its stored handle + files). */
@@ -858,7 +862,7 @@ export function useEpub(l2Code?: string, options?: UseEpubOptions): UseEpubRetur
   }, [books, importing, imports, enqueueUpload, t, writeImport]);
 
   /** Open a stored book; returns the location to resume at. */
-  const openBook = useCallback(async (id: string, opts?: { skipCover?: boolean; quiet?: boolean }): Promise<BookLocation | null> => {
+  const openBook = useCallback(async (id: string, opts?: { skipCover?: boolean; quiet?: boolean; sourceIntent?: SourceIntent }): Promise<BookLocation | null> => {
     const skipCover = opts?.skipCover ?? false;
     /**
      * Report an open failure. Always badges the book; shows the message and the
@@ -876,7 +880,7 @@ export function useEpub(l2Code?: string, options?: UseEpubOptions): UseEpubRetur
     // on, leaving and returning resumes normally (until the next explicit
     // close).
     void clearReaderClosed(l2Ref.current).then(() => setReaderClosedState(false));
-    if (openBookIdRef.current === id && modelRef.current) {
+    if (!opts?.sourceIntent && openBookIdRef.current === id && modelRef.current) {
       setCoverTapped(skipCover);
       return initialLocation;
     }
@@ -965,7 +969,7 @@ export function useEpub(l2Code?: string, options?: UseEpubOptions): UseEpubRetur
             outline: info.outline,
             title: info.title,
             // Resume where the reader left off (SPEC-089 § Reading position).
-            initialPage: meta.pdfPage && meta.pdfPage > 0 ? meta.pdfPage : 1,
+            initialPage: opts?.sourceIntent ? Math.min(info.pageCount,Math.max(1,opts.sourceIntent.destination.pageHint ?? 1)) : meta.pdfPage && meta.pdfPage > 0 ? meta.pdfPage : 1,
           });
           setOpenBookId(id);
           setCoverTapped(true);
@@ -1017,7 +1021,7 @@ export function useEpub(l2Code?: string, options?: UseEpubOptions): UseEpubRetur
         const session: PdfBookSession = {
           id, bookId: meta.bookId, uri: fileUri, fileName: meta.fileName, fixedLayout,
           title: meta.bookTitle ?? meta.title, pageCount: fixedLayout.pages.length, outline: [],
-          initialPage: fixedLayoutResume(fixedLayout.pages, meta.pdfPage, legacySpine),
+          initialPage: opts?.sourceIntent ? Math.min(fixedLayout.pages.length,Math.max(1,opts.sourceIntent.destination.pageHint ?? 1)) : fixedLayoutResume(fixedLayout.pages, meta.pdfPage, legacySpine),
         };
         pdfDocRef.current = session;
         setPdfDoc(session); setOpenBookId(id); setCoverTapped(true); setInitialLocation(null);
@@ -1032,7 +1036,13 @@ export function useEpub(l2Code?: string, options?: UseEpubOptions): UseEpubRetur
       // Resume from the portable (cross-device) position when it resolves; it is
       // the only position a pull from another device updates. Falls back to the
       // native location, then the first TOC marker.
-      const { location: resume, fromSync } = resolveResumeLocation(meta, m);
+      const sourceIntent=opts?.sourceIntent;
+      const sourceLocation=sourceIntent?.context.source?.location;
+      const candidate=sourceLocation?.kind==='epub' ? m.resolvePortableLocation(sourceLocation.portable) : null;
+      const located=sourceIntent ? findSavedQuote(m.blocks,sourceIntent.context.text,candidate?.blockIndex) : null;
+      const { location: resume, fromSync } = sourceIntent
+        ? {location:located ? {blockIndex:located.blockIndex,offset:located.start} : {blockIndex:0,offset:0},fromSync:false}
+        : resolveResumeLocation(meta, m);
       setCurrentModel(m, id, skipCover, resume);
       clearUnavailable(id);
       // Remember WHICH book is open, now that it really opened: the mount-time
@@ -1273,6 +1283,8 @@ export function useEpub(l2Code?: string, options?: UseEpubOptions): UseEpubRetur
     saveLocation,
     savePdfPage,
     resolveHref,
+    toPortableLocation: loc => modelRef.current?.toPortableLocation(loc),
+    resolvePortableLocation: location => modelRef.current?.resolvePortableLocation(location) ?? null,
     removeBook,
     removeBooks,
     openFailureId,

@@ -1194,6 +1194,8 @@
         "processing": "Memproses..."
     },
     "msg": {
+        "saved_source_quote_not_found": "Sumber dibuka, tetapi konteks yang disimpan tidak ditemukan.",
+        "saved_source_unavailable": "Sumber yang disimpan tidak tersedia.",
         "account_deleted": "Akun Anda telah dihapus. Kami menyesal melihat Anda pergi.",
         "add_all_note": "Menambahkan setiap baris yang memenuhi syarat dalam seluruh hasil, termasuk baris yang disembunyikan filter tampilan dan yang berada di balik gulir tanpa akhir.",
         "add_book": "Tambah buku",
@@ -2081,6 +2083,9 @@
         "spell_prompt": "Ketik kata yang hilang",
         "spell_your_answer": "Jawaban Anda: {answer}",
         "srs_new": "baru",
+        "srs_last_rated_at": "diulas {date} dan dinilai <mark>{rating}</mark>",
+        "srs_last_rating": "penilaian terakhir: <mark>{rating}</mark>",
+        "srs_last_reviewed": "ulasan terakhir: {date}",
         "srs_review": "{count, plural, other {diulas # kali}}",
         "start_test": "Mulai tes",
         "submit": "Kirim",

@@ -1,3 +1,4 @@
+import { makeMobileSnippet } from '@/lib/saved-source-navigation';
 import React, { useCallback, useState, useSyncExternalStore } from 'react';
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import { Check } from 'lucide-react-native';
@@ -227,7 +228,7 @@ export function TaskShell({ children }: { children?: React.ReactNode }) {
         <View className="flex-1">
           {/* Instructions are L2 text rendered through TokenizedText, so they
               carry ruby and are tappable like any other L2 text. */}
-          <TokenizedText text={task.instructions} l2Code={l2Lang.code} />
+          <TokenizedText ctx={{source:makeMobileSnippet('textbook')}} text={task.instructions} l2Code={l2Lang.code} />
           {instructionTranslation && (
             <Text className="mt-1 text-sm text-muted-foreground">{instructionTranslation}</Text>
           )}
@@ -411,14 +412,14 @@ export function TaskStimulus() {
                 {slot.blank ? (
                   <View className={isMd ? 'flex-row items-start gap-6' : 'gap-3'}>
                     <View className="min-w-0 flex-1">
-                      <TokenizedText text={slot.text} l2Code={l2Lang.code} leading={2} />
+                      <TokenizedText ctx={{source:makeMobileSnippet('textbook')}} text={slot.text} l2Code={l2Lang.code} leading={2} />
                     </View>
                     <View className={isMd ? 'w-44' : ''}>
                       <BlankField blank={slot.blank} slotLayout="gutter" />
                     </View>
                   </View>
                 ) : (
-                  <TokenizedText text={stimulus.text} l2Code={l2Lang.code} leading={2} />
+                  <TokenizedText ctx={{source:makeMobileSnippet('textbook')}} text={stimulus.text} l2Code={l2Lang.code} leading={2} />
                 )}
                 {/* The passage's own option pool, at the end of the item it belongs to. */}
                 {(stimulus.banks ?? []).map((bankId) => {

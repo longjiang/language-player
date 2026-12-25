@@ -13,13 +13,14 @@ import { apiFetch } from './api-fetch';
 import { log, logwarn } from './i18n';
 
 /** Fetch the full saved words store for the authenticated user. */
-export async function fetchSavedWords(l2?: string): Promise<SavedLexicalItemStore> {
+export async function fetchSavedWords(l2?: string, expectedOwner?: string): Promise<SavedLexicalItemStore> {
   const query = l2 ? `?l2=${encodeURIComponent(l2)}` : '';
-  const res = await authorizedFetch(`${API_BASE}/saved-words${query}`);
-  if (!res) return {};
+  const res = await authorizedFetch(`${API_BASE}/saved-words${query}`, {}, expectedOwner);
+  if (!res) { if (expectedOwner) throw new Error('Saved words account unavailable'); return {}; }
 
   if (!res.ok) {
     logwarn('Failed to fetch saved words:', res.status);
+    if (expectedOwner) throw new Error('Saved words request failed');
     return {};
   }
 
@@ -31,6 +32,7 @@ export async function fetchSavedWords(l2?: string): Promise<SavedLexicalItemStor
 export async function putSavedWord(
   l2: string,
   word: SavedLexicalItemRecord,
+  expectedOwner?: string,
 ): Promise<SavedLexicalItemRecord | null> {
   log('[SAVE] Upserting word:', l2, word.id);
   const res = await authorizedFetch(`${API_BASE}/saved-words`, {
@@ -39,7 +41,7 @@ export async function putSavedWord(
       'Content-Type': 'application/json',
     },
     body: JSON.stringify({ l2, word }),
-  });
+  }, expectedOwner);
   if (!res) return null;
 
   if (!res.ok) {
@@ -52,10 +54,11 @@ export async function putSavedWord(
 }
 
 /** Hard-delete one saved word (instances cascade server-side). */
-export async function deleteSavedWord(l2: string, wordId: string): Promise<boolean> {
+export async function deleteSavedWord(l2: string, wordId: string, expectedOwner?: string): Promise<boolean> {
   const res = await authorizedFetch(
     `${API_BASE}/saved-words/${encodeURIComponent(l2)}/${encodeURIComponent(wordId)}`,
     { method: 'DELETE' },
+    expectedOwner,
   );
   if (!res) return false;
   if (!res.ok) {

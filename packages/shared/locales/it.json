@@ -1194,6 +1194,8 @@
         "processing": "Elaborazione in corso..."
     },
     "msg": {
+        "saved_source_quote_not_found": "La fonte è stata aperta, ma non è stato possibile trovare il contesto salvato.",
+        "saved_source_unavailable": "La fonte salvata non è disponibile.",
         "account_deleted": "Il tuo account è stato eliminato. Ci dispiace vederti andare via.",
         "add_all_note": "Aggiunge ogni riga idonea dell’intero set di risultati, incluse quelle nascoste dai filtri di visualizzazione e quelle oltre lo scorrimento infinito.",
         "add_book": "Aggiungi libro",
@@ -2081,6 +2083,9 @@
         "spell_prompt": "Digita la parola mancante",
         "spell_your_answer": "La tua risposta: {answer}",
         "srs_new": "nuovo",
+        "srs_last_rated_at": "ripassato {date} e valutato <mark>{rating}</mark>",
+        "srs_last_rating": "ultima valutazione: <mark>{rating}</mark>",
+        "srs_last_reviewed": "ultimo ripasso: {date}",
         "srs_review": "{count, plural, one {revisionato 1 volta} other {revisionato # volte}}",
         "start_test": "Inizia test",
         "submit": "Invia",

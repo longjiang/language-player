@@ -5,6 +5,7 @@ import { useT } from '@/hooks/use-t';
 import { resolveSavedEntrySnapshot, type DictionaryEntry, type SavedWordContext } from '@langplayer/shared';
 import type { SavedWordMeta } from '@/contexts/SavedWordsContext';
 import { DictionaryEntryCard } from '@/components/dictionary/DictionaryEntryCard';
+import { CompactSavedWordContext } from './CompactSavedWordContext';
 import { SavedWordBookmark } from './SavedWordBookmark';
 import { ICON_MUTED } from '@/lib/theme-colors';
 import { log } from '@/lib/logger';
@@ -82,6 +83,10 @@ export function SavedWordEntryCard({
       ? (word.context as unknown as SavedWordContext)
       : { form: head, text: head, textTitle: '' };
 
+  const latest=word.instances?.at(-1);
+  const displayContext=latest?.context??(word.context as SavedWordContext|undefined);
+  const compactContext=displayContext?.text?<CompactSavedWordContext context={displayContext} l2Code={l2Code}
+    date={latest?.timestamp??word.date??(word.savedAt?Date.parse(word.savedAt):undefined)}/>:null;
   // Not yet enriched — loading placeholder while a lookup is in flight.
   // Known-unresolvable records (offline + online both missed) render a plain
   // head + remove row instead of spinning forever.
@@ -98,6 +103,7 @@ export function SavedWordEntryCard({
             </Pressable>
           )}
         </View>
+        {compactContext}
       </View>
     );
   }
@@ -111,6 +117,7 @@ export function SavedWordEntryCard({
           </Text>
           <ActivityIndicator size="small" color={ICON_MUTED} />
         </View>
+        {compactContext}
         {onRemove && (
           <View className="mt-2 flex-row items-center justify-end">
             <Pressable onPress={onRemove} className="rounded p-1" accessibilityLabel={t('action.remove_from_saved')}>

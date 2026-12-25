@@ -229,9 +229,10 @@ export async function getAuthState(): Promise<AuthState | null> {
 export async function authorizedFetch(
   url: string,
   init: RequestInit = {},
+  expectedOwner?: string,
 ): Promise<Response | null> {
   let auth = await getAuthState();
-  if (!auth) return null;
+  if (!auth || (expectedOwner && auth.userId !== expectedOwner)) return null;
 
   const headers: Record<string, string> = {
     ...(init.headers ? (init.headers as Record<string, string>) : {}),
@@ -242,6 +243,7 @@ export async function authorizedFetch(
   if (res.status === 401 && auth.refreshToken) {
     try {
       auth = await refreshAuth(auth);
+      if (expectedOwner && auth.userId !== expectedOwner) return null;
       headers.Authorization = `Bearer ${auth.token}`;
       res = await apiFetch(url, { ...init, headers });
     } catch (err) {

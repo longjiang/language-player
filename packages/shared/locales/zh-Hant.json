@@ -1182,6 +1182,8 @@
         "processing": "處理中..."
     },
     "msg": {
+        "saved_source_quote_not_found": "已開啟來源，但未找到儲存的上下文。",
+        "saved_source_unavailable": "儲存的來源無法使用。",
         "account_deleted": "您的帳戶已刪除。很遺憾看到您離開。",
         "add_all_note": "新增完整結果集中所有符合條件的列，包括被檢視篩選隱藏和位於無限捲動之後的列。",
         "add_book": "新增圖書",
@@ -2047,6 +2049,9 @@
         "spell_mode": "拼寫模式",
         "spell_prompt": "輸入缺失的單詞",
         "spell_your_answer": "你的答案：{answer}",
+        "srs_last_rated_at": "{date}複習並標為<mark>{rating}</mark>",
+        "srs_last_rating": "上次標為<mark>{rating}</mark>",
+        "srs_last_reviewed": "上次複習：{date}",
         "srs_review": "{count, plural, other {已複習 # 次}}",
         "start_test": "開始測試",
         "submit": "提交",

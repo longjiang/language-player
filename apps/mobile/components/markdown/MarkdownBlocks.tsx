@@ -1,3 +1,4 @@
+import { makeMobileSnippet } from '@/lib/saved-source-navigation';
 import { ExplanationLookupContext } from '@/components/dictionary/ExplanationLookupContext';
 import React, { Suspense, useMemo } from 'react';
 import { View, Text, Image, useWindowDimensions } from 'react-native';
@@ -427,7 +428,8 @@ function TokenizedCodeSpans({
               byeonggi={false}
               mode="normal"
               bold
-              onWordLookup={lookup ? (word, lemmas, pronunciation) => lookup(word, lemmas, pronunciation) : undefined}
+              ctx={{ source:makeMobileSnippet('generated') }}
+              onWordLookup={lookup ? (word, lemmas, pronunciation) => lookup(word, lemmas, pronunciation, seg.text) : undefined}
               onOpenLink={onOpenLink}
               textScale={textScale}
             />

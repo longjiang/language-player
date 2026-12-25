@@ -1,4 +1,6 @@
 'use client';
+import { useSession } from 'next-auth/react';
+import { webFileContext,sourceOwner,consumeSourceIntent,type SavedSourceIntent,resolveWebInternal } from '@/lib/saved-source-navigation';
 
 import { useReaderOverlay } from '@/hooks/use-reader-overlay';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type DragEvent, type ClipboardEvent as ReactClipboardEvent } from 'react';
@@ -201,6 +203,10 @@ export default function ImageReaderPage() {
   const { tokenizedText } = useSettingsContext();
   const { setImmersed } = useReaderChrome();
   const shelf = useShelf();
+  const {data:session,status:sessionStatus}=useSession();
+  const owner=sourceOwner(session);
+  const ownerRef=useRef(owner);ownerRef.current=owner;
+  const [sourceIntent,setSourceIntent]=useState<SavedSourceIntent|null>(null);
   const imagesFirstEnable = useFirstEnable('images');
   const t = useT();
   const online = useNetworkOnline();
@@ -828,12 +834,14 @@ export default function ImageReaderPage() {
   }, [images, initialized, l2.code, shelf.items]);
 
   /** Download a shelf image into this device's gallery and open it. */
-  const openRemoteImage = useCallback(async (item: ShelfItem) => {
+  const openRemoteImage = useCallback(async (item: ShelfItem, sourceOpen=false) => {
+    const openingOwner=ownerRef.current;
     if (downloadingSha) return;
     setDownloadingSha(item.sha256);
     try {
       const { bytes, mime } = await downloadShelfFile(item.sha256, 'image');
       const blob = new Blob([bytes], { type: mime });
+      if(sourceOpen){const {sha256OfBlob}=await import('@/lib/shelf-sync');if(await sha256OfBlob(blob)!==item.sha256)throw new Error('Source content mismatch');}
       const dataUrl = await new Promise<string>((resolve, reject) => {
         const reader = new FileReader();
         reader.onload = () => resolve(String(reader.result));
@@ -862,12 +870,15 @@ export default function ImageReaderPage() {
       // The OCR text travels with the shelf row (ADR-0058 decision 8), so a
       // second device reads the image without paying for /vision again. Only an
       // item that never got OCR'd is left to run it.
+      if(ownerRef.current!==openingOwner)return;
+      if(sourceOpen)setOriginal(!md);
       setImages((prev) => [...prev, entry]);
       setCurrentId(entry.id);
       // A retry that worked must not leave the previous failure's message on
       // screen: it says the download failed, and it no longer has.
       setNotice(null);
-      if (!original && !md) void runOcr(entry);
+      if (!sourceOpen && !original && !md) void runOcr(entry);
+      if(sourceOpen&&!md)setNotice(t('msg.saved_source_quote_not_found'));
       epubLog(`image reader: downloaded shelf image ${item.sha256.slice(0, 12)} (${bytes.byteLength} bytes, ocr=${md ? 'synced' : 'missing'})`);
     } catch (err) {
       epubLog(`image reader: shelf image download failed: ${errMsg(err)}`);
@@ -1146,6 +1157,25 @@ export default function ImageReaderPage() {
   }, [initialized, shelf.accountLoaded, shelf.items, downloadingSha, l2.code, images,
     selectImage, openRemoteImage]);
 
+  const sourceHandled=useRef(false);
+  useEffect(()=>{
+    if(!initialized||sessionStatus==='loading'||sourceHandled.current)return;
+    const token=new URLSearchParams(window.location.search).get('sourceIntent');
+    if(!token)return;sourceHandled.current=true;
+    const intent=consumeSourceIntent(token,owner,'image');if(!intent)return;
+    setSourceIntent(intent);
+    void (async()=>{
+      const resolved=await resolveWebInternal(intent.context,l2.code,owner);
+      if(!resolved||ownerRef.current!==owner){setNotice(t('msg.saved_source_unavailable'));return;}
+      // Prefer recognized cached text and do not re-run OCR on the entire gallery.
+      if(!resolved.cloudOnly){const entry=imagesRef.current.find(i=>i.id===resolved.id);if(!entry){setNotice(t('msg.saved_source_unavailable'));return;}setOriginal(!hasCurrentText(entry));setCurrentId(entry.id);if(!hasCurrentText(entry))setNotice(t('msg.saved_source_quote_not_found'));return;}
+      const {listShelf}=await import('@/lib/shelf-sync');
+      const rows=await listShelf('image');
+      const row=rows.items.find(i=>i.sha256===resolved.sha256&&i.kind==='image');
+      if(row&&ownerRef.current===owner)await openRemoteImage(row,true);
+    })().catch(()=>{if(ownerRef.current===owner)setNotice(t('msg.download_failed'));});
+  },[initialized,sessionStatus,owner,l2.code,selectImage,openRemoteImage,t]);
+
   /**
    * Retry a failed upload automatically (SPEC-130 § Import: "retries on next
    * open and when the app next has a connection"). The strip is a last resort,
@@ -1334,9 +1364,10 @@ export default function ImageReaderPage() {
   }, [l1.code, l2.code]);
 
   // Saved-word context title: prefer the LLM title, then the file name.
-  const ctx: Partial<SavedWordContext> = {
-    textTitle: current?.title || current?.name || t('title.image_reader'),
-  };
+  const ctx: Partial<SavedWordContext> = webFileContext({kind:'image',title:current?.title||current?.name||t('title.image_reader'),
+    id:current?.id??'',fileName:current?.name,sha256:current?.sha256,owner,
+    ownedOnShelf:shelf.items.some(i=>i.sha256===current?.sha256&&i.kind==='image'),location:{kind:'image'}});
+
 
   /**
    * Remove an image from the account's shelf (every device), keeping this
@@ -1516,6 +1547,7 @@ export default function ImageReaderPage() {
                   translating={false}
                   blocks={pendingContent ? null : current?.blocks ?? null}
                   ctx={ctx}
+                  savedSourceQuote={sourceIntent && (current?.id===sourceIntent.id||(!!sourceIntent.sha256&&current?.sha256===sourceIntent.sha256))?sourceIntent.context.text:undefined}
                   onTextChange={() => {}}
                   onTabChange={() => {}}
                   onTokenize={() => {}}

@@ -18,6 +18,7 @@ import {
   PanelRightClose, PanelRight,
   Plus, Clipboard, FolderOpen,
 } from 'lucide-react';
+import { webNoteContext, consumeSourceIntent, sourceOwner, type SavedSourceIntent } from '@/lib/saved-source-navigation';
 import { ReaderPanel } from '@/components/reader/reader-panel';
 import type { ReaderLoc } from '@/components/reader/paginated-reader';
 import { NotesSidebar } from '@/components/reader/notes-sidebar';
@@ -70,6 +71,8 @@ export default function ReaderPage() {
 
   // ── Notes ──
   const { data: session } = useSession();
+  const owner=sourceOwner(session);const ownerRef=useRef(owner);ownerRef.current=owner;
+  const [sourceIntent,setSourceIntent]=useState<SavedSourceIntent|null>(null);
   const [notes, setNotes] = useState<NoteListItem[]>([]);
   const [notesLoading, setNotesLoading] = useState(false);
   const [notesError, setNotesError] = useState<string | null>(null);
@@ -112,10 +115,15 @@ export default function ReaderPage() {
   useEffect(() => {
     if (noteIdParam && session && !noteLoadedFromUrl.current) {
       noteLoadedFromUrl.current = true;
+      const token=searchParams.get('sourceIntent');
+      const intent=consumeSourceIntent(token,owner,'note');
+      if(token&&intent?.id!==noteIdParam){setError(t('msg.saved_source_unavailable'));setCurrentNoteId(null);return;}
+      if(intent?.id===noteIdParam)setSourceIntent(intent);
       const id = Number(noteIdParam);
       setLoading(true);
       apiClient.get<Note>(`/user-notes/${id}`)
         .then(note => {
+          if(ownerRef.current!==owner)return;
           setText(note.text || ''); setTranslation(note.translation || ''); setTitle(note.title || ''); setCurrentNoteId(id);
           // Empty note → Edit (SPEC-009: "New Note, or opening an empty note →
           // Opens on Edit"; mobile decides the same way in its session effect).
@@ -512,7 +520,7 @@ export default function ReaderPage() {
     }
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const ctx: Partial<SavedWordContext> = { textTitle: title || 'Reader' };
+  const ctx: Partial<SavedWordContext> = webNoteContext(currentNoteId,title || 'Reader');
 
   if (loading && !text) {
     return (
@@ -592,7 +600,9 @@ export default function ReaderPage() {
         onTabChange={setActiveTab}
         onTokenize={handleTokenize}
         onFillSample={(sampleText, sampleTitle) => { setText(sampleText); setTitle(sampleTitle); }}
-        initialLocation={initialLocation}
+        initialLocation={sourceIntent?.id===String(currentNoteId)&&sourceIntent.owner===owner?null:initialLocation}
+        savedSourceQuote={sourceIntent?.id===String(currentNoteId)&&sourceIntent.owner===owner?sourceIntent.context.text:undefined}
+        savedSourceBlockHint={sourceIntent?.context.source?.location?.kind==='note'?Number(sourceIntent.context.source.location.blockId):undefined}
         onLocationChange={handleReaderLocationChange}
         askAiStorageKey={currentNoteId != null ? `lp-ask-ai:note:${currentNoteId}` : undefined}
         enableCorrectiveFeedback

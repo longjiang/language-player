@@ -28,9 +28,18 @@ describe('formatNextDueLabel', () => {
     const dayWords = { today: '今天', tomorrow: '明天', yesterday: '昨天' };
     const at = (d: number, h: number) => new Date(2026, 7, d, h, 0).getTime();
     // Intl.RelativeTimeFormat would say "tomorrow"; the explicit translation wins.
-    expect(formatNextDueLabel(at(17, 9), 'zh-Hans', now, dayWords)).toMatch(/^明天 /);
-    expect(formatNextDueLabel(at(16, 15), 'zh-Hans', now, dayWords)).toMatch(/^今天 /);
-    expect(formatNextDueLabel(at(15, 23), 'zh-Hans', now, dayWords)).toMatch(/^昨天 /);
+    expect(formatNextDueLabel(at(17, 9), 'zh-Hans', now, dayWords)).toMatch(/^明天\S/);
+    expect(formatNextDueLabel(at(16, 15), 'zh-Hans', now, dayWords)).toMatch(/^今天\S/);
+    expect(formatNextDueLabel(at(15, 23), 'zh-Hans', now, dayWords)).toMatch(/^昨天\S/);
+  });
+
+  it('omits the day/time space for both Chinese scripts and Japanese', () => {
+    const due = new Date(2026, 7, 16, 10, 24).getTime();
+    for (const locale of ['zh-Hans','zh-Hant','ja']) {
+      const today = locale==='ja'?'今日':'今天';
+      const label = formatNextDueLabel(due, locale, now, {today});
+      expect(label).toMatch(new RegExp('^'+today+'\\S'));
+    }
   });
 
   it('keeps supplied day words when Intl.RelativeTimeFormat is missing (Hermes)', () => {
@@ -39,7 +48,7 @@ describe('formatNextDueLabel', () => {
     try {
       const dayWords = { today: '今天', tomorrow: '明天', yesterday: '昨天' };
       const label = formatNextDueLabel(new Date(2026, 7, 16, 15, 0).getTime(), 'zh-Hans', now, dayWords);
-      expect(label).toMatch(/^今天 /);
+      expect(label).toMatch(/^今天\S/);
       expect(label).not.toContain('today');
     } finally {
       (Intl as { RelativeTimeFormat?: unknown }).RelativeTimeFormat = saved;

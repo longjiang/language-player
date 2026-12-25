@@ -1094,5 +1094,32 @@
   },
   "phrases": {
     "message": "문구"
+  },
+  "sourceNote": {
+    "message": "노트"
+  },
+  "sourceImage": {
+    "message": "이미지"
+  },
+  "sourceWeb": {
+    "message": "웹페이지"
+  },
+  "sourceExternalVideo": {
+    "message": "외부 동영상"
+  },
+  "sourceVideo": {
+    "message": "동영상"
+  },
+  "sourceText": {
+    "message": "텍스트"
+  },
+  "sourcePage": {
+    "message": "페이지"
+  },
+  "sourceUnavailable": {
+    "message": "사용 불가"
+  },
+  "sourceOpen": {
+    "message": "열기"
   }
 }

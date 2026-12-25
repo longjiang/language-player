@@ -1094,5 +1094,32 @@
   },
   "phrases": {
     "message": "短语"
+  },
+  "sourceNote": {
+    "message": "笔记"
+  },
+  "sourceImage": {
+    "message": "图片"
+  },
+  "sourceWeb": {
+    "message": "网页"
+  },
+  "sourceExternalVideo": {
+    "message": "外部视频"
+  },
+  "sourceVideo": {
+    "message": "视频"
+  },
+  "sourceText": {
+    "message": "文本"
+  },
+  "sourcePage": {
+    "message": "页"
+  },
+  "sourceUnavailable": {
+    "message": "不可用"
+  },
+  "sourceOpen": {
+    "message": "打开"
   }
 }

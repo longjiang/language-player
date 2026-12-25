@@ -481,9 +481,52 @@ chrome.commands.onCommand.addListener(async (command) => {
   await toggleSidePanel(tab);
 });
 
+// SPEC-153: normal new-tab open with an optional bounded best-effort seek.
+ // Keep this separate from current-tab panelSeek. The content script itself
+ // validates canonical media identity and current actual seekability; no
+ // credentials, text, playback forcing, or unverified destination receives it.
+async function openSavedSourceVideo(request, sender) {
+    const extensionOrigin = chrome.runtime.getURL('');
+    if (!sender.url?.startsWith(extensionOrigin)) return { opened: false };
+    const { url, provider, mediaId, cueMs } = request;
+    if (typeof url !== 'string' || !['prime-video', 'disney-plus', 'hulu', 'max'].includes(provider) ||
+        !/^[A-Za-z0-9_-]{1,160}$/.test(mediaId || '') ||
+        !Number.isSafeInteger(cueMs) || cueMs < 0 || cueMs > 604800000) return { opened: false };
+    let parsed;
+    try { parsed = new URL(url); } catch { return { opened: false }; }
+    if (!['https:', 'http:'].includes(parsed.protocol) || parsed.username || parsed.password) return { opened: false };
+    const allowed = {
+        'prime-video': ['primevideo.com','amazon.com','amazon.ca','amazon.co.uk','amazon.de','amazon.co.jp','amazon.fr','amazon.it','amazon.es','amazon.com.au','amazon.in','amazon.com.mx'],
+        'disney-plus': ['disneyplus.com'], hulu: ['hulu.com'], max: ['max.com','hbomax.com','hbonow.com'],
+    };
+    if (!allowed[provider].some(host => parsed.hostname === host || parsed.hostname.endsWith('.' + host))) return { opened: false };
+    const tab = await chrome.tabs.create({ url: parsed.href });
+    const id = tab.id;
+    if (id !== undefined) {
+        // An opened provider is useful even if the content script/player isn't
+        // ready, the media redirects, or the service worker goes idle.
+        let attempts = 0;
+        const attempt = async () => {
+            if (++attempts > 10) return;
+            try {
+                const current = await chrome.tabs.get(id);
+                if (current.url && new URL(current.url).hostname !== parsed.hostname) return;
+                const result = await chrome.tabs.sendMessage(id, { action: 'seekSavedSourceVideo', url: parsed.href, provider, mediaId, cueMs });
+                if (result?.done) return;
+            } catch { /* still loading or already closed */ }
+            setTimeout(attempt, 1200);
+        };
+        setTimeout(attempt, 1200);
+    }
+    return { opened: true };
+}
+
 // Listen for messages from popup and content script
 chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
-    if (request.action === "panelState" || request.action === "pageModeState" || request.action === "pageLookup" || request.action === "pageModalEvent" || request.action === "playbackTime") {
+    if (request.action === "openSavedSourceVideo") {
+        openSavedSourceVideo(request, sender).then(sendResponse).catch(() => sendResponse({ opened: false }));
+        return true;
+    } else if (request.action === "panelState" || request.action === "pageModeState" || request.action === "pageLookup" || request.action === "pageModalEvent" || request.action === "playbackTime") {
         // Content script → side panel relay (tagged with the sender tab).
         if (sidePanelPort && sender.tab?.id) {
             try {
@@ -574,8 +617,18 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
                     sendResponse({ ok: r.ok, status: r.status, base64: btoa(binary) });
                     return;
                 }
+                // SPEC-153: only a capability-confirmed lean shelf response
+                // may be read. Never relay OCR from an old full-list server.
+                const parsed = new URL(url);
+                const leanShelf = parsed.origin === 'https://pythonvps.zerotohero.ca' && parsed.pathname === '/books' && parsed.searchParams.get('metadataOnly') === 'true';
+                const metadataOnly = leanShelf && r.headers.get('X-LP-Metadata-Only') === '1';
+                if (leanShelf && !metadataOnly) {
+                    await r.body?.cancel().catch(() => {});
+                    sendResponse({ ok: false, status: r.status, text: '' });
+                    return;
+                }
                 const text = await r.text();
-                sendResponse({ ok: r.ok, status: r.status, text });
+                sendResponse({ ok: r.ok, status: r.status, text, ...(metadataOnly ? { metadataOnly: true } : {}) });
             })
             .catch(err => sendResponse({ ok: false, status: 0, text: '', error: err.message }));
         return true; // async

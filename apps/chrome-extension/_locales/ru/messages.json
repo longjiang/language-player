@@ -1094,5 +1094,32 @@
   },
   "phrases": {
     "message": "Фразы"
+  },
+  "sourceNote": {
+    "message": "Заметка"
+  },
+  "sourceImage": {
+    "message": "Изображение"
+  },
+  "sourceWeb": {
+    "message": "Веб-страница"
+  },
+  "sourceExternalVideo": {
+    "message": "Внешнее видео"
+  },
+  "sourceVideo": {
+    "message": "Видео"
+  },
+  "sourceText": {
+    "message": "Текст"
+  },
+  "sourcePage": {
+    "message": "Страница"
+  },
+  "sourceUnavailable": {
+    "message": "Недоступно"
+  },
+  "sourceOpen": {
+    "message": "Открыть"
   }
 }

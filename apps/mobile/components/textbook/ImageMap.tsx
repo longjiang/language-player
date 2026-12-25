@@ -1,3 +1,4 @@
+import { makeMobileSnippet } from '@/lib/saved-source-navigation';
 import React, { useMemo, useState } from 'react';
 import { Image, View, type ViewStyle } from 'react-native';
 import { createAssetResolver, type ImageMapStimulus } from '@langplayer/textbooks';
@@ -45,7 +46,7 @@ export function ImageMap({ map }: { map: ImageMapStimulus }) {
           return (
             <View key={pin.blankId} className="flex-row items-center gap-1.5">
               {pin.label ? (
-                <TokenizedText
+                <TokenizedText ctx={{source:makeMobileSnippet('textbook')}}
                   text={pin.label}
                   l2Code={l2Lang.code}
                   inline
@@ -109,7 +110,7 @@ export function ImageMap({ map }: { map: ImageMapStimulus }) {
                   // A chip, not bare text: a label that lands on the map has to stay
                   // readable against the greens, and a look-up must still reach the word.
                   <View className="rounded bg-background/90 px-1.5 py-0.5">
-                    <TokenizedText
+                    <TokenizedText ctx={{source:makeMobileSnippet('textbook')}}
                       text={pin.label}
                       l2Code={l2Lang.code}
                       inline

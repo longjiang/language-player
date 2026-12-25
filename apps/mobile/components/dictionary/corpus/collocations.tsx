@@ -1,3 +1,4 @@
+import { makeMobileSnippet } from '@/lib/saved-source-navigation';
 import React, { useMemo, useState } from 'react';
 import { View, Text, ActivityIndicator } from 'react-native';
 import { Button, buttonTextClass } from '@/components/ui/button';
@@ -130,7 +131,7 @@ export function Collocations({ word, l2Code, l1Code = 'en', corpname = null, hig
                       l2Code={l2Code.split('-')[0]}
                       l1Code={l1Code.split('-')[0]}
                     >
-                      <TokenizedText
+                      <TokenizedText ctx={{source:makeMobileSnippet('corpus')}}
                         text={display}
                         l2Code={l2Code}
                         highlightTerms={highlightForms}

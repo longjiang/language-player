@@ -1194,6 +1194,8 @@
         "processing": "Traitement en cours..."
     },
     "msg": {
+        "saved_source_quote_not_found": "La source a été ouverte, mais le contexte enregistré est introuvable.",
+        "saved_source_unavailable": "La source enregistrée est indisponible.",
         "account_deleted": "Votre compte a été supprimé. Nous sommes désolés de vous voir partir.",
         "add_all_note": "Ajoute toutes les lignes éligibles du jeu de résultats complet, y compris celles masquées par les filtres d’affichage et celles situées derrière le défilement infini.",
         "add_book": "Ajouter un livre",
@@ -2081,6 +2083,9 @@
         "spell_prompt": "Saisis le mot manquant",
         "spell_your_answer": "Ta réponse : {answer}",
         "srs_new": "nouveau",
+        "srs_last_rated_at": "révisé {date} et noté <mark>{rating}</mark>",
+        "srs_last_rating": "dernière note : <mark>{rating}</mark>",
+        "srs_last_reviewed": "dernière révision : {date}",
         "srs_review": "{count, plural, one {révisé # fois} other {révisé # fois}}",
         "start_test": "Commencer le test",
         "submit": "Envoyer",

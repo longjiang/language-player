@@ -1,3 +1,4 @@
+import { sha256FileHex } from '@/lib/book-hash';
 /**
  * The reader shelf for the mobile reader (SPEC-130).
  *
@@ -471,6 +472,7 @@ export function useShelf(booksOnly = false): UseShelfResult {
         await ensureLibraryDir();
         setDownloadProgress((prev) => ({ ...prev, [item.sha256]: 0.2 }));
         const { mime } = await downloadShelfFile(item.sha256, item.kind, target);
+        if (await sha256FileHex(target)!==item.sha256) { await FileSystem.deleteAsync(target,{idempotent:true}).catch(()=>{}); throw new Error('Shelf download identity mismatch'); }
         setDownloadProgress((prev) => ({ ...prev, [item.sha256]: 0.8 }));
         // The bytes decide the format, not the row's mime: a PDF uploaded under
         // the ebook mime (older web builds, or a `.epub`-named PDF) still

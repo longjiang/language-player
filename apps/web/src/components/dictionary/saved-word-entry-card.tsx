@@ -14,6 +14,8 @@ import {
 } from '@/lib/entry-fetch-queue';
 import { useSavedWordsContext } from '@/providers/saved-words-provider';
 import { removeCardFromStorage } from '@/hooks/use-srs';
+import { TokenizedText } from '@/components/tokenized-text';
+import { SavedWordSource } from '@/components/saved-word-source';
 import { normalizeInstances } from '@/hooks/use-saved-words';
 import { decomposeWordId, isSameEntryId, createSavedEntrySnapshot, resolveSavedEntrySnapshot } from '@langplayer/shared';
 import { findSavedLlmPopupQuery, type SrsReviewStatus } from '@langplayer/utils';
@@ -267,6 +269,9 @@ export function SavedWordEntryCard({
             <SavedWordBookmark saved className="h-5 w-5" />
           </button>
         </div>
+        {latest?.context.text&&<div className="mt-2 rounded-md bg-muted/30 p-2 text-xs leading-4" onClick={e=>e.stopPropagation()}>
+          <SavedWordSource context={latest.context} date={latest.timestamp} className="text-xs text-muted-foreground" compactSentence={<TokenizedText text={latest.context.text} context={latest.context} l2Code={l2Code} highlightForm={latest.form} inline/>}/>
+        </div>}
       </div>
     );
   }

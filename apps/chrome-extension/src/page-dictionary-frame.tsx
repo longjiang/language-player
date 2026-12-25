@@ -1,3 +1,4 @@
+import type { SavedWordContext } from '@langplayer/shared';
 /**
  * Extension-origin modal host for webpage dictionary lookups and side-panel
  * actions. Keeping every modal in this iframe prevents the host page's CSS
@@ -83,7 +84,7 @@ type ModalPayload =
   | { kind: 'help' }
   | { kind: 'about' }
   | { kind: 'login' }
-  | { kind: 'dictionary'; token: LemmatizedToken; l1Code: string; l2Code: string; contextText?: string; cueStartTime?: number; videoTitle?: string; pageUrl?: string; pageTitle?: string; cachedEntries?: LookupCacheGroup[]; cachedL1Entries?: DictionaryEntry[] }
+  | { kind: 'dictionary'; token: LemmatizedToken; l1Code: string; l2Code: string; contextText?: string; cueStartTime?: number; cueEndTime?: number; videoContext?: boolean; videoTitle?: string; pageUrl?: string; pageTitle?: string; cachedEntries?: LookupCacheGroup[]; cachedL1Entries?: DictionaryEntry[] }
   | { kind: 'line-explanation'; request: LineExplanationRequest }
   | { kind: 'account'; auth: AuthState; l1Code: string; l2Code: string };
 
@@ -118,13 +119,14 @@ function DictionarySurface({ lookup, modal, onClose, onRequireLogin }: {
 
   // SPEC-135 EXT-25: a backticked L2 span in an AI reply opens that word's
   // dictionary entry as a stacked lookup (web behavior); Back returns.
-  const [tokenStack, setTokenStack] = useState<LemmatizedToken[]>([]);
+  const [tokenStack, setTokenStack] = useState<{ token: LemmatizedToken; snippet: string; capturedContext?: SavedWordContext }[]>([]);
   const baseKey = baseToken
     ? `${baseToken.text}\u0000${modal?.contextText || lookup?.contextText || lookup?.blockText || ''}`
     : '';
-  useEffect(() => { setTokenStack([]); }, [baseKey]);
-  const token = tokenStack.length > 0 ? tokenStack[tokenStack.length - 1]! : baseToken;
-  const handleLookupWord = useCallback(async (word: string) => {
+  useEffect(() => { setTokenStack([]); }, [baseKey, modal?.pageUrl, lookup?.pageUrl, modal?.cueStartTime]);
+  const stacked = tokenStack[tokenStack.length - 1];
+  const token = stacked?.token ?? baseToken;
+  const handleLookupWord = useCallback(async (word: string, snippet: string, capturedContext?: SavedWordContext) => {
     const text = word.trim();
     if (!text) return;
     try {
@@ -153,7 +155,7 @@ function DictionarySurface({ lookup, modal, onClose, onRequireLogin }: {
       }
       if (!next) next = { text, lemmas: [{ lemma: text }] } as LemmatizedToken;
       log('[LP Extension] stacked dictionary lookup', { word: text, lemmas: next.lemmas.length });
-      setTokenStack((current) => [...current, next!]);
+      setTokenStack((current) => [...current, { token: next!, snippet: snippet || text, capturedContext }]);
     } catch (err) {
       logwarn('[LP Extension] stacked dictionary lookup failed', err);
     }
@@ -169,12 +171,16 @@ function DictionarySurface({ lookup, modal, onClose, onRequireLogin }: {
         token={token}
         l1Code={l1Code}
         l2Code={l2Code}
-        contextText={modal?.contextText || lookup?.contextText || lookup?.blockText}
-        cueStartTime={modal?.cueStartTime}
-        videoTitle={modal?.videoTitle}
-        pageUrl={modal?.pageUrl || lookup?.pageUrl}
-        pageTitle={modal?.pageTitle || lookup?.pageTitle}
-        linkUrl={lookup?.href}
+        contextText={stacked ? stacked.snippet : (modal?.contextText || lookup?.contextText || lookup?.blockText)}
+        generatedContext={!!stacked && !stacked.capturedContext}
+        capturedContext={stacked?.capturedContext}
+        videoContext={!stacked && modal?.videoContext}
+        cueStartTime={stacked ? undefined : modal?.cueStartTime}
+        cueEndTime={stacked ? undefined : modal?.cueEndTime}
+        videoTitle={stacked ? undefined : modal?.videoTitle}
+        pageUrl={stacked ? undefined : (modal?.pageUrl || lookup?.pageUrl)}
+        pageTitle={stacked ? undefined : (modal?.pageTitle || lookup?.pageTitle)}
+        linkUrl={stacked ? undefined : lookup?.href}
         onFollowLink={(href) => postToParent({ action: 'follow-link', href })}
         isPro={isPro}
         subLoading={subLoading}

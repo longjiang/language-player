@@ -64,7 +64,7 @@ function makeTempId(): number {
   return -(Date.now() + tempIdCounter);
 }
 
-export function useReaderNotes(l2Code: string): UseReaderNotesReturn {
+export function useReaderNotes(l2Code: string, skipRestore=false): UseReaderNotesReturn {
   const { user } = useAuth();
   const t = useT();
   const [notes, setNotes] = useState<NoteListItemWithSync[]>([]);
@@ -543,12 +543,12 @@ export function useReaderNotes(l2Code: string): UseReaderNotesReturn {
   const restoredRef = useRef(false);
 
   useEffect(() => {
-    if (!user || notes.length === 0 || restoredRef.current) return;
+    if (skipRestore || !user || notes.length === 0 || restoredRef.current) return;
     restoredRef.current = true;
 
     (async () => {
       const savedId = await getSavedActiveNote(l2Code);
-      if (savedId != null && notes.some(n => n.id === savedId)) {
+      if (!skipRestore && savedId != null && notes.some(n => n.id === savedId)) {
         await selectNote(savedId);
       }
     })();

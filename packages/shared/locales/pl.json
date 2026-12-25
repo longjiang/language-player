@@ -1194,6 +1194,8 @@
         "processing": "Przetwarzanie..."
     },
     "msg": {
+        "saved_source_quote_not_found": "Otwarto źródło, ale nie znaleziono zapisanego kontekstu.",
+        "saved_source_unavailable": "Zapisane źródło jest niedostępne.",
         "account_deleted": "Twoje konto zostało usunięte. Przykro nam, że odchodzisz.",
         "add_all_note": "Dodaje każdy kwalifikujący się wiersz z pełnego zestawu wyników, w tym wiersze ukryte przez filtry widoku i te za nieskończonym przewijaniem.",
         "add_book": "Dodaj książkę",
@@ -2081,6 +2083,9 @@
         "spell_prompt": "Wpisz brakujące słowo",
         "spell_your_answer": "Twoja odpowiedź: {answer}",
         "srs_new": "nowy",
+        "srs_last_rated_at": "powtórzono {date} i oceniono jako <mark>{rating}</mark>",
+        "srs_last_rating": "ostatnia ocena: <mark>{rating}</mark>",
+        "srs_last_reviewed": "ostatnia powtórka: {date}",
         "srs_review": "{count, plural, one {przejrzane 1 raz} few {przejrzane # razy} many {przejrzane # razy} other {przejrzane # razy}}",
         "start_test": "Rozpocznij test",
         "submit": "Wyślij",

@@ -1,3 +1,4 @@
+import { makeMobileSnippet } from '@/lib/saved-source-navigation';
 import { ExplanationLookupContext } from './ExplanationLookupContext';
 import { popupLookupKey, contextLemmaKey, readContextLemma, storeContextLemma, readPopupResult, storePopupResult, cachedPopupTranslation, relevantPopupFallback, popupLookupTexts } from '@langplayer/utils';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -135,7 +136,7 @@ interface DictionaryPopupProps {
    *  saved-word source line can name the video/book (SPEC-066 §Card front)
    *  and replay the scene at `starttime`; when absent the save context has no
    *  title. */
-  ctx?: { starttime?: number; textTitle?: string; readerKind?: import('@langplayer/shared').SavedWordContext['readerKind']; youtube_id?: string; videoTitle?: string };
+  ctx?: Partial<import('@langplayer/shared').SavedWordContext>;
   /** Optional link attached to the tapped token — shows "Open in Reader". */
   linkUrl?: string | null;
   /** Custom handler for the link action (e.g. in-book EPUB navigation). */
@@ -187,7 +188,7 @@ export function DictionaryPopup({
   lemma: originalLemma,
   lemmas: originalLemmas,
   tokenPron: originalPron,
-  context,
+  context: originalContext,
   contextHighlightRange,
   readerTranslation,
   ctx,
@@ -224,7 +225,8 @@ export function DictionaryPopup({
   const { height: screenHeight } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const { isMd } = useResponsive();
-  const [contextLookup, setContextLookup] = useState<{ word: string; lemmas: string[]; pronunciation: string | null; phrase: boolean } | null>(null);
+  const [contextLookup, setContextLookup] = useState<{ word: string; lemmas: string[]; pronunciation: string | null; phrase: boolean; snippet?: string } | null>(null);
+  const context = contextLookup?.snippet ?? originalContext;
   const word = contextLookup?.word ?? originalWord;
   const lemma = contextLookup ? contextLookup.lemmas[0] : originalLemma;
   const lemmas = contextLookup?.lemmas ?? originalLemmas;
@@ -232,7 +234,7 @@ export function DictionaryPopup({
   const extractPhrases = contextLookup?.phrase ?? originalExtractPhrases;
   const [inPlaceHighlight, setInPlaceHighlight] = useState<{ context: string | undefined; range: ContextRange | null } | null>(null);
   useEffect(() => { setContextLookup(null); setInPlaceHighlight(null); },
-    [visible, originalWord, context, contextHighlightRange?.start, contextHighlightRange?.end]);
+    [visible, originalWord, originalContext, contextHighlightRange?.start, contextHighlightRange?.end]);
   const [recovered, setRecovered] = useState<string[] | null>(null);
   const [results, setResults] = useState<DictionaryEntry[] | null>(null);
   const [loading, setLoading] = useState(false);
@@ -272,11 +274,11 @@ export function DictionaryPopup({
   const [phraseLoading, setPhraseLoading] = useState(false);
   const [phrasePronunciation, setPhrasePronunciation] = useState<string | null>(null);
 
-  const replaceContextLookup = useCallback((nextWord: string, nextLemmas: string[], pronunciation: string | null, phrase: boolean, range?: ContextRange | null) => {
+  const replaceContextLookup = useCallback((nextWord: string, nextLemmas: string[], pronunciation: string | null, phrase: boolean, range?: ContextRange | null, snippet?: string) => {
     if (range || contextHighlightRange) setInPlaceHighlight({ context, range: range ?? null });
     else setInPlaceHighlight(null);
-    if (word === nextWord && phrase === extractPhrases) return;
-    setContextLookup({ word: nextWord, lemmas: nextLemmas, pronunciation, phrase });
+    if (word === nextWord && phrase === extractPhrases && snippet === contextLookup?.snippet) return;
+    setContextLookup({ word: nextWord, lemmas: nextLemmas, pronunciation, phrase, snippet:snippet ?? contextLookup?.snippet });
     setResults(null);
     setPhraseCards([]);
     setPhraseLoading(false);
@@ -285,7 +287,7 @@ export function DictionaryPopup({
     setActiveKey('');
     setCopied(false);
     setLoading(true);
-  }, [word, tokenPron, lemmas, lemma, extractPhrases, context, contextHighlightRange]);
+  }, [word, tokenPron, lemmas, lemma, extractPhrases, context, contextHighlightRange, contextLookup?.snippet]);
   const lookupContextWord = useCallback((word: string, lemmas: string[], pronunciation: string | null, range?: ContextRange | null) =>
     replaceContextLookup(word, lemmas, pronunciation, false, range), [replaceContextLookup]);
   const lookupContextSelection = useCallback((text: string, range?: ContextRange | null) =>
@@ -699,7 +701,7 @@ export function DictionaryPopup({
   // A lemma's pronunciation can differ from what the learner actually tapped.
   const exact = choices.find(item => isExactPopupHead(word, item.entry.head, l2))?.entry;
   const mergeHeader = !!active && choices.length === 1 && exact === active.entry;
-  const entrySaveContext = context ? { ...ctx, form: word, text: context } : undefined;
+  const entrySaveContext = context ? { ...(contextLookup?.snippet ? {source:makeMobileSnippet('generated')} : ctx), form: word, text: context } : undefined;
   const surfacePron = tokenPron || (extractPhrases && phrasePronunciation) ||
     (exact && formatPronunciation(exact, l2));
   const sentence = context ? (
@@ -888,7 +890,7 @@ export function DictionaryPopup({
                 {!active && !loading && !phraseLoading && !error && <Text className="py-3 text-muted-foreground">{t('msg.no_results')}</Text>}
                 {(sentence || (!effectiveOffline && (active || (!loading && !phraseLoading)))) && (
                   <View className="mt-3">
-                    <ExplanationLookupContext.Provider value={lookupContextWord}>
+                    <ExplanationLookupContext.Provider value={(word, lemmas, pronunciation, snippet) => replaceContextLookup(word,lemmas,pronunciation,false,undefined,snippet || word)}>
               <DictionaryEntryTabs entry={effectiveOffline ? undefined : active?.entry} embedded keyboardAwareParent
                       fallbackTerm={!active && !loading && !phraseLoading && !effectiveOffline ? word : undefined}
                       l2Code={l2} l1Code={l1Lang.code} contextPanel={sentence}

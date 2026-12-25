@@ -1094,5 +1094,32 @@
   },
   "phrases": {
     "message": "Frasa"
+  },
+  "sourceNote": {
+    "message": "Catatan"
+  },
+  "sourceImage": {
+    "message": "Gambar"
+  },
+  "sourceWeb": {
+    "message": "Halaman web"
+  },
+  "sourceExternalVideo": {
+    "message": "Video eksternal"
+  },
+  "sourceVideo": {
+    "message": "Video"
+  },
+  "sourceText": {
+    "message": "Teks"
+  },
+  "sourcePage": {
+    "message": "Halaman"
+  },
+  "sourceUnavailable": {
+    "message": "Tidak tersedia"
+  },
+  "sourceOpen": {
+    "message": "Buka"
   }
 }

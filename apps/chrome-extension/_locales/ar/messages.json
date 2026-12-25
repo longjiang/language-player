@@ -1094,5 +1094,32 @@
   },
   "phrases": {
     "message": "العبارات"
+  },
+  "sourceNote": {
+    "message": "ملاحظة"
+  },
+  "sourceImage": {
+    "message": "صورة"
+  },
+  "sourceWeb": {
+    "message": "صفحة ويب"
+  },
+  "sourceExternalVideo": {
+    "message": "فيديو خارجي"
+  },
+  "sourceVideo": {
+    "message": "فيديو"
+  },
+  "sourceText": {
+    "message": "النص"
+  },
+  "sourcePage": {
+    "message": "صفحة"
+  },
+  "sourceUnavailable": {
+    "message": "غير متاح"
+  },
+  "sourceOpen": {
+    "message": "فتح"
   }
 }

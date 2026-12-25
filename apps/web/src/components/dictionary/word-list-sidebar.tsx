@@ -1,4 +1,5 @@
 'use client';
+import { snippetContext } from '@/lib/saved-source-navigation';
 
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
@@ -238,7 +239,7 @@ function SidebarEntryCard({
         variant="compact"
         l2Code={l2Code}
         l1Code={l1Code}
-        saveContext={{ form: item.head, text: item.head, textTitle: 'Dictionary' }}
+        saveContext={{ form: item.head, text: item.head, ...snippetContext('dictionary','Dictionary') }}
         onClick={() => onOpen(item, entry)}
       />
     );

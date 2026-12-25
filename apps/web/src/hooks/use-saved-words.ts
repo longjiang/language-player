@@ -2,7 +2,7 @@
 
 import { useState, useCallback, useEffect, useRef } from 'react';
 import { useSession } from 'next-auth/react';
-import { resolveSavedEntrySnapshot } from '@langplayer/shared';
+import { resolveSavedEntrySnapshot, savedOccurrenceIdentity } from '@langplayer/shared';
 import type { SavedEntrySnapshot, SavedLexicalItemRecord, SavedLexicalItemStore, SavedLexicalItemInstance } from '@langplayer/shared';
 import { useSavedWordApi } from '@langplayer/api-client';
 import { enqueuePendingOp, flushPendingOps, type PendingSavedWordOp } from '@langplayer/utils';
@@ -298,15 +298,7 @@ export function useSavedWords() {
         const existing = langWords[existingIdx]!;
         const existingInsts = normalizeInstances(existing);
         const newInsts = normalizeInstances(word);
-        const seen = new Set(existingInsts.map(i => `${i.timestamp}|${i.form}|${i.context.text}`));
-        const mergedInsts = [...existingInsts];
-        for (const ni of newInsts) {
-          const key = `${ni.timestamp}|${ni.form}|${ni.context.text}`;
-          if (!seen.has(key)) {
-            mergedInsts.push(ni);
-            seen.add(key);
-          }
-        }
+        const mergedInsts = mergeInstances(existingInsts,newInsts);
         langWords[existingIdx] = {
           ...existing,
           entrySnapshot: resolveSavedEntrySnapshot(word.id, l2Code, existing.entrySnapshot) ?? resolveSavedEntrySnapshot(word.id, l2Code, word.entrySnapshot),
@@ -485,7 +477,7 @@ export function mergeInstances(
   const seen = new Set<string>();
   const result: SavedLexicalItemInstance[] = [];
   for (const inst of [...a, ...b]) {
-    const key = `${inst.timestamp}|${inst.form}|${inst.context.text}`;
+    const key = savedOccurrenceIdentity(inst.form,inst.context) ?? `legacy:${inst.timestamp}|${inst.form}|${inst.context.text}`;
     if (!seen.has(key)) {
       seen.add(key);
       result.push(inst);

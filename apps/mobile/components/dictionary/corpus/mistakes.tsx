@@ -1,3 +1,4 @@
+import { makeMobileSnippet } from '@/lib/saved-source-navigation';
 import React from 'react';
 import { View, Text, ActivityIndicator } from 'react-native';
 import type { SketchMistakesResponse } from '@langplayer/shared';
@@ -52,7 +53,7 @@ export function Mistakes({ word, highlightTerms = [] }: MistakesProps) {
             {mistake.leftContext && (
               <Text className="mb-1 text-xs text-muted-foreground/70">{mistake.leftContext}</Text>
             )}
-            <TokenizedText
+            <TokenizedText ctx={{source:makeMobileSnippet('corpus')}}
               text={`${mistake.left ?? ''}${word}${mistake.right ?? ''}`}
               l2Code="zh"
               textScale={1}

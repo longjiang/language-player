@@ -1094,5 +1094,32 @@
   },
   "phrases": {
     "message": "フレーズ"
+  },
+  "sourceNote": {
+    "message": "ノート"
+  },
+  "sourceImage": {
+    "message": "画像"
+  },
+  "sourceWeb": {
+    "message": "ウェブページ"
+  },
+  "sourceExternalVideo": {
+    "message": "外部動画"
+  },
+  "sourceVideo": {
+    "message": "動画"
+  },
+  "sourceText": {
+    "message": "テキスト"
+  },
+  "sourcePage": {
+    "message": "ページ"
+  },
+  "sourceUnavailable": {
+    "message": "利用不可"
+  },
+  "sourceOpen": {
+    "message": "開く"
   }
 }

@@ -1,11 +1,15 @@
+import { useMobileLocalHandle } from '@/lib/saved-source-local';
+import { bookSource, findSavedQuote, peekSavedSourceIntent, finishSavedSourceIntent, type SourceIntent } from '@/lib/saved-source-navigation';
+import { useAuth } from '@/contexts/AuthContext';
+import { sha256FileHex } from '@/lib/book-hash';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useReaderOverlay, useReaderOverlayForeground } from '@/hooks/use-reader-overlay';
 import {
   Animated, View, Text, ScrollView, FlatList, ActivityIndicator, Pressable, Image, Linking, AppState,
-  Modal, useWindowDimensions, Platform,
+  Modal, useWindowDimensions, Platform, Alert,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, router } from 'expo-router';
 import * as DocumentPicker from 'expo-document-picker';
 import { ImageDropTarget, type ImageDrop } from '@/components/reader/ImageDropTarget';
 import * as ImagePicker from 'expo-image-picker';
@@ -348,6 +352,12 @@ export default function ImageReaderScreen() {
   // The account's shelf (SPEC-130): images are uploaded as the downscaled OCR
   // copy, with the OCR markdown, so another device does not pay for /vision.
   const shelf = useShelf();
+  const { user }=useAuth();
+  const ownerRef=useRef(user?.id);ownerRef.current=user?.id;
+  const [sourceTarget,setSourceTarget]=useState<SourceIntent|null>(null);
+  const sourceStarted=useRef<string|null>(null);
+  const sourceHandled=useRef<string|null>(null);
+  const { savedSource }=useLocalSearchParams<{savedSource?:string}>();
   const imagesFirstEnable = useFirstEnable('images');
   /** Latest shelf handle for `runOcr`, whose identity must stay stable (the
    *  gallery-restore effect depends on it). */
@@ -414,6 +424,7 @@ export default function ImageReaderScreen() {
     () => images.find((im) => im.id === currentId) ?? null,
     [images, currentId],
   );
+  const localSource=useMobileLocalHandle(user?.id,'image',current?.id,current?.addedAt,current?.sha256);
   /** The image reader becomes the immersive reader while an image is open. */
   const readerActive = !!current;
 
@@ -459,7 +470,8 @@ export default function ImageReaderScreen() {
     setChromeVisible(false);
     setPreviewId(null);
     setCurrentId(null);
-  }, []);
+    if(savedSource){finishSavedSourceIntent(savedSource);router.back();}
+  }, [savedSource]);
 
   /** Ids with an OCR request in flight. The `converting` flag lives in state
    *  (and in the `imagesRef` mirror, which lags a render behind), so a tap on a
@@ -1441,13 +1453,15 @@ export default function ImageReaderScreen() {
   }, [galleryReady, images]);
 
   /** Download a shelf image into this device's gallery and open it. */
-  const openRemoteImage = useCallback(async (item: ShelfItem) => {
+  const openRemoteImage = useCallback(async (item: ShelfItem, source?:SourceIntent) => {
     if (downloadingSha) return;
     setDownloadingSha(item.sha256);
     try {
       const id = nextId();
       const target = imageFileUri(galleryL2, id, extForMime(item.mime));
       const { mime } = await downloadShelfFile(item.sha256, 'image', target);
+      if(await sha256FileHex(target)!==item.sha256){await FileSystem.deleteAsync(target,{idempotent:true}).catch(()=>{});throw Error('Shelf identity mismatch');}
+      if(source&&ownerRef.current!==source.owner){await FileSystem.deleteAsync(target,{idempotent:true}).catch(()=>{});return;}
       const md = stripReadabilityVerdict(item.ocrMarkdown ?? '');
       const title = item.title || null;
       const entry: ImageEntry = {
@@ -1477,7 +1491,7 @@ export default function ImageReaderScreen() {
       // screen: it says the download failed, and it no longer has.
       setNotice(null);
       setSyncDetail(null);
-      if (!original && !md) void runOcr(id, entry);
+      if (!source && !original && !md) void runOcr(id, entry);
       log(`[image-reader] downloaded shelf image ${item.sha256.slice(0, 12)} (ocr=${md ? 'synced' : 'missing'})`);
     } catch (err) {
       log(`[image-reader] shelf image download failed: ${(err as Error)?.message ?? err}`);
@@ -1489,10 +1503,11 @@ export default function ImageReaderScreen() {
       // The detail line names the stage, so a download failure cannot be read
       // as an upload failure. Offline failures use translated guidance only.
       setSyncDetail(offlineMessage ? null : `${(err as Error)?.message ?? String(err)} · downloading the image`.slice(0, 200));
+      if(source){setSourceTarget(null);finishSavedSourceIntent(savedSource);Alert.alert(t('msg.saved_source_unavailable'));router.back();}
     } finally {
       setDownloadingSha(null);
     }
-  }, [original, downloadingSha, galleryL2, runOcr, t]);
+  }, [original, downloadingSha, galleryL2, runOcr, t,savedSource]);
 
   // SPEC-146: a cloud dashboard tile passes a shelf key, never a signed URL.
   // Wait for this account's shelf and reuse the regular tap-to-open pipeline.
@@ -1514,6 +1529,28 @@ export default function ImageReaderScreen() {
     else void openRemoteImage(item);
   }, [incomingImageId, galleryReady, shelf.accountLoaded, shelf.items, downloadingSha, galleryL2,
     images, selectImage, openRemoteImage]);
+
+  useEffect(()=>{
+    if(!savedSource||!user||!galleryReady||sourceStarted.current===savedSource)return;
+    const intent=peekSavedSourceIntent(savedSource,user.id,l2Lang.code,['image']);
+    if(!intent||intent.destination.cloud&&!shelf.accountLoaded)return;
+    sourceStarted.current=savedSource;
+    const open=async()=>{
+      try {
+        const local=images.find(im=>intent.destination.sha256?im.sha256===intent.destination.sha256:im.id===intent.destination.id);
+        if(local){
+          if(intent.destination.sha256 && local.uri && await sha256FileHex(local.uri)!==intent.destination.sha256)throw Error('identity mismatch');
+          if(ownerRef.current!==intent.owner)return;
+          setSourceTarget(intent);setCurrentId(local.id);setOriginal(!hasCurrentText(local));return;
+        }
+        const remote=shelf.items.find(i=>i.kind==='image'&&i.sha256===intent.destination.sha256);
+        if(!remote)throw Error('unavailable');
+        if(ownerRef.current!==intent.owner)return;
+        setSourceTarget(intent);setOriginal(!remote.ocrMarkdown);await openRemoteImage(remote,intent);
+      }catch{if(ownerRef.current===intent.owner){finishSavedSourceIntent(savedSource);setSourceTarget(null);Alert.alert(t('msg.saved_source_unavailable'));router.back();}}
+    };void open();
+  },[savedSource,user?.id,l2Lang.code,galleryReady,shelf.accountLoaded,shelf.items,images,openRemoteImage,t]);
+  useEffect(()=>{if(sourceTarget&&sourceTarget.owner!==user?.id){setSourceTarget(null);setCurrentId(null);}},[sourceTarget,user?.id]);
 
   // ── Automatic retry for a failed upload (SPEC-130 § Import) ──
   /**
@@ -1717,6 +1754,16 @@ export default function ImageReaderScreen() {
     goToBlock: pagination.goToBlock,
     currentBlockIndex: undefined,
   });
+
+  useEffect(()=>{
+    if(!savedSource||!sourceTarget||sourceHandled.current===savedSource||sourceTarget.owner!==user?.id||!current)return;
+    if(sourceTarget.destination.sha256?current.sha256!==sourceTarget.destination.sha256:current.id!==sourceTarget.destination.id)return;
+    if(!currentText){sourceHandled.current=savedSource;finishSavedSourceIntent(savedSource);Alert.alert(t('msg.saved_source_quote_not_found'));return;}
+    if(!pagination.blocks||!pagination.hasMeasured)return;
+    sourceHandled.current=savedSource;finishSavedSourceIntent(savedSource);
+    const match=findSavedQuote(pagination.blocks,sourceTarget.context.text);
+    if(match)tocSearch.handleSearchSelect(match);else Alert.alert(t('msg.saved_source_quote_not_found'));
+  },[savedSource,sourceTarget,user?.id,current,currentText,pagination.blocks,pagination.hasMeasured,tocSearch.handleSearchSelect,t]);
 
   // ── First enable (SPEC-130 § First enable): the images dialog ──
   // Nothing is rendered until the stored answer has been read, and the dialog
@@ -2008,6 +2055,7 @@ export default function ImageReaderScreen() {
                 firstLineIndent
                 onOpenLink={handleOpenLink}
                 onOpenSearch={tocSearch.openSearch}
+                highlight={tocSearch.highlight}
                 onOpenAskAi={() => setAskAiOpen(true)}
                 onReRecognize={() => { if (current) reRecognizeOcr(current); }}
                 reRecognizeDisabled={
@@ -2030,7 +2078,7 @@ export default function ImageReaderScreen() {
                 )}
                 // Saved words carry the OCR `# title` (web parity: apps/web
                 // image-reader passes `title || name || Image Reader`).
-                ctx={{ readerKind: 'image', textTitle: current?.title || current?.name || t('title.image_reader') }}
+                ctx={{ readerKind: 'image', textTitle: current?.title || current?.name || t('title.image_reader'), source:bookSource('image',current?.title||current?.name||t('title.image_reader'),current?.sha256,current?.name,{kind:'image'},localSource) }}
                 textScale={1}
                 t={t}
               />

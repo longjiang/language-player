@@ -166,6 +166,7 @@ docs/
 | 149 | [Consistent search and filter fields](specs/149-consistent-search-fields.md) | — | ✅ Complete |
 | 150 | [Speech and continuous reading](specs/150-continuous-reading-speech.md) | 5 | 🚧 90-language local pilot; production pending |
 | 151 | [Flask memory resilience](specs/151-flask-memory-resilience.md) | — | 🔄 Both mitigations live; monitoring |
+| 153 | [Navigable saved-word contexts and unified context cards](specs/153-saved-word-context-sources.md) | 4 | 🔄 Implemented locally; release QA pending |
 
 ## ADRs
 

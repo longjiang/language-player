@@ -1,4 +1,5 @@
 'use client';
+import { snippetContext } from '@/lib/saved-source-navigation';
 
 import { Play } from 'lucide-react';
 import { useT } from '@/hooks/use-t';
@@ -124,7 +125,7 @@ export function GrammarRow({ scale, row, l2Code, onOpen }: GrammarRowProps) {
               inline
               inheritSize
               highlightForms={highlightForms(scale, row)}
-              context={{ textTitle: t('title.grammar') }}
+              context={{ ...snippetContext('grammar',t('title.grammar')) }}
             />
           </div>
           <p className="mt-0.5 truncate text-xs text-muted-foreground">

@@ -1,3 +1,4 @@
+import { makeMobileSnippet } from '@/lib/saved-source-navigation';
 import React, { useEffect, useState } from 'react';
 import { View, Text } from 'react-native';
 import type { DictionaryEntry } from '@langplayer/shared';
@@ -124,7 +125,7 @@ export function FeedbackWordCard({
         saveContext={{
           form: state.entry.head,
           text: item.quote,
-          textTitle: t('title.corrective_feedback'),
+          textTitle: t('title.corrective_feedback'), source:makeMobileSnippet('generated'),
         }}
       />
     );

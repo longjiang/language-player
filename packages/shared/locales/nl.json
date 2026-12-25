@@ -1194,6 +1194,8 @@
         "processing": "Verwerken..."
     },
     "msg": {
+        "saved_source_quote_not_found": "De bron is geopend, maar de opgeslagen context is niet gevonden.",
+        "saved_source_unavailable": "De opgeslagen bron is niet beschikbaar.",
         "account_deleted": "Uw account is verwijderd. Het spijt ons u te zien gaan.",
         "add_all_note": "Voegt elke geschikte rij uit de volledige resultatenset toe, inclusief rijen die door de weergavefilters zijn verborgen en rijen achter het oneindige scrollen.",
         "add_book": "Boek toevoegen",
@@ -2081,6 +2083,9 @@
         "spell_prompt": "Typ het ontbrekende woord",
         "spell_your_answer": "Jouw antwoord: {answer}",
         "srs_new": "nieuw",
+        "srs_last_rated_at": "{date} herhaald en beoordeeld als <mark>{rating}</mark>",
+        "srs_last_rating": "laatste beoordeling: <mark>{rating}</mark>",
+        "srs_last_reviewed": "laatst herhaald: {date}",
         "srs_review": "{count, plural, one {1 keer herhaald} other {# keer herhaald}}",
         "start_test": "Test starten",
         "submit": "Verzenden",

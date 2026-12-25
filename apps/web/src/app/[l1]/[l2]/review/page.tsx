@@ -71,7 +71,6 @@ import {
   type SrsFields,
   type DictionaryEntry,
   type SavedLexicalItemRecord,
-  resolveSavedWordSource,
 } from '@langplayer/shared';
 import { useSettingsContext } from '@/providers/settings-provider';
 import { useSubscriptionContext } from '@/providers/subscription-provider';
@@ -1476,35 +1475,6 @@ export default function ReviewPage() {
   const currentCard = cards[currentIndex];
   const currentCardState = currentCard ? fsrs.getCardState(currentCard.srs) : null;
 
-  // Diagnostic (SPEC-066 source attribution): which source line the card will
-  // render, and the fields it was resolved from — logged once per card. Mobile
-  // emits the same shape in its `[srs] context-loaded` line, so a web/mobile
-  // parity report can be confirmed from logs on both surfaces rather than
-  // inferred (a video title with no `youtube_id` — a Netflix page saved via the
-  // extension — used to be dropped on mobile).
-  const lastSourceLogRef = useRef('');
-  useEffect(() => {
-    const word = currentCard?.word;
-    if (!word?.id) return;
-    const ctx = word.context;
-    const info = resolveSavedWordSource(ctx);
-    const shape = [
-      word.id, info.kind, info.title ?? '', info.replayable,
-      ctx?.videoTitle ?? '', ctx?.youtube_id ?? '', ctx?.textTitle ?? '',
-    ].join('|');
-    if (shape === lastSourceLogRef.current) return;
-    lastSourceLogRef.current = shape;
-    log('[SRS] context source', {
-      wordId: word.id,
-      kind: info.kind,
-      title: info.title ?? null,
-      replayable: info.replayable,
-      videoTitle: ctx?.videoTitle ?? null,
-      youtubeId: ctx?.youtube_id ?? null,
-      textTitle: ctx?.textTitle ?? null,
-    });
-  }, [currentCard?.word.id, currentCard?.word.context]);
-
   // The behavior mode for the CURRENT card: 'mixed' resolves to choose for new
   // cards, scrabble for a card reviewed exactly once, and spell for a card
   // reviewed more than once (SPEC-066 mixed mode).
@@ -2198,8 +2168,7 @@ export default function ReviewPage() {
       >
         {/* Context sentence — always visible, tokenized/interactive */}
         {wordCtx.text && (
-          <div className="mb-4 p-3 bg-muted/50 rounded-lg text-left w-full">
-            <p className="text-xs text-muted-foreground mb-1 font-medium">{t('review.context_label')}</p>
+          <div className="mb-4 text-left w-full">
             <TextActionMenu key={currentCard.word.id}
               text={wordCtx.text}
               l2Code={l2Code}
@@ -2222,15 +2191,10 @@ export default function ReviewPage() {
                 quickGlossOnHighlight={showDefinition || isSpellLike}
                 quickGlossOnBlank={isSpellLike}
                 blankHighlighted={isSpellLike && !spellSubmitted}
-                context={{
-                  youtube_id: wordCtx.youtube_id,
-                  videoTitle: wordCtx.videoTitle,
-                }}
+                context={wordCtx}
               />
             </TextActionMenu>
-            <div className="text-xs text-muted-foreground/70 mt-1">
-              <SavedWordSource context={wordCtx} date={currentCard.word.date} />
-            </div>
+            <SavedWordSource review context={wordCtx} date={currentCard.word.instances?.findLast(i=>i.context===wordCtx||JSON.stringify(i.context)===JSON.stringify(wordCtx))?.timestamp??currentCard.word.date} className="mt-2" />
             {showContextTranslation && (
               <>
               {sameLangRephrase ? (
@@ -2303,10 +2267,14 @@ export default function ReviewPage() {
 
         {/* SRS info (compact) */}
         <p className="text-xs text-muted-foreground mb-4">
-          {srs.state === 0 ? t('review.srs_new') : fsrs.srsDueLabel(srs)}
-          {srs.reps > 0 && (
-            <>{' · '}{t('review.srs_review', { count: srs.reps })}</>
-          )}
+          {srs.reps === 0 ? t('review.srs_new') : t('review.srs_review', {count:srs.reps})}
+          {srs.reps > 0 && srs.rating ? (
+            <>{' · '}{Number.isFinite(srs.lastReview)&&srs.lastReview>0
+              ? t.rich('review.srs_last_rated_at',{date:formatNextDueLabel(srs.lastReview,l1.code,new Date(),dayWords),rating:t(`review.${srs.rating}`),mark:chunks=><span className={{again:'text-red-600 dark:text-red-400',hard:'text-orange-600 dark:text-orange-400',good:'text-green-600 dark:text-green-400',easy:'text-blue-600 dark:text-blue-400'}[srs.rating!]}>{chunks}</span>})
+              : t.rich('review.srs_last_rating',{rating:t(`review.${srs.rating}`),mark:chunks=><span className={{again:'text-red-600 dark:text-red-400',hard:'text-orange-600 dark:text-orange-400',good:'text-green-600 dark:text-green-400',easy:'text-blue-600 dark:text-blue-400'}[srs.rating!]}>{chunks}</span>})}</>
+          ) : srs.reps > 0 && Number.isFinite(srs.lastReview) && srs.lastReview>0 ? (
+            <>{' · '}{t('review.srs_last_reviewed',{date:formatNextDueLabel(srs.lastReview,l1.code,new Date(),dayWords)})}</>
+          ) : null}
         </p>
 
         {/* Test progress bar: counts down T = 10 s × totalTests once the
@@ -2531,7 +2499,7 @@ export default function ReviewPage() {
                 embedded
                 l2Code={l2Code}
                 l1Code={baseCode(l1.code)}
-                saveContext={{ form: wordCtx.form || wordForm, text: wordCtx.text, youtube_id: wordCtx.youtube_id, videoTitle: wordCtx.videoTitle }}
+                saveContext={{ ...wordCtx, form: wordCtx.form || wordForm }}
                 contextText={wordCtx.text}
                 contextForm={wordCtx.form}
                 onCardClick={(e) => { const dictId = e.dictionary?.id ?? 'llm'; router.push(buildEntryRoute(l1.code, l2.code, dictId, e.id)); }}

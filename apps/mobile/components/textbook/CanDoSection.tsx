@@ -1,3 +1,4 @@
+import { makeMobileSnippet } from '@/lib/saved-source-navigation';
 import React from 'react';
 import { Text, View } from 'react-native';
 import type { LessonMeta } from '@langplayer/textbooks';
@@ -46,7 +47,7 @@ export function CanDoSection({ lesson }: { lesson: LessonMeta }) {
       <Text className="text-2xl font-semibold text-foreground">{t('title.can_do')}</Text>
       {intro !== '' && (
         <View className="gap-1">
-          <TokenizedText text={intro} l2Code={l2Lang.code} />
+          <TokenizedText ctx={{source:makeMobileSnippet('textbook')}} text={intro} l2Code={l2Lang.code} />
           {introTranslation && (
             <Text className="text-xs text-muted-foreground">{introTranslation}</Text>
           )}
@@ -55,7 +56,7 @@ export function CanDoSection({ lesson }: { lesson: LessonMeta }) {
       {/* The statement's card, in the grammar card's shape: a bordered surface on the card
           background, so it reads as the lesson's summary rather than another instruction. */}
       <View className="rounded-lg border border-border bg-card p-3">
-        <TokenizedText text={statement} l2Code={l2Lang.code} />
+        <TokenizedText ctx={{source:makeMobileSnippet('textbook')}} text={statement} l2Code={l2Lang.code} />
         {statementTranslation && (
           <Text className="mt-1 text-xs italic text-muted-foreground">{statementTranslation}</Text>
         )}

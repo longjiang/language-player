@@ -23,20 +23,24 @@ import React, {
 } from 'react';
 import type { SavedLexicalItemRecord, SavedLexicalItemStore } from '@langplayer/shared';
 import {
-  enqueuePendingOp,
   pendingOpKey,
   reducePendingOps,
   type PendingSavedWordOp,
 } from '@langplayer/utils';
 import { fetchSavedWords, putSavedWord, deleteSavedWord } from '../saved-words';
 import { getAuthState } from '../auth';
+import { enqueueExtensionOp, mergeExtensionSavedWord, overlayExtensionPending } from '../saved-source-queue';
 import { buildSavedWordMaps } from '../quick-gloss';
 import { log, logwarn } from '../i18n';
 
 // ── Storage keys / timings ─────────────────────────────────────────────────
 
 const STORE_CACHE_PREFIX = 'lpv_saved_words_cache:';
-const QUEUE_KEY = 'lpv_saved_word_queue_v1';
+// Owner-scoped pending writes are mandatory now that context can include private
+// resource IDs/URLs. Keep the old unscoped v1 bucket intact, but never replay it
+// under a guessed account. It may require explicit owner recovery.
+const QUEUE_PREFIX = 'lpv_saved_word_queue_v2:';
+const queueKey = (owner: string) => QUEUE_PREFIX + encodeURIComponent(owner);
 /** Bumped after every successful server write so other contexts refetch. */
 const REVISION_KEY = 'savedWordsRevision';
 const FLUSH_RETRY_MS = 10_000;
@@ -89,24 +93,34 @@ async function clearCachedStore(l2?: string): Promise<void> {
   }
 }
 
-async function readQueue(): Promise<PendingSavedWordOp[]> {
+async function readQueue(owner: string): Promise<PendingSavedWordOp[]> {
   try {
-    const stored = await chrome.storage.local.get(QUEUE_KEY);
-    const value = stored?.[QUEUE_KEY];
+    const key = queueKey(owner);
+    const stored = await chrome.storage.local.get(key);
+    const value = stored?.[key];
     return Array.isArray(value) ? (value as PendingSavedWordOp[]) : [];
   } catch {
     return [];
   }
 }
 
-async function writeQueue(queue: PendingSavedWordOp[]): Promise<void> {
+async function writeQueue(owner: string, queue: PendingSavedWordOp[]): Promise<void> {
   try {
-    if (queue.length === 0) await chrome.storage.local.remove(QUEUE_KEY);
-    else await chrome.storage.local.set({ [QUEUE_KEY]: queue });
+    const key = queueKey(owner);
+    if (queue.length === 0) await chrome.storage.local.remove(key);
+    else await chrome.storage.local.set({ [key]: queue });
   } catch {
     // Storage is best-effort.
   }
 }
+
+// All extension-origin popup/iframe contexts share the Web Locks namespace.
+// Serialize queue read-modify-writes, and separately serialize flushes per
+// owner. A failed/closed page releases its lock automatically.
+const withQueueLock = <T,>(key: string, task: () => Promise<T>): Promise<T> =>
+  typeof navigator !== 'undefined' && navigator.locks
+    ? navigator.locks.request(key, task)
+    : task();
 
 /** Bump the cross-context saved-words revision. Returns the value written so
  *  the writer can ignore its own `storage.onChanged` echo. */
@@ -134,9 +148,10 @@ interface SavedWordsContextValue {
   /** Whether we're currently loading from the server. */
   loading: boolean;
   /** Save a word and sync to the server. */
-  saveWord: (l2Code: string, record: SavedLexicalItemRecord) => Promise<void>;
+  saveWord: (l2Code: string, record: SavedLexicalItemRecord, expectedOwner?: string) => Promise<void>;
   /** Remove a saved word and sync to the server. */
-  removeSavedWord: (l2Code: string, id: string) => Promise<void>;
+  removeSavedWord: (l2Code: string, id: string, expectedOwner?: string) => Promise<void>;
+  ownerId: string | null;
   /** Whether the user is authenticated. */
   isLoggedIn: boolean;
 }
@@ -149,6 +164,7 @@ const SavedWordsContext = createContext<SavedWordsContextValue>({
   saveWord: async () => {},
   removeSavedWord: async () => {},
   isLoggedIn: false,
+  ownerId: null,
 });
 
 export const useSavedWords = () => useContext(SavedWordsContext);
@@ -187,11 +203,11 @@ export const SavedWordsProvider: React.FC<SavedWordsProviderProps> = ({ children
   const lastBumpedRevisionRef = useRef<string | null>(null);
   const reloadTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const applyRecord = useCallback((l2: string, record: SavedLexicalItemRecord) => {
+  const applyRecord = useCallback((l2: string, record: SavedLexicalItemRecord, merge = false) => {
     setSavedWords((prev) => {
       const list = [...(prev[l2] ?? [])];
       const index = list.findIndex((w) => w.id === record.id);
-      if (index >= 0) list[index] = record;
+      if (index >= 0) list[index] = merge ? mergeExtensionSavedWord(list[index], record) : record;
       else list.push(record);
       return { ...prev, [l2]: list };
     });
@@ -205,26 +221,25 @@ export const SavedWordsProvider: React.FC<SavedWordsProviderProps> = ({ children
     // the learner's highlights and quick glosses (SPEC-135 EXT-6).
     try {
       const cached = await readCachedStore(l2Code);
-      if (
-        cached
-        && (!expectedUserId || cached.userId === expectedUserId)
-        && mountedRef.current
-        && gen === loadGenRef.current
-      ) {
-        setSavedWords(cached.store);
-        setLoaded(true);
-        setLoading(false);
-        log('[LP Extension] saved words hydrated from cache', {
-          l2: l2Code,
-          words: Object.values(cached.store).flat().length,
-        });
+      if (expectedUserId) {
+        const queue = reducePendingOps(await readQueue(expectedUserId));
+        const base = cached?.userId === expectedUserId ? cached.store : {};
+        if (mountedRef.current && gen === loadGenRef.current && lastUserIdRef.current === expectedUserId) {
+          if (cached?.userId === expectedUserId || queue.length) {
+            setSavedWords(overlayExtensionPending(base, queue, l2Code));
+            setLoaded(true);
+            setLoading(false);
+          }
+        }
       }
     } catch {
       // Fall through to the network fetch.
     }
 
     try {
-      const store = await fetchSavedWords(l2Code);
+      if (!expectedUserId) return;
+      const server = await fetchSavedWords(l2Code, expectedUserId);
+      const store = overlayExtensionPending(server, reducePendingOps(await readQueue(expectedUserId)), l2Code);
       if (
         mountedRef.current
         && gen === loadGenRef.current
@@ -268,45 +283,51 @@ export const SavedWordsProvider: React.FC<SavedWordsProviderProps> = ({ children
       flushAgainRef.current = true;
       return;
     }
+    const owner = lastUserIdRef.current;
+    if (!owner) return;
     flushingRef.current = true;
     let failed = false;
     let flushed = 0;
     try {
-      let queue = await readQueue();
-      const ops = reducePendingOps(queue);
-      if (ops.length === 0) return;
-
-      log('[LP Extension] saved-word queue flush start', { ops: ops.length });
-      for (const op of ops) {
-        try {
-          if (op.type === 'put' && op.word) {
-            const merged = await putSavedWord(op.l2, op.word);
-            if (!merged) throw new Error('put failed');
-            applyRecord(op.l2, merged);
-          } else {
-            const ok = await deleteSavedWord(op.l2, op.wordId);
-            if (!ok) throw new Error('delete failed');
+      await withQueueLock('lpv-saved-flush:' + owner, async () => {
+        const queue = await readQueue(owner);
+        const ops = reducePendingOps(queue);
+        if (ops.length === 0) return;
+        for (const op of ops) {
+          // Never use a token fetched for a different signed-in account.
+          if (lastUserIdRef.current !== owner) break;
+          try {
+            if (op.type === 'put' && op.word) {
+              const merged = await putSavedWord(op.l2, op.word, owner);
+              if (!merged) throw new Error('put failed');
+              if (mountedRef.current && lastUserIdRef.current === owner) {
+                // A later user action may already have replaced this op.
+                const latest = await readQueue(owner);
+                if (!latest.some(q => pendingOpKey(q) === pendingOpKey(op) && q.updatedAt > op.updatedAt)) {
+                  applyRecord(op.l2, merged);
+                }
+              }
+            } else {
+              const ok = await deleteSavedWord(op.l2, op.wordId, owner);
+              if (!ok) throw new Error('delete failed');
+            }
+            await withQueueLock('lpv-saved-queue:' + owner, async () => {
+              const latest = await readQueue(owner);
+              await writeQueue(owner, latest.filter(q => pendingOpKey(q) !== pendingOpKey(op) || q.updatedAt !== op.updatedAt));
+            });
+            flushed += 1;
+          } catch {
+            failed = true;
+            if (lastUserIdRef.current === owner) scheduleFlush(FLUSH_RETRY_MS);
+            break;
           }
-          queue = queue.filter((q) => pendingOpKey(q) !== pendingOpKey(op));
-          await writeQueue(queue);
-          flushed += 1;
-        } catch {
-          failed = true;
-          logwarn('[LP Extension] saved-word queue flush failed; retrying in 10s', {
-            op: op.type,
-            l2: op.l2,
-            id: op.wordId,
-            remaining: queue.length,
-          });
-          scheduleFlush(FLUSH_RETRY_MS);
-          break;
         }
-      }
+      });
     } finally {
       flushingRef.current = false;
     }
 
-    if (!failed && flushed > 0) {
+    if (!failed && flushed > 0 && lastUserIdRef.current === owner) {
       log('[LP Extension] saved-word queue flushed', { ops: flushed });
       lastBumpedRevisionRef.current = bumpSavedWordsRevision();
     }
@@ -459,45 +480,35 @@ export const SavedWordsProvider: React.FC<SavedWordsProviderProps> = ({ children
     return buildSavedWordMaps(savedWords, l2Code ?? '').savedWordIdByForm;
   }, [savedWords, l2Code]);
 
-  const saveWord = useCallback(async (l2Code: string, record: SavedLexicalItemRecord) => {
-    // Optimistic local update (server merges forms/instances idempotently)
-    applyRecord(l2Code, record);
-
-    const queue = await readQueue();
-    const next = enqueuePendingOp(queue, {
-      type: 'put',
-      l2: l2Code,
-      wordId: record.id,
-      word: record,
-      updatedAt: Date.now(),
+  const saveWord = useCallback(async (l2Code: string, record: SavedLexicalItemRecord, expectedOwner?: string) => {
+    const owner = lastUserIdRef.current;
+    if (!owner || (expectedOwner && expectedOwner !== owner)) return;
+    // Optimistic local update (server merges forms/instances idempotently).
+    applyRecord(l2Code, record, true);
+    await withQueueLock('lpv-saved-queue:' + owner, async () => {
+      if (lastUserIdRef.current !== owner) return;
+      const queue = await readQueue(owner);
+      const next = enqueueExtensionOp(queue, { type: 'put', l2: l2Code, wordId: record.id, word: record, updatedAt: Date.now() });
+      await writeQueue(owner, next);
     });
-    await writeQueue(next);
-    log('[LP Extension] saved word queued', { l2: l2Code, id: record.id, queue: next.length });
-    await flushQueue();
+    if (lastUserIdRef.current === owner) await flushQueue();
   }, [applyRecord, flushQueue]);
 
-  const removeSavedWord = useCallback(async (l2Code: string, id: string) => {
-    // Optimistic local remove; the delete is queued so a failed request is
-    // retried instead of silently resurrecting the word.
-    setSavedWords((prev) => ({
-      ...prev,
-      [l2Code]: (prev[l2Code] ?? []).filter((w) => w.id !== id),
-    }));
-
-    const queue = await readQueue();
-    const next = enqueuePendingOp(queue, {
-      type: 'delete',
-      l2: l2Code,
-      wordId: id,
-      updatedAt: Date.now(),
+  const removeSavedWord = useCallback(async (l2Code: string, id: string, expectedOwner?: string) => {
+    const owner = lastUserIdRef.current;
+    if (!owner || (expectedOwner && expectedOwner !== owner)) return;
+    // Keep owner-scoped tombstone until the server acknowledges it.
+    setSavedWords((prev) => ({ ...prev, [l2Code]: (prev[l2Code] ?? []).filter((w) => w.id !== id) }));
+    await withQueueLock('lpv-saved-queue:' + owner, async () => {
+      if (lastUserIdRef.current !== owner) return;
+      const queue = await readQueue(owner);
+      await writeQueue(owner, enqueueExtensionOp(queue, { type: 'delete', l2: l2Code, wordId: id, updatedAt: Date.now() }));
     });
-    await writeQueue(next);
-    log('[LP Extension] saved word delete queued', { l2: l2Code, id, queue: next.length });
-    await flushQueue();
+    if (lastUserIdRef.current === owner) await flushQueue();
   }, [flushQueue]);
 
   return (
-    <SavedWordsContext.Provider value={{ savedWords, savedFormSet, savedWordIdByForm, loading, saveWord, removeSavedWord, isLoggedIn }}>
+    <SavedWordsContext.Provider value={{ savedWords, savedFormSet, savedWordIdByForm, loading, saveWord, removeSavedWord, isLoggedIn, ownerId: lastUserIdRef.current }}>
       {children}
     </SavedWordsContext.Provider>
   );

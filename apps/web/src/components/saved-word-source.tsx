@@ -1,124 +1,162 @@
 'use client';
 
-import { useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { SavedWordContext } from '@langplayer/shared';
-import { buildPlaybackVideoFromContext, resolveSavedWordSource } from '@langplayer/shared';
-import { Video, BookOpen, Play } from 'lucide-react';
+import { buildPlaybackVideoFromContext, describeSavedWordSource, formatSavedSourceDate, formatSavedSourceEpisode } from '@langplayer/shared';
+import { ArrowUpRight, BookOpen, ChevronRight, Clapperboard, FileText, Globe, Image, Link2Off, LoaderCircle, NotebookPen, Play } from 'lucide-react';
+import { useSession } from 'next-auth/react';
 import { useLanguage } from '@/providers/language-provider';
 import { useT } from '@/hooks/use-t';
 import { SubsSearchPlaybackModal } from '@/components/video/subs-search-playback-modal';
+import { youtubeThumbnail } from '@/lib/video-service';
+import { getBookCover, peekBookCover, invalidateBookCover } from '@/lib/book-cover-session-cache';
+import { prepareInternalSourcePath, resolveWebInternal, sourceOwner } from '@/lib/saved-source-navigation';
 
-interface SavedWordSourceProps {
-  /** Context object from a SavedLexicalItemRecord. */
-  context: SavedWordContext;
-  /** Unix-ms timestamp when the word was saved. */
-  date: number;
-  className?: string;
+interface SavedWordSourceProps { context: SavedWordContext; date: number; className?: string; showDate?: boolean; review?:boolean; compactSentence?:ReactNode }
+const icons = {note:NotebookPen, epub:BookOpen, pdf:FileText, image:Image, web:Globe, youtube:Play, 'external-video':Clapperboard};
+const brand = {
+  netflix: {file:'netflix.svg',bg:'#000',label:'Netflix'},
+  'prime-video': {file:'prime-video-white.svg',bg:'#1399E3',label:'Prime Video'},
+  'disney-plus': {file:'disney-plus-white.svg',bg:'#07134A',label:'Disney+'},
+} as const;
+const labelKey = {note:'title.notes_reader',epub:'title.epub_reader',pdf:'title.pdf_reader',image:'title.image_reader',web:'title.web_reader',youtube:'title.video','external-video':'title.video'} as const;
+
+/** A single two-line metadata flow. Fit the title before truncating metadata;
+ * the full title and metadata remain available to assistive technology. */
+function SourceTextFlow({title,metadata,icons}:{title:string;metadata:string;icons:ReactNode}) {
+  const ref=useRef<HTMLSpanElement>(null);
+  const [visibleTitle,setVisibleTitle]=useState(title);
+  useLayoutEffect(()=>{
+    const node=ref.current;
+    if(!node)return;
+    let lastWidth=-1;
+    const fit=()=>{
+      const width=node.clientWidth;
+      if(width<=0||width===lastWidth)return;
+      lastWidth=width;
+      // Measure the same inline flow in an inert copy, excluding any image
+      // requests. The icon wrappers retain their declared dimensions.
+      const probe=node.cloneNode(true) as HTMLSpanElement;
+      probe.querySelectorAll('img').forEach(img=>img.removeAttribute('src'));
+      probe.setAttribute('aria-hidden','true');
+      Object.assign(probe.style,{position:'absolute',visibility:'hidden',pointerEvents:'none',width:width+'px',display:'block',maxHeight:'none',overflow:'visible',webkitLineClamp:'unset'});
+      const titleNode=probe.querySelector('[data-source-title]');
+      if(!titleNode)return;
+      node.parentElement?.appendChild(probe);
+      try{
+        const limit=2*parseFloat(getComputedStyle(node).lineHeight)+1;
+        if(!Number.isFinite(limit)){setVisibleTitle(title);return;}
+        titleNode.textContent=title;
+        if(probe.getBoundingClientRect().height<=limit){setVisibleTitle(title);return;}
+        const units=Array.from(title);let low=0,high=units.length;
+        while(low<high){const mid=Math.ceil((low+high)/2);titleNode.textContent=units.slice(0,mid).join('').trimEnd()+'…';if(probe.getBoundingClientRect().height<=limit)low=mid;else high=mid-1;}
+        setVisibleTitle(units.slice(0,low).join('').trimEnd()+'…');
+      }finally{probe.remove();}
+    };
+    fit();
+    if(typeof ResizeObserver==='undefined')return;
+    const observer=new ResizeObserver(fit);observer.observe(node);
+    return()=>observer.disconnect();
+  },[title,metadata,icons]);
+  const label=[title,metadata].filter(Boolean).join(' · ');
+  return <span ref={ref} className="min-w-0 flex-1 text-xs leading-4 font-normal text-muted-foreground line-clamp-2 break-words" aria-label={label} title={label}>
+    {icons}<span data-source-title>{visibleTitle}</span>{metadata&&<> · {metadata}</>}
+  </span>;
 }
 
-/**
- * Source attribution line for a saved word:
- *   🎬 Show Title · Jul 18
- *   📖 Book Title · Jul 18
- *   Jul 18                       (no title stored)
- *
- * Which attribution shows is resolved by the shared
- * `resolveSavedWordSource()` (SPEC-066 §Card front) so web and mobile cannot
- * disagree: a stored video title is shown even when the context has no
- * `youtube_id` — a Netflix page saved through the Chrome extension, or the
- * player's overlay band, carries a title but no video id.
- *
- * When the context carries a `youtube_id`, the source line is tappable and
- * reopens the shared subs-search playback modal cued/paused at the saved
- * timestamp (SPEC-066 context playback). The tokenized context sentence itself
- * stays fully interactive (per-word dictionary lookups) — only this line
- * handles the play action.
- */
-export function SavedWordSource({ context, date, className = '' }: SavedWordSourceProps) {
-  // Format the date in the user's native language (L1), not the UI/browser locale.
-  const { l1 } = useLanguage();
-  const locale = l1.code;
-  const t = useT();
-  const [playing, setPlaying] = useState(false);
-  // Build the replayable video only when the context is from a YouTube video.
-  const playbackVideo = useMemo(() => buildPlaybackVideoFromContext(context), [context]);
-  const sourceInfo = useMemo(() => resolveSavedWordSource(context), [context]);
-
-  // Guard against legacy/corrupt records with no context
-  if (!context) {
-    try { return <span className={className}>{new Date(date).toLocaleDateString(locale)}</span>; } catch { return null; }
-  }
-  const dateStr = date ? new Date(date).toLocaleDateString(locale) : '';
-  // A date-only line carries no separator; titled lines read "Title · Jul 18".
-  const dateLabel = sourceInfo.kind === 'none' ? dateStr : `· ${dateStr}`;
-
-  // `max-w-full` + `min-w-0` on the truncating span let a long title shrink
-  // and ellipsize inside the inline-flex row instead of overflowing the card
-  // (flex items default to `min-width: auto`, which would otherwise widen the
-  // row past the container and push the date out).
-  const source = (
-    <span className={`inline-flex max-w-full items-center gap-1 ${className}`}>
-      {sourceInfo.kind === 'video' && <Video className="h-3 w-3 flex-shrink-0" />}
-      {sourceInfo.kind === 'text' && <BookOpen className="h-3 w-3 flex-shrink-0" />}
-      {sourceInfo.title && <span className="min-w-0 truncate">{sourceInfo.title}</span>}
-      <span className="shrink-0">{dateLabel}</span>
-    </span>
-  );
-
-  if (playbackVideo) {
-    return (
-      <PlayableSource
-        source={source}
-        context={context}
-        playing={playing}
-        playLabel={t('action.watch')}
-        onPlay={() => setPlaying(true)}
-        onClose={() => setPlaying(false)}
-      />
-    );
-  }
-  return source;
-}
-
-/** Wraps the source line in a button + modal when the context is a video. */
-function PlayableSource({
-  source,
-  context,
-  playing,
-  playLabel,
-  onPlay,
-  onClose,
-}: {
-  source: ReactNode;
-  context: SavedWordContext;
-  playing: boolean;
-  playLabel: string;
-  onPlay: () => void;
-  onClose: () => void;
-}) {
-  const playbackVideo = buildPlaybackVideoFromContext(context);
-  if (!playbackVideo) return source;
-  return (
-    <>
-      <button
-        type="button"
-        onClick={onPlay}
-        className="inline-flex max-w-full items-center gap-1 text-left transition-colors hover:text-foreground"
-        aria-label={playLabel}
-        title={context.videoTitle ?? playLabel}
-      >
-        {source}
-        <Play className="h-3 w-3 flex-shrink-0 text-primary" />
-      </button>
-      <SubsSearchPlaybackModal
-        videos={[playbackVideo]}
-        index={playing ? 0 : null}
-        onIndexChange={(i) => {
-          if (i === null) onClose(); else onPlay();
-        }}
-        highlightTerms={context.form ? [context.form] : []}
-        autoplay={false}
-      />
-    </>
-  );
+export function SavedWordSource({context,date,className='',showDate=true,review=false,compactSentence}:SavedWordSourceProps) {
+  const { l1,l2 }=useLanguage();const t=useT();
+  const {data:session,status}=useSession();
+  const owner=sourceOwner(session);
+  const info=useMemo(()=>describeSavedWordSource(context),[context]);
+  const video=useMemo(()=>buildPlaybackVideoFromContext(context),[context]);
+  const [playing,setPlaying]=useState(false);
+  const [resolved,setResolved]=useState<Awaited<ReturnType<typeof resolveWebInternal>>>(null);
+  const [pending,setPending]=useState(false);
+  const [blocked,setBlocked]=useState(false);
+  const [cloudCover,setCloudCover]=useState<{owner:string;id:string;url:string}|null>(null);
+  const [failedThumb,setFailedThumb]=useState<string|null>(null);
+  const [loadedThumb,setLoadedThumb]=useState<string|null>(null);
+  const [failedCover,setFailedCover]=useState<string|null>(null);
+  const [resolveKey,setResolveKey]=useState('');
+  const legacyUnknown=info.kind==='text'&&context?.source===undefined&&!!context?.textTitle?.trim();
+  const internal=['note','epub','pdf','image'].includes(info.kind)||legacyUnknown;
+  const key=JSON.stringify([owner,l2.code,context?.source,context?.readerKind,context?.textTitle]);
+  useEffect(()=>{
+    let alive=true;
+    setBlocked(false);setResolved(null);setResolveKey('');
+    if((!info.showAttribution&&!legacyUnknown) || !internal || status==='loading') return;
+    setPending(true);
+    void resolveWebInternal(context,l2.code,owner).then(result=>{
+      if(alive){setResolved(result);setResolveKey(key);}
+    }).catch(()=>{if(alive)setResolveKey(key);}).finally(()=>{if(alive)setPending(false);});
+    return()=>{alive=false;};
+  },[context,info.showAttribution,legacyUnknown,internal,owner,l2.code,status,key]);
+  const coverId=resolveKey===key?resolved?.coverFileId:undefined;
+  useEffect(()=>{
+    if(!coverId||owner==='anonymous'||resolved?.coverUrl||(!review&&compactSentence==null))return;
+    let active=true;
+    setFailedCover(null);
+    void getBookCover(owner,coverId).then(url=>{if(active)setCloudCover({owner,id:coverId,url});},()=>{if(active)setFailedCover(JSON.stringify([owner,coverId]));});
+    return()=>{active=false;};
+  },[owner,coverId,resolved?.coverUrl,review,compactSentence==null]);
+  const kind=legacyUnknown&&resolved&&resolveKey===key?resolved.kind:info.kind;
+  if((!info.showAttribution&&!legacyUnknown) || kind==='text')return compactSentence?<div className="text-xs leading-4 font-bold">{compactSentence}</div>:null;
+  const Icon=icons[kind];
+  const mark=info.provider && info.provider in brand ? brand[info.provider as keyof typeof brand]:undefined;
+  const available=!!(internal && resolved && resolveKey===key);
+  const busy=internal&&(pending||resolveKey!==key);
+  const link=info.url;
+  const favicon=kind==='web'&&link ? (()=>{try{return `https://${new URL(link).hostname}/favicon.ico`;}catch{return null;}})():null;
+  const title=(kind==='epub'&&available?resolved?.displayTitle:undefined)??info.title??context.textTitle??t(labelKey[kind]);
+  const dateText=showDate?formatSavedSourceDate(date):'';
+  const pos=info.source?.location;
+  const page=pos?.kind==='page'?pos.page:info.pageHint??resolved?.pageHint;
+  const cue=pos?.kind==='cue'?pos.startMs/1000:context.starttime;
+  const time=typeof cue==='number'&&Number.isFinite(cue)&&cue>=0 ? [Math.floor(cue/60),String(Math.floor(cue%60)).padStart(2,'0')].join(':'):'';
+  const host=kind==='web'&&link?(()=>{try{return new URL(link).hostname;}catch{return '';}})():'';
+  const place=page?String(page):pos?.kind==='epub'?pos.portable.chapterLabel??'':time||host;
+  const thumb=(review||compactSentence!=null)&&(kind==='youtube'&&video&&/^[A-Za-z0-9_-]{11}$/.test(video.youtube_id)?youtubeThumbnail(video.youtube_id):available&&['epub','pdf','image'].includes(kind)?(resolved?.coverUrl??(coverId?(peekBookCover(owner,coverId)??(cloudCover?.owner===owner&&cloudCover.id===coverId?cloudCover.url:undefined)):undefined)):undefined);
+  const showThumb=!!thumb&&failedThumb!==thumb;
+  const thumbEligible=(review||compactSentence!=null)&&['epub','pdf','image','youtube'].includes(kind);
+  const skeleton=thumbEligible&&((!thumb&&(busy||(!!coverId&&failedCover!==JSON.stringify([owner,coverId]))))||(showThumb&&loadedThumb!==thumb));
+  const episode=formatSavedSourceEpisode(info.source);
+  const displayPlace=kind==='external-video'?(info.provider==='netflix'?episode:time):place;
+  const metadata=[displayPlace&&(page?t('msg.pdf_page',{page:String(page)}):displayPlace),dateText].filter(Boolean).join(' · ');
+  const thumbnail=(showThumb||skeleton)?<span aria-hidden className={`relative block h-8 shrink-0 overflow-hidden rounded ${kind==='youtube'?'w-14':'w-6'}`}>
+    {skeleton&&<span className="absolute inset-0 animate-pulse rounded bg-muted-foreground/25"/>}
+    {showThumb&&<img alt="" src={thumb || undefined} referrerPolicy="no-referrer" onLoad={()=>setLoadedThumb(thumb||null)} onError={()=>{setFailedThumb(thumb||null);if(coverId&&thumb)invalidateBookCover(owner,coverId,thumb);}} className={`absolute inset-0 h-full w-full object-contain ${loadedThumb===thumb?'opacity-100':'opacity-0'}`}/>}
+  </span>:null;
+  const layout=(row:ReactNode)=>compactSentence==null?row:<div className={`relative flex min-w-0 flex-col gap-1 text-xs leading-4 ${video||link||available?'pe-5':''}`}><div className="font-bold">{compactSentence}</div><div className="flex items-start gap-2">{thumbnail}<div className="flex min-w-0 flex-1 flex-col">{row}</div></div></div>;
+  const inlineIcons=<>
+    {!showThumb&&!skeleton&&!(kind==='external-video'&&mark)&&<Icon aria-hidden className="me-1 inline-block size-3.5 align-[-2px]" fill={kind==='youtube'?'currentColor':'none'}/>}
+    <span className="sr-only">{t(labelKey[kind])}</span>
+    {favicon&&<img src={favicon} alt="" loading="lazy" referrerPolicy="no-referrer" className="me-1 inline-block size-3.5 align-[-2px] object-contain" onError={e=>{e.currentTarget.hidden=true;}}/>}
+    {mark&&<span className="me-1 inline-flex size-4 items-center justify-center rounded-full align-[-3px]" style={{background:mark.bg}} title={mark.label}><img alt="" src={'/img/platforms/'+mark.file} className="max-h-3 max-w-[13px] object-contain"/><span className="sr-only">{mark.label}</span></span>}
+  </>;
+  const contents=<span className="flex w-full min-w-0 flex-1 items-center gap-2">
+    {compactSentence==null&&thumbnail}
+    {review?<span className="min-w-0 flex-1 text-xs leading-4 font-normal" title={[title,metadata].filter(Boolean).join(' · ')}>
+      <span className="block truncate text-foreground">{inlineIcons}{title}</span>
+      {metadata&&<span className="block truncate text-muted-foreground">{metadata}</span>}
+    </span>:<SourceTextFlow title={title} metadata={metadata} icons={inlineIcons}/>}
+  </span>;
+  const compactChevron=compactSentence!=null?<ChevronRight aria-hidden className="absolute end-0 top-1/2 size-4 -translate-y-1/2 rtl:rotate-180"/>:null;
+  const base='flex w-full max-w-full min-w-0 items-center gap-1.5 text-left text-xs leading-4 font-normal text-muted-foreground'+(review?' rounded-lg bg-muted/50 p-2':'');
+  if(video)return layout(<><button type="button" className={base+' hover:text-foreground '+className} onClick={e=>{e.stopPropagation();setPlaying(true);}} title={title} aria-label={t('action.watch')+' '+[title,metadata].filter(Boolean).join(' · ')}>{contents}{compactChevron}</button>
+    <SubsSearchPlaybackModal videos={[video]} index={playing?0:null} onIndexChange={i=>setPlaying(i!==null)} highlightTerms={context.form?[context.form]:[]} autoplay={false}/>
+  </>);
+  if(link)return layout(<a href={link} target="_blank" rel="noopener noreferrer" onClick={e=>e.stopPropagation()} className={base+' hover:text-foreground '+className} aria-label={[title,metadata].filter(Boolean).join(' · ')}>{contents}{compactChevron??<ArrowUpRight aria-hidden className="h-4 w-4 shrink-0"/>}</a>);
+  if(available)return layout(<button type="button" className={base+' hover:text-foreground '+className} onClick={e=>{
+    e.stopPropagation();
+    const path=prepareInternalSourcePath(resolved!,context,owner,l1.code,l2.code);
+    if(!path){setBlocked(true);return;}
+    // Synchronous user gesture; detach browser opener without losing access
+    // to the result (noopener window.open returns null even on success).
+    const newTab=window.open('about:blank','_blank');
+    if(!newTab){setBlocked(true);return;}
+    newTab.opener=null;newTab.location.replace(path);
+    setBlocked(false);
+  }} title={title} aria-label={[title,metadata].filter(Boolean).join(' · ')}>{contents}{compactChevron??<ChevronRight aria-hidden className="h-4 w-4 shrink-0 rtl:rotate-180"/>}{blocked&&<span role="status">{t('msg.saved_source_unavailable')}</span>}</button>);
+  return layout(<span className={base+' '+className}>{contents}{busy?<LoaderCircle aria-hidden className="h-4 w-4 shrink-0 animate-spin"/>:<><Link2Off aria-hidden className="h-4 w-4 shrink-0"/><span>{t('msg.saved_source_unavailable')}</span></>}</span>);
 }

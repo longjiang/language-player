@@ -1,3 +1,4 @@
+import { makeMobileSnippet } from '@/lib/saved-source-navigation';
 import React, { useCallback, useSyncExternalStore } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import type { BlankSpec } from '@langplayer/textbooks';
@@ -50,7 +51,7 @@ export function SelfCheck({ blank }: { blank: BlankSpec }) {
         // The answer is L2 content: tokenized, so it carries readings and every word can be
         // looked up, and tinted as an answer rather than as another line of the question.
         <View className="rounded-md border-l-2 border-primary bg-muted/30 px-3 py-1.5">
-          <TokenizedText text={blank.answer} l2Code={l2Lang.code} inline />
+          <TokenizedText ctx={{source:makeMobileSnippet('textbook')}} text={blank.answer} l2Code={l2Lang.code} inline />
         </View>
       ) : null}
     </View>

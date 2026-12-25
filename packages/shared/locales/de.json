@@ -1194,6 +1194,8 @@
         "processing": "Wird verarbeitet..."
     },
     "msg": {
+        "saved_source_quote_not_found": "Die Quelle wurde geöffnet, aber der gespeicherte Kontext konnte nicht gefunden werden.",
+        "saved_source_unavailable": "Die gespeicherte Quelle ist nicht verfügbar.",
         "account_deleted": "Ihr Konto wurde gelöscht. Es tut uns leid, Sie gehen zu sehen.",
         "add_all_note": "Fügt jede geeignete Zeile des gesamten Ergebnisses hinzu, auch Zeilen, die durch die Ansichtsfilter ausgeblendet oder hinter dem endlosen Scrollen liegen.",
         "add_book": "Buch hinzufügen",
@@ -2081,6 +2083,9 @@
         "spell_prompt": "Gib das fehlende Wort ein",
         "spell_your_answer": "Deine Antwort: {answer}",
         "srs_new": "neu",
+        "srs_last_rated_at": "{date} wiederholt und als <mark>{rating}</mark> bewertet",
+        "srs_last_rating": "zuletzt bewertet: <mark>{rating}</mark>",
+        "srs_last_reviewed": "zuletzt wiederholt: {date}",
         "srs_review": "{count, plural, one {1 Mal wiederholt} other {# Mal wiederholt}}",
         "start_test": "Test starten",
         "submit": "Absenden",

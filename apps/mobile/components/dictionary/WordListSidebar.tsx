@@ -1,3 +1,4 @@
+import { makeMobileSnippet } from '@/lib/saved-source-navigation';
 import React, { useEffect, useState } from 'react';
 import { View, Text, ActivityIndicator, FlatList } from 'react-native';
 import { Pressable } from '@/components/ui/pressable';
@@ -242,7 +243,7 @@ function SidebarEntryCard({
         variant="compact"
         l2Code={l2Code}
         l1Code={l1Code}
-        saveContext={{ form: item.head, text: item.head, textTitle: 'Dictionary' }}
+        saveContext={{ source:makeMobileSnippet('dictionary'), form: item.head, text: item.head, textTitle: 'Dictionary' }}
         onPress={() => onOpen(item, entry)}
       />
     );

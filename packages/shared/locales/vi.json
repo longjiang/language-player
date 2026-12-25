@@ -1194,6 +1194,8 @@
         "processing": "Đang xử lý..."
     },
     "msg": {
+        "saved_source_quote_not_found": "Đã mở nguồn nhưng không tìm thấy ngữ cảnh đã lưu.",
+        "saved_source_unavailable": "Nguồn đã lưu không khả dụng.",
         "account_deleted": "Tài khoản của bạn đã bị xóa. Chúng tôi rất tiếc khi thấy bạn rời đi.",
         "add_all_note": "Thêm mọi hàng đủ điều kiện trong toàn bộ kết quả, kể cả các hàng bị bộ lọc chế độ xem ẩn và các hàng nằm sau cuộn vô hạn.",
         "add_book": "Thêm sách",
@@ -2081,6 +2083,9 @@
         "spell_prompt": "Nhập từ còn thiếu",
         "spell_your_answer": "Câu trả lời của bạn: {answer}",
         "srs_new": "mới",
+        "srs_last_rated_at": "ôn tập {date} và đánh giá <mark>{rating}</mark>",
+        "srs_last_rating": "đánh giá lần trước: <mark>{rating}</mark>",
+        "srs_last_reviewed": "ôn tập lần cuối: {date}",
         "srs_review": "{count, plural, other {đã ôn tập # lần}}",
         "start_test": "Bắt đầu kiểm tra",
         "submit": "Gửi",

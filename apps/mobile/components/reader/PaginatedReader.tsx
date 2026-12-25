@@ -142,7 +142,9 @@ interface PaginatedReaderProps {
   /** Reader attribution context threaded to TokenizedText → DictionaryPopup:
    *  saved words carry `textTitle` (book/chapter/webpage/image title) — web
    *  parity of apps/web's ReaderTextBlock `ctx` prop. */
-  ctx?: { textTitle?: string; readerKind?: import('@langplayer/shared').SavedWordContext['readerKind']; youtube_id?: string; videoTitle?: string };
+  ctx?: Partial<import('@langplayer/shared').SavedWordContext>;
+  /** Source metadata is derived from the exact tapped block, not the viewport. */
+  ctxForBlock?: (globalIndex: number) => Partial<import('@langplayer/shared').SavedWordContext> | undefined;
   /** Active search-match highlight (block + char range), if any. */
   highlight?: { blockIndex: number; start: number; end: number } | null;
   /** Text scale for reader blocks (1 = user zoom, SPEC-051). */
@@ -240,6 +242,7 @@ export function PaginatedReader({
   onViewportLayout,
   onOpenLink,
   ctx,
+  ctxForBlock,
   highlight,
   textScale = 1,
   onVisibleBlocksChange,
@@ -940,7 +943,7 @@ export function PaginatedReader({
       <View className="flex-1">
         <View style={{ paddingLeft: readerPad.left, paddingRight: readerPad.right }}>
           {blocks.map((block, bi) =>
-              renderBlock(block, bi, blocks, blocks, tokenCache, blockTranslations, isTranslating, showTranslation, l2Code, l1Code, contentWidth, showTextActions, onOpenLink, highlight, textScale, zoomRem, translationSideBySide, undefined, false, translationFactor, appliedSplit, onSplitChange, onSplitCommit, activeSentence, sentenceMapFor, getTokenPressHandler, lineGrids, getLineGridHandler, firstLineIndent, false, undefined, hideSplitHandle, selectionDictionary, translationLeading, phonetics.show, debugFontFamily, debugRubyFontFamily, debugRubyMetrics, maxImageHeight, ctx, showTextActions ? (offset?: number) => playback.startBlock(String(bi), offset) : undefined, bi === activeSpeechIndex ? activeSpeechRange : undefined),
+              renderBlock(block, bi, blocks, blocks, tokenCache, blockTranslations, isTranslating, showTranslation, l2Code, l1Code, contentWidth, showTextActions, onOpenLink, highlight, textScale, zoomRem, translationSideBySide, undefined, false, translationFactor, appliedSplit, onSplitChange, onSplitCommit, activeSentence, sentenceMapFor, getTokenPressHandler, lineGrids, getLineGridHandler, firstLineIndent, false, undefined, hideSplitHandle, selectionDictionary, translationLeading, phonetics.show, debugFontFamily, debugRubyFontFamily, debugRubyMetrics, maxImageHeight, ctxForBlock?.(blocks.indexOf(block)) ?? ctx, showTextActions ? (offset?: number) => playback.startBlock(String(bi), offset) : undefined, bi === activeSpeechIndex ? activeSpeechRange : undefined),
           )}
         </View>
         {speechControls}
@@ -1017,7 +1020,7 @@ export function PaginatedReader({
                         contentWidth + the hidden measuring mirror). */}
                     <View style={{ width: contentWidth, alignSelf: 'center' }}>
                       {visibleBlocks.map((block, bi) =>
-                        renderBlock(block, bi, blocks, visibleBlocks, tokenCache, blockTranslations, isTranslating, showTranslation, l2Code, l1Code, contentWidth, showTextActions, onOpenLink, highlight, textScale, zoomRem, translationSideBySide, handleBlockLayout, true, translationFactor, appliedSplit, onSplitChange, onSplitCommit, activeSentence, sentenceMapFor, getTokenPressHandler, lineGrids, getLineGridHandler, firstLineIndent, flipping, lazyPagination ? upgradedBlocks : undefined, hideSplitHandle, selectionDictionary, translationLeading, phonetics.show, debugFontFamily, debugRubyFontFamily, debugRubyMetrics, maxImageHeight, ctx, showTextActions ? (offset?: number) => playback.startBlock(String(bi), offset) : undefined, bi === activeSpeechIndex ? activeSpeechRange : undefined),
+                        renderBlock(block, bi, blocks, visibleBlocks, tokenCache, blockTranslations, isTranslating, showTranslation, l2Code, l1Code, contentWidth, showTextActions, onOpenLink, highlight, textScale, zoomRem, translationSideBySide, handleBlockLayout, true, translationFactor, appliedSplit, onSplitChange, onSplitCommit, activeSentence, sentenceMapFor, getTokenPressHandler, lineGrids, getLineGridHandler, firstLineIndent, flipping, lazyPagination ? upgradedBlocks : undefined, hideSplitHandle, selectionDictionary, translationLeading, phonetics.show, debugFontFamily, debugRubyFontFamily, debugRubyMetrics, maxImageHeight, ctxForBlock?.(blocks.indexOf(block)) ?? ctx, showTextActions ? (offset?: number) => playback.startBlock(String(bi), offset) : undefined, bi === activeSpeechIndex ? activeSpeechRange : undefined),
                       )}
                     </View>
                   </ScrollView>
@@ -1511,7 +1514,7 @@ function renderBlock(
   debugRubyMetrics = false,
   maxImageHeight = 0,
   /** Reader attribution context → TokenizedText → DictionaryPopup save flow. */
-  ctx?: { textTitle?: string; readerKind?: import('@langplayer/shared').SavedWordContext['readerKind']; youtube_id?: string; videoTitle?: string },
+  ctx?: Partial<import('@langplayer/shared').SavedWordContext>,
   onReaderSpeak?: (offset?: number) => void,
   speechRange?: { start: number; end: number },
 ) {

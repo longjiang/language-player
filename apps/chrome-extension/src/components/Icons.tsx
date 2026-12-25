@@ -438,3 +438,17 @@ export const RefreshCw: React.FC<IconProps> = ({ size = 16, className, strokeWid
     <path d="M8 16H3v5" />
   </svg>
 );
+
+// SPEC-153 source glyphs, matching Lucide across surfaces.
+const SourceStroke: React.FC<IconProps & { children: React.ReactNode }> = ({ size = 16, className, strokeWidth = 1.8, children }) => (
+  <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">{children}</svg>
+);
+export const NotebookPen: React.FC<IconProps> = props => <SourceStroke {...props}><path d="M13.4 20H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v2"/><path d="M2 6h6M2 10h6M2 14h6M2 18h6M16 15l5-5 2 2-5 5-3 1z"/></SourceStroke>;
+export const FileText: React.FC<IconProps> = props => <SourceStroke {...props}><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6M8 13h8M8 17h8"/></SourceStroke>;
+export const SourcePlay: React.FC<IconProps> = ({ size = 16, className }) => <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden="true"><path d="M7 4.5v15L19 12Z"/></svg>;
+export const Clapperboard: React.FC<IconProps> = props => <SourceStroke {...props}><path d="m4 8 16-4 1 4-16 4-1-4ZM4 12v7a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2v-7ZM8 7l3 4M15 5l3 4"/></SourceStroke>;
+export const Type: React.FC<IconProps> = props => <SourceStroke {...props}><path d="M4 7V4h16v3M12 4v16M9 20h6"/></SourceStroke>;
+export const ArrowUpRight: React.FC<IconProps> = props => <SourceStroke {...props}><path d="M7 17 17 7M7 7h10v10"/></SourceStroke>;
+export const Link2Off: React.FC<IconProps> = props => <SourceStroke {...props}><path d="M9 17H7a5 5 0 0 1-2-9M15 7h2a5 5 0 0 1 2 9M8 12h4M3 3l18 18"/></SourceStroke>;
+
+export const SourceChevronRight: React.FC<IconProps> = props => <SourceStroke {...props}><path d="m9 18 6-6-6-6"/></SourceStroke>;

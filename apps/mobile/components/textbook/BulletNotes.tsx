@@ -1,3 +1,4 @@
+import { makeMobileSnippet } from '@/lib/saved-source-navigation';
 import React from 'react';
 import { Text, View } from 'react-native';
 import { MessageCircle } from 'lucide-react-native';
@@ -33,7 +34,7 @@ export function BulletNotes({ stimulus }: { stimulus: BulletNotesStimulus }) {
       <View className="gap-1">
         {/* `bold` + `text-primary` is the heading treatment: the tokenizer owns the type
             size, so the colour and weight are what set it apart from the statements. */}
-        <TokenizedText
+        <TokenizedText ctx={{source:makeMobileSnippet('textbook')}}
           text={stimulus.heading}
           l2Code={l2Lang.code}
           bold
@@ -53,7 +54,7 @@ export function BulletNotes({ stimulus }: { stimulus: BulletNotesStimulus }) {
               <MessageCircle size={16} color={ICON_PRIMARY} />
             </View>
             <View className="flex-1">
-              <TokenizedText text={text} l2Code={l2Lang.code} leading={2} />
+              <TokenizedText ctx={{source:makeMobileSnippet('textbook')}} text={text} l2Code={l2Lang.code} leading={2} />
             </View>
           </View>
         ))}

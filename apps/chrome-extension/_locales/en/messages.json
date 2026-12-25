@@ -1094,5 +1094,32 @@
   },
   "phrases": {
     "message": "Phrases"
+  },
+  "sourceNote": {
+    "message": "Note"
+  },
+  "sourceImage": {
+    "message": "Image"
+  },
+  "sourceWeb": {
+    "message": "Web page"
+  },
+  "sourceExternalVideo": {
+    "message": "External video"
+  },
+  "sourceVideo": {
+    "message": "Video"
+  },
+  "sourceText": {
+    "message": "Text"
+  },
+  "sourcePage": {
+    "message": "Page"
+  },
+  "sourceUnavailable": {
+    "message": "Unavailable"
+  },
+  "sourceOpen": {
+    "message": "Open"
   }
 }

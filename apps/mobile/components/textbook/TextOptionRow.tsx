@@ -1,3 +1,4 @@
+import { makeMobileSnippet } from '@/lib/saved-source-navigation';
 import React from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Check } from 'lucide-react-native';
@@ -85,7 +86,7 @@ export function TextOptionRow({
       </Pressable>
 
       <View className="flex-1">
-        <TokenizedText
+        <TokenizedText ctx={{source:makeMobileSnippet('textbook')}}
           text={item.label || item.letter}
           l2Code={l2Lang.code}
           inline

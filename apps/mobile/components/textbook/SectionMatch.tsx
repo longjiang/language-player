@@ -1,3 +1,4 @@
+import { makeMobileSnippet } from '@/lib/saved-source-navigation';
 import React, { useCallback, useMemo, useState, useSyncExternalStore } from 'react';
 import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
 import { ChevronDown } from 'lucide-react-native';
@@ -98,7 +99,7 @@ export function SectionMatch({ stimulus }: { stimulus: SectionMatchStimulus }) {
                   {indexToCircled(index + 1)}
                 </Text>
                 <View className="min-w-0 flex-1">
-                  <TokenizedText
+                  <TokenizedText ctx={{source:makeMobileSnippet('textbook')}}
                     text={rendered.text.text}
                     formats={rendered.text.formats}
                     l2Code={l2Lang.code}
@@ -112,7 +113,7 @@ export function SectionMatch({ stimulus }: { stimulus: SectionMatchStimulus }) {
                 const lineTranslation = translations?.[slots[index]!.lines[lineIndex]!];
                 return (
                   <View key={lineIndex} className="pl-7">
-                    <TokenizedText text={line.text} formats={line.formats} l2Code={l2Lang.code} />
+                    <TokenizedText ctx={{source:makeMobileSnippet('textbook')}} text={line.text} formats={line.formats} l2Code={l2Lang.code} />
                     {lineTranslation ? (
                       <Text className="text-sm text-muted-foreground">{lineTranslation}</Text>
                     ) : null}
@@ -143,7 +144,7 @@ export function SectionMatch({ stimulus }: { stimulus: SectionMatchStimulus }) {
       {/* The workbook's 想一想 callout: a question to think about, with no space to answer it. */}
       {thinking ? (
         <View className="gap-1 rounded-md border border-primary/40 bg-primary/5 p-3">
-          <TokenizedText text={thinking.text} formats={thinking.formats} l2Code={l2Lang.code} />
+          <TokenizedText ctx={{source:makeMobileSnippet('textbook')}} text={thinking.text} formats={thinking.formats} l2Code={l2Lang.code} />
           {translations?.[thinkingSlot] ? (
             <Text className="text-sm text-muted-foreground">{translations[thinkingSlot]}</Text>
           ) : null}

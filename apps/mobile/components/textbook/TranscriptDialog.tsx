@@ -1,3 +1,4 @@
+import { makeMobileSnippet } from '@/lib/saved-source-navigation';
 import React, { createContext, useCallback, useContext, useMemo, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { X } from 'lucide-react-native';
@@ -118,7 +119,7 @@ export function TranscriptDialogProvider({ children }: { children: React.ReactNo
                         {showSpeaker ? line.speaker : ''}
                       </Text>
                       <View className="min-w-0 flex-1">
-                        <TokenizedText text={line.text} l2Code={l2Lang.code} />
+                        <TokenizedText ctx={{source:makeMobileSnippet('textbook')}} text={line.text} l2Code={l2Lang.code} />
                         {translation ? (
                           <Text className="mt-0.5 text-sm text-muted-foreground">{translation}</Text>
                         ) : null}

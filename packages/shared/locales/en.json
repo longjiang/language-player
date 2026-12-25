@@ -1227,6 +1227,8 @@
         "processing": "Processing..."
     },
     "msg": {
+        "saved_source_quote_not_found": "Source opened, but the saved context could not be found.",
+        "saved_source_unavailable": "Saved source is unavailable.",
         "account_deleted": "Your account has been deleted. We're sorry to see you go.",
         "add_all_note": "Adds every eligible row in the full result set, including rows hidden by the view filters and behind the infinite scroll.",
         "add_book": "Add book",
@@ -2129,6 +2131,9 @@
         "spell_prompt": "Type the missing word",
         "spell_your_answer": "Your answer: {answer}",
         "srs_new": "new",
+        "srs_last_rated_at": "reviewed {date} and marked as <mark>{rating}</mark>",
+        "srs_last_rating": "last marked <mark>{rating}</mark>",
+        "srs_last_reviewed": "last reviewed {date}",
         "srs_review": "{count, plural, one {reviewed once} other {reviewed # times}}",
         "start_test": "Start test",
         "submit": "Submit",

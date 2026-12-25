@@ -1,3 +1,4 @@
+import { makeMobileSnippet } from '@/lib/saved-source-navigation';
 import React, { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { ActivityIndicator, Modal, Pressable, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -116,7 +117,7 @@ export function Roleplay({ stimulus }: { stimulus: RoleplayStimulus }) {
 
       {stimulus.instructions ? (
         <View className="gap-1">
-          <TokenizedText text={stimulus.instructions} l2Code={l2Lang.code} />
+          <TokenizedText ctx={{source:makeMobileSnippet('textbook')}} text={stimulus.instructions} l2Code={l2Lang.code} />
           {instructions ? (
             <Text className="text-sm text-muted-foreground">{instructions}</Text>
           ) : null}
@@ -133,7 +134,7 @@ export function Roleplay({ stimulus }: { stimulus: RoleplayStimulus }) {
               <View className="flex-row items-center gap-2">
                 <MessageCircle size={16} color={ICON_MUTED} />
                 <View className="min-w-0 flex-1">
-                  <TokenizedText
+                  <TokenizedText ctx={{source:makeMobileSnippet('textbook')}}
                     text={label.text}
                     formats={label.formats}
                     l2Code={l2Lang.code}
@@ -167,7 +168,7 @@ export function Roleplay({ stimulus }: { stimulus: RoleplayStimulus }) {
 
       {stimulus.note ? (
         <View className="gap-1">
-          <TokenizedText text={stimulus.note} l2Code={l2Lang.code} />
+          <TokenizedText ctx={{source:makeMobileSnippet('textbook')}} text={stimulus.note} l2Code={l2Lang.code} />
           {note ? <Text className="text-sm text-muted-foreground">{note}</Text> : null}
         </View>
       ) : null}
@@ -234,12 +235,12 @@ function RequirementField({
       <View className="flex-row items-start gap-2">
         <Text className="mt-0.5 w-4 text-sm font-semibold text-primary">◆</Text>
         <View className="min-w-0 flex-1">
-          <TokenizedText text={promptText.text} formats={promptText.formats} l2Code={l2Lang.code} />
+          <TokenizedText ctx={{source:makeMobileSnippet('textbook')}} text={promptText.text} formats={promptText.formats} l2Code={l2Lang.code} />
           <Text className="text-muted-foreground">：</Text>
           {/* The workbook's hint is L2 too, so it is tokenized like the prompt above it. */}
           {hint ? (
             <View className="mt-0.5">
-              <TokenizedText text={hint} l2Code={l2Lang.code} />
+              <TokenizedText ctx={{source:makeMobileSnippet('textbook')}} text={hint} l2Code={l2Lang.code} />
             </View>
           ) : null}
         </View>
@@ -405,7 +406,7 @@ function RoleplayChatPanel({
       <View className="flex-1 bg-background" style={{ paddingTop: insets.top }}>
         <View className="flex-row items-center gap-3 border-b border-border px-3 py-2">
           <View className="min-w-0 flex-1">
-            <TokenizedText text={chat.label} l2Code={l2Lang.code} />
+            <TokenizedText ctx={{source:makeMobileSnippet('textbook')}} text={chat.label} l2Code={l2Lang.code} />
           </View>
           <Pressable
             onPress={onClose}

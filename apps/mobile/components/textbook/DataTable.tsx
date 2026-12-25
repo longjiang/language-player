@@ -1,3 +1,4 @@
+import { makeMobileSnippet } from '@/lib/saved-source-navigation';
 import React, { useMemo } from 'react';
 import { Image, ScrollView, Text, View } from 'react-native';
 import { createAssetResolver, type DataTableStimulus } from '@langplayer/textbooks';
@@ -52,7 +53,7 @@ export function DataTable({ table }: { table: DataTableStimulus }) {
                   />
                 ) : null}
                 {column ? (
-                  <TokenizedText text={column} l2Code={l2Lang.code} inline inlineFontSize={14} />
+                  <TokenizedText ctx={{source:makeMobileSnippet('textbook')}} text={column} l2Code={l2Lang.code} inline inlineFontSize={14} />
                 ) : null}
               </View>
             );
@@ -78,7 +79,7 @@ export function DataTable({ table }: { table: DataTableStimulus }) {
                     {row.cells[c] ? (
                       // A ➌'s blanks answer from picture sets and the workbook prints them as
                       // small letter blanks, so the cell variant is what belongs in a cell.
-                      <TokenizedText
+                      <TokenizedText ctx={{source:makeMobileSnippet('textbook')}}
                         text={row.cells[c]!}
                         l2Code={l2Lang.code}
                         blankVariant="cell"

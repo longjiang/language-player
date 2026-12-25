@@ -1182,6 +1182,8 @@
         "processing": "正在处理..."
     },
     "msg": {
+        "saved_source_quote_not_found": "已打开来源，但未找到保存的上下文。",
+        "saved_source_unavailable": "保存的来源不可用。",
         "account_deleted": "您的账户已删除。很遗憾看到您离开。",
         "add_all_note": "添加完整结果集中所有符合条件的行，包括被视图筛选隐藏和位于无限滚动之后的行。",
         "add_book": "添加图书",
@@ -2060,6 +2062,9 @@
         "spell_prompt": "输入缺失的单词",
         "spell_your_answer": "你的答案：{answer}",
         "srs_new": "新",
+        "srs_last_rated_at": "{date}复习并标为<mark>{rating}</mark>",
+        "srs_last_rating": "上次标为<mark>{rating}</mark>",
+        "srs_last_reviewed": "上次复习：{date}",
         "srs_review": "{count, plural, other {已复习 # 次}}",
         "start_test": "开始测试",
         "submit": "提交",

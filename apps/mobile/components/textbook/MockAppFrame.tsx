@@ -1,3 +1,4 @@
+import { makeMobileSnippet } from '@/lib/saved-source-navigation';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Image, Pressable, Text, TextInput, View } from 'react-native';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
@@ -443,7 +444,7 @@ export function MockAppFrame({ stimulus }: { stimulus: MockAppStimulus }) {
 
   const title = current ? (
     <Dialog.Title className="text-sm font-normal leading-relaxed text-foreground">
-      <TokenizedText text={current.prompt} l2Code={l2Lang.code} />
+      <TokenizedText ctx={{source:makeMobileSnippet('textbook')}} text={current.prompt} l2Code={l2Lang.code} />
     </Dialog.Title>
   ) : null;
 

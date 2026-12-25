@@ -1194,6 +1194,8 @@
         "processing": "Procesando..."
     },
     "msg": {
+        "saved_source_quote_not_found": "Se abrió la fuente, pero no se pudo encontrar el contexto guardado.",
+        "saved_source_unavailable": "La fuente guardada no está disponible.",
         "account_deleted": "Tu cuenta ha sido eliminada. Lamentamos verte ir.",
         "add_all_note": "Añade todas las filas elegibles del conjunto completo de resultados, incluidas las ocultas por los filtros de vista y las que están detrás del desplazamiento infinito.",
         "add_book": "Añadir libro",
@@ -2081,6 +2083,9 @@
         "spell_prompt": "Escribe la palabra que falta",
         "spell_your_answer": "Tu respuesta: {answer}",
         "srs_new": "nuevo",
+        "srs_last_rated_at": "repasado {date} y calificado como <mark>{rating}</mark>",
+        "srs_last_rating": "última calificación: <mark>{rating}</mark>",
+        "srs_last_reviewed": "último repaso: {date}",
         "srs_review": "{count, plural, one {revisado 1 vez} other {revisado # veces}}",
         "start_test": "Iniciar prueba",
         "submit": "Enviar",

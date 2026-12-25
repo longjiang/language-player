@@ -1,5 +1,5 @@
 import React from 'react';
-import type { LemmatizedToken } from '@langplayer/shared';
+import type { LemmatizedToken, SavedWordContext } from '@langplayer/shared';
 import { Dialog } from './ui/dialog';
 import DictionaryCard from './DictionaryCard';
 import { t } from '../i18n';
@@ -10,6 +10,10 @@ interface DictionaryModalProps {
   l2Code: string;
   contextText?: string;
   cueStartTime?: number;
+  cueEndTime?: number;
+  videoContext?: boolean;
+  generatedContext?: boolean;
+  capturedContext?: SavedWordContext;
   videoTitle?: string;
   pageUrl?: string;
   pageTitle?: string;
@@ -21,7 +25,7 @@ interface DictionaryModalProps {
   /** Opens the login dialog when the user taps Save while logged out. */
   onRequireLogin?: () => void;
   /** SPEC-135 EXT-25: stacked lookup from a backticked AI span. */
-  onLookupWord?: (word: string) => void;
+  onLookupWord?: (word: string, snippet: string, capturedContext?: SavedWordContext) => void;
   onBack?: () => void;
 }
 
@@ -36,6 +40,10 @@ export const DictionaryModal: React.FC<DictionaryModalProps> = ({
   l2Code,
   contextText,
   cueStartTime,
+  cueEndTime,
+  videoContext,
+  generatedContext,
+  capturedContext,
   videoTitle,
   pageUrl,
   pageTitle,
@@ -64,6 +72,10 @@ export const DictionaryModal: React.FC<DictionaryModalProps> = ({
           l2Code={l2Code}
           contextText={contextText}
           cueStartTime={cueStartTime}
+          cueEndTime={cueEndTime}
+          videoContext={videoContext}
+          generatedContext={generatedContext}
+          capturedContext={capturedContext}
           videoTitle={videoTitle}
           pageUrl={pageUrl}
           pageTitle={pageTitle}

@@ -98,7 +98,9 @@ export function formatNextDueLabel(
   if (dayDiff >= -1 && dayDiff <= 1) {
     const translated =
       dayDiff === -1 ? dayWords?.yesterday : dayDiff === 1 ? dayWords?.tomorrow : dayWords?.today;
-    if (translated) return `${translated} ${time}`;
+    // Chinese and Japanese do not insert a word space before the time.
+    const separator = /^(zh|ja)(?:[-_]|$)/i.test(locale) ? '' : ' ';
+    if (translated) return `${translated}${separator}${time}`;
 
     const hasRelative =
       typeof Intl !== 'undefined' &&
@@ -106,7 +108,7 @@ export function formatNextDueLabel(
     if (hasRelative) {
       try {
         const relative = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' }).format(dayDiff, 'day');
-        return `${relative} ${time}`;
+        return `${relative}${separator}${time}`;
       } catch {
         // fall through to the manual label
       }

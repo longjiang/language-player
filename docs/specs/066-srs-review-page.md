@@ -1,5 +1,7 @@
 # SPEC-066 — SRS Review Page (Web + Mobile)
 
+> **Implemented follow-on (release verification pending):** [SPEC-153](153-saved-word-context-sources.md) governs navigable saved-word source identifiers, unified attribution cards, legacy resolution and occurrence identity migration.
+
 When a saved AI entry has a validated snapshot, it is used as the exact
 saved-ID card if the dictionary cache cannot resolve that entry. The Saved
 bookmark reflects and removes the actual persisted ID, even when the response
@@ -762,7 +764,7 @@ snapshot**:
   a title nor a `youtube_id` — its review card could only ever show the date,
   and its source line had no play affordance. Mobile reader surfaces were
   already covered (`ctx.textTitle`).
-- SRS info line: `{interval}d` (or "new") and reviewed count.
+- SRS info line: "new" before first review; otherwise lifetime review count, previous recorded rating colored red (Again), orange (Hard), green (Good), or blue (Easy), and last-reviewed date/time as one combined phrase, with only the exact localized rating button label colored. Omit unknown historical rating; do not show a redundant due countdown.
 - A "Show Definition" action to flip the card.
 - No tap-to-rate zones on the card — rating is only via the explicit buttons
   ([SPEC-049 §6](049-mobile-feature-parity.md#6-review-flashcards)).
@@ -2493,8 +2495,7 @@ is the only ordering where typecheck stays green throughout.
      (corrected 2026-08-13): blue = remaining new-card budget, red =
      learning/relearning cards due now, green = review cards due now
      (including overdue). Future-dated cards are not counted.
-   - SRS info line: show "new" or the interval derived from `due`, drop
-     `ease`; keep the reviewed count from `reps`.
+   - SRS info line: show "new" before first review, otherwise reviewed count from `reps`, last recorded `rating` in its button color and last-review datetime from `lastReview` in one combined timestamp/rating phrase. No due countdown or ease; omit unavailable previous rating.
    - Web reads `SettingsContext.review.dailyNewLimit` (disparity 3); mobile
      already does.
    - Undo stores and restores the full previous serialized card (memory state

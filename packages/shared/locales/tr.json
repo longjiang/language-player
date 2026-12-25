@@ -1194,6 +1194,8 @@
         "processing": "İşleniyor..."
     },
     "msg": {
+        "saved_source_quote_not_found": "Kaynak açıldı ancak kaydedilen bağlam bulunamadı.",
+        "saved_source_unavailable": "Kaydedilen kaynak kullanılamıyor.",
         "account_deleted": "Hesabınız silindi. Sizi uğurladığımız için üzgünüz.",
         "add_all_note": "Görünüm filtreleriyle gizlenenler ve sonsuz kaydırmanın arkasındakiler dahil, tüm sonuç kümesindeki uygun satırların hepsini ekler.",
         "add_book": "Kitap ekle",
@@ -2081,6 +2083,9 @@
         "spell_prompt": "Eksik kelimeyi yazın",
         "spell_your_answer": "Cevabınız: {answer}",
         "srs_new": "yeni",
+        "srs_last_rated_at": "{date} tekrar edildi ve <mark>{rating}</mark> olarak değerlendirildi",
+        "srs_last_rating": "son değerlendirme: <mark>{rating}</mark>",
+        "srs_last_reviewed": "son tekrar: {date}",
         "srs_review": "{count, plural, one {# kez gözden geçirildi} other {# kez gözden geçirildi}}",
         "start_test": "Testi başlat",
         "submit": "Gönder",

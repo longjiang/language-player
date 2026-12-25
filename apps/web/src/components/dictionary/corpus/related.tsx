@@ -1,4 +1,5 @@
 'use client';
+import { snippetContext } from '@/lib/saved-source-navigation';
 
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -183,7 +184,7 @@ function RelatedWordCard({
   const saveContext: SavedWordContext = {
     form: text,
     text,
-    textTitle: t('corpus.related_to', { word: sourceWord }),
+    ...snippetContext('corpus',t('corpus.related_to', { word: sourceWord })),
   };
 
   return (

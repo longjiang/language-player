@@ -1,3 +1,4 @@
+import { makeMobileSnippet } from '@/lib/saved-source-navigation';
 import React, { useCallback, useMemo, useState } from 'react';
 import { FlatList, ScrollView, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -465,7 +466,7 @@ function TreeNode({
           style={{ transform: [{ rotate: isOpen ? '90deg' : '0deg' }] }}
         />
         <View className="min-w-0 flex-1">
-          <TokenizedText text={node.name} l2Code={l2Code} />
+          <TokenizedText ctx={{source:makeMobileSnippet('grammar')}} text={node.name} l2Code={l2Code} />
           {translation && translation !== node.name && (
             <Text className="text-[11px] text-muted-foreground">{translation}</Text>
           )}

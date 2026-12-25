@@ -1094,5 +1094,32 @@
   },
   "phrases": {
     "message": "Uitdrukkingen"
+  },
+  "sourceNote": {
+    "message": "Notitie"
+  },
+  "sourceImage": {
+    "message": "Afbeelding"
+  },
+  "sourceWeb": {
+    "message": "Webpagina"
+  },
+  "sourceExternalVideo": {
+    "message": "Externe video"
+  },
+  "sourceVideo": {
+    "message": "Video"
+  },
+  "sourceText": {
+    "message": "Tekst"
+  },
+  "sourcePage": {
+    "message": "Pagina"
+  },
+  "sourceUnavailable": {
+    "message": "Niet beschikbaar"
+  },
+  "sourceOpen": {
+    "message": "Openen"
   }
 }

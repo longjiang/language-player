@@ -1,3 +1,4 @@
+import { makeMobileSnippet } from '@/lib/saved-source-navigation';
 import React, { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Linking, Pressable, Text, View } from 'react-native';
 import { Check, Play } from 'lucide-react-native';
@@ -103,7 +104,7 @@ export function GrammarPointPanel({
     <View className="gap-4">
       {/* 1. The point. */}
       <View className="rounded-lg border border-border bg-card p-4">
-        <TokenizedText text={title} l2Code={l2Lang.code} highlightTerms={highlight} />
+        <TokenizedText ctx={{source:makeMobileSnippet('grammar')}} text={title} l2Code={l2Lang.code} highlightTerms={highlight} />
         {titleTranslation && titleTranslation !== title && (
           <Text className="mt-1 text-sm text-muted-foreground">{titleTranslation}</Text>
         )}
@@ -149,7 +150,7 @@ export function GrammarPointPanel({
               const translation = translationAt(i + 1);
               return (
                 <View key={sentence}>
-                  <TokenizedText
+                  <TokenizedText ctx={{source:makeMobileSnippet('grammar')}}
                     text={sentence}
                     l2Code={l2Lang.code}
                     highlightTerms={highlight}
@@ -176,7 +177,7 @@ export function GrammarPointPanel({
           showDefinitionTab
           contextText={examples.join('\n')}
           contextForm={term}
-          saveContext={{ form: term, text: examples.join('\n'), textTitle: t('title.grammar') }}
+          saveContext={{ source:makeMobileSnippet('grammar'), form: term, text: examples.join('\n'), textTitle: t('title.grammar') }}
         />
       )}
 

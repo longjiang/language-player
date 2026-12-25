@@ -1,3 +1,4 @@
+import { mergeMobileOccurrences } from '@/lib/saved-source-occurrences';
 import { findSavedLlmPopupQuery } from '@langplayer/utils';
 import React, { createContext, useContext, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { AppState } from 'react-native';
@@ -320,17 +321,21 @@ export function SavedWordsProvider({ children }: { children: ReactNode }) {
       ...meta, savedAt,
       forms: [...new Set([meta.head, ...(meta.forms ?? [])].filter((form): form is string => !!form))],
     };
-    setSavedWords((prev) => {
-      const langWords = prev[l2Code] ?? [];
-      const existing = langWords.find(w => w.id === meta.id);
-      if (existing) {
-        if (existing.entrySnapshot || !saved.entrySnapshot) return prev;
-        return { ...prev, [l2Code]: langWords.map(w => w.id === meta.id ? { ...w, entrySnapshot: saved.entrySnapshot } : w) };
-      }
-      const next = { ...prev, [l2Code]: [...langWords, saved] };
-      return next;
-    });
-    return queueRowOp({ type: 'put', l2: l2Code, wordId: meta.id, word: toServerRecord(saved), updatedAt: Date.now() });
+    const langWords=liveWordsRef.current[l2Code]??[];
+    const existing=langWords.find(w=>w.id===meta.id);
+    const now=Date.now();
+    const instances=mergeMobileOccurrences(existing?.instances,existing?.context as SavedWordContext|undefined,existing?.date??Date.parse(existing?.savedAt??savedAt),saved.instances,saved.context as SavedWordContext|undefined,now);
+    const merged:SavedWordMeta={
+      ...existing,...saved,
+      savedAt:existing?.savedAt??savedAt,date:existing?.date??saved.date??now,
+      forms:[...new Set([...(existing?.forms??[]),...saved.forms])],
+      context:saved.context??existing?.context,instances,
+      entrySnapshot:saved.entrySnapshot??existing?.entrySnapshot,
+    };
+    const next={...liveWordsRef.current,[l2Code]:existing?langWords.map(w=>w.id===meta.id?merged:w):[...langWords,merged]};
+    liveWordsRef.current=next;
+    setSavedWords(next);
+    return queueRowOp({type:'put',l2:l2Code,wordId:meta.id,word:toServerRecord(merged),updatedAt:now});
   }, [queueRowOp]);
 
   const snapshotRequests = useRef(new Set<string>());

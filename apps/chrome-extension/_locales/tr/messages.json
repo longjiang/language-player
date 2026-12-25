@@ -1094,5 +1094,32 @@
   },
   "phrases": {
     "message": "İfadeler"
+  },
+  "sourceNote": {
+    "message": "Not"
+  },
+  "sourceImage": {
+    "message": "Resim"
+  },
+  "sourceWeb": {
+    "message": "Web sayfası"
+  },
+  "sourceExternalVideo": {
+    "message": "Harici video"
+  },
+  "sourceVideo": {
+    "message": "Video"
+  },
+  "sourceText": {
+    "message": "Metin"
+  },
+  "sourcePage": {
+    "message": "Sayfa"
+  },
+  "sourceUnavailable": {
+    "message": "Kullanılamıyor"
+  },
+  "sourceOpen": {
+    "message": "Aç"
   }
 }

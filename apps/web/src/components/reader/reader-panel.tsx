@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback, useMemo, type JSX, type ReactNode } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef, type JSX, type ReactNode } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { useRouter } from 'next/navigation';
@@ -29,6 +29,7 @@ import {
   type ReaderLoc,
   type ReaderPageItem,
 } from '@/components/reader/paginated-reader';
+import { findVerifiedBlockQuote } from '@/lib/saved-source-navigation';
 import { ReaderTextBlock, ReaderMarkdownBlock } from '@/components/reader/reader-block';
 import {
   ReaderImageLinkContext,
@@ -92,6 +93,8 @@ export interface ReaderPanelProps {
   onOpenSidebar?: () => void;
   /** Initial reading location to restore on mount (saved position). */
   initialLocation?: ReaderLoc | null;
+  savedSourceQuote?: string;
+  savedSourceBlockHint?: number;
   /** Called whenever the visible page's start changes (persist the position). */
   onLocationChange?: (loc: ReaderLoc) => void;
   /** Ask-AI session persistence key (e.g. per note / per web page URL). When
@@ -140,7 +143,7 @@ export function ReaderPanel({
   source,
   playback,
   onOpenSidebar,
-  initialLocation,
+  initialLocation, savedSourceQuote, savedSourceBlockHint,
   onLocationChange,
   askAiStorageKey,
   enableCorrectiveFeedback = false,
@@ -251,6 +254,15 @@ export function ReaderPanel({
     setJumpNonce(n => n + 1);
   }, []);
 
+  const processedSourceQuote=useRef<string|undefined>(undefined);
+  const [sourceQuoteMissing,setSourceQuoteMissing]=useState(false);
+  useEffect(()=>{
+    if(!savedSourceQuote || !blocks?.length || processedSourceQuote.current===savedSourceQuote)return;
+    processedSourceQuote.current=savedSourceQuote;
+    const match=findVerifiedBlockQuote(blocks,savedSourceQuote,savedSourceBlockHint);
+    if(match){setHighlight(match);setJumpLoc({blockIndex:match.blockIndex});setJumpNonce(n=>n+1);}
+    else setSourceQuoteMissing(true);
+  },[blocks,savedSourceQuote,savedSourceBlockHint,handleSearchNavigate]);
   // Markdown-block links (images, tables, raw-markdown fallbacks) open inside
   // the web reader instead of sending the user to the original site in a new
   // tab — matching how links behave in tokenized text.
@@ -326,7 +338,7 @@ export function ReaderPanel({
         key={item.key}
         block={tb}
         rctx={rctx}
-        ctx={ctx}
+        ctx={ctx.source?.resource.kind==='note' ? {...ctx,source:{...ctx.source,location:{kind:'note',blockId:String(idx),offset:0}}} : ctx}
         extraFormats={extraFormats}
         href={blockHref}
         onOpenLink={onOpenLink}
@@ -455,6 +467,8 @@ export function ReaderPanel({
         </div>
       )}
 
+      {/* Source landing feedback, never implies a quote match when none exists. */}
+      {sourceQuoteMissing && savedSourceQuote && <p role="status" className="text-xs text-muted-foreground">{t('msg.saved_source_quote_not_found')}</p>}
       {/* Read mode — shared paginated reader */}
       {activeTab === 'read' && (text || pendingContent != null) && (
         <PaginatedReader

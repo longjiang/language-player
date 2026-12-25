@@ -1,4 +1,5 @@
 'use client';
+import { snippetContext } from '@/lib/saved-source-navigation';
 
 import { useCallback, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
@@ -34,7 +35,7 @@ export default function DictionaryPage() {
   const saveContext = {
     form: searchedText,
     text: searchedText,
-    textTitle: t('title.dictionary'),
+    ...snippetContext('dictionary',t('title.dictionary')),
   };
 
   const hasResults = results && results.length > 0;

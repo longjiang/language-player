@@ -1194,6 +1194,8 @@
         "processing": "กำลังประมวลผล..."
     },
     "msg": {
+        "saved_source_quote_not_found": "เปิดแหล่งที่มาแล้ว แต่ไม่พบข้อความบริบทที่บันทึกไว้",
+        "saved_source_unavailable": "แหล่งที่มาที่บันทึกไว้ไม่พร้อมใช้งาน",
         "account_deleted": "บัญชีของคุณถูกลบแล้ว เสียใจที่เห็นคุณจากไป",
         "add_all_note": "เพิ่มทุกแถวที่เข้าเกณฑ์ในชุดผลลัพธ์ทั้งหมด รวมถึงแถวที่ถูกซ่อนโดยตัวกรองมุมมองและแถวที่อยู่หลังการเลื่อนแบบไม่สิ้นสุด",
         "add_book": "เพิ่มหนังสือ",
@@ -2081,6 +2083,9 @@
         "spell_prompt": "พิมพ์คำที่หายไป",
         "spell_your_answer": "คำตอบของคุณ: {answer}",
         "srs_new": "ใหม่",
+        "srs_last_rated_at": "ทบทวนเมื่อ {date} และให้คะแนน <mark>{rating}</mark>",
+        "srs_last_rating": "คะแนนครั้งล่าสุด: <mark>{rating}</mark>",
+        "srs_last_reviewed": "ทบทวนล่าสุด: {date}",
         "srs_review": "{count, plural, other {ทบทวนแล้ว # ครั้ง}}",
         "start_test": "เริ่มการทดสอบ",
         "submit": "ส่ง",

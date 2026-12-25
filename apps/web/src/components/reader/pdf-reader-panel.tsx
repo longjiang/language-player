@@ -14,6 +14,7 @@ import { useSettingsContext } from '@/providers/settings-provider';
 import { useSavedWordsContext } from '@/providers/saved-words-provider';
 import { getSavedFormIndex } from '@/hooks/use-highlight-forms';
 import { PaginatedReader, type BlockRenderCtx, type ReaderPageItem } from '@/components/reader/paginated-reader';
+import { findVerifiedBlockQuote } from '@/lib/saved-source-navigation';
 import { parseMarkdown, type ReaderBlock, type TextBlock } from '@/lib/parse-markdown';
 import { getAuthTokens } from '@/lib/auth-tokens';
 import { DictionaryPopup } from '@/components/dictionary-popup';
@@ -74,6 +75,7 @@ export function PdfReaderPanel({
   fileName,
   sourceId,
   initialPage = 1,
+  savedSourceQuote,
   onPageChange,
   onOriginalChange,
   overlayShown,
@@ -97,6 +99,7 @@ export function PdfReaderPanel({
   sourceId: string;
   /** Page to open (1-based) — the stored resume point (SPEC-089). */
   initialPage?: number;
+  savedSourceQuote?: string;
   /** Called after a page opens, so the shelf can remember it. */
   onPageChange?: (page: number) => void;
   onOriginalChange: (original: boolean) => void;
@@ -160,6 +163,10 @@ export function PdfReaderPanel({
   const [ocrFailure, setOcrFailure] = useState<RecognitionFailure | null>(null);
   const [converted, setConverted] = useState<{ page: number; md: string; blocks: ReaderBlock[] } | null>(null);
   const [tocOpen, setTocOpen] = useState(false);
+  const [sourceSearch,setSourceSearch]=useState(false);
+  const [sourceMissing,setSourceMissing]=useState(false);
+  const [sourceMatch,setSourceMatch]=useState<{page:number;blockIndex:number;start:number;end:number}|null>(null);
+  const sourceSearchCancelled=useRef(false);
 
   /** Page whose full-size original view is open (the current page). */
   const [original, setOriginal] = useState(true);
@@ -385,13 +392,45 @@ export function PdfReaderPanel({
   }, [renderSourcePage, sourceId, fixedLayout]);
 
   useEffect(() => {
-    if (fixedLayout || original || !currentPage || !converted?.md.trim() || converting || !online) return;
+    if (savedSourceQuote || fixedLayout || original || !currentPage || !converted?.md.trim() || converting || !online) return;
     return schedulePdfNeighbors(sourceId, currentPage, pageCount,
       () => document.visibilityState === 'visible' && !!getAuthTokens().accessToken,
       (page, active) => loadPage(page, false, active));
-  }, [original, sourceId, currentPage, converted, converting, pageCount, loadPage, online, fixedLayout]);
+  }, [original, sourceId, currentPage, converted, converting, pageCount, loadPage, online, fixedLayout,savedSourceQuote]);
 
   const textPage = useRef<number | null>(null);
+  // Navigate using existing embedded text and recognized-page caches only. Never
+  // initiate paid OCR solely to reconstruct a saved source location.
+  useEffect(()=>{
+    if(!savedSourceQuote)return;
+    let stopped=false;sourceSearchCancelled.current=false;
+    setSourceSearch(true);setSourceMissing(false);setSourceMatch(null);
+    const active=()=>!stopped&&!sourceSearchCancelled.current;
+    void (async()=>{
+      const pages=[initialPage,...Array.from({length:pageCount},(_,i)=>i+1).filter(n=>n!==initialPage)];
+      for(const page of pages){
+        if(!active())return;
+        let md=fixedLayout?.pages[page-1]?.embeddedText??'';let isPlain=!!md;
+        if(!md&&/^[a-f0-9]{64}$/.test(sourceId)){
+          try{const hit=await(await caches.open('lp-pdf-ocr')).match('/pdf-ocr-v1-'+sourceId+'-'+page);const cached=hit&&await hit.json();if(cached?.expires>Date.now()&&typeof cached.md==='string')md=cached.md;}catch{}
+          if(!md&&page===initialPage&&navigator.onLine!==false) try{md=await lookupPage({pdf_sha256:sourceId,pdf_page:page})??'';}catch{}
+        }
+        const plainBlocks=(value:string):ReaderBlock[]=>value.split(/\n\n+/).filter(Boolean).map(text=>({kind:'text',type:'paragraph',text,formats:[]}));
+        let blocks=isPlain?plainBlocks(md):parseMarkdown(md);
+        let match=findVerifiedBlockQuote(blocks,savedSourceQuote);
+        if(!match&&!fixedLayout){
+          try {const map=await readPdfPageWords(data,page,locale);if(map?.text){md=map.text;blocks=plainBlocks(md);match=findVerifiedBlockQuote(blocks,savedSourceQuote);}}catch{}
+        }
+        if(match&&active()){
+          textPage.current=page;setCurrentPage(page);setConverted({page,md,blocks});setSourceMatch({page,...match});setOriginal(false);onPageChange?.(page);setSourceSearch(false);return;
+        }
+      }
+      if(active()){setSourceMissing(true);setSourceSearch(false);}
+    })().catch(()=>{if(active()){setSourceMissing(true);setSourceSearch(false);}});
+    return()=>{stopped=true;};
+  // A source request is bound to this resource instance, not live UI callbacks.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[data,fixedLayout,sourceId,initialPage,pageCount,savedSourceQuote]);
   // Remember the Text View's actual results, not a fresh translation of OCR.
   const translatedBlocks = useMemo(() => new Map<string, string>(), [data, l1.code, l2.code]); // eslint-disable-line react-hooks/exhaustive-deps
   const translateTextView = useCallback(async (texts: string[]) => {
@@ -427,6 +466,7 @@ export function PdfReaderPanel({
 
 
   const openPage = useCallback(async (page: number, opts?: { fresh?: boolean; text?: boolean }) => {
+    sourceSearchCancelled.current=true;setSourceSearch(false);setSourceMatch(null);
     if (original && !opts?.text) {
       if (currentPage === page) return;
       setPreviewUrl(null);
@@ -547,6 +587,7 @@ export function PdfReaderPanel({
    *  sentence-highlighted renderer as the EPUB reader (baseline-aligned
    *  translation, draggable splitter), via the shared ReaderTextBlock /
    *  ReaderMarkdownBlock. Only markdown link/image handling is generic here. */
+  const pageContext = useMemo(()=>({...ctx,readerKind:fixedLayout?'epub' as const:'pdf' as const,source:ctx.source?{...ctx.source,location:{kind:'page' as const,page:currentPage}}:undefined}),[ctx,currentPage,fixedLayout]);
   const renderBlock = useCallback((item: ReaderPageItem, rctx: BlockRenderCtx) => {
     if (item.kind === 'markdown') {
       return <ReaderMarkdownBlock key={item.key} raw={item.block.raw} />;
@@ -558,7 +599,8 @@ export function PdfReaderPanel({
         key={item.key}
         block={tb}
         rctx={rctx}
-        ctx={ctx}
+        ctx={pageContext}
+        extraFormats={sourceMatch?.page===currentPage&&sourceMatch.blockIndex===(item.loc as {blockIndex:number}).blockIndex?[{start:sourceMatch.start,end:sourceMatch.end,type:'highlight'}]:[]}
         href={href}
         measureNonce={measureNonce}
         translationSplit={appliedSplit}
@@ -569,7 +611,7 @@ export function PdfReaderPanel({
         l1Code={l1.code}
       />
     );
-  }, [ctx, measureNonce, appliedSplit, onTranslationSplitChange, onTranslationSplitCommit, readerLeading, l2.code, l1.code]);
+  }, [pageContext, sourceMatch,currentPage,measureNonce, appliedSplit, onTranslationSplitChange, onTranslationSplitCommit, readerLeading, l2.code, l1.code]);
 
   /** Mirror block for measurement — the aligned dual-column layout matching
    *  ReaderTextBlock's visible rendering (3:2 split, reader-leading gap,
@@ -684,6 +726,8 @@ export function PdfReaderPanel({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
+      {sourceSearch&&<div role="status" className="flex items-center justify-center gap-2 text-sm p-2"><Loader2 className="size-4 animate-spin"/>{t('msg.loading')}<button type="button" className="underline" onClick={()=>{sourceSearchCancelled.current=true;setSourceSearch(false);}}>{t('action.cancel')}</button></div>}
+      {sourceMissing&&<p role="status" className="p-2 text-sm text-muted-foreground">{t('msg.saved_source_quote_not_found')}</p>}
       {activeRange?.ready && createPortal(
         <div onClick={event => event.stopPropagation()}>
           <SelectionTooltip text={activeRange.word.text} rect={activeRange.anchor}
@@ -699,7 +743,7 @@ export function PdfReaderPanel({
           extractPhrases={!!selectedWord.rangeBounds && !selectedWord.savedPhrase}
           contextHighlightRange={selectedWord.word.focus}
           l1Code={l1.code} l2Code={l2.code}
-          context={{ ...ctx, readerKind: 'pdf', form: selectedWord.word.text, text: selectedWord.word.sentence, textTitle: fileName }}
+          context={{ ...pageContext, form: selectedWord.word.text, text: selectedWord.word.sentence, textTitle: fileName }}
           position={selectedWord.anchor}
           readerTranslation={pageContextTranslation}
           loadReaderTranslation={loadPageContext}
@@ -738,6 +782,8 @@ export function PdfReaderPanel({
               prepareSpeechPage={async page => !!(await loadPage(page, false)).trim()}
               source={{ page: currentPage, totalPages: pageCount, select: openPage }}
               blocks={converted?.blocks ?? []}
+              location={sourceMatch?.page===currentPage?{blockIndex:sourceMatch.blockIndex,offset:sourceMatch.start}:undefined}
+              jumpNonce={sourceMatch?1:undefined}
               text={converted?.md}
               pendingContent={!converted ? (ocrFailure && !converting
                 ? <TextRecognitionFailure reader="pdf" reason={online ? ocrFailure : 'offline'}
@@ -748,7 +794,7 @@ export function PdfReaderPanel({
                   </div>) : undefined}
               l1={l1}
               l2={l2}
-              ctx={ctx}
+              ctx={pageContext}
               onLemmatize={onLemmatize}
               onPageTranslate={translateTextView}
               measureNonce={measureNonce}

@@ -1,3 +1,4 @@
+import { makeMobileSnippet } from '@/lib/saved-source-navigation';
 import React, {
   useCallback,
   useEffect,
@@ -200,7 +201,7 @@ export function OrderList({ stimulus }: { stimulus: OrderListStimulus }) {
             )}
 
             <View className="min-w-0 flex-1">
-              <TokenizedText text={row.text} l2Code={l2Lang.code} inline />
+              <TokenizedText ctx={{source:makeMobileSnippet('textbook')}} text={row.text} l2Code={l2Lang.code} inline />
             </View>
 
             {description ? <BlankField blank={description} /> : null}

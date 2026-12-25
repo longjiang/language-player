@@ -1,4 +1,5 @@
 'use client';
+import { snippetContext } from '@/lib/saved-source-navigation';
 
 import { useEffect, useState, useCallback } from 'react';
 import { useParams, useSearchParams } from 'next/navigation';
@@ -166,7 +167,7 @@ export default function DictionaryEntryPage() {
   const saveContext = {
     form: entry?.head ?? '',
     text: entry?.head ?? '',
-    textTitle: t('title.dictionary'),
+    ...snippetContext('dictionary',t('title.dictionary')),
   };
 
   // ── Loading ──

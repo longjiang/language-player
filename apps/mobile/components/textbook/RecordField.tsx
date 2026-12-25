@@ -1,3 +1,4 @@
+import { makeMobileSnippet } from '@/lib/saved-source-navigation';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, Platform, Pressable, Text, View } from 'react-native';
 import {
@@ -339,7 +340,7 @@ export function RecordField({ stimulus }: { stimulus: RecordStimulus }) {
         <View className="gap-0.5">
           {/* The prompt is L2 exercise text, so it is tokenized like the instructions;
               its L1 translation follows when the display setting asks for one. */}
-          <TokenizedText text={stimulus.prompt} l2Code={l2Lang.code} />
+          <TokenizedText ctx={{source:makeMobileSnippet('textbook')}} text={stimulus.prompt} l2Code={l2Lang.code} />
           {promptTranslation ? (
             <Text className="text-sm text-muted-foreground">{promptTranslation}</Text>
           ) : null}

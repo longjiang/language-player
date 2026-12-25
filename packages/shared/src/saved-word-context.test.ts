@@ -60,3 +60,106 @@ describe('resolveSavedWordSource (SPEC-066 §Card front)', () => {
     });
   });
 });
+
+import {
+  canonicalSavedSourceUrl, createSavedWordSource, validateSavedWordSource,
+  describeSavedWordSource, findLegacySavedSource, savedOccurrenceIdentity,
+  buildPlaybackVideoFromContext, detectSavedSourceProvider, formatSavedSourceDate, formatSavedSourceEpisode,
+} from './saved-word-context';
+import type { SavedSourceV1 } from './types';
+
+const v1 = (resource: SavedSourceV1['resource'], location?: SavedSourceV1['location']): SavedSourceV1 => ({
+  version: 1, title: 'Example', capturedVia: 'web', resource, ...(location ? {location} : {}),
+});
+const withSource = (source: SavedSourceV1): SavedWordContext => ({...base, source});
+
+describe('SPEC-153 canonical source and presentation', () => {
+  it('strips secrets, tracking, private search and fragments, preserves safe identifiers', () => {
+    expect(canonicalSavedSourceUrl('https://EXAMPLE.com/article?token=abc&utm_source=x&search=privacy&id=212&page=2#hello'))
+      .toBe('https://example.com/article?id=212&page=2');
+    expect(canonicalSavedSourceUrl('https://user:secret@example.com/')).toBeNull();
+    expect(canonicalSavedSourceUrl('javascript:alert(1)')).toBeNull();
+    expect(canonicalSavedSourceUrl('http://192.168.1.1/path')).toBeNull();
+    expect(canonicalSavedSourceUrl('http://localhost:3000/path')).toBeNull();
+    expect(canonicalSavedSourceUrl('https://example.com/auth/session')).toBeNull();
+  });
+  it('uses exact host boundaries and known media paths', () => {
+    expect(detectSavedSourceProvider('https://www.netflix.com/watch/123')).toBe('netflix');
+    expect(detectSavedSourceProvider('https://netflix.com.evil.example/watch/123')).toBeUndefined();
+    expect(canonicalSavedSourceUrl('https://netflix.com.evil.example/watch/123','netflix')).toBeNull();
+    expect(canonicalSavedSourceUrl('https://www.netflix.com/browse','netflix')).toBeNull();
+    expect(detectSavedSourceProvider('https://www.primevideo.com/detail/ABC123')).toBe('prime-video');
+    expect(detectSavedSourceProvider('https://www.disneyplus.com/play/abc123')).toBe('disney-plus');
+  });
+  it('does not copy generated response metadata or show individual provenance', () => {
+    const value = { ...v1({kind:'other',category:'generated',url:'https://example.com/conversation'}), response:'whole private response',location:{kind:'cue',startMs:50}};
+    const validated = validateSavedWordSource(value);
+    expect(validated?.resource).toEqual({kind:'other',category:'generated'});
+    expect(validated?.location).toBeUndefined();
+    expect((validated as any)?.response).toBeUndefined();
+    expect(describeSavedWordSource({...base,source:validated!})).toMatchObject({kind:'text',iconKey:'Type',showAttribution:false});
+    expect(describeSavedWordSource({...base,textTitle:'Unknown title'})).toMatchObject({kind:'text',showAttribution:false});
+  });
+  it('preserves known resource identity and validated cue; invalid or future source does not navigate', () => {
+    const ctx=withSource(v1({kind:'youtube',videoId:'abc123DEF45'},{kind:'cue',startMs:42500}));
+    expect(describeSavedWordSource(ctx)).toMatchObject({kind:'youtube',replayable:true,iconKey:'Play'});
+    expect(buildPlaybackVideoFromContext(ctx)?.subs_l2[0]?.starttime).toBe(42.5);
+    expect(describeSavedWordSource({...ctx,source:{...ctx.source!,version:9} as any})).toMatchObject({kind:'text',showAttribution:false});
+    expect(buildPlaybackVideoFromContext({...ctx,source:{...ctx.source!,version:9} as any})).toBeNull();
+  });
+  it('distinguishes resources but normalizes within a known resource', () => {
+    const a=withSource(v1({kind:'epub',sha256:'a'.repeat(64)}));
+    const b=withSource(v1({kind:'epub',sha256:'b'.repeat(64)}));
+    expect(savedOccurrenceIdentity(a.form,a)).not.toBe(savedOccurrenceIdentity(b.form,b));
+    expect(savedOccurrenceIdentity(a.form,a)).toBe(savedOccurrenceIdentity(a.form,{...a,text:'  '+a.text+' '}));
+    expect(savedOccurrenceIdentity(base.form,base)).toBeNull();
+    expect(savedOccurrenceIdentity(base.form,withSource(v1({kind:'other',category:'corpus'})))).not.toBe(
+      savedOccurrenceIdentity(base.form,withSource(v1({kind:'other',category:'generated'}))));
+  });
+  it('resolves only exact unique legacy titles after deduplicating local/cloud hash', () => {
+    const ctx:SavedWordContext={...base,readerKind:'epub',textTitle:'Example.epub — Page 3'};
+    const a={kind:'epub' as const,id:'a',fileName:'example.epub',sha256:'a'.repeat(64)};
+    const b={...a,id:'b'};
+    expect(describeSavedWordSource(ctx)).toMatchObject({title:'Example.epub',pageHint:3});
+    expect(findLegacySavedSource(ctx,[a,b])).toMatchObject({pageHint:3,candidate:{sha256:a.sha256}});
+    expect(findLegacySavedSource(ctx,[a,{...b,sha256:'b'.repeat(64)}])).toBeNull();
+    expect(findLegacySavedSource({...ctx,textTitle:'Approximate'},[a])).toBeNull();
+    expect(findLegacySavedSource({...ctx,videoTitle:'Netflix'},[a])).toBeNull();
+    expect(createSavedWordSource(v1({kind:'epub',sha256:'not a hash'}))).toBeUndefined();
+  });
+});
+
+
+it('preserves distinct future opaque sources and only unique title-only legacy matches',()=>{
+  const a={kind:'note' as const,id:'a',title:'Travel notes'};
+  const b={kind:'pdf' as const,id:'b',title:'Travel notes'};
+  expect(findLegacySavedSource({...base,textTitle:'Travel notes'},[a])).toMatchObject({candidate:a});
+  expect(findLegacySavedSource({...base,textTitle:'Travel notes'},[a,b])).toBeNull();
+  expect(findLegacySavedSource({...base,textTitle:'Travel notes',source:v1({kind:'other',category:'generated'})},[a])).toBeNull();
+  const future={...base,source:{version:2,foo:'a',nested:{z:2,a:1}} as any};
+  expect(savedOccurrenceIdentity(base.form,future)).toBe(savedOccurrenceIdentity(base.form,{...future,source:{nested:{a:1,z:2},foo:'a',version:2} as any}));
+  expect(savedOccurrenceIdentity(base.form,future)).not.toBe(savedOccurrenceIdentity(base.form,{...future,source:{version:2,foo:'b'} as any}));
+});
+
+
+it('formats the actual saved local calendar date as ISO YYYY-MM-DD',()=>{
+  expect(formatSavedSourceDate(new Date(2026,11,25,23,50).getTime())).toBe('2026-12-25');
+  expect(formatSavedSourceDate(undefined)).toBe('');
+  expect(formatSavedSourceDate(NaN)).toBe('');
+});
+it('keeps a verified external URL identity stable with optional media metadata',()=>{
+  const a=withSource(v1({kind:'external-video',provider:'netflix',url:'https://www.netflix.com/watch/123',mediaId:'123'},{kind:'cue',startMs:1000}));
+  const b=withSource(v1({kind:'external-video',provider:'netflix',url:'https://www.netflix.com/watch/123'},{kind:'cue',startMs:1000}));
+  expect(savedOccurrenceIdentity(a.form,a)).toBe(savedOccurrenceIdentity(b.form,b));
+  expect(validateSavedWordSource(v1({kind:'external-video',provider:'netflix',url:'https://www.netflix.com/watch/123',mediaId:'999'}))?.resource).toEqual({kind:'external-video',provider:'netflix',url:'https://www.netflix.com/watch/123'});
+});
+
+
+it('preserves valid Netflix episode metadata without using it for identity or inventing a season',()=>{
+  const s=v1({kind:'external-video',provider:'netflix',url:'https://www.netflix.com/watch/123',seasonNumber:1,episodeNumber:4},{kind:'cue',startMs:2000});
+  const validated=validateSavedWordSource(s);
+  expect(formatSavedSourceEpisode(validated)).toBe('S01 E04');
+  expect(formatSavedSourceEpisode(validateSavedWordSource(v1({kind:'external-video',provider:'netflix',url:'https://www.netflix.com/watch/123',episodeNumber:4})))).toBe('E04');
+  expect(formatSavedSourceEpisode(validateSavedWordSource(v1({kind:'external-video',provider:'netflix',url:'https://www.netflix.com/watch/123',seasonNumber:-1,episodeNumber:1.2})))).toBe('');
+  expect(savedOccurrenceIdentity(base.form,withSource(s))).toBe(savedOccurrenceIdentity(base.form,withSource(v1({kind:'external-video',provider:'netflix',url:'https://www.netflix.com/watch/123'},{kind:'cue',startMs:2000}))));
+});

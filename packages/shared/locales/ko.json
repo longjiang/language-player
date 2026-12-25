@@ -1194,6 +1194,8 @@
         "processing": "처리 중..."
     },
     "msg": {
+        "saved_source_quote_not_found": "출처를 열었지만 저장된 문맥을 찾을 수 없습니다.",
+        "saved_source_unavailable": "저장한 출처를 사용할 수 없습니다.",
         "account_deleted": "계정이 삭제되었습니다. 떠나시게 되어 유감입니다.",
         "add_all_note": "보기 필터로 숨겨진 행과 무한 스크롤 뒤에 있는 행을 포함해 전체 결과 집합에서 조건을 충족하는 모든 행을 추가합니다.",
         "add_book": "책 추가",
@@ -2081,6 +2083,9 @@
         "spell_prompt": "빠진 단어를 입력하세요",
         "spell_your_answer": "내 답변: {answer}",
         "srs_new": "새로 배우기",
+        "srs_last_rated_at": "{date} 복습 후 <mark>{rating}</mark> 평가",
+        "srs_last_rating": "지난 평가: <mark>{rating}</mark>",
+        "srs_last_reviewed": "마지막 복습: {date}",
         "srs_review": "{count, plural, other {#회 복습함}}",
         "start_test": "테스트 시작",
         "submit": "제출",

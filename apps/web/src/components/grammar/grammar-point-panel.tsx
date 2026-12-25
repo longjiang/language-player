@@ -1,4 +1,5 @@
 'use client';
+import { snippetContext } from '@/lib/saved-source-navigation';
 
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
@@ -117,7 +118,7 @@ export function GrammarPointPanel({
             text={rowTitle(scale, row)}
             l2Code={l2.code}
             highlightForms={highlight}
-            context={{ textTitle: t('title.grammar') }}
+            context={{ ...snippetContext('grammar',t('title.grammar')) }}
           />
         </div>
         <p className="mt-1 text-sm text-muted-foreground">{rowGloss(scale, row) || '—'}</p>
@@ -175,7 +176,7 @@ export function GrammarPointPanel({
             showDefinitionTab
             contextText={examples.join('\n')}
             contextForm={term}
-            saveContext={{ form: term, text: examples.join('\n'), textTitle: t('title.grammar') }}
+            saveContext={{ form: term, text: examples.join('\n'), ...snippetContext('grammar',t('title.grammar')) }}
           />
         </section>
       )}

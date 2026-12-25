@@ -8,7 +8,8 @@
  * dictionary lookup, word saving, and AI explanations.
  */
 
-import { SUPPORTED_L1S, CONTENT_L2S, POPULAR_L2S } from '@langplayer/shared';
+import { SUPPORTED_L1S, CONTENT_L2S, POPULAR_L2S, canonicalSavedSourceUrl, detectSavedSourceProvider } from '@langplayer/shared';
+import { extensionMediaId } from './saved-source';
 import { baseCode } from '@langplayer/utils';
 import {
   parseTimeToSeconds, stripTags, decodeEntities,
@@ -1804,6 +1805,36 @@ function startContentEntryScript() {
         subtitleStatus: STATE.subtitleStatus,
         subtitleError: STATE.subtitleError,
       });
+    return true;
+  }
+
+  if (message.action === 'seekSavedSourceVideo') {
+    // Do not seek an arbitrary active tab, a different episode, an ad, a
+    // sign-in/error page, or Netflix's protected player. Only standard media
+    // seekability on the exact verified resource, with an actual cue loaded,
+    // permits a one-time best-effort seek. No autoplay or network request.
+    const { provider, url, mediaId, cueMs } = message;
+    const actual = canonicalSavedSourceUrl(location.href, provider);
+    if (!['prime-video', 'disney-plus', 'hulu', 'max'].includes(provider) ||
+      detectSavedSourceProvider(location.href) !== provider ||
+      !actual || actual !== canonicalSavedSourceUrl(url, provider) ||
+      extensionMediaId(actual, provider) !== mediaId ||
+      !Number.isSafeInteger(cueMs) || cueMs < 0 || cueMs > 604800000) {
+      sendResponse({ done: true });
+      return true;
+    }
+    const cue = cueMs / 1000;
+    const player = getVideoElement();
+    // No ad/trailer seek: require the saved point to correspond to a current
+    // track cue, and the actual finite-duration video's seekable range.
+    const trackCue = STATE.cues.some(c => Math.abs(c.start - cue) < 0.12);
+    const seekable = player?.seekable;
+    if (trackCue && player?.readyState >= 1 && Number.isFinite(player.duration) && player.duration >= cue &&
+      STATE.cues[STATE.cues.length - 1]?.start <= player.duration + 1 &&
+      seekable && Array.from({ length: seekable.length }, (_, i) => seekable.start(i) <= cue && seekable.end(i) >= cue).some(Boolean)) {
+      try { player.currentTime = cue; } catch { /* open and time hint still usable */ }
+      sendResponse({ done: true });
+    } else sendResponse({ done: false });
     return true;
   }
 

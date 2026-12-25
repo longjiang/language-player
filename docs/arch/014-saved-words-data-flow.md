@@ -1,5 +1,7 @@
 # Saved Words — End-to-End Data Flow
 
+> **Implemented follow-on (release verification pending):** [SPEC-153](../specs/153-saved-word-context-sources.md) governs navigable saved-word source identifiers, unified attribution cards, legacy resolution and occurrence identity migration.
+
 ## Metadata
 - **Arch ID**: ARCH-014
 - **Feature**: Saved words — save, store, sync, retrieve, display, and enrich with dictionary/LLM entries

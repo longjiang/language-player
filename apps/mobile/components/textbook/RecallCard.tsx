@@ -1,3 +1,4 @@
+import { makeMobileSnippet } from '@/lib/saved-source-navigation';
 import React, { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import type { RecallStimulus } from '@langplayer/textbooks';
@@ -50,7 +51,7 @@ export function RecallCard({ stimulus }: { stimulus: RecallStimulus }) {
     <View className="gap-3">
       {stimulus.title ? (
         <View className="gap-1">
-          <TokenizedText text={stimulus.title} l2Code={l2Lang.code} />
+          <TokenizedText ctx={{source:makeMobileSnippet('textbook')}} text={stimulus.title} l2Code={l2Lang.code} />
           {titleTranslation ? (
             <Text className="text-sm text-muted-foreground">{titleTranslation}</Text>
           ) : null}
@@ -73,7 +74,7 @@ export function RecallCard({ stimulus }: { stimulus: RecallStimulus }) {
             >
               <View className="flex-row items-baseline">
                 <Text className="text-base font-semibold text-primary">【</Text>
-                <TokenizedText
+                <TokenizedText ctx={{source:makeMobileSnippet('textbook')}}
                   text={heading || '_______'}
                   l2Code={l2Lang.code}
                   inline

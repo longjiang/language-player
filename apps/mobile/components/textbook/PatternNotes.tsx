@@ -1,3 +1,4 @@
+import { makeMobileSnippet } from '@/lib/saved-source-navigation';
 import React, { useMemo } from 'react';
 import { Text, View } from 'react-native';
 import { emphasisRanges, type PatternNotesStimulus } from '@langplayer/textbooks';
@@ -50,7 +51,7 @@ export function PatternNotes({ stimulus }: { stimulus: PatternNotesStimulus }) {
         return (
           <View key={index} className="gap-2">
             <View>
-              <TokenizedText text={note.text} formats={note.formats} l2Code={l2Lang.code} />
+              <TokenizedText ctx={{source:makeMobileSnippet('textbook')}} text={note.text} formats={note.formats} l2Code={l2Lang.code} />
             </View>
             {translation ? (
               <Text className="text-sm text-muted-foreground">{translation}</Text>

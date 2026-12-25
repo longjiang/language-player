@@ -1194,6 +1194,8 @@
         "processing": "処理中..."
     },
     "msg": {
+        "saved_source_quote_not_found": "出典を開きましたが、保存した文脈が見つかりませんでした。",
+        "saved_source_unavailable": "保存した出典を利用できません。",
         "account_deleted": "アカウントが削除されました。残念ながらお別れです。",
         "add_all_note": "ビューフィルターで非表示の行や無限スクロールの先にある行も含め、結果セット全体の条件を満たす行をすべて追加します。",
         "add_book": "本を追加",
@@ -2081,6 +2083,9 @@
         "spell_prompt": "欠けている単語を入力",
         "spell_your_answer": "あなたの答え：{answer}",
         "srs_new": "新しい",
+        "srs_last_rated_at": "{date}に復習し、「<mark>{rating}</mark>」と評価",
+        "srs_last_rating": "前回の評価：<mark>{rating}</mark>",
+        "srs_last_reviewed": "前回の復習：{date}",
         "srs_review": "{count, plural, other {# 回復習済み}}",
         "start_test": "テストを開始",
         "submit": "送信",

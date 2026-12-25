@@ -4,9 +4,9 @@ import { DictionaryInlineDefinitions } from './dictionary-inline-definitions';
 import { DictionaryFullDefinitions } from './dictionary-full-definitions';
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import type { DictionaryEntry, SavedWordContext } from '@langplayer/shared';
-import { buildImageSearchUrls, buildPlaybackVideoFromContext, formatProficiencyLevel, primaryScale, shouldShowLevel } from '@langplayer/shared';
-import { BookOpen, Circle, ExternalLink, Play, Video } from 'lucide-react';
-import { SubsSearchPlaybackModal } from '@/components/video/subs-search-playback-modal';
+import { buildImageSearchUrls, formatProficiencyLevel, primaryScale, shouldShowLevel } from '@langplayer/shared';
+import { BookOpen, Circle, ExternalLink } from 'lucide-react';
+import { SavedWordSource } from '@/components/saved-word-source';
 import { levelSubtleClass } from '@/lib/level-colors';
 import { SaveButton } from './save-button';
 import { SavedWordBookmark } from './dictionary/saved-word-bookmark';
@@ -100,16 +100,6 @@ function HighlightForm({ text, form }: { text: string; form?: string }) {
       ))}
     </>
   );
-}
-
-/** Cap a source title to 5 space-delimited words or 15 characters, whichever is shorter. */
-function capSourceTitle(title: string): string {
-  const trimmed = title.trim();
-  const words = trimmed.split(/\s+/).slice(0, 5).join(' ');
-  const chars = trimmed.slice(0, 15);
-  const capped = words.length < chars.length ? words : chars;
-  const truncated = trimmed.split(/\s+/).length > 5 || trimmed.length > 15;
-  return truncated ? `${capped.trim()}…` : trimmed;
 }
 
 /** SRS review-status dot colors (match the review page's blue/red/green counts). */
@@ -249,66 +239,12 @@ export function DictionaryEntryCard({
   const savedCtx = savedRecord
     ? savedInsts[savedInsts.length - 1]?.context ?? savedRecord.context
     : undefined;
-  const saveDateStr = savedRecord?.date
-    ? new Date(savedRecord.date).toLocaleDateString(l1Code ?? l1.code)
-    : '';
-  const contextSentence = savedCtx?.text && savedCtx.text !== entry.head ? savedCtx.text : undefined;
-  const hasVideoSource = !!(savedCtx?.youtube_id || savedCtx?.videoTitle);
-  const hasTextSource = !!savedCtx?.textTitle;
-  const sourceLabel = hasVideoSource
-    ? (savedCtx?.videoTitle ? capSourceTitle(savedCtx.videoTitle) : undefined)
-    : hasTextSource ? (savedCtx?.textTitle ? capSourceTitle(savedCtx.textTitle) : undefined) : undefined;
-
-  // ── Saved-context playback (SPEC-066) ──
-  // When the saved context is from a YouTube video, the source portion of the
-  // saved-metadata line is tappable and reopens the shared subs-search playback
-  // modal, cued/paused at the saved timestamp. `renderSavedSource` is shared by
-  // the compact + full variants (which use different inline icon sizes).
-  const [contextPlaying, setContextPlaying] = useState(false);
-  const playbackVideo = useMemo(
-    () => (savedCtx ? buildPlaybackVideoFromContext(savedCtx) : null),
-    [savedCtx],
-  );
-  const renderSavedSource = (iconClass: 'h-3 w-3' | 'h-4 w-4') => {
-    if (!(hasVideoSource || hasTextSource)) return null;
-    const Icon = hasVideoSource ? Video : BookOpen;
-    const label = sourceLabel ?? null;
-    if (playbackVideo) {
-      return (
-        <>
-          {' · '}
-          <button
-            type="button"
-            onClick={(e) => { e.stopPropagation(); setContextPlaying(true); }}
-            className="inline-flex max-w-full items-center gap-1 align-[-2px] text-muted-foreground transition-colors hover:text-foreground"
-            aria-label={t('action.watch')}
-            title={label ?? t('action.watch')}
-          >
-            <Icon className={`inline ${iconClass} flex-shrink-0`} />
-            {label && <span className="min-w-0 truncate">{label}</span>}
-            <Play className={`inline ${iconClass} flex-shrink-0 text-primary`} />
-          </button>
-        </>
-      );
-    }
-    return (
-      <>
-        {' · '}
-        <Icon className={`inline ${iconClass} align-[-2px]`} />
-        {label && <> {' '}{label}</>}
-      </>
-    );
-  };
-  const contextPlaybackModal = playbackVideo ? (
-    <SubsSearchPlaybackModal
-      videos={[playbackVideo]}
-      index={contextPlaying ? 0 : null}
-      onIndexChange={(i) => setContextPlaying(i !== null)}
-      highlightTerms={savedCtx?.form ? [savedCtx.form] : []}
-      autoplay={false}
-    />
+  const contextSentence = savedCtx?.text || undefined;
+  const renderSavedContext = () => savedRecord && savedCtx && (contextSentence || savedCtx.source || savedCtx.videoTitle || savedCtx.readerKind) ? (
+    <div className="rounded-md bg-muted/40 p-2 space-y-1 text-xs text-muted-foreground" onClick={e=>e.stopPropagation()}>
+      <SavedWordSource context={savedCtx} date={savedInsts[savedInsts.length-1]?.timestamp??savedRecord.date} compactSentence={contextSentence?<div lang={glyphLang} className="text-foreground"><TokenizedText text={contextSentence} l2Code={l2Code??l2.code} context={savedCtx} highlightForm={savedCtx.form} inline /></div>:<></>}/>
+    </div>
   ) : null;
-
   // ── Shared: SRS review-status dot (appears when this entry is a saved word
   // with an SRS card). Uses the shared getSrsReviewStatus and matches the
   // review page's blue/red/green deck-count indicator. Rendered beside the
@@ -510,19 +446,7 @@ export function DictionaryEntryCard({
           </div>
         )}
 
-        {/* Saved metadata — date, context sentence, source type + title */}
-        {savedRecord && (
-          <div className={popup ? "mt-1 text-xs text-muted-foreground" : "mt-2 text-xs text-muted-foreground"}>
-            <p className={popup ? "line-clamp-2" : "line-clamp-3"} lang={glyphLang}>
-              <SavedWordBookmark saved className="inline h-3 w-3 align-[-2px]" />
-              {' '}
-              <span className="whitespace-nowrap">{saveDateStr}</span>
-              {(hasVideoSource || hasTextSource) && renderSavedSource('h-3 w-3')}
-              {contextSentence && <> · “<HighlightForm text={contextSentence} form={savedCtx?.form} />”</>}
-            </p>
-          </div>
-        )}
-        {contextPlaybackModal}
+        {renderSavedContext()}
 
         {/* Footer */}
         {popup ? (
@@ -680,19 +604,7 @@ export function DictionaryEntryCard({
         </div>
       )}
 
-      {/* Saved metadata — date, context sentence, source type + title */}
-      {savedRecord && (
-        <div className="mb-6 text-sm text-muted-foreground">
-          <p className="line-clamp-3" lang={glyphLang}>
-            <SavedWordBookmark saved className="inline h-4 w-4 align-[-2px]" />
-            {' '}
-            <span className="whitespace-nowrap">{saveDateStr}</span>
-            {(hasVideoSource || hasTextSource) && renderSavedSource('h-4 w-4')}
-            {contextSentence && <> · “<HighlightForm text={contextSentence} form={savedCtx?.form} />”</>}
-          </p>
-        </div>
-      )}
-      {contextPlaybackModal}
+      {renderSavedContext()}
 
       {/* Footer source + save */}
       <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">

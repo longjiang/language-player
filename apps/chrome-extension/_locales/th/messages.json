@@ -1094,5 +1094,32 @@
   },
   "phrases": {
     "message": "วลี"
+  },
+  "sourceNote": {
+    "message": "บันทึก"
+  },
+  "sourceImage": {
+    "message": "รูปภาพ"
+  },
+  "sourceWeb": {
+    "message": "หน้าเว็บ"
+  },
+  "sourceExternalVideo": {
+    "message": "วิดีโอภายนอก"
+  },
+  "sourceVideo": {
+    "message": "วิดีโอ"
+  },
+  "sourceText": {
+    "message": "ข้อความ"
+  },
+  "sourcePage": {
+    "message": "หน้า"
+  },
+  "sourceUnavailable": {
+    "message": "ใช้ไม่ได้"
+  },
+  "sourceOpen": {
+    "message": "เปิด"
   }
 }

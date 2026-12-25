@@ -8,14 +8,13 @@ import { Pressable } from '@/components/ui/pressable';
 import { Button } from '@/components/ui/button';
 import { router } from 'expo-router';
 import type { DictionaryEntry, SavedWordContext } from '@langplayer/shared';
-import { buildImageSearchUrls, buildPlaybackVideoFromContext, formatProficiencyLevel, primaryScale, shouldShowLevel } from '@langplayer/shared';
+import { buildImageSearchUrls, formatProficiencyLevel, primaryScale, shouldShowLevel } from '@langplayer/shared';
 import { baseCode, formatPronunciation, getSrsReviewStatus, popupPartOfSpeech, type SrsReviewStatus } from '@langplayer/utils';
 import { useT } from '@/hooks/use-t';
 import { useScriptPreference } from '@/hooks/use-script-preference';
 import { useGlyphLang } from '@/hooks/use-glyph-lang';
-import { BookOpen, ExternalLink, Play, Video } from 'lucide-react-native';
-import { SubsSearchPlaybackModal } from '@/components/video/SubsSearchPlaybackModal';
-import { ReaderSourceIcon } from './SavedWordSource';
+import { BookOpen, ExternalLink } from 'lucide-react-native';
+import { CompactSavedWordContext } from './CompactSavedWordContext';
 import { ICON_MUTED, ICON_PRIMARY } from '@/lib/theme-colors';
 import { SaveButton } from './SaveButton';
 import { SavedWordBookmark } from './SavedWordBookmark';
@@ -269,25 +268,6 @@ export function DictionaryEntryCard({
   const savedInstances = savedRecord?.instances;
   const savedCtx = savedInstances?.[savedInstances.length - 1]?.context
     ?? (savedRecord?.context as unknown as SavedWordContext | undefined);
-  const saveDateStr = savedRecord?.date
-    ? new Date(savedRecord.date).toLocaleDateString(l1Code ?? 'en')
-    : savedRecord?.savedAt
-      ? new Date(savedRecord.savedAt).toLocaleDateString(l1Code ?? 'en')
-      : '';
-  const contextSentence = savedCtx?.text && savedCtx.text !== head ? savedCtx.text : undefined;
-  const hasVideoSource = !!(savedCtx?.youtube_id || savedCtx?.videoTitle);
-  const hasTextSource = !!savedCtx?.textTitle;
-  const sourceLabel = hasVideoSource
-    ? (savedCtx?.videoTitle ? capSourceTitle(savedCtx.videoTitle) : undefined)
-    : hasTextSource ? (savedCtx?.textTitle ? capSourceTitle(savedCtx.textTitle) : undefined) : undefined;
-
-  // ── Saved-context playback (SPEC-066) ──
-  // When the saved context is from a YouTube video, the source portion of the
-  // saved-metadata line is tappable and reopens the shared subs-search playback
-  // modal, cued/paused at the saved timestamp.
-  const [contextPlaying, setContextPlaying] = useState(false);
-  const playbackVideo = savedCtx ? buildPlaybackVideoFromContext(savedCtx) : null;
-
   // ── Shared: SRS review-status dot — shown when this entry is a saved word
   // with an SRS card. Matches the review page's blue/red/green deck-count
   // indicator. Rendered beside the level badges in BOTH compact and full mode.
@@ -374,79 +354,10 @@ export function DictionaryEntryCard({
     </View>
   );
 
-  const savedMetadata = (
-    <>
-      {/* Saved metadata — date · source type + title · context sentence (form highlighted) */}
-      {savedRecord && (
-        <View className={popup ? "mt-1 gap-0.5" : "mt-2 gap-1"} testID="dictionary-saved-context">
-          <View className="flex-row items-start gap-1">
-            <SavedWordBookmark saved size={12} tone="mutedForeground" style={{ marginTop: 2 }} />
-            {/* A playable video context gets a dedicated tappable source row
-                (a nested Pressable, so it captures the touch and never ALSO
-                triggers the card's own onPress navigation). The source icon
-                lives OUTSIDE the Text — Svg (lucide icon) cannot be a child
-                of an RN <Text> (crashes on Android, drops the icon on iOS). */}
-            {hasVideoSource && playbackVideo ? (
-              <Pressable
-                onPress={() => setContextPlaying(true)}
-                accessibilityRole="button"
-                accessibilityLabel={t('action.watch')}
-                className="min-w-0 flex-1 flex-row items-center gap-1"
-              >
-                <Play size={15} color={ICON_PRIMARY} fill={ICON_PRIMARY} />
-                {sourceLabel && (
-                  <Text className="shrink text-xs text-muted-foreground" numberOfLines={1}>
-                    {sourceLabel}
-                  </Text>
-                )}
-              </Pressable>
-            ) : (
-              <>
-                {(hasVideoSource || hasTextSource) && (
-                  <View className="flex-row items-center gap-1" style={{ marginTop: 3 }}>
-                    {hasVideoSource ? <Video size={12} color={ICON_MUTED} /> : <ReaderSourceIcon kind={savedCtx?.readerKind} />}
-                  </View>
-                )}
-                <Text className="flex-1 text-xs text-muted-foreground" numberOfLines={popup ? 2 : 3}>
-                  {saveDateStr
-                    ? <Text className="text-muted-foreground">{saveDateStr}</Text>
-                    : null}
-                  {sourceLabel && (
-                    <Text>{' · '}{sourceLabel}</Text>
-                  )}
-                  {contextSentence && (
-                    <Text> · “<HighlightForm text={contextSentence} form={savedCtx?.form} />”</Text>
-                  )}
-                </Text>
-              </>
-            )}
-          </View>
-          {/* For a playable video, the date + context sentence sit below the
-              tappable source row (the source label moved out of the flowing
-              text for its own tap target). */}
-          {hasVideoSource && playbackVideo && (
-            <Text className="pl-5 text-xs text-muted-foreground" numberOfLines={3}>
-              {saveDateStr
-                ? <Text className="text-muted-foreground">{saveDateStr}</Text>
-                : null}
-              {contextSentence && (
-                <Text> · “<HighlightForm text={contextSentence} form={savedCtx?.form} />”</Text>
-              )}
-            </Text>
-          )}
-        </View>
-      )}
-      {playbackVideo && (
-        <SubsSearchPlaybackModal
-          videos={[playbackVideo]}
-          index={contextPlaying ? 0 : null}
-          onIndexChange={(i) => setContextPlaying(i !== null)}
-          highlightTerms={savedCtx?.form ? [savedCtx.form] : []}
-          autoplay={false}
-        />
-      )}
-    </>
-  );
+  const savedMetadata = savedRecord && savedCtx?.text ? (
+    <CompactSavedWordContext context={savedCtx} l2Code={l2Code||l2Lang.code}
+      date={savedInstances?.[savedInstances.length-1]?.timestamp ?? savedRecord.date ?? (savedRecord.savedAt?Date.parse(savedRecord.savedAt):undefined)}/>
+  ) : null;
 
   // ── COMPACT variant ──
   if (!isFull) {

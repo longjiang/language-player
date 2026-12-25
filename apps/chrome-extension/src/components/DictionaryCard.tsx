@@ -27,10 +27,12 @@ import { renderTaggedText } from '../tagged-text';
 import { getAppsSrcUrl } from '@langplayer/shared';
 import { API_BASE } from '../api-config';
 import { fetchInflectedForms } from '../saved-words';
+import { captureExtensionContext } from '../saved-source';
+import { SavedContextCard } from './SavedContextCard';
 import { apiFetch } from '../api-fetch';
 import { Markdown } from './Markdown';
 import { ProBanner } from './ProBanner';
-import { Bookmark, BookmarkCheck, BookOpen, Check, ChevronDown, ChevronUp, Copy, Ellipsis, Globe, Image, Loader, Quote, RefreshCw, Sparkles, Video, Volume2, X } from './Icons';
+import { Bookmark, BookmarkCheck, Check, ChevronDown, ChevronUp, Copy, Ellipsis, Globe, Image, Loader, Quote, RefreshCw, Sparkles, Volume2, X } from './Icons';
 import { Button } from './ui/button';
 import { log, logwarn, logerr, t } from '../i18n';
 import { applySpeechToUtterance, loadSpeechSettings } from '../extension-settings';
@@ -52,6 +54,10 @@ interface DictionaryCardProps {
   contextText?: string;
   /** Start time of the cue (seconds), used as save context. */
   cueStartTime?: number;
+  cueEndTime?: number;
+  videoContext?: boolean;
+  generatedContext?: boolean;
+  capturedContext?: SavedWordContext;
   /** Video/page title, used as save context. */
   videoTitle?: string;
   /** Page URL, used to extract platform/video ID for save context. */
@@ -72,7 +78,7 @@ interface DictionaryCardProps {
   onRequireLogin?: () => void;
   /** SPEC-135 EXT-25: a backticked L2 span in an AI reply was tapped — open
    *  that word's dictionary (stacked lookup). */
-  onLookupWord?: (word: string) => void;
+  onLookupWord?: (word: string, snippet: string, capturedContext?: SavedWordContext) => void;
   /** SPEC-135 EXT-25: return from a stacked lookup to the previous word. */
   onBack?: () => void;
 }
@@ -154,46 +160,12 @@ async function fetchBatchEntries(
  *  every popup open (SPEC-135 EXT-2). */
 const negativeTextMisses = new Set<string>();
 
-/** Extract a YouTube video ID from a URL if present. */
-function extractYoutubeId(url: string): string | undefined {
-  const m = url.match(/(?:youtube\.com\/(?:watch\?v=|embed\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
-  return m?.[1];
-}
-
-/** Cap a source title to 5 space-delimited words or 15 characters, whichever is shorter. */
-function capSourceTitle(title: string): string {
-  const trimmed = title.trim();
-  const words = trimmed.split(/\s+/).slice(0, 5).join(' ');
-  const chars = trimmed.slice(0, 15);
-  const capped = words.length < chars.length ? words : chars;
-  const truncated = trimmed.split(/\s+/).length > 5 || trimmed.length > 15;
-  return truncated ? `${capped.trim()}…` : trimmed;
-}
-
 /** Map a CSV i18n key to the extension's flat chrome.i18n key (dots are not
  *  allowed in Chrome message keys): `external.baidu_baike` → `baiduBaike`. */
 function flatI18nKey(csvKey: string): string {
   const segment = csvKey.split('.').pop() ?? csvKey;
   const parts = segment.split('_');
   return parts[0] + parts.slice(1).map((part) => part.charAt(0).toUpperCase() + part.slice(1)).join('');
-}
-
-/** Highlights every occurrence of the saved word's surface form inside the
- *  context sentence, mirroring apps/web's DictionaryEntryCard HighlightForm. */
-function HighlightForm({ text, form }: { text: string; form?: string }) {
-  if (!form) return <>{text}</>;
-  const parts = text.split(form);
-  if (parts.length === 1) return <>{text}</>;
-  return (
-    <>
-      {parts.map((part, i) => (
-        <React.Fragment key={i}>
-          {part}
-          {i < parts.length - 1 && <span className="lpv-dict-saved-hit">{form}</span>}
-        </React.Fragment>
-      ))}
-    </>
-  );
 }
 
 // ── Loading skeleton (matches apps/web DictionaryEntryCardSkeleton) ─────────
@@ -341,6 +313,11 @@ interface EntryRowProps {
   tokenForm: string;
   contextText?: string;
   cueStartTime?: number;
+  cueEndTime?: number;
+  videoContext?: boolean;
+  generatedContext?: boolean;
+  capturedContext?: SavedWordContext;
+  onLookupWord?: (word: string, snippet: string, capturedContext?: SavedWordContext) => void;
   videoTitle?: string;
   pageUrl?: string;
   pageTitle?: string;
@@ -352,8 +329,8 @@ interface EntryRowProps {
   onDismissReviewPromo?: () => void;
 }
 
-const EntryRow: React.FC<EntryRowProps> = React.memo(({ entry, l1Code, l2Code, tokenForm, contextText, cueStartTime, videoTitle, pageUrl, pageTitle, onRequireLogin, showReviewPromo, onDismissReviewPromo }) => {
-  const { savedWords, saveWord, removeSavedWord, isLoggedIn, loading: wordsLoading } = useSavedWords();
+const EntryRow: React.FC<EntryRowProps> = React.memo(({ entry, l1Code, l2Code, tokenForm, contextText, cueStartTime, cueEndTime, videoContext, generatedContext, capturedContext, onLookupWord, videoTitle, pageUrl, pageTitle, onRequireLogin, showReviewPromo, onDismissReviewPromo }) => {
+  const { savedWords, saveWord, removeSavedWord, isLoggedIn, ownerId, loading: wordsLoading } = useSavedWords();
   const [saving, setSaving] = useState(false);
 
   const dictId = entry.dictionary?.id ?? 'llm';
@@ -401,22 +378,8 @@ const EntryRow: React.FC<EntryRowProps> = React.memo(({ entry, l1Code, l2Code, t
   const savedInsts: SavedLexicalItemInstance[] = savedRecord?.instances?.length
     ? savedRecord.instances
     : (rawCtx ? [{ form: rawCtx.form, timestamp: savedRecord!.date, context: rawCtx }] : []);
-  const savedCtx = savedInsts[savedInsts.length - 1]?.context ?? rawCtx;
-  const saveDateStr = savedRecord?.date
-    ? new Date(savedRecord.date).toLocaleDateString(l1Code)
-    : '';
-  const contextSentence = savedCtx?.text && savedCtx.text !== entry.head ? savedCtx.text : undefined;
-  const hasVideoSource = !!(savedCtx?.youtube_id || savedCtx?.videoTitle);
-  const hasTextSource = !!savedCtx?.textTitle;
-  const sourceLabel = hasVideoSource
-    ? (savedCtx?.videoTitle ? capSourceTitle(savedCtx.videoTitle) : undefined)
-    : hasTextSource ? (savedCtx?.textTitle ? capSourceTitle(savedCtx.textTitle) : undefined) : undefined;
-  // SPEC-135 EXT-29: the saved source reopens the video at the saved timestamp
-  // (web saved-context playback parity). Opens on YouTube in a new tab — the
-  // extension has no embedded player.
-  const savedPlaybackUrl = savedCtx?.youtube_id
-    ? `https://www.youtube.com/watch?v=${encodeURIComponent(savedCtx.youtube_id)}${typeof savedCtx.starttime === 'number' ? `&t=${Math.max(0, Math.floor(savedCtx.starttime))}` : ''}`
-    : null;
+  const savedInstance = savedInsts[savedInsts.length - 1];
+  const savedCtx = savedInstance?.context ?? rawCtx;
 
   const handleSave = useCallback(async (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -436,47 +399,33 @@ const EntryRow: React.FC<EntryRowProps> = React.memo(({ entry, l1Code, l2Code, t
     setSaving(true);
     try {
       if (isSaved) {
-        await removeSavedWord(l2Code, entry.id);
+        if (ownerId) await removeSavedWord(l2Code, entry.id, ownerId);
       } else {
         const allForms = await fetchInflectedForms(entry.head, l2Code);
-        const youtubeId = pageUrl ? extractYoutubeId(pageUrl) : undefined;
-        // The dictionary runs in the extension iframe where document.title is
-        // empty — use the host page title (passed by the page content script).
-        const title = pageTitle || document.title;
-        const record = {
+        const context = capturedContext
+          ? { ...capturedContext, form: tokenForm, text: contextText?.trim() || capturedContext.text || tokenForm }
+          : captureExtensionContext({
+          form: tokenForm, text: contextText, pageUrl, pageTitle, videoTitle,
+          cueStartTime, cueEndTime, videoContext, generatedContext,
+        });
+        const date = Date.now();
+        const record: SavedLexicalItemRecord = {
           id: entry.id,
           forms: allForms,
-          date: Date.now(),
-          context: {
-            form: tokenForm,
-            text: contextText || tokenForm,
-            textTitle: title,
-            starttime: cueStartTime,
-            youtube_id: youtubeId,
-            videoTitle,
-          } as SavedWordContext,
-          instances: [{
-            timestamp: Date.now(),
-            form: tokenForm,
-            context: {
-              form: tokenForm,
-              text: contextText || tokenForm,
-              textTitle: title,
-              starttime: cueStartTime,
-              youtube_id: youtubeId,
-              videoTitle,
-            } as SavedWordContext,
-          }],
+          date,
+          context,
+          instances: [{ timestamp: date, form: tokenForm, context }],
         };
-        log('[SAVE] saving word:', JSON.stringify(record, null, 2));
-        await saveWord(l2Code, record as any);
+        // Never log saved sentence content, source URLs or private titles.
+        log('[SAVE] saving word');
+        if (ownerId) await saveWord(l2Code, record, ownerId);
       }
     } catch (err: any) {
       logerr('[SAVE] save failed', err?.message ?? String(err));
     } finally {
       setSaving(false);
     }
-  }, [entry, isLoggedIn, wordsLoading, isSaved, l2Code, tokenForm, contextText, cueStartTime, videoTitle, pageUrl, pageTitle, saveWord, removeSavedWord, onRequireLogin]);
+  }, [entry, isLoggedIn, ownerId, wordsLoading, isSaved, l2Code, tokenForm, contextText, cueStartTime, cueEndTime, videoContext, generatedContext, capturedContext, videoTitle, pageUrl, pageTitle, saveWord, removeSavedWord, onRequireLogin]);
 
   const handleSpeak = useCallback((event: React.MouseEvent) => {
     event.stopPropagation();
@@ -573,38 +522,17 @@ const EntryRow: React.FC<EntryRowProps> = React.memo(({ entry, l1Code, l2Code, t
             ))}
           </div>
         )}
-        {/* Saved metadata — date, source, and the saved context sentence
-            (apps/web DictionaryEntryCard parity). */}
-        {savedRecord && (
-          <p className="lpv-dict-saved-meta" lang={glyphLang}>
-            <BookmarkCheck size={12} className="lpv-dict-saved-meta-icon" />
-            <span className="lpv-dict-saved-date">{saveDateStr}</span>
-            {(hasVideoSource || hasTextSource) && (
-              <>
-                <span className="lpv-dict-saved-sep">·</span>
-                {hasVideoSource
-                  ? <Video size={12} className="lpv-dict-saved-meta-icon" />
-                  : <BookOpen size={12} className="lpv-dict-saved-meta-icon" />}
-                {sourceLabel && (savedPlaybackUrl ? (
-                  <a
-                    className="lpv-dict-saved-source lpv-dict-saved-source-link"
-                    href={savedPlaybackUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    title={savedCtx?.videoTitle || sourceLabel}
-                  >{sourceLabel}</a>
-                ) : (
-                  <span className="lpv-dict-saved-source">{sourceLabel}</span>
-                ))}
-              </>
-            )}
-            {contextSentence && (
-              <>
-                <span className="lpv-dict-saved-sep">·</span>
-                <span className="lpv-dict-saved-context">“<HighlightForm text={contextSentence} form={savedCtx?.form} />”</span>
-              </>
-            )}
-          </p>
+        {savedRecord && savedCtx && (
+          <SavedContextCard
+            context={savedCtx}
+            timestamp={savedInstance?.timestamp ?? savedRecord.date}
+            wordId={savedRecord.id}
+            l1Code={l1Code}
+            l2Code={l2Code}
+            glyphLang={glyphLang}
+            ownerId={ownerId}
+            onLookupWord={onLookupWord}
+          />
         )}
         <div className="lpv-dict-entry-footer">
           <div className="lpv-dict-entry-footer-left">
@@ -702,6 +630,10 @@ export const DictionaryCard: React.FC<DictionaryCardProps> = ({
   l2Name,
   contextText,
   cueStartTime,
+  cueEndTime,
+  videoContext,
+  generatedContext,
+  capturedContext,
   videoTitle,
   pageUrl,
   pageTitle,
@@ -1549,6 +1481,11 @@ export const DictionaryCard: React.FC<DictionaryCardProps> = ({
                 tokenForm={token.text}
                 contextText={contextText}
                 cueStartTime={cueStartTime}
+                cueEndTime={cueEndTime}
+                videoContext={videoContext}
+                generatedContext={generatedContext}
+                capturedContext={capturedContext}
+                onLookupWord={onLookupWord}
                 videoTitle={videoTitle}
                 pageUrl={pageUrl}
                 pageTitle={pageTitle}
@@ -1574,6 +1511,11 @@ export const DictionaryCard: React.FC<DictionaryCardProps> = ({
                 tokenForm={entry.head}
                 contextText={contextText}
                 cueStartTime={cueStartTime}
+                cueEndTime={cueEndTime}
+                videoContext={videoContext}
+                generatedContext={generatedContext}
+                capturedContext={capturedContext}
+                onLookupWord={onLookupWord}
                 videoTitle={videoTitle}
                 pageUrl={pageUrl}
                 pageTitle={pageTitle}

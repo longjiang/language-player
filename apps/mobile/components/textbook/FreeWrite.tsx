@@ -1,3 +1,4 @@
+import { makeMobileSnippet } from '@/lib/saved-source-navigation';
 import React from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
 import { FilePenLine } from 'lucide-react-native';
@@ -67,7 +68,7 @@ function FixedCardHeading({ title }: { title: string }) {
     <View className="flex-row items-baseline">
       <Text className="text-base font-semibold text-primary">【</Text>
       {/* The tokenizer owns the size; the colour and weight are what make it a heading. */}
-      <TokenizedText
+      <TokenizedText ctx={{source:makeMobileSnippet('textbook')}}
         text={title}
         l2Code={l2Lang.code}
         inline

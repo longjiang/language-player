@@ -1825,28 +1825,10 @@ export default function ReviewScreen() {
     const latestContext = instances[instances.length - 1]?.context ?? card.word.context;
     const sourceInfo = resolveSavedWordSource(latestContext);
     log('[srs] context-loaded', {
-      wordId: card.word.id,
-      head: wordLabel(card.word),
       count: instances.length,
       hasSavedTranslation: instances.some((inst) => !!inst.context.translation),
-      source: {
-        kind: sourceInfo.kind,
-        title: sourceInfo.title ?? null,
-        replayable: sourceInfo.replayable,
-        videoTitle: latestContext?.videoTitle ?? null,
-        youtubeId: latestContext?.youtube_id ?? null,
-        textTitle: latestContext?.textTitle ?? null,
-      },
-      highlight: {
-        highlightTerms,
-        contextText: instances[instances.length - 1]?.context.text ?? null,
-        record: {
-          head: card.word.head ?? null,
-          forms: card.word.forms ?? [],
-          contextForm: card.word.context?.form ?? null,
-          instanceForms,
-        },
-      },
+      source: { kind: sourceInfo.kind, replayable: sourceInfo.replayable },
+      highlightCount: highlightTerms.length,
     });
   }, [cards[currentIndex]?.word.id]);
 
@@ -2423,10 +2405,11 @@ export default function ReviewScreen() {
               </Text>
             </View>
           ) : displayInstance && (
-            <View className="mb-3 rounded-lg bg-muted/50 p-3">
+            <View className="mb-3">
               <TextActionMenu key={savedWord.id} text={displayInstance.context.text} l2Code={l2Code} l1Code={baseCode(l1Lang.code)}>
                 <TokenizedText
                   text={displayInstance.context.text}
+                  ctx={displayInstance.context}
                   l2Code={l2Code}
                   highlightTerms={Array.from(new Set(
                     [
@@ -2453,7 +2436,6 @@ export default function ReviewScreen() {
                   blankHighlighted={isSpellLike && !spellSubmitted}
                 />
               </TextActionMenu>
-              <SavedWordSource context={displayInstance.context} date={displayInstance.timestamp ?? savedWord.date} locale={baseCode(l1Lang.code)} />
               {showContextTranslation && (
                 <>
                 {sameLangRephrase ? (
@@ -2485,15 +2467,20 @@ export default function ReviewScreen() {
                 ) : null}
                 </>
               )}
+              <SavedWordSource review context={displayInstance.context} date={displayInstance.timestamp ?? savedWord.date} locale={baseCode(l1Lang.code)} />
             </View>
           )}
 
           {/* SRS info (compact) */}
           <Text className="mb-4 text-center text-xs text-muted-foreground">
-            {srs.state === 0 ? t('review.srs_new') : fsrs.srsDueLabel(srs)}
-            {srs.reps > 0 && (
-              <>{' · '}{t('review.srs_review', { count: srs.reps })}</>
-            )}
+            {srs.reps === 0 ? t('review.srs_new') : t('review.srs_review',{count:srs.reps})}
+            {srs.reps > 0 && srs.rating ? (
+              <>{' · '}{Number.isFinite(srs.lastReview)&&srs.lastReview>0
+                ? renderTaggedText(t('review.srs_last_rated_at',{date:formatNextDueLabel(srs.lastReview,l1Lang.code,new Date(),dayWords),rating:t(`review.${srs.rating}`)}),{mark:chunks=><Text style={{color:RATING_ICON_COLORS[srs.rating!]}}>{chunks}</Text>})
+                : renderTaggedText(t('review.srs_last_rating',{rating:t(`review.${srs.rating}`)}),{mark:chunks=><Text style={{color:RATING_ICON_COLORS[srs.rating!]}}>{chunks}</Text>})}</>
+            ) : srs.reps > 0 && Number.isFinite(srs.lastReview) && srs.lastReview>0 ? (
+              <>{' · '}{t('review.srs_last_reviewed',{date:formatNextDueLabel(srs.lastReview,l1Lang.code,new Date(),dayWords)})}</>
+            ) : null}
           </Text>
 
           {/* Test progress bar: counts down T = 10 s × totalTests once the

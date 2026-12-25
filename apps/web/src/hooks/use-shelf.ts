@@ -654,6 +654,7 @@ export function useShelf(watchBooks = false): UseShelfResult {
 
   const makeAvailableOffline = useCallback(
     async (item: ShelfItem): Promise<boolean> => {
+      const forOwner=shelfIdentityRef.current;
       if (inFlight.current.has(item.sha256)) return false;
       // Already on this device: nothing to fetch.
       if (await loadEpub(item.sha256).catch(() => null)) {
@@ -666,6 +667,7 @@ export function useShelf(watchBooks = false): UseShelfResult {
       setDownloadProgress((prev) => ({ ...prev, [item.sha256]: 0 }));
       try {
         const { bytes } = await downloadShelfFile(item.sha256, item.kind);
+        if(forOwner!==shelfIdentityRef.current || await sha256OfBlob(new Blob([bytes]))!==item.sha256) throw new Error('Shelf download identity mismatch');
         setDownloadProgress((prev) => ({ ...prev, [item.sha256]: 0.8 }));
         await saveEpub(item.sha256, bytes, {
           id: item.sha256,

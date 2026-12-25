@@ -1,3 +1,4 @@
+import { makeMobileSource } from '@/lib/saved-source-navigation';
 import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import {
   View, Text, ScrollView, ActivityIndicator, Image, Linking, Animated, Modal, useWindowDimensions, TextInput, AccessibilityInfo, Easing, I18nManager,
@@ -622,7 +623,7 @@ export default function WebReaderScreen() {
               onOpenAskAi={() => setAskAiOpen(true)}
               onPageTextChange={setCurrentPageText}
               highlight={tocSearch.highlight}
-              ctx={{ readerKind: 'web', textTitle: title || t('title.web_reader') }}
+              ctx={{ readerKind: 'web', textTitle: title || t('title.web_reader'), source:makeMobileSource(title || t('title.web_reader'),{kind:'web',url}) }}
               t={t}
               immersive
               immersiveReserve={{ top: insets.top + 112, bottom: 59 + insets.bottom }}

@@ -6,6 +6,7 @@
  */
 
 import React, { useCallback } from 'react';
+import { sentenceContaining } from '@langplayer/utils';
 
 /** Class on each tappable word inside a backticked L2 span (SPEC-135 AC-25). */
 const WORD_CLASS = 'lpv-ai-word';
@@ -130,17 +131,32 @@ export const Markdown: React.FC<{
   /** SPEC-135 EXT-25/AC-25: make inline-code L2 spans tappable (backticked words
    *  in an AI explanation open that word's dictionary entry). The callback
    *  receives the word under the pointer, never the whole ticked span. */
-  onCodeClick?: (text: string) => void;
+  onCodeClick?: (text: string, snippet: string) => void;
 }> = React.memo(({ text, onCodeClick }) => {
   const handleClick = useCallback((event: React.MouseEvent<HTMLDivElement>) => {
     if (!onCodeClick) return;
     const target = event.target as HTMLElement;
     // Resolve the clicked WORD, not its containing span: a sentence-length tick
     // would otherwise be looked up as a sentence (see `wrapWords`).
-    const word = target.closest?.(`code .${WORD_CLASS}`)?.textContent?.trim();
+    const wordEl = target.closest?.(`code .${WORD_CLASS}`);
+    const word = wordEl?.textContent?.trim();
     if (!word) return;
+    const code = wordEl?.closest('code');
+    let snippet = word;
+    if (wordEl && code?.textContent) {
+      try {
+        const range = document.createRange();
+        range.selectNodeContents(code);
+        range.setEndBefore(wordEl);
+        const offset = range.toString().length;
+        snippet = sentenceContaining(code.textContent, offset, undefined) || word;
+        // A malformed/giant backtick span is not an entire AI response to
+        // persist. Fall back to the selected word if no bounded sentence.
+        if (!snippet.includes(word) || snippet.length > 1000) snippet = word;
+      } catch { /* selected token is an honest snippet fallback */ }
+    }
     event.stopPropagation();
-    onCodeClick(word);
+    onCodeClick(word, snippet);
   }, [onCodeClick]);
   return (
     <div

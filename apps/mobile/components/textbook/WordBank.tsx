@@ -1,3 +1,4 @@
+import { makeMobileSnippet } from '@/lib/saved-source-navigation';
 import React from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Image } from 'react-native';
@@ -96,7 +97,7 @@ export function WordBank({ bank }: { bank: Bank }) {
                 {/* An option answered by a letter prints the letter; a typed pool is only its
                     words, and a bare letter there would be content rather than a marker. */}
                 {label ? <Text className="text-sm font-semibold text-primary">{item}</Text> : null}
-                <TokenizedText
+                <TokenizedText ctx={{source:makeMobileSnippet('textbook')}}
                   text={label ?? item}
                   l2Code={l2Lang.code}
                   inline

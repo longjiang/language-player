@@ -1,3 +1,4 @@
+import { makeMobileSnippet } from '@/lib/saved-source-navigation';
 import React from 'react';
 import { View, Text } from 'react-native';
 import type { WordListWord } from '@langplayer/shared';
@@ -56,7 +57,7 @@ export function WordListCard({ word, l1Code, l2Code, onPress }: WordListCardProp
       l2Code={l2Code}
       l1Code={l1Code}
       onPress={() => onPress(word)}
-      saveContext={{ form: word.head, text: word.head, textTitle: '' }}
+      saveContext={{ source:makeMobileSnippet('dictionary'), form: word.head, text: word.head, textTitle: '' }}
       hideSourceName
       hideGoogleImages
       rootStyle={FILL_CELL}

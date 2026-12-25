@@ -79,6 +79,8 @@ export interface DictionaryModalRequest {
   l2Code: string;
   contextText?: string;
   cueStartTime?: number;
+  cueEndTime?: number;
+  videoContext?: boolean;
   videoTitle?: string;
   pageUrl?: string;
   /** Entries already in this context's batch cache (ARCH-019). The modal
@@ -627,7 +629,7 @@ interface CueLineProps {
   /** Enable drag-select → dictionary lookup (SPEC-033 web parity). */
   selectionDictionary?: boolean;
   /** Called with a text selection (selected text, source offset, source line). */
-  onSelectionLookup?: (text: string, startOffset: number | null, sourceText: string) => void;
+  onSelectionLookup?: (text: string, startOffset: number | null, sourceText: string, cue: SubtitleCue) => void;
 }
 
 const CueLine: React.FC<CueLineProps> = React.memo(
@@ -742,7 +744,7 @@ const CueLine: React.FC<CueLineProps> = React.memo(
             onTokenClick={handleTokenClickWithCue}
             cacheVersion={cacheVersion}
             selectionDictionary={selectionDictionary}
-            onSelectionLookup={onSelectionLookup}
+            onSelectionLookup={(text, offset, source) => onSelectionLookup?.(text, offset, source, cue)}
           />
           {shownTranslation && (
             <div
@@ -1089,6 +1091,8 @@ export const TranscriptAppInner: React.FC<TranscriptAppProps> = ({
       l2Code,
       contextText: tokenContext,
       cueStartTime: cue.start,
+      cueEndTime: cue.end,
+      videoContext: true,
       videoTitle,
       pageUrl,
       cachedEntries: cache.cachedEntries,
@@ -1108,7 +1112,7 @@ export const TranscriptAppInner: React.FC<TranscriptAppProps> = ({
   // Drag-select → dictionary lookup (SPEC-033). The selected text is the
   // lookup term (no lemma); the context is the sentence containing the
   // selection within the line, matching the token-click path.
-  const handleSelectionLookup = useCallback((selectedText: string, startOffset: number | null, sourceText: string) => {
+  const handleSelectionLookup = useCallback((selectedText: string, startOffset: number | null, sourceText: string, cue: SubtitleCue) => {
     if (!selectedText.trim()) return;
     const contextText = startOffset !== null
       ? sentenceContaining(sourceText, startOffset, baseCode(l2Code))
@@ -1121,6 +1125,9 @@ export const TranscriptAppInner: React.FC<TranscriptAppProps> = ({
       l1Code,
       l2Code,
       contextText,
+      cueStartTime: cue.start,
+      cueEndTime: cue.end,
+      videoContext: true,
       videoTitle,
       pageUrl,
       cachedEntries: cache.cachedEntries,

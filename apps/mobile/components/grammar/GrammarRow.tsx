@@ -1,3 +1,4 @@
+import { makeMobileSnippet } from '@/lib/saved-source-navigation';
 import React from 'react';
 import { Linking, Text, View } from 'react-native';
 import { Check, Play } from 'lucide-react-native';
@@ -81,7 +82,7 @@ export function GrammarRow({
         accessibilityLabel={`${t('action.open')}: ${code}`}
         className="flex-1 gap-1"
       >
-        <TokenizedText text={title} l2Code={l2Code} highlightTerms={highlightForms(scale, row)} />
+        <TokenizedText ctx={{source:makeMobileSnippet('grammar')}} text={title} l2Code={l2Code} highlightTerms={highlightForms(scale, row)} />
         <Text className="text-xs text-muted-foreground">{gloss || '—'}</Text>
         <View className="flex-row items-center gap-2">
           <Text className="font-mono text-xs text-primary">{code}</Text>

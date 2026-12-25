@@ -1,6 +1,8 @@
+import { bookSource, findSavedQuote } from '@/lib/saved-source-navigation';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   AppState,
   FlatList,
   Image,
@@ -73,10 +75,14 @@ export interface PdfReaderPanelProps {
   fileName: string;
   /** Stable book key for the local Re-recognize budget ("<bookId>:<page>"). */
   sourceId: string;
+  sourceSha256?: string;
+  sourceLocal?: {localId:string;deviceScope:string};
   pageCount: number;
   outline: PdfOutlineNode[];
   /** Page to open (1-based) — the stored resume point (SPEC-089). */
   initialPage?: number;
+  sourceQuote?: string;
+  sourcePageHint?: number;
   /** Called after a page opens, so the shelf remembers it. */
   onPageChange?: (page: number) => void;
   onOriginalChange: (original: boolean) => void;
@@ -114,9 +120,12 @@ export function PdfReaderPanel({
   fixedLayout,
   fileName,
   sourceId,
+  sourceSha256,
+  sourceLocal,
   pageCount,
   outline,
   initialPage = 1,
+  sourceQuote, sourcePageHint,
   onPageChange,
   onOriginalChange,
   overlayShown,
@@ -157,6 +166,22 @@ export function PdfReaderPanel({
   const renderingRef = useRef<Set<number>>(new Set());
   const [tocOpen, setTocOpen] = useState(false);
   const [original, setOriginal] = useState(true);
+  const [sourceHighlight,setSourceHighlight]=useState<{blockIndex:number;start:number;end:number}|null>(null);
+  const sourceStarted=useRef(false);
+  const sourceLocated=useRef(false);
+  useEffect(()=>{
+    if(!sourceQuote||sourceStarted.current)return;
+    sourceStarted.current=true;
+    if(!sourcePageHint||sourcePageHint<1||sourcePageHint>pageCount){ Alert.alert(t('msg.saved_source_quote_not_found'));return; }
+    // A single recognized source page may be requested on the explicit open;
+    // never iterate/OCR the rest of a book.
+    setCurrentPage(sourcePageHint);setOriginal(false);void loadCleanText(sourcePageHint);
+  },[sourceQuote,sourcePageHint,pageCount,loadCleanText,t]);
+  useEffect(()=>{
+    if(!sourceQuote||sourceLocated.current||currentPage!==sourcePageHint)return;
+    if(cleanText){ sourceLocated.current=true; const match=findSavedQuote(cleanText.blocks,sourceQuote);setSourceHighlight(match);if(!match)Alert.alert(t('msg.saved_source_quote_not_found')); }
+    else if(ocrFailure){sourceLocated.current=true;Alert.alert(t('msg.saved_source_quote_not_found'));}
+  },[sourceQuote,sourcePageHint,currentPage,cleanText,ocrFailure,t]);
   useEffect(() => onOriginalChange(original), [onOriginalChange, original]);
   const previewPage = original ? currentPage : null;
   const pdfQuickGlossPlatform = Platform.OS === 'android' || (Platform.OS === 'ios' && Platform.isPad);
@@ -615,9 +640,10 @@ export function PdfReaderPanel({
           pageInfoOverlay={(page, total) => (
             <Text className="text-xs text-muted-foreground">{page} / {total}</Text>
           )}
+          highlight={currentPage===sourcePageHint?sourceHighlight:null}
           // Saved words carry the PDF name + page (web passes the file name as the
           // title; the page is what makes a PDF context useful later).
-          ctx={{ readerKind: fixedLayout ? 'epub' : 'pdf', textTitle: `${fileName} — ${t('msg.pdf_page', { page: String(currentPage) })}` }}
+          ctx={{ readerKind: fixedLayout ? 'epub' : 'pdf', textTitle: `${fileName} — ${t('msg.pdf_page', { page: String(currentPage) })}`, source: bookSource(fixedLayout?'epub':'pdf',fileName,sourceSha256,fileName,{kind:'page',page:currentPage},sourceLocal) }}
           textScale={1}
           t={t}
         />
@@ -637,13 +663,13 @@ export function PdfReaderPanel({
       {selectedPhrase && (
         <DictionaryPopup visible word={normalizePdfKangxiRadicals(selectedPhrase.phrase)} extractPhrases={selectedPhrase.end === undefined}
           context={phraseContext?.text} contextHighlightRange={selectedPhrase.end !== undefined ? phraseContext?.range : undefined}
-          ctx={{ readerKind: fixedLayout ? 'epub' : 'pdf', textTitle: `${fileName} — ${t('msg.pdf_page', { page: String(currentPage) })}` }}
+          ctx={{ readerKind: fixedLayout ? 'epub' : 'pdf', textTitle: `${fileName} — ${t('msg.pdf_page', { page: String(currentPage) })}`, source: bookSource(fixedLayout?'epub':'pdf',fileName,sourceSha256,fileName,{kind:'page',page:currentPage},sourceLocal) }}
           onClose={() => { suppressReaderTap(); setPhraseLookup(null); }} />
       )}
       {selectedWord && (
         <DictionaryPopup visible word={normalizePdfKangxiRadicals(selectedWord.word)}
           context={wordContext?.text} contextHighlightRange={wordContext?.range}
-          ctx={{ readerKind: fixedLayout ? 'epub' : 'pdf', textTitle: `${fileName} — ${t('msg.pdf_page', { page: String(currentPage) })}` }}
+          ctx={{ readerKind: fixedLayout ? 'epub' : 'pdf', textTitle: `${fileName} — ${t('msg.pdf_page', { page: String(currentPage) })}`, source: bookSource(fixedLayout?'epub':'pdf',fileName,sourceSha256,fileName,{kind:'page',page:currentPage},sourceLocal) }}
           onClose={() => { suppressReaderTap(); wordLookup.current += 1; setWordHit(null); }} />
       )}
       <ViewSwitch overlayShown={overlayShown} overlayOpacity={overlayOpacity} chromeShift={chromeShift} pdf original={original} toggle={toggleOriginal} chromeInset={chromeInset} />

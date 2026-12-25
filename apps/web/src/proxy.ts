@@ -11,7 +11,7 @@ import { sampleEdgeRequest } from '@/lib/edge-sample';
 
 const AUTH_PATHS = ['/login', '/register', '/forgot-password', '/password-reset'];
 const GUEST_NAV_LIMIT = 3;
-const AUTH_REQUIRED_SEGMENTS = ['saved-words', 'review', 'settings', 'go-pro', 'watch-history', 'tokenizer'];
+const AUTH_REQUIRED_SEGMENTS = ['saved-words', 'saved-source', 'review', 'settings', 'go-pro', 'watch-history', 'tokenizer'];
 /** Query param used by the header logo to request the public landing page
  *  while authenticated (e.g. from the explore page). */
 const LANDING_QUERY = 'landing';
@@ -241,7 +241,7 @@ function routeRequest(req: NextRequest) {
     // Guest: gate auth-required features immediately
     if (segments.length >= 3 && AUTH_REQUIRED_SEGMENTS.includes(segments[2]!)) {
       const loginUrl = new URL('/login', req.url);
-      loginUrl.searchParams.set('callbackUrl', pathname);
+      loginUrl.searchParams.set('callbackUrl', segments[2]==='saved-source'?pathname+req.nextUrl.search:pathname);
       return NextResponse.redirect(loginUrl);
     }
 

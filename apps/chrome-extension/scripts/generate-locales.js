@@ -25,6 +25,12 @@ const CSV_TO_CHROME = {
 
 // Extension message key → CSV key (pull translation from monorepo CSV)
 const CSV_LOOKUP = {
+  // SPEC-153 source labels
+  sourceVideo: 'title.video',
+  sourceText: 'prompt.explain_text_label',
+  sourcePage: 'label.page',
+  sourceUnavailable: 'label.unavailable',
+  sourceOpen: 'action.open',
   'closePanel': 'action.close',
   'changeLanguage': 'action.change_language',
   'allLanguages': 'filter.all',        // CSV has "All", we append "Languages" below
@@ -253,6 +259,10 @@ const CSV_LOOKUP = {
 // Keyed by CSV column name (zh-Hans, fr, de, etc.).
 // Only include languages NOT already handled by manual _locales/ files.
 const MANUAL = {
+  "sourceNote": {"en": "Note", "zh-Hans": "笔记", "zh-Hant": "筆記", "ar": "ملاحظة", "de": "Notiz", "es": "Nota", "fr": "Note", "id": "Catatan", "it": "Nota", "ja": "ノート", "ko": "노트", "nl": "Notitie", "pl": "Notatka", "pt": "Nota", "ru": "Заметка", "th": "บันทึก", "tr": "Not", "vi": "Ghi chú"},
+  "sourceImage": {"en": "Image", "zh-Hans": "图片", "zh-Hant": "圖片", "ar": "صورة", "de": "Bild", "es": "Imagen", "fr": "Image", "id": "Gambar", "it": "Immagine", "ja": "画像", "ko": "이미지", "nl": "Afbeelding", "pl": "Obraz", "pt": "Imagem", "ru": "Изображение", "th": "รูปภาพ", "tr": "Resim", "vi": "Hình ảnh"},
+  "sourceWeb": {"en": "Web page", "zh-Hans": "网页", "zh-Hant": "網頁", "ar": "صفحة ويب", "de": "Webseite", "es": "Página web", "fr": "Page web", "id": "Halaman web", "it": "Pagina web", "ja": "ウェブページ", "ko": "웹페이지", "nl": "Webpagina", "pl": "Strona internetowa", "pt": "Página web", "ru": "Веб-страница", "th": "หน้าเว็บ", "tr": "Web sayfası", "vi": "Trang web"},
+  "sourceExternalVideo": {"en": "External video", "zh-Hans": "外部视频", "zh-Hant": "外部影片", "ar": "فيديو خارجي", "de": "Externes Video", "es": "Vídeo externo", "fr": "Vidéo externe", "id": "Video eksternal", "it": "Video esterno", "ja": "外部動画", "ko": "외부 동영상", "nl": "Externe video", "pl": "Zewnętrzny film", "pt": "Vídeo externo", "ru": "Внешнее видео", "th": "วิดีโอภายนอก", "tr": "Harici video", "vi": "Video bên ngoài"},
   'helpElsewhereBody': {
     'ja': '保存した単語、復習、サブスクリプションは、ウェブアプリ、iOS・Androidアプリ、そしてこの拡張機能で使えます。他の端末へのインストール用リンクは「どこで学ぶか」にあります。',
     'zh-Hans': '收藏的单词、复习和订阅可在网页应用、iOS 与 Android 应用以及此扩展程序中使用。「在哪里学习」中有安装其他平台的链接。',

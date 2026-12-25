@@ -38,6 +38,7 @@ export function apiFetch(url: string, options: RequestInit = {}): Promise<Respon
     return {
       ok,
       status,
+      headers: new Headers(res?.metadataOnly === true ? {'X-LP-Metadata-Only':'1'} : {}),
       json: async () => {
         try {
           return JSON.parse(text);

@@ -10,6 +10,7 @@ import { ReaderChromeProvider, useReaderChrome } from '@/providers/reader-chrome
 import { useT } from '@/hooks/use-t';
 import { md5 } from '@langplayer/utils';
 import { fetchReaderPage, readerPageMarkdown, readerErrorKey, ReaderResultChecks, type ReaderAvailability, extractTitle, PROMO_IDS, PLATFORM_LINKS, type ReaderNavigationItem } from '@langplayer/shared';
+import { webPageContext } from '@/lib/saved-source-navigation';
 import { ReaderPanel } from '@/components/reader/reader-panel';
 import { VisitedSitesDialog, type VisitedSite } from '@/components/reader/visited-sites-dialog';
 import type { ReaderImageTarget } from '@/components/reader/reader-markdown-image';
@@ -679,7 +680,7 @@ export default function WebReaderPage() {
   }
   submitRef.current = submit;
 
-  const ctx = { textTitle: title || 'Web Reader' };
+  const ctx = webPageContext(url,title || 'Web Reader');
   const hasRecentSearches = recentSearches.length > 0;
   const hasVisitedSites = visitedSites.length > 0;
   const imageDialog = (

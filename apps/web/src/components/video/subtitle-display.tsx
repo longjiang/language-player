@@ -1,4 +1,5 @@
 'use client';
+import { webVideoContext } from '@/lib/saved-source-navigation';
 
 import styles from './transcript.module.css';
 import { useEffect, useState, useMemo, useRef, useCallback } from 'react';
@@ -669,11 +670,7 @@ export function SubtitleDisplay({ watch, showLimit, youtubeId, currentTime, vide
                   notes: !!notes?.length,
                 }}
                 selectionDictionary
-                context={{
-                  starttime: shownLine.starttime,
-                  youtube_id: youtubeId,
-                  videoTitle,
-                }}
+                context={webVideoContext(youtubeId,videoTitle,shownLine.starttime)}
               />
             </div>
           </TextActionMenu>
@@ -780,11 +777,7 @@ export function SubtitleDisplay({ watch, showLimit, youtubeId, currentTime, vide
                       notes: !!notes?.length,
                     }}
                     selectionDictionary
-                    context={{
-                      starttime: line.starttime,
-                      youtube_id: youtubeId,
-                      videoTitle,
-                    }}
+                    context={webVideoContext(youtubeId,videoTitle,line.starttime)}
                   />
                 </div>
               </TextActionMenu>

@@ -1,3 +1,4 @@
+import { makeMobileSnippet } from '@/lib/saved-source-navigation';
 import React from 'react';
 import { Text, View } from 'react-native';
 import type { DialogueStimulus } from '@langplayer/textbooks';
@@ -28,7 +29,7 @@ export function DialoguePassage({ dialogue }: { dialogue: DialogueStimulus }) {
               {showSpeaker ? line.speaker : ''}
             </Text>
             <View className="min-w-0 flex-1">
-              <TokenizedText text={line.text} l2Code={l2Lang.code} />
+              <TokenizedText ctx={{source:makeMobileSnippet('textbook')}} text={line.text} l2Code={l2Lang.code} />
             </View>
           </View>
         );

@@ -85,7 +85,14 @@ export default function WatchPage() {
   // stays localized. The fetch can fail even though the YouTube player itself
   // is playing, so this must never imply the video is missing.
   const [dataError, setDataError] = useState<string | null>(null);
-  const [startTime] = useState(() => getSavedPosition(videoId));
+  const [startTime] = useState(() => {
+    if(typeof window!=='undefined'){
+      const param=new URLSearchParams(window.location.search).get('t');
+      const time=param!==null?Number(param):NaN;
+      if(Number.isFinite(time)&&time>=0&&time<=86400)return time;
+    }
+    return getSavedPosition(videoId);
+  });
 
   const watch = useWatchTrack(videoId, l2Code);
   const { cache: tokenCache, loaded: tokenCacheLoaded } = useVideoTokenCache(watch.track?.full ? video?.id : undefined, l2Code);

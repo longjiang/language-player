@@ -1,5 +1,7 @@
 # SPEC-034: Saved Words — Supabase Row-Level Migration (Complete)
 
+> **Implemented follow-on (release verification pending):** [SPEC-153](153-saved-word-context-sources.md) governs navigable saved-word source identifiers, unified attribution cards, legacy resolution and occurrence identity migration.
+
 ## Durable AI-generated definition snapshot (2026-12-22)
 
 A saved LLM entry carries an optional `entrySnapshot` containing its original

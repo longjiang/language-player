@@ -1,3 +1,4 @@
+import { makeMobileVideoSource } from '@/lib/saved-source-navigation';
 import React, { useMemo } from 'react';
 import { View, Text, FlatList, ScrollView } from 'react-native';
 import { Pressable } from '@/components/ui/pressable';
@@ -199,7 +200,7 @@ export const SubtitleDisplay = React.memo(function SubtitleDisplay({ watch, show
                     // Where this line came from, carried onto a saved word so
                     // its review card can name the video and replay the scene
                     // (SPEC-066 §Card front / §Context playback, web parity).
-                    ctx={{ starttime: shownLine.starttime, youtube_id: youtubeId, videoTitle }}
+                    ctx={{ starttime: shownLine.starttime, youtube_id: youtubeId, videoTitle, source:makeMobileVideoSource(youtubeId,videoTitle,shownLine.starttime) }}
                   />
                 </View>
                 {showTranslation && shownLine.l1Line ? (
@@ -380,7 +381,7 @@ const TranscriptRow = React.memo(function TranscriptRow({
               textScale={1}
               // Per-line attribution for a saved word — see the
               // single-line call above (SPEC-066 §Card front).
-              ctx={{ starttime: item.starttime, youtube_id: youtubeId, videoTitle }}
+              ctx={{ starttime: item.starttime, youtube_id: youtubeId, videoTitle, source:makeMobileVideoSource(youtubeId,videoTitle,item.starttime) }}
               selectionDictionary
               onSelectionActivity={tap.selection}
             />

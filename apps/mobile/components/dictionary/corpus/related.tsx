@@ -1,3 +1,4 @@
+import { makeMobileSnippet } from '@/lib/saved-source-navigation';
 import React, { useEffect, useState } from 'react';
 import { View, Text, ActivityIndicator } from 'react-native';
 import { Pressable } from '@/components/ui/pressable';
@@ -168,7 +169,7 @@ function RelatedWordCard({
       variant="compact"
       l2Code={l2Code}
       l1Code={l1Code}
-      saveContext={{ form: text, text, textTitle: t('corpus.related_to', { word: sourceWord }) }}
+      saveContext={{ source:makeMobileSnippet('corpus'), form: text, text, textTitle: t('corpus.related_to', { word: sourceWord }) }}
       onPress={() => onOpen(entry)}
     />
   );
