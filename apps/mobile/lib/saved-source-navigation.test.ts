@@ -1,6 +1,8 @@
+import { reanchorSavedWordContext } from '@langplayer/shared';
+import { hashBlockText } from '@langplayer/utils';
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import { bookSource, makeMobileSource, makeMobileVideoSource, makeMobileSnippet, enqueueSavedContextDetail, getSavedContextDetail, enqueueSavedSourceIntent, peekSavedSourceIntent, finishSavedSourceIntent, resolveMobileDestination, findSavedQuote } from './saved-source-navigation';
+import { bookSource, mobileEpubCapture, anchorMobileReaderContext, makeMobileSource, makeMobileVideoSource, makeMobileSnippet, enqueueSavedContextDetail, getSavedContextDetail, enqueueSavedSourceIntent, peekSavedSourceIntent, finishSavedSourceIntent, resolveMobileDestination, findSavedQuote } from './saved-source-navigation';
 import { mergeMobileOccurrences } from './saved-source-occurrences';
 const digest='a'.repeat(64);
 const ctx={form:'hola',text:'Hola amiga'};
@@ -80,4 +82,51 @@ test('mobile capture constructors preserve page, portable chapter, note, image, 
  assert.deepEqual(makeMobileSource('Web',{kind:'web',url:'https://example.com/article?session=private&id=123'})?.resource,{kind:'web',url:'https://example.com/article?id=123'});
  assert.deepEqual(makeMobileVideoSource('abcdefghijk','Video',12.5)?.location,{kind:'cue',startMs:12500});
  assert.deepEqual(makeMobileSnippet('generated')?.resource,{kind:'other',category:'generated'});
+});
+
+test('EPUB filename and book title cannot be replaced by a chapter label, including a metadata-free fallback',()=>{
+ const portable={formatVersion:1 as const,spineIndex:3,blockIndex:8,offset:0,chapterHref:'page-8.xhtml',chapterLabel:'Página-8',blockTextHash:'abcd1234'};
+ const active={fileName:'Little Book.epub',title:'Little Book',fallbackTitle:'EPUB reader'};
+ const full=mobileEpubCapture({fileName:active.fileName,bookTitle:'Actual Book',bookId:digest},active,undefined,{kind:'epub',portable});
+ assert.equal(full.textTitle,'Little Book.epub');
+ assert.equal(full.source?.title,'Actual Book');
+ assert.deepEqual(full.source?.location,{kind:'epub',portable});
+ const fallback=mobileEpubCapture(undefined,active,{localId:'local-id',deviceScope:'device'});
+ assert.equal(fallback.textTitle,'Little Book.epub');
+ assert.equal(fallback.source?.title,'Little Book');
+ assert.deepEqual(fallback.source?.resource,{kind:'epub',fileName:'Little Book.epub',localId:'local-id',deviceScope:'device'});
+ assert.equal(mobileEpubCapture(undefined,active).textTitle,'Little Book.epub');
+ const fixed=bookSource('epub','Actual Book',digest,'Little Book.epub',{kind:'page',page:8});
+ assert.equal(fixed?.title,'Actual Book');
+ assert.deepEqual(fixed?.location,{kind:'page',page:8});
+ assert.equal(makeMobileSource('x'.repeat(400),{kind:'note',noteId:'4'})?.title.length,300);
+});
+
+test('exact complete EPUB block and sentence ranges promote block-start locator to tapped form, never guess',()=>{
+ const text='First. Hola amiga.';
+ const portable={formatVersion:1 as const,spineIndex:1,blockIndex:2,offset:0,chapterHref:'page.xhtml',chapterLabel:'Página-8',blockTextHash:hashBlockText(text)};
+ const context=mobileEpubCapture({fileName:'Book.epub',bookId:digest},{fallbackTitle:'EPUB reader'},undefined,{kind:'epub',portable});
+ const anchored=anchorMobileReaderContext(context,text,text,'amiga','Hola amiga.',{start:12,end:17});
+ assert.deepEqual(anchored.anchorRange,{start:5,end:10});
+ assert.equal(anchored.ctx?.source?.location?.kind==='epub'&&anchored.ctx.source.location.portable.offset,12);
+ for(const broken of [anchorMobileReaderContext(context,text+'!',text,'amiga','Hola amiga.',{start:12,end:17}),anchorMobileReaderContext(context,text,text,'amiga','Hola amiga.',{start:11,end:16}),anchorMobileReaderContext(context,text,text,'amiga','unrelated',{start:12,end:17})]){
+  assert.equal(broken.anchorRange,undefined);assert.equal(broken.ctx,context);
+ }
+});
+
+test('nested Context tab uses exact new form and keeps all reader sources; verified EPUB anchor gets exact offset delta',()=>{
+ const text='First. Hola amiga.';const sentence='Hola amiga.';
+ const portable={formatVersion:1 as const,spineIndex:1,blockIndex:2,offset:0,chapterHref:'page.xhtml',chapterLabel:'Página-8',blockTextHash:hashBlockText(text)};
+ const reader=mobileEpubCapture({fileName:'Book.epub',bookId:digest},{fallbackTitle:'EPUB reader'},undefined,{kind:'epub',portable});
+ const initial=anchorMobileReaderContext(reader,text,text,'amiga',sentence,{start:12,end:17});
+ const original={...initial.ctx,form:'amiga',text:sentence};
+ const next=reanchorSavedWordContext(original,'Hola',initial.anchorRange,{start:0,end:4});
+ assert.equal(next.form,'Hola');assert.equal(next.text,sentence);assert.equal(next.textTitle,'Book.epub');
+ assert.equal(next.source?.location?.kind==='epub'&&next.source.location.portable.offset,7);
+ assert.deepEqual(next.source?.resource,original.source?.resource);
+ for(const source of [bookSource('pdf','PDF',digest,'Book.pdf',{kind:'page',page:19}),bookSource('epub','Illustrated',digest,'Book.epub',{kind:'page',page:5}),bookSource('image','Image',digest,'Image.png',{kind:'image'}),makeMobileSource('Note',{kind:'note',noteId:'15'}),makeMobileSource('Web',{kind:'web',url:'https://example.com/example'}),makeMobileVideoSource('abcdefghijk','Video',10),makeMobileSnippet('generated')]){
+  const context={form:'amiga',text:sentence,source};
+  const nested=reanchorSavedWordContext(context,'Hola',{start:5,end:10},{start:0,end:4});
+  assert.equal(nested.form,'Hola');assert.equal(nested.text,sentence);assert.deepEqual(nested.source,source);
+ }
 });

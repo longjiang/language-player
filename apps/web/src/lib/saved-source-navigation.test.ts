@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { verifiedQuoteMatches, findVerifiedBlockQuote, resolveWebInternal, savedSourcePdfPage,webFileContext,webNoteContext,webPageContext,webVideoContext,webLookupContext,webPdfRegionContext,snippetContext,ensureWebSaveContext } from './saved-source-navigation';
+import { verifiedQuoteMatches, findVerifiedBlockQuote, resolveWebInternal, prepareInternalSourcePath, consumeSourceIntent, savedSourcePdfPage,webFileContext,webBookContext,webEpubBlockContext,webPhysicalPageContext,webNoteContext,webPageContext,webVideoContext,webLookupContext,webPdfRegionContext,snippetContext,ensureWebSaveContext } from './saved-source-navigation';
 
 describe('saved source exact quote verification', () => {
   it('accepts NFC and whitespace equivalents while retaining UTF-16 ranges', () => {
@@ -89,4 +89,97 @@ it('captures a physical PDF selection region without storing screen coordinates'
  const ctx=webPdfRegionContext(source,[{x:.125,y:.25,width:.125,height:.125},{x:.25,y:.25,width:.125,height:.125}]);
  expect(ctx.source?.location).toEqual({kind:'page',page:37,region:{x:.125,y:.25,width:.25,height:.125}});
  expect(webPdfRegionContext(source,[{x:200,y:50,width:50,height:10}]).source?.location).toEqual({kind:'page',page:37});
+});
+
+
+it('keeps Página-N in EPUB location instead of replacing book title, on regular and illustrated pages',()=>{
+ const input={kind:'epub' as const,bookTitle:'Illustrated biography',fileName:'Original book.epub',id:'a'.repeat(64),sha256:'a'.repeat(64),ownedOnShelf:true,owner:'owner'};
+ const base=webBookContext(input);
+ const regular=webEpubBlockContext(base,{formatVersion:1,spineIndex:11,blockIndex:2,offset:0,chapterHref:'pagina-12.xhtml',chapterLabel:'Página-12',blockTextHash:'abcdef12'});
+ expect(regular).toMatchObject({textTitle:'Illustrated biography',readerKind:'epub',source:{title:'Illustrated biography',resource:{kind:'epub',sha256:input.id,fileName:input.fileName},location:{kind:'epub',portable:{chapterLabel:'Página-12'}}}});
+ const image=webPhysicalPageContext(base,'epub',12);
+ expect(image).toMatchObject({textTitle:'Illustrated biography',readerKind:'epub',source:{title:'Illustrated biography',resource:{kind:'epub',sha256:input.id,fileName:input.fileName},location:{kind:'page',page:12}}});
+ const fallback=webBookContext({...input,bookTitle:'   '});
+ expect(fallback.textTitle).toBe(input.fileName);
+ expect(fallback.source?.title).toBe(input.fileName);
+ const noMetadata=webBookContext({...input,bookTitle:null,fileName:null});
+ expect(noMetadata).toMatchObject({textTitle:'EPUB Reader',readerKind:'epub',source:{title:'EPUB Reader',resource:{kind:'epub',sha256:input.id}}});
+ const lookedUp=ensureWebSaveContext({...webLookupContext(regular,7),form:'palabra',text:'Una palabra.'});
+ expect(lookedUp).toMatchObject({textTitle:'Illustrated biography',readerKind:'epub',source:{title:'Illustrated biography',resource:{kind:'epub',sha256:input.id},location:{kind:'epub',portable:{chapterLabel:'Página-12',offset:7}}}});
+ expect(ensureWebSaveContext({...webLookupContext(image),form:'palabra',text:'Una palabra.'})).toMatchObject({textTitle:'Illustrated biography',source:{title:'Illustrated biography',location:{kind:'page',page:12}}});
+});
+
+
+describe('secure source intent IDs over LAN HTTP',()=>{
+ const note={kind:'note' as const,id:'123',cloudOnly:false,source:undefined};
+ const context={form:'fixture',text:'A private fixture sentence.',textTitle:'Fixture note'};
+ const setup=()=>{
+  const values=new Map<string,string>();
+  const storage={get length(){return values.size;},key(i:number){return [...values.keys()][i]??null;},getItem(k:string){return values.get(k)??null;},setItem(k:string,v:string){values.set(k,v);},removeItem(k:string){values.delete(k);}};
+  const location={href:'http://192.168.1.70:3000/en/es/saved-words'};
+  const replaceState=vi.fn();
+  vi.stubGlobal('localStorage',storage);
+  vi.stubGlobal('window',{localStorage:storage,location,history:{replaceState}});
+  return {values,location,replaceState};
+ };
+ it('generates RFC4122 v4 from getRandomValues when randomUUID is absent; preserves opaque owner-bound one-time note route',()=>{
+  const {values,location,replaceState}=setup();
+  const getRandomValues=vi.fn((bytes:Uint8Array)=>bytes.fill(255));
+  vi.stubGlobal('crypto',{getRandomValues});
+  try{
+   const path=prepareInternalSourcePath(note,context,'owner','en','es')!;
+   const url=new URL(path,location.href),token=url.searchParams.get('sourceIntent')!;
+   expect(token).toBe('ffffffff-ffff-4fff-bfff-ffffffffffff');
+   expect(getRandomValues).toHaveBeenCalledTimes(1);
+   expect(url.pathname).toBe('/en/es/reader');
+   expect(url.searchParams.get('noteId')).toBe('123');
+   expect(path).not.toContain(encodeURIComponent(context.text));
+   expect(values.size).toBe(1);
+   location.href=url.href;
+   expect(consumeSourceIntent(token,'wrong-owner','note')).toBeNull();
+   expect(consumeSourceIntent(token,'owner','note')).toMatchObject({kind:'note',id:'123',context});
+   expect(replaceState).toHaveBeenCalledTimes(1);
+   expect(values.size).toBe(0);
+   expect(consumeSourceIntent(token,'owner','note')).toBeNull();
+  }finally{vi.unstubAllGlobals();}
+ });
+ it('prefers native randomUUID and preserves expiry',()=>{
+  const {values,location}=setup(),uuid='13579bdf-1234-4abc-8def-0123456789ab';
+  const native=vi.fn(()=>uuid),fallback=vi.fn();
+  vi.stubGlobal('crypto',{randomUUID:native,getRandomValues:fallback});
+  try{
+   const path=prepareInternalSourcePath(note,context,'owner','en','es')!;
+   expect(native).toHaveBeenCalledTimes(1);
+   expect(fallback).not.toHaveBeenCalled();
+   expect(path).toContain(uuid);
+   const key='lp:saved-source-intent:'+uuid;
+   values.set(key,JSON.stringify({...JSON.parse(values.get(key)!),expires:Date.now()-1}));
+   location.href=new URL(path,location.href).href;
+   expect(consumeSourceIntent(uuid,'owner','note')).toBeNull();
+  }finally{vi.unstubAllGlobals();}
+ });
+ it('secure random fallback also captures stable device/local aliases and digest',()=>{
+  const {values}=setup();let counter=0;
+  vi.stubGlobal('crypto',{getRandomValues:(bytes:Uint8Array)=>bytes.fill(++counter)});
+  try{
+   const input={kind:'epub' as const,title:'Fixture book',id:'local-fixture',owner:'owner',ownedOnShelf:false};
+   const local=webFileContext(input).source!;
+   expect(local.resource).toMatchObject({kind:'epub',localId:'02020202-0202-4202-8202-020202020202',deviceScope:'01010101-0101-4101-8101-010101010101'});
+   expect(webFileContext(input).source).toEqual(local);
+   expect(webFileContext({...input,sha256:'a'.repeat(64)}).source?.resource).toMatchObject({kind:'epub',sha256:'a'.repeat(64)});
+   expect(values.size).toBe(2);
+  }finally{vi.unstubAllGlobals();}
+ });
+ it('fails closed if secure randomness is absent or both secure APIs throw',()=>{
+  const {values}=setup();
+  try{
+   vi.stubGlobal('crypto',{});
+   expect(prepareInternalSourcePath(note,context,'owner','en','es')).toBeNull();
+   vi.stubGlobal('crypto',{randomUUID(){throw new Error('unavailable');},getRandomValues(){throw new Error('unavailable');}});
+   expect(prepareInternalSourcePath(note,context,'owner','en','es')).toBeNull();
+   vi.stubGlobal('crypto',undefined);
+   expect(prepareInternalSourcePath(note,context,'owner','en','es')).toBeNull();
+   expect(values.size).toBe(0);
+  }finally{vi.unstubAllGlobals();}
+ });
 });

@@ -5,7 +5,7 @@ import { popupLookupKey, contextLemmaKey, readContextLemma, storeContextLemma, r
 
 import { useEffect, useLayoutEffect, useState, useCallback, useMemo, useRef, type CSSProperties } from 'react';
 import { useRouter } from 'next/navigation';
-import { decomposeWordId, isSameEntryId, type LemmatizedToken, type DictionaryEntry, type DictionaryLookupResponse, type SavedWordContext } from '@langplayer/shared';
+import { reanchorSavedWordContext, decomposeWordId, isSameEntryId, type LemmatizedToken, type DictionaryEntry, type DictionaryLookupResponse, type SavedWordContext } from '@langplayer/shared';
 import { normalizeInstances } from '@/hooks/use-saved-words';
 import { X, AlertCircle, AlertTriangle, ExternalLink, Search, ArrowLeft, Copy, Check } from 'lucide-react';
 import { DictionaryEntryCard, SavedEntrySrsDot } from './dictionary-entry-card';
@@ -49,6 +49,8 @@ interface DictionaryPopupProps {
   context?: SavedWordContext;
   /** Verified UTF-16 offset of the selected form within context.text. */
   contextHighlightRange?: PopupContextRange;
+  /** Trusted exact range tied to the saved locator. Null means visual-only. */
+  contextAnchorRange?: PopupContextRange|null;
   readerTranslation?: string | null;
   loadReaderTranslation?: () => Promise<string | undefined>;
   /** Optional link from the block this token belongs to — offered as the first
@@ -125,6 +127,7 @@ export function DictionaryPopup({
   position,
   context: originalContext,
   contextHighlightRange,
+  contextAnchorRange,
   readerTranslation: originalReaderTranslation,
   loadReaderTranslation: originalLoadReaderTranslation,
   linkUrl:originalLinkUrl,
@@ -569,7 +572,7 @@ export function DictionaryPopup({
   const exact = choices.find(item => isExactPopupHead(token.text, item.entry.head, l2Code))?.entry;
   const mergeHeader = !!active && choices.length === 1 && exact === active.entry;
   const headerAction = 'inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-foreground hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring';
-  const entrySaveContext = context ? { ...context, form: token.text } : { form: token.text, text: '', ...snippetContext('dictionary','Dictionary') };
+  const entrySaveContext = context ? reanchorSavedWordContext(context,token.text,contextLookup?.context||contextAnchorRange===null?undefined:contextAnchorRange??contextHighlightRange,contextLookup?.range) : { form: token.text, text: '', ...snippetContext('dictionary','Dictionary') };
   const surfacePron = token.pronunciation || (extractPhrases && phrasePronunciation) ||
     (exact && formatPronunciation(exact, l2Code));
   const sentence = context?.text ? (

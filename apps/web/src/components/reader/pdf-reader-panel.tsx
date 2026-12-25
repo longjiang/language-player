@@ -1,5 +1,5 @@
 'use client';
-import { webPdfRegionContext } from '@/lib/saved-source-navigation';
+import { webPdfRegionContext, webPhysicalPageContext } from '@/lib/saved-source-navigation';
 
 import { firstGloss, type DictionaryEntry } from '@langplayer/shared';
 import { pdfAllowsSavedReading, pdfSavedReading, resolvePdfGlossMode, pickSavedEntry } from '@langplayer/utils';
@@ -411,7 +411,7 @@ export function PdfReaderPanel({
       const pages=[initialPage,...Array.from({length:pageCount},(_,i)=>i+1).filter(n=>n!==initialPage)];
       for(const page of pages){
         if(!active())return;
-        let md=fixedLayout?.pages[page-1]?.embeddedText??'';let isPlain=!!md;
+        let md=fixedLayout?.pages[page-1]?.embeddedText??'';const isPlain=!!md;
         if(!md&&/^[a-f0-9]{64}$/.test(sourceId)){
           try{const hit=await(await caches.open('lp-pdf-ocr')).match('/pdf-ocr-v1-'+sourceId+'-'+page);const cached=hit&&await hit.json();if(cached?.expires>Date.now()&&typeof cached.md==='string')md=cached.md;}catch{}
           if(!md&&page===initialPage&&navigator.onLine!==false) try{md=await lookupPage({pdf_sha256:sourceId,pdf_page:page})??'';}catch{}
@@ -588,7 +588,7 @@ export function PdfReaderPanel({
    *  sentence-highlighted renderer as the EPUB reader (baseline-aligned
    *  translation, draggable splitter), via the shared ReaderTextBlock /
    *  ReaderMarkdownBlock. Only markdown link/image handling is generic here. */
-  const pageContext = useMemo(()=>({...ctx,readerKind:fixedLayout?'epub' as const:'pdf' as const,source:ctx.source?{...ctx.source,location:{kind:'page' as const,page:currentPage}}:undefined}),[ctx,currentPage,fixedLayout]);
+  const pageContext = useMemo(()=>webPhysicalPageContext(ctx,fixedLayout?'epub':'pdf',currentPage),[ctx,currentPage,fixedLayout]);
   const renderBlock = useCallback((item: ReaderPageItem, rctx: BlockRenderCtx) => {
     if (item.kind === 'markdown') {
       return <ReaderMarkdownBlock key={item.key} raw={item.block.raw} />;
@@ -744,7 +744,7 @@ export function PdfReaderPanel({
           extractPhrases={!!selectedWord.rangeBounds && !selectedWord.savedPhrase}
           contextHighlightRange={selectedWord.word.focus}
           l1Code={l1.code} l2Code={l2.code}
-          context={{ ...webPdfRegionContext(pageContext,selectedWord.rangeBounds??[selectedWord.word.bounds]), form: selectedWord.word.text, text: selectedWord.word.sentence, textTitle: fileName }}
+          context={{ ...webPdfRegionContext(pageContext,selectedWord.rangeBounds??[selectedWord.word.bounds]), form: selectedWord.word.text, text: selectedWord.word.sentence }}
           position={selectedWord.anchor}
           readerTranslation={pageContextTranslation}
           loadReaderTranslation={loadPageContext}

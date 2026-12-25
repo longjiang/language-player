@@ -1,6 +1,6 @@
 'use client';
 import { useSession } from 'next-auth/react';
-import { webFileContext,sourceOwner,consumeSourceIntent,type SavedSourceIntent,resolveWebInternal,verifiedQuoteMatches,savedSourcePdfPage } from '@/lib/saved-source-navigation';
+import { webBookContext,sourceOwner,consumeSourceIntent,type SavedSourceIntent,resolveWebInternal,verifiedQuoteMatches,savedSourcePdfPage } from '@/lib/saved-source-navigation';
 
 import { useReaderOverlay } from '@/hooks/use-reader-overlay';
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
@@ -1011,11 +1011,12 @@ export default function EpubPage() {
     }
   }, [l1.code, l2.code]);
 
-  const sourceBook=epub.books.find(b=>b.id===epub.openBookId);
+  const sourceId=epub.pdfDoc?.id??epub.openBookId;
+  const sourceBook=epub.books.find(b=>b.id===sourceId);
   const sourceKind=epub.pdfDoc && !epub.pdfDoc.fixedLayout?'pdf':'epub';
-  const ctx: Partial<SavedWordContext> = webFileContext({kind:sourceKind,title:sourceBook?.bookTitle||epub.fileName||'EPUB Reader',
-    id:epub.openBookId??'',fileName:epub.fileName??undefined,sha256:epub.openBookId??undefined,
-    ownedOnShelf:shelf.items.some(i=>i.sha256===epub.openBookId),owner});
+  const ctx: Partial<SavedWordContext> = webBookContext({kind:sourceKind,bookTitle:sourceBook?.bookTitle,
+    id:sourceId??'',fileName:epub.fileName??sourceBook?.fileName,sha256:sourceId??undefined,
+    ownedOnShelf:shelf.items.some(i=>i.sha256===sourceId),owner});
 
 
   // The book reader is active (book open, cover dismissed, content located).

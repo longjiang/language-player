@@ -73,6 +73,8 @@ export interface PdfReaderPanelProps {
   uri: string;
   fixedLayout?: FixedLayoutArchive;
   fileName: string;
+  /** Actual book title for an illustrated EPUB; never a page/chapter label. */
+  sourceTitle?:string;
   /** Stable book key for the local Re-recognize budget ("<bookId>:<page>"). */
   sourceId: string;
   sourceSha256?: string;
@@ -119,6 +121,7 @@ export function PdfReaderPanel({
   uri,
   fixedLayout,
   fileName,
+  sourceTitle,
   sourceId,
   sourceSha256,
   sourceLocal,
@@ -649,7 +652,7 @@ export function PdfReaderPanel({
           highlight={currentPage===sourcePageHint?sourceHighlight:null}
           // Saved words carry the PDF name + page (web passes the file name as the
           // title; the page is what makes a PDF context useful later).
-          ctx={{ readerKind: fixedLayout ? 'epub' : 'pdf', textTitle: `${fileName} — ${t('msg.pdf_page', { page: String(currentPage) })}`, source: bookSource(fixedLayout?'epub':'pdf',fileName,sourceSha256,fileName,{kind:'page',page:currentPage},sourceLocal) }}
+          ctx={{ readerKind: fixedLayout ? 'epub' : 'pdf', textTitle: `${fileName} — ${t('msg.pdf_page', { page: String(currentPage) })}`, source: bookSource(fixedLayout?'epub':'pdf',sourceTitle||fileName,sourceSha256,fileName,{kind:'page',page:currentPage},sourceLocal) }}
           textScale={1}
           t={t}
         />
@@ -669,13 +672,13 @@ export function PdfReaderPanel({
       {selectedPhrase && (
         <DictionaryPopup visible word={normalizePdfKangxiRadicals(selectedPhrase.phrase)} extractPhrases={selectedPhrase.end === undefined}
           context={phraseContext?.text} contextHighlightRange={selectedPhrase.end !== undefined ? phraseContext?.range : undefined}
-          ctx={{ readerKind: fixedLayout ? 'epub' : 'pdf', textTitle: `${fileName} — ${t('msg.pdf_page', { page: String(currentPage) })}`, source: bookSource(fixedLayout?'epub':'pdf',fileName,sourceSha256,fileName,{kind:'page',page:currentPage},sourceLocal) }}
+          ctx={{ readerKind: fixedLayout ? 'epub' : 'pdf', textTitle: `${fileName} — ${t('msg.pdf_page', { page: String(currentPage) })}`, source: bookSource(fixedLayout?'epub':'pdf',sourceTitle||fileName,sourceSha256,fileName,{kind:'page',page:currentPage},sourceLocal) }}
           onClose={() => { suppressReaderTap(); setPhraseLookup(null); }} />
       )}
       {selectedWord && (
         <DictionaryPopup visible word={normalizePdfKangxiRadicals(selectedWord.word)}
           context={wordContext?.text} contextHighlightRange={wordContext?.range}
-          ctx={{ readerKind: fixedLayout ? 'epub' : 'pdf', textTitle: `${fileName} — ${t('msg.pdf_page', { page: String(currentPage) })}`, source: bookSource(fixedLayout?'epub':'pdf',fileName,sourceSha256,fileName,{kind:'page',page:currentPage},sourceLocal) }}
+          ctx={{ readerKind: fixedLayout ? 'epub' : 'pdf', textTitle: `${fileName} — ${t('msg.pdf_page', { page: String(currentPage) })}`, source: bookSource(fixedLayout?'epub':'pdf',sourceTitle||fileName,sourceSha256,fileName,{kind:'page',page:currentPage},sourceLocal) }}
           onClose={() => { suppressReaderTap(); wordLookup.current += 1; setWordHit(null); }} />
       )}
       <ViewSwitch overlayShown={overlayShown} overlayOpacity={overlayOpacity} chromeShift={chromeShift} pdf original={original} toggle={toggleOriginal} chromeInset={chromeInset} />

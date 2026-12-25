@@ -183,10 +183,21 @@ line up, and each fails with its own error:
 (`AUTH_URL=http://<mac-lan-ip>:3000`), or NextAuth's redirect/callback breaks
 when signing in from that device.
 
-Two consequences of the LAN origin being plain **http** (not a secure context):
+Consequences of the LAN origin being plain **http** (not a secure context):
 `navigator.clipboard.read()` is unavailable, so the image reader's Paste button
 falls back to its paste-target dialog (SPEC-090) — expected there, not a bug —
-and service workers / `crypto.subtle` are unavailable too.
+and service workers / `crypto.subtle` are unavailable too. Browser
+`crypto.randomUUID()` may also be absent. Saved-source open intents (SPEC-153)
+must use the same cryptographically secure UUID contract over local LAN HTTP:
+prefer the native method when available, otherwise use `crypto.getRandomValues`
+with correct UUID version/variant bits, never `Math.random`. Fail closed if
+secure randomness is unavailable. This is a local-browser API compatibility
+requirement, not an exception to owner-bound authorization, expiry or one-time
+intent consumption, and does not alter production HTTPS or native mobile. A
+local source click must not fail merely because the secure-context-only UUID
+method is absent. The SPEC-153 implementation passed 27 focused web
+regressions and full TypeScript locally; post-fix LAN-browser acceptance is
+still pending (automated missing-UUID fixtures are not a live LAN click).
 
 Both allowlists are dev-only and cannot leak into production:
 `allowedDevOrigins` is read by `next dev` alone (a production build never serves

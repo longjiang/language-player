@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, fireEvent, render } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
-import type { DictionaryEntry, LemmatizedToken } from '@langplayer/shared';
+import type { DictionaryEntry, LemmatizedToken, SavedSourceV1, SavedWordContext } from '@langplayer/shared';
 
 const cache = vi.hoisted(() => ({
   entry: undefined as DictionaryEntry | undefined,
@@ -41,13 +41,13 @@ vi.mock('@/lib/l1-lookup', () => ({ lookupL1Text: vi.fn() }));
 vi.mock('@/components/tokenized-text', () => ({
   TokenizedText: ({ text, onWordLookup, onSelectionLookup, selectionDictionary, highlightSourceRange }: {
     text: string;
-    onWordLookup?: (token: LemmatizedToken) => void;
+    onWordLookup?: (token: LemmatizedToken,range?:{start:number;end:number}) => void;
     onSelectionLookup?: (phrase: string) => void;
     selectionDictionary?: boolean;
     highlightSourceRange?: {start:number;end:number};
   }) => (
     <span data-source-highlight={highlightSourceRange ? text.slice(highlightSourceRange.start,highlightSourceRange.end) : undefined}>{text}
-      {onWordLookup && <button onClick={() => onWordLookup({ text: 'historia', lemmas: [] })}>Look up historia</button>}
+      {onWordLookup && <button onClick={() => onWordLookup({ text: 'historia', lemmas: [] },text.includes('historia')?{start:text.indexOf('historia'),end:text.indexOf('historia')+8}:undefined)}>Look up historia</button>}
       {selectionDictionary && onSelectionLookup && <button onClick={() => onSelectionLookup('bien con')}>Look up selection</button>}
     </span>
   ),
@@ -60,7 +60,7 @@ vi.mock('./dictionary-entry-card', () => ({
   SavedEntrySrsDot: () => <span data-testid="merged-header-srs-dot" />,
 }));
 vi.mock('./speak-button', () => ({ SpeakButton: () => null }));
-vi.mock('./save-button', () => ({ SaveButton: () => <button data-testid="merged-header-save" /> }));
+vi.mock('./save-button', () => ({ SaveButton: ({context}:{context:SavedWordContext}) => <button data-testid="merged-header-save" data-save-context={JSON.stringify(context)} /> }));
 vi.mock('./ai-explanation', () => ({ AiExplanation: ({ word }: { word: string }) => <div>AI for {word}</div> }));
 vi.mock('@/components/dictionary/external-search', () => ({ ExternalSearch: ({ term }: { term: string }) => <div>External for {term}</div> }));
 vi.mock('@/components/dictionary/corpus/corpus-panel', () => ({ CorpusPanel: () => null }));
@@ -325,4 +325,34 @@ it('follows the language Settings translation switch without an independent popu
     expect(view.queryByText('This sentence had not been translated.')).toBeNull();
     expect(cache.translate).toHaveBeenCalledTimes(1);
   } finally {view.unmount();cache.translationShown=true;cache.settingsLoaded=true;cache.translate.mockClear();vi.unstubAllGlobals();}
+});
+
+
+const nestedSources:Array<{resource:SavedSourceV1['resource'];location?:SavedSourceV1['location']}>= [
+ {resource:{kind:'note',noteId:'19'},location:{kind:'note',blockId:'2',offset:40}},
+ {resource:{kind:'epub',sha256:'a'.repeat(64)},location:{kind:'epub',portable:{formatVersion:1,spineIndex:2,blockIndex:3,offset:40,chapterHref:'x.xhtml',chapterLabel:'Página-3',blockTextHash:'abcdef12'}}},
+ {resource:{kind:'pdf',sha256:'b'.repeat(64)},location:{kind:'page',page:37}},
+ {resource:{kind:'image',sha256:'c'.repeat(64)},location:{kind:'image'}},
+ {resource:{kind:'web',url:'https://example.com/article'},location:{kind:'web',fragment:'chapter'}},
+ {resource:{kind:'youtube',videoId:'abcdefghijk'},location:{kind:'cue',startMs:2000,endMs:4000}},
+ {resource:{kind:'external-video',provider:'netflix',url:'https://www.netflix.com/watch/123'},location:{kind:'cue',startMs:2000}},
+ {resource:{kind:'other',category:'generated'}},
+];
+it.each(nestedSources)('nested Context lookup preserves and retargets saved source: $resource.kind',async({resource,location})=>{
+ vi.stubGlobal('ResizeObserver',class{observe(){} disconnect(){}});
+ cache.entriesByHead={
+  conocemos:[{id:'1',kind:'dictionary',head:'conocemos',part_of_speech:'verb',definitions:['know']} as DictionaryEntry],
+  historia:[{id:'2',kind:'dictionary',head:'historia',part_of_speech:'noun',definitions:['story']} as DictionaryEntry],
+ };
+ const ctx:SavedWordContext={form:'conocemos',text:'Ya conocemos la historia.',textTitle:'Original Title',source:{version:1,capturedVia:'web',title:'Original Title',resource,location}};
+ const view=render(<DictionaryPopup token={{text:'conocemos',lemmas:[]}} l1Code="en" l2Code="es" context={ctx} contextHighlightRange={{start:3,end:12}} readerTranslation="Translation." onClose={()=>{}}/>);
+ try{
+  await act(async()=>{fireEvent.click(view.getByRole('button',{name:'Look up historia'}));});
+  expect(view.getByText('story',{exact:true})).toBeTruthy();
+  const result=JSON.parse(view.getByTestId('merged-header-save').getAttribute('data-save-context')!);
+  expect(result).toMatchObject({form:'historia',text:ctx.text,textTitle:ctx.textTitle,source:{title:ctx.source!.title,resource}});
+  if(location?.kind==='epub')expect(result.source.location.portable).toEqual({...location.portable,offset:53});
+  else if(location?.kind==='note')expect(result.source.location).toEqual({...location,offset:53});
+  else expect(result.source.location).toEqual(location);
+ }finally{view.unmount();cache.entriesByHead=undefined;vi.unstubAllGlobals();}
 });

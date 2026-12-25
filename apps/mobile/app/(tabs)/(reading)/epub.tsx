@@ -1,5 +1,5 @@
 import { useMobileLocalHandle } from '@/lib/saved-source-local';
-import { bookSource, findSavedQuote, peekSavedSourceIntent, finishSavedSourceIntent, type SourceIntent } from '@/lib/saved-source-navigation';
+import { mobileEpubCapture, findSavedQuote, peekSavedSourceIntent, finishSavedSourceIntent, type SourceIntent } from '@/lib/saved-source-navigation';
 import { useAuth } from '@/contexts/AuthContext';
 import { sha256FileHex } from '@/lib/book-hash';
 import { KeyboardHeightSpacer } from '@/components/ui/keyboard-height-spacer';
@@ -953,6 +953,7 @@ export default function EpubReaderScreen() {
             uri={epub.pdfDoc.uri}
             fixedLayout={epub.pdfDoc.fixedLayout}
             fileName={epub.pdfDoc.fileName}
+            sourceTitle={epub.pdfDoc.fixedLayout ? (openMeta?.bookTitle || epub.pdfDoc.title || epub.pdfDoc.fileName) : undefined}
             sourceId={epub.pdfDoc.bookId ?? epub.pdfDoc.id}
             sourceSha256={epub.pdfDoc.bookId}
             sourceLocal={localSource}
@@ -1014,16 +1015,12 @@ export default function EpubReaderScreen() {
           selectionDictionary
           firstLineIndent
           onOpenLink={handleOpenLink}
-          // Saved words carry the nearest preceding TOC chapter label (web
-          // parity: apps/web epub page passes `chapterLabel || fileName`).
-          ctx={{
-            readerKind: 'epub', textTitle: nearestMarker?.label || epub.fileName || t('title.epub_reader'),
-          }}
+          // Resource attribution never depends on the current TOC marker.
+          // A portable chapter/block belongs exclusively to the location.
+          ctx={mobileEpubCapture(openMeta,{fileName:epub.fileName,title:epub.epubTitle,fallbackTitle:t('title.epub_reader')},localSource)}
           ctxForBlock={(blockIndex) => {
-            const book = epub.books.find(b => b.id === epub.openBookId);
             const portable = epub.toPortableLocation({ blockIndex, offset: 0 });
-            const title = book?.bookTitle || book?.title || epub.fileName || t('title.epub_reader');
-            return {readerKind:'epub', textTitle: title, source:bookSource('epub',title,book?.bookId,book?.fileName,portable ? {kind:'epub',portable} : undefined,localSource)};
+            return mobileEpubCapture(openMeta,{fileName:epub.fileName,title:epub.epubTitle,fallbackTitle:t('title.epub_reader')},localSource,portable ? {kind:'epub',portable} : undefined);
           }}
           highlight={highlight}
           textScale={1}

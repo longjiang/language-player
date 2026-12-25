@@ -1,3 +1,4 @@
+import { anchorMobileReaderContext } from '@/lib/saved-source-navigation';
 import React, { memo, useEffect, useState, useRef, useMemo, useCallback } from 'react';
 import { View, Text, Animated, Alert } from 'react-native';
 import { Pressable } from '@/components/ui/pressable';
@@ -301,7 +302,7 @@ function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTe
   const tokens = useMemo(() => splitFootnotes(rawTokens), [rawTokens]);
   const [loading, setLoading] = useState(!preloadedTokens && !deferTokenization);
   const captureKey = JSON.stringify([text,l2Code,ctx?.readerKind,ctx?.textTitle,ctx?.youtube_id,ctx?.videoTitle,ctx?.starttime,ctx?.source]);
-  const [popupCapture, setPopupCapture] = useState<{key:string;sentence?:string}|null>(null);
+  const [popupCapture, setPopupCapture] = useState<{key:string;sentence?:string;anchor?:ReturnType<typeof anchorMobileReaderContext>}|null>(null);
   const captureCurrent = popupCapture?.key === captureKey;
   const [selectedWord, setSelectedWord] = useState<string | null>(null);
   const [selectedLemma, setSelectedLemma] = useState<string | null>(null);
@@ -1006,6 +1007,10 @@ function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTe
     const offset = selectionSourceOffset(selectionMap, textSelection.start);
     return popupSelectionContext(text,term,offset,baseCode(l2Code),subtitleContext);
   }, [textSelection, selectionMap, text, l2Code, subtitleContext]);
+  const selectionAnchor=useMemo(()=>{
+    const start=textSelection&&selectionMap?selectionSourceOffset(selectionMap,textSelection.start):null;
+    return anchorMobileReaderContext(ctx,rawText,text,selectionTerm??'',selectionContext?.text??text,start==null||!selectionTerm?undefined:{start,end:start+selectionTerm.length});
+  },[ctx,rawText,text,selectionTerm,selectionContext,textSelection,selectionMap]);
 
   // ── Phonetics debug summary (Japanese/Korean) — why is ruby/romanization missing? ──
   // Logged through the GLOBAL logger (appLog), not the tokenized-text domain:
@@ -1182,7 +1187,7 @@ function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTe
     log(
       `[TokenizedText] 📝 POPUP-OPEN word="${word}" index=${index} tokens=${displayTokens.length} textLen=${text.length} contextLen=${context.length} segmented=${context.length < text.length} context="${context.slice(0, 40)}"`,
     );
-    setPopupCapture({key:captureKey,sentence:context});
+    setPopupCapture({key:captureKey,sentence:context,anchor:anchorMobileReaderContext(ctx,rawText,text,word,context,tokenRanges?.[index])});
     setSelectedWord(word);
     setSelectedTokenIndex(index);
     setSelectedLemma(lemma);
@@ -1195,7 +1200,7 @@ function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTe
     setTextSelection(null);
     setClearSelectionNonce((n) => n + 1);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [displayTokens, text, onTokenPress, onWordLookup, tokenRanges, subtitleContext, l2Code,captureKey]);
+  }, [displayTokens, text, onTokenPress, onWordLookup, tokenRanges, subtitleContext, l2Code,captureKey,ctx,rawText]);
 
   const handleReveal = useCallback((index: number) => {
     setRevealedTokens(prev => new Set(prev).add(index));
@@ -2082,7 +2087,9 @@ function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTe
             readerTranslation={selectedTokenIndex === null ? undefined : readerContextTranslation(
               text, readerTranslation, tokenRanges?.[selectedTokenIndex]?.start)}
             // Reader attribution (book/chapter/page title) for saved words.
-            ctx={ctx}
+            ctx={popupCapture?.anchor?.ctx??ctx}
+            sourceAnchorRange={popupCapture?.anchor?.anchorRange}
+            contextHighlightRange={popupCapture?.anchor?.anchorRange}
             onClose={() => { if(clearTokenHighlightOnDismiss)onTokenPress?.(null); popupCloseStartRef.current = Date.now(); setSelectedWord(null); setSelectedTokenIndex(null); setSelectedLemma(null); setSelectedLemmas(null); setSelectedTokenPron(null); setSelectedLinkUrl(null); }}
           />
         )}
@@ -2098,7 +2105,8 @@ function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTe
             contextHighlightRange={selectionContext?.range}
             readerTranslation={readerContextTranslation(text, readerTranslation,
               (selectionMap && textSelection ? selectionSourceOffset(selectionMap, textSelection.start) : null) ?? undefined)}
-            ctx={ctx}
+            ctx={selectionAnchor.ctx??ctx}
+            sourceAnchorRange={selectionAnchor.anchorRange}
             extractPhrases
             onClose={closeTextSelection}
           />

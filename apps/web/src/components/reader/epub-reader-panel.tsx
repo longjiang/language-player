@@ -1,4 +1,5 @@
 'use client';
+import { webEpubBlockContext } from '@/lib/saved-source-navigation';
 
 import { useCallback, useEffect, useMemo, useState, type CSSProperties } from 'react';
 import type { LemmatizedToken, SavedWordContext } from '@langplayer/shared';
@@ -233,10 +234,10 @@ export function EpubReaderPanel({
         key={item.key}
         block={tb}
         rctx={rctx}
-        ctx={ctx.source && ctx.source.resource.kind==='epub' ? {...ctx,source:{...ctx.source,location:{kind:'epub',portable:{
+        ctx={webEpubBlockContext(ctx,{
           formatVersion:1,spineIndex:bookLoc.spineIndex,blockIndex:bookLoc.blockIndex,offset:bookLoc.offset??0,
           chapterHref:book.spine[bookLoc.spineIndex]?.href??null,chapterLabel:chapterLabel??null,blockTextHash:hashBlockText(tb.text),
-        }}}} : ctx}
+        })}
         extraFormats={extraFormats}
         href={href}
         onOpenLink={onOpenLink}

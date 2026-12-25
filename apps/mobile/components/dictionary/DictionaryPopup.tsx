@@ -1,3 +1,4 @@
+import { reanchorSavedWordContext } from '@langplayer/shared';
 import { makeMobileSnippet, enqueueSavedContextDetail } from '@/lib/saved-source-navigation';
 import { ExplanationLookupContext } from './ExplanationLookupContext';
 import { popupLookupKey, contextLemmaKey, readContextLemma, storeContextLemma, readPopupResult, storePopupResult, cachedPopupTranslation, relevantPopupFallback, popupLookupTexts } from '@langplayer/utils';
@@ -122,6 +123,8 @@ interface DictionaryPopupProps {
   tokenPron?: string | null;
   context?: string;
   contextHighlightRange?: ContextRange;
+  /** Verified original form position relative to the sentence/portable anchor. */
+  sourceAnchorRange?: ContextRange;
   readerTranslation?: string | null;
   /** Source attribution context (book/chapter/webpage/image title, or a
    *  video's `starttime`/`youtube_id`/`videoTitle`), threaded from the reader
@@ -184,6 +187,7 @@ export function DictionaryPopup({
   tokenPron: originalPron,
   context: originalContext,
   contextHighlightRange,
+  sourceAnchorRange,
   readerTranslation,
   ctx,
   linkUrl,
@@ -696,7 +700,12 @@ export function DictionaryPopup({
   // A lemma's pronunciation can differ from what the learner actually tapped.
   const exact = choices.find(item => isExactPopupHead(word, item.entry.head, l2))?.entry;
   const mergeHeader = !!active && choices.length === 1 && exact === active.entry;
-  const entrySaveContext = context ? { ...(contextLookup?.snippet ? {source:makeMobileSnippet('generated')} : ctx ?? {source:makeMobileSnippet('unknown')}), form: word, text: context } : undefined;
+  // Some native selection lookups only provide the tapped form. Preserve the
+  // known reader source and use that exact form as the minimum quote anchor.
+  const savedQuote=context?.trim()?context:ctx&&word?.trim()?word:undefined;
+  const entrySaveContext = savedQuote ? (contextLookup && !contextLookup.snippet && originalContext?.trim()
+    ? reanchorSavedWordContext({...(ctx??{source:makeMobileSnippet('unknown')}),form:originalWord,text:originalContext},word,sourceAnchorRange,inPlaceHighlight?.context===originalContext?inPlaceHighlight.range??undefined:undefined)
+    : { ...(contextLookup?.snippet ? {source:makeMobileSnippet('generated')} : ctx ?? {source:makeMobileSnippet('unknown')}), form: word, text: savedQuote }) : undefined;
   const surfacePron = tokenPron || (extractPhrases && phrasePronunciation) ||
     (exact && formatPronunciation(exact, l2));
   const sentence = context ? (

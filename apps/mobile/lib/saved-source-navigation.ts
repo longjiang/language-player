@@ -4,7 +4,7 @@
 import { createSavedWordSource, describeSavedWordSource, findLegacySavedSource, normalizeSavedSourceQuote, type SavedSourceV1, type SavedWordContext, type SavedSourceResource } from '@langplayer/shared';
 import type { ContentBlock } from '@/lib/parse-markdown';
 import { bookBibliographicDisplay } from '@langplayer/shared';
-import { baseCode } from '@langplayer/utils';
+import { baseCode, hashBlockText } from '@langplayer/utils';
 
 type ReaderKind = 'note' | 'epub' | 'pdf' | 'image';
 export type ReaderDestination = { kind: ReaderKind; id: string; sha256?: string; pageHint?: number; displayTitle?:string; cloud?: boolean; coverUri?:string; coverFileId?:string };
@@ -52,7 +52,9 @@ export function getSavedContextDetail(token:unknown,owner:string|undefined,l2:st
 }
 
 export function makeMobileSource(title: string, resource: SavedSourceResource, location?: SavedSourceV1['location']): SavedSourceV1 | undefined {
-  return createSavedWordSource({ version: 1, capturedVia: 'mobile', title, resource, ...(location ? { location } : {}) });
+  // A malformed/overlong presentation label must not discard a valid resource ID.
+  const safeTitle=title.replace(/[\x00-\x1f\x7f]/g,' ').trim().slice(0,300);
+  return createSavedWordSource({ version: 1, capturedVia: 'mobile', title:safeTitle, resource, ...(location ? { location } : {}) });
 }
 export function makeMobileSnippet(category: Extract<SavedSourceResource, { kind: 'other' }>['category']): SavedSourceV1 | undefined {
   return makeMobileSource(category, {kind:'other',category});
@@ -66,6 +68,29 @@ export function bookSource(kind:'epub'|'pdf'|'image', title:string, sha256?:stri
   const identity=sha256&&/^[a-f0-9]{64}$/i.test(sha256)?{sha256:sha256.toLowerCase()}:local;
   if(!identity)return undefined;
   return makeMobileSource(title,{kind,...identity,...(fileName?{fileName}:{})},location);
+}
+
+/** EPUB resource metadata and chapter/page locators are deliberately separate.
+ * Legacy fallback always retains the actual book filename (or book title),
+ * never a TOC label such as Página-7, even before shelf metadata is ready. */
+export function mobileEpubCapture(book:{fileName?:string|null;title?:string|null;bookTitle?:string|null;bookId?:string}|undefined,
+  active:{fileName?:string|null;title?:string|null;fallbackTitle:string},local?:{localId:string;deviceScope:string},location?:SavedSourceV1['location']):Partial<SavedWordContext> {
+  const fileName=book?.fileName||active.fileName||undefined;
+  const title=bookBibliographicDisplay({fileName,title:book?.title||active.title,bookTitle:book?.bookTitle||active.title}).title||active.fallbackTitle;
+  return {readerKind:'epub',textTitle:fileName||title,source:bookSource('epub',title,book?.bookId,fileName,location,local)};
+}
+
+type CaptureRange={start:number;end:number};
+/** The reader supplies an EPUB block-start locator. Promote it to the actual
+ * tapped position only when the unmodified complete block hash, exact form
+ * and sentence all agree. Native/display-script differences retain the block
+ * locator and use the saved quote fallback instead. */
+export function anchorMobileReaderContext(ctx:Partial<SavedWordContext>|undefined,rawText:string,text:string,form:string,sentence:string,range:CaptureRange|null|undefined):{ctx?:Partial<SavedWordContext>;anchorRange?:CaptureRange} {
+  const source=ctx?.source,location=source?.location;
+  if(!source||!range||!Number.isSafeInteger(range.start)||!Number.isSafeInteger(range.end)||range.start<0||range.end<=range.start||location?.kind!=='epub'||!location.portable.blockTextHash||location.portable.offset!==0||rawText!==text||text.slice(range.start,range.end)!==form||hashBlockText(rawText)!==location.portable.blockTextHash)return {ctx};
+  const sentenceStart=text.lastIndexOf(sentence,range.start);
+  if(sentenceStart<0||range.end>sentenceStart+sentence.length)return {ctx};
+  return {ctx:{...ctx,source:{...source,location:{kind:'epub',portable:{...location.portable,offset:range.start}}}},anchorRange:{start:range.start-sentenceStart,end:range.end-sentenceStart}};
 }
 
 /** Locate a saved sentence in the already available text. Preserve original

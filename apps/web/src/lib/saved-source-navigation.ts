@@ -14,7 +14,20 @@ type FileKind = Exclude<ReaderKind, 'note'>;
 const hashPattern = /^[a-f0-9]{64}$/i;
 const INTENT_PREFIX = 'lp:saved-source-intent:';
 const TTL = 5 * 60_000;
-function safeUuid() { return typeof crypto !== 'undefined' ? crypto.randomUUID() : ''; }
+/** Plain HTTP LAN has Web Crypto random bytes but may lack randomUUID. */
+function safeUuid():string {
+  const c=globalThis.crypto;
+  if(!c)return '';
+  try{if(typeof c.randomUUID==='function')return c.randomUUID();}catch{/* use secure random bytes instead */}
+  try{
+    if(typeof c.getRandomValues!=='function')return '';
+    const bytes=c.getRandomValues(new Uint8Array(16));
+    bytes[6]=(bytes[6]!&0x0f)|0x40;
+    bytes[8]=(bytes[8]!&0x3f)|0x80;
+    const hex=Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');
+    return `${hex.slice(0,8)}-${hex.slice(8,12)}-${hex.slice(12,16)}-${hex.slice(16,20)}-${hex.slice(20)}`;
+  }catch{return '';}
+}
 function deviceScope(owner: string): string | undefined {
   if (typeof window === 'undefined' || !owner) return;
   try {
@@ -55,6 +68,21 @@ export function webFileContext(input: {
   if (!resource) return base;
   return { ...base, source: createSavedWordSource({ version:1, capturedVia:'web',title,resource,location }) };
 }
+/** A book's identity/label comes only from the opened shelf resource. Chapter
+ * labels (including Página-N) belong exclusively to its portable locator. */
+export function webBookContext(input:{
+  kind:'epub'|'pdf';bookTitle?:string|null;fileName?:string|null;id:string;sha256?:string;ownedOnShelf:boolean;owner:string;
+}):Partial<SavedWordContext> {
+  const title=input.bookTitle?.trim()||input.fileName?.trim()||(input.kind==='pdf'?'PDF Reader':'EPUB Reader');
+  return webFileContext({...input,fileName:input.fileName??undefined,title:title.slice(0,300)});
+}
+export function webEpubBlockContext(context:Partial<SavedWordContext>,portable:Extract<NonNullable<SavedSourceV1['location']>,{kind:'epub'}>['portable']):Partial<SavedWordContext> {
+  if(context.source?.resource.kind!=='epub')return context;
+  return {...context,source:{...context.source,location:{kind:'epub',portable}}};
+}
+export function webPhysicalPageContext(context:Partial<SavedWordContext>,kind:'pdf'|'epub',page:number):Partial<SavedWordContext> {
+  return {...context,readerKind:kind,source:context.source?{...context.source,location:{kind:'page',page}}:undefined};
+}
 export function webNoteContext(id: number | null, title: string): Partial<SavedWordContext> {
   return id != null ? {
     textTitle: title, readerKind:'note',
@@ -84,6 +112,9 @@ export function webLookupContext(context:Partial<SavedWordContext>|undefined, of
   if(!context)return {};
   const fallback=context.youtube_id&&!context.source?webVideoContext(context.youtube_id,context.videoTitle,context.starttime):{};
   const base={...context,...fallback};
+  // Review and saved-card contexts already have occurrence-relative anchors;
+  // do not add offsets from their repeated sentence to that existing locator.
+  if(base.form&&base.text)return base;
   const source=base.source, location=source?.location;
   if(!source||!location||typeof offset!=='number'||!Number.isSafeInteger(offset)||offset<0)return base;
   if(location.kind==='note')return {...base,source:{...source,location:{...location,offset:(location.offset??0)+offset}}};

@@ -929,6 +929,16 @@ export const TokenizedText: React.FC<TokenizedTextProps> = ({
     return sentenceForToken(text, displayTokens, selectedToken, baseCode(l2Code), subtitleContext);
   }, [selectedToken, text, displayTokens, l2Code, subtitleContext]);
 
+  // A reader token has a verified block offset; translate it to the exact
+  // range in the retained sentence so later nested lookup may retarget it.
+  const selectedTokenContextRange=useMemo(()=>{
+    if(!selectedToken||selectedContextText==null)return undefined;
+    const range=tokenRanges?.[displayTokens.indexOf(selectedToken)];
+    if(!range||text.slice(range.start,range.end)!==selectedToken.text)return undefined;
+    const snapshot=popupSelectionContext(text,selectedToken.text,range.start,baseCode(l2Code),subtitleContext);
+    return snapshot.text===selectedContextText?snapshot.range:undefined;
+  },[selectedToken,selectedContextText,tokenRanges,displayTokens,text,l2Code,subtitleContext]);
+
   // Sentence containing the selection — mirrors the token path so arbitrary
   // text selections get the same immediate-sentence context (Intl.Segmenter)
   // instead of the whole block.
@@ -1292,6 +1302,8 @@ export const TokenizedText: React.FC<TokenizedTextProps> = ({
             form: selectedToken.text,
             text: selectedContextText ?? text,
           }}
+          contextHighlightRange={selectedTokenContextRange}
+          contextAnchorRange={externalContext?.form&&externalContext?.text?null:selectedTokenContextRange}
           readerTranslation={readerContextTranslation(text, readerTranslation,
             tokenRanges?.[displayTokens.indexOf(selectedToken)]?.start)}
           position={popupPosition ?? undefined}
@@ -1339,11 +1351,12 @@ export const TokenizedText: React.FC<TokenizedTextProps> = ({
           l1Code={l1.code}
           l2Code={l2Code}
           context={{
-            ...webLookupContext(externalContext,selectionLookup.startOffset),
+            ...webLookupContext(externalContext,selectionLookup.startOffset!=null&&text.slice(selectionLookup.startOffset,selectionLookup.startOffset+selectionLookup.text.length)===selectionLookup.text?selectionLookup.startOffset:undefined),
             form: selectionLookup.text,
             text: selectedTextContext?.text ?? text,
           }}
           contextHighlightRange={selectedTextContext?.range}
+          contextAnchorRange={externalContext?.form&&externalContext?.text?null:(selectionLookup.startOffset!=null&&text.slice(selectionLookup.startOffset,selectionLookup.startOffset+selectionLookup.text.length)===selectionLookup.text?selectedTextContext?.range??null:null)}
           readerTranslation={readerContextTranslation(text, readerTranslation,
             selectionLookup.startOffset ?? undefined)}
           position={selectionLookup.rect}

@@ -159,6 +159,24 @@ export function formatSavedSourceEpisode(source: SavedSourceV1 | null | undefine
 export function normalizeSavedSourceQuote(text: string): string {
   return (text ?? '').normalize('NFC').replace(/\s+/gu,' ').trim();
 }
+/** Retarget a saved occurrence within the same original sentence. Only an
+ * exact pair of UTF-16 ranges can move an existing note/EPUB text offset;
+ * never invent a locator or change resource identity, page, region, or cue. */
+export function reanchorSavedWordContext(context:SavedWordContext,form:string,from?:{start:number;end:number},to?:{start:number;end:number}):SavedWordContext {
+  const result={...context,form};
+  const source=context.source,location=source?.location;
+  const valid=(range:{start:number;end:number}|undefined,surface:string)=>!!range&&Number.isSafeInteger(range.start)&&Number.isSafeInteger(range.end)&&range.start>=0&&range.end>=range.start&&range.end<=context.text.length&&context.text.slice(range.start,range.end)===surface;
+  if(!source||!location||!valid(from,context.form)||!valid(to,form))return result;
+  const delta=to!.start-from!.start;
+  if(location.kind==='note'&&typeof location.offset==='number'){
+    const offset=location.offset+delta;
+    if(Number.isSafeInteger(offset)&&offset>=0)return {...result,source:{...source,location:{...location,offset}}};
+  }else if(location.kind==='epub'){
+    const offset=location.portable.offset+delta;
+    if(Number.isSafeInteger(offset)&&offset>=0)return {...result,source:{...source,location:{...location,portable:{...location.portable,offset}}}};
+  }
+  return result;
+}
 export function normalizeSavedSourceTitle(text: string): string {
   return normalizeSavedSourceQuote(text).toLowerCase();
 }

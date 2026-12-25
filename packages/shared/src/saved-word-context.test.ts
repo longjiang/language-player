@@ -204,3 +204,18 @@ describe('legacy validated file suffix equivalence',()=>{
     expect(findLegacySavedSource({form:'foto',text:'Foto',readerKind:'image',textTitle:'Foto.png'},[img])).toBeNull();
   });
 });
+
+
+import { reanchorSavedWordContext } from './saved-word-context';
+it('retargets a verified nested form without changing the resource or sentence',()=>{
+ const context={form:'conocemos',text:'Ya conocemos la historia.',source:{version:1 as const,capturedVia:'web' as const,title:'Book',resource:{kind:'epub' as const,sha256:'a'.repeat(64)},location:{kind:'epub' as const,portable:{formatVersion:1 as const,spineIndex:2,blockIndex:3,offset:40,chapterHref:'x.xhtml',chapterLabel:'Página-3',blockTextHash:'abcdef12'}}}};
+ const next=reanchorSavedWordContext(context,'historia',{start:3,end:12},{start:16,end:24});
+ expect(next).toMatchObject({form:'historia',text:context.text,source:{title:'Book',resource:context.source.resource,location:{kind:'epub',portable:{...context.source.location.portable,offset:53}}}});
+ expect(reanchorSavedWordContext(context,'historia',{start:0,end:9},{start:16,end:24}).source).toEqual(context.source);
+ const note={...context,source:{...context.source,resource:{kind:'note' as const,noteId:'19'},location:{kind:'note' as const,blockId:'2',offset:40}}};
+ expect(reanchorSavedWordContext(note,'Ya',{start:3,end:12},{start:0,end:2}).source?.location).toEqual({kind:'note',blockId:'2',offset:37});
+ const invalid={...note,source:{...note.source,location:{...note.source.location,offset:1}}};
+ expect(reanchorSavedWordContext(invalid,'Ya',{start:3,end:12},{start:0,end:2}).source).toEqual(invalid.source);
+ const page={...context,source:{...context.source,location:{kind:'page' as const,page:7}}};
+ expect(reanchorSavedWordContext(page,'historia',{start:3,end:12},{start:16,end:24}).source).toEqual(page.source);
+});
