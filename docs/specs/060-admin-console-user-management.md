@@ -238,6 +238,10 @@ The admin app is part of the npm workspace, so `npx turbo dev`,
 repo root. Only users whose Supabase `app_metadata.is_admin` is `true` can
 log in, and every Flask admin endpoint independently re-verifies that claim.
 
+### Admin development on other LAN devices
+
+The dev server must permit its current LAN hostnames to load Next.js client chunks and HMR, as the web app already does. Detect non-internal local IPv4 addresses at startup and allow explicit bare-host additions via `ALLOWED_DEV_ORIGINS` (comma-separated); never use a blanket wildcard. Without this, a server-rendered login form may appear but hydration is blocked and submission resets the form. In development, browser requests to a loopback Flask base URL use the admin app's same-origin `/api/python` proxy, limited to its admin, affiliate, channels, video count and refresh API paths. Auth.js server-side requests still use the configured Flask base directly. Production URLs, cookie isolation, CSRF and all backend role checks remain unchanged. Restart admin dev after changing the network address or settings; use the Mac's current LAN address (not the tablet's localhost).
+
 ### Session cookies are namespaced (`lp-admin.*`)
 
 Browsers scope cookies by **host, not port**, so `apps/web` (`localhost:3000`)
