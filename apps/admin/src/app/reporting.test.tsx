@@ -5,6 +5,7 @@ import { authenticatedFetch } from '@/lib/authenticated-fetch';
 import { fetchTransactionsCsv } from '@/lib/transactions-api';
 import { transactionRangeBounds } from '@/lib/transaction-range';
 import { browserTimeZone } from '@/lib/timezone';
+import { reportRanges } from '@/types/analytics';
 import HomePage from './page';
 import AnalyticsPage from './analytics/page';
 import TransactionsPage from './transactions/page';
@@ -39,7 +40,7 @@ const transactions = [
   { ...payment, eventId: '3', price: -3, kind: 'refund', originalEventId: '2' },
   { ...payment, id: 2, product: 'monthly', eventId: '4', currency: 'EUR', price: 8, renewal: true, autoRenews: true },
 ];
-afterEach(() => { cleanup(); vi.clearAllMocks(); });
+afterEach(() => { cleanup(); localStorage.clear(); vi.clearAllMocks(); });
 
 it('routes home to Analytics and shows signed USD net with separate currency totals', async () => {
   HomePage();
@@ -116,9 +117,12 @@ it('uses the analytics calendar windows at local midnight and across DST', () =>
   expect(transactionRangeBounds('this_month', 'America/Vancouver', now)).toEqual({ from: '2026-03-01', to: '2026-03-08' });
   expect(transactionRangeBounds('this_year', 'America/Vancouver', now)).toEqual({ from: '2026-01-01', to: '2026-03-08' });
   expect(transactionRangeBounds('all_time', 'America/Vancouver', now)).toEqual({ from: '', to: '' });
+  expect(transactionRangeBounds('year_2024', 'America/Vancouver', now)).toEqual({ from: '2024-01-01', to: '2024-12-31' });
+  expect(reportRanges(2026).map(option => option.value)).toEqual(['last_7_days','this_month','last_30_days','this_year','year_2025','year_2024','year_2023','year_2022','all_time']);
 });
 
 it('applies preset and custom date filters to the whole ledger summary and CSV', async () => {
+  localStorage.setItem('admin.reporting.range', 'all_time');
   api.mockImplementation(async (url) => {
     if (String(url).includes('/export?')) return new Response('csv');
     const filtered = new URL(String(url)).searchParams.has('from');
@@ -155,4 +159,26 @@ it('applies preset and custom date filters to the whole ledger summary and CSV',
     expect(String(api.mock.calls.at(-1)?.[0])).toContain('from=2025-05-01');
     expect(String(api.mock.calls.at(-1)?.[0])).toContain('to=2025-05-02');
   } finally { click.mockRestore(); URL.createObjectURL = originalCreate; URL.revokeObjectURL = originalRevoke; }
+});
+
+it('links Analytics and Transactions ranges in both navigation directions', async () => {
+  api.mockImplementation(async url => String(url).includes('/admin/analytics?')
+    ? Response.json({ metric: 'signups', range: new URL(String(url)).searchParams.get('range'), start: '2025-01-01', end: '2025-12-31', timezone: 'UTC', total: 12, averagePerDay: 1, days: [{date:'2025-01-01',value:12,count:12}] })
+    : Response.json({ summary, transactions, total: 4, offset: 0 }));
+  const first = render(<AnalyticsPage />);
+  const range = screen.getAllByRole('combobox')[1]!;
+  expect(range).toHaveProperty('value', 'last_7_days');
+  fireEvent.change(range, { target: { value: 'year_2025' } });
+  await waitFor(() => expect(String(api.mock.calls.at(-1)?.[0])).toContain('range=year_2025'));
+  first.unmount();
+  const second = render(<TransactionsPage />);
+  expect(screen.getByRole('combobox')).toHaveProperty('value', 'year_2025');
+  await waitFor(() => expect(String(api.mock.calls.at(-1)?.[0])).toContain('from=2025-01-01'));
+  expect(String(api.mock.calls.at(-1)?.[0])).toContain('to=2025-12-31');
+  fireEvent.change(screen.getByRole('combobox'), { target: { value: 'year_2024' } });
+  await waitFor(() => expect(String(api.mock.calls.at(-1)?.[0])).toContain('from=2024-01-01'));
+  second.unmount();
+  render(<AnalyticsPage />);
+  expect(screen.getAllByRole('combobox')[1]).toHaveProperty('value', 'year_2024');
+  await waitFor(() => expect(String(api.mock.calls.at(-1)?.[0])).toContain('range=year_2024'));
 });

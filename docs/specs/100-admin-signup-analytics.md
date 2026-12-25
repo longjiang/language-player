@@ -324,3 +324,7 @@ Eight i18n keys were added in all 18 locales: `title.analytics`, `label.metric`,
 ### Ledger revenue (supersedes estimated revenue above)
 
 The admin home Revenue tab shares SPEC-101 totals by currency. Chart daily USD net on the selected local dates, including negative days. Show other currencies separately without conversion. Preserve signup definitions. Counts refer to events, never unique purchasers.
+
+### Shared reporting window
+
+Analytics and Transactions share a browser-persisted preset, default Last 7 days. Completed calendar years from 2022 onward appear as numeric choices (2025, 2024, 2023, 2022 in 2026), covering Jan 1–Dec 31 for both signups and revenue. New years become available automatically. Transaction-only custom date filters do not change the shared preset.

@@ -13,13 +13,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { useReportRange } from '@/hooks/use-report-range';
 import { useAuthReady } from '@/hooks/use-auth-ready';
 import { LedgerSummary, EventLabel, money } from '@/components/analytics/ledger-summary';
 import { useT } from '@/hooks/use-t';
 import { log, logerr } from '@/lib/logger';
 import { browserTimeZone } from '@/lib/timezone';
 import { transactionRangeBounds } from '@/lib/transaction-range';
-import { SIGNUP_RANGES, type SignupRange } from '@/types/analytics';
+import { reportRanges, type SignupRange } from '@/types/analytics';
 import { fetchTransactions, fetchTransactionsCsv } from '@/lib/transactions-api';
 import { cn } from '@/lib/utils';
 import type {
@@ -96,12 +97,20 @@ export default function TransactionsPage() {
   const [currency, setCurrency] = useState('');
   const [query, setQuery] = useState('');
   const [plan, setPlan] = useState<TransactionPlanFilter>('all');
-  const [range, setRange] = useState<SignupRange | 'custom'>('all_time');
-  const [from, setFrom] = useState('');
-  const [to, setTo] = useState('');
+  const [sharedRange, setSharedRange] = useReportRange();
+  const [customBounds, setCustomBounds] = useState<{ from: string; to: string; preset: SignupRange } | null>(null);
+  const custom = customBounds?.preset === sharedRange ? customBounds : null;
+  const range = custom ? 'custom' : sharedRange;
+  const { from, to } = custom ?? transactionRangeBounds(sharedRange, browserTimeZone());
   const [sort, setSort] = useState<TransactionSort>('date_desc');
   const [limit, setLimit] = useState(25);
   const [offset, setOffset] = useState(0);
+  const [priorSharedRange, setPriorSharedRange] = useState(sharedRange);
+  if (priorSharedRange !== sharedRange) {
+    setPriorSharedRange(sharedRange);
+    setOffset(0);
+    setCustomBounds(null);
+  }
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [draft, setDraft] = useState({
     query: '', currency: '', plan: 'all' as TransactionPlanFilter, from: '', to: '', limit: 25,
@@ -170,10 +179,11 @@ export default function TransactionsPage() {
     setQuery(next.query);
     setCurrency(next.currency);
     setPlan(next.plan);
-    setFrom(next.from);
-    setTo(next.to);
     setLimit(next.limit);
-    if (changedDates) setRange(next.from || next.to ? 'custom' : 'all_time');
+    if (changedDates) {
+      setCustomBounds(next.from || next.to ? { from: next.from, to: next.to, preset: sharedRange } : null);
+      if (!next.from && !next.to) setSharedRange('all_time');
+    }
     setOffset(0);
     setData(null);
   }
@@ -183,11 +193,10 @@ export default function TransactionsPage() {
       openFilters();
       return;
     }
-    setRange(next);
     const bounds = transactionRangeBounds(next, browserTimeZone());
+    setCustomBounds(null);
+    setSharedRange(next);
     if (bounds.from === from && bounds.to === to) return;
-    setFrom(bounds.from);
-    setTo(bounds.to);
     setOffset(0);
     setData(null);
   }
@@ -279,8 +288,8 @@ export default function TransactionsPage() {
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {SIGNUP_RANGES.map(option => (
-                  <SelectItem key={option.value} value={option.value}>{t(option.labelKey)}</SelectItem>
+                {reportRanges().map(option => (
+                  <SelectItem key={option.value} value={option.value}>{option.literal ? option.label : t(option.label)}</SelectItem>
                 ))}
                 <SelectItem value="custom">{t('label.from')} / {t('label.to')}</SelectItem>
               </SelectContent>

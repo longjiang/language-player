@@ -18,6 +18,10 @@ export function transactionRangeBounds(
   // UTC is used for arithmetic on the local *calendar date*, not the instant.
   const end = new Date(Date.UTC(year, month, day));
   const start = new Date(end);
+  if (range.startsWith('year_')) {
+    const historicalYear = Number(range.slice(5));
+    return { from: `${historicalYear}-01-01`, to: `${historicalYear}-12-31` };
+  }
   switch (range) {
     case 'last_7_days': start.setUTCDate(day - 6); break;
     case 'last_30_days': start.setUTCDate(day - 29); break;

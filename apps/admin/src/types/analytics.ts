@@ -7,7 +7,7 @@
 export type AnalyticsMetric = 'signups' | 'revenue';
 
 /** Range keys accepted by the backend (mirrored in `SIGNUP_RANGES`). */
-export type SignupRange = 'last_7_days' | 'this_month' | 'this_year' | 'last_30_days' | 'all_time';
+export type SignupRange = 'last_7_days' | 'this_month' | 'this_year' | 'last_30_days' | 'all_time' | `year_${number}`;
 
 /** One day bucket. Dates are ISO `YYYY-MM-DD` in the requested timezone. */
 export interface AnalyticsPoint {
@@ -42,10 +42,20 @@ export const ANALYTICS_METRICS: { value: AnalyticsMetric; labelKey: string }[] =
 ];
 
 /** Display order for the range picker (matches the Teachable-style menu). */
-export const SIGNUP_RANGES: { value: SignupRange; labelKey: string }[] = [
+const PRESET_RANGES: { value: SignupRange; labelKey: string }[] = [
   { value: 'last_7_days', labelKey: 'range.last_7_days' },
   { value: 'this_month', labelKey: 'range.this_month' },
-  { value: 'this_year', labelKey: 'range.this_year' },
   { value: 'last_30_days', labelKey: 'range.last_30_days' },
+  { value: 'this_year', labelKey: 'range.this_year' },
   { value: 'all_time', labelKey: 'range.all_time' },
 ];
+
+/** Complete previous calendar years, starting with the first payment year. */
+export function reportRanges(currentYear = new Date().getFullYear()): { value: SignupRange; label: string; literal?: boolean }[] {
+  const presets = PRESET_RANGES.map(option => ({ value: option.value, label: option.labelKey }));
+  const years = Array.from({ length: Math.max(0, currentYear - 2022) }, (_, i) => {
+    const year = currentYear - i - 1;
+    return { value: `year_${year}` as SignupRange, label: String(year), literal: true };
+  });
+  return [...presets.slice(0, -1), ...years, ...presets.slice(-1)];
+}

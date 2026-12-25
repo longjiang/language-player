@@ -12,6 +12,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { useReportRange } from '@/hooks/use-report-range';
 import { useAuthReady } from '@/hooks/use-auth-ready';
 import { useT } from '@/hooks/use-t';
 import { fetchAnalytics } from '@/lib/analytics-api';
@@ -21,7 +22,7 @@ import { browserTimeZone } from '@/lib/timezone';
 import { cn } from '@/lib/utils';
 import {
   ANALYTICS_METRICS,
-  SIGNUP_RANGES,
+  reportRanges,
   type AnalyticsMetric,
   type AnalyticsSeries,
   type SignupRange,
@@ -56,7 +57,7 @@ export default function AnalyticsPage() {
   const t = useT();
   const authReady = useAuthReady();
   const [metric, setMetric] = useState<AnalyticsMetric>('signups');
-  const [range, setRange] = useState<SignupRange>('last_7_days');
+  const [range, setRange] = useReportRange();
   const [data, setData] = useState<AnalyticsSeries | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -146,9 +147,9 @@ export default function AnalyticsPage() {
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {SIGNUP_RANGES.map((option) => (
+                {reportRanges().map((option) => (
                   <SelectItem key={option.value} value={option.value}>
-                    {t(option.labelKey)}
+                    {option.literal ? option.label : t(option.label)}
                   </SelectItem>
                 ))}
               </SelectContent>
