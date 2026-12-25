@@ -249,13 +249,13 @@ export default function TransactionsPage() {
 
       <Card className="mt-5">
         <CardContent className="pt-6">
-          {data?.summary.byCurrency && <LedgerSummary summary={data.summary} />}
+          {data?.summary.byCurrency && <LedgerSummary summary={data.summary} compact />}
 
-          <div className="my-5 border-t border-border" />
+          <div className="my-4 border-t border-border" />
 
-          <div className="flex flex-wrap items-end gap-3">
+          <div className="space-y-3">
             <form
-              className="flex min-w-[18rem] flex-1 items-end gap-2"
+              className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2 sm:grid-cols-[minmax(0,1fr)_6rem_auto]"
               onSubmit={(event) => {
                 event.preventDefault();
                 setQuery(pendingQuery.trim());
@@ -263,7 +263,7 @@ export default function TransactionsPage() {
                 setOffset(0);
               }}
             >
-              <div className="flex-1">
+              <div className="col-span-2 min-w-0 sm:col-span-1">
                 <span className="mb-1 block text-xs font-medium text-muted-foreground">
                   {t('action.search')}
                 </span>
@@ -277,9 +277,9 @@ export default function TransactionsPage() {
                   />
                 </div>
               </div>
-              <label className="w-20 text-xs text-muted-foreground">
+              <label className="min-w-0 space-y-1 text-xs text-muted-foreground">
                 {t('label.ledger_currency')}
-                <Input value={pendingCurrency} maxLength={3} pattern="[A-Za-z]{3}"
+                <Input aria-label={t('label.ledger_currency')} placeholder={t('label.all')} className="min-w-0" value={pendingCurrency} maxLength={3} pattern="[A-Za-z]{3}"
                   onChange={event => setPendingCurrency(event.target.value.toUpperCase())} />
               </label>
               <Button type="submit" variant="outline">
@@ -287,7 +287,8 @@ export default function TransactionsPage() {
               </Button>
             </form>
 
-            <div className="w-40">
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,9rem),1fr))] items-end gap-3">
+            <div className="min-w-0">
               <span className="mb-1 block text-xs font-medium text-muted-foreground">
                 {t('label.plan')}
               </span>
@@ -310,12 +311,14 @@ export default function TransactionsPage() {
               </Select>
             </div>
 
-            <div className="w-40">
+            <div className="min-w-0">
               <span className="mb-1 block text-xs font-medium text-muted-foreground">
                 {t('label.from')}
               </span>
               <Input
                 type="date"
+                aria-label={t('label.from')}
+                className="block min-w-0 max-w-full appearance-none text-left [&::-webkit-date-and-time-value]:text-left"
                 value={from}
                 onChange={(event) => {
                   setFrom(event.target.value);
@@ -324,12 +327,14 @@ export default function TransactionsPage() {
               />
             </div>
 
-            <div className="w-40">
+            <div className="min-w-0">
               <span className="mb-1 block text-xs font-medium text-muted-foreground">
                 {t('label.to')}
               </span>
               <Input
                 type="date"
+                aria-label={t('label.to')}
+                className="block min-w-0 max-w-full appearance-none text-left [&::-webkit-date-and-time-value]:text-left"
                 value={to}
                 onChange={(event) => {
                   setTo(event.target.value);
@@ -338,7 +343,7 @@ export default function TransactionsPage() {
               />
             </div>
 
-            <div className="w-28">
+            <div className="min-w-0">
               <span className="mb-1 block text-xs font-medium text-muted-foreground">
                 {t('label.page_size')}
               </span>
@@ -367,6 +372,7 @@ export default function TransactionsPage() {
                 {t('action.clear')}
               </Button>
             )}
+            </div>
           </div>
 
           {error && (

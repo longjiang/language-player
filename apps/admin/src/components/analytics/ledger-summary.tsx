@@ -21,8 +21,37 @@ export function EventLabel({ row }: { row: TransactionRow }) {
   }
 }
 
-export function LedgerSummary({ summary }: { summary: TransactionSummary }) {
+export function LedgerSummary({ summary, compact = false }: { summary: TransactionSummary; compact?: boolean }) {
   const t = useT();
+  if (compact) return (
+    <div className="space-y-3">
+      {Object.entries(summary.byCurrency).map(([currency, totals]) => (
+        <div key={currency} className="rounded-lg border border-border bg-muted/20 p-3 sm:p-4">
+          <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+            <div className="col-span-2 min-w-0 sm:col-span-1">
+              <dt className="text-xs font-medium text-muted-foreground">{t('label.ledger_net')} · {currency}</dt>
+              <dd className="mt-1 text-2xl font-semibold tracking-tight tabular-nums">{money(totals.net, currency, true)}</dd>
+            </div>
+            <div className="min-w-0">
+              <dt className="text-xs font-medium text-muted-foreground">{t('label.ledger_gross')} ({totals.payments})</dt>
+              <dd className="mt-1 font-semibold tabular-nums">{money(totals.gross, currency, true)}</dd>
+            </div>
+            <div className="min-w-0">
+              <dt className="text-xs font-medium text-muted-foreground">{t('label.ledger_refund')}</dt>
+              <dd className={totals.refunds ? 'mt-1 font-semibold tabular-nums text-destructive' : 'mt-1 font-semibold tabular-nums'}>{money(-totals.refunds || 0, currency, true)}</dd>
+            </div>
+          </dl>
+          <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground tabular-nums">
+            <span>{t('label.ledger_chargeback')}: {money(-totals.chargebacks || 0, currency, true)}</span>
+            <span>{t('label.ledger_adjustment')}: {money(totals.adjustments, currency, true)}</span>
+          </div>
+        </div>
+      ))}
+      <p className="text-xs text-muted-foreground">
+        {t('label.transactions')} {summary.count - summary.unverified} · {t('label.email_unverified')} {summary.unverified}
+      </p>
+    </div>
+  );
   return (
     <div className="space-y-3">
       {Object.entries(summary.byCurrency).map(([currency, totals]) => (

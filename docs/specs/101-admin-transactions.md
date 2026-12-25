@@ -344,3 +344,5 @@ The transaction amount heading identifies USD as the default; USD rows show the 
 Exceptional event labels (renewal, refund, chargeback, adjustment, unverified) are muted secondary text below the amount, rather than badges.
 
 Refund amounts and their secondary labels use the theme destructive color to distinguish reversals; renewal labels remain muted.
+
+The Transactions summary groups each currency in a compact panel with net proceeds before fees prominent, gross and refunds secondary, and compact chargeback/adjustment details. Search and filter controls reflow independently; native date fields are constrained to their grid cells on narrow Safari/tablet layouts.
