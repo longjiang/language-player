@@ -1,4 +1,4 @@
-import { makeMobileSnippet } from '@/lib/saved-source-navigation';
+import { makeMobileSnippet, enqueueSavedContextDetail } from '@/lib/saved-source-navigation';
 import { ExplanationLookupContext } from './ExplanationLookupContext';
 import { popupLookupKey, contextLemmaKey, readContextLemma, storeContextLemma, readPopupResult, storePopupResult, cachedPopupTranslation, relevantPopupFallback, popupLookupTexts } from '@langplayer/utils';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -11,6 +11,7 @@ import { Pressable } from '@/components/ui/pressable';
 import * as DialogPrimitive from '@rn-primitives/dialog';
 import { useDictionary } from '@langplayer/api-client';
 import { useLanguage } from '@/contexts/LanguageContext';
+import { useAuth } from '@/contexts/AuthContext';
 import { DictionaryEntryCard, SavedEntrySrsDot } from '@/components/dictionary/DictionaryEntryCard';
 import { DictionaryEntryCardSkeleton } from '@/components/dictionary/DictionaryEntryCardSkeleton';
 import { SaveButton } from '@/components/dictionary/SaveButton';
@@ -214,6 +215,7 @@ export function DictionaryPopup({
   const tRef = useRef(t);
   tRef.current = t;
   const router = useRouter();
+  const { user } = useAuth();
   const { setDetailHead, setSidebarSource, setCameFromSearch } = useDictionaryContext();
   const { height: screenHeight } = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -694,7 +696,7 @@ export function DictionaryPopup({
   // A lemma's pronunciation can differ from what the learner actually tapped.
   const exact = choices.find(item => isExactPopupHead(word, item.entry.head, l2))?.entry;
   const mergeHeader = !!active && choices.length === 1 && exact === active.entry;
-  const entrySaveContext = context ? { ...(contextLookup?.snippet ? {source:makeMobileSnippet('generated')} : ctx), form: word, text: context } : undefined;
+  const entrySaveContext = context ? { ...(contextLookup?.snippet ? {source:makeMobileSnippet('generated')} : ctx ?? {source:makeMobileSnippet('unknown')}), form: word, text: context } : undefined;
   const surfacePron = tokenPron || (extractPhrases && phrasePronunciation) ||
     (exact && formatPronunciation(exact, l2));
   const sentence = context ? (
@@ -714,7 +716,8 @@ export function DictionaryPopup({
     setSidebarSource({ kind: 'results', items: allResults });
     setCameFromSearch(true);
     onClose();
-    router.push(`/word/${safeId}` as any);
+    const capture=user?.id&&entrySaveContext?enqueueSavedContextDetail(user.id,l2Lang.code,entry.id,entrySaveContext):undefined;
+    router.push(capture?{pathname:`/word/${safeId}`,params:{savedContext:capture}} as any:`/word/${safeId}` as any);
   };
 
   return (
@@ -760,38 +763,37 @@ export function DictionaryPopup({
                   block's own top margin (AiExplanation's explain button carries
                   mt-4), so this stays tight: 4px here + 16px there. */}
               <View
-                className="mb-1 flex-row items-start justify-between"
+                className="mb-1"
                 onLayout={(e) => setHeaderHeight(e.nativeEvent.layout.height)}
               >
-                <View className="flex-1 mr-2">
-                  <View className="min-h-11 flex-row flex-wrap items-center gap-1.5">
-                    <Text className="text-xl font-bold text-foreground" numberOfLines={3} testID="dictionary-popup-word"
+                <View className="flex-row items-start justify-between" testID="dictionary-popup-control-row">
+                  <View className="mr-2 min-h-11 flex-1 flex-row flex-wrap items-center content-center gap-x-1" testID="dictionary-popup-leading-controls">
+                    <Text className="max-w-full shrink text-xl font-bold leading-7 text-foreground" numberOfLines={3} testID="dictionary-popup-word"
                       onPress={mergeHeader && active && !searching ? () => handleCardPress(active.entry, [active.entry]) : undefined}
                       accessibilityRole={mergeHeader && !searching ? 'link' : undefined}>
                       {word}
                     </Text>
-                    <SpeakButton text={word} l2Code={l2} />
-                    <Pressable
-                      onPress={() => void copyWord()}
-                      hitSlop={8}
-                      accessibilityRole="button"
-                      accessibilityLabel={t('action.copy')}
-                    >
-                      {copied
-                        ? <Check size={14} color={ICON_MUTED} />
-                        : <Copy size={14} color={ICON_MUTED} />}
-                    </Pressable>
+                    {/* Adjacent non-overlapping 44pt targets. Remove the
+                        inter-group gutter (4pt) and inset the glyphs within
+                        their own targets to keep the word and both icons close. */}
+                    <View className="flex-row shrink-0 items-center" style={{marginStart:-4}} testID="dictionary-popup-speak-copy">
+                      <SpeakButton text={word} l2Code={l2} touchTarget={44} touchTargetAlign="start" accessibilityLabel={t('action.speak')} />
+                      <Pressable
+                        onPress={() => void copyWord()}
+                        className="h-11 w-11 shrink-0 items-start justify-center"
+                        accessibilityRole="button"
+                        accessibilityLabel={t('action.copy')}
+                      >
+                        {copied
+                          ? <Check size={14} color={ICON_MUTED} />
+                          : <Copy size={14} color={ICON_MUTED} />}
+                      </Pressable>
+                    </View>
                     {surfacePron && (!mergeHeader || searching || !formatPronunciation(active.entry, l2)) ? (
                       <Text className="text-sm text-muted-foreground font-ipa" lang={glyphLang}>{formatPopupPronunciation(surfacePron)}</Text>
                     ) : null}
                   </View>
-                  {lemmaForm && !isExactPopupHead(word, lemmaForm, l2) && (
-                    <Text className="text-xs text-muted-foreground" numberOfLines={3}>
-                      {t('label.lemma')}: {lemmaForm}
-                    </Text>
-                  )}
-                </View>
-                <View className="shrink-0 flex-row items-center">
+                <View className="min-h-11 shrink-0 flex-row items-center" testID="dictionary-popup-trailing-controls">
                   {mergeHeader && active && !searching && (
                       <>
                         <SavedEntrySrsDot l2Code={l2Lang.code} entryId={active.entry.id} />
@@ -815,6 +817,14 @@ export function DictionaryPopup({
                     <X size={20} color={popupIconColor} />
                   </Button>
                 </View>
+                </View>
+                {lemmaForm && !isExactPopupHead(word, lemmaForm, l2) && (
+                  <View pointerEvents="none" style={{marginTop:-6,marginBottom:8}}>
+                    <Text className="text-xs leading-tight text-muted-foreground" numberOfLines={3} testID="dictionary-popup-lemma">
+                      {t('label.lemma')}: {lemmaForm}
+                    </Text>
+                  </View>
+                )}
               </View>
 
               {/* The focused follow-up row is inline with the results, so

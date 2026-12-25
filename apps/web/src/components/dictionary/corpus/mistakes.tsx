@@ -5,6 +5,7 @@ import { useT } from '@/hooks/use-t';
 import { PYTHON_API_URL } from '@/lib/api-url';
 import { Loader2, AlertCircle } from 'lucide-react';
 import { useCorpusFetch } from './use-corpus-fetch';
+import { snippetContext } from '@/lib/saved-source-navigation';
 import { TokenizedText } from '@/components/tokenized-text';
 
 interface MistakesProps {
@@ -63,6 +64,7 @@ export function Mistakes({ word, highlightForms = [], highlightEntryIds = [] }: 
               ) : null}
               <p lang="zh-Hans" className="mt-1 text-sm leading-relaxed">
                 <TokenizedText
+                    context={snippetContext('corpus','Corpus')}
                   text={`${mistake.left ?? ''}${word}${mistake.right ?? ''}`}
                   l2Code="zh"
                   // 1rem base, scaled by the user's zoom setting

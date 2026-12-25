@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { Check } from 'lucide-react';
-import { TokenizedText } from '@/components/tokenized-text';
+import { TextbookTokenizedText as TokenizedText } from './textbook-tokenized-text';
 import { useLanguage } from '@/providers/language-provider';
 
 /**

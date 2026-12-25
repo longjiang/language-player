@@ -3,7 +3,7 @@
 import React from 'react';
 import { bankIsPicked, createAssetResolver, pickValues, type Bank } from '@langplayer/textbooks';
 import { ASSET_BASE_URL } from '@/lib/asset-url';
-import { TokenizedText } from '@/components/tokenized-text';
+import { TextbookTokenizedText as TokenizedText } from './textbook-tokenized-text';
 import { useLanguage } from '@/providers/language-provider';
 import { useT } from '@/hooks/use-t';
 import { useTextbookTask } from './task-provider';

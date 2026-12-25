@@ -7,7 +7,7 @@ import { RECORDING_MAX_SEC, formatDuration } from '@langplayer/textbooks';
 import { useT } from '@/hooks/use-t';
 import { useLanguage } from '@/providers/language-provider';
 import { useSettingsContext } from '@/providers/settings-provider';
-import { TokenizedText } from '@/components/tokenized-text';
+import { TextbookTokenizedText as TokenizedText } from './textbook-tokenized-text';
 import { useInstructionTranslation } from './use-instruction-translation';
 import { log } from '@/lib/logger';
 import { sessionToken as accessTokenOf } from '@/lib/session-token';

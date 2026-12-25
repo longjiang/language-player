@@ -1,0 +1,23 @@
+import { readFileSync } from 'node:fs';
+import { expect,it } from 'vitest';
+it('reuses the completed review empty state for entry without due cards while preserving a truly empty saved deck',()=>{
+ const source=readFileSync(new URL('../app/(tabs)/(vocab)/review.tsx',import.meta.url),'utf8');
+ const loading=source.indexOf('if (isLoading) {');
+ const empty=source.indexOf('if (l2SavedWords.length === 0) {',loading);
+ const noDue=source.indexOf('if (justCompleted || cards.length === 0) {',empty);
+ const active=source.indexOf('const currentCard = cards[currentIndex];',noDue);
+ expect(loading).toBeGreaterThan(-1);
+ expect(empty).toBeGreaterThan(loading);
+ expect(noDue).toBeGreaterThan(empty);
+ expect(active).toBeGreaterThan(noDue);
+ const emptyDeck=source.slice(empty,noDue);
+ expect(emptyDeck).toContain("t('msg.no_words_to_review')");
+ expect(emptyDeck).toContain("t('action.explore_videos')");
+ const done=source.slice(noDue,active);
+ expect(done).toContain("t('msg.all_done_for_now')");
+ expect(done).toContain("t('title.saved_words')");
+ expect(done).toContain("t('title.dashboard')");
+ expect(done).toContain('formatNextDueLabel(nextDue.due');
+ expect(done).not.toContain("t('action.explore_videos')");
+ expect(source).not.toContain("t('msg.no_cards_due')");
+});

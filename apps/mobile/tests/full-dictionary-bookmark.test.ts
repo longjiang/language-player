@@ -1,0 +1,24 @@
+import { readFileSync } from 'node:fs';
+import { expect,it } from 'vitest';
+it('places the full-entry accessible icon-only bookmark in the header and removes only full-entry source/image links',()=>{
+ const card=readFileSync(new URL('../components/dictionary/DictionaryEntryCard.tsx',import.meta.url),'utf8');
+ const [compact,full]=card.split('// ── FULL variant ──');
+ expect(compact).toContain('{sourceLine}');
+ expect(compact).toContain('<WebViewSheet');
+ const head=full.slice(0,full.indexOf('{/* Pronunciation row */}'));
+ expect(head).toContain('testID="full-dictionary-bookmark"');
+ expect(head).toContain('flex-row items-center gap-2');
+ expect(head).toContain('{srsDot}');
+ expect(head).not.toContain('{badges}');
+ const pronunciation=full.slice(full.indexOf('{/* Pronunciation row */}'),full.indexOf('{/* Definitions:'));
+ expect(pronunciation.indexOf('{badges}')).toBeGreaterThan(pronunciation.indexOf('{formattedPron}'));
+ expect(pronunciation).toContain('flex-wrap items-center');
+ expect(head).toContain('<SaveButton entry={entry} context={saveContext} popupIcon />');
+ expect(head.indexOf('</Pressable>')).toBeLessThan(head.indexOf('testID="full-dictionary-bookmark"'));
+ expect(full).not.toContain('{sourceLine}');
+ expect(full).not.toContain('<WebViewSheet');
+ expect(full).toContain('{savedMetadata}');
+ const button=readFileSync(new URL('../components/dictionary/SaveButton.tsx',import.meta.url),'utf8');
+ expect(button).toContain('h-11 w-11 shrink-0');
+ expect(button).toContain("accessibilityLabel={saved ? t('action.remove_from_saved') : t('action.save_word')}");
+});

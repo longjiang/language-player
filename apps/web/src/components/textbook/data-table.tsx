@@ -3,7 +3,7 @@
 import React from 'react';
 import type { DataTableStimulus } from '@langplayer/textbooks';
 import { useLanguage } from '@/providers/language-provider';
-import { TokenizedText } from '@/components/tokenized-text';
+import { TextbookTokenizedText as TokenizedText } from './textbook-tokenized-text';
 import { createAssetResolver } from '@langplayer/textbooks';
 import { ASSET_BASE_URL } from '@/lib/asset-url';
 import { InlineTrackButton } from './inline-track-button';

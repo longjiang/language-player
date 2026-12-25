@@ -9,7 +9,7 @@
  */
 
 import { SUPPORTED_L1S, CONTENT_L2S, POPULAR_L2S, canonicalSavedSourceUrl, detectSavedSourceProvider } from '@langplayer/shared';
-import { extensionMediaId } from './saved-source';
+import { extensionMediaId,videoCaptureSnapshot,verifiedVideoCaptureSnapshot } from './saved-source';
 import { baseCode } from '@langplayer/utils';
 import {
   parseTimeToSeconds, stripTags, decodeEntities,
@@ -86,6 +86,7 @@ const STATE = {
   cues: [],           // parsed subtitle cues: { start, end, text }
   activeCueIdx: -1,   // index of currently active cue
   subtitleUrl: null,
+  cueSource: null,
   loading: false,
   subtitleStatus: 'idle', // idle | detecting | ready | empty | error
   subtitleError: null,
@@ -469,8 +470,9 @@ function buildPanelState(loadingL2) {
     activeCueIdx: STATE.activeCueIdx,
     l2Code: savedL2Code,
     l1Code: L1_CODE,
-    videoTitle,
-    pageUrl: location.href,
+    // Subtitle acquisition owns provenance, not a later SPA route/title.
+    videoTitle: STATE.cues.length ? STATE.cueSource?.videoTitle : videoTitle,
+    pageUrl: STATE.cues.length ? STATE.cueSource?.pageUrl : undefined,
     loadingL2,
     subtitleStatus: STATE.subtitleStatus,
     subtitleError: STATE.subtitleError,
@@ -498,7 +500,7 @@ function safeBuildPanelState(loadingL2) {
       activeCueIdx: STATE.activeCueIdx,
       l2Code: savedL2Code,
       l1Code: L1_CODE,
-      pageUrl: location.href,
+      pageUrl: STATE.cues.length ? STATE.cueSource?.pageUrl : undefined,
       loadingL2,
       subtitleStatus: STATE.subtitleStatus || 'error',
       subtitleError: STATE.subtitleError || `state-build-error: ${(err && err.message) || String(err)}`,
@@ -506,7 +508,7 @@ function safeBuildPanelState(loadingL2) {
       // that may have thrown (getLocaleVersion, buildWebUrl).
       localeVersion: 0,
       mismatch: null,
-      videoTitle: document.title || '',
+      videoTitle: STATE.cueSource?.videoTitle || 'Video',
     };
   }
 }
@@ -649,6 +651,7 @@ async function requestSubtitleDetection({ retry = false } = {}) {
 }
 
 async function fetchAndParseSubtitles(url) {
+  const sourceAtFetch=videoCaptureSnapshot(location.href,document.title||'');
   // Block duplicate URLs and set URL BEFORE async fetch to prevent
   // concurrent fetches of different URLs from racing each other.
   if (STATE.subtitleUrl === url) return;
@@ -694,6 +697,10 @@ async function fetchAndParseSubtitles(url) {
     if (!isDisneySegment && fetchGen !== gen) return;
 
     // Disney+ VTT segments: merge into existing cues
+    const merging=isDisneySegment&&STATE.cues.length>0;
+    const verified=verifiedVideoCaptureSnapshot(sourceAtFetch,location.href);
+    if(merging && (!verified.key||verified.key!==STATE.cueSource?.key))STATE.cueSource={videoTitle:STATE.cueSource?.videoTitle||verified.videoTitle};
+    else STATE.cueSource=verified;
     if (isDisneySegment && STATE.cues.length > 0) {
       cues = mergeCues(STATE.cues, cues);
       log('Merged Disney+ segment, total cues:', cues.length);
@@ -961,6 +968,8 @@ function mainWorldFetch(url) {
 
 /** Fetch YouTube subtitles from a track and render */
 async function fetchYTTrack(track, requestGeneration = detectionGeneration) {
+  const sourceAtFetch=videoCaptureSnapshot(location.href,document.title||'');
+  const trackId=(()=>{try{return new URL(track.baseUrl,location.href).searchParams.get('v');}catch{return null;}})();
   try {
     if (requestGeneration !== detectionGeneration) return;
     trace('FETCH', `YouTube track: ${track.languageCode} (kind=${track.kind || 'manual'})`);
@@ -1012,6 +1021,7 @@ async function fetchYTTrack(track, requestGeneration = detectionGeneration) {
     if (requestGeneration !== detectionGeneration) return;
     // Strip the transient word-timing field before the cues reach the panel
     // (SubtitleCue is { start, end, text }; words only inform ASR alignment).
+    STATE.cueSource=trackId&&sourceAtFetch.key!=='youtube:'+trackId?{videoTitle:sourceAtFetch.videoTitle}:verifiedVideoCaptureSnapshot(sourceAtFetch,location.href);
     STATE.cues = cues.map(({ start, end, text }) => ({ start, end, text }));
     STATE.subtitleUrl = track.baseUrl;
     logCueTimeRange('YouTube');
@@ -1591,6 +1601,8 @@ function observeNetflixSubtitleChanges() {
 
 /** Load the Netflix subtitle track matching a language code from cache */
 async function loadNetflixTrackForLanguage(langCode) {
+  const sourceAtFetch=videoCaptureSnapshot(location.href,document.title||'');
+  const capturedMovieId=currentNetflixMovieId;
   if (!langCode || Object.keys(cachedNetflixTracks).length === 0) return;
 
   const langKeys = Object.keys(cachedNetflixTracks);
@@ -1639,6 +1651,7 @@ async function loadNetflixTrackForLanguage(langCode) {
 
     log('Netflix parsed', cues.length, 'cues');
 
+    STATE.cueSource=!capturedMovieId||sourceAtFetch.key!=='netflix:'+capturedMovieId?{videoTitle:sourceAtFetch.videoTitle}:verifiedVideoCaptureSnapshot(sourceAtFetch,location.href);
     STATE.cues = cues;
     logCueTimeRange('Netflix');
     detectedSubLang = track.languageCode || detectedSubLang;

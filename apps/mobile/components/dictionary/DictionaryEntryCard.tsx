@@ -356,6 +356,7 @@ export function DictionaryEntryCard({
 
   const savedMetadata = savedRecord && savedCtx?.text ? (
     <CompactSavedWordContext context={savedCtx} l2Code={l2Code||l2Lang.code}
+      form={savedInstances?.at(-1)?.form ?? savedRecord.forms?.[0] ?? head}
       date={savedInstances?.[savedInstances.length-1]?.timestamp ?? savedRecord.date ?? (savedRecord.savedAt?Date.parse(savedRecord.savedAt):undefined)}/>
   ) : null;
 
@@ -377,7 +378,7 @@ export function DictionaryEntryCard({
         {...(isHeadOnly
           ? {}
           : { onPress: () => { onPress?.(entry); } })}
-        className={mergedPopupHeader ? '' : `rounded-xl border border-border bg-card px-4 pt-1 pb-2${isHeadOnly ? '' : ' active:bg-muted'}`}
+        className={mergedPopupHeader ? '' : `rounded-xl border border-border bg-card p-4${isHeadOnly ? '' : ' active:bg-muted'}`}
         style={rootStyle}
       >
         {/* Head + alt + pronunciation + badges */}
@@ -484,27 +485,31 @@ export function DictionaryEntryCard({
   // ── FULL variant ──
   return (
     <View>
-      {/* Head + alt script + badges — tappable to navigate to entry detail page */}
-      <Pressable
-        onPress={() => {
-          if (onPress) {
-            onPress(entry);
-          } else {
-            router.push(`/(tabs)/(vocab)/word/${encodeURIComponent(entry.id)}` as any);
-          }
-        }}
-        className="active:opacity-70"
-      >
-        <View className="flex-row items-start gap-2">
-          <Text className="text-3xl font-bold text-foreground shrink-0" lang={glyphLang}><RareGlyphText text={head} /></Text>
-          {displayAlternate && (
-            <Text className="mt-2 text-base text-muted-foreground shrink-0" lang={glyphLang}><RareGlyphText text={displayAlternate} /></Text>
-          )}
-          <View className="flex-1" />
-          {badges}
-          {srsDot}
+      {/* Full detail header: headword navigation and a separate accessible
+          icon-only bookmark. The bookmark cannot trigger headword navigation. */}
+      <View className="flex-row items-center gap-2">
+        <Pressable
+          onPress={() => {
+            if (onPress) {
+              onPress(entry);
+            } else {
+              router.push(`/(tabs)/(vocab)/word/${encodeURIComponent(entry.id)}` as any);
+            }
+          }}
+          className="min-w-0 flex-1 active:opacity-70"
+        >
+          <View className="min-h-11 flex-row flex-wrap content-center items-center gap-2">
+            <Text className="text-3xl font-bold text-foreground" lang={glyphLang}><RareGlyphText text={head} /></Text>
+            {displayAlternate && (
+              <Text className="text-base text-muted-foreground" lang={glyphLang}><RareGlyphText text={displayAlternate} /></Text>
+            )}
+          </View>
+        </Pressable>
+        {srsDot}
+        <View className="shrink-0" style={{ marginEnd: -12 }} testID="full-dictionary-bookmark">
+          {saveButton ?? <SaveButton entry={entry} context={saveContext} popupIcon />}
         </View>
-      </Pressable>
+      </View>
 
       {/* Pronunciation row */}
       <View className="mt-2 flex-row flex-wrap items-center gap-2">
@@ -512,6 +517,7 @@ export function DictionaryEntryCard({
         {formattedPron && (
           <Text className="text-base text-muted-foreground font-ipa" lang={glyphLang}>{formattedPron}</Text>
         )}
+        {badges}
       </View>
 
       {/* Definitions: long entry pages keep the tools within reach. */}
@@ -606,19 +612,6 @@ export function DictionaryEntryCard({
 
       {savedMetadata}
 
-      {/* Source line + save button */}
-      <View className="mt-4 flex-row items-center justify-between">
-        {sourceLine}
-        <SaveButton entry={entry} context={saveContext} />
-      </View>
-
-      {/* Image Search Sheet */}
-      <WebViewSheet
-        visible={imageSearch !== null}
-        url={imageSearch?.url ?? ''}
-        title={t(imageSearch?.titleKey ?? 'action.search_images')}
-        onClose={() => setImageSearch(null)}
-      />
     </View>
   );
 }

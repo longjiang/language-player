@@ -6,6 +6,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useT } from '@/hooks/use-t';
 import { useLanguage } from '@/contexts/LanguageContext';
+import { useAuth } from '@/contexts/AuthContext';
+import { getSavedContextDetail } from '@/lib/saved-source-navigation';
 import { useDictionaryContext } from '@/contexts/DictionaryContext';
 import { useDictionary } from '@langplayer/api-client';
 import { DictionaryEntryCard } from '@/components/dictionary/DictionaryEntryCard';
@@ -30,7 +32,8 @@ const ENTRY_TAB_KEY = 'lp-entry-tab';
 const ENTRY_TAB_OPTIONS = ['examples', 'inflections', 'deepseek', 'external', 'corpus'];
 
 export default function WordDetailScreen() {
-  const { entryId, l2 } = useLocalSearchParams<{ entryId: string; l2?: string }>();
+  const { entryId, l2, savedContext } = useLocalSearchParams<{ entryId: string; l2?: string; savedContext?:string }>();
+  const { user } = useAuth();
   const t = useT();
   const router = useRouter();
   const { l1Lang, l2Lang, setL2Lang } = useLanguage();
@@ -324,6 +327,7 @@ export default function WordDetailScreen() {
                   variant="full"
                   collapsibleDefinitions
                   l2Code={l2Code}
+                  saveContext={getSavedContextDetail(savedContext,user?.id,l2Code,entry.id)}
                 />
               </View>
 

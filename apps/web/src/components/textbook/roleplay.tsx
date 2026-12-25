@@ -11,7 +11,7 @@ import {
 } from '@langplayer/textbooks';
 import { createAiChatConversation, getAiChatConversation } from '@langplayer/api-client';
 import { chatTurnsFromMessages, type CorrectiveFeedbackSource } from '@langplayer/utils';
-import { TokenizedText } from '@/components/tokenized-text';
+import { TextbookTokenizedText as TokenizedText } from './textbook-tokenized-text';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { AiChatProvider } from '@/components/ai-chat/ai-chat-provider';
 import { ChatConversation } from '@/components/ai-chat/chat-conversation';

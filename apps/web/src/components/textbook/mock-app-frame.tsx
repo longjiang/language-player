@@ -32,7 +32,8 @@ import { log } from '@/lib/logger';
 import { DictionaryPopup } from '@/components/dictionary-popup';
 import type { LemmatizedToken } from '@langplayer/shared';
 import { useTextbookTask } from './task-provider';
-import { TokenizedText } from '@/components/tokenized-text';
+import { snippetContext } from '@/lib/saved-source-navigation';
+import { TextbookTokenizedText as TokenizedText } from './textbook-tokenized-text';
 import { useInstructionTranslation } from './use-instruction-translation';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
@@ -772,7 +773,7 @@ export function MockAppFrame({ stimulus }: { stimulus: MockAppStimulus }) {
           // sentence it sat in, which is what a saved word should carry.
           context={
             popup.sentence
-              ? { text: popup.sentence, form: popup.token.text }
+              ? { text: popup.sentence, form: popup.token.text, ...snippetContext('textbook','Textbook') }
               : undefined
           }
           onClose={() => setPopup(null)}

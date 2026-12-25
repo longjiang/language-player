@@ -17,6 +17,7 @@ import { useT } from '@/hooks/use-t';
 import { useScriptPreference } from '@/hooks/use-script-preference';
 import { useGlyphLang } from '@/hooks/use-glyph-lang';
 import { RareGlyphText } from '@/components/rare-glyph-text';
+import { snippetContext } from '@/lib/saved-source-navigation';
 import { TokenizedText } from '@/components/tokenized-text';
 import { useLanguage } from '@/providers/language-provider';
 import { useSavedWordsContext } from '@/providers/saved-words-provider';
@@ -241,8 +242,8 @@ export function DictionaryEntryCard({
     : undefined;
   const contextSentence = savedCtx?.text || undefined;
   const renderSavedContext = () => savedRecord && savedCtx && (contextSentence || savedCtx.source || savedCtx.videoTitle || savedCtx.readerKind) ? (
-    <div className="rounded-md bg-muted/40 p-2 space-y-1 text-xs text-muted-foreground" onClick={e=>e.stopPropagation()}>
-      <SavedWordSource context={savedCtx} date={savedInsts[savedInsts.length-1]?.timestamp??savedRecord.date} compactSentence={contextSentence?<div lang={glyphLang} className="text-foreground"><TokenizedText text={contextSentence} l2Code={l2Code??l2.code} context={savedCtx} highlightForm={savedCtx.form} inline /></div>:<></>}/>
+    <div className="mt-1.5 text-xs text-muted-foreground" onClick={e=>e.stopPropagation()}>
+      <SavedWordSource context={savedCtx} date={savedInsts[savedInsts.length-1]?.timestamp??savedRecord.date} compactSentence={contextSentence??''}/>
     </div>
   ) : null;
   // ── Shared: SRS review-status dot (appears when this entry is a saved word
@@ -350,7 +351,7 @@ export function DictionaryEntryCard({
   if (!isFull) {
     return (
       <div
-        className={`flex flex-col text-sm ${mergedPopupHeader ? '' : popup ? 'rounded-lg border bg-card px-3 pt-1 pb-2 shadow-sm' : 'rounded-lg border bg-card p-3 shadow-sm'} ${
+        className={`flex flex-col text-sm ${mergedPopupHeader ? '' : 'rounded-lg border bg-card p-3 shadow-sm'} ${
           onClick && !headOnlyLink ? 'transition-colors hover:bg-muted/30 cursor-pointer' : ''
         }`}
         onClick={!headOnlyLink ? () => onClick?.(entry) : undefined}
@@ -482,7 +483,28 @@ export function DictionaryEntryCard({
 
   return (
     <div>
-      {/* Header: head + badges, then pronunciation row (matches mobile full) */}
+      {/* Standalone dictionary detail: head/status/bookmark share one centerline,
+          pronunciation and level badges are the second row. Embedded Review
+          retains its established full-card layout. */}
+      {headingLevel === 'h1' ? (
+        <div className="mb-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
+              <HeadTag className="min-w-0 break-words text-3xl font-bold" lang={glyphLang}><RareGlyphText text={head} /></HeadTag>
+              {displayAlternate && <span className="text-base text-muted-foreground" lang={glyphLang}><RareGlyphText text={displayAlternate} /></span>}
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
+              {srsDot}
+              {saveBtn('popup-icon')}
+            </div>
+          </div>
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <SpeakButton text={entry.head} l2Code={l2Code ?? ''} size="default" />
+            {formattedPron && <span className={`text-base text-muted-foreground ${phoneticClass}`} lang={glyphLang} dir="ltr">{formattedPron}</span>}
+            {badges}
+          </div>
+        </div>
+      ) : (
       <div className="mb-3">
         {/* `flex-wrap` is what keeps the level badges inside a narrow card: the head word,
             its traditional form and two HSK badges are all `shrink-0`, so at phone width the
@@ -514,6 +536,8 @@ export function DictionaryEntryCard({
           )}
         </div>
       </div>
+
+      )}
 
       {/* Definitions: long entry pages keep the tools within reach. */}
       <DictionaryFullDefinitions key={entry.id} definitions={entry.definitions}
@@ -569,6 +593,7 @@ export function DictionaryEntryCard({
                    for lookup (a stacked popup, like the popup's context sentence). */
                 <p className="text-sm">
                   <TokenizedText
+                    context={snippetContext('textbook','Textbook')}
                     text={m.example}
                     l2Code={l2Code ?? l2.code}
                   />
@@ -606,13 +631,14 @@ export function DictionaryEntryCard({
 
       {renderSavedContext()}
 
-      {/* Footer source + save */}
-      <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+      {/* Embedded full card retains the existing controls. Standalone detail
+          has no redundant source/image footer. */}
+      {headingLevel !== 'h1' && <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
         <div className="flex items-center gap-2">
           {sourceLine}
         </div>
         {saveContext && saveBtn('default')}
-      </div>
+      </div>}
     </div>
   );
 }

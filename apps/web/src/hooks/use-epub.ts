@@ -121,6 +121,8 @@ export interface UseEpubReturn {
     data: ArrayBuffer;
     fixedLayout?: FixedLayoutEpub;
     pageCount: number;
+    /** False while the provisional PDF page count is still being hydrated. */
+    pageCountReady: boolean;
     outline: PdfOutlineItem[];
     /** Page the reader should open (1-based, from the stored resume point). */
     page: number;
@@ -273,6 +275,8 @@ export function useEpub(): UseEpubReturn {
     data: ArrayBuffer;
     fixedLayout?: FixedLayoutEpub;
     pageCount: number;
+    /** False while the provisional PDF page count is still being hydrated. */
+    pageCountReady: boolean;
     outline: PdfOutlineItem[];
     /** Page the reader should open (1-based, from the stored resume point). */
     page: number;
@@ -608,6 +612,7 @@ export function useEpub(): UseEpubReturn {
         id,
         data: stored.data,
         pageCount: 1,
+        pageCountReady: false,
         outline: [],
         // Resume where the reader left off (SPEC-089 § Reading position).
         page: stored.meta.pdfPage && stored.meta.pdfPage > 0 ? stored.meta.pdfPage : 1,
@@ -623,7 +628,7 @@ export function useEpub(): UseEpubReturn {
         }
         setPdfDoc((prev) =>
           prev && prev.id === id
-            ? { ...prev, pageCount: info.pageCount, outline: info.outline }
+            ? { ...prev, pageCount: info.pageCount, pageCountReady: true, outline: info.outline }
             : prev,
         );
       }).catch((err) => {
@@ -658,7 +663,7 @@ export function useEpub(): UseEpubReturn {
       setToc([]);
       setMarkers(null);
       setPdfDoc({
-        id, data: stored.data, fixedLayout, pageCount: fixedLayout.pages.length,
+        id, data: stored.data, fixedLayout, pageCount: fixedLayout.pages.length, pageCountReady: true,
         outline: [], page: Math.max(1, Math.min(fixedLayout.pages.length, stored.meta.pdfPage ?? ((stored.meta.lastLocation?.spineIndex ?? 0) + 1))),
       });
       setCoverTapped(true);

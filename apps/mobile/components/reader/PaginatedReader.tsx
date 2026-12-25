@@ -1,3 +1,4 @@
+import { readerPageVisibilityKey, resetReaderVisibility, recordReaderBlockLayout } from '@/lib/reader-page-visibility';
 import { deferReaderBlankTap, suppressReaderTap } from '@/lib/reader-tap-guard';
 import { MenuView } from '@/components/ui/menu-view';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -13,10 +14,10 @@ import { ReaderSpeechPlaybackBar } from '@/components/reader/ReaderSpeechPlaybac
 import { useReaderImageAction, type ReaderImageTarget } from '@/contexts/ReaderImageActionContext';
 import { useT } from '@/hooks/use-t';
 import { useSpeech } from '@/hooks/use-speech';
-import { useReaderPlayback, readerSpeechScrollTarget, readerSpeechSentences, type ReaderPlayback } from '@langplayer/utils';
+import { useReaderPlayback, readerSpeechScrollTarget, readerSpeechSentences, readerSpeechHighlightRange, type ReaderPlayback } from '@langplayer/utils';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { baseCode, isPhoneticsEligible, translationSizeFactor, buildSentenceMap, sentenceIndexAt } from '@langplayer/utils';
+import { baseCode, isPhoneticsEligible, translationSizeFactor, buildSentenceMap } from '@langplayer/utils';
 import type { SentenceMap } from '@langplayer/utils';
 import { TokenizedText } from '@/components/TokenizedText';
 import { AlignedTranslation, lineBaselineOffset } from '@/components/reader/AlignedTranslation';
@@ -33,7 +34,7 @@ import { ICON_MUTED } from '@/lib/theme-colors';
 import { ZOOM_TO_REM } from '@/lib/text-scale';
 import { readerLeadingPx, readerHorizontalPadding } from '@/lib/reader-layout';
 import { resolveReaderImageSource } from '@/lib/reader-assets';
-import { isReaderTextBlock, localTextBlockIndex } from '@/lib/reader-sentence-highlight';
+import { isReaderTextBlock, localTextBlockIndex, readerTranslationHighlightRanges, splitReaderTranslationHighlights } from '@/lib/reader-sentence-highlight';
 import { readerLogger, translationLogger, log as appLog } from '@/lib/logger';
 import { stackedTranslationHeight } from '@/lib/stacked-translation';
 import { computeRubyLayout, typeFaceFontFamily } from '@/lib/ruby-layout';
@@ -151,6 +152,9 @@ interface PaginatedReaderProps {
   textScale?: number;
   /** Reports global block indices currently near the viewport (lazy tokenization). */
   onVisibleBlocksChange?: (globalIndices: number[]) => void;
+  /** Opt-in for the legacy illustrated EPUB clean-text source page. It reuses
+   * local block index 0 across document pages and OCR revisions. */
+  illustratedSourceRevision?: string;
   /** True while the current page's paragraphs are being translated (skeleton bars). */
   isTranslating?: boolean;
   /** First-line indent (1 em) for body paragraphs — EPUB typography
@@ -246,6 +250,7 @@ export function PaginatedReader({
   highlight,
   textScale = 1,
   onVisibleBlocksChange,
+  illustratedSourceRevision,
   l2Code, l1Code, showTranslation = false, onToggleTranslation,
   showTextActions = false, translationSideBySide = false, scrollMode = false, t,
   hideSplitHandle = false,
@@ -320,23 +325,23 @@ export function PaginatedReader({
   // hover on touch — the highlight is tap-to-toggle.
   const [activeSentence, setActiveSentence] = useState<{
     blockIndex: number;
-    sentenceIndex: number;
+    sourceOffset: number;
+    sourceText: string;
   } | null>(null);
   const activeSentenceRef = useRef(activeSentence);
   activeSentenceRef.current = activeSentence;
+  useEffect(()=>setActiveSentence(null),[page,blocks]);
   // Stable per-block tap handlers + sentence-map cache so TokenizedText's
   // memoization is never defeated by fresh closures (reader perf rule).
   const blocksRef = useRef(blocks);
   blocksRef.current = blocks;
-  const blockTranslationsRef = useRef(blockTranslations);
-  blockTranslationsRef.current = blockTranslations;
   // The visible page slice (scrollMode: the whole block list). Token press
   // handlers are cached per global block index, so the translation lookup
   // must resolve the current page's LOCAL index at press time.
   const visibleBlocksRef = useRef<ContentBlock[] | null | undefined>(null);
   const sentenceMapCacheRef = useRef<Map<string, SentenceMap | null>>(new Map());
   const sentenceMapFor = useCallback((globalIdx: number, text: string, translation: string): SentenceMap | null => {
-    const key = `${globalIdx}:${translation}`;
+    const key = JSON.stringify([globalIdx,text,translation]);
     const cached = sentenceMapCacheRef.current.get(key);
     if (cached !== undefined) return cached;
     const map = buildSentenceMap(text, translation);
@@ -362,19 +367,18 @@ export function PaginatedReader({
         // index renderBlock uses so the tap-highlight works on every page,
         // not just the first one where global == local.
         const localIdx = localTextBlockIndex(visibleBlocksRef.current, blk);
-        const tr = localIdx >= 0 ? blockTranslationsRef.current[localIdx] : undefined;
-        if (!tr) {
+        if (localIdx < 0 || range.start < 0 || range.start >= blk.text.length) {
           if (activeSentenceRef.current) setActiveSentence(null);
           return;
         }
-        const map = sentenceMapFor(globalIdx, blk.text, tr);
-        const idx = map ? sentenceIndexAt(map, range.start) : null;
-        setActiveSentence(idx != null ? { blockIndex: globalIdx, sentenceIndex: idx } : null);
+        // The lookup offset belongs to this exact source text, independently
+        // of whether its existing translation has arrived yet.
+        setActiveSentence({blockIndex:globalIdx,sourceOffset:range.start,sourceText:blk.text});
       };
       tokenPressHandlersRef.current.set(globalIdx, handler);
     }
     return handler;
-  }, [sentenceMapFor]);
+  }, []);
 
   // ── L2 line grids for translation baseline alignment (SPEC-082 web
   // AlignedTranslation parity) ──
@@ -486,21 +490,22 @@ export function PaginatedReader({
   }, [reportVisible, onViewportLayout]);
 
   const handleBlockLayout = useCallback((globalIdx: number, top: number, height: number) => {
-    const prev = blockLayoutsRef.current[globalIdx];
-    if (!prev || prev.top !== top || prev.height !== height) {
-      blockLayoutsRef.current = { ...blockLayoutsRef.current, [globalIdx]: { top, height } };
-      reportVisible();
-    }
+    const previous=blockLayoutsRef.current;
+    const next=recordReaderBlockLayout(previous,globalIdx,top,height);
+    blockLayoutsRef.current=next;
+    if(next!==previous)reportVisible();
   }, [reportVisible]);
 
   // Page identity: remount the ScrollView whenever the rendered page slice
   // changes (page index, slice start, or slice length). Remounting guarantees
   // every block re-fires onLayout, so measured rects are always fresh for the
-  // current page. Stale rects for other pages are harmless — visibility math
-  // only consults the current slice's global indices.
+  // current page. Only the legacy illustrated source-page reader opts into
+  // invalidating the geometry cache for its reused per-page block indices.
   const scrollViewKey = scrollMode
     ? 'scroll'
-    : `${visibleStartIdx}:${page}:${visibleBlocksProp?.length ?? 0}`;
+    : illustratedSourceRevision !== undefined
+      ? readerPageVisibilityKey(illustratedSourceRevision,page,visibleStartIdx,visibleBlocksProp?.length??0)
+      : `${visibleStartIdx}:${page}:${visibleBlocksProp?.length ?? 0}`;
 
   // Reset the dedup key synchronously on page identity change so the first
   // onLayout of the new page re-reports even when the visible index set
@@ -512,6 +517,10 @@ export function PaginatedReader({
     // sees on page turn / refine. Correlate with the per-paragraph
     // "re-measure keep-mounted" log in RubyText.tsx to confirm the fix holds.
     log(`[Reader] page content (re)mount ${prevScrollViewKeyRef.current} → ${scrollViewKey} t=${Date.now()}`);
+    if(illustratedSourceRevision!==undefined){
+      blockLayoutsRef.current=resetReaderVisibility(prevScrollViewKeyRef.current,scrollViewKey,blockLayoutsRef.current);
+      scrollYRef.current=0;
+    }
     prevScrollViewKeyRef.current = scrollViewKey;
     lastVisibleKeyRef.current = '';
   }
@@ -587,13 +596,17 @@ export function PaginatedReader({
     });
   }, [updateSpeechPage, page, speechPageReady, speechPageBlocks, textPending, nextPageFirstSentences, hasPrev, hasNext, prevPage, nextPage, prepareSpeechPage]);
   useEffect(() => () => detachSpeechPage(), [detachSpeechPage]);
-  const activeSpeechIndex = !playback.waiting && playback.state?.playing && playback.state.page === page ? Number(playback.state.blockId) : -1;
-  const activeSpeechRange = activeSpeechIndex >= 0 && playback.state?.start !== undefined && playback.state.end !== undefined
-    ? { start: playback.state.start, end: playback.state.end } : undefined;
+  // Pause keeps the controller's current sentence. Keep its source range
+  // (and therefore its paired translation range) visible while paused, but
+  // never apply a previous page's range during a pending turn.
+  const activeSpeechRange = playback.state?.blockId != null
+    ? readerSpeechHighlightRange(playback.state,playback.waiting,page,playback.state.blockId)
+    : undefined;
+  const activeSpeechIndex = activeSpeechRange ? Number(playback.state?.blockId) : -1;
   const activeSpeechGlobalIndex = blocks && visibleBlocks && activeSpeechIndex >= 0
     ? blocks.indexOf(visibleBlocks[activeSpeechIndex]!) : -1;
   useEffect(() => {
-    if (activeSpeechGlobalIndex < 0 || !pageOverflow) return;
+    if (!playback.state?.playing || activeSpeechGlobalIndex < 0 || !pageOverflow) return;
     const raf = requestAnimationFrame(() => {
       const rect = blockLayoutsRef.current[activeSpeechGlobalIndex];
       if (!rect) return;
@@ -613,7 +626,7 @@ export function PaginatedReader({
       if (target !== null) scrollRef.current?.scrollTo({ y: target, animated: true });
     });
     return () => cancelAnimationFrame(raf);
-  }, [activeSpeechGlobalIndex, activeSpeechRange?.start, activeSpeechRange?.end, pageOverflow, page]);
+  }, [playback.state?.playing, activeSpeechGlobalIndex, activeSpeechRange?.start, activeSpeechRange?.end, pageOverflow, page]);
 
   const speechControls = playback.state ? (
     <View pointerEvents="box-none" className="absolute inset-x-0 z-30 items-center" style={{ bottom: speechBarBottom }}>
@@ -1497,7 +1510,7 @@ function renderBlock(
   translationSplit = 0.6,
   onSplitChange?: (r: number) => void,
   onSplitCommit?: (r: number) => void,
-  activeSentence?: { blockIndex: number; sentenceIndex: number } | null,
+  activeSentence?: { blockIndex: number; sourceOffset: number; sourceText: string } | null,
   sentenceMapFor?: (globalIdx: number, text: string, translation: string) => SentenceMap | null,
   getTokenPressHandler?: (globalIdx: number) => (range: { start: number; end: number } | null) => void,
   lineGrids?: Record<number, GridLine[]>,
@@ -1666,6 +1679,7 @@ function renderBlock(
             formats={effectiveFormats}
             onOpenLink={onOpenLink}
             onTokenPress={getTokenPressHandler?.(globalIdx)}
+            clearTokenHighlightOnDismiss
             // Only wire the line-grid reporter when the side-by-side
             // translation column consumes it. Otherwise every block's native
             // paragraph still reports its grid and each land triggers a
@@ -1688,21 +1702,13 @@ function renderBlock(
     // SPEC-082 Task 4: when a translation sentence is active for this block,
     // tint the paired translation sentence's char range.
     let highlightedTranslation: React.ReactNode = translation;
-    let trHighlightRange: { start: number; end: number } | null = null;
-    if (translation && (speechRange || activeSentence?.blockIndex === globalIdx) && sentenceMapFor) {
-      const map = sentenceMapFor(globalIdx, block.text, translation);
-      const index = speechRange && map ? sentenceIndexAt(map, speechRange.start) : activeSentence?.sentenceIndex;
-      const pair = index != null ? map?.pairs[index] : undefined;
-      if (pair && pair.tr.start < pair.tr.end) {
-        trHighlightRange = { start: pair.tr.start, end: pair.tr.end };
-        highlightedTranslation = (
-          <Text>
-            {translation.slice(0, pair.tr.start)}
-            <Text className="text-highlight-foreground">{translation.slice(pair.tr.start, pair.tr.end)}</Text>
-            {translation.slice(pair.tr.end)}
-          </Text>
-        );
-      }
+    const lookupOffset=activeSentence?.blockIndex===globalIdx&&activeSentence.sourceText===block.text
+      ?activeSentence.sourceOffset:undefined;
+    const trHighlightRanges=translation&&sentenceMapFor&&(speechRange||lookupOffset!==undefined)
+      ?readerTranslationHighlightRanges(sentenceMapFor(globalIdx,block.text,translation),[speechRange?.start,lookupOffset]):[];
+    if(translation&&trHighlightRanges.length){
+      highlightedTranslation=splitReaderTranslationHighlights(translation,trHighlightRanges).map((part,i)=>
+        part.highlighted?<Text key={i} className="text-highlight-foreground">{part.text}</Text>:part.text);
     }
     const originalSize = 16 * blockScale * headingFactor;
     // Preserve the existing aligned column. Stacked text scales from the
@@ -1742,7 +1748,7 @@ function renderBlock(
           firstLineIndent={!!indentPrefix}
           textAlign={block.align}
           className="text-muted-foreground"
-          highlight={trHighlightRange}
+          highlights={trHighlightRanges}
         />
       ) : (
         <Text className="mt-2 text-sm text-muted-foreground" style={{ fontSize: trFontSize, lineHeight: trLineHeight, textAlign: block.align }}>{indentPrefix}{highlightedTranslation}</Text>

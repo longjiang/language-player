@@ -18,6 +18,29 @@ describe('owner verified extension legacy links',()=>{
     expect(auth.authorizedFetch).toHaveBeenCalledWith(expect.stringContaining('/books?metadataOnly=true'),{cache:'no-store'},'owner');
     expect(extensionSourceDestination(ctx,'en','es','word',1234,!!a)?.url).toContain('/saved-source?wordId=word&timestamp=1234');
   });
+  it('matches legacy PDFs using original title aliases, validated MIME and filename fallback',async()=>{
+    const pdf:SavedWordContext={...ctx,readerKind:'pdf',textTitle:'Old book.pdf — Page 15'};
+    const old={kind:'ebook',l2:'es',sha256:'a'.repeat(64),title:'Old book',fileName:'Old book',bookTitle:'Declared title',mime:' Application/PDF ; charset=utf-8'};
+    auth.authorizedFetch.mockResolvedValue(answer({metadataOnly:true,items:[old,{...old,sha256:old.sha256.toUpperCase()}]}));
+    const matched=await matchExtensionLegacySource(pdf,'owner','es');
+    expect(matched?.candidate.kind).toBe('pdf');
+    expect(matched?.pageHint).toBe(15);
+    expect((await matchExtensionLegacySource({...pdf,textTitle:'Declared title'},'owner','es'))?.candidate.kind).toBe('pdf');
+    clearLegacyInventory();
+    auth.authorizedFetch.mockResolvedValue(answer({metadataOnly:true,items:[{...old,title:'Shelf label',fileName:'Old book'}]}));
+    expect((await matchExtensionLegacySource(pdf,'owner','es'))?.candidate.kind).toBe('pdf');
+    expect(await matchExtensionLegacySource({...pdf,textTitle:'Completely unrelated.pdf'},'owner','es')).toBeNull();
+    clearLegacyInventory();
+    auth.authorizedFetch.mockResolvedValue(answer({metadataOnly:true,items:[{...old,mime:'application/octet-stream',fileName:'Old book.pdf'}]}));
+    expect((await matchExtensionLegacySource(pdf,'owner','es'))?.candidate.kind).toBe('pdf');
+    expect((await matchExtensionLegacySource({...pdf,textTitle:'Old book — Page 15'},'owner','es'))?.candidate.kind).toBe('pdf');
+    clearLegacyInventory();
+    auth.authorizedFetch.mockResolvedValue(answer({metadataOnly:true,items:[{...old,title:'Old book.pdf',fileName:'Different shelf filename'}]}));
+    expect((await matchExtensionLegacySource({...pdf,textTitle:'Old book — Page 15'},'owner','es'))?.candidate.kind).toBe('pdf');
+    clearLegacyInventory();
+    auth.authorizedFetch.mockResolvedValue(answer({metadataOnly:true,items:[old,{...old,sha256:'b'.repeat(64)}]}));
+    expect(await matchExtensionLegacySource(pdf,'owner','es')).toBeNull();
+  });
   it('rejects ambiguity and resolves known images only against lean inventory',async()=>{
     auth.authorizedFetch.mockResolvedValue(answer({metadataOnly:true,items:[row,{...row,sha256:'b'.repeat(64)},{kind:'image',l2:'es',sha256:'c'.repeat(64),title:'Picture.jpg'}]}));
     expect(await matchExtensionLegacySource(ctx,'owner','es')).toBeNull();

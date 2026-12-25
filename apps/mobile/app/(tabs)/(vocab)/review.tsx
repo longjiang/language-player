@@ -20,6 +20,7 @@ import {
   fsrs,
   baseCode,
   formatNextDueLabel,
+  formatLastReviewedElapsed,
   getNextReviewInterval,
   dayKey,
   msUntilNextDay,
@@ -2175,8 +2176,8 @@ export default function ReviewScreen() {
     yesterday: t('time.yesterday'),
   };
 
-  // All done — just finished reviewing all due cards
-  if (justCompleted) {
+  // All done — same empty-due state whether entered directly or after grading.
+  if (justCompleted || cards.length === 0) {
     const langCards: Record<string, SrsFields> = store.cards[l2Code] ?? {};
     const nextDue = Object.values(langCards)
       .filter((c) => c.due > Date.now())
@@ -2206,40 +2207,6 @@ export default function ReviewScreen() {
             <Text className={buttonTextClass('outline')}>{t('title.dashboard')}</Text>
           </Button>
         </View>
-      </View>
-    );
-  }
-
-  // No due cards right now
-  if (cards.length === 0) {
-    const langCards: Record<string, SrsFields> = store.cards[l2Code] ?? {};
-    const nextDue = Object.values(langCards)
-      .filter((c) => c.due > Date.now())
-      .sort((a, b) => a.due - b.due)[0];
-
-    return (
-      <View className="flex-1 items-center justify-center bg-background p-4">
-        <CheckCircle2 size={56} color={ICON_PRIMARY} style={{ marginBottom: 16 }} />
-        <Text className="mb-2 text-xl font-semibold text-foreground">{t('msg.no_cards_due')}</Text>
-        <Text className="mb-4 text-center text-base text-muted-foreground">
-          {t('msg.no_cards_due_desc', {
-            total: Object.keys(langCards).length,
-            deck: l2Lang.name,
-            followUp: nextDue
-              ? t('msg.next_review_date', {
-                  date: formatNextDueLabel(nextDue.due, l1Lang.code, new Date(), dayWords),
-                })
-              : t('msg.save_more_words'),
-          })}
-        </Text>
-        <Button
-          onPress={() => router.push('/(tabs)/(media)' as any)}
-          className="mt-4"
-        >
-          <Text className={buttonTextClass('default')}>
-            {t('action.explore_videos')}
-          </Text>
-        </Button>
       </View>
     );
   }
@@ -2476,10 +2443,10 @@ export default function ReviewScreen() {
             {srs.reps === 0 ? t('review.srs_new') : t('review.srs_review',{count:srs.reps})}
             {srs.reps > 0 && srs.rating ? (
               <>{' · '}{Number.isFinite(srs.lastReview)&&srs.lastReview>0
-                ? renderTaggedText(t('review.srs_last_rated_at',{date:formatNextDueLabel(srs.lastReview,l1Lang.code,new Date(),dayWords),rating:t(`review.${srs.rating}`)}),{mark:chunks=><Text style={{color:RATING_ICON_COLORS[srs.rating!]}}>{chunks}</Text>})
+                ? renderTaggedText(t('review.srs_last_rated_at',{date:formatLastReviewedElapsed(srs.lastReview,(key,values)=>t(key,values)),rating:t(`review.${srs.rating}`)}),{mark:chunks=><Text style={{color:RATING_ICON_COLORS[srs.rating!]}}>{chunks}</Text>})
                 : renderTaggedText(t('review.srs_last_rating',{rating:t(`review.${srs.rating}`)}),{mark:chunks=><Text style={{color:RATING_ICON_COLORS[srs.rating!]}}>{chunks}</Text>})}</>
             ) : srs.reps > 0 && Number.isFinite(srs.lastReview) && srs.lastReview>0 ? (
-              <>{' · '}{t('review.srs_last_reviewed',{date:formatNextDueLabel(srs.lastReview,l1Lang.code,new Date(),dayWords)})}</>
+              <>{' · '}{t('review.srs_last_reviewed',{date:formatLastReviewedElapsed(srs.lastReview,(key,values)=>t(key,values))})}</>
             ) : null}
           </Text>
 

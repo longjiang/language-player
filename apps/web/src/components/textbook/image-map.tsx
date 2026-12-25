@@ -4,7 +4,7 @@ import React, { useMemo, useState } from 'react';
 import { createAssetResolver, type ImageMapStimulus } from '@langplayer/textbooks';
 import { ASSET_BASE_URL } from '@/lib/asset-url';
 import { useLanguage } from '@/providers/language-provider';
-import { TokenizedText } from '@/components/tokenized-text';
+import { TextbookTokenizedText as TokenizedText } from './textbook-tokenized-text';
 import { useTextbookTask } from './task-provider';
 import { BlankField } from './blank-field';
 

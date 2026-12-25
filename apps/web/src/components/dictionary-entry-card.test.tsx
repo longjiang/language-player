@@ -33,7 +33,7 @@ vi.mock('@/hooks/use-script-preference', () => ({
   }),
 }));
 vi.mock('./speak-button', () => ({ SpeakButton: () => null }));
-vi.mock('./save-button', () => ({ SaveButton: () => null }));
+vi.mock('./save-button', () => ({ SaveButton: ({size}:{size:string}) => <button data-testid="card-bookmark" data-size={size}>Bookmark</button> }));
 vi.mock('@/components/rare-glyph-text', () => ({
   RareGlyphText: ({ text }: { text: string }) => <>{text}</>,
 }));
@@ -190,4 +190,21 @@ describe('DictionaryEntryCard detail definition disclosure', () => {
     expect(view.getAllByRole('listitem')).toHaveLength(21);
     expect(view.queryByRole('button', { name: /action.show_more/ })).toBeNull();
   });
+});
+
+it('puts the standalone full dictionary bookmark and review dot on the headword row, without source/image footer',()=>{
+ savedWordIds=[FROISSEMENT.id];
+ const v=render(<DictionaryEntryCard entry={FROISSEMENT} variant="full" l2Code="fr" srsStatus="review" saveContext={{form:'froissement',text:'Example'}}/>);
+ const head=v.getByRole('heading',{name:'froissement'});
+ const bookmark=v.getByTestId('card-bookmark');
+ const status=v.getByLabelText('msg.srs_status_review');
+ expect(bookmark.getAttribute('data-size')).toBe('popup-icon');
+ const row=head.parentElement?.parentElement;
+ expect(row?.className).toContain('items-center');
+ expect(row?.contains(bookmark)).toBe(true);
+ expect(row?.contains(status)).toBe(true);
+ expect(v.queryByText('Wiktionary')).toBeNull();
+ expect(v.queryByText('external.bing_images')).toBeNull();
+ expect(v.queryByText('external.google_images')).toBeNull();
+ savedWordIds=[];
 });

@@ -751,6 +751,7 @@ export function MockAppFrame({ stimulus }: { stimulus: MockAppStimulus }) {
           word={popup.word}
           lemma={popup.lemma}
           context={popup.context}
+          ctx={{source:makeMobileSnippet('textbook')}}
           onClose={() => setPopup(null)}
         />
       )}

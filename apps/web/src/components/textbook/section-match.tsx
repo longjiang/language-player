@@ -7,7 +7,7 @@ import {
   stripEmphasis,
   type SectionMatchStimulus,
 } from '@langplayer/textbooks';
-import { TokenizedText } from '@/components/tokenized-text';
+import { TextbookTokenizedText as TokenizedText } from './textbook-tokenized-text';
 import { useLanguage } from '@/providers/language-provider';
 import { useSettingsContext } from '@/providers/settings-provider';
 import { useT } from '@/hooks/use-t';

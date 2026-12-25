@@ -1,4 +1,5 @@
 'use client';
+import { snippetContext } from '@/lib/saved-source-navigation';
 
 import { useContext, useMemo } from 'react';
 import ReactMarkdown from 'react-markdown';
@@ -310,6 +311,7 @@ export function MarkdownExplanation({ text, l2Code, streaming = false, quoteChip
         <span className="font-bold">
           <TokenizedText
             text={content}
+            context={snippetContext('generated','AI generated')}
             l2Code={l2Code}
             inline
             phonetics={false}
@@ -318,7 +320,7 @@ export function MarkdownExplanation({ text, l2Code, streaming = false, quoteChip
             quickGloss={false}
             showDefinition={false}
             byeonggi={false}
-            onWordLookup={lookup ? token => lookup(token) : undefined}
+            onWordLookup={lookup ? token => lookup(token,content) : undefined}
           />
         </span>
       );

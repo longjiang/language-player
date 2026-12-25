@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatNextDueLabel, getNextReviewInterval } from './format';
+import { formatNextDueLabel, getNextReviewInterval, formatLastReviewedElapsed } from './format';
 
 const now = new Date(2026, 7, 16, 12, 0); // Aug 16 2026, noon
 
@@ -92,5 +92,19 @@ describe('getNextReviewInterval', () => {
 
   it('never reports zero for an already-due timestamp', () => {
     expect(getNextReviewInterval(base - 1, base)).toEqual({ value: 1, unit: 'minutes' });
+  });
+});
+
+
+describe('last reviewed elapsed time',()=>{
+  const now=Date.UTC(2026,11,25,12);
+  const translated=(key:string, values?:{count:number})=>key+(values?`:${values.count}`:'');
+  it('uses localized just-now, minute, hour and full elapsed day labels without Intl',()=>{
+    expect(formatLastReviewedElapsed(now-20_000,translated,now)).toBe('review.elapsed_just_now');
+    expect(formatLastReviewedElapsed(now-7*60_000,translated,now)).toBe('review.elapsed_minutes:7');
+    expect(formatLastReviewedElapsed(now-2*3_600_000,translated,now)).toBe('review.elapsed_hours:2');
+    expect(formatLastReviewedElapsed(now-7*86_400_000,translated,now)).toBe('review.elapsed_days:7');
+    expect(formatLastReviewedElapsed(now+1_000,translated,now)).toBe('review.elapsed_just_now');
+    expect(formatLastReviewedElapsed(NaN,translated,now)).toBe('');
   });
 });

@@ -1,6 +1,6 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import { bookSource, enqueueSavedSourceIntent, peekSavedSourceIntent, finishSavedSourceIntent, resolveMobileDestination, findSavedQuote } from './saved-source-navigation';
+import { bookSource, makeMobileSource, makeMobileVideoSource, makeMobileSnippet, enqueueSavedContextDetail, getSavedContextDetail, enqueueSavedSourceIntent, peekSavedSourceIntent, finishSavedSourceIntent, resolveMobileDestination, findSavedQuote } from './saved-source-navigation';
 import { mergeMobileOccurrences } from './saved-source-occurrences';
 const digest='a'.repeat(64);
 const ctx={form:'hola',text:'Hola amiga'};
@@ -56,4 +56,28 @@ test('verified local digest works before upload only for registered account; clo
  assert.equal(resolveMobileDestination(contextual,[cloud])?.cloud,true);
  assert.equal(resolveMobileDestination(contextual,[foreign,cloud])?.id,'foreign');
  assert.equal(resolveMobileDestination(contextual,[{...cloud,sha256:'b'.repeat(64)}]),null);
+});
+
+test('detail route preserves exact PDF context and refuses a different user, language or entry',()=>{
+ const source=bookSource('pdf','Book',digest,'book.pdf',{kind:'page',page:37});
+ const context={...ctx,source};
+ const token=enqueueSavedContextDetail('owner','es','entry',context);
+ assert.equal(token.includes(ctx.text),false);
+ assert.deepEqual(getSavedContextDetail(token,'owner','es','entry'),context);
+ assert.equal(getSavedContextDetail(token,'other','es','entry'),undefined);
+ assert.equal(getSavedContextDetail(token,'owner','fr','entry'),undefined);
+ assert.equal(getSavedContextDetail(token,'owner','es','other'),undefined);
+ const merged=mergeMobileOccurrences(undefined,undefined,1,undefined,context,2);
+ assert.equal(merged?.[0]?.context.source?.location?.kind,'page');
+});
+test('mobile capture constructors preserve page, portable chapter, note, image, web and cue without sensitive URL info',()=>{
+ const pdf=bookSource('pdf','Book',digest,'book.pdf',{kind:'page',page:37});
+ assert.deepEqual(pdf?.location,{kind:'page',page:37});
+ const portable={formatVersion:1 as const,spineIndex:2,blockIndex:4,offset:0,chapterHref:'chapter3.xhtml',chapterLabel:'Three',blockTextHash:'abcd1234'};
+ assert.deepEqual(bookSource('epub','Book',digest,'book.epub',{kind:'epub',portable})?.location,{kind:'epub',portable});
+ assert.deepEqual(bookSource('image','Picture',digest,'image.png',{kind:'image'})?.location,{kind:'image'});
+ assert.deepEqual(makeMobileSource('Note',{kind:'note',noteId:'14'})?.resource,{kind:'note',noteId:'14'});
+ assert.deepEqual(makeMobileSource('Web',{kind:'web',url:'https://example.com/article?session=private&id=123'})?.resource,{kind:'web',url:'https://example.com/article?id=123'});
+ assert.deepEqual(makeMobileVideoSource('abcdefghijk','Video',12.5)?.location,{kind:'cue',startMs:12500});
+ assert.deepEqual(makeMobileSnippet('generated')?.resource,{kind:'other',category:'generated'});
 });

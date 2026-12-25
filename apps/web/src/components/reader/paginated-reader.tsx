@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, 
 import { OCR_RERECOGNIZE_LIMIT, type LemmatizedToken, type SavedWordContext } from '@langplayer/shared';
 import { useT } from '@/hooks/use-t';
 import { useSpeech } from '@/hooks/use-speech';
-import { useReaderPlayback, readerSpeechScrollTarget, readerSpeechSentences, type ReaderPlayback } from '@langplayer/utils';
+import { useReaderPlayback, readerSpeechScrollTarget, readerSpeechSentences, readerSpeechHighlightRange, type ReaderPlayback } from '@langplayer/utils';
 import { ReaderPlaybackBlockContext } from './reader-playback-context';
 import { useGlyphLang } from '@/hooks/use-glyph-lang';
 import { useSettingsContext } from '@/providers/settings-provider';
@@ -775,9 +775,8 @@ export function PaginatedReader({
           ) : (
             pager.pageBlocks.map((item, index) => {
               const id = String(index);
-              const active = !playback.waiting && !!playback.state?.playing && playback.state.page === pager.page && playback.state.blockId === id;
-              const range = active && playback.state?.start !== undefined && playback.state.end !== undefined
-                ? { start: playback.state.start, end: playback.state.end } : undefined;
+              const range = readerSpeechHighlightRange(playback.state, playback.waiting, pager.page, id);
+              const active = !!range;
               const value = item.kind === 'text' ? {
                 text: item.text, id, active, range,
                 start: (offset?: number) => playback.startBlock(id, offset),

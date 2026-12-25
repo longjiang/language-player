@@ -1,4 +1,5 @@
 'use client';
+import { webPdfRegionContext } from '@/lib/saved-source-navigation';
 
 import { firstGloss, type DictionaryEntry } from '@langplayer/shared';
 import { pdfAllowsSavedReading, pdfSavedReading, resolvePdfGlossMode, pickSavedEntry } from '@langplayer/utils';
@@ -743,7 +744,7 @@ export function PdfReaderPanel({
           extractPhrases={!!selectedWord.rangeBounds && !selectedWord.savedPhrase}
           contextHighlightRange={selectedWord.word.focus}
           l1Code={l1.code} l2Code={l2.code}
-          context={{ ...pageContext, form: selectedWord.word.text, text: selectedWord.word.sentence, textTitle: fileName }}
+          context={{ ...webPdfRegionContext(pageContext,selectedWord.rangeBounds??[selectedWord.word.bounds]), form: selectedWord.word.text, text: selectedWord.word.sentence, textTitle: fileName }}
           position={selectedWord.anchor}
           readerTranslation={pageContextTranslation}
           loadReaderTranslation={loadPageContext}

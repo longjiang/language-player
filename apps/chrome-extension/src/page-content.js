@@ -10,10 +10,11 @@ import { API_BASE } from './api-config';
 import { apiFetch, apiFetchBinary } from './api-fetch';
 import { setLocale, log, logwarn, t } from './i18n';
 import { loadSpeechSettings, applySpeechToUtterance } from './extension-settings';
-import { buildRuby, baseCode, sentenceContaining, segmentSentences, shouldShowPhonetics, isRTL, katakanaToHiragana, mergePhraseTokens, getCachedEntryById, rubyReading, resolveByeonggi, setCachedEntries, getCachedEntries, enqueueLookupWords } from '@langplayer/utils';
+import { buildRuby, baseCode, shouldShowPhonetics, isRTL, katakanaToHiragana, mergePhraseTokens, getCachedEntryById, rubyReading, resolveByeonggi, setCachedEntries, getCachedEntries, enqueueLookupWords } from '@langplayer/utils';
 import { glyphLangTag, collectRareCodePoints, splitRareGlyphRuns, rareFontFamily, rareGlyphParam } from '@langplayer/shared';
 import { toTraditional, toSimplified } from './chinese-script';
 import { selectionStartOffset } from './selection-utils';
+import { alignSourceOffsets, capturedSentence, normalizeCaptureText } from './source-capture-anchor';
 import { fetchSavedWords } from './saved-words';
 import { buildSavedWordMaps, savedWordIdForToken, getCachedQuickGloss, getCachedL1Gloss, fetchL1Gloss } from './quick-gloss';
 import { markLpvInjected, isLpvInjected } from './injection-marker';
@@ -508,11 +509,12 @@ function appendRareAwareText(parent, text) {
   if (!family) void ensureRareFamily(cps);
 }
 
-function renderTextNode(node, tokens, runId) {
+function renderTextNode(node, tokens, runId, runStart) {
   if (!tokens || tokens.length === 0) return false;
   const parent = node.parentElement;
   if (!parent) return false;
   const frag = document.createDocumentFragment();
+  const offsets=alignSourceOffsets(normalizeCaptureText(node.nodeValue||''),tokens.map(t=>({text:normalizeCaptureText(t?.text||'')})));
   for (let i = 0; i < tokens.length; i++) {
     const token = tokens[i];
     if (!token || typeof token.text !== 'string') continue;
@@ -534,6 +536,7 @@ function renderTextNode(node, tokens, runId) {
     // Stamp the paragraph RUN id so a click/hover resolves the correct
     // translation block + sentence without re-walking the DOM.
     if (runId) span.dataset.lpvRun = runId;
+    if(Number.isInteger(runStart)&&offsets[i]!==undefined)span.dataset.lpvSourceOffset=String(runStart+offsets[i]);
     // Keep the resolved token on the span so the phonetics/saved-word toggles
     // can re-render purely visually (no tokenCache lookup, no retokenize).
     try { span.dataset.token = JSON.stringify(token); } catch {}
@@ -555,8 +558,8 @@ function renderTextNode(node, tokens, runId) {
       const runText = run?.text || '';
       let sentenceIndex = 0;
       if (runText) {
-        const offset = runText.indexOf(token.text);
-        sentenceIndex = sentenceIndexAtOffset(runText, offset >= 0 ? offset : 0, baseCode(l2Code));
+        const offset = span.dataset.lpvSourceOffset === undefined ? undefined : Number(span.dataset.lpvSourceOffset);
+        sentenceIndex = capturedSentence(runText,token.text,offset,baseCode(l2Code)).sentenceIndex;
       }
       const block = span.closest?.(BLOCK_SELECTOR);
       const blockId = run?.runId || block?.__lpvBlockId || null;
@@ -881,19 +884,6 @@ function resolveRunForSpan(span) {
   return text ? { runId, text } : null;
 }
 
-/** Index of the sentence containing `offset` within `text` (0-based), following
- *  the same segmentation as sentenceContaining. Clamps to a valid index. */
-function sentenceIndexAtOffset(text, offset, locale) {
-  if (!text) return 0;
-  if (offset < 0 || offset > text.length) return 0;
-  const segs = segmentSentences(text, locale);
-  if (segs.length === 0) return 0;
-  for (let i = 0; i < segs.length; i++) {
-    if (offset >= segs[i].start && offset < segs[i].end) return i;
-  }
-  return segs.length - 1;
-}
-
 /** Return source blocks for the side-panel translation view. This reads the
  * page DOM from the page content script, never from the side-panel document.
  * The cap keeps runtime message payloads bounded on very large pages.
@@ -958,16 +948,8 @@ function onTokenClick(e, token, textNodeParent) {
   const run = resolveRunForSpan(tokenSpan);
   const blockText = run?.text || block?.__lpvSourceText || getVisibleBlockText(block);
   const blockId = run?.runId || block?.__lpvBlockId || null;
-  let contextText = blockText;
-  let sentenceIndex = 0;
-  if (tokenSpan && blockText) {
-    const offset = blockText.indexOf(token.text);
-    const hit = offset >= 0 ? offset : -1;
-    sentenceIndex = sentenceIndexAtOffset(blockText, hit >= 0 ? hit : 0, baseCode(l2Code));
-    contextText = hit >= 0
-      ? sentenceContaining(blockText, hit, baseCode(l2Code))
-      : blockText;
-  }
+  const offset=tokenSpan?.dataset?.lpvSourceOffset===undefined?undefined:Number(tokenSpan.dataset.lpvSourceOffset);
+  const {text:contextText,sentenceIndex}=capturedSentence(blockText||'',token.text,offset,baseCode(l2Code));
 
   // The modal renders in the extension-origin page-dictionary-frame iframe,
   // which has its own (empty) module cache. Hand it the entries the page
@@ -1043,12 +1025,12 @@ function commitPageSelectionLookup(info) {
     href: info.href,
     l1Code,
     l2Code,
-    pageUrl: location.href,
-    pageTitle: document.title,
+    pageUrl: info.pageUrl,
+    pageTitle: info.pageTitle,
     cachedEntries: cache.cachedEntries,
     cachedL1Entries: cache.cachedL1Entries,
   };
-  log(`[PAGE] selection lookup: "${info.text}" | context chars=${info.contextText.length}`);
+  log(`[PAGE] selection lookup: selection chars=${info.text.length}, context chars=${info.contextText.length}`);
   lastLookup = payload;
   window.dispatchEvent(new CustomEvent('lpv-page-dictionary-open', { detail: payload }));
   try {
@@ -1151,18 +1133,13 @@ function attachPageSelectionListener() {
     if (!text) return;
     const tokenEl = anchorEl.closest('.lpv-page-token');
     const block = anchorEl.closest?.(BLOCK_SELECTOR) || tokenEl;
-    const blockText = block?.__lpvSourceText || getVisibleBlockText(block);
-    const offset = selectionStartOffset(block, range);
-    const hit = offset !== null && blockText.slice(offset).startsWith(text)
-      ? offset
-      : blockText.indexOf(text);
-    const contextText = hit !== -1
-      ? sentenceContaining(blockText, hit, baseCode(l2Code))
-      : blockText;
-    const sentenceIndex = hit !== -1
-      ? sentenceIndexAtOffset(blockText, hit, baseCode(l2Code))
-      : 0;
-    const blockId = block?.__lpvBlockId || null;
+    const run=resolveRunForSpan(tokenEl);
+    const blockText=run?.text||block?.__lpvSourceText||getVisibleBlockText(block)||'';
+    const localOffset=selectionStartOffset(tokenEl,range);
+    const tokenOffset=tokenEl?.dataset?.lpvSourceOffset===undefined?undefined:Number(tokenEl.dataset.lpvSourceOffset);
+    const offset=tokenOffset!==undefined&&localOffset!==null?tokenOffset+localOffset:undefined;
+    const {text:contextText,sentenceIndex}=capturedSentence(blockText,text,offset,baseCode(l2Code));
+    const blockId=run?.runId||block?.__lpvBlockId||null;
     const link = block?.closest?.('a[href]');
     const href = link?.href || null;
     // SPEC-135 EXT-25: show Copy · Read aloud · Look up above the selection
@@ -1174,6 +1151,8 @@ function attachPageSelectionListener() {
       sentenceIndex,
       blockId,
       href,
+      pageUrl: location.href,
+      pageTitle: document.title,
       rect: range.getBoundingClientRect(),
     });
   };
@@ -1245,7 +1224,8 @@ async function flushPending() {
       const runs = getTextRuns(block);
       const nodeRuns = [];
       for (const run of runs) {
-        for (const node of run.nodes) nodeRuns.push({ node, runId: run.runId });
+        const offsets=alignSourceOffsets(run.text,run.nodes.map(node=>({text:normalizeCaptureText(node.nodeValue||'')})));
+        for (const [index,node] of run.nodes.entries()) nodeRuns.push({ node, runId: run.runId,runStart:offsets[index] });
       }
       if (nodeRuns.length > 0) {
         // Capture the block's *source* text once, before the text nodes are
@@ -1290,8 +1270,8 @@ async function flushPending() {
     }
 
     for (const { block, nodeRuns } of blocksWithNodes) {
-      for (const { node, runId } of nodeRuns) {
-        renderTextNode(node, mergeSavedPhrases(node.nodeValue, tokenCache.get(`${l2Code}:${node.nodeValue}`)), runId);
+      for (const { node, runId,runStart } of nodeRuns) {
+        renderTextNode(node, mergeSavedPhrases(node.nodeValue, tokenCache.get(`${l2Code}:${node.nodeValue}`)), runId,runStart);
       }
       block.classList.remove('lpv-page-tokenizing');
       tokenizedBlocks.add(block);

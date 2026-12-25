@@ -2,12 +2,11 @@
  * independent of sentence lookup; snippet-only contexts show no source row. */
 import React, { useEffect, useRef, useState } from 'react';
 import type { SavedWordContext, SavedSourceProvider } from '@langplayer/shared';
-import { describeSavedWordSource, faviconUrl, formatSavedSourceDate, formatSavedSourceEpisode } from '@langplayer/shared';
+import { describeSavedWordSource, faviconUrl, formatSavedSourceDate, formatSavedSourceEpisode, splitSavedContextEmphasis } from '@langplayer/shared';
 import { BookOpen, NotebookPen, FileText, Image, Globe, Clapperboard, SourcePlay, Type, SourceChevronRight } from './Icons';
 import { extensionSourceDestination, sourceTimeLabel } from '../saved-source';
 import { t } from '../i18n';
 import { extensionBookMetadata, legacySourceEligible, matchExtensionLegacySource } from '../legacy-source-inventory';
-import { sentenceContaining } from '@langplayer/utils';
 
 const icons: Record<string, React.ComponentType<{ size?: number; className?: string }>> = {
   note: NotebookPen, epub: BookOpen, pdf: FileText, image: Image, web: Globe, youtube: SourcePlay, 'external-video': Clapperboard, text: Type,
@@ -34,42 +33,8 @@ function ProviderMark({ provider }: { provider?: SavedSourceProvider }) {
     <img alt="" src={src} />
   </span>;
 }
-function HighlightForm({ text, form }: { text: string; form?: string }) {
-  if (!form) return <>{text}</>;
-  return <>{text.split(form).map((part, i, parts) => <React.Fragment key={i}>{part}{i < parts.length - 1 && <span className="lpv-dict-saved-hit">{form}</span>}</React.Fragment>)}</>;
-}
-function InteractiveSentence({ context, locale, onLookupWord }: {
-  context: SavedWordContext; locale: string;
-  onLookupWord?: (word: string, snippet: string, source: SavedWordContext) => void;
-}) {
-  const text = context.text || context.form;
-  if (!onLookupWord) return <HighlightForm text={text} form={context.form} />;
-  let segments: { segment: string; index: number; isWordLike?: boolean }[];
-  try {
-    const Segmenter = (Intl as unknown as { Segmenter: new (locale: string, options: { granularity: string }) => {
-      segment: (text: string) => Iterable<{ segment: string; index: number; isWordLike?: boolean }>
-    } }).Segmenter;
-    segments = [...new Segmenter(locale, { granularity: 'word' }).segment(text)];
-  } catch {
-    segments = [...text.matchAll(/[\p{L}\p{M}\p{N}]+|[^\p{L}\p{M}\p{N}]+/gu)]
-      .map(m => ({ segment: m[0], index: m.index ?? 0, isWordLike: /[\p{L}\p{N}]/u.test(m[0]) }));
-  }
-  const hits: number[] = []; const form = context.form;
-  if (form) for (let offset = text.indexOf(form); offset !== -1; offset = text.indexOf(form, offset + form.length)) hits.push(offset);
-  return <>{segments.map(s => {
-    const marked = hits.some(start => s.index < start + form.length && s.index + s.segment.length > start);
-    return s.isWordLike ? <button
-      type="button" key={s.index} className={'lpv-saved-context-word' + (marked ? ' lpv-dict-saved-hit' : '')}
-      onClick={event => {
-        event.stopPropagation();
-        onLookupWord(s.segment, sentenceContaining(text, s.index, locale) || text, context);
-      }}>{s.segment}</button>
-      : <React.Fragment key={s.index}>{s.segment}</React.Fragment>;
-  })}</>;
-}
-export function SavedContextCard({ context, timestamp, wordId, l1Code, l2Code, glyphLang, onLookupWord, ownerId }: {
+export function SavedContextCard({ context, timestamp, wordId, l1Code, l2Code, glyphLang, ownerId }: {
   context: SavedWordContext; timestamp: number; wordId: string; l1Code: string; l2Code: string; glyphLang: string; ownerId?: string | null;
-  onLookupWord?: (word: string, snippet: string, source: SavedWordContext) => void;
 }) {
   const [directOpen, setDirectOpen] = useState(false);
   const initialInfo = describeSavedWordSource(context);
@@ -130,7 +95,6 @@ export function SavedContextCard({ context, timestamp, wordId, l1Code, l2Code, g
   }
   // External streaming time is an honest cue hint, not a guaranteed seek.
   // Only an exact verified player can apply a seek after the normal tab opens.
-  const unavailable = !destination ? t('sourceUnavailable') : undefined;
   const handleSourceClick = (event: React.MouseEvent<HTMLAnchorElement>) => {
     event.stopPropagation();
     // Ordinary anchors handle all resources and unsupported/cue-less external
@@ -151,32 +115,39 @@ export function SavedContextCard({ context, timestamp, wordId, l1Code, l2Code, g
       if (!result?.opened) window.open(destination.url, '_blank', 'noopener,noreferrer');
     }).catch(() => { /* The ordinary link remains available for retry. */ });
   };
-  const sentence = <div className="lpv-saved-context-text" dir="auto"><InteractiveSentence context={context} locale={l2Code} onLookupWord={onLookupWord} /></div>;
-  // Snippets have just their interactive sentence. Resource contexts use
-  // one compact horizontal row; source navigation never wraps word buttons.
+  const sentenceText = context.text || context.form;
+  const sentence = <div className="lpv-saved-context-text" dir="auto" title={sentenceText}>
+    {splitSavedContextEmphasis(sentenceText,context.form).map((part,i)=>part.emphasis
+      ? <strong key={i} className="lpv-saved-context-emphasis">{part.text}</strong>
+      : <React.Fragment key={i}>{part.text}</React.Fragment>)}
+  </div>;
+  // Snippets have only their plain saved sentence; resource navigation
+  // remains separately actionable below it.
   if (!info.showAttribution) return <div className="lpv-dict-saved-context-card" lang={glyphLang}>{sentence}</div>;
   const showThumb = !!thumb && failedThumb !== thumb;
+  const bookSlot=info.kind === "epub" || info.kind === "pdf";
+  const showCoverSlot=bookSlot || showThumb;
   const titleContents = <>
-    <span className="lpv-source-flow">
-      {!showThumb && (external && info.provider && providers[info.provider] ? <ProviderMark provider={info.provider} /> : <Icon size={14} className="lpv-source-icon"/>)}
+    <span className="lpv-source-title-row">
+      {!showCoverSlot && (external && info.provider && providers[info.provider] ? <ProviderMark provider={info.provider} /> : <Icon size={14} className="lpv-source-icon"/>)}
       {favicon && <img className="lpv-source-favicon" src={favicon} alt="" width={12} height={12} loading="lazy" referrerPolicy="no-referrer" onError={e => { e.currentTarget.hidden = true; }} />}
       <span className="lpv-source-title" dir="auto">{title}</span>
-      {compactDetail && <> · <span className="lpv-source-detail">{compactDetail}</span></>}
-      {unavailable && <> · <span className="lpv-source-status">{unavailable}</span></>}
+      {destination && <SourceChevronRight size={14} className="lpv-source-chevron"/>}
     </span>
-    {destination && <SourceChevronRight size={14} className="lpv-source-chevron"/>}
+    {compactDetail && <span className="lpv-source-detail">{compactDetail}</span>}
   </>;
-  return <div className={'lpv-dict-saved-context-card' + (destination ? ' lpv-source-actionable' : '')} lang={glyphLang}>
+  return <div className="lpv-dict-saved-context-card" lang={glyphLang}>
     {sentence}
     <div className="lpv-saved-resource-row" ref={thumbRef}>
-      {showThumb && <span className="lpv-source-thumb" aria-hidden="true">
-        <img src={thumb} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setFailedThumb(thumb!)}/>
+      {showCoverSlot && <span className={'lpv-source-thumb' + (bookSlot ? ' lpv-source-book-slot' : '')} aria-hidden="true">
+        {bookSlot && <BookOpen size={14} className="lpv-source-book-placeholder"/>}
+        {showThumb && <img src={thumb} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setFailedThumb(thumb!)}/>}
       </span>}
       <div className="lpv-source-body">
         {destination ? <a className="lpv-source-title-link" href={destination.url} target="_blank" rel="noopener noreferrer"
           title={[title,compactDetail].filter(Boolean).join(' · ')} aria-label={[t('sourceOpen'), title, compactDetail, secondary].filter(Boolean).join(' · ')}
           onClick={handleSourceClick}>{titleContents}</a>
-          : <div className="lpv-source-title-link" title={[title,compactDetail,unavailable].filter(Boolean).join(' · ')} aria-label={[title,compactDetail,unavailable].filter(Boolean).join(' · ')}>{titleContents}</div>}
+          : <div className="lpv-source-title-link" title={[title,compactDetail].filter(Boolean).join(' · ')} aria-label={[title,compactDetail].filter(Boolean).join(' · ')}>{titleContents}</div>}
       </div>
     </div>
   </div>;

@@ -89,6 +89,7 @@ export default function WebReaderScreen() {
   const { width: windowWidth } = useWindowDimensions();
   const { setImmersed } = useReaderChrome();
 
+  const [loadedSourceUrl,setLoadedSourceUrl]=useState<string>('');
   const [url, setUrl] = useState(
     typeof urlParam === 'string' ? urlParam : '',
   );
@@ -356,6 +357,7 @@ export default function WebReaderScreen() {
         || targetUrl;
       setTitle(extractedTitle);
       setText(md);
+      setLoadedSourceUrl(targetUrl);
       setUrl(targetUrl);
       log(`[WebReader] ⏱️ state set ${Date.now() - tConvert}ms — total ${Date.now() - t0}ms (pagination + first render follow)`);
       // Load saved anchor for this URL
@@ -623,7 +625,7 @@ export default function WebReaderScreen() {
               onOpenAskAi={() => setAskAiOpen(true)}
               onPageTextChange={setCurrentPageText}
               highlight={tocSearch.highlight}
-              ctx={{ readerKind: 'web', textTitle: title || t('title.web_reader'), source:makeMobileSource(title || t('title.web_reader'),{kind:'web',url}) }}
+              ctx={{ readerKind: 'web', textTitle: title || t('title.web_reader'), source:makeMobileSource(title || t('title.web_reader'),{kind:'web',url:loadedSourceUrl}) }}
               t={t}
               immersive
               immersiveReserve={{ top: insets.top + 112, bottom: 59 + insets.bottom }}

@@ -17,5 +17,5 @@ it('routes backticked explanation words to the surrounding popup', () => {
     <MarkdownExplanation text={'The noun is `vela`.'} l2Code="es" />
   </ExplanationLookupContext.Provider>);
   fireEvent.click(result.getByRole('button', { name: 'vela' }));
-  expect(lookup).toHaveBeenCalledWith({ text: 'vela', lemmas: [] });
+  expect(lookup).toHaveBeenCalledWith({ text: 'vela', lemmas: [] }, 'vela');
 });

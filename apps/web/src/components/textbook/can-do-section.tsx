@@ -4,7 +4,7 @@ import type { LessonMeta } from '@langplayer/textbooks';
 import { useT } from '@/hooks/use-t';
 import { useLanguage } from '@/providers/language-provider';
 import { useSettingsContext } from '@/providers/settings-provider';
-import { TokenizedText } from '@/components/tokenized-text';
+import { TextbookTokenizedText as TokenizedText } from './textbook-tokenized-text';
 import { useInstructionTranslation } from './use-instruction-translation';
 
 /**

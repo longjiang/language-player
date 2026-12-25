@@ -85,14 +85,14 @@ export function SavedWordEntryCard({
 
   const latest=word.instances?.at(-1);
   const displayContext=latest?.context??(word.context as SavedWordContext|undefined);
-  const compactContext=displayContext?.text?<CompactSavedWordContext context={displayContext} l2Code={l2Code}
+  const compactContext=displayContext?.text?<CompactSavedWordContext context={displayContext} l2Code={l2Code} form={latest?.form ?? word.forms?.[0] ?? head}
     date={latest?.timestamp??word.date??(word.savedAt?Date.parse(word.savedAt):undefined)}/>:null;
   // Not yet enriched — loading placeholder while a lookup is in flight.
   // Known-unresolvable records (offline + online both missed) render a plain
   // head + remove row instead of spinning forever.
   if (!entryForCard && word.unresolvable) {
     return (
-      <View className="rounded-xl border border-border bg-card px-4 pt-4 pb-2" style={FILL_CELL}>
+      <View className="rounded-xl border border-border bg-card p-4" style={FILL_CELL}>
         <View className="flex-row items-center gap-2">
           <Text className="flex-1 text-lg font-bold text-muted-foreground/60" numberOfLines={1}>
             {head}
@@ -110,7 +110,7 @@ export function SavedWordEntryCard({
 
   if (!entryForCard) {
     return (
-      <View className="rounded-xl border border-border bg-card px-4 pt-4 pb-2" style={FILL_CELL}>
+      <View className="rounded-xl border border-border bg-card p-4" style={FILL_CELL}>
         <View className="flex-row items-center gap-2">
           <Text className="flex-1 text-lg font-bold text-muted-foreground/60" numberOfLines={1}>
             {head}

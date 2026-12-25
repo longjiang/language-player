@@ -157,6 +157,9 @@ export function PdfReaderPanel({
     cancelPending, setOfflineFailure,
   } = usePdfCleanText(documentKey, currentPage, recognizePage);
   const md = cleanText?.markdown ?? '';
+  // These fields are emitted by the legacy CSS spread parser, not the
+  // ordinary PDF or reflowable EPUB paths. Restrict the visibility fix here.
+  const legacyIllustratedLayout=useMemo(()=>!!fixedLayout?.pages.some(p=>!!p.embeddedText||!!p.textLayers?.length),[fixedLayout]);
   /** Forced Re-recognize attempts used for the current page on this device. */
   const [reRecognizeUsed, setReRecognizeUsed] = useState<number | null>(null);
   const reRecognizeInFlight = useRef(false);
@@ -172,16 +175,18 @@ export function PdfReaderPanel({
   useEffect(()=>{
     if(!sourceQuote||sourceStarted.current)return;
     sourceStarted.current=true;
-    if(!sourcePageHint||sourcePageHint<1||sourcePageHint>pageCount){ Alert.alert(t('msg.saved_source_quote_not_found'));return; }
-    // A single recognized source page may be requested on the explicit open;
-    // never iterate/OCR the rest of a book.
+    if(!sourcePageHint||!Number.isInteger(sourcePageHint)||sourcePageHint<1||sourcePageHint>pageCount){ Alert.alert(t('msg.saved_source_quote_not_found'));return; }
+    // An actual PDF is located successfully by its saved physical page alone.
+    // Show the original document instead of forcing OCR or quote matching.
+    if(!fixedLayout){sourceLocated.current=true;setCurrentPage(sourcePageHint);setOriginal(true);return;}
+    // Fixed-layout EPUB still locates its quote with this single page's text.
     setCurrentPage(sourcePageHint);setOriginal(false);void loadCleanText(sourcePageHint);
-  },[sourceQuote,sourcePageHint,pageCount,loadCleanText,t]);
+  },[sourceQuote,sourcePageHint,pageCount,fixedLayout,loadCleanText,t]);
   useEffect(()=>{
-    if(!sourceQuote||sourceLocated.current||currentPage!==sourcePageHint)return;
+    if(!fixedLayout||!sourceQuote||sourceLocated.current||currentPage!==sourcePageHint)return;
     if(cleanText){ sourceLocated.current=true; const match=findSavedQuote(cleanText.blocks,sourceQuote);setSourceHighlight(match);if(!match)Alert.alert(t('msg.saved_source_quote_not_found')); }
     else if(ocrFailure){sourceLocated.current=true;Alert.alert(t('msg.saved_source_quote_not_found'));}
-  },[sourceQuote,sourcePageHint,currentPage,cleanText,ocrFailure,t]);
+  },[fixedLayout,sourceQuote,sourcePageHint,currentPage,cleanText,ocrFailure,t]);
   useEffect(() => onOriginalChange(original), [onOriginalChange, original]);
   const previewPage = original ? currentPage : null;
   const pdfQuickGlossPlatform = Platform.OS === 'android' || (Platform.OS === 'ios' && Platform.isPad);
@@ -597,6 +602,7 @@ export function PdfReaderPanel({
           goToPage={selectSource}
           handleMeasureBlock={pagination.handleMeasureBlock}
           onVisibleBlocksChange={pagination.onVisibleBlocksChange}
+          illustratedSourceRevision={legacyIllustratedLayout?JSON.stringify([sourceId,currentPage,cleanText?.revision??0]):undefined}
           contentWidth={pagination.contentWidth}
           measureStart={pagination.measureStart}
           measureEnd={pagination.measureEnd}

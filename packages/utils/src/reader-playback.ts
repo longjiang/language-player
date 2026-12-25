@@ -416,3 +416,12 @@ export function useReaderPlayback(speak: Speak, stop: () => void, language: stri
   return { ...controls.current, state, waiting, audioLoading };
 }
 export type ReaderPlayback = ReturnType<typeof useReaderPlayback>;
+
+/** The controller retains its selected sentence when paused. Render that
+ * sentence (and paired translation) until close/end or a resource/page change;
+ * never paint a stale block during a pending page turn. Scroll/audio remain
+ * independently gated by state.playing. */
+export function readerSpeechHighlightRange(state: ReaderPlayback['state'], waiting: boolean, page: number, blockId: string | undefined): {start:number;end:number}|undefined {
+  if(waiting||!state||state.page!==page||state.blockId!==blockId||blockId===undefined||state.start===undefined||state.end===undefined)return undefined;
+  return {start:state.start,end:state.end};
+}

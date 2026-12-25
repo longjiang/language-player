@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { ChevronDown, ChevronRight, X } from 'lucide-react';
 import { useT } from '@/hooks/use-t';
+import { snippetContext } from '@/lib/saved-source-navigation';
 import { TokenizedText } from '@/components/tokenized-text';
 import { GrammarRow, GrammarTableHeader } from '@/components/grammar/grammar-row';
 import { useGrammarTranslation } from '@/components/grammar/use-grammar-translation';
@@ -595,7 +596,7 @@ function TreeNode({
           : <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />}
         <span className="min-w-0 flex-1">
           <span className="block text-sm text-foreground">
-            <TokenizedText text={node.name} l2Code={l2Code} inline inheritSize />
+            <TokenizedText context={snippetContext('grammar','Grammar')} text={node.name} l2Code={l2Code} inline inheritSize />
           </span>
           {translation && translation !== node.name && (
             <span className="block truncate text-[11px] text-muted-foreground">{translation}</span>

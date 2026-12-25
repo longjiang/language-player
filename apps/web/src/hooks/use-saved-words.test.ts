@@ -160,3 +160,13 @@ describe('collectMissingLocalWords', () => {
     expect(missing.map(m => m.l2).sort()).toEqual(['ja', 'zh']);
   });
 });
+
+it('preserves v1 source and physically distinct occurrences across persisted JSON/cloud merge',()=>{
+  const a=makeWord('same','es',100),b=makeWord('same','es',200);
+  const makeContext=(sha256:string,page:number)=>({form:'palabra',text:'Una palabra.',source:{version:1 as const,capturedVia:'web' as const,title:'Fixture',resource:{kind:'pdf' as const,sha256},location:{kind:'page' as const,page}}});
+  a.context=makeContext('a'.repeat(64),37);b.context=makeContext('b'.repeat(64),44);
+  const expected=[a.context.source,b.context.source];
+  const merged=mergeSavedWords({es:[a]},JSON.parse(JSON.stringify({es:[b]})));
+  expect(merged.es![0]!.instances?.map(i=>i.context.source)).toEqual(expected);
+  expect(merged.es![0]!.context?.source).toEqual(b.context.source);
+});

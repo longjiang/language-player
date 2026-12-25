@@ -3,7 +3,7 @@
 import React from 'react';
 import type { DialogueStimulus } from '@langplayer/textbooks';
 import { useLanguage } from '@/providers/language-provider';
-import { TokenizedText } from '@/components/tokenized-text';
+import { TextbookTokenizedText as TokenizedText } from './textbook-tokenized-text';
 
 /**
  * Speaker-labelled L2 lines carrying inline blanks.

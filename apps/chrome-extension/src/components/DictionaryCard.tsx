@@ -289,7 +289,6 @@ interface EntryRowProps {
   videoContext?: boolean;
   generatedContext?: boolean;
   capturedContext?: SavedWordContext;
-  onLookupWord?: (word: string, snippet: string, capturedContext?: SavedWordContext) => void;
   videoTitle?: string;
   pageUrl?: string;
   pageTitle?: string;
@@ -301,7 +300,7 @@ interface EntryRowProps {
   onDismissReviewPromo?: () => void;
 }
 
-const EntryRow: React.FC<EntryRowProps> = React.memo(({ entry, l1Code, l2Code, tokenForm, contextText, cueStartTime, cueEndTime, videoContext, generatedContext, capturedContext, onLookupWord, videoTitle, pageUrl, pageTitle, onRequireLogin, showReviewPromo, onDismissReviewPromo }) => {
+const EntryRow: React.FC<EntryRowProps> = React.memo(({ entry, l1Code, l2Code, tokenForm, contextText, cueStartTime, cueEndTime, videoContext, generatedContext, capturedContext, videoTitle, pageUrl, pageTitle, onRequireLogin, showReviewPromo, onDismissReviewPromo }) => {
   const { savedWords, saveWord, removeSavedWord, isLoggedIn, ownerId, loading: wordsLoading } = useSavedWords();
   const [saving, setSaving] = useState(false);
 
@@ -503,7 +502,6 @@ const EntryRow: React.FC<EntryRowProps> = React.memo(({ entry, l1Code, l2Code, t
             l2Code={l2Code}
             glyphLang={glyphLang}
             ownerId={ownerId}
-            onLookupWord={onLookupWord}
           />
         )}
         <div className="lpv-dict-entry-footer">
@@ -1457,8 +1455,7 @@ export const DictionaryCard: React.FC<DictionaryCardProps> = ({
                 videoContext={videoContext}
                 generatedContext={generatedContext}
                 capturedContext={capturedContext}
-                onLookupWord={onLookupWord}
-                videoTitle={videoTitle}
+                    videoTitle={videoTitle}
                 pageUrl={pageUrl}
                 pageTitle={pageTitle}
                 onRequireLogin={onRequireLogin}
@@ -1487,8 +1484,7 @@ export const DictionaryCard: React.FC<DictionaryCardProps> = ({
                 videoContext={videoContext}
                 generatedContext={generatedContext}
                 capturedContext={capturedContext}
-                onLookupWord={onLookupWord}
-                videoTitle={videoTitle}
+                    videoTitle={videoTitle}
                 pageUrl={pageUrl}
                 pageTitle={pageTitle}
                 onRequireLogin={onRequireLogin}

@@ -1,4 +1,5 @@
 'use client';
+import { snippetContext } from '@/lib/saved-source-navigation';
 
 import type { WordListWord } from '@langplayer/shared';
 import { DictionaryEntryCard } from '@/components/dictionary-entry-card';
@@ -46,7 +47,7 @@ export function WordListCard({ word, l1Code, l2Code, onClick }: WordListCardProp
       l2Code={l2Code}
       l1Code={l1Code}
       onClick={() => onClick(word)}
-      saveContext={{ form: word.head, text: word.head, textTitle: '' }}
+      saveContext={{ form: word.head, text: word.head, ...snippetContext('dictionary','Dictionary') }}
       hideSourceName
       hideGoogleImages
     />

@@ -236,6 +236,8 @@ export interface TokenizedTextProps {
    *  card) where a nested popup would stack on top. */
   disablePopup?: boolean;
   /** Delegate a word tap to an existing dictionary dialog. */
+  /** Reader-only opt-in to clear its lookup-linked translation on dismissal. */
+  clearTokenHighlightOnDismiss?: boolean;
   onWordLookup?: (word: string, lemmas: string[], pronunciation: string | null, range?: { start: number; end: number } | null) => void;
   onSelectionLookup?: (selection: string, range?: { start: number; end: number } | null) => void;
   onReadFromHere?: (offset: number) => void;
@@ -262,7 +264,7 @@ export interface TokenizedTextProps {
  *
  * While loading, shows plain undivided text.
  */
-function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTerms, highlightSourceRange, highlightEntryIds, tokens: preloadedTokens, tokenCache, tokenCacheLoaded, deferTokenization = false, blankVariant = 'slot', karaokeProgress, karaokeDimOpacity = 0.4, leading, testID, phoneticsOnHighlight = false, formats, onOpenLink, phonetics: phoneticsOverride, highlightSaved, strictReviewHighlight = false, glossTranslation, readerTranslation, quickGloss: quickGlossOverride, showDefinition: showDefinitionOverride, byeonggi: byeonggiOverride, mode: modeOverride, blankHighlighted = false, quickGlossOnBlank = false, bold, textScale, textAlign = 'left', inline = false, inlineFontSize, textColor = 'text-foreground', onTokenPress, onWordLookup, onSelectionLookup, onReadFromHere, alignWithActionMenu = false, selectionDictionary = false, onSelectionActivity, leadingIndent = false, onLineGrid, debugFontFamily, debugRubyFontFamily, debugRubyMetrics, disablePopup = false, ctx, notes }: TokenizedTextProps) {
+function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTerms, highlightSourceRange, highlightEntryIds, tokens: preloadedTokens, tokenCache, tokenCacheLoaded, deferTokenization = false, blankVariant = 'slot', karaokeProgress, karaokeDimOpacity = 0.4, leading, testID, phoneticsOnHighlight = false, formats, onOpenLink, phonetics: phoneticsOverride, highlightSaved, strictReviewHighlight = false, glossTranslation, readerTranslation, quickGloss: quickGlossOverride, showDefinition: showDefinitionOverride, byeonggi: byeonggiOverride, mode: modeOverride, blankHighlighted = false, quickGlossOnBlank = false, bold, textScale, textAlign = 'left', inline = false, inlineFontSize, textColor = 'text-foreground', onTokenPress, clearTokenHighlightOnDismiss = false, onWordLookup, onSelectionLookup, onReadFromHere, alignWithActionMenu = false, selectionDictionary = false, onSelectionActivity, leadingIndent = false, onLineGrid, debugFontFamily, debugRubyFontFamily, debugRubyMetrics, disablePopup = false, ctx, notes }: TokenizedTextProps) {
   const t = useT();
   // SPEC-093 / SPEC-095: strip inline markers from the text *before*
   // tokenization so the lemmatizer never sees marker junk, recording each
@@ -298,6 +300,9 @@ function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTe
   const [rawTokens, setTokens] = useState<LemmatizedToken[]>(preloadedTokens ?? []);
   const tokens = useMemo(() => splitFootnotes(rawTokens), [rawTokens]);
   const [loading, setLoading] = useState(!preloadedTokens && !deferTokenization);
+  const captureKey = JSON.stringify([text,l2Code,ctx?.readerKind,ctx?.textTitle,ctx?.youtube_id,ctx?.videoTitle,ctx?.starttime,ctx?.source]);
+  const [popupCapture, setPopupCapture] = useState<{key:string;sentence?:string}|null>(null);
+  const captureCurrent = popupCapture?.key === captureKey;
   const [selectedWord, setSelectedWord] = useState<string | null>(null);
   const [selectedLemma, setSelectedLemma] = useState<string | null>(null);
   // Every lemma analysis of the tapped token (SPEC-132) — the popup looks all
@@ -343,11 +348,14 @@ function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTe
     };
   }, []);
 
-  // A different block text invalidates any in-flight selection (readers swap
-  // block content while pages turn).
+  // Reused blocks must never carry a previous tap onto another source/page.
   useEffect(() => {
     setTextSelection(null);
-  }, [text]);
+    setSelectedWord(null);
+    setSelectedTokenIndex(null);
+    pendingSelectionRef.current=null;
+    if(selectionTimerRef.current)clearTimeout(selectionTimerRef.current);
+  }, [captureKey]);
   const loadingRef = useRef(false);
   const lastTextRef = useRef(text);
   const tokenCacheRef = useRef(tokenCache); // stable access without deps churn
@@ -696,10 +704,7 @@ function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTe
 
   // Sentence containing the tapped token — matches web's Intl.Segmenter
   // context instead of passing the whole block to the dictionary popup.
-  const selectedTokenForContext = selectedTokenIndex != null ? displayTokens[selectedTokenIndex] : undefined;
-  const popupContext = selectedTokenForContext
-    ? sentenceForToken(text, displayTokens, selectedTokenForContext, baseCode(l2Code), subtitleContext)
-    : text;
+  const popupContext = popupCapture?.sentence ?? text;
 
   // Interleave note badges into the render order by the char offset each
   // marker occupies in the clean text (which is exactly what displayTokens
@@ -1177,6 +1182,7 @@ function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTe
     log(
       `[TokenizedText] 📝 POPUP-OPEN word="${word}" index=${index} tokens=${displayTokens.length} textLen=${text.length} contextLen=${context.length} segmented=${context.length < text.length} context="${context.slice(0, 40)}"`,
     );
+    setPopupCapture({key:captureKey,sentence:context});
     setSelectedWord(word);
     setSelectedTokenIndex(index);
     setSelectedLemma(lemma);
@@ -1189,7 +1195,7 @@ function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTe
     setTextSelection(null);
     setClearSelectionNonce((n) => n + 1);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [displayTokens, text, onTokenPress, onWordLookup, tokenRanges, subtitleContext, l2Code]);
+  }, [displayTokens, text, onTokenPress, onWordLookup, tokenRanges, subtitleContext, l2Code,captureKey]);
 
   const handleReveal = useCallback((index: number) => {
     setRevealedTokens(prev => new Set(prev).add(index));
@@ -1252,13 +1258,14 @@ function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTe
         }
         return;
       }
+      setPopupCapture({key:captureKey});
       setTextSelection(range);
       return;
     }
     // readAloud
     const term = selectionTermAt(selectionMap, range.start, range.end);
     if (term.trim()) speak(term, l2Code);
-  }, [selectionDictionary, selectionMap, speak, l2Code, onSelectionLookup, onReadFromHere, text]);
+  }, [selectionDictionary, selectionMap, speak, l2Code, onSelectionLookup, onReadFromHere, text,captureKey]);
 
   // A new text selection supersedes the token dictionary popup (web parity).
   useEffect(() => {
@@ -2061,7 +2068,7 @@ function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTe
 
         {popupEnabled && !onWordLookup && (
           <DictionaryPopup
-            visible={!!selectedWord}
+            visible={captureCurrent && !!selectedWord}
             word={selectedWord ?? ''}
             lemma={selectedLemma ?? undefined}
             lemmas={selectedLemmas ?? undefined}
@@ -2076,14 +2083,14 @@ function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTe
               text, readerTranslation, tokenRanges?.[selectedTokenIndex]?.start)}
             // Reader attribution (book/chapter/page title) for saved words.
             ctx={ctx}
-            onClose={() => { popupCloseStartRef.current = Date.now(); setSelectedWord(null); setSelectedTokenIndex(null); setSelectedLemma(null); setSelectedLemmas(null); setSelectedTokenPron(null); setSelectedLinkUrl(null); }}
+            onClose={() => { if(clearTokenHighlightOnDismiss)onTokenPress?.(null); popupCloseStartRef.current = Date.now(); setSelectedWord(null); setSelectedTokenIndex(null); setSelectedLemma(null); setSelectedLemmas(null); setSelectedTokenPron(null); setSelectedLinkUrl(null); }}
           />
         )}
 
         {/* Selection dictionary popup (SPEC-084 Task 4/5) — the selected text
             becomes the lookup term, lemma-less, with the /extract-phrases
             Phrases section (web parity). */}
-        {selectionDictionary && !onSelectionLookup && textSelection && selectionTerm && selectionTerm.trim() !== '' && (
+        {selectionDictionary && !onSelectionLookup && captureCurrent && textSelection && selectionTerm && selectionTerm.trim() !== '' && (
           <DictionaryPopup
             visible
             word={selectionTerm}
@@ -2207,6 +2214,7 @@ function tokenizedTextPropsEqual(prev: TokenizedTextProps, next: TokenizedTextPr
     prev.inlineFontSize === next.inlineFontSize &&
     prev.textColor === next.textColor &&
     prev.onTokenPress === next.onTokenPress &&
+    prev.clearTokenHighlightOnDismiss === next.clearTokenHighlightOnDismiss &&
     prev.onWordLookup === next.onWordLookup &&
     prev.onSelectionLookup === next.onSelectionLookup &&
     prev.onReadFromHere === next.onReadFromHere &&

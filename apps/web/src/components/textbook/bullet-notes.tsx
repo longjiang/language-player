@@ -3,7 +3,7 @@
 import React from 'react';
 import { MessageCircle } from 'lucide-react';
 import type { BulletNotesStimulus } from '@langplayer/textbooks';
-import { TokenizedText } from '@/components/tokenized-text';
+import { TextbookTokenizedText as TokenizedText } from './textbook-tokenized-text';
 import { useLanguage } from '@/providers/language-provider';
 import { useSettingsContext } from '@/providers/settings-provider';
 import { useInstructionTranslation } from './use-instruction-translation';

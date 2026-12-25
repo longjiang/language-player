@@ -3,7 +3,7 @@
 import React, { createContext, useCallback, useContext, useMemo, useState } from 'react';
 import { transcriptsIn, type TranscriptLine } from '@langplayer/textbooks';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { TokenizedText } from '@/components/tokenized-text';
+import { TextbookTokenizedText as TokenizedText } from './textbook-tokenized-text';
 import { useLanguage } from '@/providers/language-provider';
 import { useSettingsContext } from '@/providers/settings-provider';
 import { useT } from '@/hooks/use-t';

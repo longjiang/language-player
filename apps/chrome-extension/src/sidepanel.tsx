@@ -858,7 +858,7 @@ function SidePanelApp() {
     log('[SIDEPANEL] page/loading state', {
       mode, activeTab, panelLoading, panelError,
       pageStatus: pageState?.pageTranslationStatus, pageError: pageState?.pageTranslationError,
-      pageUrl: pageState?.pageUrl, hasPageState: !!pageState,
+      hasPageUrl: !!pageState?.pageUrl, hasPageState: !!pageState,
       tabId, l1Code, l2Code, currentL2Code,
     });
   }

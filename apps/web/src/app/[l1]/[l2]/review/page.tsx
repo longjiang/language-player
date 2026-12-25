@@ -12,6 +12,7 @@ import {
   baseCode,
   effectiveDailyNewLimit,
   formatNextDueLabel,
+  formatLastReviewedElapsed,
   getNextReviewInterval,
   dayKey,
   msUntilNextDay,
@@ -1971,8 +1972,9 @@ export default function ReviewPage() {
     yesterday: t('time.yesterday'),
   };
 
-  // All done — just finished reviewing all due cards
-  if (justCompleted) {
+  // Shared completion/no-due state: the same screen whether the learner
+  // just completed today's deck or opened Review with nothing due.
+  if (justCompleted || cards.length === 0) {
     const langCards: Record<string, SrsFields> = store.cards[l2Code] ?? {};
     const nextDue = Object.values(langCards)
       .filter((c) => c.due > Date.now())
@@ -1983,39 +1985,6 @@ export default function ReviewPage() {
         <CheckCircle2 className="w-12 h-12 text-green-500" />
         <h2 className="text-xl font-semibold">{t('msg.all_done_for_now')}</h2>
         <p className="text-muted-foreground text-center whitespace-pre-line max-w-xl">
-          {t('msg.all_done_desc', {
-            lineBreak: '\n',
-            followUp: nextDue
-              ? '\n' + t('msg.next_review_date', {
-                  date: formatNextDueLabel(nextDue.due, l1.code, new Date(), dayWords),
-                })
-              : '',
-          })}
-        </p>
-        <div className="flex flex-wrap justify-center gap-3">
-          <Link href={`/${l1.code}/${l2.code}/saved-words`} className={buttonVariants({ variant: 'outline' })}>
-            <Bookmark className="size-4" /> {t('title.saved_words')}
-          </Link>
-          <Link href={`/${l1.code}/${l2.code}/dashboard`} className={buttonVariants({ variant: 'outline' })}>
-            <LayoutDashboard className="size-4" /> {t('title.dashboard')}
-          </Link>
-        </div>
-      </div>
-    );
-  }
-
-  // No due cards right now
-  if (cards.length === 0) {
-    const langCards: Record<string, SrsFields> = store.cards[l2Code] ?? {};
-    const nextDue = Object.values(langCards)
-      .filter((c) => c.due > Date.now())
-      .sort((a, b) => a.due - b.due)[0];
-
-    return (
-      <div className="flex flex-col items-center justify-center min-h-[60vh] gap-4">
-        <CheckCircle2 className="w-12 h-12 text-green-500" />
-        <h2 className="text-xl font-semibold">{t('msg.no_cards_due')}</h2>
-        <p className="text-muted-foreground text-center max-w-md">
           {t('msg.no_cards_due_desc', {
             total: Object.keys(langCards).length,
             deck: l2.name,
@@ -2026,9 +1995,14 @@ export default function ReviewPage() {
               : t('msg.save_more_words'),
           })}
         </p>
-        <Link href={`/${l1.code}/${l2.code}/explore`}>
-          <Button>{t('action.explore_videos')}</Button>
-        </Link>
+        <div className="flex flex-wrap justify-center gap-3">
+          <Link href={`/${l1.code}/${l2.code}/saved-words`} className={buttonVariants({ variant: 'outline' })}>
+            <Bookmark className="size-4" /> {t('title.saved_words')}
+          </Link>
+          <Link href={`/${l1.code}/${l2.code}/dashboard`} className={buttonVariants({ variant: 'outline' })}>
+            <LayoutDashboard className="size-4" /> {t('title.dashboard')}
+          </Link>
+        </div>
       </div>
     );
   }
@@ -2270,10 +2244,10 @@ export default function ReviewPage() {
           {srs.reps === 0 ? t('review.srs_new') : t('review.srs_review', {count:srs.reps})}
           {srs.reps > 0 && srs.rating ? (
             <>{' · '}{Number.isFinite(srs.lastReview)&&srs.lastReview>0
-              ? t.rich('review.srs_last_rated_at',{date:formatNextDueLabel(srs.lastReview,l1.code,new Date(),dayWords),rating:t(`review.${srs.rating}`),mark:chunks=><span className={{again:'text-red-600 dark:text-red-400',hard:'text-orange-600 dark:text-orange-400',good:'text-green-600 dark:text-green-400',easy:'text-blue-600 dark:text-blue-400'}[srs.rating!]}>{chunks}</span>})
+              ? t.rich('review.srs_last_rated_at',{date:formatLastReviewedElapsed(srs.lastReview,(key,values)=>t(key,values)),rating:t(`review.${srs.rating}`),mark:chunks=><span className={{again:'text-red-600 dark:text-red-400',hard:'text-orange-600 dark:text-orange-400',good:'text-green-600 dark:text-green-400',easy:'text-blue-600 dark:text-blue-400'}[srs.rating!]}>{chunks}</span>})
               : t.rich('review.srs_last_rating',{rating:t(`review.${srs.rating}`),mark:chunks=><span className={{again:'text-red-600 dark:text-red-400',hard:'text-orange-600 dark:text-orange-400',good:'text-green-600 dark:text-green-400',easy:'text-blue-600 dark:text-blue-400'}[srs.rating!]}>{chunks}</span>})}</>
           ) : srs.reps > 0 && Number.isFinite(srs.lastReview) && srs.lastReview>0 ? (
-            <>{' · '}{t('review.srs_last_reviewed',{date:formatNextDueLabel(srs.lastReview,l1.code,new Date(),dayWords)})}</>
+            <>{' · '}{t('review.srs_last_reviewed',{date:formatLastReviewedElapsed(srs.lastReview,(key,values)=>t(key,values))})}</>
           ) : null}
         </p>
 

@@ -11,6 +11,7 @@ const stored = vi.hoisted(() => ({
 const mocks = vi.hoisted(() => ({
   portable: vi.fn(async (_location: object) => ({})),
   hash: vi.fn(),
+  pdfInfo: vi.fn(),
   save: vi.fn(),
   update: vi.fn(async (): Promise<void> => undefined),
   queue: vi.fn(),
@@ -30,7 +31,7 @@ vi.mock('@/lib/epub-sync', () => ({
   PROGRESS_PULL_TIMEOUT_MS: 5000, queueProgress: mocks.queue, installProgressFlushHooks: vi.fn(), fetchProgress: async () => [],
   portableFromRow: vi.fn(), deleteProgress: vi.fn(),
 }));
-vi.mock('@/lib/pdf-book', () => ({ pdfInfo: vi.fn(), renderPdfPage: vi.fn() }));
+vi.mock('@/lib/pdf-book', () => ({ pdfInfo: mocks.pdfInfo, renderPdfPage: vi.fn() }));
 
 beforeEach(() => vi.clearAllMocks());
 
@@ -72,4 +73,18 @@ it('does not allow delayed open-time sync to replace a later page turn', async (
   expect(mocks.queue).toHaveBeenCalledTimes(1);
   await act(async () => release({}));
   expect(mocks.queue).toHaveBeenCalledTimes(1);
+});
+
+it('distinguishes a provisional PDF page count from actual metadata before source landing',async()=>{
+  const prior=stored.meta.fileName;
+  stored.meta.fileName='Fixture.pdf';
+  let release!: (value:{pageCount:number;outline:unknown[]})=>void;
+  mocks.pdfInfo.mockImplementationOnce(()=>new Promise(resolve=>{release=resolve;}));
+  const {result}=renderHook(useEpub);
+  try{
+    await act(async()=>{await result.current.openBook(stored.id,{skipCover:true});});
+    expect(result.current.pdfDoc).toMatchObject({pageCount:1,pageCountReady:false});
+    await act(async()=>release({pageCount:85,outline:[]}));
+    expect(result.current.pdfDoc).toMatchObject({pageCount:85,pageCountReady:true});
+  }finally{stored.meta.fileName=prior;}
 });

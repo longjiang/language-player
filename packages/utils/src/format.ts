@@ -36,6 +36,23 @@ export function formatRelativeDate(date: Date | string, now: Date = new Date()):
   return `${Math.floor(diffDay / 365)}y ago`;
 }
 
+/** Localized elapsed time since a review, using the same translated keys on
+ * every runtime (including Hermes without Intl.RelativeTimeFormat). Use whole
+ * elapsed minutes/hours/days, and keep exact day counts such as seven days. */
+export function formatLastReviewedElapsed(
+  lastReviewMs: number,
+  translate: (key: string, values?: {count:number}) => string,
+  nowMs = Date.now(),
+): string {
+  if(!Number.isFinite(lastReviewMs)||!Number.isFinite(nowMs)||lastReviewMs<=0)return '';
+  const minutes=Math.floor(Math.max(0,nowMs-lastReviewMs)/60_000);
+  if(minutes<1)return translate('review.elapsed_just_now');
+  if(minutes<60)return translate('review.elapsed_minutes',{count:minutes});
+  const hours=Math.floor(minutes/60);
+  if(hours<24)return translate('review.elapsed_hours',{count:hours});
+  return translate('review.elapsed_days',{count:Math.floor(hours/24)});
+}
+
 export type ReviewIntervalUnit = 'minutes' | 'hours' | 'days';
 
 /** Return a rounded-up interval suitable for a "next review in …" label. */

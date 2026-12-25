@@ -10,7 +10,7 @@ import {
   type OrderListItem,
   type OrderListStimulus,
 } from '@langplayer/textbooks';
-import { TokenizedText } from '@/components/tokenized-text';
+import { TextbookTokenizedText as TokenizedText } from './textbook-tokenized-text';
 import { useLanguage } from '@/providers/language-provider';
 import { useT } from '@/hooks/use-t';
 import { useTextbookTask } from './task-provider';

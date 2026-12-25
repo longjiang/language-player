@@ -117,14 +117,28 @@ describe('SPEC-153 saved card presentation', () => {
     const ctx:SavedWordContext = {form:'Hola',text:'Hola amigo',translation:'Hello friend', source:{version:1,title:'Book',capturedVia:'web',resource:{kind:'epub',sha256:'a'.repeat(64)}, location:{kind:'epub',portable:{formatVersion:1,spineIndex:0,chapterHref:'ch1.xhtml',chapterLabel:'Chapter 1',blockIndex:0,offset:0,blockTextHash:null}}}};
     const html = renderToStaticMarkup(<SavedContextCard context={ctx} timestamp={date} wordId="example" l1Code="en" l2Code="es" glyphLang="es"/>);
     expect(html).toContain('Chapter 1 · 2026-12-25');
-    expect(html).not.toContain('lpv-source-thumb');
-    expect(html).toContain('lpv-source-flow');
+    expect(html).toContain('lpv-source-thumb lpv-source-book-slot');
+    expect(html).toContain('lpv-source-book-placeholder');
+    expect(html).toContain('lpv-source-title-row');
+    expect(html).toContain('</span><span class="lpv-source-detail">Chapter 1 · 2026-12-25</span>');
+    expect(html.indexOf('lpv-source-chevron')).toBeLessThan(html.indexOf('lpv-source-detail'));
     expect(html.indexOf('lpv-saved-context-text')).toBeLessThan(html.indexOf('lpv-saved-resource-row'));
     expect(html).toContain('lpv-source-chevron');
     expect(html).not.toContain('Hello friend');
     expect(html).not.toContain('contextSentence');
     expect(html).not.toContain('lpv-source-chip');
     expect(html).not.toContain('<img');
+  });
+  it('unresolved legacy EPUB and PDF keep a static cover-sized book placeholder and no link',()=>{
+    for(const readerKind of ['epub','pdf'] as const){
+      const html=render({form:'Hola',text:'Hola amigo',readerKind,textTitle:'Unavailable.'+readerKind});
+      expect(html).toContain('lpv-source-thumb lpv-source-book-slot');
+      expect(html).toContain('lpv-source-book-placeholder');
+      expect(html).not.toContain('<img');
+      expect(html).not.toContain('lpv-source-chevron');
+      expect(html).not.toContain('sourceUnavailable');
+      expect(html).not.toContain('href=');
+    }
   });
   it('uses a verified YouTube ID for the public thumbnail only, with no referrer', () => {
     const html = render({form:'Hola', text:'Hola amigo', youtube_id:'abcdefghijk',videoTitle:'Episode'});
@@ -136,8 +150,11 @@ describe('SPEC-153 saved card presentation', () => {
   });
   it('old provider title has no guessed link or mark', () => {
     const html = render({form:'hola',text:'Hola amigo',videoTitle:'Netflix title without URL',starttime:4});
-    expect(html).toContain('sourceUnavailable');
+    expect(html).not.toContain('sourceUnavailable');
+    expect(html).toContain('Netflix title without URL');
+    expect(html).toContain('lpv-source-detail');
     expect(html).not.toContain('lpv-source-thumb');
+    expect(html).not.toContain('lpv-source-chevron');
     expect(html).toContain('lpv-source-icon');
     expect(html).not.toContain('href=');
     expect(html).not.toContain('platform-icons');

@@ -871,6 +871,8 @@ previously required both fields and dropped the title, showing the date alone
   `msg.offline_dictionary_required` / `msg.no_definition_offline` when the
   offline dictionary can't resolve it.
 
+The last-reviewed rating history label uses localized elapsed time (just now, whole minutes, hours, or days since the last review), not the absolute next-due date formatter. Pass the existing review rating label and color only the rating; retain the lifetime review count independently. All 18 UI locales supply elapsed-time messages so web and native/Hermes use the same formatting; next-due date labels remain unchanged.
+
 ### Context translation
 
 **Web**
@@ -1573,15 +1575,15 @@ all key off the resolved mode rather than the raw selector value.
 
 - **No saved words**: "No Words to Review" + guidance to save words while
   watching videos.
-- **No cards due**: card total + deck name, next review date (or "save more
-  words"), and how many words are queued.
-- **All done**: "No more cards to review" + next review time (current
-  behavior; no session stats or progress line — the blue/red/green header
-  counts are the progress indicator). Both apps show a green check and put
-  the completion sentence, suggestion and optional next review on separate
-  lines. The outlined Saved Words and Dashboard links use bookmark and dashboard
-  icons respectively and wrap on narrow screens. Dashboard opens the current
-  learning language's dashboard on both web and mobile.
+- **No cards due / all done**: reuse one unified completion-style empty state
+  whether entering a deck with no due cards or finishing a review session.
+  Show a green check, no-more-cards message, suggestion to save words and
+  optional next review time on separate lines. No session stats or progress
+  line; no Explore Videos action in this state. The outlined Saved Words
+  and Dashboard links use bookmark and dashboard icons respectively and
+  wrap on narrow screens. Dashboard opens the current learning language's
+  dashboard on both web and mobile. Keep the genuinely empty saved-word
+  discovery state, loading and error states separate.
 
 **The next-review label is fully localized (2026-12-10).** `formatNextDueLabel`
 (`packages/utils/src/format.ts`) renders a near day as the relative day word

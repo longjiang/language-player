@@ -1,6 +1,6 @@
 'use client';
 
-import { webVideoContext } from '@/lib/saved-source-navigation';
+import { webLookupContext } from '@/lib/saved-source-navigation';
 
 import React, { useEffect, useState, useCallback, useRef, useMemo } from 'react';
 import { createPortal } from 'react-dom';
@@ -1288,8 +1288,7 @@ export const TokenizedText: React.FC<TokenizedTextProps> = ({
           l1Code={l1.code}
           l2Code={l2Code}
           context={{
-            ...externalContext,
-            ...(externalContext?.youtube_id&&!externalContext?.source?webVideoContext(externalContext.youtube_id,externalContext.videoTitle,externalContext.starttime):{}),
+            ...webLookupContext(externalContext,tokenRanges?.[displayTokens.indexOf(selectedToken)]?.start),
             form: selectedToken.text,
             text: selectedContextText ?? text,
           }}
@@ -1340,8 +1339,7 @@ export const TokenizedText: React.FC<TokenizedTextProps> = ({
           l1Code={l1.code}
           l2Code={l2Code}
           context={{
-            ...externalContext,
-            ...(externalContext?.youtube_id&&!externalContext?.source?webVideoContext(externalContext.youtube_id,externalContext.videoTitle,externalContext.starttime):{}),
+            ...webLookupContext(externalContext,selectionLookup.startOffset),
             form: selectionLookup.text,
             text: selectedTextContext?.text ?? text,
           }}

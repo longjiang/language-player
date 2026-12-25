@@ -25,9 +25,15 @@ export function cloudSourceCandidates(books: unknown, notes: unknown, l2: string
     if (b.kind !== 'ebook' && b.kind !== 'image') continue;
     if (typeof b.l2 === 'string' && b.l2 && baseLang(b.l2) !== baseLang(l2)) continue;
     if (typeof b.sha256 !== 'string' || !hash.test(b.sha256)) throw new Error('Incomplete inventory');
-    const kind = b.kind === 'image' ? 'image' : b.mime === 'application/pdf' ? 'pdf' : 'epub';
-    const name = str(b.fileName), title = str(b.bookTitle) || str(b.title);
-    candidates.push({kind, id:b.sha256, sha256:b.sha256, title, bookTitle:str(b.bookTitle), fileName:name, aliases:[str(b.title),name?.replace(/\.(epub|pdf)$/i,'')].filter((s):s is string => !!s), ...(kind !== 'image' && typeof b.coverFileId === 'string' && coverIdPattern.test(b.coverFileId) ? {coverFileId:b.coverFileId} : {})});
+    const original = str(b.title), name = str(b.fileName), bookTitle=str(b.bookTitle);
+    const declared = str(b.mime)?.split(';')[0]?.trim().toLowerCase();
+    const declaredKind = declared==='application/pdf'?'pdf':declared==='application/epub+zip'?'epub':undefined;
+    const suffix = /\.(pdf|epub)$/i.exec(name||original||'')?.[1]?.toLowerCase() as 'pdf'|'epub'|undefined;
+    const kind = b.kind === 'image' ? 'image' : declaredKind || suffix || 'epub';
+    // Preserve actual imported labels; the shared resolver performs
+    // format-validated symmetric suffix matching and deduplicates by SHA.
+    const aliases=[original,name,bookTitle].filter((v):v is string=>!!v);
+    candidates.push({kind, id:b.sha256, sha256:b.sha256, title:bookTitle||original||name, bookTitle, fileName:name, aliases, ...(kind !== 'image' && typeof b.coverFileId === 'string' && coverIdPattern.test(b.coverFileId) ? {coverFileId:b.coverFileId} : {})});
   }
   for (const row of notes) {
     if (!row || typeof row !== 'object') throw new Error('Incomplete inventory');

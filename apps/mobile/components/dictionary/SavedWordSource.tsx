@@ -1,17 +1,18 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, Image as RasterImage, Linking, Alert, useWindowDimensions } from 'react-native';
+import { View, Text, Image as RasterImage, Linking, Alert } from 'react-native';
 import { router } from 'expo-router';
+import { useColorScheme } from 'nativewind';
 import { Pressable } from '@/components/ui/pressable';
-import { Clapperboard, NotebookPen, BookOpen, Play, Image, FileText, Globe, Type, ChevronRight, ArrowUpRight, LoaderCircle, Link2Off, Bookmark } from 'lucide-react-native';
+import { Clapperboard, NotebookPen, BookOpen, Play, Image, FileText, Globe, Type, ChevronRight, ArrowUpRight, LoaderCircle, Bookmark } from 'lucide-react-native';
 import { ICON_MUTED, ICON_PRIMARY } from '@/lib/theme-colors';
 import { useT } from '@/hooks/use-t';
-import { buildPlaybackVideoFromContext, describeSavedWordSource, formatSavedSourceDate, formatSavedSourceEpisode } from '@langplayer/shared';
+import { buildPlaybackVideoFromContext, describeSavedWordSource, formatSavedSourceDate, formatSavedSourceEpisode, semanticColorsForMobile } from '@langplayer/shared';
 import type { SavedWordContext } from '@langplayer/shared';
 import { SubsSearchPlaybackModal } from '@/components/video/SubsSearchPlaybackModal';
 import { useAuth } from '@/contexts/AuthContext';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { loadSavedSourceCandidates } from '@/lib/saved-source-candidates';
-import { fitSavedSourceFlow } from '@/lib/saved-source-flow';
+import { formatSavedSourceMetadataLine } from '@/lib/saved-source-flow';
 import { bookCoverUrl } from '@/lib/shelf-sync';
 import { videoCoverUrl } from '@/lib/video-thumbnail';
 import { enqueueSavedSourceIntent, resolveMobileDestination, type ReaderDestination } from '@/lib/saved-source-navigation';
@@ -42,24 +43,6 @@ export function SavedContextCaption(){
   </View>;
 }
 
-/** One muted source text flow in both presentations. Leading icons occupy
- * the start of the flow, never a separate metadata line. */
-function SourceFlow({title,location,date,icons,accessibilityName}:{
-  title:string;location?:string|null;date:string;icons:React.ReactNode;accessibilityName:string;
-}){
-  const {fontScale}=useWindowDimensions();
-  const [width,setWidth]=useState(0);
-  const budget=width>0?Math.max(12,Math.floor(width/(6.8*Math.max(1,fontScale)))*2):80;
-  const visible=fitSavedSourceFlow(title,location,date,budget);
-  return <View className="min-w-0 flex-1 flex-row items-start gap-1">
-    {icons}
-    <Text className="min-w-0 flex-1 text-xs font-normal text-muted-foreground" numberOfLines={2} ellipsizeMode="tail"
-      onLayout={e=>setWidth(e.nativeEvent.layout.width)} accessibilityLabel={[accessibilityName,location,date].filter(Boolean).join(' · ')}>
-      {visible}
-    </Text>
-  </View>;
-}
-
 interface SavedWordSourceProps {
   context?: SavedWordContext | null;
   date?: number;
@@ -71,6 +54,8 @@ interface SavedWordSourceProps {
 /** SPEC-153: one unboxed attribution row, independent of token lookup. */
 export function SavedWordSource({ context, date, locale='en', review=false, compactSentence }: SavedWordSourceProps) {
   const compact=compactSentence!==undefined;
+  const {colorScheme}=useColorScheme();
+  const reviewColors=semanticColorsForMobile(colorScheme==='dark'?'dark':'light');
   const t=useT();
   const { user }=useAuth();
   const { l2Lang }=useLanguage();
@@ -120,7 +105,7 @@ export function SavedWordSource({ context, date, locale='en', review=false, comp
     else if(destination?.coverFileId){setThumbLoading(true);void bookCoverUrl(destination.coverFileId).then(uri=>{if(active&&ownerRef.current===owner){setThumb(uri);setThumbLoading(false);}},()=>{if(active)setThumbLoading(false);});}
     return()=>{active=false;};
   },[review,compact,owner,destination,source.kind,serializedCtx]);
-  if(!context || (!source.showAttribution&&!destination))return compact?<View className="mt-2">{compactSentence}</View>:null;
+  if(!context || (!source.showAttribution&&!destination))return compact?<View className="mt-2.5">{compactSentence}</View>:null;
   const kind=destination?.kind??source.kind;
   const mark=providerMark(source.provider), provider=providerName(source.provider);
   const label=kind==='note'?t('title.notes_reader'):kind==='epub'?'EPUB':kind==='pdf'?'PDF':
@@ -159,60 +144,77 @@ export function SavedWordSource({ context, date, locale='en', review=false, comp
   const visiblePosition=source.provider==='netflix'?episode:position;
   const thumbEligible=(review||compact)&&['epub','pdf','image','youtube'].includes(kind);
   const skeleton=thumbEligible&&(resolving||thumbLoading||!!thumb&&loadedThumb!==thumb);
-  const thumbnail=(thumb||skeleton)?<View style={{width:kind==='youtube'?56:24,height:32,borderRadius:3,overflow:'hidden'}} accessibilityElementsHidden>
+  const coverPlaceholder=(review||compact)&&(kind==='epub'||kind==='pdf')&&!canOpen&&!thumb&&!skeleton;
+  const thumbnail=(thumb||skeleton||coverPlaceholder)?<View style={{width:kind==='youtube'?56:24,height:32,borderRadius:3,overflow:'hidden'}} accessibilityElementsHidden>
     {skeleton&&<View className="absolute inset-0 rounded bg-muted-foreground/25" />}
+    {coverPlaceholder&&<View className="flex-1 items-center justify-center rounded bg-muted-foreground/15" testID="saved-source-book-placeholder">
+      <BookOpen size={15} color={reviewColors.mutedForeground} strokeWidth={1.8}/>
+    </View>}
     {thumb&&<RasterImage source={{uri:thumb}} resizeMode="contain" onLoad={()=>setLoadedThumb(thumb)} onError={()=>{setThumb(null);setThumbLoading(false);}} style={{width:'100%',height:'100%',opacity:loadedThumb===thumb?1:0}}/>}
   </View>:null;
   const flowIcons=<>
-    {!thumb&&!skeleton&&!(kind==='external-video'&&mark)&&<ReaderSourceIcon kind={kind}/>}
+    {!thumb&&!skeleton&&!coverPlaceholder&&!(kind==='external-video'&&mark)&&<ReaderSourceIcon kind={kind}/>}
     {mark&&<View style={{width:18,height:18,borderRadius:9,backgroundColor:mark.color,alignItems:'center',justifyContent:'center'}}>
       <RasterImage source={mark.asset} resizeMode="contain" style={{width:Math.min(15,mark.width),height:12}} accessibilityElementsHidden/>
     </View>}
     {favicon&&!faviconFailed&&<RasterImage source={{uri:favicon}} onError={()=>setFaviconFailed(true)} style={{width:13,height:13,borderRadius:2}} accessibilityElementsHidden/>}
   </>;
-  const flow=review?<View className="flex-1 min-w-0">
-    <View className="flex-row items-center gap-1">{flowIcons}<Text className="flex-1 min-w-0 text-xs font-normal text-foreground" numberOfLines={1} ellipsizeMode="tail">{title}</Text></View>
-    {(visiblePosition||dateLabel)&&<Text className="text-xs font-normal text-muted-foreground" numberOfLines={1}>{[visiblePosition,dateLabel].filter(Boolean).join(' · ')}</Text>}
-  </View>:<SourceFlow title={title} location={visiblePosition} date={dateLabel} icons={flowIcons} accessibilityName={`${label}: ${title}`}/>;
-  if(compact){
-    const icon=thumbnail;
-    const sourceDetails=<View className="min-w-0 flex-1">
-      {flow}
-      {failed&&<Text className="text-xs text-muted-foreground">{t('msg.could_not_open_link')}</Text>}
-    </View>;
-    return <View className="relative mt-2 gap-1" style={{paddingEnd:canOpen?20:0}} testID="compact-saved-source">
-      {compactSentence}
-      <View className="flex-row items-start gap-2" testID="compact-saved-source-details">
-        {icon}
-        <View className="flex-1 min-w-0 gap-0.5">
-          {canOpen?<Pressable className="flex-row items-center gap-1" onPress={event=>{event.stopPropagation?.();void open();}}
-            accessibilityRole="button" accessibilityLabel={`${label}: ${title}${visiblePosition?', '+visiblePosition:''}`}
-            accessibilityState={{busy:pending||resolving,disabled:pending||resolving}} disabled={pending||resolving}>
-            {sourceDetails}
-          </Pressable>:sourceDetails}
-        </View>
-      </View>
-      {canOpen&&<Pressable accessibilityElementsHidden importantForAccessibility="no" accessible={false}
-        style={{position:'absolute',end:0,top:0,bottom:0,width:20,alignItems:'center',justifyContent:'center'}}
-        onPress={event=>{event.stopPropagation?.();void open();}} disabled={pending||resolving}>
+  const meta=formatSavedSourceMetadataLine(visiblePosition,dateLabel);
+  const flow=<View className="flex-1 min-w-0">
+    <View className="flex-row items-center gap-1">
+      {flowIcons}
+      <Text className={`min-w-0 text-xs font-normal ${review?'flex-1 text-foreground':'shrink text-muted-foreground'}`}
+        numberOfLines={1} ellipsizeMode="tail" accessibilityLabel={`${label}: ${title}`} testID="saved-source-title">{title}</Text>
+      {compact&&canOpen&&<View className="shrink-0" accessibilityElementsHidden importantForAccessibility="no">
         <ChevronRight size={13} color={ICON_MUTED}/>
-      </Pressable>}
+      </View>}
+    </View>
+    {!!meta&&<Text className="text-xs font-normal text-muted-foreground" numberOfLines={1} ellipsizeMode="tail"
+      accessibilityLabel={meta} testID="saved-source-location-date">{meta}</Text>}
+  </View>;
+  if(compact){
+    const sourceDetails=<>
+      {thumbnail}
+      <View className="min-w-0 flex-1">
+        {flow}
+        {failed&&canOpen&&<Text className="text-xs text-muted-foreground">{t('msg.could_not_open_link')}</Text>}
+      </View>
+    </>;
+    return <View className="mt-2.5 gap-3" testID="compact-saved-source">
+      {compactSentence}
+      {canOpen?<Pressable className="flex-row items-start gap-2" testID="compact-saved-source-details"
+        onPress={event=>{event.stopPropagation?.();void open();}}
+        accessibilityRole="button" accessibilityLabel={[label,title,visiblePosition,dateLabel].filter(Boolean).join(' · ')}
+        accessibilityState={{busy:pending||resolving,disabled:pending||resolving}} disabled={pending||resolving}>
+        {sourceDetails}
+      </Pressable>:<View className="flex-row items-start gap-2" testID="compact-saved-source-details">{sourceDetails}</View>}
       {playbackVideo&&playing&&<SubsSearchPlaybackModal videos={[playbackVideo]} index={0} onIndexChange={i=>setPlaying(i!==null)}
         highlightTerms={context.form?[context.form]:[]} autoplay={false}/>}
     </View>;
   }
-  const Action=pending||resolving?LoaderCircle:!canOpen?Link2Off:source.url?ArrowUpRight:playbackVideo?null:ChevronRight;
+  const Action=pending||resolving?LoaderCircle:!canOpen?null:source.url?ArrowUpRight:playbackVideo?null:ChevronRight;
+  const status=<>
+    {failed&&canOpen&&<Text className="text-xs text-muted-foreground">{t('msg.could_not_open_link')}</Text>}
+  </>;
   const body=(
     <>
       <View className="flex-row items-start gap-1.5">
         {flow}
         {Action&&<Action size={15} color={canOpen?ICON_PRIMARY:ICON_MUTED}/>}
       </View>
-      {!canOpen&&!resolving&&<Text className="text-xs text-muted-foreground">{t('msg.saved_source_unavailable')}</Text>}
-      {failed&&canOpen&&<Text className="text-xs text-muted-foreground">{t('msg.could_not_open_link')}</Text>}
+      {status}
     </>
   );
-  const content=thumbnail?<View className="flex-row items-start gap-2">{thumbnail}<View className="flex-1">{body}</View></View>:body;
+  const content=review?<View className="flex-row items-center gap-2" testID="review-saved-source-content">
+    {thumbnail}
+    <View className="min-w-0 flex-1">
+      {flow}
+      {status}
+    </View>
+    {Action&&<View className="shrink-0 self-center" accessibilityElementsHidden importantForAccessibility="no" testID="review-saved-source-action">
+      <Action size={15} color={canOpen?reviewColors.foreground:reviewColors.mutedForeground}/>
+    </View>}
+  </View>:thumbnail?<View className="flex-row items-start gap-2">{thumbnail}<View className="flex-1">{body}</View></View>:body;
   return (
     <View className="mt-2">
       {canOpen?

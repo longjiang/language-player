@@ -1,4 +1,5 @@
 'use client';
+import { snippetContext } from '@/lib/saved-source-navigation';
 
 import { useEffect, useState } from 'react';
 import type { DictionaryEntry } from '@langplayer/shared';
@@ -121,7 +122,7 @@ export function FeedbackWordCard({
         saveContext={{
           form: state.entry.head,
           text: item.quote,
-          textTitle: t('title.corrective_feedback'),
+          ...snippetContext('generated', t('title.corrective_feedback')),
         }}
       />
     );

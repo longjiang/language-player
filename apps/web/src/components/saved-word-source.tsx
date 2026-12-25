@@ -1,9 +1,9 @@
 'use client';
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { SavedWordContext } from '@langplayer/shared';
-import { buildPlaybackVideoFromContext, describeSavedWordSource, formatSavedSourceDate, formatSavedSourceEpisode } from '@langplayer/shared';
-import { ArrowUpRight, BookOpen, ChevronRight, Clapperboard, FileText, Globe, Image, Link2Off, LoaderCircle, NotebookPen, Play } from 'lucide-react';
+import { buildPlaybackVideoFromContext, describeSavedWordSource, formatSavedSourceDate, formatSavedSourceEpisode, splitSavedContextEmphasis } from '@langplayer/shared';
+import { ArrowUpRight, BookOpen, ChevronRight, Clapperboard, FileText, Globe, Image, LoaderCircle, NotebookPen, Play } from 'lucide-react';
 import { useSession } from 'next-auth/react';
 import { useLanguage } from '@/providers/language-provider';
 import { useT } from '@/hooks/use-t';
@@ -12,7 +12,7 @@ import { youtubeThumbnail } from '@/lib/video-service';
 import { getBookCover, peekBookCover, invalidateBookCover } from '@/lib/book-cover-session-cache';
 import { prepareInternalSourcePath, resolveWebInternal, sourceOwner } from '@/lib/saved-source-navigation';
 
-interface SavedWordSourceProps { context: SavedWordContext; date: number; className?: string; showDate?: boolean; review?:boolean; compactSentence?:ReactNode }
+interface SavedWordSourceProps { context: SavedWordContext; date: number; className?: string; showDate?: boolean; review?:boolean; compactSentence?:string }
 const icons = {note:NotebookPen, epub:BookOpen, pdf:FileText, image:Image, web:Globe, youtube:Play, 'external-video':Clapperboard};
 const brand = {
   netflix: {file:'netflix.svg',bg:'#000',label:'Netflix'},
@@ -101,12 +101,14 @@ export function SavedWordSource({context,date,className='',showDate=true,review=
     return()=>{active=false;};
   },[owner,coverId,resolved?.coverUrl,review,compactSentence==null]);
   const kind=legacyUnknown&&resolved&&resolveKey===key?resolved.kind:info.kind;
-  if((!info.showAttribution&&!legacyUnknown) || kind==='text')return compactSentence?<div className="text-xs leading-4 font-bold">{compactSentence}</div>:null;
+  const plainSentence=compactSentence&&<div className="flex min-w-0 flex-col gap-1.5 pb-1"><span aria-hidden className="block h-px w-6 self-start bg-muted-foreground/40"/><p lang={l2.code} dir="auto" className="text-sm leading-snug font-normal italic text-foreground line-clamp-2" title={compactSentence}>{splitSavedContextEmphasis(compactSentence,context.form).map((segment,index)=>segment.emphasis?<b key={index} className="font-bold">{segment.text}</b>:<Fragment key={index}>{segment.text}</Fragment>)}</p></div>;
+  if((!info.showAttribution&&!legacyUnknown) || kind==='text')return plainSentence||null;
   const Icon=icons[kind];
   const mark=info.provider && info.provider in brand ? brand[info.provider as keyof typeof brand]:undefined;
   const available=!!(internal && resolved && resolveKey===key);
   const busy=internal&&(pending||resolveKey!==key);
-  const link=info.url;
+  const link=info.url&&kind==='web'&&info.source?.location?.kind==='web'&&info.source.location.fragment?
+    info.url+'#'+info.source.location.fragment.replace(/^#/,""):info.url;
   const favicon=kind==='web'&&link ? (()=>{try{return `https://${new URL(link).hostname}/favicon.ico`;}catch{return null;}})():null;
   const title=(kind==='epub'&&available?resolved?.displayTitle:undefined)??info.title??context.textTitle??t(labelKey[kind]);
   const dateText=showDate?formatSavedSourceDate(date):'';
@@ -119,34 +121,38 @@ export function SavedWordSource({context,date,className='',showDate=true,review=
   const thumb=(review||compactSentence!=null)&&(kind==='youtube'&&video&&/^[A-Za-z0-9_-]{11}$/.test(video.youtube_id)?youtubeThumbnail(video.youtube_id):available&&['epub','pdf','image'].includes(kind)?(resolved?.coverUrl??(coverId?(peekBookCover(owner,coverId)??(cloudCover?.owner===owner&&cloudCover.id===coverId?cloudCover.url:undefined)):undefined)):undefined);
   const showThumb=!!thumb&&failedThumb!==thumb;
   const thumbEligible=(review||compactSentence!=null)&&['epub','pdf','image','youtube'].includes(kind);
-  const skeleton=thumbEligible&&((!thumb&&(busy||(!!coverId&&failedCover!==JSON.stringify([owner,coverId]))))||(showThumb&&loadedThumb!==thumb));
+  const skeleton=thumbEligible&&((!thumb&&!!coverId&&failedCover!==JSON.stringify([owner,coverId]))||(showThumb&&loadedThumb!==thumb));
+  const bookPlaceholder=thumbEligible&&(kind==='epub'||kind==='pdf')&&!showThumb&&!skeleton;
   const episode=formatSavedSourceEpisode(info.source);
   const displayPlace=kind==='external-video'?(info.provider==='netflix'?episode:time):place;
   const metadata=[displayPlace&&(page?t('msg.pdf_page',{page:String(page)}):displayPlace),dateText].filter(Boolean).join(' · ');
-  const thumbnail=(showThumb||skeleton)?<span aria-hidden className={`relative block h-8 shrink-0 overflow-hidden rounded ${kind==='youtube'?'w-14':'w-6'}`}>
+  const thumbnail=(showThumb||skeleton||bookPlaceholder)?<span aria-hidden className={`relative flex h-8 shrink-0 items-center justify-center overflow-hidden rounded ${kind==='youtube'?'w-14':'w-6'} ${bookPlaceholder?'bg-muted':''}`}>
+    {bookPlaceholder&&<BookOpen className="size-3.5 text-muted-foreground"/>}
     {skeleton&&<span className="absolute inset-0 animate-pulse rounded bg-muted-foreground/25"/>}
     {showThumb&&<img alt="" src={thumb || undefined} referrerPolicy="no-referrer" onLoad={()=>setLoadedThumb(thumb||null)} onError={()=>{setFailedThumb(thumb||null);if(coverId&&thumb)invalidateBookCover(owner,coverId,thumb);}} className={`absolute inset-0 h-full w-full object-contain ${loadedThumb===thumb?'opacity-100':'opacity-0'}`}/>}
   </span>:null;
-  const layout=(row:ReactNode)=>compactSentence==null?row:<div className={`relative flex min-w-0 flex-col gap-1 text-xs leading-4 ${video||link||available?'pe-5':''}`}><div className="font-bold">{compactSentence}</div><div className="flex items-start gap-2">{thumbnail}<div className="flex min-w-0 flex-1 flex-col">{row}</div></div></div>;
+  const layout=(row:ReactNode)=>compactSentence==null?row:<div className="flex min-w-0 flex-col gap-2 text-xs leading-4">{plainSentence}<div className="flex items-start gap-2">{thumbnail}<div className="flex min-w-0 flex-1 flex-col">{row}</div></div></div>;
   const inlineIcons=<>
-    {!showThumb&&!skeleton&&!(kind==='external-video'&&mark)&&<Icon aria-hidden className="me-1 inline-block size-3.5 align-[-2px]" fill={kind==='youtube'?'currentColor':'none'}/>}
+    {!showThumb&&!skeleton&&!bookPlaceholder&&!(kind==='external-video'&&mark)&&<Icon aria-hidden className="me-1 inline-block size-3.5 shrink-0 align-[-2px]" fill={kind==='youtube'?'currentColor':'none'}/>}
     <span className="sr-only">{t(labelKey[kind])}</span>
-    {favicon&&<img src={favicon} alt="" loading="lazy" referrerPolicy="no-referrer" className="me-1 inline-block size-3.5 align-[-2px] object-contain" onError={e=>{e.currentTarget.hidden=true;}}/>}
-    {mark&&<span className="me-1 inline-flex size-4 items-center justify-center rounded-full align-[-3px]" style={{background:mark.bg}} title={mark.label}><img alt="" src={'/img/platforms/'+mark.file} className="max-h-3 max-w-[13px] object-contain"/><span className="sr-only">{mark.label}</span></span>}
+    {favicon&&<img src={favicon} alt="" loading="lazy" referrerPolicy="no-referrer" className="me-1 inline-block size-3.5 shrink-0 align-[-2px] object-contain" onError={e=>{e.currentTarget.hidden=true;}}/>}
+    {mark&&<span className="me-1 inline-flex size-4 shrink-0 items-center justify-center rounded-full align-[-3px]" style={{background:mark.bg}} title={mark.label}><img alt="" src={'/img/platforms/'+mark.file} className="max-h-3 max-w-[13px] object-contain"/><span className="sr-only">{mark.label}</span></span>}
   </>;
   const contents=<span className="flex w-full min-w-0 flex-1 items-center gap-2">
     {compactSentence==null&&thumbnail}
     {review?<span className="min-w-0 flex-1 text-xs leading-4 font-normal" title={[title,metadata].filter(Boolean).join(' · ')}>
       <span className="block truncate text-foreground">{inlineIcons}{title}</span>
       {metadata&&<span className="block truncate text-muted-foreground">{metadata}</span>}
+    </span>:compactSentence!=null?<span className="flex min-w-0 flex-1 flex-col text-xs leading-4 font-normal text-muted-foreground" title={[title,metadata].filter(Boolean).join(' · ')} aria-label={[title,metadata].filter(Boolean).join(' · ')}>
+      <span className="flex min-w-0 items-center">{inlineIcons}<span className="min-w-0 truncate font-normal">{title}</span>{(video||link||available)&&<ChevronRight aria-hidden className="ms-0.5 size-3.5 shrink-0 rtl:rotate-180"/>}</span>
+      {metadata&&<span className="truncate font-normal">{metadata}</span>}
     </span>:<SourceTextFlow title={title} metadata={metadata} icons={inlineIcons}/>}
   </span>;
-  const compactChevron=compactSentence!=null?<ChevronRight aria-hidden className="absolute end-0 top-1/2 size-4 -translate-y-1/2 rtl:rotate-180"/>:null;
   const base='flex w-full max-w-full min-w-0 items-center gap-1.5 text-left text-xs leading-4 font-normal text-muted-foreground'+(review?' rounded-lg bg-muted/50 p-2':'');
-  if(video)return layout(<><button type="button" className={base+' hover:text-foreground '+className} onClick={e=>{e.stopPropagation();setPlaying(true);}} title={title} aria-label={t('action.watch')+' '+[title,metadata].filter(Boolean).join(' · ')}>{contents}{compactChevron}</button>
+  if(video)return layout(<><button type="button" className={base+' hover:text-foreground '+className} onClick={e=>{e.stopPropagation();setPlaying(true);}} title={title} aria-label={t('action.watch')+' '+[title,metadata].filter(Boolean).join(' · ')}>{contents}</button>
     <SubsSearchPlaybackModal videos={[video]} index={playing?0:null} onIndexChange={i=>setPlaying(i!==null)} highlightTerms={context.form?[context.form]:[]} autoplay={false}/>
   </>);
-  if(link)return layout(<a href={link} target="_blank" rel="noopener noreferrer" onClick={e=>e.stopPropagation()} className={base+' hover:text-foreground '+className} aria-label={[title,metadata].filter(Boolean).join(' · ')}>{contents}{compactChevron??<ArrowUpRight aria-hidden className="h-4 w-4 shrink-0"/>}</a>);
+  if(link)return layout(<a href={link} target="_blank" rel="noopener noreferrer" onClick={e=>e.stopPropagation()} className={base+' hover:text-foreground '+className} aria-label={[title,metadata].filter(Boolean).join(' · ')}>{contents}{compactSentence==null&&<ArrowUpRight aria-hidden className={`h-4 w-4 shrink-0 ${review?'text-foreground':''}`}/>}</a>);
   if(available)return layout(<button type="button" className={base+' hover:text-foreground '+className} onClick={e=>{
     e.stopPropagation();
     const path=prepareInternalSourcePath(resolved!,context,owner,l1.code,l2.code);
@@ -157,6 +163,6 @@ export function SavedWordSource({context,date,className='',showDate=true,review=
     if(!newTab){setBlocked(true);return;}
     newTab.opener=null;newTab.location.replace(path);
     setBlocked(false);
-  }} title={title} aria-label={[title,metadata].filter(Boolean).join(' · ')}>{contents}{compactChevron??<ChevronRight aria-hidden className="h-4 w-4 shrink-0 rtl:rotate-180"/>}{blocked&&<span role="status">{t('msg.saved_source_unavailable')}</span>}</button>);
-  return layout(<span className={base+' '+className}>{contents}{busy?<LoaderCircle aria-hidden className="h-4 w-4 shrink-0 animate-spin"/>:<><Link2Off aria-hidden className="h-4 w-4 shrink-0"/><span>{t('msg.saved_source_unavailable')}</span></>}</span>);
+  }} title={title} aria-label={[title,metadata].filter(Boolean).join(' · ')}>{contents}{compactSentence==null&&<ChevronRight aria-hidden className={`h-4 w-4 shrink-0 rtl:rotate-180 ${review?'text-foreground':''}`}/>}{blocked&&<span role="status">{t('msg.saved_source_unavailable')}</span>}</button>);
+  return layout(<span className={base+' '+className}>{contents}{busy&&<LoaderCircle aria-hidden className="h-4 w-4 shrink-0 animate-spin"/>}</span>);
 }

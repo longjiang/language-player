@@ -9,6 +9,7 @@ import { Loader2, AlertCircle, ChevronDown, ChevronUp } from 'lucide-react';
 import { useCorpusFetch } from './use-corpus-fetch';
 import { useLazyTranslations } from '@/hooks/use-lazy-translations';
 import { renderInlineMarkdown } from '@/components/text-action-panels';
+import { snippetContext } from '@/lib/saved-source-navigation';
 import { TokenizedText } from '@/components/tokenized-text';
 import { TextActionMenu } from '@/components/text-action-menu';
 
@@ -149,6 +150,7 @@ export function Collocations({ word, l2Code, l1Code = 'en', corpname = null, hig
                     >
                       <TextActionMenu text={display} l2Code={l2Code} l1Code={l1Code} noMargin alwaysShow>
                         <TokenizedText
+                    context={snippetContext('corpus','Corpus')}
                           text={display}
                           l2Code={l2Code}
                           // 1rem base, scaled by the user's zoom setting

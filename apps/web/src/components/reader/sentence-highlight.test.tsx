@@ -22,7 +22,7 @@ it('colors only the paired translation sentence without painting its background'
   expect(second.className).toBe('');
 });
 
-it('advances the matching translation on speech and restores hover behavior on pause', () => {
+it('advances the matching translation on speech and retains speech precedence while paused and restores hover on close', () => {
   const source = 'Primero dijo esto. Luego dijo aquello.';
   const text = 'First he said this. Then he said that.';
   const view = (speechRange?: { start: number; end: number }) => (
@@ -41,6 +41,11 @@ it('advances the matching translation on speech and restores hover behavior on p
   fireEvent.mouseEnter(screen.getByText('Hover first'));
   expect(second.className).toBe('text-highlight-foreground');
   expect(first.className).toBe('');
+  // Pausing preserves the same source speech range and its paired translation.
+  mounted.rerender(view({ start: source.indexOf('Luego'), end: source.length }));
+  expect(second.className).toBe('text-highlight-foreground');
+  expect(first.className).toBe('');
+  // Closing, not pausing, clears the range.
   mounted.rerender(view());
   expect(second.className).toBe('');
   expect(first.className).toBe('text-highlight-foreground');

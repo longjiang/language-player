@@ -62,3 +62,25 @@ describe('localTextBlockIndex', () => {
     expect(localTextBlockIndex([textBlock('p')], undefined)).toBe(-1);
   });
 });
+
+import { readerTranslationHighlightRanges, splitReaderTranslationHighlights } from './reader-sentence-highlight';
+import type { SentenceMap } from '@langplayer/utils';
+const map:SentenceMap={tr:[{start:0,end:4},{start:5,end:9},{start:10,end:15}],pairs:[
+ {l2:{start:0,end:4},tr:{start:0,end:4}},
+ {l2:{start:5,end:9},tr:{start:5,end:9}},
+ {l2:{start:10,end:16},tr:{start:10,end:15}},
+]};
+it('retains both spoken and tapped sentence translations in the same block, without guessing',()=>{
+ expect(readerTranslationHighlightRanges(map,[1,11])).toEqual([{start:0,end:4},{start:10,end:15}]);
+ expect(readerTranslationHighlightRanges(map,[1,2])).toEqual([{start:0,end:4}]);
+ expect(readerTranslationHighlightRanges(null,[1,11])).toEqual([]);
+ expect(readerTranslationHighlightRanges(map,[undefined,999])).toEqual([]);
+});
+it('slices both aligned translation highlights at rendered line boundaries while preserving the literal text',()=>{
+ const ranges=readerTranslationHighlightRanges(map,[1,11]);
+ const full='Uno. Dos. Tres.';
+ const line=full.slice(2,13);
+ const segments=splitReaderTranslationHighlights(line,ranges,2);
+ expect(segments.map(p=>p.text).join('')).toBe(line);
+ expect(segments.filter(p=>p.highlighted).map(p=>p.text)).toEqual(['o.','Tre']);
+});

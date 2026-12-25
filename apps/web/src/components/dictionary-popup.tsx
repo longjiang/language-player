@@ -1,4 +1,5 @@
 'use client';
+import { snippetContext } from '@/lib/saved-source-navigation';
 import { ExplanationLookupContext } from '@/components/explanation-lookup-context';
 import { popupLookupKey, contextLemmaKey, readContextLemma, storeContextLemma, readPopupResult, storePopupResult, cachedPopupTranslation, relevantPopupFallback, popupLookupTexts } from '@langplayer/utils';
 
@@ -122,11 +123,11 @@ export function DictionaryPopup({
   l1Code,
   l2Code,
   position,
-  context,
+  context: originalContext,
   contextHighlightRange,
-  readerTranslation,
-  loadReaderTranslation,
-  linkUrl,
+  readerTranslation: originalReaderTranslation,
+  loadReaderTranslation: originalLoadReaderTranslation,
+  linkUrl:originalLinkUrl,
   onOpenLink,
   extractPhrases: originalExtractPhrases = false,
   onClose,
@@ -135,8 +136,12 @@ export function DictionaryPopup({
   const t = useT();
   // SPEC-080 Rule 10: glyph-safe tag for the phonetic readings rendered here.
   const glyphLang = useGlyphLang(l2Code);
-  const [contextLookup, setContextLookup] = useState<{ token: LemmatizedToken; phrase: boolean; range?: PopupContextRange } | null>(null);
+  const [contextLookup, setContextLookup] = useState<{ token: LemmatizedToken; phrase: boolean; range?: PopupContextRange; context?: SavedWordContext } | null>(null);
   const token = contextLookup?.token ?? originalToken;
+  const context = contextLookup?.context ?? originalContext;
+  const readerTranslation = contextLookup?.context ? undefined : originalReaderTranslation;
+  const loadReaderTranslation = contextLookup?.context ? undefined : originalLoadReaderTranslation;
+  const linkUrl = contextLookup?.context ? undefined : originalLinkUrl;
   const extractPhrases = contextLookup?.phrase ?? originalExtractPhrases;
   const [recovered, setRecovered] = useState<string[] | null>(null);
   const displayedLemmas = recovered ?? token.lemmas.map(l => l.lemma);
@@ -151,12 +156,12 @@ export function DictionaryPopup({
   // Brief "copied" feedback for the surface-form copy button.
   const [copied, setCopied] = useState(false);
 
-  const replaceContextLookup = useCallback((next: LemmatizedToken, phrase: boolean, range?: PopupContextRange) => {
-    if (phrase === extractPhrases && (next === token || (next.text === token.text))) {
-      if (range) setContextLookup(previous => ({ token: previous?.token ?? next, phrase, range }));
+  const replaceContextLookup = useCallback((next: LemmatizedToken, phrase: boolean, range?: PopupContextRange, override?:SavedWordContext) => {
+    if (!override && phrase === extractPhrases && (next === token || (next.text === token.text))) {
+      if (range) setContextLookup(previous => ({ ...previous, token: previous?.token ?? next, phrase, range }));
       return;
     }
-    setContextLookup({ token: next, phrase, range });
+    setContextLookup(previous=>({ token: next, phrase, range, context:override??previous?.context }));
     setEntries([]);
     setPhraseCards([]);
     setPhraseLoading(false);
@@ -168,6 +173,8 @@ export function DictionaryPopup({
   }, [token, extractPhrases]);
   const lookupContextToken = useCallback((next: LemmatizedToken, range?: PopupContextRange) =>
     replaceContextLookup(next, false, range), [replaceContextLookup]);
+  const lookupGeneratedToken = useCallback((next:LemmatizedToken,snippet:string)=>
+    replaceContextLookup(next,false,undefined,{form:next.text,text:snippet,...snippetContext('generated','AI generated')}),[replaceContextLookup]);
   const lookupContextSelection = useCallback((text: string, range?: PopupContextRange) =>
     replaceContextLookup({ text, lemmas: [] }, true, range), [replaceContextLookup]);
 
@@ -562,7 +569,7 @@ export function DictionaryPopup({
   const exact = choices.find(item => isExactPopupHead(token.text, item.entry.head, l2Code))?.entry;
   const mergeHeader = !!active && choices.length === 1 && exact === active.entry;
   const headerAction = 'inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-foreground hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring';
-  const entrySaveContext = context ? { ...context, form: token.text } : { form: token.text, text: '' };
+  const entrySaveContext = context ? { ...context, form: token.text } : { form: token.text, text: '', ...snippetContext('dictionary','Dictionary') };
   const surfacePron = token.pronunciation || (extractPhrases && phrasePronunciation) ||
     (exact && formatPronunciation(exact, l2Code));
   const sentence = context?.text ? (
@@ -693,7 +700,7 @@ export function DictionaryPopup({
             </>
           ) : null}
           {(active || sentence || (!loading && !phraseLoading)) && (
-            <ExplanationLookupContext.Provider value={lookupContextToken}>
+            <ExplanationLookupContext.Provider value={lookupGeneratedToken}>
               <DictionaryEntryTabs entry={active?.entry} embedded
               fallbackTerm={!active && !loading && !phraseLoading ? token.text : undefined}
               l2Code={l2Code} l1Code={l1Code} contextPanel={sentence}
@@ -815,7 +822,7 @@ function PopupSearch({ l2, l1 }: { l2: string; l1: string }) {
       <div role="status" className="text-sm text-muted-foreground">{busy ? t('msg.loading') : message}</div>
       {result ? <>
         <button className="text-sm text-primary" onClick={() => select(null)}>{t('action.all_results')}</button>
-        <DictionaryEntryCard popup entry={result} l2Code={l2} saveContext={{ form: result.head, text: '' }} />
+        <DictionaryEntryCard popup entry={result} l2Code={l2} saveContext={{ form: result.head, text: '', ...snippetContext('dictionary','Dictionary') }} />
         <DictionaryEntryTabs embedded entry={result} l2Code={l2} l1Code={l1} />
       </> : rows.map((entry, i) => (
         <button key={i} className="block w-full rounded-md p-2 text-start hover:bg-muted" onClick={() => select(entry)}>

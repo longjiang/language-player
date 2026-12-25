@@ -1,6 +1,6 @@
 'use client';
 import { useSession } from 'next-auth/react';
-import { webFileContext,sourceOwner,consumeSourceIntent,type SavedSourceIntent,resolveWebInternal,verifiedQuoteMatches } from '@/lib/saved-source-navigation';
+import { webFileContext,sourceOwner,consumeSourceIntent,type SavedSourceIntent,resolveWebInternal,verifiedQuoteMatches,savedSourcePdfPage } from '@/lib/saved-source-navigation';
 
 import { useReaderOverlay } from '@/hooks/use-reader-overlay';
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
@@ -457,7 +457,15 @@ export default function EpubPage() {
   useEffect(()=>{
     if(!sourceIntent||openingId!==null||sourceQuoteHandled.current)return;
     if(epub.openFailureId){setSourceLanding(false);setSourceNotice(t('msg.saved_source_unavailable'));return;}
-    if(epub.pdfDoc){sourceQuoteHandled.current=true;setSourceLanding(false);return;}
+    if(epub.pdfDoc){
+      // A one-page provisional shell is published before pdfInfo resolves.
+      // Keep navigation pending so the PDF panel never mounts at the resume
+      // page due to checking a saved page against that temporary count.
+      if(!epub.pdfDoc.pageCountReady)return;
+      sourceQuoteHandled.current=true;
+      if(sourceIntent.kind==='pdf'&&!epub.pdfDoc.fixedLayout&&savedSourcePdfPage(sourceIntent,epub.pdfDoc.pageCount)===undefined)setSourceNotice(t('msg.saved_source_quote_not_found'));
+      setSourceLanding(false);return;
+    }
     if(!epub.book||!epub.openBookId)return;
     sourceQuoteHandled.current=true;
     const book=epub.book;
@@ -1144,10 +1152,12 @@ export default function EpubPage() {
                 outline={epub.pdfDoc!.outline}
                 fileName={epub.fileName ?? 'book.pdf'}
                 sourceId={epub.pdfDoc!.id}
-                initialPage={sourceIntent?.context.source?.location?.kind==='page'
-                  ? Math.max(1,Math.min(epub.pdfDoc!.pageCount,sourceIntent.context.source.location.page))
-                  : sourceIntent?.pageHint ? Math.max(1,Math.min(epub.pdfDoc!.pageCount,sourceIntent.pageHint)) : epub.pdfDoc!.page}
-                savedSourceQuote={sourceIntent?.context.text}
+                initialPage={sourceIntent?.kind==='pdf'&&!epub.pdfDoc!.fixedLayout
+                  ? (savedSourcePdfPage(sourceIntent,epub.pdfDoc!.pageCount)??epub.pdfDoc!.page)
+                  : sourceIntent?.context.source?.location?.kind==='page'
+                    ? Math.max(1,Math.min(epub.pdfDoc!.pageCount,sourceIntent.context.source.location.page))
+                    : sourceIntent?.pageHint ? Math.max(1,Math.min(epub.pdfDoc!.pageCount,sourceIntent.pageHint)) : epub.pdfDoc!.page}
+                savedSourceQuote={sourceIntent?.kind==='pdf'&&!epub.pdfDoc!.fixedLayout?undefined:sourceIntent?.context.text}
                 onPageChange={(page) => { revealOverlay(); void epub.savePdfPage(page); }}
                 onOriginalChange={setPdfOriginal}
                 revealOverlay={revealOverlay}

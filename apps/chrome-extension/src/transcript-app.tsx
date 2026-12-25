@@ -10,7 +10,7 @@ import React, { useEffect, useState, useRef, useCallback, useMemo } from 'react'
 import type { DictionaryEntry, LemmatizedToken } from '@langplayer/shared';
 import { glyphLangTag } from '@langplayer/shared';
 import { decideAutoScroll, EDGE_MARGIN, SCROLL } from '@langplayer/shared';
-import { buildRuby, baseCode, subscribeToCache, enqueueLookupWords, sentenceContaining, shouldShowPhonetics, isRTL, katakanaToHiragana, mergePhraseTokens, getCachedEntryById, rubyReading, getCachedEntries, resolveByeonggi } from '@langplayer/utils';
+import { buildRuby, baseCode, subscribeToCache, enqueueLookupWords, shouldShowPhonetics, isRTL, katakanaToHiragana, mergePhraseTokens, getCachedEntryById, rubyReading, getCachedEntries, resolveByeonggi } from '@langplayer/utils';
 import type { RubySegment } from '@langplayer/utils';
 import { Ellipsis } from './components/Icons';
 import { ProBanner } from './components/ProBanner';
@@ -24,6 +24,7 @@ import { useSubscription } from './use-subscription';
 import { useLazyCueWindow, computeCueWindow, WINDOW_LOOKAHEAD_LINES } from './lazy-window';
 import { useSelectionPopup, type TextSelectionInfo } from './use-selection-popup';
 import { SelectionTooltip } from './components/SelectionTooltip';
+import { alignSourceOffsets, capturedSentence } from './source-capture-anchor';
 import type { SubCue } from './use-translate-lines';
 import { t, getLocaleVersion, log, logwarn, logerr } from './i18n';
 import { applySpeechToUtterance, loadSpeechSettings, DEFAULT_PLAYBACK } from './extension-settings';
@@ -131,7 +132,7 @@ interface TokenizedLineProps {
   /** SPEC-135 karaoke visual: 0–1 progress through this line. */
   karaokeProgress?: number;
   onClickLine: () => void;
-  onTokenClick: (token: LemmatizedToken) => void;
+  onTokenClick: (token: LemmatizedToken, sourceOffset?: number) => void;
   /** Bumped when the shared dictionary cache is populated (batch lookup). */
   cacheVersion?: number;
   /** Enable drag-select → dictionary lookup (SPEC-033 web parity). */
@@ -285,6 +286,8 @@ const TokenizedLine: React.FC<TokenizedLineProps> = React.memo(
       return () => observer.disconnect();
     }, [visible, text]);
 
+    const sourceOffsets=useMemo(()=>alignSourceOffsets(text,displayTokens??[]),[text,displayTokens]);
+
     // ── Render: TOKENS → raw (not queued) → pulsating (queued) → hidden
     return (
       <>
@@ -318,7 +321,7 @@ const TokenizedLine: React.FC<TokenizedLineProps> = React.memo(
                 useTraditional={useTraditional}
                 isKaraokeSpoken={karaokeWeights ? karaokeProgress! >= karaokeWeights[i]! : undefined}
                 onClickLine={onClickLine}
-                onTokenClick={onTokenClick}
+                onTokenClick={(clicked)=>onTokenClick(clicked,sourceOffsets[i])}
                 cacheVersion={cacheVersion}
               />
             );
@@ -612,7 +615,7 @@ interface CueLineProps {
   /** SPEC-135 karaoke visual: 0–1 progress through the active line. */
   karaokeProgress?: number;
   onSeekTo: (timeSec: number) => void;
-  onTokenClick: (token: LemmatizedToken, cue: SubtitleCue) => void;
+  onTokenClick: (token: LemmatizedToken, cue: SubtitleCue, sourceOffset?:number) => void;
   /** L1 translation text (empty string if not available/disabled) */
   translation: string;
   /** SPEC-135 EXT-13: translation for this line is still in flight — render a
@@ -713,8 +716,8 @@ const CueLine: React.FC<CueLineProps> = React.memo(
     const minutes = Math.floor(cue.start / 60);
     const seconds = Math.floor(cue.start % 60);
 
-    const handleTokenClickWithCue = useCallback((token: LemmatizedToken) => {
-      onTokenClick(token, cue);
+    const handleTokenClickWithCue = useCallback((token: LemmatizedToken, sourceOffset?:number) => {
+      onTokenClick(token, cue, sourceOffset);
     }, [cue, onTokenClick]);
 
     return (
@@ -1071,8 +1074,8 @@ export const TranscriptAppInner: React.FC<TranscriptAppProps> = ({
     onSeekTo(timeSec);
   }, [onDictionaryOpen, onLineExplainOpen, onSeekTo]);
 
-  const handleTokenClick = useCallback((token: LemmatizedToken, cue: SubtitleCue) => {
-    log('Token clicked:', token.text, token.lemmas.map(l => l.lemma));
+  const handleTokenClick = useCallback((token: LemmatizedToken, cue: SubtitleCue, sourceOffset?:number) => {
+    log('Token clicked');
     // Tokenization (and its /dictionary/lookup-batch) ran in THIS context, so
     // the shared cache is warm here but empty in the modal iframe — carry the
     // entries across with the request (ARCH-019).
@@ -1081,10 +1084,7 @@ export const TranscriptAppInner: React.FC<TranscriptAppProps> = ({
     // SPEC-135 EXT-14: the popup's context card, the saved-word context and the
     // AI prompt all use the sentence containing the tapped token, not the whole
     // cue (web: sentenceForToken). A cue can hold several sentences.
-    const tokenOffset = cue.text.indexOf(token.text);
-    const tokenContext = tokenOffset >= 0
-      ? sentenceContaining(cue.text, tokenOffset, baseCode(l2Code))
-      : cue.text;
+    const tokenContext = capturedSentence(cue.text,token.text,sourceOffset,baseCode(l2Code)).text;
     onDictionaryOpen?.({
       token,
       l1Code,
@@ -1114,10 +1114,8 @@ export const TranscriptAppInner: React.FC<TranscriptAppProps> = ({
   // selection within the line, matching the token-click path.
   const handleSelectionLookup = useCallback((selectedText: string, startOffset: number | null, sourceText: string, cue: SubtitleCue) => {
     if (!selectedText.trim()) return;
-    const contextText = startOffset !== null
-      ? sentenceContaining(sourceText, startOffset, baseCode(l2Code))
-      : sourceText;
-    log('Selection lookup:', selectedText, '| context:', contextText.slice(0, 60));
+    const contextText = capturedSentence(sourceText,selectedText,startOffset,baseCode(l2Code)).text;
+    log('Selection lookup:', {selectionLength:selectedText.length,contextLength:contextText.length});
     const selectionToken = { text: selectedText, lemmas: [] as LemmatizedToken['lemmas'] };
     const cache = collectLookupCache(selectionToken, l1Code, l2Code);
     onDictionaryOpen?.({

@@ -35,6 +35,22 @@ export function finishSavedSourceIntent(token: unknown): void {
   if (typeof token === 'string') intents.delete(token);
 }
 
+/** Keep the reader's captured sentence when dictionary detail is opened. The
+ * route carries only an opaque account/language/entry-scoped key. */
+const detailIntents = new Map<string,{owner:string;l2:string;entryId:string;context:SavedWordContext;expires:number}>();
+export function enqueueSavedContextDetail(owner:string,l2:string,entryId:string,context:SavedWordContext):string {
+  const now=Date.now();
+  for(const [key,value] of detailIntents)if(value.expires<=now)detailIntents.delete(key);
+  const token=`detail-${now.toString(36)}-${(++seq).toString(36)}-${Math.random().toString(36).slice(2)}`;
+  detailIntents.set(token,{owner,l2:baseCode(l2),entryId,context,expires:now+TTL_MS});
+  return token;
+}
+export function getSavedContextDetail(token:unknown,owner:string|undefined,l2:string,entryId:string):SavedWordContext|undefined {
+  if(typeof token!=='string'||!owner)return undefined;
+  const intent=detailIntents.get(token);
+  return intent&&intent.expires>Date.now()&&intent.owner===owner&&intent.l2===baseCode(l2)&&intent.entryId===entryId?intent.context:undefined;
+}
+
 export function makeMobileSource(title: string, resource: SavedSourceResource, location?: SavedSourceV1['location']): SavedSourceV1 | undefined {
   return createSavedWordSource({ version: 1, capturedVia: 'mobile', title, resource, ...(location ? { location } : {}) });
 }

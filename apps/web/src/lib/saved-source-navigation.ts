@@ -65,20 +65,60 @@ export function webPageContext(url: string, title: string): Partial<SavedWordCon
   const safe = canonicalSavedSourceUrl(url);
   return { textTitle:title,readerKind:'web',source:safe ? createSavedWordSource({
     version:1,capturedVia:'web',title,resource:{kind:'web',url:safe},
+    location:{kind:'web',fragment:new URL(url).hash||undefined},
   }) : undefined };
 }
-export function webVideoContext(id: string | undefined, title: string | undefined, seconds: number | undefined): Partial<SavedWordContext> {
+export function webVideoContext(id: string | undefined, title: string | undefined, seconds: number | undefined, duration?:number): Partial<SavedWordContext> {
   return { youtube_id:id,videoTitle:title,starttime:seconds, source:id ? createSavedWordSource({
     version:1,capturedVia:'web',title:title || 'Video',resource:{kind:'youtube',videoId:id},
     location: typeof seconds === 'number' && Number.isFinite(seconds) && seconds >= 0
-      ? {kind:'cue',startMs:Math.round(seconds*1000)} : undefined,
+      ? {kind:'cue',startMs:Math.round(seconds*1000),...(typeof duration==='number' && Number.isFinite(duration) && duration>=0 ? {endMs:Math.round((seconds+duration)*1000)} : {})} : undefined,
   }) : undefined };
 }
 export function snippetContext(category: Extract<SavedSourceV1['resource'], {kind:'other'}>['category'], title: string): Partial<SavedWordContext> {
   return { textTitle:title, source:createSavedWordSource({version:1,capturedVia:'web',title,resource:{kind:'other',category}}) };
 }
+/** Keep source identity and advance a block-relative locator to the clicked
+ * UTF-16 offset; never guess when the token range is unavailable. */
+export function webLookupContext(context:Partial<SavedWordContext>|undefined, offset?:number|null):Partial<SavedWordContext> {
+  if(!context)return {};
+  const fallback=context.youtube_id&&!context.source?webVideoContext(context.youtube_id,context.videoTitle,context.starttime):{};
+  const base={...context,...fallback};
+  const source=base.source, location=source?.location;
+  if(!source||!location||typeof offset!=='number'||!Number.isSafeInteger(offset)||offset<0)return base;
+  if(location.kind==='note')return {...base,source:{...source,location:{...location,offset:(location.offset??0)+offset}}};
+  if(location.kind==='epub')return {...base,source:{...source,location:{...location,portable:{...location.portable,offset:location.portable.offset+offset}}}};
+  return base;
+}
+/** Original-page PDF selection boxes are already normalized to the physical
+ * page, not the viewport. Save their bounding region when available. */
+export function webPdfRegionContext(context:Partial<SavedWordContext>, bounds:ReadonlyArray<{x:number;y:number;width:number;height:number}>):Partial<SavedWordContext> {
+  const source=context.source,location=source?.location;
+  if(!source||location?.kind!=='page'||!bounds.length)return context;
+  const x=Math.min(...bounds.map(b=>b.x)),y=Math.min(...bounds.map(b=>b.y));
+  const right=Math.max(...bounds.map(b=>b.x+b.width)),bottom=Math.max(...bounds.map(b=>b.y+b.height));
+  const valid=createSavedWordSource({...source,location:{...location,region:{x,y,width:right-x,height:bottom-y}}});
+  return valid?{...context,source:valid}:context;
+}
+/** New non-reader saves without a contextual origin are self-contained snippets.
+ * Do not overwrite existing old reader provenance or unknown future schemas. */
+export function ensureWebSaveContext(context:SavedWordContext):SavedWordContext {
+  if(context.source||context.readerKind||context.youtube_id||context.videoTitle||context.textTitle?.trim())return context;
+  return {...context,...snippetContext('unknown',context.textTitle?.trim()||'Text')};
+}
 type Candidate = {kind:ReaderKind;id:string;title?:string;bookTitle?:string;fileName?:string;aliases?:string[];sha256?:string;local:boolean;remote:boolean;coverUrl?:string;coverFileId?:string};
 type Resolved = {kind:ReaderKind;id:string;sha256?:string;cloudOnly:boolean;pageHint?:number;displayTitle?:string;coverUrl?:string;coverFileId?:string;source:SavedSourceV1|undefined};
+/** Prefer validated shelf MIME; older generic MIME rows may use the actual
+ * filename extension to distinguish PDF and EPUB. */
+function ebookKind(mime:string,fileName:string|null|undefined):'epub'|'pdf' {
+  const declared=mime.trim().toLowerCase().split(';')[0];
+  if(declared==='application/pdf')return 'pdf';
+  if(declared==='application/epub+zip')return 'epub';
+  return /\.pdf$/i.test(fileName??'')?'pdf':'epub';
+}
+function cloudBookAliases(item:{title:string;fileName?:string|null;bookTitle?:string|null}):string[]{
+  return [item.title,item.fileName,item.bookTitle].filter((v):v is string=>!!v?.trim());
+}
 const pending = new Map<string,Promise<Candidate[]>>();
 /** Coalesce simultaneous card loads but never cache across account changes.
  * Cloud failures fail closed for legacy-title matches (can't establish uniqueness). */
@@ -97,18 +137,19 @@ async function candidates(kind:ReaderKind,l2:string,owner:string):Promise<Candid
       for(const i of gallery?.entries??[]) out.push({kind,id:i.id,title:i.title??i.name,fileName:i.name,sha256:i.sha256,coverUrl:i.dataUrl,local:true,remote:false});
     }else{
       const books=await listEpubs();
-      for(const b of books)if((b.format??'epub')===kind && (!b.language||b.language.split('-')[0]===l2.split('-')[0])){
-        out.push({kind,id:b.id,fileName:b.fileName,title:b.bookTitle??b.fileName,bookTitle:b.bookTitle??undefined,aliases:[b.fileName.replace(/\.(epub|pdf)$/i,'')],sha256:hashPattern.test(b.id)?b.id:undefined,local:!b.unavailable,remote:false,coverUrl:b.coverUrl??undefined});
+      for(const b of books)if((b.format??(/\.pdf$/i.test(b.fileName)?'pdf':'epub'))===kind && (!b.language||b.language.split('-')[0]===l2.split('-')[0])){
+        out.push({kind,id:b.id,fileName:b.fileName,title:b.bookTitle??b.fileName,bookTitle:b.bookTitle??undefined,sha256:hashPattern.test(b.id)?b.id:undefined,local:!b.unavailable,remote:false,coverUrl:b.coverUrl??undefined});
       }
     }
     if(owner!=='anonymous'){
       const list=await listShelf(kind==='image'?'image':'ebook');
       for(const item of list.items){
-        const fileKind = item.kind==='image'?'image':item.mime==='application/pdf'?'pdf':'epub';
+        const fileKind = item.kind==='image'?'image':ebookKind(item.mime,item.fileName);
         if(fileKind!==kind || (item.l2 && item.l2.split('-')[0]!==l2.split('-')[0]))continue;
         const existing=out.find(c=>c.sha256===item.sha256);
-        if(existing){existing.remote=true;existing.bookTitle ||= item.bookTitle??undefined;existing.coverFileId ||= item.coverFileId??undefined;existing.aliases=[...(existing.aliases??[]),item.title??'',item.fileName??'',item.bookTitle??''];}
-        else out.push({kind,id:item.sha256,title:item.bookTitle||item.title||item.fileName||undefined,bookTitle:item.bookTitle??undefined,fileName:item.fileName??undefined,sha256:item.sha256,local:false,remote:true,coverFileId:item.coverFileId??undefined});
+        const aliases=fileKind==='image'?[item.title,item.fileName??'',item.bookTitle??'']:cloudBookAliases(item);
+        if(existing){existing.remote=true;existing.bookTitle ||= item.bookTitle??undefined;existing.coverFileId ||= item.coverFileId??undefined;existing.aliases=[...(existing.aliases??[]),...aliases];}
+        else out.push({kind,id:item.sha256,title:item.bookTitle||item.title||item.fileName||undefined,bookTitle:item.bookTitle??undefined,fileName:item.fileName??undefined,aliases,sha256:item.sha256,local:false,remote:true,coverFileId:item.coverFileId??undefined});
       }
     }
     return out;
@@ -151,6 +192,14 @@ export async function resolveWebInternal(ctx:SavedWordContext,l2:string,owner:st
   return {kind,id:candidate.id,sha256:candidate.sha256,cloudOnly:!candidate.local&&candidate.remote,pageHint,displayTitle:kind==='epub'?bookBibliographicDisplay(candidate).title||undefined:undefined,coverUrl:candidate.coverUrl,coverFileId:candidate.coverFileId,source:info.source};
 }
 export type SavedSourceIntent={owner:string;expires:number;kind:ReaderKind;id:string;sha256?:string;cloudOnly:boolean;pageHint?:number;context:SavedWordContext};
+/** A PDF source opens its saved true physical page; an invalid or missing
+ * hint must not be clamped and misrepresented as a successful page match. */
+export function savedSourcePdfPage(intent: Pick<SavedSourceIntent,'context'|'pageHint'>|null|undefined,pageCount:number):number|undefined {
+  if(!intent)return undefined;
+  const location=intent.context.source?.location;
+  const page=location?.kind==='page'?location.page:intent.pageHint;
+  return Number.isSafeInteger(page)&&page!>=1&&page!<=pageCount?page:undefined;
+}
 export function prepareInternalSourcePath(resolved:Resolved,ctx:SavedWordContext,owner:string,l1:string,l2:string):string|null{
   if(!owner)return null;
   const token=safeUuid();if(!token)return null;

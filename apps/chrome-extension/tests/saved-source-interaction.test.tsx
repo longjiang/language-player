@@ -15,17 +15,21 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 describe('extension context click boundary', () => {
-  it('tapping a word sends the saved context including source, not navigation', () => {
+  it('compact saved sentence is passive text with bold target only; navigation is separate', () => {
     const context: SavedWordContext = {form:'Hola', text:'Hola amigo.', source:{version:1,title:'Article',capturedVia:'extension',resource:{kind:'web',url:'https://example.org/article'}}};
-    const lookup = vi.fn();
-    const {getByRole} = render(<SavedContextCard context={context} wordId="example" timestamp={123456} l1Code="en" l2Code="es" glyphLang="es" onLookupWord={lookup}/>);
-    fireEvent.click(getByRole('button',{name:'amigo'}));
-    expect(lookup).toHaveBeenCalledWith('amigo','Hola amigo.',context);
+    const {getByRole,container,queryByRole} = render(<SavedContextCard context={context} wordId="example" timestamp={123456} l1Code="en" l2Code="es" glyphLang="es"/>);
+    const sentence=container.querySelector('.lpv-saved-context-text')!;
+    expect(sentence.textContent).toBe(context.text);
+    expect(sentence.children.length).toBe(1);
+    expect(sentence.querySelector('strong')?.textContent).toBe('Hola');
+    expect(sentence.querySelector('a,button')).toBeNull();
+    expect(sentence.getAttribute('title')).toBe(context.text);
+    expect(queryByRole('button')).toBeNull();
     const link = getByRole('link');
     expect(link.getAttribute('href')).toBe('https://example.org/article');
     expect(link.getAttribute('target')).toBe('_blank');
     expect(link.getAttribute('rel')).toContain('noreferrer');
-    expect(link.contains(getByRole('button',{name:'amigo'}))).toBe(false);
+    expect(link.contains(sentence)).toBe(false);
   });
   it('a clicked AI word carries just the sentence within its ticked span, not an entire response', () => {
     const lookup = vi.fn();

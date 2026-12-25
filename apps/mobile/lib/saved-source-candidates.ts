@@ -8,6 +8,7 @@ import { loadImageGallery } from '@/lib/image-reader-store';
 import { getCachedNotesList } from '@/lib/notes-storage';
 import { baseCode } from '@langplayer/utils';
 import { mobileLocalHandle } from './saved-source-local';
+import { shelfEbookKind, shelfEbookAliases } from './shelf-book-source';
 import type { SourceCandidate } from './saved-source-navigation';
 
 /** Share short-lived metadata reads across cards. Cache keys are scoped to the
@@ -36,7 +37,7 @@ export function loadSavedSourceCandidates(context:SavedWordContext,owner:string,
     if(kind==='image'||unknown) candidates.push(...((await loadImageGallery(primary))?.entries.map(im=>({kind:'image' as const,id:im.id,title:im.title??undefined,fileName:im.name,sha256:im.sha256,coverUri:im.uri,addedAt:im.addedAt}))??[]));
     if(kind==='epub'||kind==='pdf'||unknown) candidates.push(...(await listEpubs()).filter(b=>!b.unavailable&&(!b.language||baseCode(b.language)===primary)).flatMap(b=>{
       const actual=b.format==='pdf'||/\.pdf$/i.test(b.fileName)?'pdf':'epub';
-      return unknown||actual===kind?[{kind:actual as 'pdf'|'epub',id:b.id,title:b.title,bookTitle:b.bookTitle??undefined,fileName:b.fileName,aliases:b.bookTitle?[b.bookTitle]:[],sha256:b.bookId,coverUri:b.coverUrl??undefined,addedAt:b.addedAt}]:[];
+      return unknown||actual===kind?[{kind:actual as 'pdf'|'epub',id:b.id,title:b.title,bookTitle:b.bookTitle??undefined,fileName:b.fileName,aliases:shelfEbookAliases(b),sha256:b.bookId,coverUri:b.coverUrl??undefined,addedAt:b.addedAt}]:[];
     }));
     await Promise.all(candidates.map(async c=>{
       const addedAt=(c as SourceCandidate&{addedAt?:number}).addedAt;
@@ -48,9 +49,9 @@ export function loadSavedSourceCandidates(context:SavedWordContext,owner:string,
         const {items}=await listShelf(shelfKind);
         for(const item of items){
           if(item.l2&&baseCode(item.l2)!==primary)continue;
-          const actual=item.kind==='image'?'image':item.mime==='application/pdf'||/\.pdf$/i.test(item.fileName??'')?'pdf':'epub';
+          const actual=item.kind==='image'?'image':shelfEbookKind(item.mime,item.fileName);
           if(!unknown&&actual!==kind)continue;
-          candidates.push({kind:actual,id:item.sha256,title:item.title,bookTitle:item.bookTitle??undefined,fileName:item.fileName??undefined,aliases:item.bookTitle?[item.bookTitle]:[],sha256:item.sha256,cloud:true,coverFileId:item.coverFileId??undefined});
+          candidates.push({kind:actual,id:item.sha256,title:item.title,bookTitle:item.bookTitle??undefined,fileName:item.fileName??undefined,aliases:actual==='image'?[item.title,item.fileName??'',item.bookTitle??'']:shelfEbookAliases(item),sha256:item.sha256,cloud:true,coverFileId:item.coverFileId??undefined});
         }
       }
     }catch{if(!info.source)return [];}

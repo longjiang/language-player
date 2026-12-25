@@ -1,5 +1,7 @@
 'use client';
 
+import { ensureWebSaveContext } from '@/lib/saved-source-navigation';
+
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
@@ -111,17 +113,19 @@ export function SaveButton({ wordId, head, entry, partOfSpeech, context, forms, 
     // tokens, so storing the head here makes a kana surface in the sentence
     // un-highlightable (しかる + べき never match 然るべき).
     const surfaceForm = context.form || head;
+    const savedContext = ensureWebSaveContext(context);
+    const now = Date.now();
     saveWord(l2Code, {
       id: wordId,
       entrySnapshot: createSavedEntrySnapshot(wordId, l2Code, l1.code, entry),
       forms: allForms,
-      date: Date.now(),
-      context,
+      date: now,
+      context: savedContext,
       instances: [
         {
-          timestamp: Date.now(),
+          timestamp: now,
           form: surfaceForm,
-          context,
+          context: savedContext,
         },
       ],
     });

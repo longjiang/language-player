@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { readerSpeechScrollTarget, readerSpeechSentences, readerSpeechFirstSentences, useReaderPlayback, type ReaderSpeechCallbacks, type ReaderSpeechPage, type ReaderSpeechSession } from './reader-playback';
+import { readerSpeechScrollTarget, readerSpeechSentences, readerSpeechFirstSentences, readerSpeechHighlightRange, useReaderPlayback, type ReaderSpeechCallbacks, type ReaderSpeechPage, type ReaderSpeechSession } from './reader-playback';
 
 function setup(session?: ReaderSpeechSession) {
   const speak = vi.fn((_text: string, _code: string, _rate?: number, _callbacks?: ReaderSpeechCallbacks) => session);
@@ -484,4 +484,15 @@ describe('automatic ten-page safety cap', () => {
     expect(next).toHaveBeenCalledTimes(9);
     expect(view.result.current.state).toBeNull();
   });
+});
+
+
+it('keeps a paused sentence highlight only on its matching current page and block', () => {
+  const block={id:'0:1',blockId:'0',text:'hola',start:3,end:7,page:2,playing:true};
+  expect(readerSpeechHighlightRange(block,false,2,'0')).toEqual({start:3,end:7});
+  expect(readerSpeechHighlightRange({...block,playing:false},false,2,'0')).toEqual({start:3,end:7});
+  expect(readerSpeechHighlightRange(block,true,2,'0')).toBeUndefined();
+  expect(readerSpeechHighlightRange(block,false,3,'0')).toBeUndefined();
+  expect(readerSpeechHighlightRange(block,false,2,'1')).toBeUndefined();
+  expect(readerSpeechHighlightRange(null,false,2,'0')).toBeUndefined();
 });

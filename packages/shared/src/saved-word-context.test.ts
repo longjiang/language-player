@@ -163,3 +163,44 @@ it('preserves valid Netflix episode metadata without using it for identity or in
   expect(formatSavedSourceEpisode(validateSavedWordSource(v1({kind:'external-video',provider:'netflix',url:'https://www.netflix.com/watch/123',seasonNumber:-1,episodeNumber:1.2})))).toBe('');
   expect(savedOccurrenceIdentity(base.form,withSource(s))).toBe(savedOccurrenceIdentity(base.form,withSource(v1({kind:'external-video',provider:'netflix',url:'https://www.netflix.com/watch/123'},{kind:'cue',startMs:2000}))));
 });
+
+import { splitSavedContextEmphasis } from './saved-word-context';
+describe('passive saved context emphasis', () => {
+  it('matches exact surface case-insensitively and preserves the complete sentence', () => {
+    const text='Empezaba bailar cuando ella empezaba.';
+    const parts=splitSavedContextEmphasis(text,'empezaba');
+    expect(parts.map(p=>p.text).join('')).toBe(text);
+    expect(parts.filter(p=>p.emphasis).map(p=>p.text)).toEqual(['Empezaba','empezaba']);
+  });
+  it('only matches whole saved word, and treats punctuation literally', () => {
+    expect(splitSavedContextEmphasis('Una casa, casas y casa.','casa').filter(p=>p.emphasis).map(p=>p.text)).toEqual(['casa','casa']);
+    expect(splitSavedContextEmphasis('C++ and C.','C++').filter(p=>p.emphasis).map(p=>p.text)).toEqual(['C++']);
+    expect(splitSavedContextEmphasis('Text','not present')).toEqual([{text:'Text',emphasis:false}]);
+  });
+  it('matches exact saved phrases and contiguous CJK text without an NLP tokenizer', () => {
+    expect(splitSavedContextEmphasis('Voy a casa de nuevo.','a casa').filter(p=>p.emphasis).map(p=>p.text)).toEqual(['a casa']);
+    expect(splitSavedContextEmphasis('今天我学习中文。','学习').filter(p=>p.emphasis).map(p=>p.text)).toEqual(['学习']);
+    expect(splitSavedContextEmphasis('Texto','')).toEqual([{text:'Texto',emphasis:false}]);
+  });
+});
+
+
+describe('legacy validated file suffix equivalence',()=>{
+  const base={form:'palabra',text:'Una palabra.',readerKind:'pdf' as const};
+  const pdf={kind:'pdf' as const,id:'pdf',title:'Ficción',fileName:'Título de prueba',sha256:'a'.repeat(64)};
+  it('matches both extensionless historical filenames and extensionless saved labels with NFC normalization',()=>{
+    expect(findLegacySavedSource({...base,textTitle:'Título de prueba.pdf — Page 20'},[pdf])?.candidate.id).toBe('pdf');
+    expect(findLegacySavedSource({...base,textTitle:'Título de prueba'},[{...pdf,fileName:'Título de prueba.PDF'}])?.candidate.id).toBe('pdf');
+  });
+  it('refuses an ambiguity between exact and extension-equivalent different PDFs, but deduplicates identical digests',()=>{
+    const exact={...pdf,id:'other',fileName:'Título de prueba.pdf',sha256:'b'.repeat(64)};
+    expect(findLegacySavedSource({...base,textTitle:'Título de prueba.pdf'},[pdf,exact])).toBeNull();
+    expect(findLegacySavedSource({...base,textTitle:'Título de prueba.pdf'},[pdf,{...exact,sha256:pdf.sha256}])).not.toBeNull();
+  });
+  it('does not conflate declared PDF/EPUB or different image formats',()=>{
+    expect(findLegacySavedSource({...base,textTitle:'Título de prueba.pdf'},[{...pdf,kind:'epub'}])).toBeNull();
+    const img={kind:'image' as const,id:'img',fileName:'Foto.jpg'};
+    expect(findLegacySavedSource({form:'foto',text:'Foto',readerKind:'image',textTitle:'Foto'},[img])?.candidate.id).toBe('img');
+    expect(findLegacySavedSource({form:'foto',text:'Foto',readerKind:'image',textTitle:'Foto.png'},[img])).toBeNull();
+  });
+});

@@ -7,6 +7,7 @@ import { useT } from '@/hooks/use-t';
 import { useLanguage } from '@/providers/language-provider';
 import { useSettingsContext } from '@/providers/settings-provider';
 import { useInstructionTranslation } from '@/components/textbook/use-instruction-translation';
+import { snippetContext } from '@/lib/saved-source-navigation';
 import { TokenizedText } from '@/components/tokenized-text';
 import { useGrammarTranslation } from '@/components/grammar/use-grammar-translation';
 import { useGrammarItem, type GrammarItemRow } from '@/components/grammar/use-grammar-item';
@@ -66,7 +67,7 @@ export function FocusOnFormSection({ points }: { points: FocusOnFormPoint[] }) {
         {t('title.focus_on_form')}
       </h2>
       <div className="mt-4 text-sm text-foreground">
-        <TokenizedText text={TBLT_HSK4_FOCUS_ON_FORM_INSTRUCTION} l2Code={l2.code} />
+        <TokenizedText context={snippetContext('grammar','Grammar')} text={TBLT_HSK4_FOCUS_ON_FORM_INSTRUCTION} l2Code={l2.code} />
       </div>
       {instructionTranslation && (
         <p className="mt-1 text-xs text-muted-foreground">{instructionTranslation}</p>
@@ -140,7 +141,7 @@ function GrammarChip({
           <BookOpen className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />
         )}
         <span className="min-w-0 text-sm font-medium text-foreground">
-          <TokenizedText text={title} l2Code={l2.code} highlightForms={highlight} />
+          <TokenizedText context={snippetContext('grammar','Grammar')} text={title} l2Code={l2.code} highlightForms={highlight} />
         </span>
       </span>
       {showTitleTranslation && (
@@ -156,7 +157,7 @@ function GrammarChip({
             •
           </span>
           <span className="min-w-0 flex-1">
-            <TokenizedText text={example} l2Code={l2.code} highlightForms={highlight} />
+            <TokenizedText context={snippetContext('grammar','Grammar')} text={example} l2Code={l2.code} highlightForms={highlight} />
             {showExampleTranslation && (
               <span className="mt-0.5 block text-xs italic text-muted-foreground">
                 {exampleTranslation}

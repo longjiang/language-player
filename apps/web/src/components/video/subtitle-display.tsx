@@ -565,7 +565,7 @@ export function SubtitleDisplay({ watch, showLimit, youtubeId, currentTime, vide
                     limit: isPro ? Infinity : FREE_TRANSCRIPT_LINES,
                     notes: !!notes?.length,
                   }}
-                  context={videoTitle ? { videoTitle } : undefined}
+                  context={webVideoContext(youtubeId,videoTitle,bandActiveLine?.starttime,bandActiveLine?.duration)}
                 />
               </div>
             </TextActionMenu>
@@ -670,7 +670,7 @@ export function SubtitleDisplay({ watch, showLimit, youtubeId, currentTime, vide
                   notes: !!notes?.length,
                 }}
                 selectionDictionary
-                context={webVideoContext(youtubeId,videoTitle,shownLine.starttime)}
+                context={webVideoContext(youtubeId,videoTitle,shownLine.starttime,shownLine.duration)}
               />
             </div>
           </TextActionMenu>
@@ -777,7 +777,7 @@ export function SubtitleDisplay({ watch, showLimit, youtubeId, currentTime, vide
                       notes: !!notes?.length,
                     }}
                     selectionDictionary
-                    context={webVideoContext(youtubeId,videoTitle,line.starttime)}
+                    context={webVideoContext(youtubeId,videoTitle,line.starttime,line.duration)}
                   />
                 </div>
               </TextActionMenu>

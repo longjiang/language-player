@@ -1,3 +1,4 @@
+import { shelfEbookKind } from '@/lib/shelf-book-source';
 import { sha256FileHex } from '@/lib/book-hash';
 /**
  * The reader shelf for the mobile reader (SPEC-130).
@@ -154,7 +155,7 @@ export interface UseShelfResult {
  * records `format` — but the name should not lie.
  */
 function ebookExtForShelfItem(item: ShelfItem): 'pdf' | 'epub' {
-  return item.mime === 'application/pdf' ? 'pdf' : 'epub';
+  return shelfEbookKind(item.mime,item.fileName);
 }
 
 function localIdForShelfItem(item: ShelfItem): string {
@@ -166,7 +167,7 @@ function fileNameForShelfItem(item: ShelfItem): string {
   if (item.fileName) return item.fileName;
   const ext = ebookExtForShelfItem(item);
   const title = item.title.trim();
-  return title ? `${title}.${ext}` : `${item.sha256.slice(0, 8)}.${ext}`;
+  return title ? (/\.(epub|pdf)$/i.test(title)?title:`${title}.${ext}`) : `${item.sha256.slice(0, 8)}.${ext}`;
 }
 
 export function useShelf(booksOnly = false): UseShelfResult {

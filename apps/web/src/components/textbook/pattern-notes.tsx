@@ -2,7 +2,7 @@
 
 import React, { useMemo } from 'react';
 import { emphasisRanges, type PatternNotesStimulus } from '@langplayer/textbooks';
-import { TokenizedText } from '@/components/tokenized-text';
+import { TextbookTokenizedText as TokenizedText } from './textbook-tokenized-text';
 import { useLanguage } from '@/providers/language-provider';
 import { useSettingsContext } from '@/providers/settings-provider';
 import { DialoguePassage } from './dialogue-passage';

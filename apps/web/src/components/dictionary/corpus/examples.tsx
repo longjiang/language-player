@@ -11,6 +11,7 @@ import { Loader2, AlertCircle } from 'lucide-react';
 import { useCorpusFetch } from './use-corpus-fetch';
 import { useLazyTranslations } from '@/hooks/use-lazy-translations';
 import { renderInlineMarkdown } from '@/components/text-action-panels';
+import { snippetContext } from '@/lib/saved-source-navigation';
 import { TokenizedText } from '@/components/tokenized-text';
 import { TextActionMenu } from '@/components/text-action-menu';
 
@@ -109,6 +110,7 @@ export function CorpusExamples({ word, l2Code, l1Code = 'en', corpname = null, h
               <TextActionMenu text={display} l2Code={l2} l1Code={l1Code} noMargin alwaysShow>
                 <p lang={glyphLang} className="text-sm leading-relaxed text-foreground">
                   <TokenizedText
+                    context={snippetContext('corpus','Corpus')}
                     text={display}
                     l2Code={l2}
                     // 1rem base, scaled by the user's zoom setting

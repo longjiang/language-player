@@ -1,3 +1,4 @@
+import { initialPdfSourcePage } from '@/lib/pdf-saved-source';
 import { findSavedQuote, type SourceIntent } from '@/lib/saved-source-navigation';
 import type { PortableEpubLocation } from '@langplayer/utils';
 import { Alert } from 'react-native';
@@ -969,7 +970,7 @@ export function useEpub(l2Code?: string, options?: UseEpubOptions): UseEpubRetur
             outline: info.outline,
             title: info.title,
             // Resume where the reader left off (SPEC-089 § Reading position).
-            initialPage: opts?.sourceIntent ? Math.min(info.pageCount,Math.max(1,opts.sourceIntent.destination.pageHint ?? 1)) : meta.pdfPage && meta.pdfPage > 0 ? meta.pdfPage : 1,
+            initialPage: initialPdfSourcePage(info.pageCount,meta.pdfPage,opts?.sourceIntent?.destination.pageHint),
           });
           setOpenBookId(id);
           setCoverTapped(true);

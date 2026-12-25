@@ -291,6 +291,21 @@ export function describeSavedWordSource(ctx: SavedWordContext | null | undefined
 export interface LegacySavedSourceCandidate {
   kind:'note'|'epub'|'pdf'|'image'; id:string; title?:string;fileName?:string;aliases?:string[];sha256?:string;
 }
+/** Old saved titles or shelf filenames may omit the known file suffix.
+ * Treat one absent suffix as a representation difference, never two different
+ * suffixes or a guess about the kind. The caller still requires a unique
+ * distinct resource after checking both exact and suffix-equivalent labels. */
+function legacySourceTitleMatch(left:string,right:string,kind:LegacySavedSourceCandidate['kind']):boolean {
+  const a=normalizeSavedSourceTitle(left),b=normalizeSavedSourceTitle(right);
+  if(a===b)return true;
+  if(kind==='note')return false;
+  const extension=/\.(epub|pdf|png|jpe?g|webp|heic|gif|tiff?)$/i;
+  const ae=extension.exec(a),be=extension.exec(b);
+  if(!!ae===!!be)return false;
+  const ext=(ae??be)![1]!;
+  if(kind==='pdf'&&ext!=='pdf'||kind==='epub'&&ext!=='epub'||kind==='image'&&(ext==='pdf'||ext==='epub'))return false;
+  return (ae?a.slice(0,ae.index):a)===(be?b.slice(0,be.index):b);
+}
 export function findLegacySavedSource<T extends LegacySavedSourceCandidate>(ctx:SavedWordContext|null|undefined,candidates:T[]):{candidate:T;pageHint?:number}|null {
   if(!ctx||ctx.source!==undefined||!ctx.textTitle?.trim()||ctx.youtube_id||ctx.videoTitle)return null;
   const kind=knownReaderKind(ctx);
@@ -298,11 +313,10 @@ export function findLegacySavedSource<T extends LegacySavedSourceCandidate>(ctx:
   const name=ctx.textTitle;
   const parsed=legacyPageHint(name);
   const matches=(s:string)=>{
-    const key=normalizeSavedSourceTitle(s);
     const distinct=new Map<string,T>();
     for(const c of candidates){
       if(kind&&c.kind!==kind)continue;
-      if([c.title,c.fileName,...(c.aliases??[])].some(v=>v&&normalizeSavedSourceTitle(v)===key)){
+      if([c.title,c.fileName,...(c.aliases??[])].some(v=>v&&legacySourceTitleMatch(s,v,c.kind))){
         const k=c.sha256?c.kind+':'+c.sha256.toLowerCase():c.kind+':'+c.id;
         distinct.set(k,c);
       }
@@ -354,4 +368,31 @@ export function savedOccurrenceIdentity(form:string,ctx:SavedWordContext|null|un
   const tuple:unknown[]=[resource,form,normalizeSavedSourceQuote(ctx.text)];
   if((r.kind==='youtube'||r.kind==='external-video')&&source.location?.kind==='cue')tuple.push(source.location.startMs);
   return JSON.stringify(tuple);
+}
+
+/** Pure display-only emphasis of the stored surface/phrase. Preserve the exact
+ * original sentence and never tokenize, guess inflections, or issue requests.
+ * For whitespace-delimited scripts avoid matching inside a different word;
+ * scripts without reliable inter-word spaces support literal substrings. */
+export function splitSavedContextEmphasis(text: string, form: string | null | undefined): Array<{text:string;emphasis:boolean}> {
+  const target = form?.trim();
+  if (!text || !target) return [{text,emphasis:false}];
+  const escaped = Array.from(target).map(c => '\\^$.*+?()[]{}|'.includes(c) ? '\\' + c : c).join('');
+  const pattern = new RegExp(escaped,'giu');
+  const compactScript = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}]/u.test(target);
+  const startsWord = /^[\p{L}\p{N}\p{M}]/u.test(target);
+  const endsWord = /[\p{L}\p{N}\p{M}]$/u.test(target);
+  const result: Array<{text:string;emphasis:boolean}> = [];
+  let last = 0;
+  for (const hit of text.matchAll(pattern)) {
+    const start = hit.index!;
+    const end = start + hit[0].length;
+    if (!compactScript && (startsWord && /[\p{L}\p{N}\p{M}]$/u.test(text.slice(0,start)) ||
+      endsWord && /^[\p{L}\p{N}\p{M}]/u.test(text.slice(end)))) continue;
+    if (start > last) result.push({text:text.slice(last,start),emphasis:false});
+    result.push({text:hit[0],emphasis:true});
+    last = end;
+  }
+  if (last < text.length) result.push({text:text.slice(last),emphasis:false});
+  return result.length ? result : [{text,emphasis:false}];
 }

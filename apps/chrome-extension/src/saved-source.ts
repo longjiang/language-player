@@ -47,16 +47,18 @@ function finiteCue(start?: number, end?: number): SavedSourceV1['location'] {
 export function captureExtensionContext(input: CaptureInput): SavedWordContext {
   const { form, text, pageUrl, pageTitle, videoTitle, videoContext, generatedContext } = input;
   const base: SavedWordContext = { form, text: text?.trim() || form };
-  const title = (videoTitle || pageTitle || '').trim().replace(/[\x00-\x1f\x7f]/g, ' ').slice(0, 300);
+  // A browser title can be a URL; do not persist its private path or query.
+  const title = (videoTitle || pageTitle || '').trim().replace(/[\x00-\x1f\x7f]/g, ' ')
+    .replace(/https?:\/\/[^\s<>]+/gi,raw=>{try{return new URL(raw).hostname;}catch{return '';}}).slice(0,300);
   const make = (resource: SavedSourceV1['resource'], location?: SavedSourceV1['location']): SavedSourceV1 | undefined =>
     createSavedWordSource({ version: 1, title: title || (resource.kind === 'other' ? 'Text' : resource.kind === 'youtube' || resource.kind === 'external-video' ? 'Video' : 'Web page'), capturedVia: 'extension', resource, ...(location ? { location } : {}) });
   if (generatedContext) {
     const source = createSavedWordSource({ version: 1, title: 'Text', capturedVia: 'extension', resource: { kind: 'other', category: 'generated' } });
-    return { ...base, ...(source ? { source } : {}) };
+    return { ...base, text:base.text.length<=1000?base.text:form, ...(source ? { source } : {}) };
   }
   // Only the actual transcript request establishes video provenance. A word
   // tapped on a page that happens to host a movie is still page text.
-  const isVideo = videoContext === true || !!videoTitle || validTime(input.cueStartTime);
+  const isVideo = videoContext === true || (videoContext === undefined && (!!videoTitle || validTime(input.cueStartTime)));
   if (isVideo) {
     const location = finiteCue(input.cueStartTime, input.cueEndTime);
     const id = youtubeId(pageUrl);
@@ -85,6 +87,22 @@ export function captureExtensionContext(input: CaptureInput): SavedWordContext {
   }
   const source = make({ kind: 'other', category: 'unknown' });
   return { ...base, ...(source ? { source } : {}) };
+}
+
+/** Capture the actual route at subtitle acquisition, before asynchronous
+ * fetches can finish against a different SPA video. Never persist subtitle
+ * manifest URLs or their tokens. */
+export interface VideoCaptureSnapshot {pageUrl?:string;videoTitle?:string;key?:string}
+export function videoCaptureSnapshot(raw:string,title:string):VideoCaptureSnapshot {
+  const ctx=captureExtensionContext({form:'',videoContext:true,pageUrl:raw,videoTitle:title});
+  const resource=ctx.source?.resource;
+  if(resource?.kind==='youtube')return {pageUrl:'https://www.youtube.com/watch?v='+resource.videoId,videoTitle:ctx.videoTitle,key:'youtube:'+resource.videoId};
+  if(resource?.kind==='external-video')return {pageUrl:resource.url,videoTitle:ctx.videoTitle,key:resource.provider+':'+(resource.mediaId||resource.url)};
+  return {videoTitle:ctx.videoTitle};
+}
+export function verifiedVideoCaptureSnapshot(snapshot:VideoCaptureSnapshot,currentUrl:string):VideoCaptureSnapshot {
+  const current=videoCaptureSnapshot(currentUrl,'');
+  return snapshot.key&&current.key===snapshot.key?snapshot:{videoTitle:snapshot.videoTitle};
 }
 
 export interface ExtensionSourceDestination {

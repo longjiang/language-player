@@ -3,7 +3,7 @@
 import React from 'react';
 import { FilePenLine } from 'lucide-react';
 import { useBlankDraft } from './use-blank-draft';
-import { TokenizedText } from '@/components/tokenized-text';
+import { TextbookTokenizedText as TokenizedText } from './textbook-tokenized-text';
 import { useLanguage } from '@/providers/language-provider';
 import { useT } from '@/hooks/use-t';
 import { glyphEms } from '@langplayer/utils';

@@ -1,3 +1,4 @@
+import { splitReaderTranslationHighlights } from '@/lib/reader-sentence-highlight';
 /**
  * Per-line baseline-aligned translation for the side-by-side reader rows
  * (SPEC-082 web `AlignedTranslation` parity, mobile adaptation).
@@ -79,6 +80,8 @@ export interface AlignedTranslationProps {
   /** Active translation-sentence char range in `text` (SPEC-082 Task 4 tap
    *  highlight) — applied to whichever sliced lines it intersects. */
   highlight?: { start: number; end: number } | null;
+  /** Independent aligned speech and lookup ranges. */
+  highlights?: readonly {start:number;end:number}[];
 }
 
 /** Baseline offset from the L2 line's top. RN reports the per-line ascent in
@@ -106,7 +109,11 @@ function AlignedTranslationImpl({
   firstLineIndent = false,
   className = 'text-muted-foreground',
   highlight = null,
+  highlights,
 }: AlignedTranslationProps) {
+  const ranges=highlights??(highlight?[highlight]:[]);
+  const renderHighlighted=(value:string,offset=0)=>ranges.length
+    ?splitReaderTranslationHighlights(value,ranges,offset).map((part,i)=>part.highlighted?<Text key={i} className="text-highlight-foreground">{part.text}</Text>:part.text):value;
   const [probe, setProbe] = useState<ProbeState | null>(null);
   // The TRANSLATION font's raw single-line ascent. The wrapping probe below
   // pins `lineHeight: lh2`, so its reported per-line `ascender` includes the
@@ -163,7 +170,7 @@ function AlignedTranslationImpl({
   );
 
   if (!text || lh2 <= 0) {
-    return <Text className={className} style={{ textAlign, fontSize: trFontSize }}>{text}</Text>;
+    return <Text className={className} style={{ textAlign, fontSize: trFontSize }}>{renderHighlighted(text)}</Text>;
   }
 
   // Probe (hidden, out of flow) — same font and line box as the rows, so it
@@ -220,7 +227,7 @@ function AlignedTranslationImpl({
       <View>
         {probeEl}
         {naturalProbeEl}
-        <Text className={className} style={{ textAlign, fontSize: trFontSize, lineHeight: lh2 }}>{indentPrefix}{text}</Text>
+        <Text className={className} style={{ textAlign, fontSize: trFontSize, lineHeight: lh2 }}>{indentPrefix}{renderHighlighted(text)}</Text>
       </View>
     );
   }
@@ -257,7 +264,6 @@ function AlignedTranslationImpl({
           // the last L2 line and must keep the same pitch).
           log(`[AlignedTranslation] trLines=${probe!.lines.length} l2Lines=${l2Lines.length} overflow=${Math.max(0, probe!.lines.length - l2Lines.length)} pitch=${lh2} trFontSize=${trFontSize} l2Asc0=${lineBaselineOffset(l2Lines[0]!)} l2Asc1=${l2Prev} trNaturalAsc=${naturalAscent} shift0=${shift}`);
         }
-        const hl = highlight && highlight.start < off.end && highlight.end > off.start;
         // Mirror the L2 paragraph's first-line indent (one ideographic space at
         // the translation font size) on the FIRST line only — the probe
         // measured with it, so `indent + lineText` is exactly the line it
@@ -277,24 +283,7 @@ function AlignedTranslationImpl({
               style={{ textAlign, fontSize: trFontSize, marginTop: shift }}
             >
               {rowIndent}
-              {hl ? (
-                <>
-                  {off.start < highlight!.start && (
-                    <Text>{lineText.slice(0, highlight!.start - off.start)}</Text>
-                  )}
-                  <Text className="text-highlight-foreground">
-                    {lineText.slice(
-                      Math.max(0, highlight!.start - off.start),
-                      Math.min(lineText.length, highlight!.end - off.start),
-                    )}
-                  </Text>
-                  {highlight!.end < off.end && (
-                    <Text>{lineText.slice(highlight!.end - off.start)}</Text>
-                  )}
-                </>
-              ) : (
-                lineText
-              )}
+              {renderHighlighted(lineText,off.start)}
             </Text>
           </View>
         );

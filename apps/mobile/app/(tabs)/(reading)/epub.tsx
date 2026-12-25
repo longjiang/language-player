@@ -62,7 +62,7 @@ export default function EpubReaderScreen() {
   const { view, savedSource } = useLocalSearchParams<{ view?: string; savedSource?: string }>();
   const { user }=useAuth();
   const ownerRef=useRef(user?.id); ownerRef.current=user?.id;
-  const [sourceTarget,setSourceTarget]=useState<SourceIntent|null>(null);
+  const [sourceTarget,setSourceTarget]=useState<(SourceIntent&{routeToken:string})|null>(null);
   const sourceHandled=useRef<string|null>(null);
   const navigation = useNavigation();
   const { l1Lang, l2Lang } = useLanguage();
@@ -650,7 +650,7 @@ export default function EpubReaderScreen() {
         // incorrect downloaded resource into the source route.
         if(intent.destination.sha256 && await sha256FileHex(libraryFileUri(id))!==intent.destination.sha256)throw Error('identity mismatch');
         if(!valid())return;
-        setSourceTarget(intent);
+        setSourceTarget({...intent,routeToken:savedSource});
         await epub.refreshBooks();
         if(!valid())return;
         await handleOpenBook(id,{sourceIntent:intent});
@@ -664,7 +664,7 @@ export default function EpubReaderScreen() {
     if(sourceTarget&&sourceTarget.owner!==user?.id){setSourceTarget(null);void epub.close();}
   },[sourceTarget,user?.id,epub.close]);
   useEffect(()=>{
-    if(!savedSource||!sourceTarget||sourceHandled.current===savedSource||sourceTarget.owner!==user?.id||!epub.openBookId)return;
+    if(!savedSource||!sourceTarget||sourceTarget.routeToken!==savedSource||sourceHandled.current===savedSource||sourceTarget.owner!==user?.id||!epub.openBookId)return;
     const active=epub.books.find(b=>b.id===epub.openBookId);
     if(sourceTarget.destination.sha256 ? active?.bookId!==sourceTarget.destination.sha256 : active?.id!==sourceTarget.destination.id)return;
     if(epub.pdfDoc){sourceHandled.current=savedSource;finishSavedSourceIntent(savedSource);return;}
@@ -940,12 +940,16 @@ export default function EpubReaderScreen() {
   }
 
   // ── Reader (EPUB or PDF, sharing one immersive chrome) ──
+  // Only the resolved intent for this specific route and book may supply its
+  // saved page. A new same-book source gets its own reader session/key.
+  const sourceForOpenPdf=sourceTarget && sourceTarget.routeToken===savedSource && epub.pdfDoc &&
+    (sourceTarget.destination.sha256?epub.pdfDoc.bookId===sourceTarget.destination.sha256:epub.pdfDoc.id===sourceTarget.destination.id)?sourceTarget:null;
   return (
     <View className="flex-1 bg-background">
       <View className="flex-1">
         {epub.pdfDoc ? (
           <PdfReaderPanel
-            key={epub.pdfDoc.id}
+            key={JSON.stringify([epub.pdfDoc.id,sourceForOpenPdf?.routeToken])}
             uri={epub.pdfDoc.uri}
             fixedLayout={epub.pdfDoc.fixedLayout}
             fileName={epub.pdfDoc.fileName}
@@ -955,8 +959,8 @@ export default function EpubReaderScreen() {
             pageCount={epub.pdfDoc.pageCount}
             outline={epub.pdfDoc.outline}
             initialPage={epub.pdfDoc.initialPage}
-            sourceQuote={sourceTarget?.context.text}
-            sourcePageHint={sourceTarget?.destination.pageHint}
+            sourceQuote={sourceForOpenPdf?.context.text}
+            sourcePageHint={sourceForOpenPdf?.destination.pageHint}
             onPageChange={(page) => { revealOverlay(); void epub.savePdfPage(page); }}
             onOriginalChange={setPdfOriginal}
             overlayShown={overlayShown}

@@ -105,7 +105,7 @@ it('still pages on a body swipe, and ignores a cancel from another pointer', () 
 
 function StartSpeech() {
   const block = useContext(ReaderPlaybackBlockContext);
-  return <button onClick={() => block?.start()}>Start test speech</button>;
+  return <><button onClick={() => block?.start()}>Start test speech</button><span data-testid="speech-range">{block?.range ? `${block.range.start}:${block.range.end}` : 'none'}</span></>;
 }
 
 it('shows a busy ring around the still-clickable Pause button and clears it on pause', () => {
@@ -122,11 +122,15 @@ it('shows a busy ring around the still-clickable Pause button and clears it on p
   const control = screen.getByRole('button', { name: 'action.pause' });
   expect(control.getAttribute('aria-busy')).toBe('true');
   expect(control.querySelector('.border-t-primary')).not.toBeNull();
+  expect(screen.getByTestId('speech-range').textContent).toBe('0:11');
   fireEvent.click(control);
   expect(pause).toHaveBeenCalledOnce();
   const play = screen.getByRole('button', { name: 'action.play' });
   expect(play.getAttribute('aria-busy')).toBe('false');
   expect(play.querySelector('.border-t-primary')).toBeNull();
+  expect(screen.getByTestId('speech-range').textContent).toBe('0:11');
+  fireEvent.click(screen.getByRole('button',{name:'action.close'}));
+  expect(screen.getByTestId('speech-range').textContent).toBe('none');
 });
 
 it('starts the first sentence from the bottom-bar Play shortcut and restores the shortcut after Close', () => {
