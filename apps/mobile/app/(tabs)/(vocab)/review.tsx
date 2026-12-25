@@ -1,3 +1,5 @@
+import { useLayoutEffect } from 'react';
+import { useTranslationAccess } from '@/hooks/use-translation-access';
 import React, { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import { View, Text, ScrollView, ActivityIndicator, Platform, Keyboard as RNKeyboard, useWindowDimensions, Linking } from 'react-native';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
@@ -297,6 +299,7 @@ async function buildSpellVariants(text: string, l2Code: string): Promise<string[
 export default function ReviewScreen() {
   const { l1Lang, l2Lang } = useLanguage();
   const { user } = useAuth();
+  const { ownerId, fetcher } = useTranslationAccess();
   const t = useT();
   const router = useRouter();
   const { isSm } = useResponsive();
@@ -446,6 +449,7 @@ export default function ReviewScreen() {
   const [initializing, setInitializing] = useState(false);
   /** Auto-translated context text (fetched on-demand when no saved translation exists). */
   const [contextTranslation, setContextTranslation] = useState<string | null>(null);
+  useLayoutEffect(() => { setContextTranslation(null); }, [ownerId]);
   const [showTabs, setShowTabs] = useState(false);
   /** L1-translated dictionary entry, fetched on reveal for non-English L1. */
   const [resolvedL1Entry, setL1Entry] = useState<DictionaryEntry | null>(null);
@@ -1838,7 +1842,7 @@ export default function ReviewScreen() {
   // display.translation setting — the review surface always shows the
   // translation, unlike the video/reader surfaces which respect the toggle.
   useEffect(() => {
-    if (!showContextTranslation) return;
+    if (!ownerId || !showContextTranslation) { setContextTranslation(null); return; }
 
     const card = cards[currentIndex];
     const instance = card?.word.instances?.filter(inst => !!inst.context?.text).at(-1);
@@ -1864,7 +1868,7 @@ export default function ReviewScreen() {
     let cancelled = false;
     const fetchTranslation = async () => {
       try {
-        const res = await fetch(`${PYTHON_API_URL}/translate`, {
+        const res = await fetcher(`${PYTHON_API_URL}/translate`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -1895,7 +1899,7 @@ export default function ReviewScreen() {
     };
     fetchTranslation();
     return () => { cancelled = true; };
-  }, [showContextTranslation, sameLangRephrase, cards, currentIndex, l2Code, l1Lang.code, resolveSurfaceFor]);
+  }, [showContextTranslation, sameLangRephrase, cards, currentIndex, l2Code, l1Lang.code, resolveSurfaceFor, ownerId, fetcher]);
 
   // ── Per-card L1 dictionary lookup (non-English L1 users) ──
   // The batched lookup returns English-only definitions for speed; on reveal,

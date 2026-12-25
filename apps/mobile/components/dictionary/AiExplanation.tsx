@@ -1,3 +1,4 @@
+import { useTranslationAccess } from '@/hooks/use-translation-access';
 import { parseContextLemma, parseContextLemmaPos, contextualLemmaInstruction, contextualLemmaDisplayText } from '@langplayer/utils';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, ActivityIndicator, TextInput, KeyboardAvoidingView, Platform } from 'react-native';
@@ -212,7 +213,8 @@ export function AiExplanation({ onContextLemma, word, contextForm, contextText, 
   const t = useT();
   const { getL2 } = useSettingsContext();
   // Translation lines are PER-L2 (`l2[code].display.translation`).
-  const showTranslation = getL2(baseCode(l2Lang.code)).display.translation;
+  const { ownerId: translationOwner } = useTranslationAccess();
+  const showTranslation = !!translationOwner && getL2(baseCode(l2Lang.code)).display.translation;
   const { text: explanation, error, loading, stream, reset } = useStreamingExplanation(
     // SSE-level diagnostics (web parity, SPEC-035): reveals whether an empty
     // assistant bubble came from an empty server response, malformed SSE, an

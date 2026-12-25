@@ -1,3 +1,4 @@
+import { useTranslationAccess } from '@/hooks/use-translation-access';
 import React,{useEffect,useMemo,useRef,useState,type ReactNode} from 'react';
 import { ActivityIndicator, ScrollView, Text, View } from 'react-native';
 import { useColorScheme } from 'nativewind';
@@ -27,21 +28,22 @@ const energyIcons = Object.fromEntries((['light', 'dark'] as const).map(theme =>
 
 const human=(value:string)=>value.replaceAll('_',' ').replace(/^./u,ch=>ch.toLocaleUpperCase());
 export function useVoiceLabels(values:string[],locale:string) {
+  const {ownerId,fetcher}=useTranslationAccess();
   const [,rerender]=useState(0);
   const signature=[...new Set(values.filter(Boolean).map(human))].sort().join('\u0000');
   useEffect(()=>{
-    if(!signature||locale==='en')return;
-    const values=signature.split('\u0000').filter(v=>!labelsByLocale.has(`${locale}:${v}`));
+    if(!ownerId||!signature||locale==='en')return;
+    const values=signature.split('\u0000').filter(v=>!labelsByLocale.has(`${ownerId}:${locale}:${v}`));
     if(!values.length)return;
     const controller=new AbortController();
-    void translateTexts({texts:values,l1:locale,l2:'en',apiBaseUrl:PYTHON_API_URL,signal:controller.signal}).then(results=>{
+    void translateTexts({texts:values,l1:locale,l2:'en',apiBaseUrl:PYTHON_API_URL,ownerId,fetcher,signal:controller.signal}).then(results=>{
       if(controller.signal.aborted||!results)return;
-      values.forEach((v,i)=>{if(results[i])labelsByLocale.set(`${locale}:${v}`,results[i]!);});
+      values.forEach((v,i)=>{if(results[i])labelsByLocale.set(`${ownerId}:${locale}:${v}`,results[i]!);});
       rerender(v=>v+1);
     }).catch(()=>{});
     return()=>controller.abort();
-  },[locale,signature]);
-  return (value:string)=>labelsByLocale.get(`${locale}:${human(value)}`)??human(value);
+  },[locale,signature,ownerId,fetcher]);
+  return (value:string)=>(ownerId?labelsByLocale.get(`${ownerId}:${locale}:${human(value)}`):undefined)??human(value);
 }
 const KEYS=['accent','gender','useCase','energy'] as const;
 const TITLES={accent:'Accent',gender:'Gender',useCase:'Speaking style',energy:'Energy'};

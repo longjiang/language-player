@@ -37,10 +37,24 @@ let refreshFlight: { token: string; promise: Promise<RefreshOutcome> } | null = 
 // Serialize storage changes, never network waits. An old refresh must not
 // overwrite a new login or finish wiping its account data.
 let pendingWrite = Promise.resolve();
+let sessionRevision = 0;
 function writeSession<T>(work: () => Promise<T>): Promise<T> {
   const result = pendingWrite.then(work);
   pendingWrite = result.then(() => {}, () => {});
   return result;
+}
+
+/** Atomic read, serialized with login/logout/refresh writes. Never use a
+ * token from a different account for work queued by an old render. */
+export function readTranslationSession(owner: string, revision?: number) {
+  return writeSession(async () => {
+    if (!owner || (revision !== undefined && revision !== sessionRevision)) return null;
+    const raw = await SecureStore.getItemAsync('userInfo');
+    const token = await SecureStore.getItemAsync('authToken');
+    let id: string | undefined;
+    try { id = raw ? JSON.parse(raw)?.id : undefined; } catch { return null; }
+    return id === owner && token ? { token, revision: sessionRevision } : null;
+  });
 }
 
 function offline() {
@@ -60,6 +74,7 @@ function tokenExpiresAt(token: string): number {
 }
 
 async function clearSession() {
+  sessionRevision++;
   await SecureStore.deleteItemAsync('authToken');
   await SecureStore.deleteItemAsync('authRefreshToken');
   await SecureStore.deleteItemAsync('userInfo');
@@ -296,6 +311,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const applySession = useCallback(async (token: string, refreshToken: string | null, user: User) => writeSession(async () => {
+    sessionRevision++;
     let previousOwner: string | null = null;
     let malformedStoredOwner = false;
     try {

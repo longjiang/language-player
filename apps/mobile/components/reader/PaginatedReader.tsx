@@ -1,3 +1,5 @@
+import { router } from 'expo-router';
+import { useTranslationAccess } from '@/hooks/use-translation-access';
 import { readerPageVisibilityKey, resetReaderVisibility, recordReaderBlockLayout } from '@/lib/reader-page-visibility';
 import { deferReaderBlankTap, suppressReaderTap } from '@/lib/reader-tap-guard';
 import { MenuView } from '@/components/ui/menu-view';
@@ -281,6 +283,9 @@ export function PaginatedReader({
   topOverlay,
   pageInfoOverlay,
 }: PaginatedReaderProps) {
+  const { ownerId } = useTranslationAccess();
+  showTranslation = showTranslation && !!ownerId;
+  if (!ownerId && onToggleTranslation) onToggleTranslation = () => Alert.alert(t('msg.log_in_to_continue'), undefined, [{text:t('action.cancel'),style:'cancel'},{text:t('action.log_in'),onPress:()=>router.push('/login')}]);
   // ── Visibility-based lazy tokenization (SPEC-019 O2) ──
   // Track scroll position + viewport height imperatively (refs, no re-render
   // on every scroll frame) and report only the blocks whose measured rect

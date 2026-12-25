@@ -1,3 +1,4 @@
+import { useTranslationAccess } from '@/hooks/use-translation-access';
 import { reanchorSavedWordContext } from '@langplayer/shared';
 import { makeMobileSnippet, enqueueSavedContextDetail } from '@/lib/saved-source-navigation';
 import { ExplanationLookupContext } from './ExplanationLookupContext';
@@ -69,13 +70,15 @@ function ContextSentenceSection({ context, surface, highlightRange, l2Code, l1Co
 }) {
   const t = useT();
   const { getL2, loaded } = useSettingsContext();
-  const enabled = getL2(baseCode(l2Code)).display.translation;
+  const { ownerId, fetcher } = useTranslationAccess();
+  const enabled = !!ownerId && getL2(baseCode(l2Code)).display.translation;
   const [translation, setTranslation] = useState<string | null | undefined>(undefined);
+  useLayoutEffect(() => { setTranslation(undefined); }, [ownerId, context, l1Code, l2Code]);
   const translationState = popupContextTranslationState({enabled,settingsLoaded:loaded,l1Code,l2Code,offline,readerTranslation,translation});
   useEffect(() => {
     if (!translationState.fetch) return;
     let active = true;
-    void cachedPopupTranslation(context,l1Code,l2Code,()=>fetch(`${PYTHON_API_URL}/translate`, {
+    void cachedPopupTranslation(context,l1Code,l2Code,ownerId,()=>fetcher(`${PYTHON_API_URL}/translate`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ text: context, l1: l1Code, l2: l2Code }),
@@ -83,7 +86,7 @@ function ContextSentenceSection({ context, surface, highlightRange, l2Code, l1Co
       if (active) setTranslation(tr);
     }).catch(() => { if (active) setTranslation(null); });
     return () => { active = false; };
-  }, [translationState.fetch, context, l1Code, l2Code]);
+  }, [translationState.fetch, context, l1Code, l2Code, ownerId, fetcher]);
   const focus = popupContextFocus(context,surface,highlightRange);
   const line = readerTranslation ?? (readerTranslation === null || translation === undefined
     ? t('msg.loading') : translation || t('error.loading_failed'));

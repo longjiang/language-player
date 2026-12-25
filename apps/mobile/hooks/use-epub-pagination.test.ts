@@ -3,6 +3,10 @@ import { expect, it, vi } from 'vitest';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { readerSpeechNextMeasuredPage, useEpubPagination } from './use-epub-pagination';
 
+const auth = vi.hoisted(() => ({ ownerId: 'fixture' as string | null }));
+vi.mock('@/hooks/use-translation-access', () => ({
+  useTranslationAccess: () => ({ ownerId: auth.ownerId, fetcher: globalThis.fetch }),
+}));
 vi.mock('react-native', () => ({ useWindowDimensions: () => ({ width: 800, height: 1000 }) }));
 vi.mock('@/lib/parse-markdown', () => ({
   parseMarkdownBlocks: (text: string) => [{ kind: 'text', type: 'paragraph', text }],
@@ -100,4 +104,26 @@ it('offers the measured next-page sentence without navigation or progress writes
     expect(onBlockChange.mock.calls.every(([index]) => index === 0)).toBe(true);
     expect(result.current.visibleBlocks?.[0]?.kind).toBe('text');
   } finally { vi.unstubAllGlobals(); }
+});
+
+it('keeps the current reader page original-only as a guest, resumes on login and clears on logout',async()=>{
+  const send=vi.fn(async(url:string)=>url.endsWith('/translate_array')
+    ? Response.json({translated_texts:['one']}) : Response.json({results:[[]]}));
+  vi.stubGlobal('fetch',send);
+  auth.ownerId=null;
+  try {
+    const {result,rerender,unmount}=renderHook(()=>useEpubPagination({
+      text:'uno',resetKey:'guest-fixture',singlePage:true,l1Code:'en',l2Code:'es',showTranslation:true
+    }));
+    await waitFor(()=>expect(result.current.hasMeasured).toBe(true));
+    expect(send.mock.calls.filter(c=>c[0].endsWith('/translate_array'))).toHaveLength(0);
+    expect(result.current.isTranslating).toBe(false);
+    auth.ownerId='fixture';rerender();
+    await waitFor(()=>expect(result.current.blockTranslations[0]).toBe('one'));
+    expect(result.current.page).toBe(0);
+    auth.ownerId=null;rerender();
+    expect(result.current.blockTranslations).toEqual({});
+    expect(result.current.page).toBe(0);
+    unmount();
+  } finally { auth.ownerId='fixture';vi.unstubAllGlobals(); }
 });

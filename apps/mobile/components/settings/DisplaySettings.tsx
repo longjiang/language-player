@@ -1,3 +1,5 @@
+import { useLayoutEffect } from 'react';
+import { useTranslationAccess } from '@/hooks/use-translation-access';
 import React, { useState, useEffect } from 'react';
 import { View, Text, ScrollView } from 'react-native';
 import { Pressable } from '@/components/ui/pressable';
@@ -16,6 +18,7 @@ import { SliderRow } from '@/components/settings/SliderRow';
 import { SegmentedRow } from '@/components/settings/SegmentedRow';
 
 export function DisplaySettings() {
+  const { ownerId, fetcher } = useTranslationAccess();
   const { l1Lang, l2Lang } = useLanguage();
   const {
     tokenizedText,
@@ -69,13 +72,15 @@ export function DisplaySettings() {
 
   // G2: Fetch L1 translation of the sample sentence when translation is enabled
   const [previewTranslation, setPreviewTranslation] = useState('');
+  useLayoutEffect(() => { setPreviewTranslation(''); }, [ownerId]);
   useEffect(() => {
-    if (!previewText || !l2Settings.display.translation || !popupEnabled) {
+    setPreviewTranslation('');
+    if (!ownerId || !previewText || !l2Settings.display.translation || !popupEnabled) {
       setPreviewTranslation('');
       return;
     }
     let cancelled = false;
-    fetch(`${PYTHON_API_URL}/translate`, {
+    fetcher(`${PYTHON_API_URL}/translate`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ text: previewText, l1: l1Lang.code, l2: l2Lang.code }),
@@ -88,7 +93,7 @@ export function DisplaySettings() {
     return () => {
       cancelled = true;
     };
-  }, [previewText, l1Lang.code, l2Lang.code, l2Settings.display.translation, popupEnabled]);
+  }, [previewText, l1Lang.code, l2Lang.code, l2Settings.display.translation, popupEnabled, ownerId, fetcher]);
 
   if (!loaded) return null;
 
@@ -141,7 +146,7 @@ export function DisplaySettings() {
                   showDefinition={false}
                 />
               </TextActionMenu>
-              {previewTranslation ? (
+              {ownerId && previewTranslation ? (
                 <Text
                   className="pt-1 text-sm text-muted-foreground leading-relaxed"
                   style={{ fontSize: 16 * translationSizeFactor({ tokenizedText }) }}

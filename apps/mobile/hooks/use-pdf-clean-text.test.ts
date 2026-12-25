@@ -4,6 +4,9 @@ import { expect, it, vi } from 'vitest';
 import { usePdfCleanText } from './use-pdf-clean-text';
 import { useEpubPagination } from './use-epub-pagination';
 
+vi.mock('@/hooks/use-translation-access', () => ({
+  useTranslationAccess: () => ({ ownerId: 'fixture', fetcher: globalThis.fetch }),
+}));
 vi.mock('react-native', () => ({ useWindowDimensions: () => ({ width: 800, height: 1000 }) }));
 vi.mock('@/lib/api-url', () => ({ PYTHON_API_URL: '' }));
 vi.mock('@/lib/offline-mode', () => ({ isOfflineModeEnabled: () => false }));

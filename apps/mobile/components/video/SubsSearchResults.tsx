@@ -1,3 +1,4 @@
+import { useTranslationAccess } from '@/hooks/use-translation-access';
 import { toggleAllSubsSearchOptions, isSubsSearchOptionChecked, toggleSubsSearchOption, subsSearchAdvancedScope, mergeSubsSearchCategories, uniqueSubsSearchForms, subsSearchFormOptions, subsSearchFormGroupChecked, toggleSubsSearchFormGroup, commitSubsSearchForms, type SubsSearchFormOption, type SubsSearchHanForms, type SubsSearchSelection, type SubsSearchCategoryOption } from '@langplayer/utils';
 import { KeyboardHeightSpacer } from '@/components/ui/keyboard-height-spacer';
 import React, { useEffect, useState, useRef, useCallback, useMemo } from 'react';
@@ -117,7 +118,8 @@ export function SubsSearchResults({
   const { l1Lang, l2Lang } = useLanguage();
   const { getL2, search } = useSettingsContext();
   // Translation lines are PER-L2 (`l2[code].display.translation`).
-  const showTranslation = getL2(baseCode(l2Lang.code)).display.translation;
+  const { ownerId: translationOwner } = useTranslationAccess();
+  const showTranslation = !!translationOwner && getL2(baseCode(l2Lang.code)).display.translation;
   const { isPro } = useSubscription();
   const t = useT();
   const videosApi = useVideos();

@@ -1,3 +1,5 @@
+import { useLayoutEffect } from 'react';
+import { useTranslationAccess } from '@/hooks/use-translation-access';
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { useWindowDimensions } from 'react-native';
 import { parseMarkdownBlocks } from '@/lib/parse-markdown';
@@ -330,6 +332,8 @@ export function useEpubPagination({
 }: UseEpubPaginationOptions): UseEpubPaginationReturn {
   const { height: windowHeight, width: windowWidth } = useWindowDimensions();
   const { tokenizedText } = useSettingsContext();
+  const { ownerId, fetcher } = useTranslationAccess();
+  showTranslation = showTranslation && !!ownerId;
 
   const [blocks, setBlocks] = useState<ContentBlock[] | null>(null);
   /** SPEC-082 Task 5: global block indices that start a new EPUB spine item
@@ -1285,6 +1289,19 @@ export function useEpubPagination({
       });
   }, [interactionSettled, hasMeasured, page, blocks, pageBreaks, visibleBlocks, tokenCache, l2Code, visibleSet]);
 
+  useLayoutEffect(() => {
+    translateGenRef.current++;
+    translateAbortRef.current?.abort();
+    translateInFlightRef.current = false;
+    pageTextKeyRef.current = '';
+    translateDoneRef.current = new Set();
+    translateAttemptsRef.current = new Map();
+    if (translateRetryTimerRef.current) clearTimeout(translateRetryTimerRef.current);
+    translateRetryTimerRef.current = null;
+    setBlockTranslations({});
+    setIsTranslating(false);
+  }, [ownerId]);
+
   // ── Auto-translate visible text blocks (per-page) when showTranslation is on ──
   // Fetches in small chunks and only counts non-empty results as done. The
   // server fills LLM-truncated numbered lines with "", so accepting those
@@ -1331,6 +1348,7 @@ export function useEpubPagination({
     setIsTranslating(true);
     const queuedAt = Date.now();
     let madeProgress = false;
+    let authorizationFailed = false;
     translationLogger.log(
       `request chunk=${chunk.length} pending=${pending.length} local=[${chunk.map(p => p.localIdx).join(',')}] global=[${chunk.map(p => p.globalIdx).join(',')}] l1=${l1Code} l2=${l2Code} t=${queuedAt}`,
     );
@@ -1339,13 +1357,14 @@ export function useEpubPagination({
     const controller = new AbortController();
     translateAbortRef.current = controller;
     const timeout = setTimeout(() => controller.abort(), 45_000);
-    fetch(`${PYTHON_API_URL}/translate_array`, {
+    fetcher(`${PYTHON_API_URL}/translate_array`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ texts: chunk.map(p => p.text), l1: l1Code, l2: l2Code }),
       signal: controller.signal,
     })
       .then(async res => {
+        if (res.status === 401) authorizationFailed = true;
         if (!res.ok) throw new Error(`translate_array HTTP ${res.status}`);
         return res.json() as Promise<{ translated_texts?: unknown }>;
       })
@@ -1416,6 +1435,10 @@ export function useEpubPagination({
         translateInFlightRef.current = false;
         // Keep going until every visible paragraph has a non-empty translation.
         // Back off only when a pass made no progress (failed / all-empty).
+        if (authorizationFailed) {
+          setIsTranslating(false);
+          return;
+        }
         if (translateDoneRef.current.size < textBlocks.length) {
           const delay = madeProgress ? 1000 : translateRetryDelayRef.current;
           if (!madeProgress) {
@@ -1438,7 +1461,7 @@ export function useEpubPagination({
           translationLogger.log(`complete — all ${textBlocks.length} visible paragraphs translated`);
         }
       });
-  }, [interactionSettled, visibleBlocks, hasMeasured, showTranslation, blocks, l1Code, l2Code, translateRetry]);
+  }, [interactionSettled, visibleBlocks, hasMeasured, showTranslation, blocks, l1Code, l2Code, translateRetry, ownerId, fetcher]);
 
   // Clear the retry timer if the hook unmounts.
   useEffect(() => {
@@ -1580,7 +1603,7 @@ export function useEpubPagination({
 
   return {
     blocks, visibleBlocks, page, totalPages, hasMeasured, nextPageFirstSentences,
-    loadingTokens, tokenCache, blockTranslations, isTranslating,
+    loadingTokens, tokenCache, blockTranslations: ownerId ? blockTranslations : {}, isTranslating: !!ownerId && isTranslating,
     prevPage, nextPage, goToPage, goToBlock, blockPage, handleMeasureBlock,
     onVisibleBlocksChange, handleViewportLayout, contentWidth,
     measuredWindow, measureStart, measureEnd, measureNonce,

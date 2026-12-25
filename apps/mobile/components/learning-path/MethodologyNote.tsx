@@ -1,3 +1,5 @@
+import { useLayoutEffect } from 'react';
+import { useTranslationAccess } from '@/hooks/use-translation-access';
 import React, { useEffect, useState } from 'react';
 import { Linking, Text, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -31,16 +33,18 @@ function openSource(url: string) {
 }
 
 export function MethodologyNote() {
+  const { ownerId, fetcher } = useTranslationAccess();
   const { l1Lang } = useLanguage();
   const locale = l1Lang.code;
   const [note, setNote] = useState(SOURCE_NOTE);
 
+  useLayoutEffect(() => { setNote(SOURCE_NOTE); }, [ownerId]);
   useEffect(() => {
     setNote(SOURCE_NOTE);
-    if (locale === 'en') return;
+    if (!ownerId || locale === 'en') return;
 
     let cancelled = false;
-    const cacheKey = `${CACHE_PREFIX}${locale}`;
+    const cacheKey = `${CACHE_PREFIX}${ownerId}.${locale}`;
 
     (async () => {
       try {
@@ -65,7 +69,7 @@ export function MethodologyNote() {
 
       try {
         const params = new URLSearchParams({ text: SOURCE_NOTE, l1: locale, l2: 'en' });
-        const response = await fetch(`${PYTHON_API_URL}/translate?${params}`, {
+        const response = await fetcher(`${PYTHON_API_URL}/translate?${params}`, {
           signal: AbortSignal.timeout(8000),
         });
         if (!response.ok) return;
@@ -91,11 +95,11 @@ export function MethodologyNote() {
     return () => {
       cancelled = true;
     };
-  }, [locale]);
+  }, [locale, ownerId, fetcher]);
 
   return (
     <View className="mt-4">
-      <Text className="text-xs leading-relaxed text-muted-foreground">{note}</Text>
+      <Text className="text-xs leading-relaxed text-muted-foreground">{ownerId ? note : SOURCE_NOTE}</Text>
       <Text className="mt-1 text-xs leading-relaxed text-muted-foreground">
         Sources:{' '}
         <Text

@@ -1,3 +1,5 @@
+import { useLayoutEffect } from 'react';
+import { useTranslationAccess } from '@/hooks/use-translation-access';
 import { useEffect, useState } from 'react';
 import { translateTexts } from '@langplayer/utils';
 import { PYTHON_API_URL } from '@/lib/api-url';
@@ -21,14 +23,17 @@ export function useInstructionTranslation(
   l2Code: string,
   enabled: boolean,
 ): string | null {
+  const { ownerId, fetcher } = useTranslationAccess();
   const [translated, setTranslated] = useState<string | null>(null);
 
+  useLayoutEffect(() => { setTranslated(null); }, [ownerId]);
   useEffect(() => {
-    if (!enabled || !text || l1Code === l2Code) {
+    if (!ownerId || !enabled || !text || l1Code === l2Code) {
       setTranslated(null);
       return;
     }
 
+    setTranslated(null);
     let cancelled = false;
     const controller = new AbortController();
 
@@ -36,7 +41,7 @@ export function useInstructionTranslation(
       texts: [text],
       l1: l1Code,
       l2: l2Code,
-      apiBaseUrl: PYTHON_API_URL,
+      apiBaseUrl: PYTHON_API_URL, ownerId, fetcher,
       signal: controller.signal,
     })
       .then((result) => {
@@ -54,7 +59,7 @@ export function useInstructionTranslation(
       cancelled = true;
       controller.abort();
     };
-  }, [text, l1Code, l2Code, enabled]);
+  }, [text, l1Code, l2Code, enabled, ownerId, fetcher]);
 
-  return translated;
+  return ownerId ? translated : null;
 }

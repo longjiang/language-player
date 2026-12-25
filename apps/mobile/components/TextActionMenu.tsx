@@ -1,3 +1,6 @@
+import { router } from 'expo-router';
+import { useLayoutEffect } from 'react';
+import { useTranslationAccess } from '@/hooks/use-translation-access';
 import { AskAiDialog } from '@/components/AskAiDialog';
 import React, { useState, useCallback, useEffect } from 'react';
 import {
@@ -69,6 +72,7 @@ type ActionKind = 'explain' | 'translate';
 export function TextActionMenu(props: TextActionMenuProps) {
   const { text, l2Code, l1Code, className, centered = false, fitContent = false, triggerTextScale = 1, hideSpeak = false, children } = props;
   const { l1Lang } = useLanguage();
+  const { ownerId, fetcher } = useTranslationAccess();
   const effectiveL1 = l1Code ?? l1Lang.code;
   const t = useT();
   // ── Trigger geometry (shared rule, see @langplayer/utils/action-trigger) ──
@@ -91,8 +95,15 @@ export function TextActionMenu(props: TextActionMenuProps) {
   const [translateError, setTranslateError] = useState<string | null>(null);
   /** "Ask AI" (the shared AiExplanation chat) open for this text block. */
   const [askAiOpen, setAskAiOpen] = useState(false);
+  const translationAbort = React.useRef<AbortController | null>(null);
+  useLayoutEffect(() => {
+    setTranslateResult(null); setTranslateLoading(false); setTranslateError(null);
+    return () => translationAbort.current?.abort();
+  }, [ownerId, text, l2Code, effectiveL1]);
 
   const closeAction = useCallback(() => {
+    translationAbort.current?.abort();
+    setTranslateLoading(false);
     setActiveAction(null);
     setTranslateResult(null);
     setTranslateError(null);
@@ -114,26 +125,34 @@ export function TextActionMenu(props: TextActionMenuProps) {
   },[props.onReaderSpeak,isSpeaking,closeSpeech,text,l2Code]);
 
   const handleTranslate = useCallback(async () => {
+    if (!ownerId) { Alert.alert(t('msg.log_in_to_continue'), undefined, [{text:t('action.cancel'),style:'cancel'},{text:t('action.log_in'),onPress:()=>router.push('/login')}]); return; }
+    translationAbort.current?.abort();
+    const controller = new AbortController();
+    translationAbort.current = controller;
     setActiveAction('translate');
     setTranslateLoading(true);
     setTranslateResult(null);
     setTranslateError(null);
     try {
-      const res = await fetch(`${PYTHON_API_URL}/translate`, {
+      const res = await fetcher(`${PYTHON_API_URL}/translate`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ text, l1: effectiveL1, l2: l2Code }),
+        signal: controller.signal,
       });
+      if (controller.signal.aborted) return;
+      if (res.status === 401) { setTranslateError(t('msg.log_in_to_continue')); return; }
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
       const raw = data?.translated_text ?? data?.translation ?? data?.text;
+      if (controller.signal.aborted) return;
       setTranslateResult(raw ?? (typeof data === 'string' ? data : JSON.stringify(data).slice(0, 200)));
     } catch (err: any) {
-      setTranslateError(err?.message ?? t('error.occurred'));
+      if (!controller.signal.aborted) setTranslateError(err?.message ?? t('error.occurred'));
     } finally {
-      setTranslateLoading(false);
+      if (!controller.signal.aborted) setTranslateLoading(false);
     }
-  }, [text, l2Code, effectiveL1, t]);
+  }, [text, l2Code, effectiveL1, t, ownerId, fetcher]);
 
   // ── Build native UIMenu actions ──
   // iOS SF Symbol per item (Android PopupMenu renders text-only). `imageColor`

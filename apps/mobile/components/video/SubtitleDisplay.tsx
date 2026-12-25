@@ -1,3 +1,5 @@
+import { FREE_TRANSCRIPT_LINES, subtitleTranslationInput } from '@/lib/subtitle-translation-scope';
+import { useTranslationAccess } from '@/hooks/use-translation-access';
 import { makeMobileVideoSource } from '@/lib/saved-source-navigation';
 import React, { useMemo } from 'react';
 import { View, Text, FlatList, ScrollView } from 'react-native';
@@ -19,8 +21,6 @@ import { baseCode, translationSizeFactor } from '@langplayer/utils';
 import { useTranscriptAutoScroll } from '@/hooks/use-transcript-auto-scroll';
 import type { SubtitleLine, SubtitleSyncedLine, TokenCache, VideoNote } from '@langplayer/shared';
 
-/** ADR-0034: free users see the first 10 transcript lines. */
-const FREE_TRANSCRIPT_LINES = 10;
 /** Single-line subtitles render at 1.33× the user's zoom; multiline transcript
  *  rows at 1× (SPEC-051 §Target behavior). */
 const SINGLELINE_TEXT_SCALE = 1.33;
@@ -79,24 +79,25 @@ export const SubtitleDisplay = React.memo(function SubtitleDisplay({ watch, show
     translationFactor, tokenizedText.leading ?? 1.625, getL2(l2Lang.code).tokenSpan.phonetics.show,
   );
   const { isPro } = useSubscription();
+  const { ownerId } = useTranslationAccess();
   // Convert SyncedLine[] → SubtitleLine[] for the translation hook
   const subtitleLines: SubtitleLine[] = useMemo(
-    () => lines.map((l) => ({ line: l.l2Line, starttime: l.starttime })),
-    [lines],
+    () => subtitleTranslationInput(lines, isPro),
+    [lines, isPro],
   );
 
   // Translation lines are PER-L2 (`l2[code].display.translation`).
   const [panelWidth, setPanelWidth] = React.useState(0);
-  const showTranslation = getL2(l2Lang.code).display.translation;
+  const showTranslation = !!ownerId && getL2(l2Lang.code).display.translation;
 
   // Per-line highlight form: the first highlight term present in each line.
   // Sent to /translate_array so the server bolds it in the translation
   // (SPEC-049 §7.3) instead of pre-marking the text.
   const highlightFormsForLines = useMemo(
-    () => lines.map((l) =>
-      (highlightTerms ?? []).find((f) => f && l.l2Line.includes(f)) ?? null,
+    () => subtitleLines.map((l) =>
+      (highlightTerms ?? []).find((f) => f && l.line.includes(f)) ?? null,
     ),
-    [lines, highlightTerms],
+    [subtitleLines, highlightTerms],
   );
 
   const { translatedLines, loading, progress } = useSubtitleTranslation(

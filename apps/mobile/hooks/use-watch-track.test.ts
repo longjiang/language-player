@@ -9,7 +9,9 @@ const auth = vi.hoisted(() => ({
 }));
 vi.mock('react-native', () => ({ Platform: { OS: 'ios' } }));
 vi.mock('@/contexts/AuthContext', () => ({
-  useAuth: () => ({ loading: auth.loading, user: auth.owner ? { id: auth.owner } : null }),
+  readTranslationSession: async (owner: string) => owner === auth.owner ? { token: "token", revision: 1 } : null,
+  refreshAccessToken: async () => null,
+  useAuth: () => ({ loading: auth.loading, token: auth.owner ? "token" : null, user: auth.owner ? { id: auth.owner } : null }),
 }));
 vi.mock('@/contexts/SubscriptionContext', () => ({ useSubscription: () => auth }));
 vi.mock('@/lib/authenticated-fetch', () => ({ authenticatedFetch: auth.paid }));
@@ -52,6 +54,7 @@ it('refetches on delayed Pro and ignores stale preview and full loads', async ()
 });
 
 it('uses only permitted offsets on a late seek and ignores a stale translation', async () => {
+  Object.assign(auth, { loading: false, owner: 'free', isPro: false });
   const lines = Array.from({ length: 10 }, (_, i) => ({ starttime: i, line: String(i) }));
   let finish!: (response: Response) => void;
   const batch = vi.fn().mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }))
@@ -68,4 +71,36 @@ it('uses only permitted offsets on a late seek and ignores a stale translation',
   rerender({ source: next, index: 29 });
   expect(result.current.translatedLines[0]?.line).toBe('new');
   expect(batch.mock.calls.map(call => call.slice(1, 3))).toEqual([[0, 5], [5, 5], [0, 5]]);
+});
+
+it('does not translate for guests or unresolved auth and resumes with a signed-in owner', async () => {
+  const lines = Array.from({length: 10}, (_, i) => ({starttime:i,line:String(i)}));
+  const batch = vi.fn(async () => Response.json({translated_texts:Array(5).fill('new')}));
+  const track = {batch,full:false,limited:true,generated:false,lines:[]};
+  Object.assign(auth,{loading:true,owner:'free',isPro:false});
+  const {result,rerender}=renderHook(()=>useSubtitleTranslation(lines,'en','zh',true,0,undefined,track));
+  expect(batch).not.toHaveBeenCalled();
+  Object.assign(auth,{loading:false,owner:''});
+  rerender();
+  expect(batch).not.toHaveBeenCalled();
+  expect(result.current.loading).toBe(false);
+  auth.owner='free';
+  rerender();
+  await waitFor(()=>expect(result.current.progress).toBe(10));
+  auth.owner='';
+  rerender();
+  expect(result.current.translatedLines).toEqual([]);
+});
+
+it('attaches bearer to a free preview translation but not the public transcript', async () => {
+  Object.assign(auth,{loading:false,owner:'free',isPro:false,confirmed:true});
+  const send=vi.fn(async (url:string,init?:RequestInit)=>url.endsWith('/translate')
+    ? Response.json({translated_texts:Array(5).fill('translated')}) : fixture(false));
+  vi.stubGlobal('fetch',send);
+  const {result}=renderHook(()=>useWatchTrack('fixture','zh'));
+  await waitFor(()=>expect(result.current.track).toBeDefined());
+  const controller=new AbortController();
+  await result.current.track!.batch('translate',0,5,controller.signal,'en');
+  expect(send.mock.calls[0]![1]?.headers).not.toHaveProperty('Authorization');
+  expect(new Headers(send.mock.calls[1]![1]?.headers).get('Authorization')).toBe('Bearer token');
 });

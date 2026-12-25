@@ -1,3 +1,5 @@
+import { useLayoutEffect } from 'react';
+import { useTranslationAccess } from '@/hooks/use-translation-access';
 import { useEffect, useState, useRef, useCallback } from 'react';
 import type { WatchTrack } from '@langplayer/utils';
 import type { SubtitleLine } from '@langplayer/shared';
@@ -28,6 +30,8 @@ export function useSubtitleTranslation(
   highlightForms?: (string | null | undefined)[],
   watch?: WatchTrack,
 ): { translatedLines: SubtitleLine[]; loading: boolean; progress: number; error: string | null; retry: () => void } {
+  const { ownerId, fetcher } = useTranslationAccess();
+  enabled = enabled && !!ownerId;
   const [translatedLines, setTranslatedLines] = useState<SubtitleLine[]>([]);
   // The l2Lines identity the current translatedLines belong to. While the
   // lines have changed (new video) but the reset effect hasn't run yet, the
@@ -40,6 +44,7 @@ export function useSubtitleTranslation(
   const abortRef = useRef<AbortController | null>(null);
   const resultRef = useRef<SubtitleLine[]>([]);
   const translatedChunksRef = useRef<Set<number>>(new Set());
+  const deniedRef = useRef(false);
   const totalChunks = l2Lines.length === 0 ? 0 : Math.ceil(l2Lines.length / CHUNK_SIZE);
   /** Incremented to restart the translation loop from outside (retry). */
   const [retryCounter, setRetryCounter] = useState(0);
@@ -47,16 +52,18 @@ export function useSubtitleTranslation(
   const activeIndexRef = useRef(activeIndex);
   activeIndexRef.current = activeIndex;
 
-  // Reset state when subtitle lines change (new video).
-  useEffect(() => {
+  // Reset state when subtitle lines or account change.
+  useLayoutEffect(() => {
+    abortRef.current?.abort();
     resultRef.current = new Array(l2Lines.length);
     translatedChunksRef.current = new Set();
+    deniedRef.current = false;
     setTranslatedLinesFor(l2Lines);
     setTranslatedLines([]);
     setProgress(0);
 
     setError(null);
-  }, [l2Lines, l1, l2, watch]);
+  }, [l2Lines, l1, l2, watch, ownerId]);
 
   const translateChunk = useCallback(async (
     chunkIdx: number,
@@ -71,7 +78,7 @@ export function useSubtitleTranslation(
     try {
       const res = watch
         ? await watch.batch('translate', start, end - start, controller.signal, l1)
-        : await fetch(`${PYTHON_API_URL}/translate_array`, {
+        : await fetcher(`${PYTHON_API_URL}/translate_array`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -85,6 +92,7 @@ export function useSubtitleTranslation(
             signal: controller.signal,
           });
 
+      if (res.status === 401) { deniedRef.current = true; return 'aborted'; }
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
 
       const data = await res.json();
@@ -117,12 +125,12 @@ export function useSubtitleTranslation(
       logerr('Translation chunk failed:', err);
       return 'error';
     }
-  }, [l2Lines, l1, l2, highlightForms, watch]);
+  }, [l2Lines, l1, l2, highlightForms, watch, fetcher]);
 
   // The running loop already follows the playhead. Wake only an idle loop.
   const running = useRef(false);
   useEffect(() => {
-    if (!enabled || l2Lines.length === 0) {
+    if (!enabled || deniedRef.current || l2Lines.length === 0) {
       setLoading(false);
       return;
     }
@@ -164,24 +172,25 @@ export function useSubtitleTranslation(
       if (!controller.signal.aborted) running.current = false;
     });
     return () => { controller.abort(); };
-  }, [enabled, l2Lines, l1, l2, totalChunks, translateChunk, retryCounter]);
+  }, [enabled, l2Lines, l1, l2, totalChunks, translateChunk, retryCounter, ownerId]);
 
   useEffect(() => {
-    if (enabled && totalChunks && !running.current &&
+    if (enabled && !deniedRef.current && totalChunks && !running.current &&
         _pickNextChunk(activeIndex, translatedChunksRef.current, totalChunks) !== -1) {
       setRetryCounter(c => c + 1);
     }
   }, [activeIndex, enabled, totalChunks]);
 
   const retry = useCallback(() => {
+    deniedRef.current = false;
     setRetryCounter((c) => c + 1);
   }, []);
 
   return {
-    translatedLines: translatedLinesFor === l2Lines ? translatedLines : [],
-    loading,
-    progress,
-    error,
+    translatedLines: ownerId && translatedLinesFor === l2Lines ? translatedLines : [],
+    loading: !!ownerId && loading,
+    progress: ownerId ? progress : 0,
+    error: ownerId ? error : null,
     retry,
   };
 }

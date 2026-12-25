@@ -1,3 +1,5 @@
+import { useLayoutEffect } from 'react';
+import { useTranslationAccess } from '@/hooks/use-translation-access';
 import { makeMobileSource } from '@/lib/saved-source-navigation';
 import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import {
@@ -66,11 +68,12 @@ function faviconUrl(url: string): string {
 }
 
 export default function WebReaderScreen() {
+  const { ownerId, fetcher } = useTranslationAccess();
   const { l1Lang, l2Lang } = useLanguage();
   const { display, updateDisplay, tokenizedText, getL2, updateL2 } = useSettingsContext();
   const t = useT();
   // Translation lines are PER-L2 (`l2[code].display.translation`).
-  const showTranslation = getL2(l2Lang.code).display.translation;
+  const showTranslation = !!ownerId && getL2(l2Lang.code).display.translation;
   // SPEC-146: the dashboard's empty Web Reader widget and its search chips
   // deep-link here with `?q=<query>` (run the search) and `?focus=1` (put the
   // cursor in the URL/search field), mirroring the web reader page.
@@ -273,23 +276,27 @@ export default function WebReaderScreen() {
   }, [language]);
 
   // Lazy L1 translations for result / visited titles when translation is on.
-  useEffect(() => {
+  useLayoutEffect(() => {
     setTitleTranslations({});
     requestedTitleTranslationsRef.current.clear();
-  }, [l1Lang.code, l2Lang.code]);
+  }, [l1Lang.code, l2Lang.code, ownerId]);
   useEffect(() => {
-    if (!showTranslation || l1Lang.code === l2Lang.code) return;
+    if (!ownerId || !showTranslation || l1Lang.code === l2Lang.code) return;
     const missing = titleTexts.filter(text => (
       text.trim().length > 0 && !requestedTitleTranslationsRef.current.has(text)
     ));
     if (missing.length === 0) return;
     missing.forEach(text => requestedTitleTranslationsRef.current.add(text));
+    const controller = new AbortController();
+    let finished = false;
     void translateTexts({
       texts: missing,
       l1: l1Lang.code,
       l2: l2Lang.code,
-      apiBaseUrl: PYTHON_API_URL,
+      apiBaseUrl: PYTHON_API_URL, ownerId, fetcher, signal: controller.signal,
     }).then(translations => {
+      if (controller.signal.aborted) return;
+      finished = true;
       if (!translations) {
         missing.forEach(text => requestedTitleTranslationsRef.current.delete(text));
         return;
@@ -303,9 +310,11 @@ export default function WebReaderScreen() {
         return next;
       });
     }).catch(() => {
+      if (controller.signal.aborted) return;
       missing.forEach(text => requestedTitleTranslationsRef.current.delete(text));
     });
-  }, [showTranslation, l1Lang.code, l2Lang.code, titleTexts]);
+  return () => { controller.abort(); if (!finished) missing.forEach(text => requestedTitleTranslationsRef.current.delete(text)); };
+  }, [showTranslation, l1Lang.code, l2Lang.code, titleTexts, ownerId, fetcher]);
 
   const previousLanguage = useRef(l2Lang.code);
   useEffect(() => {

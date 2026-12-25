@@ -1,3 +1,4 @@
+import { translationFetcher } from '@/lib/translation-fetch';
 import { Platform } from 'react-native';
 import { useEffect, useMemo, useState } from 'react';
 import { loadWatchTrack, type WatchTrack } from '@langplayer/utils';
@@ -11,8 +12,8 @@ const platform = Platform.OS === 'ios' || Platform.OS === 'android' ? Platform.O
 const empty: SubtitleSyncedLine[] = [];
 
 export function useWatchTrack(video: string, language: string) {
-  const { user, loading } = useAuth();
-  const owner = loading ? undefined : user?.id;
+  const { user, loading, token } = useAuth();
+  const owner = loading || !token ? undefined : user?.id;
   const guest = !loading && !owner;
   const { isPro, confirmed } = useSubscription();
   const full = !!owner && isPro;
@@ -27,7 +28,11 @@ export function useWatchTrack(video: string, language: string) {
       controller.abort();
       setResult({ ticket });
     }, 60_000);
-    void loadWatchTrack(ticket.full ? authenticatedFetch : fetch, PYTHON_API_URL,
+    const translate = translationFetcher(ticket.owner ?? null);
+    const request = (url: string, init: RequestInit) => url.endsWith('/watch/translate')
+      ? translate(url, init)
+      : (ticket.full ? authenticatedFetch : fetch)(url, init);
+    void loadWatchTrack(request, PYTHON_API_URL,
       ticket.video, ticket.language, ticket.full ? String(ticket.owner) : undefined, platform, signal).then(
       track => { if (!signal.aborted) setResult({ ticket, track }); },
       () => { if (!signal.aborted) setResult({ ticket }); },

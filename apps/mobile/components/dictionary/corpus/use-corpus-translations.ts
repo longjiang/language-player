@@ -1,3 +1,5 @@
+import { useLayoutEffect } from 'react';
+import { useTranslationAccess } from '@/hooks/use-translation-access';
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { PYTHON_API_URL } from '@/lib/api-url';
 import { logwarn } from '@/lib/logger';
@@ -19,6 +21,7 @@ export function useCorpusTranslations(
   forms?: (string[] | string | null | undefined)[],
   visible = true,
 ) {
+  const { ownerId, fetcher } = useTranslationAccess();
   const [translations, setTranslations] = useState<(string | undefined)[]>([]);
   const [loading, setLoading] = useState(false);
   const [retryCounter, setRetryCounter] = useState(0);
@@ -32,17 +35,17 @@ export function useCorpusTranslations(
     .join('\u0000');
 
   // Reset when the line content changes (not on array identity).
-  useEffect(() => {
+  useLayoutEffect(() => {
     cacheRef.current = new Map();
     doneRef.current = new Set();
     setTranslations(new Array(texts.length));
     setLoading(false);
-  }, [textsKey, formsKey, texts.length]);
+  }, [textsKey, formsKey, texts.length, l1, l2, ownerId]);
 
   const retry = useCallback(() => setRetryCounter((c) => c + 1), []);
 
   useEffect(() => {
-    if (!visible || texts.length === 0) return;
+    if (!ownerId || !visible || texts.length === 0) return;
 
     abortRef.current?.abort();
     const controller = new AbortController();
@@ -60,7 +63,7 @@ export function useCorpusTranslations(
         const chunk = texts.slice(start, end);
 
         try {
-          const res = await fetch(`${PYTHON_API_URL}/translate_array`, {
+          const res = await fetcher(`${PYTHON_API_URL}/translate_array`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -76,6 +79,7 @@ export function useCorpusTranslations(
           if (!res.ok) throw new Error(`HTTP ${res.status}`);
 
           const data = await res.json();
+          if (controller.signal.aborted) break;
           const translated: string[] = data.translated_texts ?? [];
           if (translated.length < chunk.length) {
             logwarn(`Corpus translation chunk ${chunkIdx}: expected ${chunk.length}, got ${translated.length}`);
@@ -103,7 +107,7 @@ export function useCorpusTranslations(
 
     run();
     return () => controller.abort();
-  }, [visible, textsKey, formsKey, texts.length, l1, l2, retryCounter]);
+  }, [visible, textsKey, formsKey, texts.length, l1, l2, retryCounter, ownerId, fetcher]);
 
-  return { translations, loading, retry };
+  return { translations: ownerId ? translations : [], loading: !!ownerId && loading, retry };
 }
