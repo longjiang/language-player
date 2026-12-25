@@ -159,7 +159,7 @@ export default function AnalyticsPage() {
 
       {isRevenue && data?.metric === 'revenue' && data.summary?.byCurrency && (
         <Card className="mt-6"><CardContent className="pt-6">
-          <LedgerSummary summary={data.summary} />
+          <LedgerSummary summary={data.summary} compact />
         </CardContent></Card>
       )}
       <div className="mt-6 grid gap-3 sm:grid-cols-3">

@@ -23,9 +23,11 @@ export function EventLabel({ row }: { row: TransactionRow }) {
 
 export function LedgerSummary({ summary, compact = false }: { summary: TransactionSummary; compact?: boolean }) {
   const t = useT();
-  if (compact) return (
-    <div className="space-y-3">
-      {Object.entries(summary.byCurrency).map(([currency, totals]) => (
+  if (compact) {
+    const entries = Object.entries(summary.byCurrency);
+    const primary = entries.find(([currency]) => currency === 'USD') ?? entries[0];
+    const other = entries.filter(entry => entry !== primary);
+    const renderCurrency = ([currency, totals]: [string, TransactionSummary['byCurrency'][string]]) => (
         <div key={currency} className="rounded-lg border border-border bg-muted/20 p-3 sm:p-4">
           <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3">
             <div className="col-span-2 min-w-0 sm:col-span-1">
@@ -46,12 +48,24 @@ export function LedgerSummary({ summary, compact = false }: { summary: Transacti
             <span>{t('label.ledger_adjustment')}: {money(totals.adjustments, currency, true)}</span>
           </div>
         </div>
-      ))}
-      <p className="text-xs text-muted-foreground">
-        {t('label.transactions')} {summary.count - summary.unverified} · {t('label.email_unverified')} {summary.unverified}
-      </p>
-    </div>
-  );
+    );
+    return (
+      <div className="space-y-3">
+        {primary && renderCurrency(primary)}
+        {other.length > 0 && (
+          <details className="rounded-lg border border-border px-3 py-2 text-sm">
+            <summary className="cursor-pointer select-none text-muted-foreground">
+              {t('label.other')} · {t('label.ledger_currency')} ({other.length})
+            </summary>
+            <div className="mt-3 space-y-2">{other.map(renderCurrency)}</div>
+          </details>
+        )}
+        <p className="text-xs text-muted-foreground">
+          {t('label.transactions')} {summary.count - summary.unverified} · {t('label.email_unverified')} {summary.unverified}
+        </p>
+      </div>
+    );
+  }
   return (
     <div className="space-y-3">
       {Object.entries(summary.byCurrency).map(([currency, totals]) => (

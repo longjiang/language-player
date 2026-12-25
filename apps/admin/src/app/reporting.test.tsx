@@ -50,9 +50,9 @@ it('routes home to Analytics and shows signed USD net with separate currency tot
   const { container } = render(<AnalyticsPage />);
   await screen.findByText('12');
   fireEvent.change(screen.getAllByRole('combobox')[0]!, { target: { value: 'revenue' } });
-  await screen.findByText('USD 92.00');
+  await screen.findAllByText('$92.00');
   expect(screen.getAllByText('EUR 8.00')).toHaveLength(2);
-  expect(screen.getByText('$92.00')).toBeTruthy();
+  expect(screen.getAllByText('$92.00').length).toBeGreaterThan(0);
   expect(container.querySelector('svg[role="img"]')?.outerHTML).not.toContain('NaN');
 });
 

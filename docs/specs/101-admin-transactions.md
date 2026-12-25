@@ -346,3 +346,5 @@ Exceptional event labels (renewal, refund, chargeback, adjustment, unverified) a
 Refund amounts and their secondary labels use the theme destructive color to distinguish reversals; renewal labels remain muted.
 
 The Transactions summary groups each currency in a compact panel with net proceeds before fees prominent, gross and refunds secondary, and compact chargeback/adjustment details. Search and filter controls reflow independently; native date fields are constrained to their grid cells on narrow Safari/tablet layouts.
+
+2026-12-25: Backfilled 165 verified Apple non-revoked purchases (25 currencies) using the dedicated App Store Server API key, signed transaction identity, provider date and customer price. Four numeric IDs not found and five revoked transactions remain unverified; 21 other historical records lack usable numeric identifiers. Apple recorded price is an operational customer-price figure, not settlement proceeds or accounting recognition. Currency summaries display USD first with all other currencies expandable; no exchange-rate estimates.
