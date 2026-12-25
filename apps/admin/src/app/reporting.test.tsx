@@ -59,7 +59,9 @@ it('routes home to Analytics and shows signed USD net with separate currency tot
 it('keeps both payments and the linked reversal visible and passes currency to list and CSV', async () => {
   api.mockImplementation(async () => Response.json({ summary, transactions, total: 4, offset: 0 }));
   const { container } = render(<TransactionsPage />);
-  await screen.findByText('label.ledger_renewal');
+  const renewal = await screen.findByText('label.ledger_renewal');
+  expect(renewal.className).toContain('text-muted-foreground');
+  expect(renewal.previousElementSibling?.textContent).toMatch(/^EUR\s8\.00$/);
   expect(container.querySelectorAll('tbody tr')).toHaveLength(4);
   expect(screen.queryByText('label.charged')).toBeNull();
   expect(screen.queryByText('label.status_active')).toBeNull();

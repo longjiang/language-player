@@ -468,12 +468,12 @@ export default function TransactionsPage() {
                         </div>
                       </td>
                       <td className="whitespace-nowrap px-3 py-3 text-right tabular-nums">
-                        <div className="flex items-center justify-end gap-1.5">
+                        <div>
                           {row.price == null ? '—' : (row.priceSource === 'regular' ? '≈ ' : '') + money(row.price, row.currency, true)}
-                          {(row.kind !== 'payment' || row.renewal) && (
-                            <Badge variant="secondary"><EventLabel row={row} /></Badge>
-                          )}
                         </div>
+                        {(row.kind !== 'payment' || row.renewal) && (
+                          <div className="text-xs text-muted-foreground"><EventLabel row={row} /></div>
+                        )}
                       </td>
                     </tr>
                   );

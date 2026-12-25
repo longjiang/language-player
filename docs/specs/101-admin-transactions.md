@@ -340,3 +340,5 @@ Ordinary payment rows omit the redundant Charged badge; renewals, refunds, charg
 Active status badges are omitted; monthly/annual products with an unexpired subscription and attached payment customer show a localized auto-renew icon; this is current entitlement context, not the historical renewal event.
 
 The transaction amount heading identifies USD as the default; USD rows show the dollar symbol only, while any non-USD row retains its currency code. Summary and CSV retain original currencies.
+
+Exceptional event labels (renewal, refund, chargeback, adjustment, unverified) are muted secondary text below the amount, rather than badges.
