@@ -59,3 +59,22 @@ describe('legacy EPUB 2 streamed picture-book layouts',()=>{
     expect(await openFixedLayoutEpub(await legacyFixture('', 'https://example.com/remote.jpg'))).toBeNull();
   });
 });
+
+it('composes positioned visible text with local fonts and does not duplicate magnification text',async()=>{
+  const raw=await legacyFixture();
+  const zip=await JSZip.loadAsync(raw);
+  const html=(await zip.file('OPS/pages/spread.html')!.async('string'))
+    .replace('<div class="txt">&nbsp;</div>', '<div id="text-box" data-app-amzn-ke-text-idx="1"><div class="txt"><span id="styled">Hola<br/>mundo.</span></div></div>')
+    .replace('<div class="target-mag">','<div class="target-mag" data-app-amzn-ke-text-idx="1">');
+  zip.file('OPS/pages/spread.html',html);
+  const css=await zip.file('OPS/css/positions.css')!.async('string');
+  zip.file('OPS/css/positions.css',css+' #text-box {position:absolute;left:50%;top:10%;width:40%} .fs div.txt {font-size:28px;text-align:center} #styled {font-family: BookFont;font-size:1.5em} @font-face {font-family:BookFont;src:url(../fonts/local.otf)}');
+  zip.file('OPS/fonts/local.otf','fixture font bytes');
+  const book=await openFixedLayoutEpub(await zip.generateAsync({type:'arraybuffer'}));
+  const page=book?.pages[1];
+  expect(page?.embeddedText).toBe('Hola mundo.');
+  expect(page?.textLayers?.[0]).toMatchObject({x:960,y:118.1,width:768,align:'center'});
+  expect(page?.textLayers?.[0]?.runs.map(r=>r.text)).toEqual(['Hola','\n','mundo.']);
+  expect(page?.textLayers?.[0]?.runs[0]?.style).toMatchObject({family:'BookFont',size:42});
+  expect(page?.fonts).toEqual([{family:'bookfont',path:'OPS/fonts/local.otf'}]);
+});
