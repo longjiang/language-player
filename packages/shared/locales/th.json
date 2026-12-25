@@ -509,6 +509,10 @@
         "one_time": "ชำระครั้งเดียว"
     },
     "label": {
+        "backfilled": "นำเข้าข้อมูลย้อนหลัง",
+        "email_match_heuristic": "จับคู่อีเมล (โดยประมาณ)",
+        "unmatched_purchaser": "ไม่พบผู้ซื้อที่ตรงกัน",
+        "conflicting_purchaser": "ข้อมูลผู้ซื้อขัดแย้งกัน",
         "acquisition_source": "แหล่งที่มา",
         "actions": "การทำงาน",
         "added": "เพิ่มแล้ว",

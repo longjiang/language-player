@@ -509,6 +509,10 @@
         "one_time": "eenmalig"
     },
     "label": {
+        "backfilled": "Historisch geïmporteerd",
+        "email_match_heuristic": "E-mailmatch (heuristisch)",
+        "unmatched_purchaser": "Koper niet gekoppeld",
+        "conflicting_purchaser": "Tegenstrijdige koper",
         "acquisition_source": "Acquisitiebron",
         "actions": "Acties",
         "added": "Toegevoegd",

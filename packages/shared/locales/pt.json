@@ -509,6 +509,10 @@
         "one_time": "pagamento único"
     },
     "label": {
+        "backfilled": "Importado do histórico",
+        "email_match_heuristic": "Correspondência por e-mail (heurística)",
+        "unmatched_purchaser": "Comprador não identificado",
+        "conflicting_purchaser": "Comprador em conflito",
         "acquisition_source": "Fonte de aquisição",
         "actions": "Ações",
         "added": "Adicionados",

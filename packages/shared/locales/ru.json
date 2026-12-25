@@ -509,6 +509,10 @@
         "one_time": "единоразово"
     },
     "label": {
+        "backfilled": "Импортировано из истории",
+        "email_match_heuristic": "Совпадение по email (эвристика)",
+        "unmatched_purchaser": "Покупатель не сопоставлен",
+        "conflicting_purchaser": "Конфликт покупателей",
         "acquisition_source": "Источник привлечения",
         "actions": "Действия",
         "added": "Добавлено",

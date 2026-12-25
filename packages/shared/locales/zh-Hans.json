@@ -502,6 +502,10 @@
         "one_time": "一次性"
     },
     "label": {
+        "backfilled": "历史补录",
+        "email_match_heuristic": "邮箱匹配（推测）",
+        "unmatched_purchaser": "未匹配买家",
+        "conflicting_purchaser": "买家匹配冲突",
         "acquisition_source": "获客来源",
         "actions": "操作",
         "added": "已添加",

@@ -502,6 +502,10 @@
         "one_time": "一次性"
     },
     "label": {
+        "backfilled": "歷史補錄",
+        "email_match_heuristic": "電郵配對（推測）",
+        "unmatched_purchaser": "未配對買家",
+        "conflicting_purchaser": "買家配對衝突",
         "acquisition_source": "獲取來源",
         "actions": "操作",
         "added": "已新增",

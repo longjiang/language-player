@@ -509,6 +509,10 @@
         "one_time": "jednorazowo"
     },
     "label": {
+        "backfilled": "Uzupełniono historycznie",
+        "email_match_heuristic": "Dopasowanie e-mail (heurystyczne)",
+        "unmatched_purchaser": "Nieprzypisany kupujący",
+        "conflicting_purchaser": "Sprzeczne dopasowanie kupującego",
         "acquisition_source": "Źródło pozyskania",
         "actions": "Akcje",
         "added": "Dodane",

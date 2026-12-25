@@ -444,8 +444,13 @@ export default function TransactionsPage() {
                       </td>
                       <td className="max-w-[20rem] px-3 py-3">
                         <div className="truncate font-medium">
-                          {row.purchaserName || row.purchaserEmail || '—'}
+                          {row.purchaserName || row.purchaserEmail || row.reportingCandidateName || row.reportingCandidateEmail || '—'}
                         </div>
+                        {row.purchaserMatchMethod === 'email_heuristic' && (
+                          <div className="text-xs text-muted-foreground">{t('label.email_match_heuristic')}</div>
+                        )}
+                        {row.purchaserMatchMethod === 'unmatched' && <div className="text-xs text-muted-foreground">{t('label.unmatched_purchaser')}</div>}
+                        {row.purchaserMatchMethod === 'conflicting' && <div className="text-xs text-muted-foreground">{t('label.conflicting_purchaser')}</div>}
                         {row.purchaserName && row.purchaserEmail && (
                           <div className="truncate text-xs text-muted-foreground">
                             {row.purchaserEmail}
@@ -471,6 +476,7 @@ export default function TransactionsPage() {
                           {processorLabel(row.paymentProcessor)}
                           {row.eventId && <span> · #{row.eventId}</span>}
                           {row.originalEventId && <span> → #{row.originalEventId}</span>}
+                          {row.ingestionOrigin === 'historical_backfill' && <span> · {t('label.backfilled')}</span>}
                         </div>
                       </td>
                       <td className="whitespace-nowrap px-3 py-3 text-right tabular-nums">

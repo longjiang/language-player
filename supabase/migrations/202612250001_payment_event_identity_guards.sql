@@ -136,6 +136,27 @@ create policy payment_backfill_batches_backend_read on public.payment_backfill_b
 create policy payment_backfill_batch_events_backend_read on public.payment_backfill_batch_events for select to lp_backend using(true);
 create policy payment_backfill_batch_actions_backend_read on public.payment_backfill_batch_actions for select to lp_backend using(true);
 revoke delete on public.payment_events from lp_backend;
+-- The operator registers the exact manifest as its owner, then explicitly
+-- SET LOCAL ROLE to an insert-only NOLOGIN role for actual ledger inserts.
+-- No unrestricted UPDATE/DELETE on any financial or entitlement table.
+do $$ begin
+  if not exists(select 1 from pg_roles where rolname='lp_ledger_importer') then
+    create role lp_ledger_importer nologin noinherit;
+  end if;
+  execute format('grant lp_ledger_importer to %I',current_user);
+end $$;
+grant usage on schema public to lp_ledger_importer;
+revoke all on public.payment_events,public.payment_event_aliases,public.payment_event_canonical_ids,
+  public.payment_backfill_manifest_entries,public.payment_backfill_batch_events,public.payment_backfill_batches,
+  public.payment_backfill_batch_actions,public.payment_event_live_claims from lp_ledger_importer;
+grant select,insert on public.payment_events to lp_ledger_importer;
+grant usage,select on sequence public.payment_events_id_seq to lp_ledger_importer;
+grant select on public.payment_event_aliases,public.payment_event_canonical_ids to lp_ledger_importer;
+create policy payment_events_importer_read on public.payment_events for select to lp_ledger_importer using(true);
+create policy payment_events_importer_insert on public.payment_events for insert to lp_ledger_importer
+  with check(metadata->>'ingestion_origin'='historical_backfill' and affiliate_id is null and coupon_id is null);
+create policy payment_event_aliases_importer_read on public.payment_event_aliases for select to lp_ledger_importer using(true);
+create policy payment_event_canonical_importer_read on public.payment_event_canonical_ids for select to lp_ledger_importer using(true);
 
 -- Reporting-only view: the ledger remains unchanged; a later verified live
 -- observation takes precedence over any batch exclusion and counts once.

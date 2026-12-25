@@ -509,6 +509,10 @@
         "one_time": "một lần"
     },
     "label": {
+        "backfilled": "Nhập dữ liệu lịch sử",
+        "email_match_heuristic": "Khớp email (ước đoán)",
+        "unmatched_purchaser": "Chưa xác định người mua",
+        "conflicting_purchaser": "Xung đột người mua",
         "acquisition_source": "Nguồn tiếp cận",
         "actions": "Thao tác",
         "added": "Đã thêm",

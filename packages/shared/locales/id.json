@@ -509,6 +509,10 @@
         "one_time": "sekali bayar"
     },
     "label": {
+        "backfilled": "Diimpor dari riwayat",
+        "email_match_heuristic": "Pencocokan email (heuristik)",
+        "unmatched_purchaser": "Pembeli tidak cocok",
+        "conflicting_purchaser": "Konflik pembeli",
         "acquisition_source": "Sumber akuisisi",
         "actions": "Tindakan",
         "added": "Ditambahkan",

@@ -509,6 +509,10 @@
         "one_time": "tek seferlik"
     },
     "label": {
+        "backfilled": "Geçmişten aktarıldı",
+        "email_match_heuristic": "E-posta eşleşmesi (tahmini)",
+        "unmatched_purchaser": "Eşleşmeyen alıcı",
+        "conflicting_purchaser": "Çakışan alıcı",
         "acquisition_source": "Edinme kaynağı",
         "actions": "İşlemler",
         "added": "Eklendi",

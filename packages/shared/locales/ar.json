@@ -509,6 +509,10 @@
         "one_time": "دفعة واحدة"
     },
     "label": {
+        "backfilled": "استيراد تاريخي",
+        "email_match_heuristic": "مطابقة البريد الإلكتروني (تقديرية)",
+        "unmatched_purchaser": "مشتري غير مطابق",
+        "conflicting_purchaser": "تعارض هوية المشتري",
         "acquisition_source": "مصدر الاكتساب",
         "actions": "إجراءات",
         "added": "مضاف",

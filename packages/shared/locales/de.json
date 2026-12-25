@@ -509,6 +509,10 @@
         "one_time": "einmalig"
     },
     "label": {
+        "backfilled": "Nachgetragen",
+        "email_match_heuristic": "E-Mail-Abgleich (heuristisch)",
+        "unmatched_purchaser": "Käufer nicht zugeordnet",
+        "conflicting_purchaser": "Widersprüchliche Käuferzuordnung",
         "acquisition_source": "Erwerbsquelle",
         "actions": "Aktionen",
         "added": "Hinzugefügt",

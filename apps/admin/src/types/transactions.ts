@@ -19,6 +19,10 @@ export interface TransactionRow {
   date: string | null;
   purchaserName: string;
   purchaserEmail: string;
+  ingestionOrigin?: string | null;
+  purchaserMatchMethod?: string | null;
+  reportingCandidateName?: string;
+  reportingCandidateEmail?: string;
   product: string | null;
   /** Signed in the row currency. Regular estimates never enter the totals. */
   price: number | null;

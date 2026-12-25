@@ -509,6 +509,10 @@
         "one_time": "일회성"
     },
     "label": {
+        "backfilled": "과거 기록 가져옴",
+        "email_match_heuristic": "이메일 일치 (추정)",
+        "unmatched_purchaser": "구매자 미확인",
+        "conflicting_purchaser": "구매자 충돌",
         "acquisition_source": "유입 경로",
         "actions": "작업",
         "added": "추가됨",

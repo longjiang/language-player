@@ -509,6 +509,10 @@
         "one_time": "una tantum"
     },
     "label": {
+        "backfilled": "Importato dallo storico",
+        "email_match_heuristic": "Corrispondenza e-mail (euristica)",
+        "unmatched_purchaser": "Acquirente non associato",
+        "conflicting_purchaser": "Acquirente in conflitto",
         "acquisition_source": "Fonte di acquisizione",
         "actions": "Azioni",
         "added": "Aggiunti",

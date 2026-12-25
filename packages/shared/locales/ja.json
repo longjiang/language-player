@@ -509,6 +509,10 @@
         "one_time": "一括払い"
     },
     "label": {
+        "backfilled": "履歴から追加",
+        "email_match_heuristic": "メール一致（推定）",
+        "unmatched_purchaser": "購入者未特定",
+        "conflicting_purchaser": "購入者の不一致",
         "acquisition_source": "獲得元",
         "actions": "操作",
         "added": "追加",

@@ -521,6 +521,10 @@
         "one_time": "one-time"
     },
     "label": {
+        "backfilled": "Backfilled",
+        "email_match_heuristic": "Email match (heuristic)",
+        "unmatched_purchaser": "Unmatched purchaser",
+        "conflicting_purchaser": "Conflicting purchaser",
         "acquisition_source": "Acquisition Source",
         "actions": "Actions",
         "active": "Active",
