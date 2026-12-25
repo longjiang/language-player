@@ -91,6 +91,23 @@ describe('SPEC-153 saved card presentation', () => {
       expect(html).not.toContain('href=');
     }
   });
+  it('untyped historical label is document and title only; explicit and untitled snippets remain hidden',()=>{
+    const ctx:SavedWordContext={form:'牛河',text:'牛河は考えた。',textTitle:'第28章 牛河'};
+    const html=render(ctx);
+    expect(html).toContain('第28章 牛河');
+    expect(html).toContain('lpv-source-icon');
+    expect(html).toContain('lpv-source-title');
+    expect(html).not.toContain('lpv-source-detail');
+    expect(html).not.toContain('lpv-source-thumb');
+    expect(html).not.toContain('lpv-source-chevron');
+    expect(html).not.toContain('sourceUnavailable');
+    expect(html).not.toContain('href=');
+    for(const hidden of [
+      {...ctx,textTitle:'   '},
+      {...ctx,textTitle:undefined},
+      {...ctx,source:{version:1,title:'Hidden',capturedVia:'web',resource:{kind:'other',category:'unknown'}} as const},
+    ])expect(render(hidden)).not.toContain('lpv-source-title-link');
+  });
   it('verified Netflix provider gets inline circular mark, source link and no cue timestamp', () => {
     const html = render(captureExtensionContext({...base,pageUrl:'https://www.netflix.com/watch/123',videoContext:true,cueStartTime:42}));
     expect(html).toContain('src/platform-icons/netflix.svg');
@@ -139,6 +156,20 @@ describe('SPEC-153 saved card presentation', () => {
       expect(html).not.toContain('sourceUnavailable');
       expect(html).not.toContain('href=');
     }
+  });
+  it('known notes use static cover-sized NotebookPen slots, with existing metadata and navigation',()=>{
+    const ctx:SavedWordContext={form:'Hola',text:'Hola amigo',source:{version:1,title:'Study note',capturedVia:'web',resource:{kind:'note',noteId:'123'}}};
+    const html=render(ctx);
+    expect(html).toContain('lpv-source-thumb lpv-source-note-slot');
+    expect(html).toContain('lpv-source-note-placeholder');
+    expect(html).toContain('lpv-source-detail');
+    expect(html).toContain('lpv-source-chevron');
+    expect(html).toContain('saved-source?wordId=example');
+    expect(html).not.toContain('<img');
+    const unresolved=render({form:'Hola',text:'Hola amigo',readerKind:'note',textTitle:'Old note'});
+    expect(unresolved).toContain('lpv-source-note-placeholder');
+    expect(unresolved).not.toContain('href=');
+    expect(unresolved).not.toContain('lpv-source-chevron');
   });
   it('uses a verified YouTube ID for the public thumbnail only, with no referrer', () => {
     const html = render({form:'Hola', text:'Hola amigo', youtube_id:'abcdefghijk',videoTitle:'Episode'});

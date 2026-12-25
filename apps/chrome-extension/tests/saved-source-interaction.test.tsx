@@ -5,6 +5,7 @@ import { cleanup, fireEvent, render } from '@testing-library/react';
 import type { SavedWordContext } from '@langplayer/shared';
 import { SavedContextCard } from '../src/components/SavedContextCard';
 import { Markdown } from '../src/components/Markdown';
+import { captureExtensionContext } from '../src/saved-source';
 
 beforeEach(() => {
   vi.stubGlobal('chrome', {
@@ -41,6 +42,15 @@ describe('extension context click boundary', () => {
     expect(args[1]).toBe('Hola amigo.');
     expect(args[1]).not.toContain('Private');
     expect(args[1]).not.toContain('Otra');
+    // AI-nested lookup carries no third inherited-source argument. Even if
+    // the initial popup came from a video, the generated save has no URL/cue.
+    expect(args.length).toBe(2);
+    const nested=captureExtensionContext({form:args[0],text:args[1],generatedContext:true,videoTitle:'Original film',pageUrl:'https://www.netflix.com/watch/123',videoContext:true,cueStartTime:42});
+    expect(nested).toMatchObject({form:'amigo',text:'Hola amigo.',source:{resource:{kind:'other',category:'generated'}}});
+    expect(nested.source?.location).toBeUndefined();
+    expect(nested.videoTitle).toBeUndefined();
+    expect(nested.starttime).toBeUndefined();
+    expect(nested.youtube_id).toBeUndefined();
   });
   it('provider cue dispatch preserves a new tab and supplies only verified URL/ID/cue, no saved text', () => {
     const context: SavedWordContext = {form:'Hola',text:'Sensitive sentence',source:{version:1,title:'Episode',capturedVia:'extension',resource:{kind:'external-video',provider:'disney-plus',url:'https://www.disneyplus.com/play/video123',mediaId:'video123'},location:{kind:'cue',startMs:12345}}};

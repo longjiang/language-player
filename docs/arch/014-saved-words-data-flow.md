@@ -485,6 +485,10 @@ fall back to the legacy context field, and do not manufacture a sentence for
 words saved without one. The source playback behavior is the same in both
 card sizes.
 
+**Legacy untyped attribution (2026-12-25 owner decision, SPEC-153):** an untyped legacy occurrence with a nonempty stored `textTitle` and no unique authorized resource match retains only its stored title and a muted generic document icon, without link, cover, date, location, chevron or warning (Review uses its display-only rounded equivalent). True snippets/explicit `other` remain without attribution; uniquely resolved resources retain normal source navigation and known unresolved books retain their cover fallback. This is a rendering-only distinction, not a guessed resource identity or saved-data repair.
+
+**Known note source cover refinement (2026-12-25 owner decision, SPEC-153):** in compact saved-context cards and Review, web/native/extension render notes with a static neutral-gray cover rectangle matching the existing ebook fallback dimensions/aspect ratio, centered NotebookPen and the normal two-line title/date metadata alongside. This is a presentation-only placeholder, never animated or fetched. Retain exact note identity and existing resolved/display-only action; unknown legacy title-only attribution remains the separate inline document glyph without a cover.
+
 #### InlineDefinition — Lazy-Loaded Entry Fetch
 
 Each row's definition is fetched **only when the row approaches the viewport**:

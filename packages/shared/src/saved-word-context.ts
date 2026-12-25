@@ -306,6 +306,13 @@ export function describeSavedWordSource(ctx: SavedWordContext | null | undefined
   }
   return base;
 }
+/** Display-only original label for an untyped historical context. It is
+ * not a resource identity or a source-kind inference; callers give a unique
+ * authorized resolver match precedence over this fallback. */
+export function legacySavedSourceLabel(ctx:SavedWordContext|null|undefined):string|null {
+  if(!ctx||ctx.source!==undefined||describeSavedWordSource(ctx).kind!=='text')return null;
+  return ctx.textTitle?.trim()?ctx.textTitle:null;
+}
 export interface LegacySavedSourceCandidate {
   kind:'note'|'epub'|'pdf'|'image'; id:string; title?:string;fileName?:string;aliases?:string[];sha256?:string;
 }

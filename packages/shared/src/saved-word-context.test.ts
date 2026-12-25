@@ -219,3 +219,17 @@ it('retargets a verified nested form without changing the resource or sentence',
  const page={...context,source:{...context.source,location:{kind:'page' as const,page:7}}};
  expect(reanchorSavedWordContext(page,'historia',{start:3,end:12},{start:16,end:24}).source).toEqual(page.source);
 });
+
+
+import { legacySavedSourceLabel } from './saved-word-context';
+it('retains only an untyped legacy nonblank title as a display-only label',()=>{
+ const ctx={form:'fixture',text:'A sentence.'};
+ expect(legacySavedSourceLabel({...ctx,textTitle:'  Historical chapter-7  '})).toBe('  Historical chapter-7  ');
+ expect(legacySavedSourceLabel({...ctx,textTitle:'   '})).toBeNull();
+ expect(legacySavedSourceLabel(ctx)).toBeNull();
+ expect(legacySavedSourceLabel({...ctx,textTitle:'Book.pdf'})).toBeNull();
+ expect(legacySavedSourceLabel({...ctx,textTitle:'Chapter',readerKind:'epub'})).toBeNull();
+ expect(legacySavedSourceLabel({...ctx,textTitle:'AI label',source:{version:1,capturedVia:'web',title:'AI generated',resource:{kind:'other',category:'generated'}}})).toBeNull();
+ expect(legacySavedSourceLabel({...ctx,textTitle:'Future',source:{version:9} as any})).toBeNull();
+ expect(describeSavedWordSource({...ctx,textTitle:'Historical chapter-7'})).toMatchObject({kind:'text',showAttribution:false});
+});

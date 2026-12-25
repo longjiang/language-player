@@ -6,7 +6,7 @@ import { Pressable } from '@/components/ui/pressable';
 import { Clapperboard, NotebookPen, BookOpen, Play, Image, FileText, Globe, Type, ChevronRight, ArrowUpRight, LoaderCircle, Bookmark } from 'lucide-react-native';
 import { ICON_MUTED, ICON_PRIMARY } from '@/lib/theme-colors';
 import { useT } from '@/hooks/use-t';
-import { buildPlaybackVideoFromContext, describeSavedWordSource, formatSavedSourceDate, formatSavedSourceEpisode, semanticColorsForMobile } from '@langplayer/shared';
+import { buildPlaybackVideoFromContext, describeSavedWordSource, legacySavedSourceLabel, formatSavedSourceDate, formatSavedSourceEpisode, semanticColorsForMobile } from '@langplayer/shared';
 import type { SavedWordContext } from '@langplayer/shared';
 import { SubsSearchPlaybackModal } from '@/components/video/SubsSearchPlaybackModal';
 import { useAuth } from '@/contexts/AuthContext';
@@ -97,6 +97,8 @@ export function SavedWordSource({ context, date, locale='en', review=false, comp
     let active=true;
     setThumb(null);setThumbLoading(false);
     if(!review&&!compact)return;
+    // Notes have a static glyph, never a fetched or loading thumbnail.
+    if(source.kind==='note'||destination?.kind==='note')return;
     if(source.kind==='youtube'){
       const r=source.source?.resource;
       const id=r?.kind==='youtube'?r.videoId:contextRef.current?.youtube_id;
@@ -105,6 +107,18 @@ export function SavedWordSource({ context, date, locale='en', review=false, comp
     else if(destination?.coverFileId){setThumbLoading(true);void bookCoverUrl(destination.coverFileId).then(uri=>{if(active&&ownerRef.current===owner){setThumb(uri);setThumbLoading(false);}},()=>{if(active)setThumbLoading(false);});}
     return()=>{active=false;};
   },[review,compact,owner,destination,source.kind,serializedCtx]);
+  // SPEC-153: a legacy untyped title is not evidence of a resource, but it
+  // remains useful provenance. While lookup is pending or unresolved, show
+  // only the original label; a unique authorized destination uses normal UI.
+  const legacyLabel=legacySavedSourceLabel(context);
+  if(legacyLabel&&!destination){
+    const labelRow=<View className="flex-row items-center gap-1" testID="legacy-saved-source-label">
+      <View accessibilityElementsHidden importantForAccessibility="no"><FileText size={16} color={reviewColors.mutedForeground} strokeWidth={1.8}/></View>
+      <Text className="min-w-0 shrink text-xs font-normal text-muted-foreground" numberOfLines={1} ellipsizeMode="tail" accessibilityLabel={legacyLabel}>{legacyLabel}</Text>
+    </View>;
+    return compact?<View className="mt-2.5 gap-3">{compactSentence}{labelRow}</View>:
+      <View className={review?"mt-2 rounded-lg bg-muted/50 p-2":"mt-2"}>{labelRow}</View>;
+  }
   if(!context || (!source.showAttribution&&!destination))return compact?<View className="mt-2.5">{compactSentence}</View>:null;
   const kind=destination?.kind??source.kind;
   const mark=providerMark(source.provider), provider=providerName(source.provider);
@@ -145,15 +159,19 @@ export function SavedWordSource({ context, date, locale='en', review=false, comp
   const thumbEligible=(review||compact)&&['epub','pdf','image','youtube'].includes(kind);
   const skeleton=thumbEligible&&(resolving||thumbLoading||!!thumb&&loadedThumb!==thumb);
   const coverPlaceholder=(review||compact)&&(kind==='epub'||kind==='pdf')&&!canOpen&&!thumb&&!skeleton;
-  const thumbnail=(thumb||skeleton||coverPlaceholder)?<View style={{width:kind==='youtube'?56:24,height:32,borderRadius:3,overflow:'hidden'}} accessibilityElementsHidden>
+  const notePlaceholder=(review||compact)&&kind==='note';
+  const thumbnail=(thumb||skeleton||coverPlaceholder||notePlaceholder)?<View style={{width:kind==='youtube'?56:24,height:32,borderRadius:3,overflow:'hidden'}} accessibilityElementsHidden>
     {skeleton&&<View className="absolute inset-0 rounded bg-muted-foreground/25" />}
     {coverPlaceholder&&<View className="flex-1 items-center justify-center rounded bg-muted-foreground/15" testID="saved-source-book-placeholder">
       <BookOpen size={15} color={reviewColors.mutedForeground} strokeWidth={1.8}/>
     </View>}
-    {thumb&&<RasterImage source={{uri:thumb}} resizeMode="contain" onLoad={()=>setLoadedThumb(thumb)} onError={()=>{setThumb(null);setThumbLoading(false);}} style={{width:'100%',height:'100%',opacity:loadedThumb===thumb?1:0}}/>}
+    {notePlaceholder&&<View className="flex-1 items-center justify-center rounded bg-muted-foreground/15" testID="saved-source-note-placeholder">
+      <NotebookPen size={15} color={reviewColors.mutedForeground} strokeWidth={1.8}/>
+    </View>}
+    {!notePlaceholder&&thumb&&<RasterImage source={{uri:thumb}} resizeMode="contain" onLoad={()=>setLoadedThumb(thumb)} onError={()=>{setThumb(null);setThumbLoading(false);}} style={{width:'100%',height:'100%',opacity:loadedThumb===thumb?1:0}}/>}
   </View>:null;
   const flowIcons=<>
-    {!thumb&&!skeleton&&!coverPlaceholder&&!(kind==='external-video'&&mark)&&<ReaderSourceIcon kind={kind}/>}
+    {!thumb&&!skeleton&&!coverPlaceholder&&!notePlaceholder&&!(kind==='external-video'&&mark)&&<ReaderSourceIcon kind={kind}/>}
     {mark&&<View style={{width:18,height:18,borderRadius:9,backgroundColor:mark.color,alignItems:'center',justifyContent:'center'}}>
       <RasterImage source={mark.asset} resizeMode="contain" style={{width:Math.min(15,mark.width),height:12}} accessibilityElementsHidden/>
     </View>}

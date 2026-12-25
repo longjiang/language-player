@@ -2,7 +2,7 @@
  * independent of sentence lookup; snippet-only contexts show no source row. */
 import React, { useEffect, useRef, useState } from 'react';
 import type { SavedWordContext, SavedSourceProvider } from '@langplayer/shared';
-import { describeSavedWordSource, faviconUrl, formatSavedSourceDate, formatSavedSourceEpisode, splitSavedContextEmphasis } from '@langplayer/shared';
+import { describeSavedWordSource, faviconUrl, formatSavedSourceDate, formatSavedSourceEpisode, splitSavedContextEmphasis, legacySavedSourceLabel } from '@langplayer/shared';
 import { BookOpen, NotebookPen, FileText, Image, Globe, Clapperboard, SourcePlay, Type, SourceChevronRight } from './Icons';
 import { extensionSourceDestination, sourceTimeLabel } from '../saved-source';
 import { t } from '../i18n';
@@ -123,10 +123,26 @@ export function SavedContextCard({ context, timestamp, wordId, l1Code, l2Code, g
   </div>;
   // Snippets have only their plain saved sentence; resource navigation
   // remains separately actionable below it.
-  if (!info.showAttribution) return <div className="lpv-dict-saved-context-card" lang={glyphLang}>{sentence}</div>;
+  if (!info.showAttribution) {
+    const legacyLabel=legacySavedSourceLabel(context);
+    return <div className="lpv-dict-saved-context-card" lang={glyphLang}>
+      {sentence}
+      {legacyLabel && <div className="lpv-saved-resource-row">
+        <div className="lpv-source-body">
+          <div className="lpv-source-title-link" title={legacyLabel}>
+            <span className="lpv-source-title-row">
+              <FileText size={14} className="lpv-source-icon"/>
+              <span className="lpv-source-title" dir="auto">{legacyLabel}</span>
+            </span>
+          </div>
+        </div>
+      </div>}
+    </div>;
+  }
   const showThumb = !!thumb && failedThumb !== thumb;
   const bookSlot=info.kind === "epub" || info.kind === "pdf";
-  const showCoverSlot=bookSlot || showThumb;
+  const noteSlot=info.kind === "note";
+  const showCoverSlot=bookSlot || noteSlot || showThumb;
   const titleContents = <>
     <span className="lpv-source-title-row">
       {!showCoverSlot && (external && info.provider && providers[info.provider] ? <ProviderMark provider={info.provider} /> : <Icon size={14} className="lpv-source-icon"/>)}
@@ -139,8 +155,9 @@ export function SavedContextCard({ context, timestamp, wordId, l1Code, l2Code, g
   return <div className="lpv-dict-saved-context-card" lang={glyphLang}>
     {sentence}
     <div className="lpv-saved-resource-row" ref={thumbRef}>
-      {showCoverSlot && <span className={'lpv-source-thumb' + (bookSlot ? ' lpv-source-book-slot' : '')} aria-hidden="true">
+      {showCoverSlot && <span className={'lpv-source-thumb' + (bookSlot ? ' lpv-source-book-slot' : noteSlot ? ' lpv-source-note-slot' : '')} aria-hidden="true">
         {bookSlot && <BookOpen size={14} className="lpv-source-book-placeholder"/>}
+        {noteSlot && <NotebookPen size={14} className="lpv-source-note-placeholder"/>}
         {showThumb && <img src={thumb} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setFailedThumb(thumb!)}/>}
       </span>}
       <div className="lpv-source-body">

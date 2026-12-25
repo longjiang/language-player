@@ -2,7 +2,7 @@
 
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { SavedWordContext } from '@langplayer/shared';
-import { buildPlaybackVideoFromContext, describeSavedWordSource, formatSavedSourceDate, formatSavedSourceEpisode, splitSavedContextEmphasis } from '@langplayer/shared';
+import { buildPlaybackVideoFromContext, describeSavedWordSource, formatSavedSourceDate, formatSavedSourceEpisode, legacySavedSourceLabel, splitSavedContextEmphasis } from '@langplayer/shared';
 import { ArrowUpRight, BookOpen, ChevronRight, Clapperboard, FileText, Globe, Image, LoaderCircle, NotebookPen, Play } from 'lucide-react';
 import { useSession } from 'next-auth/react';
 import { useLanguage } from '@/providers/language-provider';
@@ -92,7 +92,7 @@ export function SavedWordSource({context,date,className='',showDate=true,review=
     }).catch(()=>{if(alive)setResolveKey(key);}).finally(()=>{if(alive)setPending(false);});
     return()=>{alive=false;};
   },[context,info.showAttribution,legacyUnknown,internal,owner,l2.code,status,key]);
-  const coverId=resolveKey===key?resolved?.coverFileId:undefined;
+  const coverId=resolveKey===key&&resolved?.kind!=='note'?resolved?.coverFileId:undefined;
   useEffect(()=>{
     if(!coverId||owner==='anonymous'||resolved?.coverUrl||(!review&&compactSentence==null))return;
     let active=true;
@@ -102,7 +102,18 @@ export function SavedWordSource({context,date,className='',showDate=true,review=
   },[owner,coverId,resolved?.coverUrl,review,compactSentence==null]);
   const kind=legacyUnknown&&resolved&&resolveKey===key?resolved.kind:info.kind;
   const plainSentence=compactSentence&&<div className="flex min-w-0 flex-col gap-1.5 pb-1"><span aria-hidden className="block h-px w-6 self-start bg-muted-foreground/40"/><p lang={l2.code} dir="auto" className="text-sm leading-snug font-normal italic text-foreground line-clamp-2" title={compactSentence}>{splitSavedContextEmphasis(compactSentence,context.form).map((segment,index)=>segment.emphasis?<b key={index} className="font-bold">{segment.text}</b>:<Fragment key={index}>{segment.text}</Fragment>)}</p></div>;
-  if((!info.showAttribution&&!legacyUnknown) || kind==='text')return plainSentence||null;
+  if(kind==='text'){
+    const label=legacySavedSourceLabel(context);
+    if(!label)return plainSentence||null;
+    // Until an authorized unique resource matches, the stored label is all
+    // we know. It never implies a book, page, date row or action.
+    const row=<span className={`flex w-full min-w-0 items-center gap-1.5 text-xs leading-4 font-normal text-muted-foreground ${review?'rounded-lg bg-muted/50 p-2':''} ${className}`} title={label}>
+      <FileText aria-hidden className="size-3.5 shrink-0"/>
+      <span className="min-w-0 truncate">{label}</span>
+    </span>;
+    return compactSentence==null?row:<div className="flex min-w-0 flex-col gap-2 text-xs leading-4">{plainSentence}{row}</div>;
+  }
+  if(!info.showAttribution&&!legacyUnknown)return plainSentence||null;
   const Icon=icons[kind];
   const mark=info.provider && info.provider in brand ? brand[info.provider as keyof typeof brand]:undefined;
   const available=!!(internal && resolved && resolveKey===key);
@@ -123,17 +134,19 @@ export function SavedWordSource({context,date,className='',showDate=true,review=
   const thumbEligible=(review||compactSentence!=null)&&['epub','pdf','image','youtube'].includes(kind);
   const skeleton=thumbEligible&&((!thumb&&!!coverId&&failedCover!==JSON.stringify([owner,coverId]))||(showThumb&&loadedThumb!==thumb));
   const bookPlaceholder=thumbEligible&&(kind==='epub'||kind==='pdf')&&!showThumb&&!skeleton;
+  const notePlaceholder=(review||compactSentence!=null)&&kind==='note';
   const episode=formatSavedSourceEpisode(info.source);
   const displayPlace=kind==='external-video'?(info.provider==='netflix'?episode:time):place;
   const metadata=[displayPlace&&(page?t('msg.pdf_page',{page:String(page)}):displayPlace),dateText].filter(Boolean).join(' · ');
-  const thumbnail=(showThumb||skeleton||bookPlaceholder)?<span aria-hidden className={`relative flex h-8 shrink-0 items-center justify-center overflow-hidden rounded ${kind==='youtube'?'w-14':'w-6'} ${bookPlaceholder?'bg-muted':''}`}>
+  const thumbnail=(showThumb||skeleton||bookPlaceholder||notePlaceholder)?<span aria-hidden className={`relative flex h-8 shrink-0 items-center justify-center overflow-hidden rounded ${kind==='youtube'?'w-14':'w-6'} ${bookPlaceholder||notePlaceholder?'bg-muted':''}`}>
     {bookPlaceholder&&<BookOpen className="size-3.5 text-muted-foreground"/>}
+    {notePlaceholder&&<NotebookPen className="size-3.5 text-muted-foreground"/>}
     {skeleton&&<span className="absolute inset-0 animate-pulse rounded bg-muted-foreground/25"/>}
     {showThumb&&<img alt="" src={thumb || undefined} referrerPolicy="no-referrer" onLoad={()=>setLoadedThumb(thumb||null)} onError={()=>{setFailedThumb(thumb||null);if(coverId&&thumb)invalidateBookCover(owner,coverId,thumb);}} className={`absolute inset-0 h-full w-full object-contain ${loadedThumb===thumb?'opacity-100':'opacity-0'}`}/>}
   </span>:null;
   const layout=(row:ReactNode)=>compactSentence==null?row:<div className="flex min-w-0 flex-col gap-2 text-xs leading-4">{plainSentence}<div className="flex items-start gap-2">{thumbnail}<div className="flex min-w-0 flex-1 flex-col">{row}</div></div></div>;
   const inlineIcons=<>
-    {!showThumb&&!skeleton&&!bookPlaceholder&&!(kind==='external-video'&&mark)&&<Icon aria-hidden className="me-1 inline-block size-3.5 shrink-0 align-[-2px]" fill={kind==='youtube'?'currentColor':'none'}/>}
+    {!showThumb&&!skeleton&&!bookPlaceholder&&!notePlaceholder&&!(kind==='external-video'&&mark)&&<Icon aria-hidden className="me-1 inline-block size-3.5 shrink-0 align-[-2px]" fill={kind==='youtube'?'currentColor':'none'}/>}
     <span className="sr-only">{t(labelKey[kind])}</span>
     {favicon&&<img src={favicon} alt="" loading="lazy" referrerPolicy="no-referrer" className="me-1 inline-block size-3.5 shrink-0 align-[-2px] object-contain" onError={e=>{e.currentTarget.hidden=true;}}/>}
     {mark&&<span className="me-1 inline-flex size-4 shrink-0 items-center justify-center rounded-full align-[-3px]" style={{background:mark.bg}} title={mark.label}><img alt="" src={'/img/platforms/'+mark.file} className="max-h-3 max-w-[13px] object-contain"/><span className="sr-only">{mark.label}</span></span>}

@@ -113,3 +113,34 @@ it('uses a stable cover-size BookOpen placeholder for unresolved PDF and EPUB, d
  expect(source).toContain('<BookOpen size={15}');
  expect(source).toContain('!thumb&&!skeleton&&!coverPlaceholder');
 });
+
+it('shows a muted original legacy document title only when no unique destination resolves, independently of true snippets and known cover placeholders',()=>{
+ const source=readFileSync(new URL('../components/dictionary/SavedWordSource.tsx',import.meta.url),'utf8');
+ const fallback=source.slice(source.indexOf('const legacyLabel=legacySavedSourceLabel(context)'),source.indexOf('if(!context || (!source.showAttribution&&!destination))'));
+ expect(fallback).toContain('if(legacyLabel&&!destination)');
+ expect(fallback).toContain('testID="legacy-saved-source-label"');
+ expect(fallback).toContain('<FileText size={16} color={reviewColors.mutedForeground}');
+ expect(fallback).toContain('text-muted-foreground');
+ expect(fallback).toContain('numberOfLines={1}');
+ expect(fallback).toContain('accessibilityLabel={legacyLabel}>{legacyLabel}');
+ expect(fallback).toContain('{compactSentence}{labelRow}');
+ expect(fallback).toContain('review?"mt-2 rounded-lg bg-muted/50 p-2":"mt-2"');
+ for(const forbidden of ['Pressable','ChevronRight','LoaderCircle','BookOpen','thumbnail','dateLabel','position','resolving','onPress','accessibilityRole'])expect(fallback).not.toContain(forbidden);
+ expect(source).toContain('if(!context || (!source.showAttribution&&!destination))return compact?<View className="mt-2.5">{compactSentence}</View>:null');
+ expect(source).toContain('const kind=destination?.kind??source.kind');
+ expect(source).toContain('testID="saved-source-book-placeholder"');
+});
+
+it('uses the same stable portrait cover shell for a note, never an artwork fetch, loading skeleton or duplicate inline glyph',()=>{
+ const source=readFileSync(new URL('../components/dictionary/SavedWordSource.tsx',import.meta.url),'utf8');
+ expect(source).toContain("if(source.kind==='note'||destination?.kind==='note')return;");
+ expect(source).toContain("const notePlaceholder=(review||compact)&&kind==='note';");
+ expect(source).toContain('thumb||skeleton||coverPlaceholder||notePlaceholder');
+ expect(source).toContain("width:kind==='youtube'?56:24,height:32,borderRadius:3");
+ expect(source).toContain('className="flex-1 items-center justify-center rounded bg-muted-foreground/15" testID="saved-source-note-placeholder"');
+ expect(source).toContain('<NotebookPen size={15} color={reviewColors.mutedForeground}');
+ expect(source).toContain('!notePlaceholder&&thumb&&<RasterImage');
+ expect(source).toContain('!thumb&&!skeleton&&!coverPlaceholder&&!notePlaceholder');
+ expect(source).toContain("['epub','pdf','image','youtube'].includes(kind)");
+ expect(source.indexOf('if(legacyLabel&&!destination)')).toBeLessThan(source.indexOf('const notePlaceholder='));
+});
