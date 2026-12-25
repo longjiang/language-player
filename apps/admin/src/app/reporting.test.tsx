@@ -3,6 +3,8 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { redirect } from 'next/navigation';
 import { authenticatedFetch } from '@/lib/authenticated-fetch';
 import { fetchTransactionsCsv } from '@/lib/transactions-api';
+import { transactionRangeBounds } from '@/lib/transaction-range';
+import { browserTimeZone } from '@/lib/timezone';
 import HomePage from './page';
 import AnalyticsPage from './analytics/page';
 import TransactionsPage from './transactions/page';
@@ -74,9 +76,11 @@ it('keeps both payments and the linked reversal visible and passes currency to l
   expect(screen.getByText('$42.00')).toBeTruthy();
   expect(screen.getAllByText('EUR 8.00')).toHaveLength(3);
   expect(screen.getByText('pricing.price (USD)')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'label.filters' }));
   const currency = screen.getByLabelText('label.ledger_currency');
   fireEvent.change(currency, { target: { value: 'eur' } });
-  fireEvent.submit(currency.closest('form')!);
+  expect(api).toHaveBeenCalledTimes(1);
+  fireEvent.click(screen.getByRole('button', { name: 'action.apply' }));
   await waitFor(() => expect(api.mock.calls[1]?.[0]).toContain('currency=EUR'));
   await fetchTransactionsCsv({ currency: 'EUR', from: '', to: '', q: '', plan: 'all',
     limit: 10, offset: 20, sort: 'date_desc' }, 'UTC');
@@ -103,4 +107,52 @@ it('omits redundant other-currency details when all records are USD', async () =
   render(<TransactionsPage />);
   await screen.findByText('$92.00');
   expect(screen.queryByText(/label.other · label.ledger_currency/)).toBeNull();
+});
+
+it('uses the analytics calendar windows at local midnight and across DST', () => {
+  const now = new Date('2026-03-09T01:00:00Z'); // March 8 in Vancouver.
+  expect(transactionRangeBounds('last_7_days', 'America/Vancouver', now)).toEqual({ from: '2026-03-02', to: '2026-03-08' });
+  expect(transactionRangeBounds('last_30_days', 'America/Vancouver', now)).toEqual({ from: '2026-02-07', to: '2026-03-08' });
+  expect(transactionRangeBounds('this_month', 'America/Vancouver', now)).toEqual({ from: '2026-03-01', to: '2026-03-08' });
+  expect(transactionRangeBounds('this_year', 'America/Vancouver', now)).toEqual({ from: '2026-01-01', to: '2026-03-08' });
+  expect(transactionRangeBounds('all_time', 'America/Vancouver', now)).toEqual({ from: '', to: '' });
+});
+
+it('applies preset and custom date filters to the whole ledger summary and CSV', async () => {
+  api.mockImplementation(async (url) => {
+    if (String(url).includes('/export?')) return new Response('csv');
+    const filtered = new URL(String(url)).searchParams.has('from');
+    const current = filtered ? { count: 1, unverified: 0, byCurrency: { USD: { ...totals, gross: 42, net: 42, payments: 1, refunds: 0 } } } : summary;
+    return Response.json({ summary: current, transactions: filtered ? transactions.slice(0, 1) : transactions, total: filtered ? 1 : 4, offset: 0 });
+  });
+  render(<TransactionsPage />);
+  await screen.findByText('$92.00');
+  expect(screen.queryByLabelText('label.from')).toBeNull();
+  const range = screen.getByRole('combobox');
+  fireEvent.change(range, { target: { value: 'last_7_days' } });
+  const bounds = transactionRangeBounds('last_7_days', browserTimeZone());
+  await waitFor(() => expect(String(api.mock.calls.at(-1)?.[0])).toContain('from=' + bounds.from));
+  expect(String(api.mock.calls.at(-1)?.[0])).toContain('to=' + bounds.to);
+  await screen.findAllByText('$42.00');
+  fireEvent.click(screen.getByRole('button', { name: 'label.filters' }));
+  expect(screen.getByLabelText('label.from')).toHaveProperty('value', bounds.from);
+  fireEvent.change(screen.getByLabelText('label.from'), { target: { value: '2025-05-01' } });
+  fireEvent.change(screen.getByLabelText('label.to'), { target: { value: '2025-05-02' } });
+  expect(String(api.mock.calls.at(-1)?.[0])).toContain('from=' + bounds.from);
+  fireEvent.click(screen.getByRole('button', { name: 'action.apply' }));
+  await waitFor(() => expect(String(api.mock.calls.at(-1)?.[0])).toContain('from=2025-05-01'));
+  expect(String(api.mock.calls.at(-1)?.[0])).toContain('to=2025-05-02');
+  expect(range).toHaveProperty('value', 'custom');
+  await waitFor(() => expect((screen.getByRole('button', { name: 'action.export_csv' }) as HTMLButtonElement).disabled).toBe(false));
+  const originalCreate = URL.createObjectURL;
+  const originalRevoke = URL.revokeObjectURL;
+  URL.createObjectURL = vi.fn(() => 'blob:test');
+  URL.revokeObjectURL = vi.fn();
+  const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+  try {
+    fireEvent.click(screen.getByRole('button', { name: 'action.export_csv' }));
+    await waitFor(() => expect(String(api.mock.calls.at(-1)?.[0])).toContain('/export?'));
+    expect(String(api.mock.calls.at(-1)?.[0])).toContain('from=2025-05-01');
+    expect(String(api.mock.calls.at(-1)?.[0])).toContain('to=2025-05-02');
+  } finally { click.mockRestore(); URL.createObjectURL = originalCreate; URL.revokeObjectURL = originalRevoke; }
 });

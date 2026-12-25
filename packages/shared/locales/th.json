@@ -1874,7 +1874,7 @@
         "search_dots": "ค้นหา…",
         "search_languages": "ค้นหาภาษา…",
         "search_timezone": "ค้นหาเมือง ประเทศ หรือ UTC offset…",
-        "search_transactions": "ค้นหาผู้ซื้อ อีเมล หรือรหัสการชำระเงิน…",
+        "search_transactions": "กรองตามอีเมลผู้ซื้อหรือรหัสการชำระเงิน",
         "search_users": "ค้นหาผู้ใช้…",
         "select_language": "เลือกภาษา",
         "select_level": "เลือกระดับของคุณ...",

@@ -1874,7 +1874,7 @@
         "search_dots": "Buscar…",
         "search_languages": "Buscar idiomas…",
         "search_timezone": "Busca ciudad, país o desfase UTC…",
-        "search_transactions": "Buscar comprador, correo o ID de pago…",
+        "search_transactions": "Filtrar por correo del comprador o ID de pago",
         "search_users": "Buscar usuarios…",
         "select_language": "Seleccionar un idioma",
         "select_level": "Selecciona tu nivel...",

@@ -1853,7 +1853,7 @@
         "search_dots": "搜索…",
         "search_languages": "搜索语言…",
         "search_timezone": "搜索城市、国家或 UTC 偏移…",
-        "search_transactions": "搜索购买者、邮箱或付款 ID…",
+        "search_transactions": "按购买者邮箱或付款 ID 筛选",
         "search_users": "搜索用户…",
         "select_language": "选择语言",
         "select_level": "选择你的等级...",

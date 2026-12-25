@@ -1874,7 +1874,7 @@
         "search_dots": "Cari…",
         "search_languages": "Cari bahasa…",
         "search_timezone": "Cari kota, negara, atau offset UTC…",
-        "search_transactions": "Cari pembeli, email, atau ID pembayaran…",
+        "search_transactions": "Filter berdasarkan email pembeli atau ID pembayaran",
         "search_users": "Cari pengguna…",
         "select_language": "Pilih bahasa",
         "select_level": "Pilih level Anda...",

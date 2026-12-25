@@ -5,6 +5,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import {
   Select,
   SelectContent,
@@ -17,6 +18,8 @@ import { LedgerSummary, EventLabel, money } from '@/components/analytics/ledger-
 import { useT } from '@/hooks/use-t';
 import { log, logerr } from '@/lib/logger';
 import { browserTimeZone } from '@/lib/timezone';
+import { transactionRangeBounds } from '@/lib/transaction-range';
+import { SIGNUP_RANGES, type SignupRange } from '@/types/analytics';
 import { fetchTransactions, fetchTransactionsCsv } from '@/lib/transactions-api';
 import { cn } from '@/lib/utils';
 import type {
@@ -38,6 +41,7 @@ import {
   Receipt,
   Repeat,
   Search,
+  Filter,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
@@ -90,15 +94,18 @@ export default function TransactionsPage() {
   const authReady = useAuthReady();
 
   const [currency, setCurrency] = useState('');
-  const [pendingCurrency, setPendingCurrency] = useState('');
   const [query, setQuery] = useState('');
-  const [pendingQuery, setPendingQuery] = useState('');
   const [plan, setPlan] = useState<TransactionPlanFilter>('all');
+  const [range, setRange] = useState<SignupRange | 'custom'>('all_time');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [sort, setSort] = useState<TransactionSort>('date_desc');
   const [limit, setLimit] = useState(25);
   const [offset, setOffset] = useState(0);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [draft, setDraft] = useState({
+    query: '', currency: '', plan: 'all' as TransactionPlanFilter, from: '', to: '', limit: 25,
+  });
 
   const [data, setData] = useState<TransactionPage | null>(null);
   const [loading, setLoading] = useState(true);
@@ -148,15 +155,41 @@ export default function TransactionsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [authReady, query, currency, plan, from, to, sort, limit, offset, reloadKey, t]);
 
-  function clearFilters() {
-    setPendingQuery('');
-    setQuery('');
-    setCurrency('');
-    setPendingCurrency('');
-    setPlan('all');
-    setFrom('');
-    setTo('');
+  function openFilters() {
+    setDraft({ query, currency, plan, from, to, limit });
+    setFiltersOpen(true);
+  }
+
+  function applyFilters() {
+    const next = { ...draft, query: draft.query.trim() };
+    const changedDates = next.from !== from || next.to !== to;
+    const changed = next.query !== query || next.currency !== currency ||
+      next.plan !== plan || changedDates || next.limit !== limit;
+    setFiltersOpen(false);
+    if (!changed) return;
+    setQuery(next.query);
+    setCurrency(next.currency);
+    setPlan(next.plan);
+    setFrom(next.from);
+    setTo(next.to);
+    setLimit(next.limit);
+    if (changedDates) setRange(next.from || next.to ? 'custom' : 'all_time');
     setOffset(0);
+    setData(null);
+  }
+
+  function selectRange(next: SignupRange | 'custom') {
+    if (next === 'custom') {
+      openFilters();
+      return;
+    }
+    setRange(next);
+    const bounds = transactionRangeBounds(next, browserTimeZone());
+    if (bounds.from === from && bounds.to === to) return;
+    setFrom(bounds.from);
+    setTo(bounds.to);
+    setOffset(0);
+    setData(null);
   }
 
   function toggleDateSort() {
@@ -218,7 +251,10 @@ export default function TransactionsPage() {
     }
   }
 
-  const hasFilters = Boolean(currency || query || plan !== 'all' || from || to);
+  const activeFilterCount = Number(Boolean(query)) + Number(Boolean(currency)) +
+    Number(plan !== 'all') + Number(range === 'custom');
+  const validDraft = (!draft.currency || /^[A-Z]{3}$/.test(draft.currency)) &&
+    (!draft.from || !draft.to || draft.from <= draft.to);
   const rows = data?.transactions ?? [];
   const showInitialLoading = loading && !data;
   const dateSortActive = sort === 'date_desc' || sort === 'date_asc';
@@ -233,147 +269,119 @@ export default function TransactionsPage() {
             {t('msg.ledger_scope')}
           </p>
         </div>
-        <Button
-          variant="outline"
-          onClick={() => void handleExport()}
-          disabled={exporting || !authReady || !data?.total}
-        >
-          {exporting ? (
-            <Loader2 className="h-4 w-4 animate-spin" />
-          ) : (
-            <Download className="h-4 w-4" />
-          )}
-          {t('action.export_csv')}
-        </Button>
+        <div className="flex flex-wrap items-end gap-3">
+          <div className="w-44">
+            <span className="mb-1 block text-xs font-medium text-muted-foreground">
+              {t('label.range')}
+            </span>
+            <Select value={range} onValueChange={value => selectRange(value as SignupRange | 'custom')}>
+              <SelectTrigger aria-label={t('label.range')}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {SIGNUP_RANGES.map(option => (
+                  <SelectItem key={option.value} value={option.value}>{t(option.labelKey)}</SelectItem>
+                ))}
+                <SelectItem value="custom">{t('label.from')} / {t('label.to')}</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          <Button
+            variant={activeFilterCount ? 'secondary' : 'outline'}
+            size="icon"
+            aria-label={t('label.filters')}
+            title={t('label.filters')}
+            onClick={openFilters}
+            className="relative"
+          >
+            <Filter className="h-4 w-4" />
+            {activeFilterCount > 0 && <span className="absolute -right-1 -top-1 rounded-full bg-primary px-1.5 text-[10px] leading-4 text-primary-foreground">{activeFilterCount}</span>}
+          </Button>
+          <Button
+            variant="outline"
+            onClick={() => void handleExport()}
+            disabled={exporting || loading || !authReady || !data?.total}
+          >
+            {exporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
+            {t('action.export_csv')}
+          </Button>
+        </div>
       </div>
+
+      <Dialog open={filtersOpen} onOpenChange={setFiltersOpen}>
+        <DialogContent className="max-h-[85dvh] w-[calc(100%-2rem)] max-w-3xl overflow-y-auto" aria-describedby={undefined}>
+          <DialogHeader>
+            <DialogTitle>{t('label.filters')}</DialogTitle>
+          </DialogHeader>
+          <form className="space-y-4" onSubmit={event => {
+            event.preventDefault();
+            if (validDraft) applyFilters();
+          }}>
+            <div className="grid grid-cols-[minmax(0,1fr)_6rem] items-end gap-3 sm:grid-cols-[minmax(0,1fr)_8rem]">
+            <label className="block min-w-0 space-y-1 text-xs text-muted-foreground">
+              {t('label.keyword')}
+              <div className="relative">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                <Input value={draft.query} onChange={event => setDraft(d => ({ ...d, query: event.target.value }))}
+                  placeholder={t('placeholder.search_transactions')} className="pl-9" />
+              </div>
+            </label>
+              <label className="min-w-0 space-y-1 text-xs text-muted-foreground">
+                {t('label.ledger_currency')}
+                <Input aria-label={t('label.ledger_currency')} placeholder={t('label.all')} maxLength={3}
+                  value={draft.currency} onChange={event => setDraft(d => ({ ...d, currency: event.target.value.toUpperCase() }))} />
+              </label>
+            </div>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <div className="min-w-0">
+                <span className="mb-1 block text-xs text-muted-foreground">{t('label.plan')}</span>
+                <Select value={draft.plan} onValueChange={value => setDraft(d => ({ ...d, plan: value as TransactionPlanFilter }))}>
+                  <SelectTrigger aria-label={t('label.plan')}><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">{t('label.all')}</SelectItem>
+                    <SelectItem value="monthly">{t('plan.monthly')}</SelectItem>
+                    <SelectItem value="annual">{t('plan.annual')}</SelectItem>
+                    <SelectItem value="lifetime">{t('plan.lifetime')}</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <label className="min-w-0 space-y-1 text-xs text-muted-foreground">
+                {t('label.from')}
+                <Input type="date" aria-label={t('label.from')} value={draft.from} max={draft.to || undefined}
+                  className="block min-w-0 max-w-full appearance-none text-left [&::-webkit-date-and-time-value]:text-left"
+                  onChange={event => setDraft(d => ({ ...d, from: event.target.value }))} />
+              </label>
+              <label className="min-w-0 space-y-1 text-xs text-muted-foreground">
+                {t('label.to')}
+                <Input type="date" aria-label={t('label.to')} value={draft.to} min={draft.from || undefined}
+                  className="block min-w-0 max-w-full appearance-none text-left [&::-webkit-date-and-time-value]:text-left"
+                  onChange={event => setDraft(d => ({ ...d, to: event.target.value }))} />
+              </label>
+              <div className="min-w-0">
+                <span className="mb-1 block text-xs text-muted-foreground">{t('label.page_size')}</span>
+                <Select value={String(draft.limit)} onValueChange={value => setDraft(d => ({ ...d, limit: Number(value) }))}>
+                  <SelectTrigger aria-label={t('label.page_size')}><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    {PAGE_SIZES.map(size => <SelectItem key={size} value={String(size)}>{size}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="ghost" onClick={() => setDraft({ query: '', currency: '', plan: 'all', from: '', to: '', limit: 25 })}>
+                {t('action.clear')}
+              </Button>
+              <Button type="submit" disabled={!validDraft}>{t('action.apply')}</Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
 
       <Card className="mt-5">
         <CardContent className="pt-6">
           {data?.summary.byCurrency && <LedgerSummary summary={data.summary} compact />}
 
-          <div className="my-4 border-t border-border" />
-
-          <div className="space-y-3">
-            <form
-              className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2 sm:grid-cols-[minmax(0,1fr)_6rem_auto]"
-              onSubmit={(event) => {
-                event.preventDefault();
-                setQuery(pendingQuery.trim());
-                setCurrency(pendingCurrency);
-                setOffset(0);
-              }}
-            >
-              <div className="col-span-2 min-w-0 sm:col-span-1">
-                <span className="mb-1 block text-xs font-medium text-muted-foreground">
-                  {t('action.search')}
-                </span>
-                <div className="relative">
-                  <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                  <Input
-                    value={pendingQuery}
-                    onChange={(event) => setPendingQuery(event.target.value)}
-                    placeholder={t('placeholder.search_transactions')}
-                    className="pl-9"
-                  />
-                </div>
-              </div>
-              <label className="min-w-0 space-y-1 text-xs text-muted-foreground">
-                {t('label.ledger_currency')}
-                <Input aria-label={t('label.ledger_currency')} placeholder={t('label.all')} className="min-w-0" value={pendingCurrency} maxLength={3} pattern="[A-Za-z]{3}"
-                  onChange={event => setPendingCurrency(event.target.value.toUpperCase())} />
-              </label>
-              <Button type="submit" variant="outline">
-                {t('action.search')}
-              </Button>
-            </form>
-
-            <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,9rem),1fr))] items-end gap-3">
-            <div className="min-w-0">
-              <span className="mb-1 block text-xs font-medium text-muted-foreground">
-                {t('label.plan')}
-              </span>
-              <Select
-                value={plan}
-                onValueChange={(next) => {
-                  setPlan(next as TransactionPlanFilter);
-                  setOffset(0);
-                }}
-              >
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">{t('label.all')}</SelectItem>
-                  <SelectItem value="monthly">{t('plan.monthly')}</SelectItem>
-                  <SelectItem value="annual">{t('plan.annual')}</SelectItem>
-                  <SelectItem value="lifetime">{t('plan.lifetime')}</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className="min-w-0">
-              <span className="mb-1 block text-xs font-medium text-muted-foreground">
-                {t('label.from')}
-              </span>
-              <Input
-                type="date"
-                aria-label={t('label.from')}
-                className="block min-w-0 max-w-full appearance-none text-left [&::-webkit-date-and-time-value]:text-left"
-                value={from}
-                onChange={(event) => {
-                  setFrom(event.target.value);
-                  setOffset(0);
-                }}
-              />
-            </div>
-
-            <div className="min-w-0">
-              <span className="mb-1 block text-xs font-medium text-muted-foreground">
-                {t('label.to')}
-              </span>
-              <Input
-                type="date"
-                aria-label={t('label.to')}
-                className="block min-w-0 max-w-full appearance-none text-left [&::-webkit-date-and-time-value]:text-left"
-                value={to}
-                onChange={(event) => {
-                  setTo(event.target.value);
-                  setOffset(0);
-                }}
-              />
-            </div>
-
-            <div className="min-w-0">
-              <span className="mb-1 block text-xs font-medium text-muted-foreground">
-                {t('label.page_size')}
-              </span>
-              <Select
-                value={String(limit)}
-                onValueChange={(next) => {
-                  setLimit(Number(next));
-                  setOffset(0);
-                }}
-              >
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {PAGE_SIZES.map((size) => (
-                    <SelectItem key={size} value={String(size)}>
-                      {size}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
-            {hasFilters && (
-              <Button type="button" variant="ghost" onClick={clearFilters}>
-                {t('action.clear')}
-              </Button>
-            )}
-            </div>
-          </div>
+          {data && <div className="my-4 border-t border-border" />}
 
           {error && (
             <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-destructive/50 bg-destructive/10 p-3 text-sm text-destructive">
