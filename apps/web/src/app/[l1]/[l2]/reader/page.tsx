@@ -1,4 +1,5 @@
 'use client';
+import { useTranslationOwner } from '@/hooks/use-translation-owner';
 
 import { useState, useEffect, useCallback, useRef, type DragEvent } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
@@ -436,10 +437,11 @@ export default function ReaderPage() {
     }
   }, [currentNoteId]);
 
+  const translationOwner=useTranslationOwner();
   const handlePageTranslate = useCallback(async (texts: string[]) => {
     setTranslating(true);
     try {
-      const { byKey } = await translateTextsKeyed(texts, l1.code, l2.code);
+      const { byKey } = await translateTextsKeyed(texts, l1.code, l2.code,translationOwner);
       return byKey;
     } catch (e: any) {
       setError(e?.message || 'Translation failed');
@@ -447,7 +449,7 @@ export default function ReaderPage() {
     } finally {
       setTranslating(false);
     }
-  }, [l1.code, l2.code]);
+  }, [l1.code, l2.code,translationOwner]);
 
   // Track the sidebar breakpoint (lg = 1024px, matching the Sidebar component)
   useEffect(() => {

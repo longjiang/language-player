@@ -1,4 +1,5 @@
 'use client';
+import { useTranslationOwner } from '@/hooks/use-translation-owner';
 
 import { useState, useEffect, useCallback, useMemo, useRef, type JSX, type ReactNode } from 'react';
 import ReactMarkdown from 'react-markdown';
@@ -165,7 +166,8 @@ export function ReaderPanel({
   const glyphLang = useGlyphLang(l2.code);
   // Translation lines are PER-L2 (`l2[code].display.translation`).
   const l2Settings = getL2(l2.code);
-  const showTranslation = l2Settings.display.translation;
+  const translationOwner=useTranslationOwner();
+  const showTranslation = !!translationOwner&&l2Settings.display.translation;
   const textZoom = useTextScale();
 
   // Splitter live state. During a drag the row re-splits immediately via

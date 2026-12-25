@@ -1,4 +1,6 @@
 'use client';
+import { useTranslationOwner } from '@/hooks/use-translation-owner';
+import { authenticatedTranslationFetch } from '@/lib/authenticated-fetch';
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Check, ChevronDown, ChevronsUpDown, createLucideIcon, LoaderCircle, SlidersHorizontal, Square, Volume2 } from 'lucide-react';
@@ -23,21 +25,22 @@ const energyIcons = [1, 2, 3].map(level => createLucideIcon('VoiceEnergy' + leve
 
 
 export function useVoiceLabels(values: string[], locale: string) {
+  const ownerId=useTranslationOwner();
   const [, redraw] = useState(0);
   const signature = [...new Set(values.filter(Boolean).map(human))].sort().join('\u0000');
   useEffect(() => {
-    if (!signature || locale === 'en') return;
-    const texts = signature.split('\u0000').filter(value => !labelCache.has(`${locale}:${value}`));
+    if (!ownerId || !signature || locale === 'en') return;
+    const texts = signature.split('\u0000').filter(value => !labelCache.has(JSON.stringify([ownerId,locale,value])));
     if (!texts.length) return;
     const controller = new AbortController();
-    void translateTexts({texts, l1: locale, l2: 'en', apiBaseUrl: PYTHON_API_URL, signal: controller.signal}).then(result => {
+    void translateTexts({texts, l1: locale, l2: 'en', apiBaseUrl: PYTHON_API_URL, ownerId, fetcher:(input,init)=>authenticatedTranslationFetch(ownerId,input,init), signal: controller.signal}).then(result => {
       if (controller.signal.aborted || !result) return;
-      texts.forEach((value, i) => { if (result[i]) labelCache.set(`${locale}:${value}`, result[i]!); });
+      texts.forEach((value, i) => { if (result[i]) labelCache.set(JSON.stringify([ownerId,locale,value]), result[i]!); });
       redraw(n => n + 1);
     }).catch(() => { /* Original metadata stays visible on failure. */ });
     return () => controller.abort();
-  }, [signature, locale]);
-  return (value: string) => labelCache.get(`${locale}:${human(value)}`) ?? human(value);
+  }, [signature, locale,ownerId]);
+  return (value: string) => (ownerId?labelCache.get(JSON.stringify([ownerId,locale,human(value)])):undefined) ?? human(value);
 }
 
 /** Searchable, language-scoped development selector. No provider image requests. */

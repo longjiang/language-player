@@ -2,15 +2,15 @@
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { useWatchTrack } from './use-watch-track';
-import { useSubtitleTranslation } from './use-subtitle-translation';
+import { useSubtitleTranslation, boundedVideoSubtitleLines } from './use-subtitle-translation';
 
 const state = vi.hoisted(() => ({
-  owner: '', loading: true, confirmed: false, isPro: false, paid: vi.fn(),
+  owner: '', loading: true, confirmed: false, isPro: false, paid: vi.fn(), translation:vi.fn(),
 }));
-vi.mock('@/lib/authenticated-fetch', () => ({ authenticatedFetch: state.paid }));
+vi.mock('@/lib/authenticated-fetch', () => ({ authenticatedFetch: state.paid,authenticatedTranslationFetch:state.translation }));
 vi.mock('next-auth/react', () => ({ useSession: () => ({
   status: state.loading ? 'loading' : state.owner ? 'authenticated' : 'unauthenticated',
-  data: state.owner ? { user: { id: state.owner } } : null,
+  data: state.owner ? { user: { id: state.owner,accessToken:'fixture' } } : null,
 }) }));
 vi.mock('@/providers/subscription-provider', () => ({ useSubscriptionContext: () => state }));
 
@@ -26,6 +26,7 @@ function payload(full: boolean) {
 const preview = vi.fn();
 beforeEach(() => {
   Object.assign(state, { owner: '', loading: true, confirmed: false, isPro: false });
+  state.translation.mockReset().mockImplementation(async()=>Response.json({translated_texts:Array(5).fill('ok')}));
   state.paid.mockReset().mockImplementation(async () => payload(true));
   preview.mockReset().mockImplementation(async () => payload(false));
   vi.stubGlobal('fetch', preview);
@@ -86,18 +87,19 @@ it('starts paid on refresh and drops a late full response on account switch and 
   expect(result.current.lines).toHaveLength(10);
 });
 
-it('sends just two bounded preview batches and no hidden seek request', async () => {
-  state.loading = false;
+it('signed-in free sends just two authenticated bounded preview batches and no hidden seek request', async () => {
+  Object.assign(state,{loading:false,owner:'A',confirmed:true});
   const track = renderHook(() => useWatchTrack('film', 'ja'));
   await waitFor(() => expect(track.result.current.showLimit).toBe(true));
   const lines = track.result.current.lines.map(l => ({ line: l.l2Line, starttime: l.starttime }));
-  preview.mockImplementation(async () => Response.json({ translated_texts: Array(5).fill('ok') }));
+
   const hook = renderHook(index => useSubtitleTranslation(lines, 'en', 'ja', true, index,
     undefined, track.result.current.track), { initialProps: 0 });
   await waitFor(() => expect(hook.result.current.progress).toBe(10));
   hook.rerender(29);
-  expect(preview).toHaveBeenCalledTimes(3);
-  expect(preview.mock.calls.slice(1).map(([url, init]) => {
+  expect(preview).toHaveBeenCalledTimes(1);
+  expect(state.translation.mock.calls.map(([owner,url, init]) => {
+    expect(owner).toBe('A');
     expect(url).toMatch(/\/watch\/translate$/);
     expect(init.headers['X-LP-Client']).toBe('web');
     expect(init.headers['X-LP-Version']).toMatch(/^\d+\.\d+\.\d+$/);
@@ -105,4 +107,26 @@ it('sends just two bounded preview batches and no hidden seek request', async ()
     expect(body).not.toHaveProperty('texts');
     return [body.offset, body.count];
   })).toEqual([[0, 5], [5, 5]]);
+});
+
+it('guest preview keeps ten original lines and sends zero translation calls',async()=>{
+ state.loading=false;
+ const track=renderHook(()=>useWatchTrack('film','ja'));
+ await waitFor(()=>expect(track.result.current.lines).toHaveLength(10));
+ const lines=track.result.current.lines.map(l=>({line:l.l2Line,starttime:l.starttime}));
+ const hook=renderHook(()=>useSubtitleTranslation(lines,'en','ja',true,0,undefined,track.result.current.track));
+ await act(async()=>{await Promise.resolve();});
+ expect(hook.result.current.translatedLines).toEqual([]);
+ expect(state.translation).not.toHaveBeenCalled();
+ expect(preview).toHaveBeenCalledTimes(1);
+});
+it('legacy video array cap prevents hidden non-Pro translation rows',async()=>{
+ Object.assign(state,{loading:false,owner:'A',confirmed:true});
+ const lines=boundedVideoSubtitleLines(Array.from({length:60},(_,i)=>({line:String(i),starttime:i})),false);
+ expect(lines).toHaveLength(10);
+ const hook=renderHook(index=>useSubtitleTranslation(lines,'en','ja',true,index),{initialProps:0});
+ await waitFor(()=>expect(hook.result.current.progress).toBe(10));
+ hook.rerender(45);
+ expect(state.translation.mock.calls).toHaveLength(2);
+ expect(state.translation.mock.calls.flatMap(([,url,init])=>{expect(url).toMatch(/\/translate_array$/);return JSON.parse(init.body).texts;})).toEqual(lines.map(l=>l.line));
 });

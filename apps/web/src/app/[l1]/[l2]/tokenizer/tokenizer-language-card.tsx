@@ -1,4 +1,5 @@
 'use client';
+import { useTranslationOwner } from '@/hooks/use-translation-owner';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
@@ -79,7 +80,8 @@ export function TokenizerLanguageCard({
   // This card renders ONE language (`code`), so it follows that language's
   // per-L2 translation setting — the tokenizer test page shows many L2s at
   // once and each must reflect its own value.
-  const showTranslation = showTranslationOverride ?? getL2(code).display.translation;
+  const translationOwner=useTranslationOwner();
+  const showTranslation = !!translationOwner&&(showTranslationOverride ?? getL2(code).display.translation);
 
   const [loaded, setLoaded] = useState(false);
   const [sample, setSample] = useState<{ text: string; title: string } | null>(null);
@@ -169,13 +171,13 @@ export function TokenizerLanguageCard({
   const handlePageTranslate = useCallback(
     async (texts: string[]) => {
       try {
-        const { byKey } = await translateTextsKeyed(texts, l1.code, code);
+        const { byKey } = await translateTextsKeyed(texts, l1.code, code,translationOwner);
         return byKey;
       } catch {
         return {};
       }
     },
-    [l1.code, code],
+    [l1.code, code,translationOwner],
   );
 
   const renderBlock = useCallback(

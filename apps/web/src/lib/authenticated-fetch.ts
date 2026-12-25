@@ -1,4 +1,4 @@
-import { getAuthTokens, waitForAccessToken, type RefreshAccess } from './auth-tokens';
+import { getAuthTokens, getTranslationOwner, waitForAccessToken, type RefreshAccess } from './auth-tokens';
 
 type HeaderRecord = Record<string, string>;
 
@@ -32,7 +32,13 @@ export const TOKEN_REFRESH_SKEW_MS = 60_000;
 export async function authenticatedFetch(
   input: string,
   init?: RequestInit,
+  requiredOwner?: string|null,
 ): Promise<Response> {
+  const guard=()=>{
+    if(requiredOwner!==undefined&&(!requiredOwner||getTranslationOwner()!==requiredOwner||!getAuthTokens().accessToken))throw new Error('Translation requires sign-in');
+    if(init?.signal?.aborted)throw new DOMException('Aborted','AbortError');
+  };
+  if(requiredOwner!==undefined)guard();
   let { accessToken, refreshAccessToken, expiresAt } = getAuthTokens();
 
   if (!accessToken) {
@@ -52,16 +58,21 @@ export async function authenticatedFetch(
     }
   }
 
+  guard();
+  if(requiredOwner!==undefined)accessToken=getAuthTokens().accessToken;
   let res = await fetch(input, { ...init, headers: mergeHeaders(init, accessToken) });
 
+  guard();
   if (res.status === 401 && accessToken && refreshAccessToken) {
     const body = await res.clone().json().catch(() => null);
     const newToken = await renew(refreshAccessToken, accessToken, body);
     if (newToken) {
+      guard();
       res = await fetch(input, { ...init, headers: mergeHeaders(init, newToken) });
     }
   }
 
+  guard();
   return res;
 }
 
@@ -76,4 +87,14 @@ async function renew(
   } catch {
     return null;
   }
+}
+
+/** Mandatory authenticated translation transport; no anonymous fallback. */
+let rejectedTranslationToken:string|null=null;
+export async function authenticatedTranslationFetch(ownerId:string|null,input:string,init?:RequestInit):Promise<Response>{
+  const token=getAuthTokens().accessToken;
+  if(!ownerId||!token||getTranslationOwner()!==ownerId||token===rejectedTranslationToken)throw new Error('Translation requires sign-in');
+  const res=await authenticatedFetch(input,{...init,cache:'no-store'},ownerId);
+  if(res.status===401){rejectedTranslationToken=getAuthTokens().accessToken;throw new Error('Translation requires sign-in');}
+  return res;
 }

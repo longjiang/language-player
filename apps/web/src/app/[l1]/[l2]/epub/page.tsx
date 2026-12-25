@@ -1,4 +1,5 @@
 'use client';
+import { useTranslationOwner } from '@/hooks/use-translation-owner';
 import { useSession } from 'next-auth/react';
 import { webBookContext,sourceOwner,consumeSourceIntent,type SavedSourceIntent,resolveWebInternal,verifiedQuoteMatches,savedSourcePdfPage } from '@/lib/saved-source-navigation';
 
@@ -1002,14 +1003,15 @@ export default function EpubPage() {
     return data?.results ?? [];
   }, [l2.code]);
 
+  const translationOwner=useTranslationOwner();
   const handlePageTranslate = useCallback(async (texts: string[]) => {
     try {
-      const { byKey } = await translateTextsKeyed(texts, l1.code, l2.code);
+      const { byKey } = await translateTextsKeyed(texts, l1.code, l2.code,translationOwner);
       return byKey;
     } catch {
       return {};
     }
-  }, [l1.code, l2.code]);
+  }, [l1.code, l2.code,translationOwner]);
 
   const sourceId=epub.pdfDoc?.id??epub.openBookId;
   const sourceBook=epub.books.find(b=>b.id===sourceId);

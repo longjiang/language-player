@@ -7,7 +7,8 @@ import ReactMarkdown from 'react-markdown';
 import { useLanguage } from '@/providers/language-provider';
 import { useSettingsContext } from '@/providers/settings-provider';
 import { useT } from '@/hooks/use-t';
-import { useSubtitleTranslation, isLineInTranslationLookahead } from '@/hooks/use-subtitle-translation';
+import { useTranslationOwner } from '@/hooks/use-translation-owner';
+import { useSubtitleTranslation, boundedVideoSubtitleLines, isLineInTranslationLookahead } from '@/hooks/use-subtitle-translation';
 import { useCaptionNormalization } from '@/hooks/use-caption-normalization';
 import { useTranscriptAutoScroll } from '@/hooks/use-transcript-auto-scroll';
 import { TokenizedText } from '@/components/tokenized-text';
@@ -135,6 +136,7 @@ export function SubtitleDisplay({ watch, showLimit, youtubeId, currentTime, vide
   const { l1, l2 } = useLanguage();
   const { display, playback, getL2 } = useSettingsContext();
   const { isPro } = useSubscriptionContext();
+  const owner=useTranslationOwner();
   // Scale the design sizes by the user's text-size setting (zoom index 0 = 1×).
   const textZoomFactor = useTextScale();
   const t = useT();
@@ -143,16 +145,17 @@ export function SubtitleDisplay({ watch, showLimit, youtubeId, currentTime, vide
   const [fetchedLines, setL2Lines] = useState<SubtitleLine[]>([]);
   // Normalization repaints the band but must not restart canonical translation.
   const sourceLines = watch?.lines ?? initialLines;
-  const l2Lines = useMemo(() => sourceLines?.map(l => ({
+  const rawL2Lines = useMemo(() => sourceLines?.map(l => ({
     line: stripSubtitleDurationPrefix(l.l2Line),
     starttime: l.starttime,
     duration: extractSubtitleDuration(l),
   })) ?? fetchedLines, [sourceLines, fetchedLines]);
+  const l2Lines=useMemo(()=>boundedVideoSubtitleLines(rawL2Lines,isPro),[rawL2Lines,isPro]);
   const [fetchedIsGenerated, setFetchedIsGenerated] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
   const isSingleline = mode === 'singleline';
   // Translation lines are PER-L2 (`l2[code].display.translation`).
-  const showTranslation = getL2(l2Code).display.translation;
+  const showTranslation = !!owner&&getL2(l2Code).display.translation;
 
   useEffect(() => {
     if (initialLines) {
@@ -297,7 +300,7 @@ export function SubtitleDisplay({ watch, showLimit, youtubeId, currentTime, vide
   // ── Band mode (subtitles-mode band) ──
   // The band reads initialLines directly (SyncedLine[], API-embedded L1), the
   // same data the old SubtitlesModeBand received — no client translation.
-  const bandLines = initialLines ?? [];
+  const bandLines = useMemo(()=>boundedVideoSubtitleLines(initialLines??[],isPro),[initialLines,isPro]);
   const bandActiveIndex = useMemo(() => {
     if (bandLines.length === 0) return -1;
     let idx = 0;
@@ -785,7 +788,7 @@ export function SubtitleDisplay({ watch, showLimit, youtubeId, currentTime, vide
           );
         })}
       </div>
-      {(showLimit ?? (!isPro && syncedLines.length > FREE_TRANSCRIPT_LINES)) && (
+      {(showLimit ?? (!isPro && rawL2Lines.length > FREE_TRANSCRIPT_LINES)) && (
         <ProBanner
           reason={t('msg.free_subtitle_limit_reached')}
           className="mt-4"

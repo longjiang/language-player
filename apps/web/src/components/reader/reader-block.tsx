@@ -1,4 +1,5 @@
 'use client';
+import { useTranslationOwner } from '@/hooks/use-translation-owner';
 
 import ReactMarkdown from 'react-markdown';
 import { useContext } from 'react';
@@ -101,7 +102,8 @@ export function ReaderTextBlock({
   const textZoom = useTextScale();
   // Translation lines are PER-L2 (`l2[code].display.translation`) — this block
   // knows its own L2 via the `l2Code` prop, so it reads that language's value.
-  const showTranslation = getL2(l2Code).display.translation;
+  const translationOwner=useTranslationOwner();
+  const showTranslation = !!translationOwner&&getL2(l2Code).display.translation;
   const Tag = blockTag(block);
   const playback = useContext(ReaderPlaybackBlockContext);
   const speechRange = playback?.text === block.text ? playback.range : undefined;

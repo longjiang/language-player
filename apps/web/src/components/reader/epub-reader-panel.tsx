@@ -1,4 +1,5 @@
 'use client';
+import { useTranslationOwner } from '@/hooks/use-translation-owner';
 import { webEpubBlockContext } from '@/lib/saved-source-navigation';
 
 import { useCallback, useEffect, useMemo, useState, type CSSProperties } from 'react';
@@ -137,7 +138,8 @@ export function EpubReaderPanel({
   const { display, getL2, tokenizedText, updateDisplay } = useSettingsContext();
   // Translation lines are PER-L2 (`l2[code].display.translation`).
   const l2Settings = getL2(l2.code);
-  const showTranslation = l2Settings.display.translation;
+  const translationOwner=useTranslationOwner();
+  const showTranslation = !!translationOwner&&l2Settings.display.translation;
   // User's text-size setting (Settings → Display → Text Size) as a CSS zoom
   // factor. Applied to blocks so headings keep their relative sizes.
   const textZoom = useTextScale();

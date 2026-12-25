@@ -1,4 +1,6 @@
 'use client';
+import { useTranslationOwner } from '@/hooks/use-translation-owner';
+import { authenticatedTranslationFetch } from '@/lib/authenticated-fetch';
 
 import { useEffect, useState } from 'react';
 import { translateTexts } from '@langplayer/utils';
@@ -23,10 +25,14 @@ export function useInstructionTranslation(
   l2Code: string,
   enabled: boolean,
 ): string | null {
+  const ownerId=useTranslationOwner();
+  const [resultOwner,setResultOwner]=useState(ownerId);
   const [translated, setTranslated] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!enabled || !text || l1Code === l2Code) {
+    setResultOwner(ownerId);
+    setTranslated(null);
+    if (!ownerId || !enabled || !text || l1Code === l2Code) {
       setTranslated(null);
       return;
     }
@@ -34,7 +40,7 @@ export function useInstructionTranslation(
     let cancelled = false;
     const controller = new AbortController();
 
-    translateTexts({ texts: [text], l1: l1Code, l2: l2Code, apiBaseUrl: PYTHON_API_URL, signal: controller.signal })
+    translateTexts({ texts: [text], l1: l1Code, l2: l2Code, apiBaseUrl: PYTHON_API_URL, ownerId, fetcher:(input,init)=>authenticatedTranslationFetch(ownerId,input,init), signal: controller.signal })
       .then((result) => {
         if (cancelled) return;
         const value = result?.[0];
@@ -50,7 +56,7 @@ export function useInstructionTranslation(
       cancelled = true;
       controller.abort();
     };
-  }, [text, l1Code, l2Code, enabled]);
+  }, [text, l1Code, l2Code, enabled, ownerId]);
 
-  return translated;
+  return ownerId&&resultOwner===ownerId?translated:null;
 }

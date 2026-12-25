@@ -1,4 +1,5 @@
 'use client';
+import { useTranslationOwner } from '@/hooks/use-translation-owner';
 
 import { useState, useEffect, useRef } from 'react';
 import { useTheme } from 'next-themes';
@@ -72,6 +73,8 @@ export function DisplaySettings() {
   const percent = (value: number) => `${value > 0 ? '+' : value < 0 ? '−' : ''}${Math.abs(value)}%`;
 
   const [previewText, setPreviewText] = useState('');
+  const ownerId=useTranslationOwner();
+  const [previewOwner,setPreviewOwner]=useState(ownerId);
   const [previewTranslation, setPreviewTranslation] = useState('');
 
   const ZOOM_TO_REM = [1, 1.125, 1.25, 1.375, 1.5, 1.75, 2, 2.25] as const;
@@ -88,16 +91,18 @@ export function DisplaySettings() {
   }, [l2.code]);
 
   useEffect(() => {
-    if (!previewText || !l2Settings.display.translation) {
+    setPreviewOwner(ownerId);
+    setPreviewTranslation('');
+    if (!ownerId || !previewText || !l2Settings.display.translation) {
       setPreviewTranslation('');
       return;
     }
     let cancelled = false;
-    translateText(previewText, l1.code, l2.code).then(result => {
+    translateText(previewText, l1.code, l2.code,ownerId).then(result => {
       if (!cancelled) setPreviewTranslation(result);
     });
     return () => { cancelled = true; };
-  }, [previewText, l1.code, l2.code, l2Settings.display.translation]);
+  }, [previewText, l1.code, l2.code, l2Settings.display.translation,ownerId]);
 
   const mountedRef = useRef(false);
   useEffect(() => {
@@ -162,7 +167,7 @@ export function DisplaySettings() {
                 )}
               </span>
             </TextActionMenu>
-            {previewTranslation && (
+            {ownerId&&previewOwner===ownerId&&previewTranslation && (
               <p
                 className="pt-1 text-muted-foreground leading-relaxed"
                 style={{ fontSize: `${clampTranslationSize(tokenizedText.translationSize) * zoomRem}rem` }}

@@ -76,6 +76,7 @@ import {
 import { useSettingsContext } from '@/providers/settings-provider';
 import { useSubscriptionContext } from '@/providers/subscription-provider';
 import { buildEntryRoute } from '@/lib/entry-route';
+import { authenticatedTranslationFetch } from '@/lib/authenticated-fetch';
 import { PYTHON_API_URL } from '@/lib/api-url';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { TokenizedText } from '@/components/tokenized-text';
@@ -240,6 +241,7 @@ async function buildSpellVariants(text: string, l2Code: string): Promise<string[
 
 export default function ReviewPage() {
   const { data: session, status } = useSession();
+  const translationOwner=status==='authenticated'&&session?.user?.id&&(session.user as {accessToken?:string}).accessToken?String(session.user.id):null;
   const { l1, l2 } = useLanguage();
   const { savedWords, loaded: wordsLoaded, cloudHydrated, getPendingPutWordIds, rememberEntrySnapshot, removeSavedWord } = useSavedWordsContext();
   const { store, loaded: srsLoaded, cloudHydrated: srsCloudHydrated, updateCard, pruneOrphans, reconcileOrphans } = useSrs();
@@ -331,7 +333,9 @@ export default function ReviewPage() {
   /** True when the user just finished reviewing the last due card. */
   const [justCompleted, setJustCompleted] = useState(false);
   /** Auto-translated context text (fetched on-demand when no saved translation exists). */
-  const [contextTranslation, setContextTranslation] = useState<string | null>(null);
+  const [rawContextTranslation, setContextTranslation] = useState<string | null>(null);
+  const [contextTranslationOwner,setContextTranslationOwner]=useState(translationOwner);
+  const contextTranslation=translationOwner&&contextTranslationOwner===translationOwner?rawContextTranslation:null;
   /** True while the context translation above is being fetched. */
   const [contextTranslating, setContextTranslating] = useState(false);
   /** Tokenized current-card context, used to resolve the true blanked surface
@@ -1841,7 +1845,8 @@ export default function ReviewPage() {
   // display.translation setting — the review surface always shows the
   // translation, unlike the video/reader surfaces which respect the toggle.
   useEffect(() => {
-    if (!showContextTranslation) return;
+    if(contextTranslationOwner!==translationOwner){setContextTranslationOwner(translationOwner);setContextTranslation(null);}
+    if (!showContextTranslation||!translationOwner) {setContextTranslation(null);setContextTranslating(false);return;}
 
     const ctxText = currentCard?.word.context?.text;
     const savedTranslation = currentCard?.word.context?.translation;
@@ -1869,13 +1874,14 @@ export default function ReviewPage() {
       return;
     }
 
-    let cancelled = false;
+    let cancelled = false; const controller=new AbortController();
     const fetchTranslation = async () => {
       setContextTranslating(true);
       try {
         // A premarked sentence has its own cache key (old substring-bold
         // cached translations cannot be reused). Only rephrasing needs form.
-        const res = await fetch(`${PYTHON_API_URL}/translate`, {
+        const res = await authenticatedTranslationFetch(translationOwner,`${PYTHON_API_URL}/translate`, {
+          signal:controller.signal,
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -1906,8 +1912,8 @@ export default function ReviewPage() {
       }
     };
     fetchTranslation();
-    return () => { cancelled = true; };
-  }, [showContextTranslation, sameLangRephrase, currentCard?.word.context?.text, currentCard?.word.context?.form, l2Code, l1.code, resolveSurfaceFor]);
+    return () => { cancelled = true; controller.abort(); };
+  }, [translationOwner,contextTranslationOwner,showContextTranslation, sameLangRephrase, currentCard?.word.context?.text, currentCard?.word.context?.form, l2Code, l1.code, resolveSurfaceFor]);
 
   // ── Render states ──
 

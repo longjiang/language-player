@@ -1,4 +1,5 @@
 'use client';
+import { useTranslationOwner } from '@/hooks/use-translation-owner';
 
 import { useEffect, useState } from 'react';
 import { useLanguage } from '@/providers/language-provider';
@@ -28,12 +29,15 @@ export function MethodologyNote() {
   const locale = l1.code;
   const [note, setNote] = useState(SOURCE_NOTE);
 
+  const ownerId=useTranslationOwner();
+  const [noteOwner,setNoteOwner]=useState(ownerId);
   useEffect(() => {
+    setNoteOwner(ownerId);
     setNote(SOURCE_NOTE);
-    if (locale === 'en') return;
+    if (!ownerId || locale === 'en') return;
 
     let cancelled = false;
-    const cacheKey = `${CACHE_PREFIX}${locale}`;
+    const cacheKey = CACHE_PREFIX+JSON.stringify([ownerId,locale]);
 
     try {
       const raw = window.localStorage.getItem(cacheKey);
@@ -54,7 +58,7 @@ export function MethodologyNote() {
 
     if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
 
-    translateText(SOURCE_NOTE, locale, 'en').then((translated) => {
+    translateText(SOURCE_NOTE, locale, 'en',ownerId).then((translated) => {
       if (cancelled || !translated || translated === SOURCE_NOTE) return;
       setNote(translated);
       try {
@@ -71,11 +75,11 @@ export function MethodologyNote() {
     return () => {
       cancelled = true;
     };
-  }, [locale]);
+  }, [locale,ownerId]);
 
   return (
     <div className="mt-4 text-xs leading-relaxed text-muted-foreground">
-      <p>{note}</p>
+      <p>{ownerId&&noteOwner===ownerId?note:SOURCE_NOTE}</p>
       <p className="mt-1">
         Sources:{' '}
         <a

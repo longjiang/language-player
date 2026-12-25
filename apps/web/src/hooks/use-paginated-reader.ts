@@ -170,6 +170,8 @@ export interface UsePaginatedReaderOptions {
   onPageTranslate: (texts: string[]) => Promise<Record<string, string>>;
   /** Whether the translation column should be fetched/displayed. */
   showTranslation: boolean;
+  /** Runtime authenticated owner; null disables generated translation. */
+  translationOwner?:string|null;
   /**
    * Layout identity — re-measure page breaks whenever it changes (text zoom,
    * translation column, ruby estimate), because block heights changed.
@@ -223,6 +225,7 @@ export function usePaginatedReader(opts: UsePaginatedReaderOptions): UsePaginate
     onLemmatize,
     onPageTranslate,
     showTranslation,
+    translationOwner,
     measureNonce = 0,
     singlePage = false,
     chromeHeight = 0,
@@ -235,6 +238,8 @@ export function usePaginatedReader(opts: UsePaginatedReaderOptions): UsePaginate
   // ── Shared caches (visible page) ──
   const [tokenCache, setTokenCache] = useState<Record<string, LemmatizedToken[]>>({});
   const [blockTranslations, setBlockTranslations] = useState<Record<string, string>>({});
+  const [translationResultOwner,setTranslationResultOwner]=useState(translationOwner);
+  useEffect(()=>{setTranslationResultOwner(translationOwner);setBlockTranslations({});},[translationOwner]);
   const [loadingTokens, setLoadingTokens] = useState(false);
   const [isTranslating, setIsTranslating] = useState(false);
   const tokenGenRef = useRef(0);
@@ -921,7 +926,7 @@ export function usePaginatedReader(opts: UsePaginatedReaderOptions): UsePaginate
   }, [pageItems, tokenCache, onLemmatize]);
 
   useEffect(() => {
-    if (!showTranslation) { setIsTranslating(false); return; }
+    if (!showTranslation || translationOwner===null || translationResultOwner!==translationOwner) { setIsTranslating(false); return; }
     const textItems = pageItems.filter(
       (i): i is ReaderPageItem & { kind: 'text' } => i.kind === 'text',
     );
@@ -961,7 +966,7 @@ export function usePaginatedReader(opts: UsePaginatedReaderOptions): UsePaginate
       translateGenRef.current++;
       clearTimeout(timer);
     };
-  }, [showTranslation, pageItems, blockTranslations, onPageTranslate]);
+  }, [showTranslation, pageItems, blockTranslations, onPageTranslate,translationOwner,translationResultOwner]);
 
   // ═══════════════════════════════════════════════════════════════════════
   // Unified surface
@@ -1005,7 +1010,7 @@ export function usePaginatedReader(opts: UsePaginatedReaderOptions): UsePaginate
     goToPage,
     jumpTo,
     tokenCache,
-    blockTranslations,
+    blockTranslations:translationOwner!==null&&translationResultOwner===translationOwner?blockTranslations:{},
     isTranslating,
     loadingTokens,
   };

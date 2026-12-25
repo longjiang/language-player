@@ -1,4 +1,5 @@
 'use client';
+import { useTranslationOwner } from '@/hooks/use-translation-owner';
 import { webPdfRegionContext, webPhysicalPageContext } from '@/lib/saved-source-navigation';
 
 import { firstGloss, type DictionaryEntry } from '@langplayer/shared';
@@ -126,7 +127,8 @@ export function PdfReaderPanel({
   const { display, tokenizedText, updateDisplay, getL2 } = useSettingsContext();
   // Translation lines are PER-L2 (`l2[code].display.translation`).
   const l2Settings = getL2(l2.code);
-  const showTranslation = l2Settings.display.translation;
+  const translationOwner=useTranslationOwner();
+  const showTranslation = !!translationOwner&&l2Settings.display.translation;
   const textZoom = useTextScale();
   const measureLeading = tokenizedText.leading ?? READER_DEFAULT_LEADING;
   const readerLeading = readerLeadingPx(tokenizedText.zoom, measureLeading);
@@ -433,7 +435,7 @@ export function PdfReaderPanel({
   // eslint-disable-next-line react-hooks/exhaustive-deps
   },[data,fixedLayout,sourceId,initialPage,pageCount,savedSourceQuote]);
   // Remember the Text View's actual results, not a fresh translation of OCR.
-  const translatedBlocks = useMemo(() => new Map<string, string>(), [data, l1.code, l2.code]); // eslint-disable-line react-hooks/exhaustive-deps
+  const translatedBlocks = useMemo(() => new Map<string, string>(), [data, l1.code, l2.code,translationOwner]); // eslint-disable-line react-hooks/exhaustive-deps
   const translateTextView = useCallback(async (texts: string[]) => {
     const results = await onPageTranslate(texts);
     for (const text of texts) {
@@ -448,11 +450,11 @@ export function PdfReaderPanel({
   const embeddedText = selectedWord && wordLayer?.data === data && wordLayer.page === currentPage
     ? wordLayer.map.text : undefined;
   const loadPageContext = useCallback(async () => {
-    if (!embeddedText || !selectedWord || !online) return undefined;
-    const translated = await pdfPageTranslations.load(embeddedText, l1.code, l2.code, onPageTranslate);
+    if (!translationOwner || !embeddedText || !selectedWord || !online) return undefined;
+    const translated = await pdfPageTranslations.load(embeddedText, l1.code, l2.code, onPageTranslate,translationOwner);
     return translated ? pdfTranslatedSentence(embeddedText, translated, selectedWord.word.offset, selectedWord.word.sentence) : undefined;
-  }, [embeddedText, selectedWord, online, l1.code, l2.code, onPageTranslate]);
-  const cachedPageTranslation = embeddedText ? pdfPageTranslations.get(embeddedText, l1.code, l2.code) : undefined;
+  }, [embeddedText, selectedWord, online, l1.code, l2.code, onPageTranslate,translationOwner]);
+  const cachedPageTranslation = embeddedText&&translationOwner ? pdfPageTranslations.get(embeddedText, l1.code, l2.code,translationOwner) : undefined;
   const pageContextTranslation = useMemo(() => {
     if (!embeddedText || !selectedWord) return undefined;
     const textView = converted?.page === currentPage

@@ -1,4 +1,5 @@
 'use client';
+import { useTranslationOwner } from '@/hooks/use-translation-owner';
 
 import { useEffect, useState } from 'react';
 import { useLanguage } from '@/providers/language-provider';
@@ -20,11 +21,15 @@ const cache = new Map<string, string>();
 
 export function useGrammarTranslation(text: string): string {
   const { l1, l2 } = useLanguage();
-  const key = `${l1.code}:${text}`;
-  const [value, setValue] = useState(() => cache.get(key) ?? '');
+  const ownerId=useTranslationOwner();
+  const key = JSON.stringify([ownerId,l1.code,text]);
+  const [resultKey,setResultKey]=useState(key);
+  const [value, setValue] = useState(() => ownerId?cache.get(key)??'':'');
 
   useEffect(() => {
-    if (!text) return;
+    setResultKey(key);
+    if (!ownerId || !text) {setValue('');return;}
+    setValue('');
     const cached = cache.get(key);
     if (cached !== undefined) {
       setValue(cached);
@@ -32,10 +37,9 @@ export function useGrammarTranslation(text: string): string {
     }
 
     let cancelled = false;
-    translateText(text, l1.code, l2.code)
+    translateText(text, l1.code, l2.code,ownerId)
       .then((out) => {
-        cache.set(key, out);
-        if (!cancelled) setValue(out);
+        if (!cancelled && out) {cache.set(key,out);setValue(out);}
       })
       .catch(() => {
         log('[LP Web] grammar label translation failed for %s', text);
@@ -44,7 +48,7 @@ export function useGrammarTranslation(text: string): string {
     return () => {
       cancelled = true;
     };
-  }, [key, text, l1.code, l2.code]);
+  }, [key, text, l1.code, l2.code,ownerId]);
 
-  return value;
+  return ownerId&&resultKey===key?value:'';
 }

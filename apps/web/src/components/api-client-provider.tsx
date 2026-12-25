@@ -5,7 +5,7 @@ import { createApiClient, isRejectedAccessToken, isRejectedRefresh } from '@lang
 import { useSession, signOut } from 'next-auth/react';
 import { PYTHON_API_URL } from '@/lib/api-url';
 import { log, logwarn, logerr } from '@/lib/logger';
-import { setAuthTokens, setSessionLoading } from '@/lib/auth-tokens';
+import { setAuthTokens, setSessionLoading, setTranslationOwner } from '@/lib/auth-tokens';
 import { clearUserData } from '@/lib/user-data-wipe';
 import { bindDashboardPreviewOwner } from '@/lib/dashboard-preview-cache';
 
@@ -68,6 +68,7 @@ export function ApiClientProvider({ children }: { children: React.ReactNode }) {
         if (!stillCurrent()) return;
         log('[API] rejected access token, session cannot be renewed', { hasRefreshToken: !!refreshToken });
         sessionRef.current = null;
+        setTranslationOwner(null);
         setAuthTokens(null, null);
         clearUserData();
         await signOut({ redirect: false });
@@ -155,6 +156,7 @@ export function ApiClientProvider({ children }: { children: React.ReactNode }) {
       log('[API] session state', state);
     }
   }
+  setTranslationOwner(status==='authenticated'&&sessionUser?.id&&sessionUser?.accessToken?String(sessionUser.id):null);
   const mirroredAccessToken = (sessionUser?.accessToken as string | undefined) ?? null;
   setAuthTokens(
     mirroredAccessToken,

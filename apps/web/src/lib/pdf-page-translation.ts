@@ -6,11 +6,11 @@ type TranslatePage = (texts: string[]) => Promise<Record<string, string>>;
 export function createPdfPageTranslationCache(limit = 40) {
   const ready = new Map<string, string>();
   const pending = new Map<string, Promise<string | undefined>>();
-  const key = (text: string, l1: string, l2: string) => JSON.stringify([l1, l2, text]);
-  const get = (text: string, l1: string, l2: string) => ready.get(key(text, l1, l2));
-  function load(text: string, l1: string, l2: string, translate: TranslatePage) {
-    if (!text.trim() || l1 === l2) return Promise.resolve(undefined);
-    const cacheKey = key(text, l1, l2);
+  const key = (text: string, l1: string, l2: string,ownerId?:string|null) => JSON.stringify([ownerId,l1, l2, text]);
+  const get = (text: string, l1: string, l2: string,ownerId?:string|null) => ownerId===null?undefined:ready.get(key(text, l1, l2,ownerId));
+  function load(text: string, l1: string, l2: string, translate: TranslatePage,ownerId?:string|null) {
+    if (ownerId===null||!text.trim() || l1 === l2) return Promise.resolve(undefined);
+    const cacheKey = key(text, l1, l2,ownerId);
     const hit = ready.get(cacheKey);
     if (hit !== undefined) return Promise.resolve(hit);
     const inFlight = pending.get(cacheKey);

@@ -1,4 +1,6 @@
 'use client';
+import { useTranslationOwner } from '@/hooks/use-translation-owner';
+import { authenticatedTranslationFetch } from '@/lib/authenticated-fetch';
 
 import { useEffect, useState } from 'react';
 import { translateTexts } from '@langplayer/utils';
@@ -30,12 +32,16 @@ export function useTextListTranslation(
   l2Code: string,
   enabled: boolean,
 ): string[] | null {
+  const ownerId=useTranslationOwner();
+  const [resultOwner,setResultOwner]=useState(ownerId);
   const [translated, setTranslated] = useState<string[] | null>(null);
   // The array identity changes on every render; its text is what the request depends on.
   const signature = lines.join('\n');
 
   useEffect(() => {
-    if (!enabled || lines.length === 0 || l1Code === l2Code) {
+    setResultOwner(ownerId);
+    setTranslated(null);
+    if (!ownerId || !enabled || lines.length === 0 || l1Code === l2Code) {
       setTranslated(null);
       return;
     }
@@ -47,7 +53,7 @@ export function useTextListTranslation(
       texts: lines,
       l1: l1Code,
       l2: l2Code,
-      apiBaseUrl: PYTHON_API_URL,
+      apiBaseUrl: PYTHON_API_URL, ownerId, fetcher:(input,init)=>authenticatedTranslationFetch(ownerId,input,init),
       signal: controller.signal,
     })
       .then((result) => {
@@ -67,7 +73,7 @@ export function useTextListTranslation(
       controller.abort();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [signature, l1Code, l2Code, enabled]);
+  }, [signature, l1Code, l2Code, enabled, ownerId]);
 
-  return translated;
+  return ownerId&&resultOwner===ownerId?translated:null;
 }

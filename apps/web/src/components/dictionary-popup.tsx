@@ -1,4 +1,5 @@
 'use client';
+import { useTranslationOwner } from '@/hooks/use-translation-owner';
 import { snippetContext } from '@/lib/saved-source-navigation';
 import { ExplanationLookupContext } from '@/components/explanation-lookup-context';
 import { popupLookupKey, contextLemmaKey, readContextLemma, storeContextLemma, readPopupResult, storePopupResult, cachedPopupTranslation, relevantPopupFallback, popupLookupTexts } from '@langplayer/utils';
@@ -85,24 +86,27 @@ function ContextSentenceSection({ context, surface, highlightRange, l2Code, l1Co
 }) {
   const t = useT();
   const { getL2, loaded } = useSettingsContext();
-  const shown = loaded && getL2(l2Code).display.translation;
+  const ownerId=useTranslationOwner();
+  const shown = !!ownerId && loaded && getL2(l2Code).display.translation;
+  const [resultOwner,setResultOwner]=useState(ownerId);
   const [translation, setTranslation] = useState<string | null | undefined>(undefined);
+  useEffect(()=>{setResultOwner(ownerId);setTranslation(undefined);},[ownerId]);
   const online = useNetworkOnline();
   const canTranslate = l1Code !== l2Code && (online || readerTranslation !== undefined);
   useEffect(() => {
-    if (!shown || !canTranslate || !online || readerTranslation !== undefined || translation !== undefined) return;
+    if (resultOwner!==ownerId || !shown || !canTranslate || !online || readerTranslation !== undefined || translation !== undefined) return;
     let active = true;
-    const request = cachedPopupTranslation(context,l1Code,l2Code,()=>loadReaderTranslation?.() ?? translateText(context,l1Code,l2Code));
+    const request = cachedPopupTranslation(context,l1Code,l2Code,ownerId,()=>loadReaderTranslation?.() ?? translateText(context,l1Code,l2Code,ownerId));
     void request.then(tr => {
       if (active) setTranslation(!tr || tr === context ? null : tr);
     }).catch(() => { if (active) setTranslation(null); });
     return () => { active = false; };
-  }, [shown, canTranslate, online, readerTranslation, loadReaderTranslation, context, l1Code, l2Code, translation]);
+  }, [shown, canTranslate, online, readerTranslation, loadReaderTranslation, context, l1Code, l2Code, translation,ownerId,resultOwner]);
   const line = readerTranslation ?? (readerTranslation === null || translation === undefined
     ? t('msg.loading') : translation || t('error.loading_failed'));
   return (
     <PopupContextPreview source={context} surface={surface} target={highlightRange} l2Code={l2Code}
-      translation={shown && canTranslate ? line : undefined}
+      translation={shown && canTranslate && resultOwner===ownerId ? line : undefined}
       wrapSource={content => <TextActionMenu text={context} l2Code={l2Code} l1Code={l1Code} noMargin>{content}</TextActionMenu>}
       >
       {(excerpt, start, collapsed, focus) => {

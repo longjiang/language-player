@@ -1,6 +1,7 @@
-import { describe, it, expect, vi, afterEach } from 'vitest';
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { md5 } from '@langplayer/utils';
-import { translateTextsKeyed } from './translate';
+import { setAuthTokens,setTranslationOwner } from './auth-tokens';
+import { translateText,translateTextsKeyed } from './translate';
 
 const TEXTS = ['Hello world', '你好世界', 'third block'];
 
@@ -20,7 +21,9 @@ function requestBodyOf(fetchMock: ReturnType<typeof vi.fn>): Record<string, unkn
   return JSON.parse(String(init.body)) as Record<string, unknown>;
 }
 
+beforeEach(()=>{setTranslationOwner('fixture-owner');setAuthTokens('fixture-token',null);});
 afterEach(() => {
+  setTranslationOwner(null);setAuthTokens(null,null);
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
@@ -35,7 +38,7 @@ describe('translateTextsKeyed', () => {
 
     expect(res.keys).toEqual(TEXTS.map(md5));
     expect(res.byKey[md5('Hello world')]).toBe('Bonjour le monde');
-    expect(res.byKey[md5('你好世界')]).toBe('你好世界');
+    expect(res.byKey[md5('你好世界')]).toBeUndefined();
     expect(res.byKey[md5('third block')]).toBe('troisième bloc');
   });
 
@@ -69,7 +72,7 @@ describe('translateTextsKeyed', () => {
     const res = await translateTextsKeyed(TEXTS, 'en', 'fr');
 
     expect(res.byKey[md5('Hello world')]).toBe('Bonjour le monde');
-    expect(res.byKey[md5('你好世界')]).toBe('你好世界');
+    expect(res.byKey[md5('你好世界')]).toBeUndefined();
     expect(res.byKey[md5('third block')]).toBe('troisième bloc');
   });
 
@@ -115,4 +118,33 @@ describe('translateTextsKeyed', () => {
       'missing translated_texts',
     );
   });
+});
+
+
+it('does zero dynamic network requests or fake translation when guest',async()=>{
+ setTranslationOwner(null);setAuthTokens(null,null);
+ const fetchMock=stubFetch({translated_text:'bonjour'});
+ expect(await translateText('hello','fr','en')).toBe('');
+ expect((await translateTextsKeyed(['hello'],'fr','en')).byKey).toEqual({});
+ expect(fetchMock).not.toHaveBeenCalled();
+});
+it('sends bearer on legacy GET and keyed POST, not a publicly revalidated cache',async()=>{
+ const fetchMock=stubFetch({translated_text:'bonjour'});
+ expect(await translateText('hello','fr','en')).toBe('bonjour');
+ let init=(fetchMock.mock.calls[0] as unknown as [string,RequestInit])[1];
+ expect(init.headers).toMatchObject({Authorization:'Bearer fixture-token'});
+ expect(init.cache).toBe('no-store');
+ const batch=stubFetch({translated_texts:['bonjour']});
+ await translateTextsKeyed(['hello'],'fr','en');
+ init=(batch.mock.calls[0] as unknown as [string,RequestInit])[1];
+ expect(init.headers).toMatchObject({Authorization:'Bearer fixture-token'});
+ expect(init.cache).toBe('no-store');
+});
+it('discards a late response after account change',async()=>{
+ let release!:(res:Response)=>void;
+ vi.stubGlobal('fetch',vi.fn(()=>new Promise<Response>(r=>{release=r;})));
+ const req=translateText('hello','fr','en');
+ setTranslationOwner('other-owner');setAuthTokens('other-token',null);
+ release(Response.json({translated_text:'bonjour'}));
+ expect(await req).toBe('');
 });

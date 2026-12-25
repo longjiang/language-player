@@ -4,10 +4,14 @@ import { useEffect, useState, useRef, useCallback } from 'react';
 import type { WatchTrack } from '@langplayer/utils';
 import type { SubtitleLine } from '@langplayer/shared';
 import { PYTHON_API_URL } from '@/lib/api-url';
+import { useTranslationOwner } from '@/hooks/use-translation-owner';
+import { authenticatedTranslationFetch } from '@/lib/authenticated-fetch';
 import { logwarn } from '@/lib/logger';
 
 const PYTHON_URL = PYTHON_API_URL;
 const CHUNK_SIZE = 5;
+/** Keep legacy video transcript work within the same preview rows as the UI. */
+export function boundedVideoSubtitleLines<T>(lines:T[],isPro:boolean):T[]{return isPro?lines:lines.slice(0,10);}
 /** How many chunks ahead of and behind the active line to translate. Only lines
  *  within ±LOOKAHEAD_CHUNKS of the playhead are ever translated — the rest
  *  stay untranslated until the playhead moves near them. */
@@ -42,6 +46,9 @@ export function useSubtitleTranslation(
   highlightForms?: (string | null | undefined)[],
   watch?: WatchTrack,
 ): { translatedLines: SubtitleLine[]; loading: boolean; progress: number; error: string | null; retry: () => void } {
+  const owner=useTranslationOwner();
+  enabled=enabled&&!!owner;
+  const [translatedOwner,setTranslatedOwner]=useState(owner);
   const [translatedLines, setTranslatedLines] = useState<SubtitleLine[]>([]);
   // The l2Lines identity the current translatedLines belong to. While the
   // lines have changed (new video) but the reset effect hasn't run yet, the
@@ -68,11 +75,12 @@ export function useSubtitleTranslation(
     resultRef.current = new Array(l2Lines.length);
     translatedChunksRef.current = new Set();
     setTranslatedLinesFor(l2Lines);
+    setTranslatedOwner(owner);
     setTranslatedLines([]);
     setProgress(0);
 
     setError(null);
-  }, [l2Lines, l1, l2, watch]);
+  }, [l2Lines, l1, l2, watch, owner]);
 
   const translateChunk = useCallback(async (
     chunkIdx: number,
@@ -87,7 +95,7 @@ export function useSubtitleTranslation(
     try {
       const res = watch
         ? await watch.batch('translate', start, end - start, controller.signal, l1)
-        : await fetch(`${PYTHON_URL}/translate_array`, {
+        : await authenticatedTranslationFetch(owner,`${PYTHON_URL}/translate_array`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -119,7 +127,7 @@ export function useSubtitleTranslation(
       for (let i = 0; i < translated.length; i++) {
         const idx = start + i;
         resultRef.current[idx] = {
-          line: translated[i] ?? '',
+          line: translated[i] && translated[i]!==chunk[i] ? translated[i]! : '',
           starttime: l2Lines[idx]!.starttime,
         };
       }
@@ -134,7 +142,7 @@ export function useSubtitleTranslation(
       if (err?.name === 'AbortError' || controller.signal.aborted) return 'aborted';
       return 'error';
     }
-  }, [l2Lines, l1, l2, highlightForms, watch]);
+  }, [l2Lines, l1, l2, highlightForms, watch, owner]);
 
   // The running loop already follows the playhead. Wake only an idle loop.
   const running = useRef(false);
@@ -203,10 +211,10 @@ export function useSubtitleTranslation(
   }, []);
 
   return {
-    translatedLines: translatedLinesFor === l2Lines ? translatedLines : [],
-    loading,
-    progress,
-    error,
+    translatedLines: owner&&translatedOwner===owner&&translatedLinesFor === l2Lines ? translatedLines : [],
+    loading:enabled&&loading,
+    progress:owner&&translatedOwner===owner?progress:0,
+    error:enabled?error:null,
     retry,
   };
 }

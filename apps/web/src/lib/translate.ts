@@ -1,5 +1,7 @@
 import { PYTHON_API_URL } from '@/lib/api-url';
 import { md5 } from '@langplayer/utils';
+import { authenticatedTranslationFetch } from '@/lib/authenticated-fetch';
+import { getTranslationOwner } from '@/lib/auth-tokens';
 import { log, logwarn } from '@/lib/logger';
 
 /**
@@ -19,26 +21,28 @@ export interface KeyedTranslateResult {
 
 /**
  * Translate a single text string via the Python backend LLM.
- * Falls back to the original text on any error.
+ * Empty output means unavailable (never the original as fake translation).
  */
 export async function translateText(
   text: string,
   l1: string,
   l2: string,
+  ownerId:string|null=getTranslationOwner(),
 ): Promise<string> {
-  if (!text || l1 === l2) return text;
+  if (!ownerId || !text || l1 === l2) return '';
 
   try {
     const params = new URLSearchParams({ text, l1, l2 });
-    const res = await fetch(`${PYTHON_API_URL}/translate?${params}`, {
-      next: { revalidate: 86400 },
+    const res = await authenticatedTranslationFetch(ownerId,`${PYTHON_API_URL}/translate?${params}`, {
       signal: AbortSignal.timeout(5000),
     });
-    if (!res.ok) return text;
+    if (!res.ok) return '';
     const data = await res.json();
-    return data?.translated_text?.trim() || text;
+    if(getTranslationOwner()!==ownerId)return '';
+    const translated=data?.translated_text?.trim();
+    return translated&&translated!==text?translated:'';
   } catch {
-    return text;
+    return '';
   }
 }
 
@@ -91,13 +95,16 @@ export async function translateTextsKeyed(
   texts: string[],
   l1: string,
   l2: string,
+  ownerId:string|null=getTranslationOwner(),
 ): Promise<KeyedTranslateResult> {
   const keys = texts.map(t => md5(t));
-  if (texts.length === 0 || l1 === l2) return { keys, byKey: {} };
+  const sourceTexts=new Map(keys.map((key,i)=>[key,texts[i]!.trim()]));
+  const omitEchoes=(byKey:KeyedTranslations)=>Object.fromEntries(Object.entries(byKey).filter(([key,value])=>!!value&&value!==sourceTexts.get(key)));
+  if (!ownerId || texts.length === 0 || l1 === l2) return { keys, byKey: {} };
 
   let data: { translated_texts?: unknown; keys?: unknown };
   try {
-    const res = await fetch(`${PYTHON_API_URL}/translate_array`, {
+    const res = await authenticatedTranslationFetch(ownerId,`${PYTHON_API_URL}/translate_array`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ texts, keys, l1, l2 }),
@@ -105,6 +112,7 @@ export async function translateTextsKeyed(
     });
     if (!res.ok) throw new Error(`translate_array HTTP ${res.status}`);
     data = await res.json();
+    if(getTranslationOwner()!==ownerId)return {keys,byKey:{}};
   } catch (err) {
     logwarn(
       '[LP Web] translateTextsKeyed request failed for %d text(s): %s',
@@ -143,7 +151,7 @@ export async function translateTextsKeyed(
       }
       pairs.push([key, translated[i]!.trim()]);
     }
-    const byKey = reconcilePairs(pairs);
+    const byKey = omitEchoes(reconcilePairs(pairs));
     log('[LP Web] translateTextsKeyed: %d/%d verified translation(s) via echoed keys', Object.keys(byKey).length, texts.length);
     return { keys, byKey };
   }
@@ -162,7 +170,7 @@ export async function translateTextsKeyed(
   for (let i = 0; i < texts.length; i++) {
     pairs.push([keys[i]!, translated[i]!.trim()]);
   }
-  const byKey = reconcilePairs(pairs);
+  const byKey = omitEchoes(reconcilePairs(pairs));
   log('[LP Web] translateTextsKeyed: %d/%d verified translation(s) via positional pairing', Object.keys(byKey).length, texts.length);
   return { keys, byKey };
 }

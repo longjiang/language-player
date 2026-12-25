@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { loadWatchTrack, type WatchTrack } from '@langplayer/utils';
 import type { SubtitleSyncedLine } from '@langplayer/shared';
-import { authenticatedFetch } from '@/lib/authenticated-fetch';
+import { authenticatedFetch, authenticatedTranslationFetch } from '@/lib/authenticated-fetch';
 import { PYTHON_API_URL } from '@/lib/api-url';
 import { useSession } from 'next-auth/react';
 import { useSubscriptionContext } from '@/providers/subscription-provider';
@@ -25,7 +25,8 @@ export function useWatchTrack(video: string, language: string) {
       controller.abort();
       setResult({ ticket });
     }, 60_000);
-    void loadWatchTrack(ticket.full ? authenticatedFetch : fetch, PYTHON_API_URL,
+    const request=(url:string,init:RequestInit)=>url.endsWith('/watch/translate')?authenticatedTranslationFetch(ticket.owner?String(ticket.owner):null,url,init):(ticket.full?authenticatedFetch:fetch)(url,init);
+    void loadWatchTrack(request, PYTHON_API_URL,
       ticket.video, ticket.language, ticket.full ? String(ticket.owner) : undefined, 'web', signal).then(
       track => { if (!signal.aborted) setResult({ ticket, track }); },
       () => { if (!signal.aborted) setResult({ ticket }); },

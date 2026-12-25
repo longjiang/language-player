@@ -9,8 +9,8 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { authenticatedFetch } from './authenticated-fetch';
-import { setAuthTokens, setSessionLoading } from './auth-tokens';
+import { authenticatedFetch,authenticatedTranslationFetch } from './authenticated-fetch';
+import { setAuthTokens, setSessionLoading,setTranslationOwner } from './auth-tokens';
 
 const calls: { url: string; headers: Record<string, string> }[] = [];
 
@@ -21,6 +21,7 @@ function ok(): Response {
 beforeEach(() => {
   calls.length = 0;
   setAuthTokens(null, null);
+  setTranslationOwner(null);
   setSessionLoading(false);
   vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
     calls.push({ url: String(url), headers: (init?.headers as Record<string, string>) ?? {} });
@@ -107,4 +108,29 @@ describe('authenticatedFetch', () => {
     expect(calls).toHaveLength(2);
     expect(calls[1]!.headers.Authorization).toBe('Bearer after-401');
   });
+});
+
+describe('mandatory translation bearer and owner boundary',()=>{
+ it('guest and unresolved sessions never dispatch, even with an unrelated mirrored token',async()=>{
+   setAuthTokens('previous-token',null);
+   await expect(authenticatedTranslationFetch(null,'http://api.test/translate')).rejects.toThrow('sign-in');
+   await expect(authenticatedTranslationFetch('pending','http://api.test/translate')).rejects.toThrow('sign-in');
+   expect(calls).toHaveLength(0);
+ });
+ it('refreshes a verified same-owner expiring credential before translation',async()=>{
+   setTranslationOwner('owner');
+   const refresh=vi.fn(async()=>{setAuthTokens('renewed-translation',null,Date.now()+600000);return 'renewed-translation';});
+   setAuthTokens('expiring-translation',refresh,Date.now()+100);
+   await authenticatedTranslationFetch('owner','http://api.test/translate_array');
+   expect(refresh).toHaveBeenCalledTimes(1);
+   expect(calls[0]?.headers.Authorization).toBe('Bearer renewed-translation');
+ });
+ it('prevents automatic repetition of a rejected bearer',async()=>{
+   setTranslationOwner('owner');setAuthTokens('rejected-translation',null);
+   const fetcher=vi.fn(async()=>new Response(null,{status:401}));
+   vi.stubGlobal('fetch',fetcher);
+   await expect(authenticatedTranslationFetch('owner','http://api.test/translate')).rejects.toThrow('sign-in');
+   await expect(authenticatedTranslationFetch('owner','http://api.test/translate')).rejects.toThrow('sign-in');
+   expect(fetcher).toHaveBeenCalledTimes(1);
+ });
 });

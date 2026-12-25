@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
   info: vi.fn(),
   error: vi.fn(),
 }));
+vi.mock('@/hooks/use-translation-owner',()=>({useTranslationOwner:()=> 'fixture-owner'}));
 vi.mock('@/hooks/use-t', () => ({ useT: () => (key: string, vars?: { page?: string }) => vars?.page ? key + ' ' + vars.page : key }));
 vi.mock('@/providers/saved-words-provider', () => ({ useSavedWordsContext: () => ({ savedWords: {} }) }));
 vi.mock('@/hooks/use-speech', () => ({ useSpeech: () => ({ speak: vi.fn(), stop: vi.fn() }) }));

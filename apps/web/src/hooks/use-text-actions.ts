@@ -1,4 +1,7 @@
 'use client';
+import { useTranslationOwner } from '@/hooks/use-translation-owner';
+import { authenticatedTranslationFetch } from '@/lib/authenticated-fetch';
+import { useRouter } from 'next/navigation';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLanguage } from '@/providers/language-provider';
@@ -31,6 +34,9 @@ export interface UseTextActionsOptions {
  */
 export function useTextActions({ text, l2Code, l1Code, context }: UseTextActionsOptions) {
   const { l1 } = useLanguage();
+  const ownerId=useTranslationOwner();
+  const router=useRouter();
+  const translateAbort=useRef<AbortController|null>(null);
   const effectiveL1 = l1Code ?? l1.code;
   const t = useT();
   const textZoomFactor = useTextScale();
@@ -44,6 +50,8 @@ export function useTextActions({ text, l2Code, l1Code, context }: UseTextActions
   const [activeAction, setActiveAction] = useState<TextActionKind | null>(null);
   const [translateText, setTranslateText] = useState<string | null>(null);
   const [translateError, setTranslateError] = useState<string | null>(null);
+  const [translationOwner,setTranslationOwner]=useState(ownerId);
+  useEffect(()=>{translateAbort.current?.abort();setTranslationOwner(ownerId);setTranslateText(null);setTranslateError(null);setActiveAction(current=>current==='translate'?null:current);return()=>translateAbort.current?.abort();},[ownerId,text,l2Code,effectiveL1]);
 
   const close = useCallback(() => {
     setActiveAction(null);
@@ -90,22 +98,29 @@ export function useTextActions({ text, l2Code, l1Code, context }: UseTextActions
   }, [text, l2Code, effectiveL1, context, l1.name, t, streamExplain]);
 
   const handleTranslate = useCallback(async () => {
+    if(!ownerId){toast(t('action.sign_in'),{action:{label:t('action.sign_in'),onClick:()=>router.push('/login?callbackUrl='+encodeURIComponent(window.location.pathname+window.location.search))}});return;}
+    translateAbort.current?.abort();
+    const controller=new AbortController();translateAbort.current=controller;
     setActiveAction('translate');
     setTranslateText(null);
     setTranslateError(null);
     try {
-      const res = await fetch(`${PYTHON_API_URL}/translate`, {
+      const res = await authenticatedTranslationFetch(ownerId,`${PYTHON_API_URL}/translate`, {
+        signal:controller.signal,
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ text, l1: effectiveL1, l2: l2Code }),
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
-      setTranslateText(data?.translated_text ?? data?.translation ?? data?.text ?? JSON.stringify(data));
+      if(controller.signal.aborted)return;
+      const translated=data?.translated_text;
+      if(typeof translated!=='string'||!translated.trim()||translated===text)throw new Error(t('error.loading_failed'));
+      setTranslateText(translated);
     } catch (err: any) {
-      setTranslateError(err?.message ?? t('error.occurred'));
+      if(!controller.signal.aborted)setTranslateError(err?.message ?? t('error.occurred'));
     }
-  }, [text, l2Code, effectiveL1, t]);
+  }, [text, l2Code, effectiveL1, t,ownerId,router]);
 
   const wasLoadingRef = useRef(false);
   useEffect(() => {
@@ -130,8 +145,8 @@ export function useTextActions({ text, l2Code, l1Code, context }: UseTextActions
     explainError,
     explainLoading,
     resetExplain,
-    translateText,
-    translateError,
+    translateText:ownerId&&translationOwner===ownerId?translateText:null,
+    translateError:ownerId&&translationOwner===ownerId?translateError:null,
     textZoomFactor,
   };
 }

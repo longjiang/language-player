@@ -13,6 +13,7 @@ const cache = vi.hoisted(() => ({
   settingsLoaded: true,
   savedWords: {} as Record<string, { id: string; forms: string[]; context?: { form: string } }[]>,
 }));
+vi.mock('@/hooks/use-translation-owner',()=>({useTranslationOwner:()=> 'fixture-owner'}));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock('@/hooks/use-t', () => ({ useT: () => (key: string) => key }));
 vi.mock('@/hooks/use-glyph-lang', () => ({ useGlyphLang: () => 'es' }));

@@ -1,4 +1,5 @@
 'use client';
+import { useTranslationOwner } from '@/hooks/use-translation-owner';
 
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { OCR_RERECOGNIZE_LIMIT, type LemmatizedToken, type SavedWordContext } from '@langplayer/shared';
@@ -237,7 +238,8 @@ export function PaginatedReader({
   const glyphLang = useGlyphLang(l2.code);
   // Translation lines are PER-L2 (`l2[code].display.translation`), so the
   // in-reader toggle below writes this language's value, not a shared one.
-  const showTranslation = getL2(l2.code).display.translation;
+  const translationOwner=useTranslationOwner();
+  const showTranslation = !!translationOwner&&getL2(l2.code).display.translation;
   // Every paginated reader uses the shared horizontal geometry — the text
   // column is padded by the L2 leading on both sides and clamped to the
   // content container width (CONTENT_CONTAINER_WIDTH) with auto margins, so
@@ -260,6 +262,7 @@ export function PaginatedReader({
     onLemmatize,
     onPageTranslate,
     showTranslation,
+    translationOwner,
     measureNonce,
     chromeHeight,
   });

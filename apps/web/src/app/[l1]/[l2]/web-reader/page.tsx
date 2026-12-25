@@ -1,4 +1,6 @@
 'use client';
+import { useTranslationOwner } from '@/hooks/use-translation-owner';
+import { getTranslationOwner } from '@/lib/auth-tokens';
 
 import { SearchField } from '@/components/ui/search-field';
 
@@ -168,8 +170,11 @@ export default function WebReaderPage() {
   // Enter the reading interface as soon as a page load starts (not only when
   // text has arrived), so its Close button can cancel a slow fetch.
   const readerActive = Boolean(text) || loading;
-  const showTranslation = getL2(l2.code).display.translation;
-  const [titleTranslations, setTitleTranslations] = useState<Record<string, string>>({});
+  const translationOwner=useTranslationOwner();
+  const showTranslation = !!translationOwner&&getL2(l2.code).display.translation;
+  const [rawTitleTranslations, setTitleTranslations] = useState<Record<string, string>>({});
+  const [titleOwner,setTitleOwner]=useState(translationOwner);
+  const titleTranslations=translationOwner&&translationOwner===titleOwner?rawTitleTranslations:{};
   const requestedTitleTranslationsRef = useRef(new Set<string>());
   const mountedRef = useRef(true);
   const searchInputRef = useRef<HTMLInputElement>(null);
@@ -213,9 +218,10 @@ export default function WebReaderPage() {
   }, []);
 
   useEffect(() => {
+    setTitleOwner(translationOwner);
     setTitleTranslations({});
     requestedTitleTranslationsRef.current.clear();
-  }, [l1.code, l2.code]);
+  }, [l1.code, l2.code,translationOwner]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -289,15 +295,15 @@ export default function WebReaderPage() {
   }, [visitedSites, visibleResults, viewportResultUrls]);
 
   useEffect(() => {
-    if (!showTranslation || l1.code === l2.code) return;
+    if (!translationOwner || titleOwner!==translationOwner || !showTranslation || l1.code === l2.code) return;
     const missing = titleTexts.filter(text => (
       text.trim().length > 0 && !requestedTitleTranslationsRef.current.has(text)
     ));
     if (missing.length === 0) return;
     missing.forEach(text => requestedTitleTranslationsRef.current.add(text));
-    void translateTextsKeyed(missing, l1.code, l2.code)
+    void translateTextsKeyed(missing, l1.code, l2.code,translationOwner)
       .then(({ byKey }) => {
-        if (!mountedRef.current) return;
+        if (!mountedRef.current||getTranslationOwner()!==translationOwner) return;
         setTitleTranslations(prev => {
           const next = { ...prev };
           for (const text of missing) {
@@ -310,7 +316,7 @@ export default function WebReaderPage() {
       .catch(() => {
         missing.forEach(text => requestedTitleTranslationsRef.current.delete(text));
       });
-  }, [showTranslation, l1.code, l2.code, titleTexts]);
+  }, [showTranslation, l1.code, l2.code, titleTexts,translationOwner,titleOwner]);
 
   const showHome = useCallback(() => {
     loadSeqRef.current++;
@@ -575,12 +581,12 @@ export default function WebReaderPage() {
 
   const handlePageTranslate = useCallback(async (texts: string[]) => {
     try {
-      const { byKey } = await translateTextsKeyed(texts, l1.code, l2.code);
+      const { byKey } = await translateTextsKeyed(texts, l1.code, l2.code,translationOwner);
       return byKey;
     } catch {
       return {};
     }
-  }, [l1.code, l2.code]);
+  }, [l1.code, l2.code,translationOwner]);
 
   // Persist the reading position (block index) whenever the visible page's
   // start block changes, so a refresh / navigation returns to the same spot.

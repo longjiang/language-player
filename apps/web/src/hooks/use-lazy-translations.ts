@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { PYTHON_API_URL } from '@/lib/api-url';
+import { useTranslationOwner } from '@/hooks/use-translation-owner';
+import { authenticatedTranslationFetch } from '@/lib/authenticated-fetch';
 import { logwarn } from '@/lib/logger';
 
 const CHUNK_SIZE = 10;
@@ -43,6 +45,9 @@ export function useLazyTranslations({
   enabled = true,
   forms,
 }: UseLazyTranslationsOptions) {
+  const owner=useTranslationOwner();
+  enabled=enabled&&!!owner;
+  const [translationOwner,setTranslationOwner]=useState(owner);
   const [translations, setTranslations] = useState<(string | undefined)[]>([]);
   const [loading, setLoading] = useState(false);
   const resultsRef = useRef<(string | undefined)[]>([]);
@@ -59,15 +64,16 @@ export function useLazyTranslations({
   // instead of clearing them (avoids flash-then-disappear).
   const textsKeyRef = useRef<string>('');
   useEffect(() => {
-    const key = texts.join('\u0000');
+    const key = JSON.stringify([owner,l1,l2,texts]);
     if (key === textsKeyRef.current) return;
     textsKeyRef.current = key;
     resultsRef.current = new Array(texts.length);
     doneChunksRef.current = new Set();
     startedRef.current = false;
+    setTranslationOwner(owner);
     setTranslations([]);
     setLoading(false);
-  }, [texts]);
+  }, [texts,owner,l1,l2]);
 
   // Observe the container — start translating once it becomes visible.
   useEffect(() => {
@@ -85,7 +91,7 @@ export function useLazyTranslations({
     );
     observer.observe(el);
     return () => observer.disconnect();
-  }, [enabled, texts.length]);
+  }, [enabled, texts.length,owner]);
 
   // Translate all chunks progressively (visible-triggered).
   useEffect(() => {
@@ -105,7 +111,7 @@ export function useLazyTranslations({
         const chunk = texts.slice(start, end);
 
         try {
-          const res = await fetch(`${PYTHON_API_URL}/translate_array`, {
+          const res = await authenticatedTranslationFetch(owner,`${PYTHON_API_URL}/translate_array`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -118,6 +124,7 @@ export function useLazyTranslations({
           });
           if (!res.ok) throw new Error(`HTTP ${res.status}`);
           const data = await res.json();
+          if(controller.signal.aborted)break;
           const translated: string[] = data.translated_texts ?? [];
           if (translated.length < chunk.length) {
             logwarn(
@@ -126,7 +133,7 @@ export function useLazyTranslations({
             break; // stop rather than misalign
           }
           for (let i = 0; i < translated.length; i++) {
-            resultsRef.current[start + i] = translated[i];
+            resultsRef.current[start + i] = translated[i]&&translated[i]!==chunk[i]?translated[i]:undefined;
           }
           doneChunksRef.current.add(chunkIdx);
           setTranslations([...resultsRef.current]);
@@ -141,9 +148,9 @@ export function useLazyTranslations({
 
     run();
     return () => controller.abort();
-  }, [enabled, texts, l1, l2, forms, totalChunks, retryCounter]);
+  }, [enabled, texts, l1, l2, forms, totalChunks, retryCounter,owner]);
 
   const retry = useCallback(() => setRetryCounter((c) => c + 1), []);
 
-  return { translations, loading, containerRef, retry };
+  return { translations:owner&&translationOwner===owner?translations:[], loading:enabled&&loading, containerRef, retry };
 }

@@ -1,4 +1,5 @@
 'use client';
+import { useTranslationOwner } from '@/hooks/use-translation-owner';
 import { useSession } from 'next-auth/react';
 import { webFileContext,sourceOwner,consumeSourceIntent,type SavedSourceIntent,resolveWebInternal } from '@/lib/saved-source-navigation';
 
@@ -1354,14 +1355,15 @@ export default function ImageReaderPage() {
     return data?.results ?? [];
   }, [l2.code]);
 
+  const translationOwner=useTranslationOwner();
   const handlePageTranslate = useCallback(async (texts: string[]) => {
     try {
-      const { byKey } = await translateTextsKeyed(texts, l1.code, l2.code);
+      const { byKey } = await translateTextsKeyed(texts, l1.code, l2.code,translationOwner);
       return byKey;
     } catch {
       return {};
     }
-  }, [l1.code, l2.code]);
+  }, [l1.code, l2.code,translationOwner]);
 
   // Saved-word context title: prefer the LLM title, then the file name.
   const ctx: Partial<SavedWordContext> = webFileContext({kind:'image',title:current?.title||current?.name||t('title.image_reader'),

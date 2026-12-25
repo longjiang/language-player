@@ -5,6 +5,7 @@ import { createSettingsV2 } from '@langplayer/shared';
 import { DisplaySettings } from './display-settings';
 
 const state = vi.hoisted(() => ({ current: null as ReturnType<typeof createSettingsV2> | null, updateL2: vi.fn() }));
+vi.mock('@/hooks/use-translation-owner',()=>({useTranslationOwner:()=> 'fixture-owner'}));
 vi.mock('@/providers/language-provider', () => ({ useLanguage: () => ({ l1: { code: 'en' }, l2: { code: 'zh' } }) }));
 vi.mock('@/providers/settings-provider', () => ({ useSettingsContext: () => ({
   ...state.current,

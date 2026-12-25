@@ -30,6 +30,9 @@ let refreshAccessToken: RefreshAccess | null = null;
 let expiresAt = 0;
 /** True only while NextAuth is still resolving the session on this page. */
 let sessionLoading = false;
+let translationOwner:string|null=null;
+export function setTranslationOwner(owner:string|null):void{translationOwner=owner;}
+export function getTranslationOwner():string|null{return translationOwner;}
 /** Callbacks waiting for the token (or for the session to settle). */
 const waiters = new Set<() => void>();
 
