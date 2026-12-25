@@ -14,6 +14,8 @@ export interface TransactionRow {
   originalEventId: string | null;
   kind: 'payment' | 'refund' | 'chargeback' | 'adjustment' | 'unverified';
   renewal: boolean;
+  /** Current subscription auto-renewal state, distinct from invoice history. */
+  autoRenews?: boolean;
   date: string | null;
   purchaserName: string;
   purchaserEmail: string;

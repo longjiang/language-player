@@ -1459,3 +1459,5 @@ Known gaps / deliberately deferred:
 ### Admin reporting boundary
 
 SPEC-101 reads the existing payment ledger including partial reversals, retaining the original payment link. Replayed webhook deliveries use the existing processor/event/kind uniqueness rule. Reporting performs no payment, commission, entitlement or webhook writes. Missing provider events require independent reconciliation.
+
+Stripe refund capture uses dedicated signed `refund.created` and `refund.updated` events, recording only successful refunds with their provider creation time. Legacy event handlers remain compatible. The ledger deduplicates by processor refund ID.

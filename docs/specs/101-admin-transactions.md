@@ -334,3 +334,7 @@ On the same synthetic PostgreSQL fixture, the former query returned two subscrip
 List and export accept the same three-letter currency filter and inclusive local dates. The filter matches recorded currency only. Summary counts cover the whole filtered result. Gross counts payments, including renewals, and the table labels renewals when invoice metadata records a subscription cycle. Neither screen infers first-time purchasers. The USD chart and each currency summary exclude unverified rows.
 
 Deploy Flask before the admin client. The client rejects old financial payloads without per-currency totals. Check an authenticated list, export and dashboard against the same date range after rollout. Reconcile missing provider events separately. Reports cannot prove a refund was ingested or change access.
+
+Ordinary payment rows omit the redundant Charged badge; renewals, refunds, chargebacks, adjustments and unverified events remain labeled.
+
+Active status badges are omitted; monthly/annual products with an unexpired subscription and attached payment customer show a localized auto-renew icon; this is current entitlement context, not the historical renewal event.

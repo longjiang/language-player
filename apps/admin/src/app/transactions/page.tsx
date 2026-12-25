@@ -36,6 +36,7 @@ import {
   Download,
   Loader2,
   Receipt,
+  Repeat,
   Search,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
@@ -448,8 +449,13 @@ export default function TransactionsPage() {
                       <td className="px-3 py-3">
                         <div className="flex flex-wrap items-center gap-1.5">
                           {productLabel(row.product)}
-                          {row.status && (
-                            <Badge variant={row.status === 'active' ? 'success' : 'secondary'}>
+                          {row.autoRenews && ['monthly', 'annual'].includes(row.product ?? '') && (
+                            <span title={t('label.auto_renews')} aria-label={t('label.auto_renews')} role="img">
+                              <Repeat className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
+                            </span>
+                          )}
+                          {row.status && row.status !== 'active' && (
+                            <Badge variant="secondary">
                               {['active', 'cancelled', 'draft', 'expired'].includes(row.status)
                                 ? t('label.status_' + row.status) : row.status}
                             </Badge>
@@ -464,7 +470,9 @@ export default function TransactionsPage() {
                       <td className="whitespace-nowrap px-3 py-3 text-right tabular-nums">
                         <div className="flex items-center justify-end gap-1.5">
                           {row.price == null ? '—' : (row.priceSource === 'regular' ? '≈ ' : '') + money(row.price, row.currency)}
-                          <Badge variant="secondary"><EventLabel row={row} /></Badge>
+                          {(row.kind !== 'payment' || row.renewal) && (
+                            <Badge variant="secondary"><EventLabel row={row} /></Badge>
+                          )}
                         </div>
                       </td>
                     </tr>

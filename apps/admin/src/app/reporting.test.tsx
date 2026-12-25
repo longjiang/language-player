@@ -35,7 +35,7 @@ const transactions = [
   { ...payment, eventId: '1', price: 42 },
   { ...payment, eventId: '2', price: 53 },
   { ...payment, eventId: '3', price: -3, kind: 'refund', originalEventId: '2' },
-  { ...payment, id: 2, product: 'monthly', eventId: '4', currency: 'EUR', price: 8, renewal: true },
+  { ...payment, id: 2, product: 'monthly', eventId: '4', currency: 'EUR', price: 8, renewal: true, autoRenews: true },
 ];
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
@@ -61,7 +61,9 @@ it('keeps both payments and the linked reversal visible and passes currency to l
   const { container } = render(<TransactionsPage />);
   await screen.findByText('label.ledger_renewal');
   expect(container.querySelectorAll('tbody tr')).toHaveLength(4);
-  expect(screen.getAllByText('label.charged')).toHaveLength(2);
+  expect(screen.queryByText('label.charged')).toBeNull();
+  expect(screen.queryByText('label.status_active')).toBeNull();
+  expect(screen.getAllByLabelText('label.auto_renews')).toHaveLength(1);
   expect(screen.getByText('→ #2')).toBeTruthy();
   expect(screen.getAllByText('-USD 3.00')).toHaveLength(2);
   const currency = screen.getByLabelText('label.ledger_currency');
