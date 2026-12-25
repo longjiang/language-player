@@ -209,7 +209,9 @@ it('shows the same historical campaign on both metrics and opens the exact perio
   const days = [{ date: '2024-11-25', value: 42, count: 2 }];
   const period = vi.fn();
   const { rerender } = render(<MetricChart days={days} metric="revenue" onViewPromotion={period} />);
-  fireEvent.click(screen.getByRole('button', {name: 'Black Friday 2024 · 50% off'}));
+  const saleLabel = screen.getByRole('button', {name: 'Black Friday 2024 · 50% off'});
+  expect(saleLabel.textContent).toBe('label.sale');
+  fireEvent.click(saleLabel);
   expect(screen.getByRole('dialog')).toBeTruthy();
   expect(screen.getByText('$84.50 / ¥608')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', {name: 'View period'}));

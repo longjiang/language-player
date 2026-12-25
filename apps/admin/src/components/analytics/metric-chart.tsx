@@ -144,7 +144,7 @@ export function MetricChart({ days, metric, onViewPromotion }: MetricChartProps)
                 onClick={() => { setActive(null); setPromotion(band.item); }}
                 className="absolute -translate-x-1/2 rounded border border-amber-500/60 bg-amber-100 px-1.5 py-0.5 text-[10px] font-medium text-amber-950 hover:bg-amber-200 dark:bg-amber-950 dark:text-amber-100"
                 style={{ left: `${band.center / WIDTH * 100}%`, top: band.lane * 25 }}>
-                {band.item.discount}%
+                {t('label.sale')}
               </button>
             ))}
           </div>
