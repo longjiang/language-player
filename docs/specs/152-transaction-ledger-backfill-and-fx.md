@@ -226,3 +226,33 @@ Owner explicitly approved the production guard and payment/reporting backend rol
 Applied `apple-pilot` alone via reviewed operator adapter with exact approved digest; ten database-returned members (five payments + five matching refunds), no PayPal/Stripe import or separate alias-enrichment operation. Native-currency net zero across USD/CAD/JPY/VND; historical USD gross $653.12, refunds −$651.35, net +$1.77 from different purchase/revocation FX dates. Read-only post-import verification zero remaining events; independent original-row backup comparison verified all 363 existing ledger rows exactly unchanged after allowing the new nullable schema column. The reporting ledger has 373 events: 170 Apple captures, five Apple refunds, unchanged 191 Stripe captures and seven Stripe refunds. Real admin report gross USD $27,126.86, refunds −$1,178.35, net USD $25,948.51 before fees, 361 verified captures and 1,567 unverified legacy rows. All five reversal links match original amount/currency and date order. Affiliate commission and coupon-redemption fingerprints unchanged; one unrelated active trial signup concurrently increased subscription count by one. Import role verified cannot insert/update/delete subscriptions, affiliate commissions, or coupon redemptions. Production HTTP remains 200. No charge/refund issued, no customer account/subscription/affiliate changes.
 
 **STOP / review:** no PayPal or Stripe batches authorized or applied, no further production historical import without explicit owner go-ahead and fresh reviewed preview. Admin provenance labels are committed locally, backend API/CSV deployed; main app/web/mobile not pushed or deployed.
+
+### Production PayPal batch (2026-12-25 UTC)
+
+After independent Apple-pilot verification, the owner explicitly approved PayPal only. Restricted pre-PayPal snapshot of the 373 existing rows verified (SHA256 `a50c3f6e019fab8bb0e09a38b9be82521fedb42a177f9f83d0de2550cf5c20b5`); exact approved batch digest `24ff629f91a3cc8508438b3d317f356af74552a9b66fb4fe8edc22dd25200bd5`. Fresh read-only preflight passed, then 538 entries were atomically inserted using the dedicated insert-only role: 522 captures ($46,455.50 gross) and 16 exact linked refunds (−$1,454.50), USD $45,001.00 net before fees. Independent verification returned zero remaining inserts; all 373 pre-existing rows unchanged, every refund linked to its original capture, 371 exact owner links, 90 reporting-only email candidates, 60 unmatched and one conflicting without trusted owner. No subscription, affiliate or coupon fingerprint changes. Total ledger 911 events; verified USD $70,949.51 net before fees. No Stripe batches applied in this step.
+
+### Production Stripe backfill complete (2026-12-25 UTC)
+
+After verifying Apple and PayPal, the owner explicitly authorized all five remaining Stripe batches autonomously, sequentially, reporting only problems. The previously approved pre-apply manifest remained fresh and identical to the reviewed batch digests. For each batch: verified restricted snapshot and read-only preflight; actual approved operator transaction using INSERT-only role and canonical aliases; independently reconciled all existing rows, exact batch members, canonical/alternate IDs, original currency/amount/time, trusted/candidate purchaser, FX, and linked reversals; read-only repeat returned already-applied/zero remaining. No legacy alias sidecar enrichment was invoked. A mistyped 2024 digest was rejected before writes; the exact digest was checked independently against both already-reviewed manifest copies (identical entries), and the authorized sequence resumed without any data discrepancy.
+
+| Batch | Payments | Refunds | Lost disputes | New rows | Net USD before fees | Ledger rows after |
+|---|---:|---:|---:|---:|---:|---:|
+| Stripe 2022 | 236 | 12 | 0 | 248 | $15,684.09 | 1,159 |
+| Stripe 2023 | 1,505 | 96 | 1 | 1,602 | $36,439.95 | 2,761 |
+| Stripe 2024 | 2,171 | 86 | 3 | 2,260 | $35,516.56 | 5,021 |
+| Stripe 2025 | 1,508 | 15 | 1 | 1,524 | $31,365.30 | 6,545 |
+| Stripe 2026 | 949 | 26 | 1 | 976 | $15,694.13 | 7,521 |
+| **Total** | **6,369** | **235** | **6** | **6,610** | **$134,700.03** | **7,521** |
+
+Restricted pre-batch snapshots verified, SHA256 (2022–26 respectively): `0e7d09be40d4702a6e04478475e1aae0042d0c0e7bdbe373b440dac6f4e3f952`, `d9ed2ca2c5d4247f77d97bdea9898c2bccaff0ccc87c40ddcf6d521cac79d67f`, `666cf77f3c5b53dd60bcb75bff445a217e063caedc9ae680b5ed2d73bbf84905`, `64e94ca771f7d1563cd2e7c915ddadf6e69f100370ef4623a1316d747d256932`, `ba2394ca8fb3d73b4f3bbdcd1146db684e13bc48c602c4952386c4e2f629c0b7`. Existing ledger rows unchanged at every stage; all 911 pre-Stripe rows independently rechecked against initial snapshot. Subscription, affiliate-commission and coupon-redemption fingerprints unchanged throughout all five imports. No new affiliate/coupon entries; role restrictions verified, no charges/refunds issued. All seven reviewed batch registrations rechecked read-only; no outstanding eligible inserts, missing FX, orphaned historical reversals, or candidates improperly assigned trusted ownership. Production Flask HTTP 200; admin reporting query independently agrees with economic ledger totals.
+
+**Final verified production ledger** (all-time, operational historical USD conversions before processor fees):
+
+| Provider | Payments | Refunds | Lost disputes | USD gross | USD refunds | USD disputes |
+|---|---:|---:|---:|---:|---:|---:|
+| Apple | 170 | 5 | 0 | $21,297.31 | −$651.35 | — |
+| PayPal | 522 | 16 | 0 | $46,455.50 | −$1,454.50 | — |
+| Stripe | 6,560 | 242 | 6 | $146,053.65 | −$5,840.07 | −$211.00 |
+| **Total** | **7,252** | **263** | **6** | **$213,806.46** | **−$7,945.92** | **−$211.00** |
+
+**Net before fees: USD $205,649.54.** All 7,158 reviewed new events across seven batches applied, 7,521 verified ledger rows overall. The real admin report has 69 remaining unverified subscription-context records excluded from totals. This closes the reviewed historical import, not a guarantee that every unidentifiable Apple purchase or unrelated/untagged PayPal record was recovered. Google Play outside scope; separate correction or reporting exclusion requires deliberate review. No further production backfill or deployment is pending under this approval. Admin frontend provenance labels remain committed locally; no web/mobile deployment was made by the backfill.
