@@ -334,3 +334,5 @@ Excluded from the inventory as **not user-facing parity items**:
   **Resolved (2026-08-07)** — mobile ported the whole-book model + bookshelf
   (Section 9); search results and progress now span the entire book.
 - The list should be revisited at each mobile release to mark rows **Ported**.
+
+**Illustrated EPUB source pages:** native parity with [SPEC-032](032-epub-reader-re-engineering.md) uses the shared fixed-layout detector and existing Page View/Clean Text panel, with embedded-text-first recognition, source-page sync and narrow legacy image/text/font layout support. Device visual QA remains a separate release check.

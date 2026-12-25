@@ -819,3 +819,5 @@ The progress/error panel occupies the same measured viewport as text.
 Reserve exactly the thumbnail strip plus the navigation bar, not the
 additional hidden page-counter margin, and position the scroll-down affordance
 above (not behind) the strip. Normal EPUB and web-reader spacing is unchanged.
+
+**Illustrated EPUB source adapter:** [SPEC-032](032-epub-reader-re-engineering.md) reuses the page-based view and OCR cache for validated fixed-layout EPUB spreads on web and native, without treating an EPUB as a PDF file. Embedded text bypasses OCR; PDF-only native selection/mark geometry is disabled for illustrated EPUBs.

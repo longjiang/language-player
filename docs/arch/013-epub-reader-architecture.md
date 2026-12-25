@@ -885,3 +885,7 @@ ebook as `<sha>.epub` with the uploader's mime dropped, which sent real PDFs
 through the EPUB parser. Downloads are now named from `ShelfItem.mime` and
 record `format` from the bytes; an older record repairs itself the first time it
 is opened.
+
+### Illustrated EPUB page source (web and native)
+
+Recognized fixed-layout EPUBs enter the existing page-based PDF reader interface while retaining `format: epub` on the shelf. `packages/utils/src/fixed-layout-epub.ts` validates the whole linear spine and produces a platform-neutral raster/text/font layout plan. Web renders the plan on a canvas; native uses one isolated local WebView canvas job at a time, writing temporary rasters for the existing native zoom and thumbnail components, with full-size rendering prioritized. The native renderer receives only the validated plan and data-encoded archive assets, never publication markup or remote URLs. `PdfReaderPanel` routes OCR through the common cached page service using the original EPUB hash and source page, and bypasses OCR for embedded text. Original PDFKit selection and saved-word geometry remain PDF-only; illustrated EPUB Clean Text uses the existing tokenized reader. The portable `pdfPage` field carries the source-page resume without changing file type. See SPEC-032 for recognition boundaries.

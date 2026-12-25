@@ -521,3 +521,6 @@ export { readerVoiceEnergyLevel, readerVoiceEnergyLabel, READER_VOICE_ENERGY_ARC
 export { readerVoiceFilterKey, parseReaderVoiceFilters, EMPTY_READER_VOICE_FILTERS, type ReaderVoiceFilters } from './reader-voice-filters';
 
 export { ReaderSpeechRequestError, readerSpeechRequestError } from "./reader-speech-request-error";
+
+export { parseFixedLayoutArchive } from './fixed-layout-epub';
+export type { FixedLayoutArchive, FixedLayoutPage, TextLayer, TextStyle, LocalFont } from './fixed-layout-epub';

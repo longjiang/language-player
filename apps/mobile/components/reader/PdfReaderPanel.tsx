@@ -26,6 +26,9 @@ import { useEffectiveOffline } from '@/contexts/SyncStatusContext';
 import { isRecognitionOffline } from '@/lib/reader-recognition-state';
 
 import { useEpubPagination } from '@/hooks/use-epub-pagination';
+import type { FixedLayoutArchive } from '@langplayer/utils';
+import { useFixedLayoutRaster } from '@/hooks/use-fixed-layout-raster';
+import type { PdfRenderOptions } from '../../modules/pdf-render/src';
 import { usePdfCleanText } from '@/hooks/use-pdf-clean-text';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { useSettingsContext } from '@/contexts/SettingsContext';
@@ -66,6 +69,7 @@ import { ICON_MUTED } from '@/lib/theme-colors';
 export interface PdfReaderPanelProps {
   /** `file://` URI of the stored PDF. */
   uri: string;
+  fixedLayout?: FixedLayoutArchive;
   fileName: string;
   /** Stable book key for the local Re-recognize budget ("<bookId>:<page>"). */
   sourceId: string;
@@ -107,6 +111,7 @@ const CAROUSEL_THUMB_GAP = 8;
 
 export function PdfReaderPanel({
   uri,
+  fixedLayout,
   fileName,
   sourceId,
   pageCount,
@@ -128,6 +133,8 @@ export function PdfReaderPanel({
   const { isMd } = useResponsive();
   const offline = useEffectiveOffline();
   const rail = useRef<FlatList<number>>(null);
+  const raster = useFixedLayoutRaster(fixedLayout);
+  const renderSource = useCallback((page: number, options: PdfRenderOptions) => fixedLayout ? raster.render(page, options) : renderPdfPage(uri, page, options), [fixedLayout, raster.render, uri]);
 
   const showTranslation = getL2(l2Lang.code).display.translation;
 
@@ -135,7 +142,7 @@ export function PdfReaderPanel({
   const [currentPage, setCurrentPage] = useState(initialPage);
   const documentKey = JSON.stringify([uri, sourceId]);
   const recognizePage = useCallback((page: number, fresh: boolean) =>
-    ocrPdfPage(uri, page, { digest: sourceId, fresh }), [uri, sourceId]);
+    Promise.resolve(fixedLayout?.pages[page - 1]?.embeddedText || ocrPdfPage(uri, page, { digest: sourceId, fresh, ...(fixedLayout ? {renderSource} : {}) })), [uri, sourceId, fixedLayout, renderSource]);
   const {
     text: cleanText, converting, failure: ocrFailure, load: loadCleanText,
     cancelPending, setOfflineFailure,
@@ -155,14 +162,14 @@ export function PdfReaderPanel({
   const pdfQuickGlossPlatform = Platform.OS === 'android' || (Platform.OS === 'ios' && Platform.isPad);
   const quickGlossL1 = pdfQuickGlossPlatform && tokenizedText.quickGloss ? l1Lang.code : undefined;
   const pdfOverlayOffsets = getL2(l2Lang.code).display.pdfOverlay;
-  const savedWordMarks = usePdfSavedWordMarks(uri, previewPage, l2Lang.code, quickGlossL1, !offline, pdfOverlayOffsets?.mode);
+  const savedWordMarks = usePdfSavedWordMarks(uri, fixedLayout ? null : previewPage, l2Lang.code, quickGlossL1, !offline, pdfOverlayOffsets?.mode);
   const [previewFailed, setPreviewFailed] = useState(false);
   const [previewRaster, setPreviewRaster] = useState<{ document: string; page: number; file: string } | null>(null);
   const previewUri = previewRaster?.document === uri && previewRaster.page === previewPage ? previewRaster.file : null;
   const renderSharpPage = useCallback(async () => {
-    const page = await renderPdfPage(uri, currentPage, { maxDimension: PDF_SHARP_LONG_EDGE, format: 'jpeg', quality: 92 });
+    const page = await renderSource(currentPage, { maxDimension: PDF_SHARP_LONG_EDGE, format: 'jpeg', quality: 92 });
     return page.uri;
-  }, [uri, currentPage]);
+  }, [renderSource, currentPage]);
   const beforePreview = thumbs[currentPage - 1];
   const afterPreview = thumbs[currentPage + 1];
   const pagePreview = useMemo(() => ({
@@ -190,7 +197,7 @@ export function PdfReaderPanel({
     if (thumbsRef.current[page] || renderingRef.current.has(page)) return;
     renderingRef.current.add(page);
     try {
-      const rendered = await renderPdfPage(uri, page, {
+      const rendered = await renderSource(page, {
         maxDimension: THUMB_MAX_DIM,
         format: 'jpeg',
         quality: 70,
@@ -204,7 +211,7 @@ export function PdfReaderPanel({
     } finally {
       renderingRef.current.delete(page);
     }
-  }, [uri]);
+  }, [renderSource]);
 
   // Pre-render the first few so the rail is not empty on open.
   useEffect(() => {
@@ -291,7 +298,7 @@ export function PdfReaderPanel({
       setPhraseLookup({ ...savedPhrase, page: currentPage, uri });
       return;
     }
-    if (!point || !canLookupPdfWord()) {
+    if (fixedLayout || !point || !canLookupPdfWord()) {
       setWordHit(null);
       setPhraseLookup(null);
       onToggleChrome();
@@ -306,14 +313,14 @@ export function PdfReaderPanel({
         onToggleChrome();
       }
     });
-  }, [currentPage, focused, onToggleChrome, savedWordMarks, uri]);
+  }, [currentPage, focused, onToggleChrome, savedWordMarks, uri, fixedLayout]);
 
   useEffect(() => {
-    if (offline || original || !focused || !user || !currentPage || converting || !md.trim()) return;
+    if (fixedLayout || offline || original || !focused || !user || !currentPage || converting || !md.trim()) return;
     return schedulePdfNeighbors(sourceId, currentPage, pageCount,
       () => AppState.currentState === 'active' && !isRecognitionOffline(),
       (page, background) => ocrPdfPage(uri, page, { digest: sourceId, background }));
-  }, [offline, original, focused, user, currentPage, converting, md, sourceId, pageCount, uri]);
+  }, [offline, original, focused, user, currentPage, converting, md, sourceId, pageCount, uri, fixedLayout]);
 
   // Load the local per-book/per-page Re-recognize budget when the page changes.
   useEffect(() => {
@@ -330,7 +337,7 @@ export function PdfReaderPanel({
   }, [sourceId, currentPage]);
 
   const reRecognizePage = useCallback(async () => {
-    if (!currentPage || converting || reRecognizeInFlight.current) return;
+    if (fixedLayout?.pages[currentPage - 1]?.embeddedText || !currentPage || converting || reRecognizeInFlight.current) return;
     const used = reRecognizeUsed ?? 0;
     if (used >= OCR_RERECOGNIZE_LIMIT) return;
     if (isRecognitionOffline()) {
@@ -350,7 +357,7 @@ export function PdfReaderPanel({
     } finally {
       reRecognizeInFlight.current = false;
     }
-  }, [currentPage, converting, reRecognizeUsed, sourceId, openPage, setOfflineFailure]);
+  }, [currentPage, converting, reRecognizeUsed, sourceId, openPage, setOfflineFailure, fixedLayout]);
 
   // Keep the previous OCR result while browsing scans. Only convert a
   // different source when returning to text.
@@ -377,7 +384,7 @@ export function PdfReaderPanel({
       return;
     }
     let cancelled = false;
-    void renderPdfPage(uri, previewPage, { maxDimension: PDF_BASE_LONG_EDGE, format: 'jpeg', quality: 85 })
+    void renderSource(previewPage, { maxDimension: PDF_BASE_LONG_EDGE, format: 'jpeg', quality: 85 })
       .then((rendered) => {
         if (!cancelled) setPreviewRaster({ document: uri, page: previewPage, file: rendered.uri });
       })
@@ -388,7 +395,7 @@ export function PdfReaderPanel({
     return () => {
       cancelled = true;
     };
-  }, [previewPage, uri]);
+  }, [previewPage, uri, renderSource]);
 
   const flatOutline = useMemo(() => {
     const out: FlatOutlineItem[] = [];
@@ -405,11 +412,12 @@ export function PdfReaderPanel({
   }, [outline, pageCount, t]);
 
   const { width: windowWidth } = useWindowDimensions();
-  const stride = CAROUSEL_THUMB_WIDTH + CAROUSEL_THUMB_GAP;
+  const thumbWidth = fixedLayout?.pages.some(p => (p.width ?? 0) > (p.height ?? 0)) ? 150 : CAROUSEL_THUMB_WIDTH;
+  const stride = thumbWidth + CAROUSEL_THUMB_GAP;
   const thumbnailOffset = useCallback((width: number) => {
-    const middle = 16 + (currentPage - 1) * stride + CAROUSEL_THUMB_WIDTH / 2;
+    const middle = 16 + (currentPage - 1) * stride + thumbWidth / 2;
     return Math.max(0, Math.min(middle - width / 2, 32 + pageCount * stride - width));
-  }, [currentPage, pageCount, stride]);
+  }, [currentPage, pageCount, stride, thumbWidth]);
   // Seed the native scroll position, then correct against the measured width.
   const centerPage = useCallback((width: number) => {
     if (!currentPage || !width || !chromeVisible) return;
@@ -432,13 +440,13 @@ export function PdfReaderPanel({
         className={`overflow-hidden rounded-lg border-2 ${
           isCurrent ? 'border-primary' : 'border-border'
         }`}
-        style={{ width: CAROUSEL_THUMB_WIDTH, height: CAROUSEL_THUMB_HEIGHT, marginRight: CAROUSEL_THUMB_GAP }}
+        style={{ width: thumbWidth, height: CAROUSEL_THUMB_HEIGHT, marginRight: CAROUSEL_THUMB_GAP }}
         accessibilityRole="button"
         accessibilityLabel={t('msg.pdf_page', { page: String(item) })}
         accessibilityState={{ selected: isCurrent }}
       >
         {thumbs[item] ? (
-          <Image source={{ uri: thumbs[item] }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
+          <Image source={{ uri: thumbs[item] }} style={{ width: '100%', height: '100%' }} resizeMode={fixedLayout ? "contain" : "cover"} />
         ) : (
           <View className="h-full w-full items-center justify-center bg-muted">
             <Text className="text-xs text-muted-foreground">{item}</Text>
@@ -446,7 +454,7 @@ export function PdfReaderPanel({
         )}
       </Pressable>
     );
-  }, [original, currentPage, onToggleChrome, openPage, renderThumb, t, thumbs]);
+  }, [original, currentPage, onToggleChrome, openPage, renderThumb, t, thumbs, fixedLayout, thumbWidth]);
 
   const pages = useMemo(
     () => Array.from({ length: Math.max(1, pageCount) }, (_, index) => index + 1),
@@ -468,8 +476,8 @@ export function PdfReaderPanel({
         renderItem={renderThumbItem}
         getItemLayout={(_, index) => ({
           index,
-          length: CAROUSEL_THUMB_WIDTH + CAROUSEL_THUMB_GAP,
-          offset: (CAROUSEL_THUMB_WIDTH + CAROUSEL_THUMB_GAP) * index,
+          length: stride,
+          offset: stride * index,
         })}
         contentContainerStyle={{
           paddingHorizontal: 16,
@@ -499,7 +507,7 @@ export function PdfReaderPanel({
           chrome={chromeVisible} overlayShown={overlayShown} overlayOpacity={overlayOpacity}
           toggleChrome={onToggleChrome}
           onPageTap={handlePageTap} wordHighlight={selectedWord?.bounds} savedWordMarks={savedWordMarks?.boxes} savedGlosses={savedWordMarks?.glosses} pdfOverlayOffsets={pdfOverlayOffsets}
-          onRangeSelection={canSelectPdfRange() ? handleRangeSelection : undefined}
+          onRangeSelection={!fixedLayout && canSelectPdfRange() ? handleRangeSelection : undefined}
           rangeHighlights={selectedRange?.bounds ?? selectedPhrase?.bounds}
           rangeHandles={selectedRange?.points}
           selectionMenu={selectedRange?.ready ? (
@@ -588,7 +596,7 @@ export function PdfReaderPanel({
           firstLineIndent
           onOpenToc={() => setTocOpen(true)}
           bottomPanel={chromeVisible ? pageCarousel : null}
-          onReRecognize={() => void reRecognizePage()}
+          onReRecognize={fixedLayout?.pages[currentPage - 1]?.embeddedText ? undefined : () => void reRecognizePage()}
           reRecognizeDisabled={
             converting || reRecognizeUsed === null || reRecognizeUsed >= OCR_RERECOGNIZE_LIMIT
           }
@@ -609,7 +617,7 @@ export function PdfReaderPanel({
           )}
           // Saved words carry the PDF name + page (web passes the file name as the
           // title; the page is what makes a PDF context useful later).
-          ctx={{ readerKind: 'pdf', textTitle: `${fileName} — ${t('msg.pdf_page', { page: String(currentPage) })}` }}
+          ctx={{ readerKind: fixedLayout ? 'epub' : 'pdf', textTitle: `${fileName} — ${t('msg.pdf_page', { page: String(currentPage) })}` }}
           textScale={1}
           t={t}
         />
@@ -625,16 +633,17 @@ export function PdfReaderPanel({
   return (
     <View className="flex-1">
       <View className="min-h-0 flex-1">{body}</View>
+      {raster.worker}
       {selectedPhrase && (
         <DictionaryPopup visible word={normalizePdfKangxiRadicals(selectedPhrase.phrase)} extractPhrases={selectedPhrase.end === undefined}
           context={phraseContext?.text} contextHighlightRange={selectedPhrase.end !== undefined ? phraseContext?.range : undefined}
-          ctx={{ readerKind: 'pdf', textTitle: `${fileName} — ${t('msg.pdf_page', { page: String(currentPage) })}` }}
+          ctx={{ readerKind: fixedLayout ? 'epub' : 'pdf', textTitle: `${fileName} — ${t('msg.pdf_page', { page: String(currentPage) })}` }}
           onClose={() => { suppressReaderTap(); setPhraseLookup(null); }} />
       )}
       {selectedWord && (
         <DictionaryPopup visible word={normalizePdfKangxiRadicals(selectedWord.word)}
           context={wordContext?.text} contextHighlightRange={wordContext?.range}
-          ctx={{ readerKind: 'pdf', textTitle: `${fileName} — ${t('msg.pdf_page', { page: String(currentPage) })}` }}
+          ctx={{ readerKind: fixedLayout ? 'epub' : 'pdf', textTitle: `${fileName} — ${t('msg.pdf_page', { page: String(currentPage) })}` }}
           onClose={() => { suppressReaderTap(); wordLookup.current += 1; setWordHit(null); }} />
       )}
       <ViewSwitch overlayShown={overlayShown} overlayOpacity={overlayOpacity} chromeShift={chromeShift} pdf original={original} toggle={toggleOriginal} chromeInset={chromeInset} />

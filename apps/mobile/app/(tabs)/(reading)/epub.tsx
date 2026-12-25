@@ -881,6 +881,7 @@ export default function EpubReaderScreen() {
           <PdfReaderPanel
             key={epub.pdfDoc.id}
             uri={epub.pdfDoc.uri}
+            fixedLayout={epub.pdfDoc.fixedLayout}
             fileName={epub.pdfDoc.fileName}
             sourceId={epub.pdfDoc.bookId ?? epub.pdfDoc.id}
             pageCount={epub.pdfDoc.pageCount}

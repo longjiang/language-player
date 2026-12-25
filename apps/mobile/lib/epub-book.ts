@@ -99,6 +99,8 @@ async function addDirectoryToZip(zip: JSZip, dirUri: string, prefix: string): Pr
 interface OpenOptions {
   /** Existing persisted cover file:// URI to reuse (bookshelf covers). */
   coverUri?: string | null;
+  /** Reuse the already-open archive after fixed-layout detection. */
+  archive?: JSZip;
 }
 
 const IMAGE_MIME_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
@@ -247,7 +249,7 @@ interface EpubPackageData {
  * only needs the cover, title, and author (SPEC-049 §7), matching how web's
  * `EpubBook.open` stops at package metadata and converts content lazily.
  */
-async function parseEpubPackage(fileUri: string, fileName: string): Promise<EpubPackageData> {
+export async function loadEpubArchive(fileUri: string): Promise<JSZip> {
   const info = await FileSystem.getInfoAsync(fileUri);
   const isDirectory = !!info.isDirectory;
   let zip: JSZip;
@@ -260,7 +262,11 @@ async function parseEpubPackage(fileUri: string, fileName: string): Promise<Epub
     const data = await new File(fileUri).arrayBuffer();
     zip = await JSZip.loadAsync(data);
   }
+  return zip;
+}
 
+async function parseEpubPackage(fileUri: string, fileName: string, archive?: JSZip): Promise<EpubPackageData> {
+  const zip = archive ?? await loadEpubArchive(fileUri);
   const containerFile = zip.file('META-INF/container.xml');
   if (!containerFile) throw new Error('Invalid EPUB: no container.xml');
   const containerXml = await containerFile.async('text');
@@ -402,7 +408,7 @@ export async function openEpubBook(
   // heavy spine→blocks conversion + image extraction happen below; the import
   // path uses the lighter `inspectEpubBook` so adding a book to the shelf is
   // as fast as web (which converts content lazily).
-  const { zip, meta, opfDir, manifestItems, toc, tempDir } = await parseEpubPackage(fileUri, fileName);
+  const { zip, meta, opfDir, manifestItems, toc, tempDir } = await parseEpubPackage(fileUri, fileName, opts.archive);
   log(`[LP Mobile] ⏱️ epub open "${fileName}": package parse ${Date.now() - t0}ms`);
   try { await FileSystem.makeDirectoryAsync(tempDir, { intermediates: true }); } catch { /* exists */ }
 

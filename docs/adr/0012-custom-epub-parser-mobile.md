@@ -89,3 +89,7 @@ Extract only what we need: TOC, spine, cover, and plain text from content docume
 - epubjs's ~140KB bundle size for features we don't use
 - Native module requirements that break Expo managed workflow
 - Debugging opaque polyfill failures in a third-party library
+
+## Addendum: illustrated source pages
+
+The custom reflowable parser remains the default. Recognized image-only EPUB 3 and legacy picture-book EPUB 2 layouts use the platform-neutral detector and existing native page reader (SPEC-032, ARCH-013), rather than executing arbitrary publication HTML. A sandboxed WebView canvas receives only controlled rendering instructions and local assets; the existing native image zoom, navigation and Clean Text surfaces remain in charge.

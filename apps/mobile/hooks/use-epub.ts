@@ -4,9 +4,10 @@ import { useState, useCallback, useRef, useEffect } from 'react';
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import { File } from 'expo-file-system';
-import { isAltBookFileName, md5, normalizeBookImport } from '@langplayer/utils';
+import { isAltBookFileName, md5, normalizeBookImport, parseFixedLayoutArchive, type FixedLayoutArchive } from '@langplayer/utils';
 import {
   openEpubBook,
+  loadEpubArchive,
   inspectEpubBook,
   sanitizeEpubId,
   unwrapEpubZipFile,
@@ -54,6 +55,7 @@ import {
   openPdf,
   type PdfOutlineNode,
 } from '@/lib/pdf-reader';
+import { fixedLayoutResume } from '@/lib/fixed-layout-epub';
 import { useT } from '@/hooks/use-t';
 import { isOfflineModeError } from '@/lib/offline-mode';
 
@@ -104,6 +106,7 @@ export interface PdfBookSession {
   bookId?: string;
   /** `file://` URI of the stored PDF. */
   uri: string;
+  fixedLayout?: FixedLayoutArchive;
   fileName: string;
   pageCount: number;
   outline: PdfOutlineNode[];
@@ -424,6 +427,10 @@ export function useEpub(l2Code?: string, options?: UseEpubOptions): UseEpubRetur
     log('[epub] setCurrentModel', { id, skipCover, hadModel: Boolean(modelRef.current), prevId: openBookIdRef.current });
     modelRef.current?.close().catch(() => {});
     modelRef.current = m;
+    const formerSource = pdfDocRef.current;
+    if (formerSource && !formerSource.fixedLayout) void closePdf(formerSource.uri).catch(() => undefined);
+    pdfDocRef.current = null;
+    setPdfDoc(null);
     openBookIdRef.current = id;
     setModel(m);
     setOpenBookId(id);
@@ -990,7 +997,38 @@ export function useEpub(l2Code?: string, options?: UseEpubOptions): UseEpubRetur
         }
       }
 
-      const m = await openEpubBook(fileUri, meta.fileName, { coverUri: await coverUriIfExists(meta.coverUrl) });
+      const archive = await loadEpubArchive(fileUri);
+      const fixedLayout = await parseFixedLayoutArchive(archive);
+      if (fixedLayout) {
+        await modelRef.current?.close().catch(() => undefined);
+        modelRef.current = null;
+        openBookIdRef.current = id;
+        setModel(null);
+        let legacySpine = meta.syncLocation?.spineIndex;
+        if (!meta.pdfPage && legacySpine == null && meta.lastLocation) {
+          // A device-only legacy block position needs the old model's actual
+          // spine mapping rather than guessing from the block number.
+          const legacy = await openEpubBook(fileUri, meta.fileName, {archive, coverUri: await coverUriIfExists(meta.coverUrl)}).catch(() => null);
+          if (legacy) {
+            legacySpine = legacy.blockSpine[meta.lastLocation.blockIndex];
+            await legacy.close().catch(() => undefined);
+          }
+        }
+        const session: PdfBookSession = {
+          id, bookId: meta.bookId, uri: fileUri, fileName: meta.fileName, fixedLayout,
+          title: meta.bookTitle ?? meta.title, pageCount: fixedLayout.pages.length, outline: [],
+          initialPage: fixedLayoutResume(fixedLayout.pages, meta.pdfPage, legacySpine),
+        };
+        pdfDocRef.current = session;
+        setPdfDoc(session); setOpenBookId(id); setCoverTapped(true); setInitialLocation(null);
+        setError(null); setErrorFormat(null); setOpenFailureId(null); clearUnavailable(id);
+        const openedAt = Date.now();
+        await updateEpubMeta(id, { lastReadAt: openedAt });
+        setBooks(prev => prev.map(b => b.id === id ? {...b,lastReadAt:openedAt} : b));
+        if (l2Ref.current) void setLastOpenBook(l2Ref.current, id).then(() => setLastOpenBookState(id));
+        return null;
+      }
+      const m = await openEpubBook(fileUri, meta.fileName, { archive, coverUri: await coverUriIfExists(meta.coverUrl) });
       // Resume from the portable (cross-device) position when it resolves; it is
       // the only position a pull from another device updates. Falls back to the
       // native location, then the first TOC marker.
@@ -1076,7 +1114,7 @@ export function useEpub(l2Code?: string, options?: UseEpubOptions): UseEpubRetur
     modelRef.current = null;
     // Release the native PDF document (frees the parsed file + page cache).
     const closingPdf = pdfDocRef.current;
-    if (closingPdf) void closePdf(closingPdf.uri).catch(() => undefined);
+    if (closingPdf && !closingPdf.fixedLayout) void closePdf(closingPdf.uri).catch(() => undefined);
     pdfDocRef.current = null;
     setPdfDoc(null);
     openBookIdRef.current = null;

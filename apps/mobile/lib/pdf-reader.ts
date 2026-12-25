@@ -94,7 +94,8 @@ export async function renderPdfPageDataUrl(
  * Throws on timeout, a non-OK response, or an empty body — the caller renders
  * an error state with a Retry button rather than web's silent blank page.
  */
-export function ocrPdfPage(uri: string, page: number, opts?: { fresh?: boolean; digest?: string; background?: () => boolean }) {
+export type SourcePageRaster = (page: number, options: PdfRenderOptions) => Promise<{ uri: string }>;
+export function ocrPdfPage(uri: string, page: number, opts?: { fresh?: boolean; digest?: string; background?: () => boolean; renderSource?: SourcePageRaster }) {
   const dir = FileSystem.cacheDirectory;
   return cachedPdfPage(opts?.digest ?? '', page, !!opts?.fresh, {
     read: async (key) => {
@@ -115,22 +116,28 @@ export function ocrPdfPage(uri: string, page: number, opts?: { fresh?: boolean; 
 async function recognizePdfPage(
   uri: string,
   page: number,
-  opts?: { fresh?: boolean; identity?: PdfOcrIdentity; background?: () => boolean },
+  opts?: { fresh?: boolean; identity?: PdfOcrIdentity; background?: () => boolean; renderSource?: SourcePageRaster },
 ): Promise<string> {
   if (isRecognitionOffline()) throw new OfflineModeError();
   const started = Date.now();
 
+  const dataUrl = async (options: PdfRenderOptions) => {
+    if (!opts?.renderSource) return renderPdfPageDataUrl(uri, page, options);
+    const rendered = await opts.renderSource(page, options);
+    const b64 = await FileSystem.readAsStringAsync(rendered.uri, { encoding: FileSystem.EncodingType.Base64 });
+    return `data:image/${options.format === 'jpeg' ? 'jpeg' : 'png'};base64,${b64}`;
+  };
   // PNG first: for a text page it is both sharper and smaller than JPEG (the
   // device spike measured 74 KB vs 276 KB at 1131x1600), and it is lossless.
-  let payload = await renderPdfPageDataUrl(uri, page, { maxDimension: OCR_MAX_DIM, format: 'png' });
+  let payload = await dataUrl({ maxDimension: OCR_MAX_DIM, format: 'png' });
   log(`[pdf] page ${page} rendered png ${Math.round(payload.length / 1024)} KB (${Date.now() - started} ms)`);
   if (payload.length > MAX_PAYLOAD_BYTES) {
     // A dense page can still exceed the budget; step down instead of sending a
     // body the front end will reject.
-    payload = await renderPdfPageDataUrl(uri, page, { maxDimension: OCR_MAX_DIM, format: 'jpeg', quality: 85 });
+    payload = await dataUrl({ maxDimension: OCR_MAX_DIM, format: 'jpeg', quality: 85 });
     log(`[pdf] page ${page} fell back to jpeg ${Math.round(payload.length / 1024)} KB`);
     if (payload.length > MAX_PAYLOAD_BYTES) {
-      payload = await renderPdfPageDataUrl(uri, page, { maxDimension: 1200, format: 'jpeg', quality: 80 });
+      payload = await dataUrl({ maxDimension: 1200, format: 'jpeg', quality: 80 });
       log(`[pdf] page ${page} fell back to jpeg@1200 ${Math.round(payload.length / 1024)} KB`);
     }
   }
