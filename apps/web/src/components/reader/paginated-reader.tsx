@@ -872,11 +872,11 @@ export function PaginatedReader({
             onClick={onOpenToc}
             disabled={tocDisabled || !onOpenToc}
             className="flex items-center gap-1 rounded p-1 hover:bg-muted disabled:opacity-30 disabled:hover:bg-transparent"
-            aria-label={t(onReRecognize ? 'action.contents' : 'action.table_of_contents')}
+            aria-label={t(source ? 'action.contents' : 'action.table_of_contents')}
             title={t('action.table_of_contents')}
           >
             <List className="h-4 w-4" />
-            {onReRecognize && <span className="hidden md:inline">{t('action.contents')}</span>}
+            {source && <span className="hidden md:inline">{t('action.contents')}</span>}
           </button>
         )}
         {onOpenSearch && (
@@ -1005,10 +1005,10 @@ export function PaginatedReader({
               {topOverlay}
             </div>
           )}
-          {pageInfoOverlay && (!onReRecognize || !chromeVisible) && (
+          {pageInfoOverlay && (!source || !chromeVisible) && (
             <div
               className="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex justify-center px-4"
-              style={{ paddingBottom: onReRecognize ? 12 : immersiveReserve ? immersiveReserve.bottom - 24 : 10 }}
+              style={{ paddingBottom: source ? 12 : immersiveReserve ? immersiveReserve.bottom - 24 : 10 }}
             >
               {pageInfoOverlay(pager.page, pager.totalPages, pager.totalPagesIsEstimate)}
             </div>
@@ -1023,7 +1023,7 @@ export function PaginatedReader({
       {!textPending && canScrollDown && !atPageBottom && (
         <div
           className="pointer-events-none absolute inset-x-0 z-10 flex justify-center"
-          style={{ bottom: immersive ? (immersiveReserve?.bottom ?? 0) + (onReRecognize ? 4 : -32) : 56 }}
+          style={{ bottom: immersive ? (immersiveReserve?.bottom ?? 0) + (source ? 4 : -32) : 56 }}
         >
           <button
             onClick={scrollPageToBottom}

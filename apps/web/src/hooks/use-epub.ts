@@ -659,7 +659,7 @@ export function useEpub(): UseEpubReturn {
       setMarkers(null);
       setPdfDoc({
         id, data: stored.data, fixedLayout, pageCount: fixedLayout.pages.length,
-        outline: [], page: Math.max(1, Math.min(fixedLayout.pages.length, stored.meta.pdfPage ?? 1)),
+        outline: [], page: Math.max(1, Math.min(fixedLayout.pages.length, stored.meta.pdfPage ?? ((stored.meta.lastLocation?.spineIndex ?? 0) + 1))),
       });
       setCoverTapped(true);
       setOpenFailureId(null);

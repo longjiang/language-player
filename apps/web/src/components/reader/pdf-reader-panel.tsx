@@ -365,8 +365,11 @@ export function PdfReaderPanel({
 
   /** Tap a thumbnail: convert the page to markdown via Vision, read it. */
   const conversion = useRef(0);
-  const loadPage = useCallback((page: number, fresh = false, background?: () => boolean) =>
-      cachedPdfPage(sourceId, page, fresh, {
+  const loadPage = useCallback((page: number, fresh = false, background?: () => boolean) => {
+      const embedded = fixedLayout?.pages[page - 1]?.embeddedText;
+      // Literal embedded text, not executable markup or an OCR request.
+      if (embedded) return Promise.resolve(embedded);
+      return cachedPdfPage(sourceId, page, fresh, {
         async read(key) {
           const hit = await (await caches.open('lp-pdf-ocr')).match('/' + key);
           return hit ? hit.text() : null;
@@ -378,7 +381,8 @@ export function PdfReaderPanel({
         if (navigator.onLine === false) throw new DOMException('Browser is offline', 'OfflineModeError');
         const img = await renderSourcePage(page, 1.5);
         return pdfPageToMarkdown(img, { fresh, identity, background });
-      }, { lookup: identity => navigator.onLine === false ? Promise.resolve(null) : lookupPage(identity), background }), [renderSourcePage, sourceId]);
+      }, { lookup: identity => navigator.onLine === false ? Promise.resolve(null) : lookupPage(identity), background });
+  }, [renderSourcePage, sourceId, fixedLayout]);
 
   useEffect(() => {
     if (fixedLayout || original || !currentPage || !converted?.md.trim() || converting || !online) return;
@@ -441,18 +445,22 @@ export function PdfReaderPanel({
     // Persist the resume point as soon as the page is chosen (not when OCR
     // finishes): a slow or failed conversion must still remember the page.
     onPageChange?.(page);
-    log('[LP Web] pdf page → vision OCR', { page });
+    const embedded = fixedLayout?.pages[page - 1]?.embeddedText;
+    log(embedded ? '[LP Web] EPUB page → embedded text' : '[LP Web] pdf page → vision OCR', { page });
     try {
       const md = await loadPage(page, opts?.fresh);
       if (!md.trim()) throw new Error('Empty OCR response');
-      if (request === conversion.current) setConverted({ page, md, blocks: parseMarkdown(md) });
+      const blocks: ReaderBlock[] = embedded
+        ? embedded.split(/\n\n+/).filter(Boolean).map(text => ({kind:'text', type:'paragraph', text, formats:[]}))
+        : parseMarkdown(md);
+      if (request === conversion.current) setConverted({ page, md, blocks });
     } catch (err) {
       logerr('[LP Web] pdf page conversion failed', { page, error: (err as Error)?.message ?? err });
       if (request === conversion.current) setOcrFailure(classifyTextRecognitionError(err, navigator.onLine === false));
     } finally {
       if (request === conversion.current) setConverting(false);
     }
-  }, [loadPage, onPageChange, original, currentPage]);
+  }, [loadPage, onPageChange, original, currentPage, fixedLayout]);
 
   // Load the local per-book/per-page Re-recognize budget when the page changes.
   useEffect(() => {
@@ -464,7 +472,7 @@ export function PdfReaderPanel({
   }, [sourceId, currentPage]);
 
   const reRecognizePage = useCallback(async () => {
-    if (!currentPage || converting || !online || reRecognizeInFlight.current) return;
+    if (!currentPage || fixedLayout?.pages[currentPage - 1]?.embeddedText || converting || !online || reRecognizeInFlight.current) return;
     const used = reRecognizeUsed ?? 0;
     if (used >= OCR_RERECOGNIZE_LIMIT) return;
     reRecognizeInFlight.current = true;
@@ -484,7 +492,7 @@ export function PdfReaderPanel({
     } finally {
       reRecognizeInFlight.current = false;
     }
-  }, [currentPage, converting, reRecognizeUsed, sourceId, openPage, online]);
+  }, [currentPage, converting, reRecognizeUsed, sourceId, openPage, online, fixedLayout]);
 
   // Keep the previous OCR result while browsing scans. Only convert a
   // different source when returning to text.
@@ -746,7 +754,7 @@ export function PdfReaderPanel({
               measureNonce={measureNonce}
               onOpenToc={() => setTocOpen(true)}
               bottomPanel={chromeVisible ? pageCarousel : null}
-              onReRecognize={() => void reRecognizePage()}
+              onReRecognize={fixedLayout?.pages[currentPage - 1]?.embeddedText ? undefined : () => void reRecognizePage()}
               reRecognizeDisabled={
                 converting || !online || reRecognizeUsed === null || reRecognizeUsed >= OCR_RERECOGNIZE_LIMIT
               }
