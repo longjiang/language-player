@@ -1,5 +1,7 @@
 # SPEC-101: Admin Console — Transactions
 
+> **2026-12-24/25 reporting and reconciliation update:** [SPEC-152 — Historical transaction ledger reconciliation and USD reporting](152-transaction-ledger-backfill-and-fx.md) is authoritative for the current ledger backfills, converted currency reporting, refund capture, verified baseline and proposed historical Stripe migration.
+
 ## Metadata
 
 - **Spec ID**: SPEC-101

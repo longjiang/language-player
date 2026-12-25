@@ -1,5 +1,7 @@
 # SPEC-102: Affiliates and Coupon Codes
 
+> **2026-12-24/25 reporting and reconciliation update:** [SPEC-152 — Historical transaction ledger reconciliation and USD reporting](152-transaction-ledger-backfill-and-fx.md) is authoritative for the current ledger backfills, converted currency reporting, refund capture, verified baseline and proposed historical Stripe migration.
+
 > **Status: v1 implemented (2026-10-17); extended by SPEC-112 (2026-11-25).**
 > Affiliate management, coupons, attribution, the payment ledger, commissions
 > and manual statements are live. Invitation emails, automated payouts and the

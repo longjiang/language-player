@@ -1,5 +1,7 @@
 # SPEC-100: Admin Console — Analytics (New Signups & Revenue)
 
+> **2026-12-24/25 reporting and reconciliation update:** [SPEC-152 — Historical transaction ledger reconciliation and USD reporting](152-transaction-ledger-backfill-and-fx.md) is authoritative for the current ledger backfills, converted currency reporting, refund capture, verified baseline and proposed historical Stripe migration.
+
 > **Current revenue definition** — [Ledger revenue](#ledger-revenue-supersedes-estimated-revenue-above) replaces the historical estimates below.
 
 > **Amendment 2026-10-17:** the screen is now named **Analytics** and toggles

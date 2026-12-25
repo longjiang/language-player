@@ -1,0 +1,96 @@
+# SPEC-152 — Historical transaction ledger reconciliation and USD reporting
+
+## Metadata
+
+- **Status**: Incremental implementation complete locally; identified historical data repairs applied to the live shared reporting ledger. Full Stripe historical payment import and future Apple ingestion remain proposed. Admin and FX reporting code not yet deployed.
+- **Created**: 2026-12-24 (owner local date; 2026-12-25 UTC).
+- **Related**: [SPEC-101 — Admin Transactions](101-admin-transactions.md), [SPEC-100 — Signup Analytics](100-admin-signup-analytics.md), [SPEC-102 — Affiliates and Coupons](102-affiliates-and-coupons.md), [SPEC-060 — Admin Console](060-admin-console-user-management.md).
+- This specification supersedes older assumptions in SPEC-100/101 about subscription-row pricing, refunds, USD-only chart eligibility, and financial totals.
+
+## 1. Purpose and accounting boundary
+
+The admin console is an operational history of verifiable Language Player payments and reversals, not a report of processor payouts, recognized revenue, or cash settlement. Customer prices are before processor fees and, for Apple, before commission and applicable taxes. Net before fees = gross settled payments − successful refunds − recorded chargebacks + signed adjustments. Never estimate Stripe fees at 3% or treat Apple customer price as net proceeds. Apple financial reports are the authoritative source for accounting and final proceeds; provider customer-price estimates are operational reporting only.
+
+- An immutable payment event represents a capture, invoice payment, refund, dispute, or adjustment; it is not the subscription or entitlement.
+- Preserve original date, currency, amount, provider reference and verified purchaser linkage. Dates come from payment providers, not migration time.
+- Never infer a charge from the current regular price, a refund from a downgrade, or ownership from a similar email/name. Legacy rows without verified payments are visible as unverified context and excluded from financial totals.
+- Include actual historical renewals and discounts when independently verified. Existing events must never be duplicated, even if a webhook and backfill identify the same transaction using different provider identifiers.
+- No backfill creates a new charge, issues a refund, grants/revokes access, modifies a subscription, emails a customer, or retroactively creates affiliate commission on previously untracked payments. Known linked refund commission reversals use the existing idempotent ledger policy only.
+
+## 2. Completed data reconciliation (2026-12-24 local)
+
+### Stripe refunds
+
+The previous duplicate lifetime purchase had two distinct captures, but the reporting ledger lacked the successful USD 169 refund. Reconciled the exact Stripe refund by provider refund ID, charge/payment intent, original ledger event and provider occurrence date; existing lifetime access was preserved.
+
+After the dedicated refund endpoint was added, a full account refund audit found 242 successful refunds and one canceled refund. One successful refund was already in the ledger; six more uniquely matched Language Player ledger payments (USD 358) and were imported with their original dates and no affiliate impact. The other 235 lacked an original ledger capture: two have direct historical subscription references, 74 have a known customer reference only, and 159 lack direct/customer matches. These counts are account-wide, not evidence that all 235 are Language Player transactions. They remain unresolved until the original charge and product are established. Do not subtract refunds from missing gross payments.
+
+Production endpoint: the dedicated signed Stripe refund webhook accepts modern `refund.created` and `refund.updated` events, writes succeeded refunds only, preserves provider time and deduplicates by provider refund ID. Legacy handler event compatibility retained. Signing secret installed server-side without exposing credentials; existing checkout/invoice webhooks unchanged. Flask commit `deefff5` deployed, signed replay of the already-recorded USD 169 refund returned HTTP 200 and retained exactly one refund.
+
+### App Store backfill
+
+Owner generated a dedicated In-App Purchase key; the private key is stored locally with restricted permissions and is excluded from git. Never log the key, signed claims or customer identifiers. Existing App Store Connect upload key is a different credential.
+
+195 historical Apple subscription rows; 174 distinct numeric transaction IDs. Lookup the transaction against both public app bundle/product combinations (`ca.zerotohero.app/pro`, `ca.zerotohero.go/pro_go`), validate Apple signature, exact transaction ID, production environment, purchase ownership, token if present, recognized product, currency, price and purchase timestamp. Apple reports price in milliunits; convert losslessly to ledger hundredths of the currency unit (price / 10), or omit unsupported precision. No use of current list price or guessed store currency.
+
+165 verified non-revoked payments inserted atomically, idempotent by Apple transaction ID, preserving original amounts, date and currency. 62 USD purchases (USD 7,767.99); 12 CNY purchases (CNY 10,977); 25 currencies total. Four IDs not found, five revoked transactions require independent refund reconciliation, and 21 historical rows lack usable numeric IDs. Those 30 stay unverified. Do not presume a revocation means a full-price refund without provider evidence. [Apple's signed price documentation](https://developer.apple.com/documentation/appstoreserverapi/price) and [financial reporting](https://developer.apple.com/help/app-store-connect/getting-paid/view-payments-and-proceeds/) distinguish price from proceeds.
+
+Future work: record verified StoreKit transaction price/currency/time at purchase ingestion without disrupting entitlement validation; server notifications and historical fetch reconcile later revocations/refunds. Capture both supported app bundles, never sandbox data, deduplicate across restores and migration. Sales/financial reports may reconcile aggregate activity but must not be used to guess customer-level identifiers.
+
+### Historical exchange rates
+
+User chose consolidated USD totals and chart, using historical rates rather than today's rate. All 103 non-USD events across 24 foreign currencies had usable rates (2023-06-02 through 2026-12-05 UTC); their summed USD equivalent was 12,876.20.
+
+- [Frankfurter v2](https://frankfurter.dev/) reference-rate API, currency → USD, date series; send currency and dates only, never identities, charges or private payment data.
+- Date = provider occurrence UTC date; choose the most recent published positive rate on or before that date, within seven days. Do not use future quotes. Missing rates are excluded from consolidated USD rather than guessed, and visibly counted.
+- Store immutable `payment_events.metadata.reporting_fx` with source, transaction date, published rate date, numeric USD-per-unit rate as a decimal string, and signed integer USD cents. Use round-half-up once per event. USD events are exact identity conversions. Original financial fields remain unchanged.
+- Guard the update by original event ID, amount, date, currency and kind; only fill missing metadata. A rerun must not overwrite an existing rate. Reuse saved rates for identical currency/date pairs. `scripts/sync_reporting_fx.py` defaults to dry-run; `--apply` performs guarded atomic updates.
+- Table, CSV, summary and daily graph all use the same signed USD cents; group days in the admin's chosen timezone (America/Vancouver in the verification). Original currency totals still available; amounts converted at reference rates are estimates (not processor settlement FX).
+
+## 3. Reporting UI and behavior
+
+- All currencies share one sortable transaction table: primary USD equivalent (ordinary dollar notation; approximately for foreign currency), original amount/currency below, date and purchaser, product and payment processor. USD-only date ranges do not display duplicate currency summaries; foreign currency breakdown is expandable.
+- Gross, refund and net before fees in a compact summary prioritizing net; disclose unverified and missing FX counts. Revenue chart combines all recorded converted currencies, with negative days allowed and refunds assigned to the refund date. Export includes original signed amount/currency and USD equivalent, exchange rate/date/source, immutable event IDs and original charge linkage.
+- Remove redundant Charged and Active badges. Current auto-renewal shown by repeat icon beside monthly/annual plans only with valid attached payment customer and unexpired subscription; historical Renewal is distinct. Renewal, Refund, Chargeback, Adjustment and Unverified labels appear below amount; refund amount and label use theme-aware red.
+- Responsive filters with date inputs constrained to grid cells (Safari portrait iPad), compact summary, and left menu drawer on phone/portrait tablets. Preserve keyboard interaction, existing filters, app locale labels and CSV parity.
+
+## 4. Proposed comprehensive historical Stripe payment and refund migration
+
+### Current evidence
+
+1,531 Stripe subscription rows, including 749 lifetime, 454 monthly, 49 annual and 279 currently trial. Payment reference coverage: 1,485 Checkout Session IDs, 36 Payment Intent IDs, one Charge ID, five other references, four missing. 1,004 rows have payment customer IDs, 1,003 distinct. Include previously downgraded/expired entitlements if historical purchase is verified. Customer ID is a lookup aid, not alone proof of which charge belongs to Language Player; this Stripe account contains other business transactions.
+
+### Read-only preview (required before bulk write)
+
+1. Enumerate existing payment events (charge, payment intent, checkout session, invoice ID/refund ID) and historical subscription references. Make a private local mapping without exposing user identifiers in logs.
+2. Retrieve exact paid Stripe checkout sessions and associated captured charges; retrieve invoices for known Stripe customers/subscriptions. Establish Language Player product using verified line-item price/product IDs, historical price catalog, or exact verified checkout reference. Inspect old product IDs and multi-line invoices; exclude unrelated products, trials/free invoices, failed/uncaptured charges, canceled/pending refunds and test-mode data.
+3. Reconcile all successful captures and renewals, including original historical entitlement rows now downgraded. Cross-check charge ID, payment intent, session and invoice IDs to ensure one actual charge maps to one ledger capture. Never double count an invoice and checkout completion representing the same payment. If the customer has multiple entitlements, use exact subscription or product/checkout linkage; ambiguous matches stay unresolved.
+4. Use actual collected gross, currency, provider timestamp, and reliable discount/tax metadata; not estimated retail price. Link each successful refund to its exact original capture and use original refund time and amount. Include verified capture and reversal as a complete economic pair; do not import unmatched reversals alone.
+5. Dry-run reports counts and sums by processor, currency, plan, event type, year, verified existing, eligible new, ambiguous, unmatched, and any inconsistent sampled values. Compare to Stripe summaries and existing ledger. Protect private preview, hash the plan, verify samples and aggregate totals; review before applying the full bulk import.
+
+### Write/verification contract
+
+- Apply in guarded, idempotent batches or atomic transaction using unchanged local references and provider IDs from preview; conflict checks across charge/payment intent/invoice/session, not reference namespace alone. Preserve existing ledger and entitlement status, never repeat disbursements, refunds or notifications.
+- Do not create affiliate commissions on historical imports; separately reconcile known affiliate reversals under explicit policy. Store provider provenance and historical plan in metadata; do not link unrelated charges.
+- Run historical FX synchronizer for newly imported non-USD events; unknown or unsupported rates remain explicit. Verify totals per currency and combined USD, original/refund pairing, date boundaries, CSV/analytics parity, and repeated backfill idempotency. Report verified coverage and remaining gaps.
+- Long-term: receipt ingestion and Stripe webhooks plus a scheduled reconciliation/FX job; observe real events and ensure no accounting calls happen on the critical purchase path.
+
+## 5. Verified current baseline and rollout status
+
+As of 2026-12-25 02:16 UTC, live shared reporting ledger (local reporting code read-only verification):
+
+| Metric | Result |
+|---|---:|
+| Verified payments | 356 |
+| Verified refunds | 7 |
+| Original currencies | 25 |
+| Gross USD equivalent | ≈ 26,473.74 |
+| Refunds USD | 527.00 |
+| Net before fees USD equivalent | ≈ 25,946.74 |
+| Missing historical FX rates | 0 |
+| Unverified legacy rows | 1,572 |
+| Total visible rows including legacy context | 1,935 |
+
+The all-time analytics total exactly matches the Transactions net. These are incomplete operational historical totals until the full Stripe payment backfill and remaining Apple records are reconciled. No original subscription or access records changed. Local commits include UI `1838d3f7f`, `649a45a55`, `d8023f204`, `a37363a9b`, `44d2e46f2`, `dbd358973`, `358fa6493`, and `5e7f4ae0a`; Flask `3577fb9`, `509b776`, `f7fc4c8`. Modern refund webhook `deefff5` is live; subsequent reporting changes remain local. Reporting tests: 39 backend, 11 admin and admin typecheck; real mixed currency, signed refund, graph/CSV parity, no duplicate USD and responsive-grid checks. Owner verified portrait layout.
+
+Before a future production release, run focused regressions, deploy Flask before the admin UI, check authenticated transactions and analytics using identical dates and currencies, and verify no secrets in tracked files. Do not deploy unrelated web/mobile changes as part of the historical backfill unless approved.
