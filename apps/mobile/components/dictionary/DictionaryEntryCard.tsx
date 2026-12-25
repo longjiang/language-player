@@ -34,6 +34,8 @@ interface DictionaryEntryCardProps {
   entry: DictionaryEntry;
   /** 'compact' = popup/list view; 'full' = detail page view */
   variant?: 'compact' | 'full';
+  /** Compact saved-words grid layout; other result/popup cards are unchanged. */
+  savedGrid?: boolean;
   /** Entry-detail layout: initially show five complete meanings, with in-place expansion. */
   collapsibleDefinitions?: boolean;
   /** Called when the card is tapped (navigates to entry detail page). */
@@ -168,6 +170,7 @@ function HighlightForm({ text, form }: { text: string; form?: string }) {
 export function DictionaryEntryCard({
   entry,
   variant = 'compact',
+  savedGrid = false,
   collapsibleDefinitions = false,
   onPress,
   headOnlyLink = false,
@@ -302,7 +305,7 @@ export function DictionaryEntryCard({
 
   // ── Shared: level + POS badges ──
   const badges = (
-    <View className="flex-row flex-wrap gap-1">
+    <View className={savedGrid ? "flex-row flex-nowrap shrink-0 gap-1" : "flex-row flex-wrap gap-1"}>
       {formattedLevels.map((level, i) => (
         <View key={i} className={`rounded px-1.5 py-0.5 ${levelSubtleBgClass(level.numeric ?? 0)}`}>
           <Text className={`text-[10px] font-bold ${levelSubtleTextClass(level.numeric ?? 0)}`}>{level.short}</Text>
@@ -381,7 +384,30 @@ export function DictionaryEntryCard({
         className={mergedPopupHeader ? '' : `rounded-xl border border-border bg-card p-4${isHeadOnly ? '' : ' active:bg-muted'}`}
         style={rootStyle}
       >
-        {/* Head + alt + pronunciation + badges */}
+        {savedGrid ? (
+          <>
+            <View className="min-h-11 flex-row items-center gap-2" testID="saved-grid-card-header">
+              <View className="min-w-0 flex-1 flex-row items-center gap-2">
+                <Text lang={glyphLang} numberOfLines={1} className="min-w-0 shrink text-lg font-bold text-foreground"><RareGlyphText text={displayHead} /></Text>
+                {displayAlternate && displayAlternate!==head && <Text className="min-w-0 shrink text-xs text-muted-foreground" numberOfLines={1} lang={glyphLang}><RareGlyphText text={displayAlternate} /></Text>}
+              </View>
+              {srsDot}
+              <View style={{ marginEnd:-12 }} testID="saved-grid-card-bookmark">
+                <Button className="h-11 w-11 shrink-0" variant="ghost" size="icon"
+                  accessibilityLabel={wordSaved?t('action.remove_from_saved'):t('action.save_word')}
+                  onPress={e=>{e.stopPropagation();toggleSave();}}>
+                  <SavedWordBookmark size={20} saved={wordSaved}/>
+                </Button>
+              </View>
+            </View>
+            <View className="min-w-0 flex-row items-center gap-2" testID="saved-grid-pronunciation-row">
+              <SpeakButton text={displayHead} l2Code={l2Code} size={14}/>
+              {formattedPron && <Text lang={glyphLang} className="min-w-0 shrink text-sm text-muted-foreground font-ipa" numberOfLines={1} ellipsizeMode="tail">{formattedPron}</Text>}
+              {badges}
+            </View>
+          </>
+        ) : (
+        /* Head + alt + pronunciation + badges */
         <View className={popup ? "flex-row items-center" : "flex-row items-start"}>
           <View className={`min-w-0 flex-1 flex-row flex-wrap items-center gap-2 ${popup && !mergedPopupHeader && saveButton ? 'min-h-11 content-center' : ''}`}>
             {!mergedPopupHeader && (isHeadOnly ? (
@@ -425,8 +451,9 @@ export function DictionaryEntryCard({
             </View>
           )}
         </View>
+        )}
 
-        {popup ? (
+        {popup || savedGrid ? (
           <View className="mt-1 gap-1">
             <DictionaryInlineDefinitions key={entry.id} definitions={compactDefs} partOfSpeech={popupPartOfSpeech(pos, t)} moreLabel={t('action.show_more')} lessLabel={t('action.show_less')} />
           </View>
@@ -446,8 +473,8 @@ export function DictionaryEntryCard({
 
         {savedMetadata}
 
-        {/* Source + save */}
-        {popup ? (
+        {/* Legacy compact result/popup tools; the saved grid has no footer. */}
+        {!savedGrid && (popup ? (
           (sourceName === 'LLM' || sourceName === 'AI-Generated' || entry.source === 'llm' || entry.dictionary?.id === 'llm') &&
           <Text className="mt-2 text-xs text-muted-foreground">{t('label.ai_generated')}</Text>
         ) : (displaySource || saveContext || saveButton) && (
@@ -469,15 +496,15 @@ export function DictionaryEntryCard({
                 </Button>
               ) : null}
           </View>
-        )}
+        ))}
 
-        {/* Image Search Sheet — full-screen modal (also works in compact cards) */}
-        <WebViewSheet
+        {/* Image Search Sheet — only for the other compact cards. */}
+        {!savedGrid && <WebViewSheet
           visible={imageSearch !== null}
           url={imageSearch?.url ?? ''}
           title={t(imageSearch?.titleKey ?? 'action.search_images')}
           onClose={() => setImageSearch(null)}
-        />
+        />}
       </CardRoot>
     );
   }

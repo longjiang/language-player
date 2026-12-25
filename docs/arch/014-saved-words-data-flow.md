@@ -532,6 +532,10 @@ rows resolve entries. The saved-words screen was already gated: it enriches on
 viewability (`ENRICH_BUFFER` rows).
 
 
+#### Saved Words grid presentation (2026-12-25)
+
+[SPEC-148 — Saved Words grid cards](../specs/148-tabbed-popup-dictionary.md#saved-words-grid-cards-2026-12-25-polish) governs the Saved Words-only `savedGrid` opt-in in web/native SavedWordEntryCard and DictionaryEntryCard. It does not change standalone detail, Review, Word List, sidebar or generic compact cards. Both clients align the headword/status/icon-only bookmark, constrain the pronunciation/level line and share the measured three-rendered-line inline definition disclosure. The grid stretches cards within each row and reflows the row on expansion; web uses CSS grid/flex wrappers and mobile retains the existing WordGridRow/FILL_CELL mechanism below. Footer links and redundant recovered-AI heading are presentation-only omissions on this surface; entry snapshots, recovery flags, saved identity and SPEC-153 source attribution are unchanged. See SPEC-148 for local verification and remaining responsive/device visual QA.
+
 #### Mobile saved-words grid — equal-height cards, stable rows, one SRS store
 
 The mobile saved-words screen (`apps/mobile/app/(tabs)/(vocab)/saved-words.tsx`)

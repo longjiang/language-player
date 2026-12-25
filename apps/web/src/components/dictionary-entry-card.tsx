@@ -38,6 +38,8 @@ interface DictionaryEntryCardProps {
    *  Defaults to false (whole card navigates). */
   headOnlyLink?: boolean;
   popup?: boolean;
+  /** Saved Words grid: equal-height outer card, no footer, compact disclosure. */
+  savedGrid?: boolean;
   /** The popup header owns this exact entry's headword, audio and bookmark. */
   mergedPopupHeader?: boolean;
   /** Context for the save/bookmark button. Omit to hide (compact) or show (full). */
@@ -174,6 +176,7 @@ export function DictionaryEntryCard({
   onClick,
   headOnlyLink = false,
   popup = false,
+  savedGrid = false,
   mergedPopupHeader = false,
   saveContext,
   saveButtonSize,
@@ -351,13 +354,29 @@ export function DictionaryEntryCard({
   if (!isFull) {
     return (
       <div
-        className={`flex flex-col text-sm ${mergedPopupHeader ? '' : 'rounded-lg border bg-card p-3 shadow-sm'} ${
+        className={`flex flex-col text-sm ${savedGrid ? 'min-w-0 flex-1' : ''} ${mergedPopupHeader ? '' : 'rounded-lg border bg-card p-3 shadow-sm'} ${
           onClick && !headOnlyLink ? 'transition-colors hover:bg-muted/30 cursor-pointer' : ''
         }`}
         onClick={!headOnlyLink ? () => onClick?.(entry) : undefined}
       >
         {/* Header */}
-        <div className={popup ? "flex items-center gap-2" : "flex items-start gap-2"}>
+        {savedGrid ? (
+          <>
+            <div className="flex min-w-0 items-center gap-2">
+              <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
+                <span className="min-w-0 break-words text-lg font-bold text-foreground" lang={glyphLang}><RareGlyphText text={head} /></span>
+                {displayAlternate&&<span className="min-w-0 text-xs text-muted-foreground" lang={glyphLang}><RareGlyphText text={displayAlternate}/></span>}
+              </div>
+              <div className="ms-auto flex shrink-0 items-center gap-2">{srsDot}{saveBtn('popup-icon')}</div>
+            </div>
+            {(formattedPron||levelBadges.length>0)&&<div className="flex min-w-0 items-center gap-1.5">
+              <SpeakButton text={head} l2Code={l2Code??''} size="sm" />
+              {formattedPron&&<span className={`min-w-0 truncate text-sm text-muted-foreground ${phoneticClass}`} lang={glyphLang} dir="ltr" title={formattedPron}>{formattedPron}</span>}
+              <span className="flex shrink-0 items-center gap-1">{badges}</span>
+            </div>}
+            {!formattedPron&&!levelBadges.length&&<SpeakButton text={head} l2Code={l2Code??''} size="sm"/>}
+          </>
+        ) : <div className={popup ? "flex items-center gap-2" : "flex items-start gap-2"}>
           <div className={`flex min-w-0 flex-1 flex-wrap items-center gap-2 ${popup && !mergedPopupHeader && saveContext ? 'min-h-11 content-center' : ''}`}>
             {!mergedPopupHeader && (headOnlyLink && onClick ? (
               /* Popup mode: only the head word navigates to the detail page. */
@@ -395,9 +414,9 @@ export function DictionaryEntryCard({
               {popup && !mergedPopupHeader && saveBtn('popup-icon')}
             </div>
           )}
-        </div>
+        </div>}
 
-        {popup ? (
+        {popup || savedGrid ? (
           <div className="mt-1">
             <DictionaryInlineDefinitions key={entry.id} definitions={entry.definitions} partOfSpeech={popupPartOfSpeech(entry.part_of_speech, t)} moreLabel={t('action.show_more')} lessLabel={t('action.show_less')} />
           </div>
@@ -450,7 +469,7 @@ export function DictionaryEntryCard({
         {renderSavedContext()}
 
         {/* Footer */}
-        {popup ? (
+        {savedGrid ? null : popup ? (
           (sourceName === 'LLM' || sourceName === 'AI-Generated' || entry.source === 'llm' || entry.dictionary?.id === 'llm') &&
           <span className="mt-2 text-xs text-muted-foreground">{t('label.ai_generated')}</span>
         ) : (

@@ -94,7 +94,7 @@ export function DictionaryInlineDefinitions({ definitions, partOfSpeech, moreLab
           ? <strong className="font-bold" key={i}>{run.text}</strong>
           : <Fragment key={i}>{run.text}</Fragment>)}{collapsed && '…'}
         {preview !== null && (
-          <button type="button" aria-expanded={expanded} className={actionClass} onClick={() => setExpanded(value => !value)}>
+          <button type="button" aria-expanded={expanded} className={actionClass} onClick={e => { e.stopPropagation(); setExpanded(value => !value); }}>
             {expanded ? lessLabel : moreLabel}
           </button>
         )}

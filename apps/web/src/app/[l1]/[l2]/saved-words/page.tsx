@@ -303,7 +303,7 @@ function SavedWordGroup({
       count={words.length}
       layout="grid"
       columns="sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
-      className="gap-4"
+      className="items-stretch gap-4"
     >
       {words.map((word) => (
         <SavedWordEntryCard

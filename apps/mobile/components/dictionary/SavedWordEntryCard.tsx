@@ -98,7 +98,7 @@ export function SavedWordEntryCard({
             {head}
           </Text>
           {onRemove && (
-            <Pressable onPress={onRemove} className="rounded p-1" accessibilityLabel={t('action.remove_from_saved')}>
+            <Pressable onPress={onRemove} className="h-11 w-11 shrink-0 items-center justify-center rounded" style={{marginEnd:-12}} accessibilityRole="button" accessibilityLabel={t('action.remove_from_saved')}>
               <SavedWordBookmark saved size={20} />
             </Pressable>
           )}
@@ -116,26 +116,24 @@ export function SavedWordEntryCard({
             {head}
           </Text>
           <ActivityIndicator size="small" color={ICON_MUTED} />
-        </View>
-        {compactContext}
-        {onRemove && (
-          <View className="mt-2 flex-row items-center justify-end">
-            <Pressable onPress={onRemove} className="rounded p-1" accessibilityLabel={t('action.remove_from_saved')}>
+          {onRemove && (
+            <Pressable onPress={onRemove} className="h-11 w-11 shrink-0 items-center justify-center rounded" style={{marginEnd:-12}} accessibilityRole="button" accessibilityLabel={t('action.remove_from_saved')}>
               <SavedWordBookmark saved size={20} />
             </Pressable>
-          </View>
-        )}
+          )}
+        </View>
+        {compactContext}
       </View>
     );
   }
 
   return (
     <View style={FILL_CELL}>
-    {(word.canonicalEntryRecovered || savedSnapshot?.recovered) && <Text className="text-xs text-muted-foreground">{t('review.recovered_definition')}</Text>}
     {fallbackLanguage && <Text className="text-xs text-muted-foreground">{fallbackLanguage.toUpperCase()}</Text>}
     <DictionaryEntryCard
       entry={entryForCard}
       variant="compact"
+      savedGrid
       l2Code={l2Code}
       l1Code={l1Code}
       saveContext={safeCtx}

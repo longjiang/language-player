@@ -235,7 +235,7 @@ export function SavedWordEntryCard({
   // Still loading — fetch not yet triggered or in flight.
   if (!displayEntry && entry === undefined) {
     return (
-      <div ref={sentinelRef} className="rounded-lg border bg-card p-3 text-sm shadow-sm">
+      <div ref={sentinelRef} className="h-full min-w-0 rounded-lg border bg-card p-3 text-sm shadow-sm">
         <div className="flex items-center gap-2">
           <span className="text-lg font-bold text-muted-foreground/60">{head}</span>
           <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
@@ -249,10 +249,10 @@ export function SavedWordEntryCard({
   if (!displayEntry) {
     return (
       <div
-        className="cursor-pointer rounded-lg border bg-card p-3 text-sm shadow-sm transition-colors hover:bg-muted/30"
+        className="h-full min-w-0 cursor-pointer rounded-lg border bg-card p-3 text-sm shadow-sm transition-colors hover:bg-muted/30"
         onClick={onClick}
       >
-        <div className="flex items-start gap-2">
+        <div className="flex items-center gap-2">
           <div className="min-w-0 flex-1">
             <span className="text-lg font-bold text-foreground">{head}</span>
             <p className="mt-0.5 text-xs text-muted-foreground/70">
@@ -261,7 +261,7 @@ export function SavedWordEntryCard({
           </div>
           <button
             onClick={handleRemove}
-            className="shrink-0 text-foreground transition-colors hover:text-destructive"
+            className="-me-3 flex size-11 shrink-0 items-center justify-center rounded-md text-foreground transition-colors hover:bg-muted hover:text-destructive focus-visible:ring-2 focus-visible:ring-ring"
             title={t('action.remove_from_saved')}
             aria-label={t('action.remove_from_saved')}
           >
@@ -282,18 +282,16 @@ export function SavedWordEntryCard({
     : { form: head, text: head, textTitle: '' };
 
   return (
-    <div ref={sentinelRef}>
-      {(recoveredFetchKeys.has(key) || snapshot?.recovered) && <p className="text-xs text-muted-foreground">{t('review.recovered_definition')}</p>}
+    <div ref={sentinelRef} className="flex min-w-0 flex-col">
       {fallbackLanguage && <p className="text-xs text-muted-foreground">{fallbackLanguage.toUpperCase()}</p>}
     <DictionaryEntryCard
       entry={displayEntry}
       variant="compact"
+      savedGrid
       onClick={onClick}
       saveContext={safeCtx}
       l2Code={l2Code}
       l1Code={l1Code}
-      hideSourceName
-      hideGoogleImages
       srsStatus={srsStatus}
     />
     </div>

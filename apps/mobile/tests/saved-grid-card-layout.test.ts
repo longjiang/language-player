@@ -1,0 +1,25 @@
+import { readFileSync } from 'node:fs';
+import { expect,it } from 'vitest';
+const load=(path:string)=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
+it('opts only saved grid cards into the header bookmark, single-line pronunciation and measured collapsed definition',()=>{
+ const saved=load('components/dictionary/SavedWordEntryCard.tsx');
+ expect(saved).toContain('variant="compact"\n      savedGrid');
+ expect(saved).toContain('rootStyle={FILL_CELL}');
+ expect(saved).not.toContain('review.recovered_definition');
+ expect(saved).toContain('resolveSavedEntrySnapshot(word.id, l2Code, word.entrySnapshot)');
+ expect(saved.match(/h-11 w-11 shrink-0 items-center justify-center rounded/g)).toHaveLength(2);
+ const card=load('components/dictionary/DictionaryEntryCard.tsx');
+ const compact=card.split('// ── FULL variant ──')[0];
+ expect(compact).toContain('testID="saved-grid-card-header"');
+ expect(compact).toContain('testID="saved-grid-card-bookmark"');
+ expect(compact).toContain('onPress={e=>{e.stopPropagation();toggleSave();}}');
+ expect(compact).toContain('testID="saved-grid-pronunciation-row"');
+ expect(compact).toContain('numberOfLines={1} ellipsizeMode="tail">{formattedPron}');
+ expect(compact).toContain('{popup || savedGrid ? (');
+ expect(compact).toContain('<DictionaryInlineDefinitions');
+ expect(compact).toContain('{!savedGrid && (popup ? (');
+ expect(compact).toContain('{!savedGrid && <WebViewSheet');
+ const definitions=load('components/dictionary/DictionaryInlineDefinitions.tsx');
+ expect(definitions).toContain('numberOfLines={!expanded ? 3 : undefined}');
+ expect(definitions).toContain('event.stopPropagation();onToggle();');
+});

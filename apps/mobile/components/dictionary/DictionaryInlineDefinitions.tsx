@@ -92,7 +92,7 @@ function FitInlineDefinitions({ text, runs, partOfSpeech, moreLabel, lessLabel, 
         {prefix}{draw(collapsed ? clipPopupDefinitionRuns(runs, preview) : runs)}{collapsed && '…'}
         {preview !== null && (
           <Text accessibilityRole="button" accessibilityLabel={expanded ? lessLabel : moreLabel} accessibilityState={{ expanded }}
-            className={actionClass} style={definitionLineStyle} onPress={onToggle}>
+            className={actionClass} style={definitionLineStyle} onPress={event=>{event.stopPropagation();onToggle();}}>
             {'  '}{singleLabel(expanded ? lessLabel : moreLabel)}
           </Text>
         )}

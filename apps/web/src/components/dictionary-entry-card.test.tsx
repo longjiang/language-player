@@ -208,3 +208,18 @@ it('puts the standalone full dictionary bookmark and review dot on the headword 
  expect(v.queryByText('external.google_images')).toBeNull();
  savedWordIds=[];
 });
+
+it('uses the saved grid layout with top-right icon bookmark, protected single-line pronunciation and no footer',()=>{
+  savedWordIds=[FROISSEMENT.id];
+  const v=render(<DictionaryEntryCard entry={FROISSEMENT} variant="compact" savedGrid l2Code="fr" srsStatus="review" saveContext={{form:'froissement',text:'Example'}}/>);
+  const head=v.getByText('froissement'),bookmark=v.getByTestId('card-bookmark'),status=v.getByLabelText('msg.srs_status_review');
+  expect(bookmark.getAttribute('data-size')).toBe('popup-icon');
+  expect(head.parentElement?.parentElement?.contains(bookmark)).toBe(true);
+  expect(head.parentElement?.parentElement?.contains(status)).toBe(true);
+  expect(v.getByText('[fʁwas.mɑ̃, fʁwɑs.mɑ̃]').className).toContain('truncate');
+  expect(v.container.firstElementChild?.className).toContain('flex-1');
+  expect(v.container.querySelector('.line-clamp-3')).not.toBeNull();
+  expect(v.queryByText('external.bing_images')).toBeNull();
+  expect(v.queryByText('Wiktionary')).toBeNull();
+  savedWordIds=[];
+});
