@@ -5,7 +5,7 @@
 
 **See also**: [SPEC-048 — Mobile Release Plan (Human QA + App Store & Play Store)](../specs/048-mobile-release-plan.md) for the build/upload process for both stores (including the production `EXPO_PUBLIC_API_URL` requirement), and [ADR-0027](0027-defer-automated-e2e-human-qa.md) for the decision to gate releases on human QA instead of automated E2E.
 
-## Current decision (revised 2026-08-06, updated 2026-08-10)
+## Current decision (revised 2026-08-06, updated 2026-12-24)
 
 This is the **active** decision and supersedes everything below in
 [Superseded — old Option B decision](#superseded--old-option-b-decision-historical),
@@ -28,7 +28,7 @@ which is kept only as history.
 | Classic — "Language Player 2" | App Store | `ca.zerotohero.app` | `pro` |
 | Classic — "Language Player 2" | Google Play | `ca.zerotohero.app` | — |
 | New mobile — "Language Player 3" | App Store (replaces GO) | `ca.zerotohero.go` | `pro_go` |
-| New mobile — "Language Player 3" | Google Play (new listing, existing account) | `ca.zerotohero.go` | Play Billing TBD |
+| New mobile — "Language Player 3" | Google Play (new listing, existing account) | `ca.zerotohero.go` | `pro_go` (lifetime; Play Billing implemented, SPEC-068) |
 
 **IAP validation:** both iOS apps are public, so `app_in_app_purchase.py`
 accepts receipts from **both** bundles (`ca.zerotohero.go` first, then
@@ -50,9 +50,7 @@ The **Classic "Language Player 2" app is live on Google Play** as well
 (`ca.zerotohero.app`), so it exists on both iOS and Android. The Play
 Developer account was **not deleted** — it became **unverified** after we
 neglected to renew our business information — and it was **re-verified
-2026-08-11**; the account is now verified and in good standing. The remaining
-Google Play work is creating the **"Language Player 3"** app and configuring
-Play Billing.
+2026-08-11**; the account is now verified and in good standing. The LP3 Google Play listing and Play Billing product are now configured (SPEC-068).
 
 ### Naming Constraint
 
@@ -66,15 +64,13 @@ This is why the existing apps are named "Language Player 2" and "Language Player
 
 ### IAP Situation
 
-Both apps have their own separate (but functionally identical) non-consumable IAP product at USD $169 for a lifetime subscription. The Python backend validates both via `app_in_app_purchase.py` and grants the same lifetime subscription regardless of which app the purchase was made in. The single source of truth for pricing is the Python backend's `/stripe-prices` endpoint (see ARCH-015).
+Both apps have their own separate (but functionally identical) non-consumable IAP product at USD $169 for a lifetime subscription. The Python backend validates both via `app_in_app_purchase.py` and grants the same lifetime subscription regardless of which app the purchase was made in. The canonical pricing and renewal history is [ARCH-015](../arch/015-payment-methods-plan-support.md). Web Stripe rates come from `/stripe-prices`; actual mobile store prices are localized and returned by StoreKit / Play Billing. Google Play LP3 also offers `pro_go` as a lifetime one-time purchase (SPEC-068).
 
 ### The New App
 
 The new React Native/Expo app at `apps/mobile/` (Expo SDK 57) is now the active development target. It has:
 - Apple IAP on iOS (`pro_go`, lifetime) with restore
-- Browser web-checkout flows today (Stripe card, WeChat, Alipay, PayPal) —
-  being removed per SPEC-014; mobile in-app payments become store billing
-  only (IAP on iOS, Play Billing later on Android)
+- Store billing only for native purchases: Apple IAP on iOS and Play Billing on Android; web checkout is separate (SPEC-014, SPEC-068).
 - Feature parity with `apps/web`
 - Offline tokenization for most supported L2s
 - Offline dictionary downloads for English L1

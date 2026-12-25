@@ -5,7 +5,7 @@
 - **Spec ID**: SPEC-014
 - **Feature**: Subscription purchase, verification, and management across web, mobile, and Classic
 - **Status**: in-progress — implementation mostly landed; testing is tracked in SPEC-054
-- **Created**: 2026-07-25 · **Updated**: 2026-09-22
+- **Created**: 2026-07-25 · **Updated**: 2026-12-24
 - **Based on**: ARCH-015 (payment method constraints), ADR-0013 (app store strategy), SPEC-048 (store release)
 - **See also**:
   - `docs/arch/022-payment-subscription-mailerlite.md` — as-built architecture
@@ -27,7 +27,7 @@
 ## TL;DR
 
 One Python backend owns pricing, purchase verification, and subscription grants.
-All frontends read the same `/stripe-prices` and `/user-subscription` endpoints,
+Web reads `/stripe-prices`; native apps use store-localized prices. All frontends read the shared `/user-subscription` endpoint,
 and every purchase flow ends in the same `user_subscriptions` row.
 
 **Store-policy rule:** digital Pro sold inside a mobile app must go through the
@@ -37,47 +37,19 @@ same backend grant makes them work in the apps once the user logs in.
 
 ---
 
-## Payment methods by platform
+## Payment methods by platform (current 2026-12-24)
 
-### Target (what we want to support)
+[ARCH-015](../arch/015-payment-methods-plan-support.md) is canonical for pricing history, currencies and renewal rules. Stripe card monthly/annual auto-renew; WeChat/Alipay monthly/annual require manual repurchase; PayPal, Apple IAP and Google Play are lifetime-only one-time payments. Mobile price display uses the actual store product price, not the web Stripe catalog.
 
-| Payment method | Plans | Classic | Web | Mobile iOS | Mobile Android |
-|---|---|---|---|---|---|
-| Stripe credit card (USD) | monthly / annual / lifetime | ✅ | ✅ | 🚫 in-app — buy on website | 🚫 in-app — buy on website; Play Billing later |
-| WeChat Pay (CNY) | all | ✅ | ✅ | 🚫 in-app — buy on website | 🚫 in-app — buy on website; Play Billing later |
-| Alipay (CNY) | all | ✅ | ✅ | 🚫 in-app — buy on website | 🚫 in-app — buy on website; Play Billing later |
-| PayPal | lifetime only | ✅ | ✅ (direct, planned) | 🚫 in-app — buy on website | 🚫 in-app — buy on website; Play Billing later |
-| Apple IAP | lifetime | ✅ (`pro`) | — | ✅ (`pro_go`) | — |
-| Google Play Billing | lifetime | — | — | — | ⬜ planned (blocked on LP3 app + Play Billing product; account verified) |
-
-Legend: ✅ supported · 🟡 partial (link-out / not yet direct) · ⬜ planned ·
-🚫 intentionally not offered in-app (use the website).
-
-### Today (2026-08-10)
-
-| Payment method | Classic | Web | Mobile iOS | Mobile Android |
+| Method | Plans | Web / legacy Classic web | Mobile iOS LP3 | Mobile Android LP3 |
 |---|---|---|---|---|
-| Stripe credit card | ✅ | ✅ | 🚫 in-app — buy on website | 🚫 in-app — buy on website; Play Billing later |
-| WeChat Pay | ✅ | ✅ | 🚫 in-app — buy on website | 🚫 in-app — buy on website; Play Billing later |
-| Alipay | ✅ | ✅ | 🚫 in-app — buy on website | 🚫 in-app — buy on website; Play Billing later |
-| PayPal | ✅ | 🟡 links to Classic | 🚫 in-app — buy on website | 🚫 in-app — buy on website; Play Billing later |
-| Apple IAP | ✅ | — | ✅ | — |
-| Google Play Billing | — | — | — | ⬜ not implemented |
+| Stripe card USD | Monthly / annual / lifetime | Yes | Website only | Website only |
+| WeChat Pay / Alipay CNY | Monthly / annual / lifetime | Yes | Website only | Website only |
+| PayPal | Lifetime | Direct Orders v2 | Website only | Website only |
+| Apple IAP | Lifetime | — | `pro_go` (LP2 `pro`) | — |
+| Google Play Billing | Lifetime | — | — | `pro_go`, `lifetime-pro` one-time option |
 
-Per-platform notes:
-
-- **Classic** — full set: Stripe card, WeChat, Alipay, PayPal (lifetime), and
-  Apple IAP (`pro`, lifetime). Legacy; stays live as "Language Player 2" on
-  both iOS and Android.
-- **Web** — Stripe card, WeChat, Alipay for all plans. PayPal currently links
-  out to Classic; direct PayPal is planned. Sale UI is still missing.
-- **Mobile iOS** — only lifetime is selectable; monthly/annual are gated off
-  (store policy). Apple IAP is the only in-app payment path; Stripe card /
-  WeChat / Alipay / PayPal are website payments (SPEC-054 Phase 3 cleanup).
-- **Mobile Android** — no in-app payment methods today; users buy on the
-  website (SPEC-054 Phase 3 cleanup). Play Billing is the target in-app
-  method once the "Language Player 3" app and billing product exist (the
-  Play account is verified).
+Web purchases sync to the native app on sign-in. See SPEC-068 for Android billing implementation and SPEC-112 for web coupon policy.
 
 ### Why the split (store policy)
 
@@ -110,7 +82,7 @@ app, and Pro is already there — same `user_subscriptions` row.
 | Classic — "Language Player 2" | Google Play | `ca.zerotohero.app` | — | ✅ Live |
 | GO Legacy — "Language Player GO" | App Store | `ca.zerotohero.go` | `pro_go` (non-consumable) | ✅ Shipped 2024-07; being replaced |
 | New mobile — "Language Player 3" | App Store (replaces GO) | `ca.zerotohero.go` | `pro_go` | ✅ Configured; ASC-verified 2026-08-10 |
-| New mobile — "Language Player 3" | Google Play (new listing, existing account) | `ca.zerotohero.go` | ⬜ Play Billing product TBD | ⬜ Not started |
+| New mobile — "Language Player 3" | Google Play (new listing, existing account) | `ca.zerotohero.go` | `pro_go` (lifetime, non-consumable) | ✅ Implemented (SPEC-068) |
 | Web — `apps/web` | browser | — (no IAP) | — | ✅ Stripe card / WeChat / Alipay / PayPal |
 
 Key facts:
@@ -326,7 +298,7 @@ Implemented (see SPEC-048 checklist / SPEC-054 for verification):
 - Mobile `SubscriptionContext` + subscription-aware profile/go-pro UI
 - Stripe card + WeChat/Alipay on web (mobile moved to the website per
   store policy)
-- Apple IAP (`pro_go`) with restore on mobile
+- Apple IAP and Google Play Billing (`pro_go`) with restore on mobile; direct web PayPal Orders v2
 - Cancel-at-period-end on web and mobile
 - Sale pricing on Classic and mobile (legacy window mechanism)
 - **Coupon-driven sales** (`2026-11-25`, SPEC-112, ADR-0054) — a sale is a
@@ -336,15 +308,12 @@ Implemented (see SPEC-048 checklist / SPEC-054 for verification):
   zone and LLM-assisted title translations; the mobile apps show the store price
   only
 - Store-policy cleanup: non-IAP payment UI removed from the mobile app
-  (SPEC-054 Phase 3) — iOS is Apple IAP only, Android buys on the website
+  (SPEC-054 Phase 3) — iOS is Apple IAP only, Android is Play Billing only
 
 Open work:
 
-- **Web direct PayPal** — currently links to Classic
 - **Mobile IAP sandbox verification** — SPEC-054 Phase 3 (A1/A2)
-- **Play Billing (Android)** — SPEC-054 Phase 3: Play Console developer
-  billing setup (account verified 2026-08-11), product configuration,
-  implementation, and test-track testing; buy-on-website is the interim path
+- **Play Billing (Android)** — implementation landed (SPEC-068); maintain real-device purchase/restore QA in SPEC-054.
 
 ---
 
@@ -354,13 +323,10 @@ Open work:
    Approved) is reused; no new product needed. Classic's `pro` is untouched.
 2. **IAP dependency** — `expo-iap` installed in `apps/mobile`
    (SDK 57 compatible).
-3. **PayPal for web** — optional `@paypal/react-paypal-js`; link-to-Classic
-   works until direct integration lands.
+3. **PayPal for web** — direct Orders v2 checkout implemented.
 4. **Google Play** — the existing developer account is **verified
    (2026-08-11)**. Classic "Language Player 2" is live on Google Play under
-   `ca.zerotohero.app`. Before Play Billing: create the new app under
-   `ca.zerotohero.go`, configure the billing product, build the AAB, and
-   roll through test tracks.
+   `ca.zerotohero.app`. LP3 `ca.zerotohero.go` and its lifetime `pro_go` product are configured; see SPEC-068.
 5. **Env vars** (`zerotohero-python-server/.env`, gitignored):
    `APPLE_SHARED_SECRET`, `STRIPE_TEST_KEY`, `STRIPE_LIVE_KEY`,
    `PAYPAL_CLIENT_ID`, `PAYPAL_SECRET`, `DIRECTUS_TOKEN`/Supabase equivalents.

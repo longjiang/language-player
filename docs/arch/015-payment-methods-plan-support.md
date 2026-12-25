@@ -6,7 +6,7 @@
 - **Type**: reference
 - **Status**: accepted
 - **Created**: 2026-07-13
-- **Last Updated**: 2026-10-18
+- **Last Updated**: 2026-12-24
 - **ROADMAP Phase**: Cross-cutting (payment infrastructure)
 - **Scope**: Nuxt Classic (legacy), GO (legacy), Python Backend (active), Next.js Web (active), React Native Mobile (active)
 - **Supersedes**: ADR-0005
@@ -32,37 +32,35 @@
 
 ---
 
-## Overview
+## Canonical pricing, platforms and renewal rules (2026-12-24)
 
-Language Player offers three subscription plans (monthly $10, annual $90, lifetime $169) across five payment methods (Stripe Credit Card, PayPal, iOS In-App Purchase, WeChat Pay, Alipay). Not all methods support all plans, and renewal behavior differs across processors. This document maps the constraints and the architectural reasons behind them.
+ARCH-015 is the canonical human-readable pricing and renewal reference. The versioned backend `data/prices.csv` is the machine-readable Stripe price-ID catalog; App Store Connect and Google Play Console determine actual localized store prices. SPEC-014 describes implementation; SPEC-112 covers coupons; SPEC-152 describes historical transaction reconciliation. Do not maintain independent pricing histories in those documents.
 
-Two of the four frontend codebases have payment implementations:
-
-| App | Payment Support | IAP | Identifier / product |
-|---|---|---|---|
-| **Nuxt Classic** (`zerotohero-nuxt/`) | ✅ Stripe, PayPal, iOS IAP, WeChat, Alipay | ✅ `@ionic-native/in-app-purchase-2` (Capacitor/Cordova) | `ca.zerotohero.app` / `pro` |
-| **GO legacy** (`apps/mobile-go-legacy/`) | ✅ Stripe (web-based) | ❌ Stubbed (`react-native-iap` removed for SDK 57) | `ca.zerotohero.go` / `pro_go` (shipped; being replaced) |
-| **Next.js Web** (`apps/web/`) | ✅ Stripe, WeChat, Alipay | N/A (browser-based) | — |
-| **React Native Mobile** (`apps/mobile/`) | ✅ Apple IAP (iOS); browser web-checkout today (being removed — SPEC-014) | ✅ `expo-iap` (`pro_go`) | `ca.zerotohero.go` (iOS + Android) / `pro_go` |
-
-> Canonical identity reference (bundle IDs + IAP products):
-> [SPEC-014 "Identifiers & IAP"](../specs/014-subscription-payment-system.md).
-> The backend validator accepts **both** `ca.zerotohero.go` and
-> `ca.zerotohero.app` receipts — both iOS apps stay public.
-
----
-
-## Payment Methods & Plan Support
-
-| Payment Method | Monthly | Annual | Lifetime | Auto-Renewal | Processor Integration |
+| Processor / payment method | Monthly | Annual | Lifetime | Automatic renewal | Purchase platform |
 |---|---|---|---|---|---|
-| **Stripe (Credit Card)** | ✅ $10/mo | ✅ $90/yr | ✅ $169 | ✅ (Stripe webhook `invoice.paid`) | Stripe Checkout + Webhooks |
-| **PayPal** | ❌ | ❌ | ✅ $169 | ❌ | PayPal Orders v2 (create/capture) |
-| **iOS In-App Purchase** | ❌ | ❌ | ✅ $169 | ❌ | Apple App Store (`inapppy` validator) |
-| **WeChat Pay** | ✅ ¥73/mo | ✅ ¥653/yr | ✅ ¥1,227 | ❌ | Stripe Payment Links (CNY) |
-| **Alipay** | ✅ ¥73/mo | ✅ ¥653/yr | ✅ ¥1,227 | ❌ | Stripe Payment Links (CNY) |
+| Stripe card (USD) | $10 | $90 | $169 | Monthly and annual only | Web / legacy Classic web checkout |
+| WeChat Pay via Stripe (CNY) | ¥73 | ¥653 | ¥1,227 | No, repurchase on expiry | Web / legacy Classic web checkout |
+| Alipay via Stripe (CNY) | ¥73 | ¥653 | ¥1,227 | No, repurchase on expiry | Web / legacy Classic web checkout |
+| PayPal (USD) | — | — | $169 | No | Web direct Orders v2; legacy Classic |
+| Apple App Store IAP | — | — | US base $169; localized storefront price | No | LP2 `ca.zerotohero.app` / `pro`; LP3 `ca.zerotohero.go` / `pro_go` |
+| Google Play Billing | — | — | US base $169; localized storefront price | No | LP3 Android `ca.zerotohero.go` / `pro_go` (one-time option `lifetime-pro`) |
 
-Pricing is defined in `zerotohero-python-server/data/prices.csv` and fetched from Stripe via the `/stripe-prices` endpoint.
+The active native LP3 app offers only store-native Lifetime Pro; previously purchased website entitlements sync on login. Web uses Stripe card and CNY payment links plus direct PayPal (`apps/web/src/components/checkout/paypal-button.tsx`). Legacy Classic/GO descriptions elsewhere in this document are historical, not current native purchase instructions. The Apple and Google products are one-time purchases; a recurring monthly/annual record does not imply automatic billing if originally purchased through a CNY payment link. [SPEC-068](../specs/068-google-play-billing-implementation.md) documents Google Play implementation. No Google Play billing product is documented for LP2.
+
+### Versioned historical Stripe pricing catalog
+
+All ten catalog price IDs were retrieved read-only from Stripe on 2026-12-24; amount, currency and interval matched `data/prices.csv`. Dates below are actual creation dates of provider price objects, **not** proof of customer-facing launch or end dates. Preserve old IDs and status classifications in the CSV even after they stop being offered; provider `active` does not mean a price is offered for new checkout.
+
+| Price created (UTC) | Catalog status | Method / currency | Monthly | Annual | Lifetime |
+|---|---|---|---:|---:|---:|
+| 2023-04-08 | Legacy / grandfathered | Stripe card USD, recurring | $6 | $59 | — |
+| 2024-06-16 | Current standard | Stripe card USD | $10 | $90 | $169 |
+| 2024-06-16 | Current standard | Stripe WeChat/Alipay CNY, one-time | ¥73 | ¥653 | ¥1,227 |
+| 2024-11-20 | Archived sale price IDs | USD / CNY lifetime, one-time | — | — | $84.50 / ¥608 |
+
+Pre-subscription era: verified captured Stripe sales exist since June 2022; surviving subscription rows begin April 2023. Historical Pro/free toggles and older payments do not establish a standardized list price. Use provider evidence; do not infer a plan from an amount alone. Since 2026-11-25, public sales use featured coupons under SPEC-112/ADR-0054 rather than archived sale-price rows. USD lifetime web Stripe/PayPal coupons may reduce the actual amount (e.g. 50% $84.50); CNY payment links and native IAP/Play Billing do not redeem web coupons. Localized prices and historic store discounts come from the store's price/transaction records, not USD list prices. Keep coupon dates/rules and actual checkout receipts separate from list prices.
+
+When pricing changes, append dated provider IDs/rates and status transitions to the versioned catalog, record actual launch/retirement dates when known, document applicable channels, currency, billing cadence and discount policy here, and link the change in release/spec history. Never overwrite historical prices or backfill customer payments from catalog values. SPEC-152 reconciles actual captured amount, currency and occurrence date; the catalog is supporting classification evidence only.
 
 ---
 
@@ -70,7 +68,7 @@ Pricing is defined in `zerotohero-python-server/data/prices.csv` and fetched fro
 
 ### PayPal
 
-PayPal integration uses the legacy Payments API v1 (`/v1/payments/payment/{pay_id}`). The backend (`app_paypal_checkout.py`) hardcodes `type: 'lifetime'` with `expires_on: None`. The frontend (`PurchasePayPal.vue`) only fetches the lifetime USD price.
+Current direct web PayPal checkout uses Orders v2; legacy payment IDs remain retrievable via Payments API v1 (`/v1/payments/payment/{pay_id}`), for reconciliation only. The backend (`app_paypal_checkout.py`) hardcodes `type: 'lifetime'` with `expires_on: None`. The frontend (`PurchasePayPal.vue`) only fetches the lifetime USD price.
 
 PayPal supports recurring subscriptions via its newer Subscriptions API, but this was never implemented. The current one-time payment flow was simpler and matched early product needs.
 
@@ -106,7 +104,7 @@ If recurring support is needed in the future, the options are:
 
 ## Auto-Renewal
 
-Only **Stripe Credit Card** (USD) supports automatic renewal:
+Only **Stripe Credit Card** (USD) monthly and annual subscription mode supports automatic renewal:
 
 1. User purchases via Stripe Checkout → `checkout.session.completed` webhook creates subscription
 2. Subscription has a `payment_customer_id` (Stripe customer ID)
@@ -119,7 +117,7 @@ The GO app's `SubscriptionContext` exposes `subscriptionWillAutoRenew()` which c
 subscription.payment_customer_id !== ""
 ```
 
-Subscription records store `payment_customer_id` — only Stripe populates this field (PayPal and IAP leave it empty).
+Renewal UI requires monthly/annual, an attached recurring customer reference, active/unexpired status; canceled plans lose the customer association. Older non-Stripe references may exist but do not prove automatic renewal.
 
 ---
 
@@ -132,9 +130,9 @@ All methods write a subscription record to the Supabase `public.user_subscriptio
 | `user_id` | Supabase auth UUID (legacy Directus numeric ids resolve through `user_id_map`) |
 | `type` | `monthly`, `annual`, `lifetime`, or `trial` |
 | `expires_on` | Expiry date (or `null` for lifetime) |
-| `payment_processor` | `stripe`, `paypal`, or `app-store` |
-| `payment_customer_id` | Stripe customer ID (empty for non-Stripe) |
-| `payment_id` | Payment ID (PayPal pay_id, Stripe session_id, Apple transaction_id) |
+| `payment_processor` | `stripe`, `paypal`, `app-store`, or `play-billing` |
+| `payment_customer_id` | Stripe recurring customer ID; historical rows may contain other identifiers |
+| `payment_id` | Payment ID (PayPal order/legacy payment ID, Stripe session/payment ID, Apple transaction ID, Google purchase token/order reference) |
 | `payment_date` | Date of payment |
 | `payment_email` | User's payment email |
 
@@ -165,8 +163,8 @@ All methods write a subscription record to the Supabase `public.user_subscriptio
 
 | Component | File | Purpose |
 |---|---|---|
-| Go Pro screen | `apps/mobile/app/(tabs)/(me)/go-pro.tsx` | Stripe, WeChat, Alipay, PayPal (lifetime) via Stripe Payment Links |
-| IAP | `apps/mobile/lib/iap.ts` | ✅ iOS `pro_go` (lifetime) — purchase + restore |
+| Go Pro screen | `apps/mobile/app/(tabs)/(me)/go-pro.tsx` | Native store billing, lifetime only |
+| IAP | `apps/mobile/lib/iap.ts` | ✅ iOS and Android `pro_go` (lifetime) — purchase + restore |
 
 ---
 
@@ -187,17 +185,13 @@ All methods write a subscription record to the Supabase `public.user_subscriptio
 - **WeChat/Alipay users on monthly/annual plans must manually re-purchase** when their plan expires. No recurring billing.
 - **iOS users cannot purchase monthly/annual plans** in-app. They must use the web (Stripe) for recurring plans. On the React Native app, non-lifetime iOS plans show an `OnlyLifetimePlan` message.
 - **PayPal users cannot purchase recurring plans.** Lifetime is the only option.
-- **React Native mobile has Apple IAP on iOS** (`pro_go`, lifetime). Its
-  non-IAP in-app browser checkout is being removed (SPEC-014); Android gets
-  Play Billing later.
+- **React Native mobile uses Apple IAP and Google Play Billing** (`pro_go`, lifetime); no in-app web checkout.
 
 ---
 
 ## Sale pricing
 
-Promotional pricing (currently the Mid-Autumn sale: 50% off lifetime) is
-described in [SPEC-014 § Mid-Autumn sale](../specs/014-subscription-payment-system.md)
-and [ADR-0048](../adr/0048-client-side-sale-window-gating.md). Two points matter
+Current promotional pricing is coupon-driven under [SPEC-112](../specs/112-coupon-driven-sales.md). The Mid-Autumn sale and ADR-0048 describe historical sale-window behavior. Two points matter
 for the plan/payment-method matrix above:
 
 - **A sale never changes which plans or payment methods are available.** It only
