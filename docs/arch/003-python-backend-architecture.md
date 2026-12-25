@@ -21,6 +21,8 @@
 > "Database: MySQL" lines below describe the legacy era. Flask CORS now also
 > allows `http://localhost:3100` (admin console, SPEC-060).
 
+> Proposed LLM observability, cost and cache changes are tracked in [SPEC-154](../specs/154-llm-cost-optimization.md); this architecture remains as-built.
+
 ## Tech Stack
 
 - **Framework**: Flask 2.x with Blueprints
@@ -119,6 +121,12 @@ Since ADR-0029 the per-language endpoints are gone: one registry (`LEMMATIZER_RE
 Engine per language is in ARCH-016; note Korean uses **Kiwi** (`kiwipiepy`, LGPL-3.0), which replaced KoNLPy/Okt in 2026-08.
 
 Each returns: `{ "md5_hash": [ {word, lemma, pos}, ... ] }` (unified endpoints return `{ "tokens": [...] }`).
+
+### Translation authorization boundary (owner decision, 2026-12-25)
+
+[SPEC-006](../specs/006-translation.md#authenticated-translation-access-owner-approved-2026-12-25), SPEC-021 and ADR-0067 require a verified account session before any public translation processing on `GET /translate`, `POST /translate`, `POST /translate_array` and `POST /watch/translate` (implementation/verification pending). Use the existing server-side token/session verifier before request body, canonical track, application cache/provider work; missing/invalid auth returns 401. No anonymous cache hit or client-supplied identity/UA exception. Existing valid signed-in free/Pro semantics and canonical preview/full limits remain. Guests may receive original public content including canonical watch ten-line source preview, not dynamic translation. Trusted direct Python translation helpers for authorized internal jobs remain unchanged; any future internal HTTP caller needs explicit verified service authorization and is never an anonymous proxy. Coordinate compatible authenticated web/mobile/extension clients and backend rollout; older unauthenticated traffic must fail closed. Do not log credentials or raw translation input.
+
+**Contextual paragraph-cache local implementation (2026-12-25; SPEC-154 §3b):** the additive authenticated `POST /translate_array` optional `paragraph_context` carries ordered stable source segment IDs/text, target IDs aligned with texts/forms and actual resource/revision when available. A new owner-scoped versioned local segment cache keys on exact canonical source-window content/order and compatible translation parameters; validated misses-only model outputs are atomically cached and reassembled to the existing response shape. All-hit requests avoid upstream; old/no-stable-context callers retain existing exact-request behavior. Canonical watch windows never exceed verified entitlement. Auth precedes cache; no raw prompt/output diagnostic logging or production migration is authorized. See SPEC-154 for browser E2E and quality/cost acceptance; this is in-progress local functionality, not an as-built production claim.
 
 ### Translation (`routes/translate.py`)
 
@@ -255,9 +263,11 @@ Each loader uses thread-local read-only SQLite connections (`threading.local()`)
 
 - Uses the OpenAI-compatible SDK. `LP_LLM_PROVIDER=deepseek` (default) points to `api.deepseek.com/v1`; `opencode-console` selects the paid OpenCode Console endpoint with `OPENCODE_API_KEY`. The current OpenCode DeepSeek V4.1 Flash model accepts text and image inputs, so the existing text and vision aliases map to `deepseek-v4.1-flash`.
 - `opencode-go` is a development-only compatibility setting (requires `FLASK_ENV=development`), not a production customer-inference route. It uses a truthful client identifier and a per-conversation session ID. Production requires an explicitly funded Console route or the existing DeepSeek route.
-- OpenCode completions (text, streaming and vision) fall back once to direct DeepSeek on missing primary credentials, connection/timeout failures, HTTP 401/402/408/429 or 5xx. `LP_LLM_DEEPSEEK_FALLBACK=0` disables this behavior. The original DeepSeek model alias and request are preserved; OpenCode-only headers are not forwarded. Invalid requests and policy refusals are not retried. For streaming, the fallback is allowed only before the first visible token; a partial stream fails through its existing error path and is not cached. OpenCode primary and fallback each use one SDK attempt with bounded connect/read timeouts. Logs record provider and error category, never credentials or payloads. Direct DeepSeek primary behavior is unchanged.
+- `deepinfra` is an explicitly owner-approved local pilot only (requires `FLASK_ENV=development`), using server-only `DEEPINFRA_API_KEY`, endpoint `https://api.deepinfra.com/v1/openai` and exact text/vision model `deepseek-ai/DeepSeek-V4.1-Flash-1214`. Existing default/vision aliases map to this model; a different explicit model stays on direct DeepSeek. Translate disabled thinking into DeepInfra's documented `reasoning_effort: "none"` using the installed SDK's `extra_body` field; retain original official parameters for fallback. No production provider switch.
+- OpenCode and DeepInfra completions (text, streaming and vision) fall back once to direct DeepSeek on missing primary credentials, connection/timeout failures, HTTP 401/402/408/429 or 5xx. `LP_LLM_DEEPSEEK_FALLBACK=0` disables this behavior. The original DeepSeek model alias and request are preserved; Provider-specific headers and reasoning-control parameters are not forwarded. Invalid requests and policy refusals are not retried. For streaming, the fallback is allowed only before the first visible token; a partial stream fails through its existing error path and is not cached. Non-direct primary and fallback each use one SDK attempt with bounded connect/read timeouts. Logs record provider and error category, never credentials or payloads. Direct DeepSeek primary behavior is unchanged.
 - The separately implemented DeepSeek reader Search and Fetch APIs still require `DEEPSEEK_API_KEY` and never use the selected completion provider. OpenCode has a separate hosted search API, not a hosted page-fetch equivalent.
 - Development verification (2026-12-25): uncached translation and streamed Ask AI both succeeded through OpenCode Go using the local Flask server and Brave Notes Reader; the production provider remains unchanged.
+- Development DeepInfra verification (2026-12-25): synthetic ordinary JSON, streaming, vision and an uncached isolated Flask `/chatgpt` request succeeded through the exact 1214 model with fallback disabled. The 1100×1600 synthetic page using the shared PDF prompt was transcribed with 1,560 input, 260 output and zero reasoning tokens; no customer material or production traffic was sent. See SPEC-154.
 - `ask(prompt)` — direct API call
 - `ask_with_cache(prompt)` — MD5-hashed disk cache in `cache/chatgpt/`
 - Used by: dictionary LLM fallback, ChatGPT explanations, story generation
@@ -413,9 +423,10 @@ Directus 8 is **legacy**: the video-content cutover completed (ADR-0021) and `ut
 | `SUPABASE_URL`, `SUPABASE_SECRET_KEY` | GoTrue admin access (account creation, email verification) |
 | `SUPABASE_JWT_SECRET` | Verifies access tokens in tests |
 | `DEEPSEEK_API_KEY` | Direct DeepSeek AI completions (default), dedicated reader search and fetch |
-| `LP_LLM_PROVIDER` | `deepseek` (default), `opencode-console` (paid), `opencode-go` (local development only) |
+| `LP_LLM_PROVIDER` | `deepseek` (default), `opencode-console` (paid), `opencode-go` and `deepinfra` (local development only) |
 | `OPENCODE_API_KEY` | OpenCode API key; server-only |
-| `LP_LLM_DEEPSEEK_FALLBACK` | `1` (default) enables one direct DeepSeek fallback for OpenCode completion failures; `0` disables |
+| `DEEPINFRA_API_KEY` | DeepInfra API key; server-only |
+| `LP_LLM_DEEPSEEK_FALLBACK` | `1` (default) enables one direct DeepSeek fallback for OpenCode or DeepInfra completion failures; `0` disables |
 | `DB_USER`, `DB_PASSWORD`, `DB_HOST`, `DB_NAME` | Legacy MySQL connection, only read by `utils_db.py` |
 | `FLASK_LIMITER_ENABLED` | Enable/disable rate limiting |
 | `AZURE_TRANSLATOR_KEY` | Azure Translator API key (alternative translation) |

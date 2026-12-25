@@ -12,6 +12,8 @@
   - `apps/mobile/STATUS.md` — web-reader notes "Still missing: page translation" (file deleted)
   - [SPEC-009: Reader Layout](./009-reader-layout.md)
 
+> Proposed demand-driven batching, visibility and cache improvements: [SPEC-154](154-llm-cost-optimization.md). **Owner-approved access amendment (2026-12-25):** [SPEC-006](006-translation.md#authenticated-translation-access-owner-approved-2026-12-25) now requires verified authentication for all dynamic translation requests. Guest preview retains original source lines (including the canonical first ten watch lines) but no dynamic translation; signed-in free/Pro translation maintains existing scope and alignment. Existing behavioral examples below are historical where they show anonymous translation, not permission for that flow.
+
 ---
 
 ## Overview
@@ -341,6 +343,14 @@ On 2026-12-23, fresh React hook mounts in jsdom used 60 numbered synthetic lines
 | Extension | Ten-line input, line 1 or 10 | 2 / 10 / 0 |
 
 Web and mobile started the priority batch twice. The mock counted starts even if subsequently aborted. These are hook experiments, not production billable calls or post-fix measurements. Repeat after implementation with delayed responses, out-of-bounds playheads and actual route handlers. A seek beyond the preview must never construct an out-of-range priority batch.
+
+### Context-aware paragraph-cache client amendment (2026-12-25; local implementation in progress)
+
+[SPEC-154 §3b](154-llm-cost-optimization.md#3b-initial-implementation-contract-and-browser-acceptance-owner-approved-2026-12-25-work-in-progress) introduces the optional authenticated `paragraph_context` batch envelope. A reader with stable semantic source order may pass a deterministic canonical source window and IDs/revision anchored to actual resource paragraphs rather than viewport page indices/current misses; `target_ids` align with the existing texts/forms. Keep older clients and unavailable-stable-context paths on the existing exact-batch contract. The backend translates only compatible cache misses with all required source context, validates and reassembles the original requested order; the UI's line/paragraph alignment, translation toggle, speech and source position do not change. Canonical watch scope is server-authorized, never widened by a caller-supplied context. Browser regression with a local authenticated synthetic reader confirms overlapping [1,2,3] then [3,4,5] reuses 3 and output asks only for 4/5, all-hit replay skips upstream, quality and layout retained, logout prevents work; no production claim from an isolated test.
+
+### Authentication-only translation display amendment (2026-12-25; implementation pending)
+
+Gate all translation scheduling and manual actions in web, mobile and extension on verified session readiness, including watch/subtitle search, notes/EPUB/PDF/image/web readers, corpus/dictionary context, review and dynamic metadata. Preserve original source content and static/authored text. A signed-out explicit Translate action offers sign-in; an ineligible automatic translation quietly does not request or show generated/cached text. Do not echo original source as a successful translation, repeatedly retry a 401 or bypass through a server-side proxy. Suppress/scope local cache by current authenticated session and discard stale in-flight results on logout/switch while preserving the original player/reader. A verified signed-in free track still uses the canonical ten-row prefix and signed-in Pro full track retains existing subscription checks. All generic and canonical watch translation backend request paths require auth before cache/provider/track work per SPEC-006. Release compatible authenticated clients before or with enforcement; old unauthenticated requests receive 401. Retest guest (zero translation starts), signed-in free/Pro, delayed auth, logout/race, failure and extension cues. Existing offline metrics below measured the earlier guest/free design; do not interpret them as a post-amendment anonymous allowance.
 
 ### Additive migration contract
 

@@ -8,6 +8,8 @@
 - **Created**: 2026-12-16
 - **ROADMAP Phase**: Cross-cutting (web deployment and operating costs)
 
+> Separate LLM provider billing and the December 21 translation traffic analysis: [SPEC-154](154-llm-cost-optimization.md). Edge invocation counts are not a measure of model billing. **Owner-approved mitigation (2026-12-25):** dynamic translation in every app now requires a verified authenticated session (SPEC-006; implementation/verification pending). Anonymous public routes and original ten-line watch preview remain indexable/usable where otherwise permitted, but no signed-out dynamic translation requests or upstream/cache work. Do not suppress normal SEO/public content, guess crawler identity from User-Agent, or treat Edge routing as the API auth boundary. Compare authenticated traffic and anonymous blocked requests separately after rollout.
+
 ## Outcome
 
 Keep team Edge Function usage below the 2M monthly allowance while preserving login, language routing, search indexing and navigation speed. Aim for **1.6M per cycle** to leave 20% headroom for bursts. This proposed target requires roughly 27% fewer invocations than the latest observed 2.2M. Use 51,600/day as an early warning over a 31-day cycle, not a daily traffic cap.
