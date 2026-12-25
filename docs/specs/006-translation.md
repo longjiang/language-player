@@ -19,7 +19,7 @@ Translation converts L2 (target language) text into the user's L1 (native langua
 
 ## API Endpoints
 
-All translation requests go to the Python Flask backend (`PYTHON_API_URL`).
+All translation requests go to the Python Flask backend (`PYTHON_API_URL`). The shared completion provider is configurable on Flask (ARCH-003); the translation request and response contract does not change.
 
 ### `POST /translate_array` — Batch Translation
 

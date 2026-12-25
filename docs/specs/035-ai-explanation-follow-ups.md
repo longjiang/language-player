@@ -21,6 +21,8 @@ one-tap preset follow-up buttons — **Inflection**, **Morphemes**,
 flow. Each preset streams a new explanation focused on that aspect of the
 looked-up word.
 
+The completion provider is selected by Flask (ARCH-003), including for streaming and multi-turn follow-ups; clients retain the same SSE contract. Dedicated reader web search and fetch are not part of this provider switch.
+
 ## Behavior
 
 - Each assistant reply has icon-only regenerate and copy buttons beneath it. They stay visible while a reply is streaming but are disabled until it finishes.

@@ -253,7 +253,10 @@ Each loader uses thread-local read-only SQLite connections (`threading.local()`)
 
 ### DeepSeek V4 Flash (`app_chatgpt.py`)
 
-- Uses OpenAI-compatible SDK pointed at `api.deepseek.com/v1`
+- Uses the OpenAI-compatible SDK. `LP_LLM_PROVIDER=deepseek` (default) points to `api.deepseek.com/v1`; `opencode-console` selects the paid OpenCode Console endpoint with `OPENCODE_API_KEY`. The current OpenCode DeepSeek V4.1 Flash model accepts text and image inputs, so the existing text and vision aliases map to `deepseek-v4.1-flash`.
+- `opencode-go` is a development-only compatibility setting (requires `FLASK_ENV=development`), not a production customer-inference route. It uses a truthful client identifier and a per-conversation session ID. It does not automatically fall back onto a different paid provider. Production requires an explicitly funded Console route or the existing DeepSeek route.
+- The separately implemented DeepSeek reader Search and Fetch APIs still require `DEEPSEEK_API_KEY` and never use the selected completion provider. OpenCode has a separate hosted search API, not a hosted page-fetch equivalent.
+- Development verification (2026-12-25): uncached translation and streamed Ask AI both succeeded through OpenCode Go using the local Flask server and Brave Notes Reader; the production provider remains unchanged.
 - `ask(prompt)` — direct API call
 - `ask_with_cache(prompt)` — MD5-hashed disk cache in `cache/chatgpt/`
 - Used by: dictionary LLM fallback, ChatGPT explanations, story generation
@@ -408,7 +411,9 @@ Directus 8 is **legacy**: the video-content cutover completed (ADR-0021) and `ut
 | `SUPABASE_DB_URL` | Postgres connection string for content + user data |
 | `SUPABASE_URL`, `SUPABASE_SECRET_KEY` | GoTrue admin access (account creation, email verification) |
 | `SUPABASE_JWT_SECRET` | Verifies access tokens in tests |
-| `DEEPSEEK_API_KEY` | DeepSeek V4 API key (for chat, dictionary LLM fallback, translation) |
+| `DEEPSEEK_API_KEY` | Direct DeepSeek AI completions (default), dedicated reader search and fetch |
+| `LP_LLM_PROVIDER` | `deepseek` (default), `opencode-console` (paid), `opencode-go` (local development only) |
+| `OPENCODE_API_KEY` | OpenCode API key; server-only |
 | `DB_USER`, `DB_PASSWORD`, `DB_HOST`, `DB_NAME` | Legacy MySQL connection, only read by `utils_db.py` |
 | `FLASK_LIMITER_ENABLED` | Enable/disable rate limiting |
 | `AZURE_TRANSLATOR_KEY` | Azure Translator API key (alternative translation) |
@@ -416,6 +421,8 @@ Directus 8 is **legacy**: the video-content cutover completed (ADR-0021) and `ut
 ---
 
 ## Dev Setup
+
+Downloaded `.nltk_data/` corpora and tokenizers are local runtime inputs for the word-frequency import scripts (`scripts/wf-shard.sh`, `scripts/wf-finish-remaining.sh`). They are ignored in Git; keep or restore the required NLTK data before rerunning the imports.
 
 ```bash
 cd zerotohero-python
