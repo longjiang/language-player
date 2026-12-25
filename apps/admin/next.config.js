@@ -24,7 +24,7 @@ const nextConfig = {
   async rewrites() {
     if (process.env.NODE_ENV !== 'development' || !loopback) return [];
     // Only existing admin browser endpoints. Flask still verifies tokens/roles.
-    return ['admin/:path*', 'affiliate/:path*', 'channels/:path*', 'videos/count', 'auth/refresh'].map(path => ({
+    return ['admin/:path*', 'affiliate/:path*', 'channels/:path*', 'tv-shows/:path*', 'talks/:path*', 'videos/count', 'auth/refresh'].map(path => ({
       source: '/api/python/' + path,
       destination: localBackend.replace(/\/$/, '') + '/' + path,
     }));

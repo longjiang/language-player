@@ -186,6 +186,16 @@ component) driven by `apps/admin/src/components/layout/nav-items.ts`, and uses
 of the bare `<AppHeader>`; `/login` keeps its own layout. UI primitives stay
 inside `apps/admin` (ADR-0003: UI components are not shared between apps).
 
+On phones and portrait iPads, collapse the sidebar into a left-aligned
+hamburger in the header. The button opens a modal, vertically scrollable
+left drawer with the same grouped links and current-page highlighting.
+Close on selection, Escape, outside interaction, or resizing into the wide
+layout; restore focus to the trigger. Show the persistent left sidebar
+when the viewport is at least 1100 CSS px wide or at least 1024 px wide and
+landscape. This preserves tablet landscape/desktop navigation while
+keeping the full content width in portrait; no horizontal scrolling nav row.
+
+
 ## Language safety
 
 Two rules, both aimed at the same failure: content filed under the wrong
