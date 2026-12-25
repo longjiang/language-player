@@ -26,7 +26,7 @@ export function LedgerSummary({ summary, compact = false }: { summary: Transacti
   if (compact) {
     const entries = Object.entries(summary.byCurrency);
     const primary: [string, TransactionSummary['byCurrency'][string]] | undefined = summary.usdTotals ? ['USD', summary.usdTotals] : entries.find(([currency]) => currency === 'USD') ?? entries[0];
-    const other = entries.filter(entry => entry !== primary);
+    const other = entries.filter(entry => entry[0] !== primary?.[0]);
     const renderCurrency = ([currency, totals]: [string, TransactionSummary['byCurrency'][string]], estimated = false) => (
         <div key={currency} className="rounded-lg border border-border bg-muted/20 p-3 sm:p-4">
           <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3">

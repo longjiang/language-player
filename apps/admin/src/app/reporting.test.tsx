@@ -95,3 +95,12 @@ it('shows combined estimated USD and the original foreign transaction amount', a
   expect(screen.getByText('≈ $9.00')).toBeTruthy();
   expect(screen.getAllByText('EUR 8.00').length).toBeGreaterThan(0);
 });
+
+
+it('omits redundant other-currency details when all records are USD', async () => {
+  const single = {count: 3, unverified: 0, byCurrency: {USD: totals}, usdTotals: totals, missingFx: 0};
+  api.mockResolvedValue(Response.json({summary: single, transactions: transactions.slice(0,3), total: 3, offset: 0}));
+  render(<TransactionsPage />);
+  await screen.findByText('$92.00');
+  expect(screen.queryByText(/label.other · label.ledger_currency/)).toBeNull();
+});
