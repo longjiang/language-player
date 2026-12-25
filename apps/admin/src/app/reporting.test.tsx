@@ -6,6 +6,8 @@ import { fetchTransactionsCsv } from '@/lib/transactions-api';
 import { transactionRangeBounds } from '@/lib/transaction-range';
 import { browserTimeZone } from '@/lib/timezone';
 import { reportRanges } from '@/types/analytics';
+import { MetricChart } from '@/components/analytics/metric-chart';
+import { HISTORICAL_PROMOTIONS, visiblePromotions } from '@/lib/historical-promotions';
 import HomePage from './page';
 import AnalyticsPage from './analytics/page';
 import TransactionsPage from './transactions/page';
@@ -182,4 +184,36 @@ it('links Analytics and Transactions ranges in both navigation directions', asyn
   render(<AnalyticsPage />);
   expect(screen.getAllByRole('combobox')[1]).toHaveProperty('value', 'year_2024');
   await waitFor(() => expect(String(api.mock.calls.at(-1)?.[0])).toContain('range=year_2024'));
+});
+
+it('applies a single-day Analytics custom range and shares it with Transactions', async () => {
+  api.mockImplementation(async url => String(url).includes('/admin/analytics?')
+    ? Response.json({ metric: 'signups', start: '2026-09-14', end: '2026-09-14', timezone: 'UTC', total: 12, averagePerDay: 12, days: [{ date: '2026-09-14', value: 12, count: 12 }] })
+    : Response.json({ summary, transactions, total: 4, offset: 0 }));
+  const first = render(<AnalyticsPage />);
+  fireEvent.change(screen.getAllByRole('combobox')[1]!, { target: { value: 'custom' } });
+  fireEvent.change(screen.getByLabelText('label.from'), { target: { value: '2026-09-14' } });
+  fireEvent.change(screen.getByLabelText('label.to'), { target: { value: '2026-09-14' } });
+  fireEvent.click(screen.getByRole('button', { name: 'action.apply' }));
+  await waitFor(() => expect(String(api.mock.calls.at(-1)?.[0])).toContain('range=custom'));
+  expect(String(api.mock.calls.at(-1)?.[0])).toContain('from=2026-09-14&to=2026-09-14');
+  first.unmount();
+  render(<TransactionsPage />);
+  expect(screen.getByRole('combobox')).toHaveProperty('value', 'custom');
+  await waitFor(() => expect(String(api.mock.calls.at(-1)?.[0])).toContain('from=2026-09-14&to=2026-09-14'));
+});
+
+it('shows the same historical campaign on both metrics and opens the exact period', async () => {
+  expect(HISTORICAL_PROMOTIONS).toHaveLength(24);
+  expect(visiblePromotions('2024-11-25', '2024-11-25').map(p => p.name)).toEqual(['Black Friday 2024']);
+  const days = [{ date: '2024-11-25', value: 42, count: 2 }];
+  const period = vi.fn();
+  const { rerender } = render(<MetricChart days={days} metric="revenue" onViewPromotion={period} />);
+  fireEvent.click(screen.getByRole('button', {name: 'Black Friday 2024 · 50% off'}));
+  expect(screen.getByRole('dialog')).toBeTruthy();
+  expect(screen.getByText('$84.50 / ¥608')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', {name: 'View period'}));
+  expect(period).toHaveBeenCalledWith({ from: '2024-11-24', to: '2024-12-03' });
+  rerender(<MetricChart days={days} metric="signups" onViewPromotion={period} />);
+  expect(screen.getByRole('button', {name: 'Black Friday 2024 · 50% off'})).toBeTruthy();
 });

@@ -12,7 +12,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { useReportRange } from '@/hooks/use-report-range';
+import { useReportRange, validReportBounds } from '@/hooks/use-report-range';
+import { Input } from '@/components/ui/input';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
+import { transactionRangeBounds } from '@/lib/transaction-range';
 import { useAuthReady } from '@/hooks/use-auth-ready';
 import { useT } from '@/hooks/use-t';
 import { fetchAnalytics } from '@/lib/analytics-api';
@@ -57,7 +60,17 @@ export default function AnalyticsPage() {
   const t = useT();
   const authReady = useAuthReady();
   const [metric, setMetric] = useState<AnalyticsMetric>('signups');
-  const [range, setRange] = useReportRange();
+  const [range, setRange, bounds, setCustomRange] = useReportRange();
+  const [customOpen, setCustomOpen] = useState(false);
+  const [draft, setDraft] = useState({ from: '', to: '' });
+  const from = bounds?.from;
+  const to = bounds?.to;
+  function selectRange(value: SignupRange) {
+    if (value !== 'custom') { setRange(value); return; }
+    const initial = bounds ?? transactionRangeBounds(range === 'all_time' ? 'last_7_days' : range, browserTimeZone());
+    setDraft(initial);
+    setCustomOpen(true);
+  }
   const [data, setData] = useState<AnalyticsSeries | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -76,7 +89,7 @@ export default function AnalyticsPage() {
       const timezone = browserTimeZone();
       log('analytics load', { metric, range, timezone });
       try {
-        const result = await fetchAnalytics(metric, range, timezone, controller.signal);
+        const result = await fetchAnalytics(metric, range, timezone, controller.signal, from && to ? { from, to } : null);
         if (cancelled) return;
         if (metric === 'revenue' && !result.summary?.byCurrency) throw new Error(t('error.general'));
         setData(result);
@@ -101,7 +114,7 @@ export default function AnalyticsPage() {
       cancelled = true;
       controller.abort();
     };
-  }, [authReady, metric, range, reloadKey, t]);
+  }, [authReady, metric, range, from, to, reloadKey, t]);
 
   const isRevenue = metric === 'revenue';
   const metricLabel = isRevenue ? t('label.ledger_net') + ' (USD)' : t('label.new_signups');
@@ -142,7 +155,7 @@ export default function AnalyticsPage() {
             <span className="mb-1 block text-xs font-medium text-muted-foreground">
               {t('label.range')}
             </span>
-            <Select value={range} onValueChange={(value) => setRange(value as SignupRange)}>
+            <Select value={range} onValueChange={(value) => selectRange(value as SignupRange)}>
               <SelectTrigger aria-label={t('label.range')}>
                 <SelectValue />
               </SelectTrigger>
@@ -152,11 +165,41 @@ export default function AnalyticsPage() {
                     {option.literal ? option.label : t(option.label)}
                   </SelectItem>
                 ))}
+                <SelectItem value="custom">{t('label.from')} / {t('label.to')}</SelectItem>
               </SelectContent>
             </Select>
+            {range === 'custom' && bounds && <button type="button" onClick={() => selectRange('custom')} className="mt-1 text-xs text-primary hover:underline">{bounds.from} – {bounds.to}</button>}
           </div>
         </div>
       </div>
+
+      <Dialog open={customOpen} onOpenChange={setCustomOpen}>
+        <DialogContent aria-describedby={undefined} className="w-[calc(100%-2rem)]">
+          <DialogHeader><DialogTitle>{t('label.range')}</DialogTitle></DialogHeader>
+          <form className="space-y-4" onSubmit={event => {
+            event.preventDefault();
+            if (!validReportBounds(draft)) return;
+            setCustomRange(draft);
+            setCustomOpen(false);
+          }}>
+            <div className="grid grid-cols-2 gap-3">
+              <label className="min-w-0 space-y-1 text-xs text-muted-foreground">
+                {t('label.from')}
+                <Input type="date" aria-label={t('label.from')} value={draft.from} max={draft.to || undefined}
+                  className="block min-w-0 max-w-full appearance-none text-left [&::-webkit-date-and-time-value]:text-left"
+                  onChange={event => setDraft(d => ({ ...d, from: event.target.value }))} />
+              </label>
+              <label className="min-w-0 space-y-1 text-xs text-muted-foreground">
+                {t('label.to')}
+                <Input type="date" aria-label={t('label.to')} value={draft.to} min={draft.from || undefined}
+                  className="block min-w-0 max-w-full appearance-none text-left [&::-webkit-date-and-time-value]:text-left"
+                  onChange={event => setDraft(d => ({ ...d, to: event.target.value }))} />
+              </label>
+            </div>
+            <DialogFooter><Button type="submit" disabled={!validReportBounds(draft)}>{t('action.apply')}</Button></DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
 
       {isRevenue && data?.metric === 'revenue' && data.summary?.byCurrency && (
         <Card className="mt-6"><CardContent className="pt-6">
@@ -222,6 +265,7 @@ export default function AnalyticsPage() {
                 key={`${data.metric}-${data.range}`}
                 days={data.days}
                 metric={data.metric}
+                onViewPromotion={setCustomRange}
               />
               {data.total === 0 && !data.days.some(day => day.count) && !Object.keys(data.summary?.byCurrency ?? {}).length && (
                 <p className="mt-2 text-center text-sm text-muted-foreground">

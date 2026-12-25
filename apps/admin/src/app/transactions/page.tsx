@@ -13,7 +13,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { useReportRange } from '@/hooks/use-report-range';
+import { useReportRange, validReportBounds } from '@/hooks/use-report-range';
 import { useAuthReady } from '@/hooks/use-auth-ready';
 import { LedgerSummary, EventLabel, money } from '@/components/analytics/ledger-summary';
 import { useT } from '@/hooks/use-t';
@@ -97,17 +97,18 @@ export default function TransactionsPage() {
   const [currency, setCurrency] = useState('');
   const [query, setQuery] = useState('');
   const [plan, setPlan] = useState<TransactionPlanFilter>('all');
-  const [sharedRange, setSharedRange] = useReportRange();
+  const [sharedRange, setSharedRange, sharedBounds, setSharedCustomRange] = useReportRange();
   const [customBounds, setCustomBounds] = useState<{ from: string; to: string; preset: SignupRange } | null>(null);
   const custom = customBounds?.preset === sharedRange ? customBounds : null;
   const range = custom ? 'custom' : sharedRange;
-  const { from, to } = custom ?? transactionRangeBounds(sharedRange, browserTimeZone());
+  const { from, to } = custom ?? sharedBounds ?? transactionRangeBounds(sharedRange, browserTimeZone());
   const [sort, setSort] = useState<TransactionSort>('date_desc');
   const [limit, setLimit] = useState(25);
   const [offset, setOffset] = useState(0);
-  const [priorSharedRange, setPriorSharedRange] = useState(sharedRange);
-  if (priorSharedRange !== sharedRange) {
-    setPriorSharedRange(sharedRange);
+  const sharedKey = sharedRange + (sharedBounds ? '|' + sharedBounds.from + '|' + sharedBounds.to : '');
+  const [priorSharedRange, setPriorSharedRange] = useState(sharedKey);
+  if (priorSharedRange !== sharedKey) {
+    setPriorSharedRange(sharedKey);
     setOffset(0);
     setCustomBounds(null);
   }
@@ -181,8 +182,13 @@ export default function TransactionsPage() {
     setPlan(next.plan);
     setLimit(next.limit);
     if (changedDates) {
-      setCustomBounds(next.from || next.to ? { from: next.from, to: next.to, preset: sharedRange } : null);
-      if (!next.from && !next.to) setSharedRange('all_time');
+      if (validReportBounds(next)) {
+        setCustomBounds(null);
+        setSharedCustomRange({ from: next.from, to: next.to });
+      } else {
+        setCustomBounds(next.from || next.to ? { from: next.from, to: next.to, preset: sharedRange } : null);
+        if (!next.from && !next.to) setSharedRange('all_time');
+      }
     }
     setOffset(0);
     setData(null);

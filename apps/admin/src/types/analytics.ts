@@ -7,7 +7,7 @@
 export type AnalyticsMetric = 'signups' | 'revenue';
 
 /** Range keys accepted by the backend (mirrored in `SIGNUP_RANGES`). */
-export type SignupRange = 'last_7_days' | 'this_month' | 'this_year' | 'last_30_days' | 'all_time' | `year_${number}`;
+export type SignupRange = 'last_7_days' | 'this_month' | 'this_year' | 'last_30_days' | 'all_time' | `year_${number}` | 'custom';
 
 /** One day bucket. Dates are ISO `YYYY-MM-DD` in the requested timezone. */
 export interface AnalyticsPoint {

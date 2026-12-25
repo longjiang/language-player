@@ -327,4 +327,8 @@ The admin home Revenue tab shares SPEC-101 totals by currency. Chart daily USD n
 
 ### Shared reporting window
 
-Analytics and Transactions share a browser-persisted preset, default Last 7 days. Completed calendar years from 2022 onward appear as numeric choices (2025, 2024, 2023, 2022 in 2026), covering Jan 1–Dec 31 for both signups and revenue. New years become available automatically. Transaction-only custom date filters do not change the shared preset.
+Analytics and Transactions share a browser-persisted preset, default Last 7 days. Completed calendar years from 2022 onward appear as numeric choices (2025, 2024, 2023, 2022 in 2026), covering Jan 1–Dec 31 for both signups and revenue. New years become available automatically. Both pages share complete custom From/To date windows, including a single day. The Analytics endpoint accepts range=custom with inclusive ISO from/to dates (maximum ten years); incomplete transaction-only date bounds remain local.
+
+### Promotion annotations
+
+Both signup and revenue charts shade the 24 documented lifetime-only promotion windows in ARCH-015 (advertised/configured dates, not assumed deployment logs). The 2026 Black Friday overlay uses the confirmed redemption interval, not the unknown exact featured interval. Bands clip to the selected range; labels are tappable and show campaign name, dates, product, discount, native offered prices and evidence caveats. View period sets the shared custom From/To window for both Analytics and Transactions. Annotations do not change any financial or signup calculations. The read-only chart calendar in historical-promotions.ts mirrors ARCH-015 and must be updated when its source changes.

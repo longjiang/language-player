@@ -1,5 +1,8 @@
 'use client';
 
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
+import { visiblePromotions, type HistoricalPromotion } from '@/lib/historical-promotions';
 import { useT } from '@/hooks/use-t';
 import {
   areaPath,
@@ -22,6 +25,7 @@ const MAX_X_LABELS = 7;
 interface MetricChartProps {
   days: AnalyticsPoint[];
   metric: AnalyticsMetric;
+  onViewPromotion?: (bounds: { from: string; to: string }) => void;
 }
 
 function formatUsd(value: number): string {
@@ -54,11 +58,12 @@ function compactUsd(value: number): string {
  * No chart dependency; colors come from semantic tokens and the curve uses
  * monotone cubic interpolation so a non-negative series cannot dip below zero.
  */
-export function MetricChart({ days, metric }: MetricChartProps) {
+export function MetricChart({ days, metric, onViewPromotion }: MetricChartProps) {
   const t = useT();
   const rawId = useId();
   const gradientId = `metric-gradient-${rawId.replace(/[^a-zA-Z0-9_-]/g, '')}`;
   const [active, setActive] = useState<number | null>(null);
+  const [promotion, setPromotion] = useState<HistoricalPromotion | null>(null);
 
   const label = metric === 'revenue' ? t('label.ledger_net') + ' (USD)' : t('label.new_signups');
   const formatValue = metric === 'revenue' ? formatUsd : formatCount;
@@ -89,6 +94,24 @@ export function MetricChart({ days, metric }: MetricChartProps) {
 
   const labelIndices = useMemo(() => pickLabelIndices(days.length, MAX_X_LABELS), [days.length]);
 
+  const bands = useMemo(() => {
+    if (!days.length) return [];
+    const step = PLOT_WIDTH / Math.max(1, days.length - 1);
+    const lanes: number[] = [];
+    return visiblePromotions(days[0]!.date, days[days.length - 1]!.date).map(item => {
+      const first = days.findIndex(day => day.date >= item.start);
+      let last = days.length - 1;
+      while (last > 0 && days[last]!.date > item.end) last--;
+      const left = days.length === 1 ? PADDING.left : Math.max(PADDING.left, PADDING.left + first * step - step / 2);
+      const right = days.length === 1 ? WIDTH - PADDING.right : Math.min(WIDTH - PADDING.right, PADDING.left + last * step + step / 2);
+      const center = (left + right) / 2;
+      let lane = lanes.findIndex(x => center - x >= 50);
+      if (lane < 0) lane = lanes.length;
+      lanes[lane] = center;
+      return { item, left, width: Math.max(1, right - left), center, lane };
+    });
+  }, [days]);
+
   if (points.length === 0) return null;
 
   const baselineY = PADDING.top + PLOT_HEIGHT;
@@ -112,6 +135,20 @@ export function MetricChart({ days, metric }: MetricChartProps) {
   return (
     <div className="-mx-1 overflow-x-auto px-1">
       <div className="relative min-w-[640px]" onPointerLeave={() => setActive(null)}>
+        {bands.length > 0 && (
+          <div className="relative" style={{ height: (1 + Math.max(...bands.map(band => band.lane))) * 25 }}>
+            {bands.map(band => (
+              <button key={band.item.name} type="button"
+                title={band.item.name + ' · ' + band.item.discount + '%'}
+                aria-label={band.item.name + ' · ' + band.item.discount + '% off'}
+                onClick={() => { setActive(null); setPromotion(band.item); }}
+                className="absolute -translate-x-1/2 rounded border border-amber-500/60 bg-amber-100 px-1.5 py-0.5 text-[10px] font-medium text-amber-950 hover:bg-amber-200 dark:bg-amber-950 dark:text-amber-100"
+                style={{ left: `${band.center / WIDTH * 100}%`, top: band.lane * 25 }}>
+                {band.item.discount}%
+              </button>
+            ))}
+          </div>
+        )}
         <svg
           viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
           className="h-auto w-full"
@@ -125,6 +162,11 @@ export function MetricChart({ days, metric }: MetricChartProps) {
             </linearGradient>
           </defs>
 
+          {bands.map(band => (
+            <rect key={band.item.name} x={band.left} y={PADDING.top} width={band.width} height={PLOT_HEIGHT}
+              className="fill-amber-500/20 stroke-amber-500/45" strokeWidth={1}
+              strokeDasharray={band.item.uncertain ? '3 3' : undefined} aria-hidden="true" />
+          ))}
           {scale.ticks.map((tick) => {
             const y = baselineY - ((tick - scale.min) / scale.span) * PLOT_HEIGHT;
             return (
@@ -221,6 +263,32 @@ export function MetricChart({ days, metric }: MetricChartProps) {
           </div>
         )}
       </div>
+      <Dialog open={promotion !== null} onOpenChange={open => { if (!open) setPromotion(null); }}>
+        <DialogContent className="w-[calc(100%-2rem)] max-h-[85dvh] overflow-y-auto">
+          {promotion && <>
+            <DialogHeader>
+              <DialogTitle>{promotion.name}</DialogTitle>
+              <DialogDescription>{promotion.documentedPeriod}</DialogDescription>
+            </DialogHeader>
+            <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
+              <dt className="text-muted-foreground">{t('label.product')}</dt><dd>{t('plan.lifetime')} Pro</dd>
+              <dt className="text-muted-foreground">{t('label.discount')}</dt><dd>{promotion.discount}%</dd>
+              <dt className="text-muted-foreground">{t('pricing.price')}</dt><dd>{promotion.offer}</dd>
+              <dt className="text-muted-foreground">{t('label.range')}</dt><dd>{promotion.start} – {promotion.end}</dd>
+            </dl>
+            <div className="rounded-md bg-muted/50 p-3 text-xs text-muted-foreground space-y-2">
+              <p>ARCH-015: {promotion.evidence}</p>
+              <p>Observed matching captures (Stripe / PayPal): {promotion.observed}. These dates and matches are historical evidence, not proof of exact deployment timing or campaign-attributed revenue.</p>
+            </div>
+            {onViewPromotion && <DialogFooter>
+              <Button onClick={() => {
+                onViewPromotion({ from: promotion.start, to: promotion.end });
+                setPromotion(null);
+              }}>View period</Button>
+            </DialogFooter>}
+          </>}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

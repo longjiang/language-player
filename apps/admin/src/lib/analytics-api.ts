@@ -25,8 +25,13 @@ export async function fetchAnalytics(
   range: SignupRange,
   timezone: string,
   signal?: AbortSignal,
+  bounds?: { from: string; to: string } | null,
 ): Promise<AnalyticsSeries> {
   const params = new URLSearchParams({ metric, range, tz: timezone });
+  if (range === 'custom' && bounds) {
+    params.set('from', bounds.from);
+    params.set('to', bounds.to);
+  }
   const url = `${PYTHON_API_URL}/admin/analytics?${params.toString()}`;
   log('analytics request', { metric, range, timezone });
 
