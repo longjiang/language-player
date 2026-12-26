@@ -979,7 +979,7 @@ At Zero to Hero we consider privacy to be a very important matter and as such we
 
 * Account information: your name, email address, password, language preferences and learning level.
 * Learning data: saved words, phrases, review progress, notes, playlists, liked videos, watch history, books and reading progress.
-* Content you upload or create: custom media, EPUB files, and text you ask us to translate or explain.
+* Content you upload or create: custom media, EPUB and PDF files, images, and text you ask us to translate, explain or use in learning features.
 * Payment information: when you purchase a subscription, payment is processed by Stripe, PayPal, the Apple App Store or Google Play. We receive confirmation and subscription details, but we generally do not store your full card number.
 
 **Information collected automatically:**
@@ -1019,9 +1019,11 @@ We share personal information only with service providers who help us operate th
 
 * hosting and database providers, including Supabase;
 * payment processors, including Stripe, PayPal, the Apple App Store and Google Play;
-* translation and AI providers, including DeepSeek, when you use translation or AI explanation features;
+* translation, optical character recognition (OCR) and AI service providers, including DeepSeek and DeepInfra, when you use translation, AI explanation, vocabulary/review/test or image and document recognition features. We may send relevant text, subtitle excerpts and surrounding context, submitted images or PDF page images, and inputs needed for explanations or learning exercises, as applicable, to provide the requested feature;
 * analytics providers, including Google Analytics;
 * video platforms, including YouTube and Google, when you watch embedded videos.
+
+These service providers may process information outside Canada, including in the United States, where it may be subject to local laws. We use contractual and technical safeguards appropriate to the processing and seek to limit information shared to what is needed to provide the requested feature. Provider processing and retention practices are subject to their applicable terms and privacy policies; our own application caching and retention practices are separate. For more information, see [DeepInfra's Privacy Policy](https://deepinfra.com/privacy) and [DeepSeek's Privacy Policy](https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html).
 
 We will not use or disclose personal information for purposes other than that for which it was collected, unless it is with your consent, if it is permitted or required by law, or you violate our Terms of Use.
 
@@ -2495,7 +2497,7 @@ Language Player يبث البرامج المباشرة من القنوات ال�
 
 * معلومات الحساب: اسمك وعنوان بريدك الإلكتروني وكلمة المرور وتفضيلات اللغة ومستوى التعلم.
 * بيانات التعلم: الكلمات والعبارات المحفوظة وتقدم المراجعة والملاحظات وقوائم التشغيل والفيديوهات المعجب بها وسجل المشاهدة والكتب وتقدم القراءة.
-* المحتوى الذي ترفعه أو تنشئه: الوسائط المخصصة وملفات EPUB والنص الذي تطلب منا ترجمته أو شرحه.
+* المحتوى الذي ترفعه أو تنشئه: الوسائط المخصصة وملفات EPUB وPDF والصور والنصوص التي تطلب منا ترجمتها أو شرحها أو استخدامها في ميزات التعلم.
 * معلومات الدفع: عند شرائك اشتراكًا، تتم معالجة الدفع بواسطة Stripe أو PayPal أو Apple App Store أو Google Play. نتلقى تأكيدًا وتفاصيل الاشتراك، لكننا عمومًا لا نخزن رقم بطاقتك الكامل.
 
 **المعلومات التي يتم جمعها تلقائيًا:**
@@ -2535,9 +2537,11 @@ Language Player يبث البرامج المباشرة من القنوات ال�
 
 * مزودو الاستضافة وقواعد البيانات، بما في ذلك Supabase؛
 * معالجا المدفوعات، بما في ذلك Stripe وPayPal وApple App Store وGoogle Play؛
-* مزودو الترجمة والذكاء الاصطناعي، بما في ذلك DeepSeek، عند استخدامك ميزات الترجمة أو شرح الذكاء الاصطناعي؛
+* مزودو خدمات الترجمة والتعرّف البصري على الحروف (OCR) والذكاء الاصطناعي، بما في ذلك DeepSeek وDeepInfra، عند استخدامك ميزات الترجمة أو الشرح بالذكاء الاصطناعي أو المفردات والمراجعة والاختبارات أو التعرّف على الصور والمستندات. قد نرسل النصوص ذات الصلة ومقتطفات الترجمة المصاحبة والسياق المحيط والصور المقدمة أو صور صفحات PDF والمدخلات اللازمة للشروحات أو تمارين التعلم، حسب الاقتضاء، لتوفير الميزة المطلوبة؛
 * مزودو التحليلات، بما في ذلك Google Analytics؛
 * منصات الفيديو، بما في ذلك YouTube وGoogle، عند مشاهدة فيديوهات مدمجة.
+
+قد يعالج مزودو الخدمات هؤلاء المعلومات خارج كندا، بما في ذلك الولايات المتحدة، حيث قد تخضع للقوانين المحلية. نستخدم ضمانات تعاقدية وتقنية مناسبة للمعالجة ونسعى إلى حصر المعلومات التي نشاركها فيما يلزم لتوفير الميزة المطلوبة. تخضع ممارسات المعالجة والاحتفاظ لدى المزودين لشروطهم وسياسات الخصوصية المعمول بها؛ أما ممارسات التخزين المؤقت والاحتفاظ في تطبيقنا فهي منفصلة. لمزيد من المعلومات، راجع [سياسة خصوصية DeepInfra](https://deepinfra.com/privacy) و[سياسة خصوصية DeepSeek](https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html).
 
 لن نستخدم المعلومات الشخصية أو نكشف عنها لأغراض أخرى غير تلك التي تم جمعها من أجلها، إلا بموافقتك، أو إذا كان ذلك مسموحًا به أو مطلوبًا بموجب القانون، أو إذا انتهكت شروط الاستخدام الخاصة بنا.
 
@@ -3986,7 +3990,7 @@ Bei Zero to Hero betrachten wir die Privatsphäre als sehr wichtiges Anliegen un
 
 * Kontodaten: Ihr Name, Ihre E-Mail-Adresse, Ihr Passwort, Ihre Sprachpräferenzen und Ihr Lernniveau.
 * Lerndaten: gespeicherte Wörter, Ausdrücke, Fortschrittsübersicht, Notizen, Wiedergabelisten, gemochte Videos, Anzeigeverlauf, Bücher und Lesefortschritt.
-* Inhalte, die Sie hochladen oder erstellen: benutzerdefinierte Medien, EPUB-Dateien und Texte, die Sie uns zum Übersetzen oder Erklären auffordern.
+* Inhalte, die Sie hochladen oder erstellen: benutzerdefinierte Medien, EPUB- und PDF-Dateien, Bilder und Texte, die wir auf Ihre Bitte hin übersetzen, erklären oder in Lernfunktionen verwenden sollen.
 * Zahlungsinformationen: Wenn Sie ein Abonnement erwerben, wird die Zahlung über Stripe, PayPal, den Apple App Store oder Google Play abgewickelt. Wir erhalten eine Bestätigung und Abonnementdetails, speichern jedoch in der Regel nicht Ihre vollständige Kartennummer.
 
 **Automatisch gesammelte Informationen:**
@@ -4026,9 +4030,11 @@ Wir geben personenbezogene Daten nur an Dienstleister weiter, die uns beim Betri
 
 * Hosting- und Datenbankanbieter, einschließlich Supabase;
 * Zahlungsabwickler, einschließlich Stripe, PayPal, den Apple App Store und Google Play;
-* Übersetzungs- und KI-Anbieter, einschließlich DeepSeek, wenn Sie Übersetzungs- oder KI-Erklärungsfunktionen nutzen;
+* Anbieter von Übersetzungsdiensten, optischer Zeichenerkennung (OCR) und KI-Diensten, einschließlich DeepSeek und DeepInfra, wenn Sie Übersetzungs-, KI-Erklärungs-, Vokabel-, Wiederholungs-, Test- oder Bild- und Dokumenterkennungsfunktionen nutzen. Zur Bereitstellung der gewünschten Funktion können wir je nach Bedarf relevante Texte, Untertitelausschnitte und deren Kontext, eingereichte Bilder oder Bilder von PDF-Seiten sowie Eingaben für Erklärungen oder Lernübungen übermitteln;
 * Analyseanbieter, einschließlich Google Analytics;
 * Videoplattformen, einschließlich YouTube und Google, wenn Sie eingebettete Videos ansehen.
+
+Diese Dienstleister können Informationen außerhalb Kanadas, einschließlich in den Vereinigten Staaten, verarbeiten, wo sie den örtlichen Gesetzen unterliegen können. Wir verwenden der Verarbeitung angemessene vertragliche und technische Schutzmaßnahmen und bemühen uns, die weitergegebenen Informationen auf das für die gewünschte Funktion Erforderliche zu beschränken. Die Verarbeitungs- und Aufbewahrungspraktiken der Anbieter unterliegen ihren geltenden Bedingungen und Datenschutzrichtlinien; die Cache- und Aufbewahrungspraktiken unserer eigenen Anwendung sind davon getrennt. Weitere Informationen finden Sie in [Datenschutzrichtlinie von DeepInfra](https://deepinfra.com/privacy) und [Datenschutzrichtlinie von DeepSeek](https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html).
 
 Wir werden personenbezogene Daten nicht für andere Zwecke verwenden oder offenlegen als für diejenigen, für die sie gesammelt wurden, es sei denn, Sie stimmen zu, es ist gesetzlich erlaubt oder erforderlich, oder Sie verstoßen gegen unsere Nutzungsbedingungen.
 
@@ -5605,7 +5611,7 @@ At Zero to Hero we consider privacy to be a very important matter and as such we
 
 * Account information: your name, email address, password, language preferences and learning level.
 * Learning data: saved words, phrases, review progress, notes, playlists, liked videos, watch history, books and reading progress.
-* Content you upload or create: custom media, EPUB files, and text you ask us to translate or explain.
+* Content you upload or create: custom media, EPUB and PDF files, images, and text you ask us to translate, explain or use in learning features.
 * Payment information: when you purchase a subscription, payment is processed by Stripe, PayPal, the Apple App Store or Google Play. We receive confirmation and subscription details, but we generally do not store your full card number.
 
 **Information collected automatically:**
@@ -5645,9 +5651,11 @@ We share personal information only with service providers who help us operate th
 
 * hosting and database providers, including Supabase;
 * payment processors, including Stripe, PayPal, the Apple App Store and Google Play;
-* translation and AI providers, including DeepSeek, when you use translation or AI explanation features;
+* translation, optical character recognition (OCR) and AI service providers, including DeepSeek and DeepInfra, when you use translation, AI explanation, vocabulary/review/test or image and document recognition features. We may send relevant text, subtitle excerpts and surrounding context, submitted images or PDF page images, and inputs needed for explanations or learning exercises, as applicable, to provide the requested feature;
 * analytics providers, including Google Analytics;
 * video platforms, including YouTube and Google, when you watch embedded videos.
+
+These service providers may process information outside Canada, including in the United States, where it may be subject to local laws. We use contractual and technical safeguards appropriate to the processing and seek to limit information shared to what is needed to provide the requested feature. Provider processing and retention practices are subject to their applicable terms and privacy policies; our own application caching and retention practices are separate. For more information, see [DeepInfra's Privacy Policy](https://deepinfra.com/privacy) and [DeepSeek's Privacy Policy](https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html).
 
 We will not use or disclose personal information for purposes other than that for which it was collected, unless it is with your consent, if it is permitted or required by law, or you violate our Terms of Use.
 
@@ -7111,7 +7119,7 @@ En Zero to Hero consideramos que la privacidad es un asunto muy importante y, co
 
 * Información de cuenta: su nombre, dirección de correo electrónico, contraseña, preferencias de idioma y nivel de aprendizaje.
 * Datos de aprendizaje: palabras guardadas, frases, progreso de repaso, notas, listas de reproducción, videos que le gustan, historial de visualización, libros y progreso de lectura.
-* Contenido que usted sube o crea: medios personalizados, archivos EPUB y texto que nos pide traducir o explicar.
+* Contenido que usted sube o crea: medios personalizados, archivos EPUB y PDF, imágenes y textos que nos pide traducir, explicar o utilizar en funciones de aprendizaje.
 * Información de pago: cuando compra una suscripción, el pago es procesado por Stripe, PayPal, Apple App Store o Google Play. Recibimos confirmación y detalles de la suscripción, pero generalmente no almacenamos el número completo de su tarjeta.
 
 **Información recopilada automáticamente:**
@@ -7151,9 +7159,11 @@ Compartimos información personal solo con proveedores de servicios que nos ayud
 
 * proveedores de alojamiento y bases de datos, incluido Supabase;
 * procesadores de pago, incluidos Stripe, PayPal, Apple App Store y Google Play;
-* proveedores de traducción e IA, incluido DeepSeek, cuando utiliza funciones de traducción o explicación con IA;
+* proveedores de servicios de traducción, reconocimiento óptico de caracteres (OCR) e IA, incluidos DeepSeek y DeepInfra, cuando utiliza funciones de traducción, explicación con IA, vocabulario, repaso, pruebas o reconocimiento de imágenes y documentos. Podemos enviar texto pertinente, fragmentos de subtítulos y su contexto, imágenes enviadas o imágenes de páginas PDF y datos necesarios para explicaciones o ejercicios de aprendizaje, según corresponda, para proporcionar la función solicitada;
 * proveedores de analítica, incluido Google Analytics;
 * plataformas de video, incluidos YouTube y Google, cuando ve videos incrustados.
+
+Estos proveedores pueden tratar información fuera de Canadá, incluso en los Estados Unidos, donde puede quedar sujeta a las leyes locales. Utilizamos salvaguardas contractuales y técnicas adecuadas al tratamiento y procuramos limitar la información compartida a la necesaria para proporcionar la función solicitada. Las prácticas de tratamiento y conservación de los proveedores se rigen por sus condiciones y políticas de privacidad aplicables; las prácticas de almacenamiento en caché y conservación de nuestra aplicación son independientes. Para más información, consulte [Política de privacidad de DeepInfra](https://deepinfra.com/privacy) y [Política de privacidad de DeepSeek](https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html).
 
 No utilizaremos ni divulgaremos información personal para fines distintos de aquellos para los que fue recopilada, a menos que sea con su consentimiento, si está permitido o es requerido por la ley, o si usted viola nuestros Términos de Uso.
 
@@ -8602,7 +8612,7 @@ Chez Zero to Hero, nous considérons la confidentialité comme une question trè
 
 * Informations de compte : votre nom, adresse électronique, mot de passe, préférences linguistiques et niveau d'apprentissage.
 * Données d'apprentissage : mots enregistrés, expressions, progression des révisions, notes, listes de lecture, vidéos aimées, historique de visionnage, livres et progression de lecture.
-* Contenu que vous téléversez ou créez : médias personnalisés, fichiers EPUB et texte que vous nous demandez de traduire ou d'expliquer.
+* Contenu que vous téléversez ou créez : médias personnalisés, fichiers EPUB et PDF, images et textes que vous nous demandez de traduire, d'expliquer ou d'utiliser dans des fonctionnalités d'apprentissage.
 * Informations de paiement : lorsque vous achetez un abonnement, le paiement est traité par Stripe, PayPal, l'App Store d'Apple ou Google Play. Nous recevons une confirmation et des détails d'abonnement, mais nous ne stockons généralement pas votre numéro de carte complet.
 
 **Renseignements collectés automatiquement :**
@@ -8642,9 +8652,11 @@ Nous partageons les renseignements personnels uniquement avec des fournisseurs d
 
 * les fournisseurs d'hébergement et de bases de données, y compris Supabase ;
 * les processeurs de paiement, y compris Stripe, PayPal, l'App Store d'Apple et Google Play ;
-* les fournisseurs de traduction et d'IA, y compris DeepSeek, lorsque vous utilisez les fonctionnalités de traduction ou d'explication par IA ;
+* les fournisseurs de services de traduction, de reconnaissance optique de caractères (OCR) et d'IA, notamment DeepSeek et DeepInfra, lorsque vous utilisez les fonctions de traduction, d'explication par IA, de vocabulaire, de révision, de test ou de reconnaissance d'images et de documents. Nous pouvons transmettre, selon le cas, les textes pertinents, des extraits de sous-titres et leur contexte, les images soumises ou les images de pages PDF, ainsi que les données nécessaires aux explications ou exercices d'apprentissage, afin de fournir la fonctionnalité demandée ;
 * les fournisseurs d'analytique, y compris Google Analytics ;
 * les plateformes vidéo, y compris YouTube et Google, lorsque vous regardez des vidéos intégrées.
+
+Ces prestataires peuvent traiter des informations hors du Canada, notamment aux États-Unis, où celles-ci peuvent être soumises aux lois locales. Nous utilisons des garanties contractuelles et techniques adaptées au traitement et cherchons à limiter les informations partagées à celles nécessaires à la fonctionnalité demandée. Les pratiques de traitement et de conservation des prestataires sont soumises à leurs conditions et politiques de confidentialité applicables ; les pratiques de mise en cache et de conservation de notre propre application sont distinctes. Pour en savoir plus, consultez [Politique de confidentialité de DeepInfra](https://deepinfra.com/privacy) et [Politique de confidentialité de DeepSeek](https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html).
 
 Nous n'utiliserons ni ne divulguerons les renseignements personnels à des fins autres que celles pour lesquelles ils ont été collectés, sauf avec votre consentement, si cela est permis ou requis par la loi, ou si vous violez nos Conditions d'utilisation.
 
@@ -10093,7 +10105,7 @@ Di Zero to Hero, kami menganggap privasi sebagai hal yang sangat penting dan ole
 
 * Informasi akun: nama Anda, alamat email, kata sandi, preferensi bahasa, dan tingkat pembelajaran.
 * Data pembelajaran: kata-kata yang disimpan, frasa, kemajuan ulasan, catatan, daftar putar, video yang disukai, riwayat tontonan, buku, dan kemajuan membaca.
-* Konten yang Anda unggah atau buat: media khusus, file EPUB, dan teks yang Anda minta untuk kami terjemahkan atau jelaskan.
+* Konten yang Anda unggah atau buat: media khusus, file EPUB dan PDF, gambar, serta teks yang Anda minta untuk kami terjemahkan, jelaskan, atau gunakan dalam fitur pembelajaran.
 * Informasi pembayaran: ketika Anda membeli langganan, pembayaran diproses oleh Stripe, PayPal, Apple App Store, atau Google Play. Kami menerima konfirmasi dan detail langganan, tetapi kami umumnya tidak menyimpan nomor kartu lengkap Anda.
 
 **Informasi yang dikumpulkan secara otomatis:**
@@ -10133,9 +10145,11 @@ Kami hanya berbagi informasi pribadi dengan penyedia layanan yang membantu kami 
 
 * penyedia hosting dan basis data, termasuk Supabase;
 * pemroses pembayaran, termasuk Stripe, PayPal, Apple App Store, dan Google Play;
-* penyedia terjemahan dan AI, termasuk DeepSeek, ketika Anda menggunakan fitur terjemahan atau penjelasan AI;
+* penyedia layanan penerjemahan, pengenalan karakter optik (OCR), dan AI, termasuk DeepSeek dan DeepInfra, saat Anda menggunakan fitur penerjemahan, penjelasan AI, kosakata, ulasan, tes, atau pengenalan gambar dan dokumen. Kami dapat mengirimkan teks yang relevan, kutipan takarir dan konteks sekitarnya, gambar yang dikirimkan atau gambar halaman PDF, serta masukan yang diperlukan untuk penjelasan atau latihan pembelajaran, sebagaimana berlaku, guna menyediakan fitur yang diminta;
 * penyedia analitik, termasuk Google Analytics;
 * platform video, termasuk YouTube dan Google, ketika Anda menonton video yang disematkan.
+
+Penyedia layanan ini dapat memproses informasi di luar Kanada, termasuk di Amerika Serikat, tempat informasi tersebut mungkin tunduk pada hukum setempat. Kami menggunakan perlindungan kontraktual dan teknis yang sesuai dengan pemrosesan dan berupaya membatasi informasi yang dibagikan pada yang diperlukan untuk menyediakan fitur yang diminta. Praktik pemrosesan dan penyimpanan penyedia tunduk pada ketentuan dan kebijakan privasi yang berlaku bagi mereka; praktik cache dan penyimpanan aplikasi kami sendiri terpisah. Untuk informasi lebih lanjut, lihat [Kebijakan Privasi DeepInfra](https://deepinfra.com/privacy) dan [Kebijakan Privasi DeepSeek](https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html).
 
 Kami tidak akan menggunakan atau mengungkapkan informasi pribadi untuk tujuan selain dari tujuan pengumpulannya, kecuali dengan persetujuan Anda, jika diizinkan atau diwajibkan oleh hukum, atau Anda melanggar Ketentuan Penggunaan kami.
 
@@ -11584,7 +11598,7 @@ Presso Zero to Hero consideriamo la privacy una questione molto importante e per
 
 * Informazioni sull'account: nome, indirizzo email, password, preferenze linguistiche e livello di apprendimento.
 * Dati di apprendimento: parole salvate, frasi, progressi di ripasso, note, playlist, video graditi, cronologia di visione, libri e progressi di lettura.
-* Contenuti che carichi o crei: contenuti multimediali personalizzati, file EPUB e testo che ci chiedi di tradurre o spiegare.
+* Contenuti che carichi o crei: contenuti multimediali personalizzati, file EPUB e PDF, immagini e testi che ci chiedi di tradurre, spiegare o utilizzare nelle funzionalità di apprendimento.
 * Informazioni di pagamento: quando acquisti un abbonamento, il pagamento viene elaborato da Stripe, PayPal, Apple App Store o Google Play. Riceviamo la conferma e i dettagli dell'abbonamento, ma generalmente non memorizziamo il numero completo della tua carta.
 
 **Informazioni raccolte automaticamente:**
@@ -11624,9 +11638,11 @@ Condividiamo le informazioni personali solo con fornitori di servizi che ci aiut
 
 * fornitori di hosting e database, inclusa Supabase;
 * processori di pagamento, inclusi Stripe, PayPal, Apple App Store e Google Play;
-* fornitori di traduzione e IA, incluso DeepSeek, quando utilizzi le funzionalità di traduzione o spiegazione IA;
+* fornitori di servizi di traduzione, riconoscimento ottico dei caratteri (OCR) e IA, inclusi DeepSeek e DeepInfra, quando utilizzi le funzionalità di traduzione, spiegazione tramite IA, vocabolario, ripasso, test o riconoscimento di immagini e documenti. Possiamo inviare, a seconda dei casi, testi pertinenti, estratti di sottotitoli e il relativo contesto, immagini caricate o immagini di pagine PDF e dati necessari per spiegazioni o esercizi di apprendimento, al fine di fornire la funzionalità richiesta;
 * fornitori di analisi, incluso Google Analytics;
 * piattaforme video, inclusi YouTube e Google, quando guardi video incorporati.
+
+Questi fornitori possono trattare informazioni al di fuori del Canada, anche negli Stati Uniti, dove possono essere soggette alle leggi locali. Adottiamo misure di salvaguardia contrattuali e tecniche adeguate al trattamento e cerchiamo di limitare le informazioni condivise a quelle necessarie per fornire la funzionalità richiesta. Le pratiche di trattamento e conservazione dei fornitori sono soggette ai rispettivi termini e informative sulla privacy applicabili; le pratiche di memorizzazione nella cache e conservazione della nostra applicazione sono separate. Per ulteriori informazioni, consulta [Informativa sulla privacy di DeepInfra](https://deepinfra.com/privacy) e [Informativa sulla privacy di DeepSeek](https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html).
 
 Non utilizzeremo né divulgheremo informazioni personali per scopi diversi da quelli per cui sono state raccolte, salvo con il tuo consenso, se consentito o richiesto dalla legge, o se violi i nostri Termini di Utilizzo.
 
@@ -13075,7 +13091,7 @@ Zero to Heroでは、プライバシーを非常に重要な事項と考えて�
 
 * アカウント情報：氏名、メールアドレス、パスワード、言語の好み、学習レベル。
 * 学習データ：保存した単語、フレーズ、復習の進捗状況、メモ、プレイリスト、いいねした動画、視聴履歴、書籍、読書の進捗状況。
-* お客様がアップロードまたは作成したコンテンツ：カスタムメディア、EPUBファイル、翻訳または説明を依頼するテキスト。
+* お客様がアップロードまたは作成したコンテンツ：カスタムメディア、EPUBおよびPDFファイル、画像、翻訳・説明・学習機能での使用を当社に依頼したテキスト。
 * 支払い情報：サブスクリプションを購入する場合、支払いはStripe、PayPal、Apple App Store、またはGoogle Playによって処理されます。当社は確認およびサブスクリプションの詳細を受け取りますが、通常、お客様の完全なカード番号を保存することはありません。
 
 **自動的に収集される情報：**
@@ -13115,9 +13131,11 @@ Chrome用のLanguage Playerブラウザ拡張機能は、動画ストリーミ�
 
 * ホスティングおよびデータベースプロバイダー（Supabaseを含む）。
 * 決済処理業者（Stripe、PayPal、Apple App Store、Google Playを含む）。
-* 翻訳およびAIプロバイダー（DeepSeekを含む。翻訳またはAI説明機能を使用する場合）。
+* 翻訳、光学文字認識（OCR）およびAIサービスの提供事業者（DeepSeek、DeepInfraを含む）。翻訳、AIによる説明、語彙・復習・テスト、画像・文書認識の機能を利用する場合、当社は要求された機能を提供するため、該当する場合に関連するテキスト、字幕の抜粋とその前後の文脈、送信された画像やPDFページの画像、説明や学習練習に必要な入力情報を送信することがあります。
 * 分析プロバイダー（Google Analyticsを含む）。
 * 動画プラットフォーム（埋め込み動画を視聴する場合のYouTubeおよびGoogleを含む）。
+
+これらのサービス提供事業者は、米国を含むカナダ国外で情報を処理する場合があり、その情報には現地の法律が適用されることがあります。当社は処理に適した契約上および技術上の保護措置を用い、共有する情報を要求された機能の提供に必要な範囲に限るよう努めます。事業者の処理および保存の取り扱いは各事業者の適用される規約とプライバシーポリシーに従います。当社のアプリケーションのキャッシュおよび保存の取り扱いとは別です。詳細については次をご覧ください：[DeepInfraのプライバシーポリシー](https://deepinfra.com/privacy)と[DeepSeekのプライバシーポリシー](https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html)。
 
 当社は、収集した目的以外のために個人情報を使用または開示することはありません。ただし、お客様の同意がある場合、法律で許可または要求される場合、またはお客様が当社の利用規約に違反した場合を除きます。
 
@@ -14566,7 +14584,7 @@ Zero to Hero는 개인정보 보호를 매우 중요한 사안으로 간주하�
 
 * 계정 정보: 이름, 이메일 주소, 비밀번호, 언어 선호도 및 학습 수준.
 * 학습 데이터: 저장된 단어, 구문, 복습 진행 상황, 메모, 재생 목록, 좋아요 표시한 동영상, 시청 기록, 도서 및 독서 진행 상황.
-* 귀하가 업로드하거나 생성하는 콘텐츠: 맞춤 미디어, EPUB 파일 및 번역이나 설명을 요청하는 텍스트.
+* 귀하가 업로드하거나 생성하는 콘텐츠: 맞춤 미디어, EPUB 및 PDF 파일, 이미지, 번역·설명·학습 기능에 사용하도록 요청하는 텍스트.
 * 결제 정보: 구독을 구매할 때 결제는 Stripe, PayPal, Apple App Store 또는 Google Play를 통해 처리됩니다. 당사는 확인 및 구독 세부 정보를 받지만 일반적으로 귀하의 전체 카드 번호를 저장하지 않습니다.
 
 **자동으로 수집되는 정보:**
@@ -14606,9 +14624,11 @@ Chrome용 Language Player 브라우저 확장 프로그램은 동영상 스트�
 
 * 호스팅 및 데이터베이스 제공업체(Supabase 포함).
 * 결제 처리업체(Stripe, PayPal, Apple App Store 및 Google Play 포함).
-* 번역 및 AI 기능을 사용할 때의 번역 및 AI 제공업체(DeepSeek 포함).
+* 번역, 광학 문자 인식(OCR) 및 AI 서비스 제공업체(DeepSeek 및 DeepInfra 포함). 번역, AI 설명, 어휘·복습·시험 또는 이미지·문서 인식 기능을 사용하는 경우 요청한 기능을 제공하기 위해 관련 텍스트, 자막 발췌문과 주변 문맥, 제출한 이미지 또는 PDF 페이지 이미지, 설명이나 학습 연습에 필요한 입력 정보를 해당되는 경우 전송할 수 있습니다.
 * 분석 제공업체(Google Analytics 포함).
 * 임베디드 동영상 시청 시의 동영상 플랫폼(YouTube 및 Google 포함).
+
+이러한 서비스 제공업체는 캐나다 밖에서, 미국을 포함하여 정보를 처리할 수 있으며 정보에 현지 법률이 적용될 수 있습니다. 당사는 처리에 적합한 계약상 및 기술적 보호 조치를 사용하고 공유하는 정보를 요청한 기능 제공에 필요한 범위로 제한하고자 노력합니다. 제공업체의 처리 및 보관 관행은 해당 업체에 적용되는 약관과 개인정보 처리방침을 따르며, 당사 애플리케이션의 캐싱 및 보관 관행과는 별개입니다. 자세한 내용은 다음을 참조하십시오: [DeepInfra 개인정보 처리방침](https://deepinfra.com/privacy) 및 [DeepSeek 개인정보 처리방침](https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html).
 
 당사는 수집된 목적 이외의 목적으로 개인정보를 사용하거나 공개하지 않으며, 귀하의 동의가 있거나 법률이 허용하거나 요구하는 경우, 또는 귀하가 이용약관을 위반하는 경우에만 그러합니다.
 
@@ -16057,7 +16077,7 @@ Bij Zero to Hero beschouwen wij privacy als een zeer belangrijke aangelegenheid 
 
 * Accountgegevens: uw naam, e-mailadres, wachtwoord, taalvoorkeuren en leerniveau.
 * Leergegevens: opgeslagen woorden, zinnen, voortgang van herhalingen, notities, afspeellijsten, leuk gevonden video's, kijkgeschiedenis, boeken en leesvoortgang.
-* Content die u uploadt of creëert: aangepaste media, EPUB-bestanden en tekst waarvan u vraagt dat wij deze vertalen of uitleggen.
+* Content die u uploadt of creëert: aangepaste media, EPUB- en PDF-bestanden, afbeeldingen en tekst die u ons vraagt te vertalen, uit te leggen of in leerfuncties te gebruiken.
 * Betalingsgegevens: wanneer u een abonnement aanschaft, wordt de betaling verwerkt door Stripe, PayPal, de Apple App Store of Google Play. Wij ontvangen bevestiging en abonnementsgegevens, maar wij slaan over het algemeen uw volledige kaartnummer niet op.
 
 **Automatisch verzamelde informatie:**
@@ -16097,9 +16117,11 @@ Wij delen persoonlijke informatie uitsluitend met dienstverleners die ons helpen
 
 * hosting- en databaseproviders, waaronder Supabase;
 * betalingsverwerkers, waaronder Stripe, PayPal, de Apple App Store en Google Play;
-* vertaal- en AI-providers, waaronder DeepSeek, wanneer u vertaal- of AI-uitlegfuncties gebruikt;
+* aanbieders van vertalingen, optische tekenherkenning (OCR) en AI-diensten, waaronder DeepSeek en DeepInfra, wanneer u functies voor vertaling, AI-uitleg, woordenschat, herhaling, toetsen of beeld- en documentherkenning gebruikt. Om de gevraagde functie te leveren, kunnen wij, indien van toepassing, relevante tekst, ondertitelfragmenten en de omliggende context, ingediende afbeeldingen of afbeeldingen van PDF-pagina's en invoer voor uitleg of leeroefeningen verzenden;
 * analyseproviders, waaronder Google Analytics;
 * videoplatforms, waaronder YouTube en Google, wanneer u ingebedde video's bekijkt.
+
+Deze dienstverleners kunnen informatie buiten Canada verwerken, onder meer in de Verenigde Staten, waar deze onder lokale wetgeving kan vallen. Wij gebruiken contractuele en technische waarborgen die passend zijn voor de verwerking en streven ernaar gedeelde informatie te beperken tot wat nodig is voor de gevraagde functie. De verwerkings- en bewaarmethoden van de aanbieders zijn onderworpen aan hun toepasselijke voorwaarden en privacybeleid; de cache- en bewaarmethoden van onze eigen applicatie staan hier los van. Zie voor meer informatie [Privacybeleid van DeepInfra](https://deepinfra.com/privacy) en [Privacybeleid van DeepSeek](https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html).
 
 Wij zullen persoonlijke informatie niet gebruiken of openbaar maken voor andere doeleinden dan waarvoor deze is verzameld, tenzij met uw toestemming, indien dit wettelijk is toegestaan of vereist, of u onze Gebruiksvoorwaarden schendt.
 
@@ -17548,7 +17570,7 @@ W Zero to Hero traktujemy prywatność jako bardzo ważną kwestię i dlatego zo
 
 * Dane konta: Twoje imię i nazwisko, adres e-mail, hasło, preferencje językowe i poziom nauki.
 * Dane dotyczące nauki: zapisane słowa, frazy, postępy w powtórkach, notatki, listy odtwarzania, polubione filmy, historia oglądania, książki i postępy w czytaniu.
-* Treści przesyłane lub tworzone przez Ciebie: niestandardowe media, pliki EPUB oraz teksty, które prosisz nas o przetłumaczenie lub wyjaśnienie.
+* Treści przesyłane lub tworzone przez Ciebie: niestandardowe media, pliki EPUB i PDF, obrazy oraz tekst, który prosisz nas o przetłumaczenie, wyjaśnienie lub wykorzystanie w funkcjach edukacyjnych.
 * Dane płatnicze: w przypadku zakupu subskrypcji płatność jest przetwarzana przez Stripe, PayPal, Apple App Store lub Google Play. Otrzymujemy potwierdzenie i szczegóły subskrypcji, ale zazwyczaj nie przechowujemy pełnego numeru Twojej karty.
 
 **Informacje zbierane automatycznie:**
@@ -17588,9 +17610,11 @@ Udostępniamy dane osobowe wyłącznie dostawcom usług, którzy pomagają nam w
 
 * dostawcom hostingu i baz danych, w tym Supabase;
 * procesorom płatności, w tym Stripe, PayPal, Apple App Store i Google Play;
-* dostawcom tłumaczeń i AI, w tym DeepSeek, gdy korzystasz z funkcji tłumaczenia lub wyjaśnień AI;
+* dostawcom usług tłumaczenia, optycznego rozpoznawania znaków (OCR) i sztucznej inteligencji, w tym DeepSeek i DeepInfra, podczas korzystania z tłumaczeń, wyjaśnień AI, funkcji słownictwa, powtórek, testów lub rozpoznawania obrazów i dokumentów. Aby zapewnić żądaną funkcję, możemy w stosownych przypadkach przesyłać odpowiedni tekst, fragmenty napisów i ich kontekst, przesłane obrazy lub obrazy stron PDF oraz dane potrzebne do wyjaśnień lub ćwiczeń edukacyjnych;
 * dostawcom analityki, w tym Google Analytics;
 * platformom wideo, w tym YouTube i Google, gdy oglądasz osadzone filmy.
+
+Dostawcy ci mogą przetwarzać informacje poza Kanadą, w tym w Stanach Zjednoczonych, gdzie informacje mogą podlegać lokalnym przepisom. Stosujemy odpowiednie do przetwarzania zabezpieczenia umowne i techniczne i staramy się ograniczać udostępniane informacje do niezbędnych do zapewnienia żądanej funkcji. Praktyki przetwarzania i przechowywania stosowane przez dostawców podlegają ich mającym zastosowanie warunkom i politykom prywatności; praktyki buforowania i przechowywania stosowane w naszej aplikacji są odrębne. Więcej informacji: [Polityka prywatności DeepInfra](https://deepinfra.com/privacy) i [Polityka prywatności DeepSeek](https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html).
 
 Nie będziemy wykorzystywać ani ujawniać danych osobowych do celów innych niż te, dla których zostały zebrane, chyba że za Twoją zgodą, jeśli jest to dozwolone lub wymagane przez prawo, albo jeśli naruszysz nasz Regulamin.
 
@@ -19039,7 +19063,7 @@ Na Zero to Hero, consideramos a privacidade um assunto muito importante e, como 
 
 * Informações da conta: seu nome, endereço de e-mail, senha, preferências de idioma e nível de aprendizado.
 * Dados de aprendizado: palavras salvas, frases, progresso de revisão, anotações, listas de reprodução, vídeos curtidos, histórico de exibição, livros e progresso de leitura.
-* Conteúdo que você envia ou cria: mídia personalizada, arquivos EPUB e texto que você nos pede para traduzir ou explicar.
+* Conteúdo que você envia ou cria: mídia personalizada, arquivos EPUB e PDF, imagens e textos que você nos pede para traduzir, explicar ou usar em recursos de aprendizagem.
 * Informações de pagamento: quando você compra uma assinatura, o pagamento é processado pela Stripe, PayPal, Apple App Store ou Google Play. Recebemos confirmação e detalhes da assinatura, mas geralmente não armazenamos o número completo do seu cartão.
 
 **Informações coletadas automaticamente:**
@@ -19079,9 +19103,11 @@ Compartilhamos informações pessoais apenas com provedores de serviços que nos
 
 * provedores de hospedagem e banco de dados, incluindo Supabase;
 * processadores de pagamento, incluindo Stripe, PayPal, Apple App Store e Google Play;
-* provedores de tradução e IA, incluindo DeepSeek, quando você usa recursos de tradução ou explicação por IA;
+* provedores de serviços de tradução, reconhecimento óptico de caracteres (OCR) e IA, incluindo DeepSeek e DeepInfra, quando você usa recursos de tradução, explicação por IA, vocabulário, revisão, testes ou reconhecimento de imagens e documentos. Podemos enviar, conforme o caso, textos relevantes, trechos de legendas e seu contexto, imagens enviadas ou imagens de páginas PDF e dados necessários para explicações ou exercícios de aprendizagem, para fornecer o recurso solicitado;
 * provedores de análise, incluindo Google Analytics;
 * plataformas de vídeo, incluindo YouTube e Google, quando você assiste a vídeos incorporados.
+
+Esses provedores podem tratar informações fora do Canadá, inclusive nos Estados Unidos, onde elas podem estar sujeitas às leis locais. Utilizamos salvaguardas contratuais e técnicas adequadas ao tratamento e procuramos limitar as informações compartilhadas ao necessário para fornecer o recurso solicitado. As práticas de tratamento e retenção dos provedores estão sujeitas aos respectivos termos e políticas de privacidade aplicáveis; as práticas de cache e retenção do nosso aplicativo são distintas. Para mais informações, consulte [Política de Privacidade da DeepInfra](https://deepinfra.com/privacy) e [Política de Privacidade da DeepSeek](https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html).
 
 Não usaremos ou divulgaremos informações pessoais para fins diferentes daqueles para os quais foram coletadas, exceto com seu consentimento, se for permitido ou exigido por lei, ou se você violar nossos Termos de Uso.
 
@@ -20530,7 +20556,7 @@ Language Player бесплатен в использовании с опцион
 
 * Информация об учётной записи: ваше имя, адрес электронной почты, пароль, языковые предпочтения и уровень обучения.
 * Данные об обучении: сохранённые слова, фразы, прогресс повторения, заметки, плейлисты, понравившиеся видео, история просмотра, книги и прогресс чтения.
-* Контент, который вы загружаете или создаёте: пользовательские медиафайлы, файлы EPUB и текст, который вы просите нас перевести или объяснить.
+* Контент, который вы загружаете или создаёте: пользовательские медиафайлы, файлы EPUB и PDF, изображения и текст, который вы просите нас перевести, объяснить или использовать в учебных функциях.
 * Платёжная информация: когда вы приобретаете подписку, оплата обрабатывается Stripe, PayPal, Apple App Store или Google Play. Мы получаем подтверждение и детали подписки, но обычно не храним полный номер вашей карты.
 
 **Информация, собираемая автоматически:**
@@ -20570,9 +20596,11 @@ Language Player бесплатен в использовании с опцион
 
 * поставщиков хостинга и баз данных, включая Supabase;
 * платёжных процессоров, включая Stripe, PayPal, Apple App Store и Google Play;
-* поставщиков перевода и ИИ, включая DeepSeek, когда вы используете функции перевода или объяснения с помощью ИИ;
+* поставщиков услуг перевода, оптического распознавания символов (OCR) и ИИ, включая DeepSeek и DeepInfra, при использовании функций перевода, объяснений с помощью ИИ, словарного запаса, повторения, тестирования или распознавания изображений и документов. Для предоставления запрошенной функции мы можем передавать в зависимости от ситуации соответствующий текст, фрагменты субтитров и окружающий контекст, отправленные изображения или изображения страниц PDF, а также данные, необходимые для объяснений или учебных упражнений;
 * поставщиков аналитики, включая Google Analytics;
 * видеоплатформы, включая YouTube и Google, когда вы смотрите встроенные видео.
+
+Эти поставщики услуг могут обрабатывать информацию за пределами Канады, в том числе в США, где на неё может распространяться местное законодательство. Мы используем соответствующие обработке договорные и технические меры защиты и стремимся ограничивать объём передаваемой информации тем, что необходимо для предоставления запрошенной функции. Обработка и хранение данных поставщиками регулируются их применимыми условиями и политиками конфиденциальности; практики кэширования и хранения в нашем приложении являются отдельными. Подробнее см. [Политика конфиденциальности DeepInfra](https://deepinfra.com/privacy) и [Политика конфиденциальности DeepSeek](https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html).
 
 Мы не будем использовать или раскрывать личную информацию для целей, отличных от тех, для которых она была собрана, за исключением случаев, когда это делается с вашего согласия, если это разрешено или требуется по закону, или если вы нарушаете наши Условия использования.
 
@@ -22021,7 +22049,7 @@ Language Player จะบันทึกประวัติการรับ�
 
 * ข้อมูลบัญชี: ชื่อของคุณ ที่อยู่อีเมล รหัสผ่าน การตั้งค่าภาษา และระดับการเรียนรู้
 * ข้อมูลการเรียนรู้: คำและวลีที่บันทึกไว้ ความคืบหน้าการทบทวน บันทึก เพลย์ลิสต์ วิดีโอที่ถูกใจ ประวัติการรับชม หนังสือและความคืบหน้าการอ่าน
-* เนื้อหาที่คุณอัปโหลดหรือสร้าง: สื่อที่กำหนดเอง ไฟล์ EPUB และข้อความที่คุณขอให้เราแปลหรืออธิบาย
+* เนื้อหาที่คุณอัปโหลดหรือสร้าง: สื่อที่กำหนดเอง ไฟล์ EPUB และ PDF รูปภาพ และข้อความที่คุณขอให้เราแปล อธิบาย หรือใช้ในฟีเจอร์การเรียนรู้
 * ข้อมูลการชำระเงิน: เมื่อคุณซื้อการสมัครสมาชิก การชำระเงินจะดำเนินการโดย Stripe, PayPal, Apple App Store หรือ Google Play เราได้รับการยืนยันและรายละเอียดการสมัครสมาชิก แต่โดยทั่วไปเราไม่ได้จัดเก็บหมายเลขบัตรเต็มของคุณ
 
 **ข้อมูลที่เก็บรวบรวมโดยอัตโนมัติ:**
@@ -22061,9 +22089,11 @@ Language Player จะบันทึกประวัติการรับ�
 
 * ผู้ให้บริการโฮสติ้งและฐานข้อมูล รวมถึง Supabase
 * ผู้ประมวลผลการชำระเงิน รวมถึง Stripe, PayPal, Apple App Store และ Google Play
-* ผู้ให้บริการแปลและ AI รวมถึง DeepSeek เมื่อคุณใช้ฟีเจอร์การแปลหรือคำอธิบายด้วย AI
+* ผู้ให้บริการแปล การรู้จำอักขระด้วยแสง (OCR) และ AI รวมถึง DeepSeek และ DeepInfra เมื่อคุณใช้ฟีเจอร์การแปล คำอธิบายด้วย AI คำศัพท์ การทบทวน การทดสอบ หรือการรู้จำรูปภาพและเอกสาร เราอาจส่งข้อความที่เกี่ยวข้อง ส่วนหนึ่งของคำบรรยายและบริบทโดยรอบ รูปภาพที่ส่งเข้ามาหรือรูปภาพของหน้า PDF รวมทั้งข้อมูลที่จำเป็นสำหรับคำอธิบายหรือแบบฝึกหัดการเรียนรู้ ตามความเหมาะสม เพื่อให้บริการฟีเจอร์ที่ร้องขอ
 * ผู้ให้บริการวิเคราะห์ รวมถึง Google Analytics
 * แพลตฟอร์มวิดีโอ รวมถึง YouTube และ Google เมื่อคุณรับชมวิดีโอที่ฝังอยู่
+
+ผู้ให้บริการเหล่านี้อาจประมวลผลข้อมูลนอกประเทศแคนาดา รวมถึงในสหรัฐอเมริกา ซึ่งข้อมูลอาจอยู่ภายใต้กฎหมายท้องถิ่น เราใช้มาตรการคุ้มครองตามสัญญาและทางเทคนิคที่เหมาะกับการประมวลผล และพยายามจำกัดข้อมูลที่แบ่งปันให้เท่าที่จำเป็นต่อการให้บริการฟีเจอร์ที่ร้องขอ แนวปฏิบัติในการประมวลผลและเก็บรักษาข้อมูลของผู้ให้บริการอยู่ภายใต้ข้อกำหนดและนโยบายความเป็นส่วนตัวที่เกี่ยวข้อง ส่วนแนวปฏิบัติในการแคชและเก็บรักษาข้อมูลของแอปพลิเคชันของเราเป็นเรื่องแยกต่างหาก ดูข้อมูลเพิ่มเติมที่ [นโยบายความเป็นส่วนตัวของ DeepInfra](https://deepinfra.com/privacy) และ [นโยบายความเป็นส่วนตัวของ DeepSeek](https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html)
 
 เราจะไม่ใช้หรือเปิดเผยข้อมูลส่วนบุคคลเพื่อวัตถุประสงค์อื่นนอกเหนือจากที่เก็บรวบรวมมา เว้นแต่จะได้รับความยินยอมจากคุณ ได้รับอนุญาตหรือถูกกำหนดโดยกฎหมาย หรือคุณละเมิดข้อกำหนดในการใช้งานของเรา
 
@@ -23512,7 +23542,7 @@ Zero to Hero'da gizliliği çok önemli bir konu olarak görüyoruz ve bu nedenl
 
 * Hesap bilgileri: adınız, e-posta adresiniz, şifreniz, dil tercihleriniz ve öğrenme seviyeniz.
 * Öğrenme verileri: kaydedilen kelimeler, ifadeler, tekrar ilerlemeniz, notlarınız, çalma listeleriniz, beğendiğiniz videolar, izleme geçmişiniz, kitaplarınız ve okuma ilerlemeniz.
-* Yüklediğiniz veya oluşturduğunuz içerikler: özel medyalar, EPUB dosyaları ve bizden çevirmemizi veya açıklamamızı istediğiniz metinler.
+* Yüklediğiniz veya oluşturduğunuz içerikler: özel medya, EPUB ve PDF dosyaları, görseller ve bizden çevirmemizi, açıklamamızı veya öğrenme özelliklerinde kullanmamızı istediğiniz metinler.
 * Ödeme bilgileri: bir abonelik satın aldığınızda, ödeme Stripe, PayPal, Apple App Store veya Google Play tarafından işlenir. Onay ve abonelik ayrıntılarını alırız, ancak genellikle tam kart numaranızı saklamayız.
 
 **Otomatik olarak toplanan bilgiler:**
@@ -23552,9 +23582,11 @@ Kişisel bilgileri yalnızca Web Sitesini işletmemize yardımcı olan hizmet sa
 
 * Supabase dahil barındırma ve veritabanı sağlayıcıları;
 * Stripe, PayPal, Apple App Store ve Google Play dahil ödeme işlemcileri;
-* çeviri veya yapay zeka açıklama özelliklerini kullandığınızda DeepSeek dahil çeviri ve yapay zeka sağlayıcıları;
+* çeviri, optik karakter tanıma (OCR) ve yapay zekâ hizmet sağlayıcıları, DeepSeek ve DeepInfra dahil, çeviri, yapay zekâ açıklaması, kelime bilgisi, tekrar, test veya görsel ve belge tanıma özelliklerini kullandığınızda. Talep edilen özelliği sağlamak için duruma göre ilgili metinleri, altyazı alıntılarını ve çevresindeki bağlamı, gönderilen görselleri veya PDF sayfası görüntülerini, açıklama ya da öğrenme alıştırmaları için gerekli girdileri gönderebiliriz;
 * Google Analytics dahil analiz sağlayıcıları;
 * gömülü videoları izlediğinizde YouTube ve Google dahil video platformları.
+
+Bu hizmet sağlayıcıları bilgileri Kanada dışında, Amerika Birleşik Devletleri dahil, işleyebilir; bu bilgiler yerel yasalara tabi olabilir. İşlemeye uygun sözleşmesel ve teknik güvenceler kullanır ve paylaşılan bilgileri talep edilen özelliği sunmak için gerekenlerle sınırlamaya çalışırız. Sağlayıcıların işleme ve saklama uygulamaları kendi geçerli koşullarına ve gizlilik politikalarına tabidir; kendi uygulamamızın önbellekleme ve saklama uygulamaları ayrıdır. Daha fazla bilgi için bkz. [DeepInfra Gizlilik Politikası](https://deepinfra.com/privacy) ve [DeepSeek Gizlilik Politikası](https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html).
 
 Kişisel bilgileri, toplanma amacı dışında, rızanız olmadıkça, yasa tarafından izin verilmediği veya gerekli kılınmadığı sürece ya da Kullanım Şartlarımızı ihlal etmediğiniz sürece kullanmayacağız veya açıklamayacağız.
 
@@ -25003,7 +25035,7 @@ Tại Zero to Hero, chúng tôi coi quyền riêng tư là một vấn đề r�
 
 * Thông tin tài khoản: tên, địa chỉ email, mật khẩu, sở thích ngôn ngữ và trình độ học tập của bạn.
 * Dữ liệu học tập: từ đã lưu, cụm từ, tiến độ ôn tập, ghi chú, danh sách phát, video đã thích, lịch sử xem, sách và tiến độ đọc.
-* Nội dung bạn tải lên hoặc tạo: phương tiện tùy chỉnh, tệp EPUB và văn bản bạn yêu cầu chúng tôi dịch hoặc giải thích.
+* Nội dung bạn tải lên hoặc tạo: phương tiện tùy chỉnh, tệp EPUB và PDF, hình ảnh và văn bản bạn yêu cầu chúng tôi dịch, giải thích hoặc sử dụng trong các tính năng học tập.
 * Thông tin thanh toán: khi bạn mua đăng ký, thanh toán được xử lý bởi Stripe, PayPal, Apple App Store hoặc Google Play. Chúng tôi nhận được xác nhận và chi tiết đăng ký, nhưng chúng tôi thường không lưu trữ số thẻ đầy đủ của bạn.
 
 **Thông tin được thu thập tự động:**
@@ -25043,9 +25075,11 @@ Chúng tôi chỉ chia sẻ thông tin cá nhân với các nhà cung cấp dị
 
 * nhà cung cấp lưu trữ và cơ sở dữ liệu, bao gồm Supabase;
 * bộ xử lý thanh toán, bao gồm Stripe, PayPal, Apple App Store và Google Play;
-* nhà cung cấp dịch vụ dịch thuật và AI, bao gồm DeepSeek, khi bạn sử dụng các tính năng dịch thuật hoặc giải thích AI;
+* nhà cung cấp dịch vụ dịch thuật, nhận dạng ký tự quang học (OCR) và AI, bao gồm DeepSeek và DeepInfra, khi bạn sử dụng các tính năng dịch thuật, giải thích AI, từ vựng, ôn tập, kiểm tra hoặc nhận dạng hình ảnh và tài liệu. Chúng tôi có thể gửi văn bản có liên quan, đoạn trích phụ đề và ngữ cảnh xung quanh, hình ảnh được gửi hoặc hình ảnh trang PDF cùng dữ liệu đầu vào cần thiết cho phần giải thích hoặc bài tập học tập, tùy trường hợp, để cung cấp tính năng được yêu cầu;
 * nhà cung cấp phân tích, bao gồm Google Analytics;
 * nền tảng video, bao gồm YouTube và Google, khi bạn xem video được nhúng.
+
+Các nhà cung cấp dịch vụ này có thể xử lý thông tin bên ngoài Canada, bao gồm tại Hoa Kỳ, nơi thông tin có thể chịu sự điều chỉnh của luật pháp địa phương. Chúng tôi sử dụng các biện pháp bảo vệ theo hợp đồng và kỹ thuật phù hợp với hoạt động xử lý và cố gắng giới hạn thông tin chia sẻ ở mức cần thiết để cung cấp tính năng được yêu cầu. Các hoạt động xử lý và lưu giữ của nhà cung cấp tuân theo các điều khoản và chính sách quyền riêng tư tương ứng áp dụng cho họ; hoạt động lưu bộ nhớ đệm và lưu giữ của ứng dụng chúng tôi là riêng biệt. Để biết thêm thông tin, xem [Chính sách quyền riêng tư của DeepInfra](https://deepinfra.com/privacy) và [Chính sách quyền riêng tư của DeepSeek](https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html).
 
 Chúng tôi sẽ không sử dụng hoặc tiết lộ thông tin cá nhân cho các mục đích khác với mục đích mà thông tin đó được thu thập, trừ khi có sự đồng ý của bạn, nếu được pháp luật cho phép hoặc yêu cầu, hoặc bạn vi phạm Điều khoản sử dụng của chúng tôi.
 
@@ -26494,7 +26528,7 @@ Language Player会自动保存您的观看历史。当您观看视频时，每15
 
 * 账户信息：您的姓名、电子邮件地址、密码、语言偏好和学习水平。
 * 学习数据：保存的单词、短语、复习进度、笔记、播放列表、喜欢的视频、观看历史、书籍和阅读进度。
-* 您上传或创建的内容：自定义媒体、EPUB文件和您要求我们翻译或解释的文本。
+* 您上传或创建的内容：自定义媒体、EPUB 和 PDF 文件、图片，以及您要求我们翻译、解释或用于学习功能的文本。
 * 支付信息：当您购买订阅时，付款由Stripe、PayPal、Apple App Store或Google Play处理。我们收到确认和订阅详情，但我们一般不存储您的完整卡号。
 
 **自动收集的信息：**
@@ -26534,9 +26568,11 @@ Language Player会自动保存您的观看历史。当您观看视频时，每15
 
 * 托管和数据库提供商，包括Supabase；
 * 支付处理商，包括Stripe、PayPal、Apple App Store和Google Play；
-* 翻译和AI提供商，包括DeepSeek，当您使用翻译或AI解释功能时；
+* 翻译、光学字符识别（OCR）及 AI 服务提供商，包括 DeepSeek 和 DeepInfra，当您使用翻译、AI 解释、词汇、复习、测试或图像及文档识别功能时；为了提供所请求的功能，我们可能视情况发送相关文本、字幕片段及其上下文、您提交的图片或 PDF 页面图像，以及解释或学习练习所需的输入信息；
 * 分析提供商，包括Google Analytics；
 * 视频平台，包括YouTube和Google，当您观看嵌入式视频时。
+
+这些服务提供商可能在加拿大境外（包括美国）处理信息，该信息可能受到当地法律的约束。我们采用适合相关处理活动的合同及技术保障措施，并力求将共享的信息限制在提供所请求功能所必需的范围内。提供商的处理及保留做法受其适用条款和隐私政策约束；我们自己应用程序的缓存及保留做法与此相互独立。欲了解更多信息，请参阅[DeepInfra 隐私政策](https://deepinfra.com/privacy)和[DeepSeek 隐私政策](https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html)。
 
 我们不会将个人信息用于收集目的之外的其他目的，除非获得您的同意，法律允许或要求，或您违反我们的使用条款。
 
@@ -27985,7 +28021,7 @@ Language Player會自動儲存您的觀看記錄。當您觀看影片時，系�
 
 * 帳戶資訊：您的姓名、電子郵件地址、密碼、語言偏好及學習程度。
 * 學習資料：已儲存的單字、片語、複習進度、筆記、播放清單、喜愛的影片、觀看紀錄、書籍及閱讀進度。
-* 您上傳或建立的內容：自訂媒體、EPUB 檔案，以及您要求我們翻譯或解釋的文字。
+* 您上傳或建立的內容：自訂媒體、EPUB 和 PDF 檔案、圖片，以及您要求我們翻譯、解釋或用於學習功能的文字。
 * 付款資訊：當您購買訂閱時，款項由 Stripe、PayPal、Apple App Store 或 Google Play 處理。我們會收到確認及訂閱詳細資料，但一般不會儲存您的完整信用卡號碼。
 
 **自動收集的資訊：**
@@ -28025,9 +28061,11 @@ Language Player 的 Chrome 瀏覽器擴充功能適用於影片串流網站（�
 
 * 主機及資料庫供應商，包括 Supabase；
 * 付款處理商，包括 Stripe、PayPal、Apple App Store 及 Google Play；
-* 翻譯及 AI 供應商，包括 DeepSeek，在您使用翻譯或 AI 解釋功能時；
+* 翻譯、光學字元辨識（OCR）及 AI 服務供應商，包括 DeepSeek 和 DeepInfra，在您使用翻譯、AI 解釋、字彙、複習、測驗或影像及文件辨識功能時；為提供您所要求的功能，我們可能視情況傳送相關文字、字幕片段及其上下文、您提交的圖片或 PDF 頁面影像，以及解釋或學習練習所需的輸入資訊；
 * 分析供應商，包括 Google Analytics；
 * 影片平台，包括 YouTube 及 Google，在您觀看嵌入影片時。
+
+這些服務供應商可能在加拿大境外（包括美國）處理資訊，該資訊可能受當地法律約束。我們採用適合相關處理活動的契約及技術保障措施，並力求將分享的資訊限制在提供所要求功能所需的範圍內。供應商的處理及保留實務受其適用條款和隱私權政策規範；我們自己應用程式的快取及保留實務與此分開。若需更多資訊，請參閱[DeepInfra 隱私權政策](https://deepinfra.com/privacy)及[DeepSeek 隱私權政策](https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html)。
 
 我們不會將個人資訊用於收集目的以外的用途或予以揭露，除非取得您的同意、法律允許或要求，或您違反我們的使用條款。
 
