@@ -98,7 +98,7 @@ export function DisplaySettings() {
       return;
     }
     let cancelled = false;
-    translateText(previewText, l1.code, l2.code,ownerId).then(result => {
+    translateText(previewText,l1.code,l2.code,ownerId,'ui-label').then(result => {
       if (!cancelled) setPreviewTranslation(result);
     });
     return () => { cancelled = true; };

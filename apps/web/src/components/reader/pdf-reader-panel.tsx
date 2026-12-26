@@ -111,7 +111,7 @@ export function PdfReaderPanel({
   l2: { code: string; name: string; direction?: string };
   ctx: Partial<SavedWordContext>;
   onLemmatize: (texts: string[]) => Promise<LemmatizedToken[][]>;
-  onPageTranslate: (texts: string[]) => Promise<Record<string, string>>;
+  onPageTranslate: (texts: string[],signal?:AbortSignal) => Promise<Record<string, string>>;
   /** Immersive chrome state owned by the enclosing EPUB page. */
   chromeVisible: boolean;
   /** Same horizontal inset as the enclosing reader's Close control. */
@@ -436,8 +436,9 @@ export function PdfReaderPanel({
   },[data,fixedLayout,sourceId,initialPage,pageCount,savedSourceQuote]);
   // Remember the Text View's actual results, not a fresh translation of OCR.
   const translatedBlocks = useMemo(() => new Map<string, string>(), [data, l1.code, l2.code,translationOwner]); // eslint-disable-line react-hooks/exhaustive-deps
-  const translateTextView = useCallback(async (texts: string[]) => {
-    const results = await onPageTranslate(texts);
+  const translateTextView = useCallback(async (texts: string[],signal?:AbortSignal) => {
+    const results = await onPageTranslate(texts,signal);
+    if(signal?.aborted)return {};
     for (const text of texts) {
       const translation = results[md5(text)]?.trim();
       if (!translation || translation === text.trim()) continue;

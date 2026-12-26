@@ -13,16 +13,16 @@ const CHUNK_SIZE = 5;
 /** Keep legacy video transcript work within the same preview rows as the UI. */
 export function boundedVideoSubtitleLines<T>(lines:T[],isPro:boolean):T[]{return isPro?lines:lines.slice(0,10);}
 /** How many chunks ahead of and behind the active line to translate. Only lines
- *  within ±LOOKAHEAD_CHUNKS of the playhead are ever translated — the rest
+ *  in the current and single forward batch of the playhead are ever translated — the rest
  *  stay untranslated until the playhead moves near them. */
-const LOOKAHEAD_CHUNKS = 3;
+const LOOKAHEAD_CHUNKS = 1;
 
 /** Result of a single chunk translation attempt. */
 type ChunkResult = 'success' | 'aborted' | 'error';
 
 /**
  * Translates subtitle lines in chunks of 5, only for lines near the
- * playhead (±LOOKAHEAD_CHUNKS). Lines far from the playhead are never
+ * playhead (current and one forward chunk). Lines far from the playhead are never
  * translated — they fill in as the user watches.
  *
  * A watcher effect monitors activeIndex changes and restarts the
@@ -45,9 +45,16 @@ export function useSubtitleTranslation(
    *  `forms` to /translate_array so the server bolds it in the translation. */
   highlightForms?: (string | null | undefined)[],
   watch?: WatchTrack,
+  /** Actual viewport rows (subtitle-search); undefined retains playhead policy. */
+  visibleLineIndexes?:readonly number[],
 ): { translatedLines: SubtitleLine[]; loading: boolean; progress: number; error: string | null; retry: () => void } {
   const owner=useTranslationOwner();
   enabled=enabled&&!!owner;
+  const nonWatchSignature=watch?null:JSON.stringify([l2Lines,highlightForms]);
+  const stableInput=useRef({signature:nonWatchSignature,lines:l2Lines,forms:highlightForms});
+  if(watch||stableInput.current.signature!==nonWatchSignature)stableInput.current={signature:nonWatchSignature,lines:l2Lines,forms:highlightForms};
+  l2Lines=stableInput.current.lines;highlightForms=stableInput.current.forms;
+  const failedRef=useRef(false);
   const [translatedOwner,setTranslatedOwner]=useState(owner);
   const [translatedLines, setTranslatedLines] = useState<SubtitleLine[]>([]);
   // The l2Lines identity the current translatedLines belong to. While the
@@ -69,6 +76,8 @@ export function useSubtitleTranslation(
   // re-check priority without restarting on every frame update.
   const activeIndexRef = useRef(activeIndex);
   activeIndexRef.current = activeIndex;
+  const visibleIndexesRef=useRef(visibleLineIndexes);visibleIndexesRef.current=visibleLineIndexes;
+  const visibleKey=visibleLineIndexes?.join(',');
 
   // ── Reset state when subtitle lines change (new video) ──
   useEffect(() => {
@@ -79,8 +88,9 @@ export function useSubtitleTranslation(
     setTranslatedLines([]);
     setProgress(0);
 
+    failedRef.current=false;
     setError(null);
-  }, [l2Lines, l1, l2, watch, owner]);
+  }, [l2Lines, l1, l2, watch, owner,highlightForms]);
 
   const translateChunk = useCallback(async (
     chunkIdx: number,
@@ -97,7 +107,7 @@ export function useSubtitleTranslation(
         ? await watch.batch('translate', start, end - start, controller.signal, l1)
         : await authenticatedTranslationFetch(owner,`${PYTHON_URL}/translate_array`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: { 'Content-Type': 'application/json','X-LP-Surface':highlightForms?'subtitle-search':'watch' },
             body: JSON.stringify({
               texts: chunk,
               l1,
@@ -117,7 +127,7 @@ export function useSubtitleTranslation(
 
       // Guard against malformed server responses — don't mark the chunk
       // as done if we got fewer translations than lines in the chunk.
-      if (translated.length !== chunk.length) {
+      if (!Array.isArray(translated)||translated.length !== chunk.length||!translated.every(x=>typeof x==='string'&&x.trim())) {
         logwarn(
           `Translation chunk ${chunkIdx}: expected ${chunk.length} results, got ${translated.length}. Retrying next cycle.`,
         );
@@ -147,7 +157,7 @@ export function useSubtitleTranslation(
   // The running loop already follows the playhead. Wake only an idle loop.
   const running = useRef(false);
   useEffect(() => {
-    if (!enabled || l2Lines.length === 0) {
+    if (!enabled || l2Lines.length === 0||failedRef.current||document.visibilityState==='hidden') {
       setLoading(false);
       return;
     }
@@ -164,17 +174,18 @@ export function useSubtitleTranslation(
       // Uses the ref (activeIndexRef) so the loop re-checks priority
       // mid-flight if the user scrolls during translation.
       while (true) {
-        if (controller.signal.aborted) break;
+        if (controller.signal.aborted||document.visibilityState==='hidden') break;
 
         const next = _pickNextChunk(
           activeIndexRef.current,
           translatedChunksRef.current,
-          totalChunks,
+          totalChunks,visibleIndexesRef.current,
         );
         if (next === -1) break; // all lookahead chunks done — stop
 
         const result = await translateChunk(next, controller);
         if (result === 'error') {
+          failedRef.current=true;
           setError('msg.translation_failed');
           break; // stop — don't hammer the server
         }
@@ -196,17 +207,25 @@ export function useSubtitleTranslation(
 
     return () => {
       controller.abort();
+      running.current=false;
     };
   }, [enabled, l2Lines, l1, l2, totalChunks, translateChunk, retryCounter]);
 
   useEffect(() => {
-    if (enabled && totalChunks && !running.current &&
-        _pickNextChunk(activeIndex, translatedChunksRef.current, totalChunks) !== -1) {
+    if (enabled && totalChunks && !running.current && !failedRef.current &&
+        _pickNextChunk(activeIndex, translatedChunksRef.current, totalChunks,visibleIndexesRef.current) !== -1) {
       setRetryCounter(c => c + 1);
     }
-  }, [activeIndex, enabled, totalChunks]);
+  }, [activeIndex, enabled, totalChunks,visibleKey]);
+
+  useEffect(()=>{
+    const wake=()=>{if(enabled&&!running.current&&!failedRef.current&&document.visibilityState!=='hidden')setRetryCounter(c=>c+1);};
+    document.addEventListener('visibilitychange',wake);
+    return()=>document.removeEventListener('visibilitychange',wake);
+  },[enabled]);
 
   const retry = useCallback(() => {
+    failedRef.current=false;
     setRetryCounter((c) => c + 1);
   }, []);
 
@@ -221,8 +240,7 @@ export function useSubtitleTranslation(
 
 /**
  * Pick the next chunk to translate within the lookahead window.
- * Only chunks within ±LOOKAHEAD_CHUNKS of the active line are eligible.
- * Chunks expand outward from the priority chunk (ahead first).
+ * Only the active and next playback chunks are eligible.
  *
  * Returns -1 when all chunks in the lookahead window are translated.
  */
@@ -230,22 +248,25 @@ function _pickNextChunk(
   activeIndex: number | undefined,
   done: Set<number>,
   totalChunks: number,
+  visibleLineIndexes?:readonly number[],
 ): number {
   const prio = activeIndex !== undefined && activeIndex >= 0
     ? Math.floor(activeIndex / CHUNK_SIZE)
     : 0;
 
+  if(visibleLineIndexes!==undefined){
+    const eligible=[...new Set(visibleLineIndexes.map(i=>Math.floor(i/CHUNK_SIZE)))].filter(i=>i>=0&&i<totalChunks&&!done.has(i));
+    if(eligible.includes(prio))return prio;
+    return eligible.sort((a,b)=>Math.abs(a-prio)-Math.abs(b-prio))[0]??-1;
+  }
   // Check priority chunk first
   if (prio >= totalChunks) return -1;
   if (!done.has(prio)) return prio;
 
-  // Expand outward from prio (ahead first — user more likely to go forward)
-  for (let radius = 1; radius <= LOOKAHEAD_CHUNKS; radius++) {
-    const ahead = prio + radius;
-    if (ahead < totalChunks && !done.has(ahead)) return ahead;
-    const behind = prio - radius;
-    if (behind >= 0 && !done.has(behind)) return behind;
-  }
+  // One forward playback batch only. Seeking backwards prioritizes that
+  // new active chunk immediately; no additional speculative previous batch.
+  const ahead=prio+LOOKAHEAD_CHUNKS;
+  if(ahead<totalChunks&&!done.has(ahead))return ahead;
 
   return -1; // all lookahead chunks translated
 }
@@ -262,5 +283,6 @@ export function isLineInTranslationLookahead(
   const prioChunk = activeIndex !== undefined && activeIndex >= 0
     ? Math.floor(activeIndex / CHUNK_SIZE)
     : 0;
-  return Math.abs(Math.floor(lineIndex / CHUNK_SIZE) - prioChunk) <= LOOKAHEAD_CHUNKS;
+  const chunk=Math.floor(lineIndex/CHUNK_SIZE);
+  return chunk>=prioChunk&&chunk<=prioChunk+LOOKAHEAD_CHUNKS;
 }

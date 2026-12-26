@@ -22,13 +22,14 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { LemmatizedToken } from '@langplayer/shared';
-import { md5, readerSpeechFirstSentences } from '@langplayer/utils';
+import { md5, readerSpeechFirstSentences, canonicalParagraphGroups, type CanonicalParagraphGroup } from '@langplayer/utils';
 import type { ReaderBlock, MarkdownBlock, TextBlock } from '@/lib/parse-markdown';
 import type { EpubBook } from '@/lib/epub-book';
 import { epubBlocksToReaderBlocks } from '@/lib/epub-reader-blocks';
 import type {
   BookLocation,
 } from '@/lib/epub-book-types';
+import {useDocumentVisible} from '@/hooks/use-document-visible';
 import { epubLog, epubWarn } from '@/lib/epub-log';
 
 /** Location of a block in its reader's block stream. */
@@ -167,7 +168,8 @@ export interface UsePaginatedReaderOptions {
   /** Called whenever the visible page's start changes. */
   onLocationChange?: (loc: ReaderLoc) => void;
   onLemmatize: (texts: string[]) => Promise<LemmatizedToken[][]>;
-  onPageTranslate: (texts: string[]) => Promise<Record<string, string>>;
+  onPageTranslate: (texts: string[],signal?:AbortSignal) => Promise<Record<string, string>>;
+  onCanonicalTranslate?: (group:CanonicalParagraphGroup,signal:AbortSignal) => Promise<Record<string,string>>;
   /** Whether the translation column should be fetched/displayed. */
   showTranslation: boolean;
   /** Runtime authenticated owner; null disables generated translation. */
@@ -224,6 +226,7 @@ export function usePaginatedReader(opts: UsePaginatedReaderOptions): UsePaginate
     initialLocation,
     onLemmatize,
     onPageTranslate,
+    onCanonicalTranslate,
     showTranslation,
     translationOwner,
     measureNonce = 0,
@@ -231,6 +234,7 @@ export function usePaginatedReader(opts: UsePaginatedReaderOptions): UsePaginate
     chromeHeight = 0,
   } = opts;
   const mode: 'full' | 'windowed' = book ? 'windowed' : 'full';
+  const documentVisible=useDocumentVisible();
 
   const viewportRef = useRef<HTMLDivElement>(null);
   const measureRef = useRef<HTMLDivElement>(null);
@@ -926,7 +930,7 @@ export function usePaginatedReader(opts: UsePaginatedReaderOptions): UsePaginate
   }, [pageItems, tokenCache, onLemmatize]);
 
   useEffect(() => {
-    if (!showTranslation || translationOwner===null || translationResultOwner!==translationOwner) { setIsTranslating(false); return; }
+    if (!showTranslation || !documentVisible || translationOwner===null || translationResultOwner!==translationOwner) { setIsTranslating(false); return; }
     const textItems = pageItems.filter(
       (i): i is ReaderPageItem & { kind: 'text' } => i.kind === 'text',
     );
@@ -934,39 +938,60 @@ export function usePaginatedReader(opts: UsePaginatedReaderOptions): UsePaginate
     const missing = textItems.filter(i => !blockTranslations[i.key]);
     if (missing.length === 0) { setIsTranslating(false); return; }
     const gen = ++translateGenRef.current;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    let retries = 0;
+    const controller=new AbortController();
     setIsTranslating(true);
-    const request = () => onPageTranslate(missing.map(i => i.text)).then(byKey => {
-      if (!missing.some(m => byKey[md5(m.text)]?.trim())) throw new Error('Empty translation');
-      if (gen !== translateGenRef.current) return;
-      setBlockTranslations(prev => {
-        const next = { ...prev };
-        let changed = false;
-        for (const m of missing) {
-          const tr = byKey[md5(m.text)];
-          if (tr?.trim() && next[m.key] !== tr) {
-            next[m.key] = tr;
-            changed = true;
-          }
+    const textType=(item:ReaderPageItem):item is ReaderPageItem & {kind:'text'}=>item.kind==='text';
+    const buildGroups=async():Promise<CanonicalParagraphGroup[]|null>=>{
+      if(!onCanonicalTranslate||singlePage)return null;
+      if(mode==='full'&&items){
+        const source=items.filter(textType).filter(i=>i.text.trim()).map(i=>({id:i.key,text:i.text}));
+        return canonicalParagraphGroups(source,missing.map(i=>i.key));
+      }
+      if(book){
+        // Obtain only the complete already-authorized chapter(s) containing
+        // the visible targets. A pagination window never defines context.
+        const groups:CanonicalParagraphGroup[]=[];
+        const spineIndexes=[...new Set(missing.flatMap(i=>'spineIndex' in i.loc?[i.loc.spineIndex]:[]))];
+        if(!spineIndexes.length)return null;
+        for(const index of spineIndexes){
+          const chapter=epubBlocksToReaderBlocks(await book.getBlocks(index),index);
+          if(controller.signal.aborted)return null;
+          const source=chapter.flatMap((b,j)=>b.kind==='text'&&b.text.trim()?[{id:`${index}:${j}`,text:b.text}]:[]);
+          const targets=missing.filter(i=>'spineIndex' in i.loc&&i.loc.spineIndex===index);
+          if(targets.some(i=>source.find(s=>s.id===i.key)?.text!==i.text))return null;
+          const next=canonicalParagraphGroups(source,targets.map(i=>i.key));
+          if(!next)return null;
+          groups.push(...next);
         }
-        return changed ? next : prev;
-      });
-    }).catch(() => {
-      if (gen !== translateGenRef.current || retries >= 3) return;
-      timer = setTimeout(() => {
-        timer = undefined;
-        void request();
-      }, 1000 * 2 ** retries++);
-    }).finally(() => {
-      if (gen === translateGenRef.current && !timer) setIsTranslating(false);
-    });
-    void request();
-    return () => {
-      translateGenRef.current++;
-      clearTimeout(timer);
+        return groups;
+      }
+      return null;
     };
-  }, [showTranslation, pageItems, blockTranslations, onPageTranslate,translationOwner,translationResultOwner]);
+    const run=async()=>{
+      const next:Record<string,string>={};
+      try{
+        let groups:CanonicalParagraphGroup[]|null=null;
+        if(onCanonicalTranslate)try{groups=await buildGroups();}catch{/* keep existing exact batch */}
+        if(controller.signal.aborted)return;
+        if(groups&&onCanonicalTranslate){
+          for(const group of groups){
+            if(controller.signal.aborted)break;
+            const translated=await onCanonicalTranslate(group,controller.signal);
+            for(const id of group.paragraph_context.target_ids)if(translated[id]?.trim())next[id]=translated[id]!;
+          }
+        }else{
+          const translations=await onPageTranslate(missing.map(i=>i.text),controller.signal);
+          for(const i of missing)if(translations[md5(i.text)]?.trim())next[i.key]=translations[md5(i.text)]!;
+        }
+      }catch{/* No speculative retries or malformed results. Re-navigation/translation toggle re-evaluates demand. */}
+      if(gen!==translateGenRef.current||controller.signal.aborted)return;
+      if(Object.keys(next).length)setBlockTranslations(prev=>({...prev,...next}));
+      setIsTranslating(false);
+    };
+    // Defer first dispatch until mount has survived synchronous cleanup.
+    void Promise.resolve().then(()=>{if(!controller.signal.aborted)return run();});
+    return()=>{translateGenRef.current++;controller.abort();};
+  }, [showTranslation, pageItems, blockTranslations, onPageTranslate,onCanonicalTranslate,translationOwner,translationResultOwner,singlePage,mode,items,book,documentVisible]);
 
   // ═══════════════════════════════════════════════════════════════════════
   // Unified surface

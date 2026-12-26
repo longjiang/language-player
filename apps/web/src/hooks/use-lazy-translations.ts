@@ -7,150 +7,104 @@ import { authenticatedTranslationFetch } from '@/lib/authenticated-fetch';
 import { logwarn } from '@/lib/logger';
 
 const CHUNK_SIZE = 10;
+const ROW_SELECTOR = '[data-translation-index]';
 
 interface UseLazyTranslationsOptions {
-  /** L2 texts, one per line. */
   texts: string[];
-  /** Native language code (translation target). */
   l1: string;
-  /** Target language code (translation source). */
   l2: string;
-  /** Master switch — when false, nothing is fetched or shown. Default true. */
   enabled?: boolean;
-  /** Optional per-line highlight terms (parallel to `texts`): a single term or
-   *  a list of terms (head + inflected/script forms) — the server bolds every
-   *  matching occurrence in the translation (SPEC-021 "Term Emphasis"). */
   forms?: (string | string[] | null | undefined)[];
 }
 
-/**
- * Lazily translates a list of lines for a section that stays mounted but may
- * be hidden (e.g. the Corpus pills, which are kept mounted to prefetch).
- *
- * Nothing is fetched until the container scrolls into view (IntersectionObserver)
- * AND `enabled` is true. Chunks are then translated progressively through
- * `/translate_array` (10 lines each), so translations appear a few lines at a
- * time instead of one big blocking request. Backend caching dedupes repeat
- * requests.
- *
- * Returns:
- *  - `translations`: sparse array (undefined = not yet translated)
- *  - `loading`: true while any chunk is in flight
- *  - `containerRef`: attach to the list container so visibility is observed
- */
-export function useLazyTranslations({
-  texts,
-  l1,
-  l2,
-  enabled = true,
-  forms,
-}: UseLazyTranslationsOptions) {
+/** SPEC-154: translate only visible corpus rows (small viewport prefetch),
+ * one batch at a time. A scroll/hidden tab drops queued rows; completed
+ * results remain available for the same authenticated form/source scope. */
+export function useLazyTranslations({texts,l1,l2,enabled=true,forms}:UseLazyTranslationsOptions) {
   const owner=useTranslationOwner();
-  enabled=enabled&&!!owner;
-  const [translationOwner,setTranslationOwner]=useState(owner);
-  const [translations, setTranslations] = useState<(string | undefined)[]>([]);
-  const [loading, setLoading] = useState(false);
-  const resultsRef = useRef<(string | undefined)[]>([]);
-  const doneChunksRef = useRef<Set<number>>(new Set());
-  const startedRef = useRef(false);
-  const containerRef = useRef<HTMLDivElement | null>(null);
-  const abortRef = useRef<AbortController | null>(null);
-  const [retryCounter, setRetryCounter] = useState(0);
+  enabled=enabled&&!!owner&&l1!==l2;
+  const scope=JSON.stringify([owner,l1,l2,texts,forms]);
+  const [results,setResults]=useState<{scope:string;values:(string|undefined)[]}>({scope:'',values:[]});
+  const [loading,setLoading]=useState(false);
+  const [retryCounter,setRetryCounter]=useState(0);
+  const containerRef=useRef<HTMLDivElement|null>(null);
+  const identityRef=useRef(scope);
+  identityRef.current=scope;
+  const resultRef=useRef<{scope:string;values:(string|undefined)[];done:Set<number>}>({
+    scope:'',values:[],done:new Set(),
+  });
+  // Avoid resetting for an equivalent array identity, but include highlight
+  // forms and language/owner so result indexes cannot be reused incorrectly.
+  const requestData=useRef({texts,forms,l1,l2});
+  requestData.current={texts,forms,l1,l2};
 
-  const totalChunks = texts.length === 0 ? 0 : Math.ceil(texts.length / CHUNK_SIZE);
-
-  // Reset only when the line CONTENT changes — a new array identity with the
-  // same joined content (e.g. a parent re-render) keeps existing translations
-  // instead of clearing them (avoids flash-then-disappear).
-  const textsKeyRef = useRef<string>('');
-  useEffect(() => {
-    const key = JSON.stringify([owner,l1,l2,texts]);
-    if (key === textsKeyRef.current) return;
-    textsKeyRef.current = key;
-    resultsRef.current = new Array(texts.length);
-    doneChunksRef.current = new Set();
-    startedRef.current = false;
-    setTranslationOwner(owner);
-    setTranslations([]);
+  useEffect(()=>{
+    const el=containerRef.current;
+    if(resultRef.current.scope!==scope){
+      resultRef.current={scope,values:new Array(requestData.current.texts.length),done:new Set()};
+      setResults({scope,values:[]});
+    }
     setLoading(false);
-  }, [texts,owner,l1,l2]);
-
-  // Observe the container — start translating once it becomes visible.
-  useEffect(() => {
-    const el = containerRef.current;
-    if (!el || !enabled || texts.length === 0 || startedRef.current) return;
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry?.isIntersecting) {
-          startedRef.current = true;
-          setRetryCounter((c) => c + 1);
-          observer.disconnect();
-        }
-      },
-      { rootMargin: '300px' },
-    );
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [enabled, texts.length,owner]);
-
-  // Translate all chunks progressively (visible-triggered).
-  useEffect(() => {
-    if (!enabled || texts.length === 0 || !startedRef.current) return;
-    abortRef.current?.abort();
-    const controller = new AbortController();
-    abortRef.current = controller;
-
-    const run = async () => {
-      setLoading(true);
-      for (let chunkIdx = 0; chunkIdx < totalChunks; chunkIdx++) {
-        if (controller.signal.aborted) break;
-        if (doneChunksRef.current.has(chunkIdx)) continue;
-
-        const start = chunkIdx * CHUNK_SIZE;
-        const end = Math.min(start + CHUNK_SIZE, texts.length);
-        const chunk = texts.slice(start, end);
-
-        try {
-          const res = await authenticatedTranslationFetch(owner,`${PYTHON_API_URL}/translate_array`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              texts: chunk,
-              l1,
-              l2,
-              ...(forms ? { forms: chunk.map((_, i) => forms[start + i] ?? null) } : {}),
-            }),
-            signal: controller.signal,
-          });
-          if (!res.ok) throw new Error(`HTTP ${res.status}`);
-          const data = await res.json();
-          if(controller.signal.aborted)break;
-          const translated: string[] = data.translated_texts ?? [];
-          if (translated.length < chunk.length) {
-            logwarn(
-              `[LP Web] Corpus translation chunk ${chunkIdx}: expected ${chunk.length}, got ${translated.length}`,
-            );
-            break; // stop rather than misalign
+    if(!enabled||!el||!requestData.current.texts.length||typeof IntersectionObserver==='undefined')return;
+    const controller=new AbortController();
+    const visible=new Set<number>();
+    let running=false, failed=false;
+    const valid=()=>!controller.signal.aborted&&identityRef.current===scope;
+    const tabVisible=()=>document.visibilityState!=='hidden';
+    const drain=async()=>{
+      if(running||failed||!valid()||!tabVisible())return;
+      running=true;
+      try{
+        while(valid()&&tabVisible()){
+          const {texts,forms,l1,l2}=requestData.current;
+          const current=resultRef.current;
+          const indexes=[...visible].filter(i=>i>=0&&i<texts.length&&!current.done.has(i)&&texts[i]?.trim()).sort((a,b)=>a-b).slice(0,CHUNK_SIZE);
+          if(!indexes.length)break;
+          setLoading(true);
+          const chunk=indexes.map(i=>texts[i]!);
+          try{
+            const res=await authenticatedTranslationFetch(owner,`${PYTHON_API_URL}/translate_array`,{
+              method:'POST',headers:{'Content-Type':'application/json','X-LP-Surface':'corpus'},
+              body:JSON.stringify({texts:chunk,l1,l2,...(forms?{forms:indexes.map(i=>forms[i]??null)}:{})}),
+              signal:controller.signal,
+            });
+            if(!res.ok)throw new Error(`HTTP ${res.status}`);
+            const data=await res.json();
+            const translated=data.translated_texts;
+            if(!valid())return;
+            if(!Array.isArray(translated)||translated.length!==indexes.length||!translated.every((x:unknown)=>typeof x==='string'))throw new Error('Translation alignment mismatch');
+            indexes.forEach((idx,i)=>{
+              const value=translated[i]!.trim();
+              if(value){
+                if(value!==chunk[i]!.trim())current.values[idx]=value;
+                current.done.add(idx);
+              }
+            });
+            setResults({scope,values:[...current.values]});
+            // A partial response must not spin on the remaining indexes.
+            if(indexes.some(i=>!current.done.has(i))){failed=true;break;}
+          }catch(err){
+            if(valid()) {failed=true;logwarn('[LP Web] Corpus translation batch failed',err);}
+            break;
           }
-          for (let i = 0; i < translated.length; i++) {
-            resultsRef.current[start + i] = translated[i]&&translated[i]!==chunk[i]?translated[i]:undefined;
-          }
-          doneChunksRef.current.add(chunkIdx);
-          setTranslations([...resultsRef.current]);
-        } catch (err: any) {
-          if (err?.name === 'AbortError' || controller.signal.aborted) break;
-          logwarn('[LP Web] Corpus translation chunk failed', err);
-          break; // stop — don't hammer the server
         }
-      }
-      if (!controller.signal.aborted) setLoading(false);
+      }finally{running=false;if(valid())setLoading(false);}
     };
+    // Observe actual list rows, not the entire potentially very long corpus.
+    const observer=new IntersectionObserver(entries=>{
+      for(const entry of entries){
+        const index=Number((entry.target as HTMLElement).dataset.translationIndex);
+        if(!Number.isInteger(index))continue;
+        if(entry.isIntersecting)visible.add(index);else visible.delete(index);
+      }
+      void drain();
+    },{rootMargin:'160px 0px'});
+    el.querySelectorAll(ROW_SELECTOR).forEach(row=>observer.observe(row));
+    const visibility=()=>{if(document.visibilityState!=='hidden')void drain();};
+    document.addEventListener('visibilitychange',visibility);
+    return()=>{controller.abort();observer.disconnect();document.removeEventListener('visibilitychange',visibility);};
+  },[enabled,owner,scope,retryCounter]);
 
-    run();
-    return () => controller.abort();
-  }, [enabled, texts, l1, l2, forms, totalChunks, retryCounter,owner]);
-
-  const retry = useCallback(() => setRetryCounter((c) => c + 1), []);
-
-  return { translations:owner&&translationOwner===owner?translations:[], loading:enabled&&loading, containerRef, retry };
+  const retry=useCallback(()=>setRetryCounter(c=>c+1),[]);
+  return {translations:enabled&&results.scope===scope?results.values:[],loading:enabled&&loading,containerRef,retry};
 }

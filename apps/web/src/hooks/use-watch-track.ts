@@ -25,7 +25,7 @@ export function useWatchTrack(video: string, language: string) {
       controller.abort();
       setResult({ ticket });
     }, 60_000);
-    const request=(url:string,init:RequestInit)=>url.endsWith('/watch/translate')?authenticatedTranslationFetch(ticket.owner?String(ticket.owner):null,url,init):(ticket.full?authenticatedFetch:fetch)(url,init);
+    const request=(url:string,init:RequestInit)=>url.endsWith('/watch/translate')?authenticatedTranslationFetch(ticket.owner?String(ticket.owner):null,url,{...init,headers:{...(init.headers as Record<string,string>),'X-LP-Surface':'watch'}}):(ticket.full?authenticatedFetch:fetch)(url,init);
     void loadWatchTrack(request, PYTHON_API_URL,
       ticket.video, ticket.language, ticket.full ? String(ticket.owner) : undefined, 'web', signal).then(
       track => { if (!signal.aborted) setResult({ ticket, track }); },

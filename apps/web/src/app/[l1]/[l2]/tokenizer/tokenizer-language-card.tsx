@@ -169,9 +169,9 @@ export function TokenizerLanguageCard({
   );
 
   const handlePageTranslate = useCallback(
-    async (texts: string[]) => {
+    async (texts: string[],signal?:AbortSignal) => {
       try {
-        const { byKey } = await translateTextsKeyed(texts, l1.code, code,translationOwner);
+        const { byKey } = await translateTextsKeyed(texts, l1.code, code,translationOwner,signal);
         return byKey;
       } catch {
         return {};

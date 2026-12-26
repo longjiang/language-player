@@ -913,11 +913,12 @@ export function SubsSearchResults({
   // (visible rows + lookahead chunks). Scrolling feeds a new anchor index.
   // The list is the default surface, so the observer runs whenever rows exist.
   const visibleIndexesRef = useRef<Set<number>>(new Set());
-  const [listFirstVisible, setListFirstVisible] = useState(0);
+  const [visibleRows,setVisibleRows]=useState<number[]>([]);
+  const listFirstVisible=visibleRows[0]??0;
 
   useEffect(() => {
     visibleIndexesRef.current.clear();
-    setListFirstVisible(0);
+    setVisibleRows([]);
     const contentDiv = listRef.current;
     if (!contentDiv) return;
 
@@ -929,6 +930,7 @@ export function SubsSearchResults({
       scroller = scroller.parentElement;
     }
     if (!scroller) return;
+    if(typeof IntersectionObserver==='undefined'){setVisibleRows(filteredVideos.slice(0,5).map((_,i)=>i));return;}
 
     const observer = new IntersectionObserver(
       (entries) => {
@@ -937,8 +939,8 @@ export function SubsSearchResults({
           if (entry.isIntersecting) visibleIndexesRef.current.add(idx);
           else visibleIndexesRef.current.delete(idx);
         }
-        const visible = [...visibleIndexesRef.current];
-        if (visible.length > 0) setListFirstVisible(Math.min(...visible));
+        const visible=[...visibleIndexesRef.current].sort((a,b)=>a-b);
+        setVisibleRows(visible);
       },
       { root: scroller, rootMargin: '100px 0px 100px 0px' },
     );
@@ -950,6 +952,7 @@ export function SubsSearchResults({
   }, [filteredVideos, collapsedGroups, listRef]);
 
   const listFirstLineIndex = translationInput.rowStarts[listFirstVisible] ?? 0;
+  const visibleLineIndexes=useMemo(()=>visibleRows.flatMap(row=>{const start=translationInput.rowStarts[row];return start===undefined?[]:Array.from({length:rowSegments[row]?.length??0},(_,i)=>start+i);}),[visibleRows,translationInput.rowStarts,rowSegments]);
   // Translation lines are PER-L2 (`l2[code].display.translation`).
   const listTranslationsEnabled = getL2(l2.code).display.translation;
   const {
@@ -959,9 +962,9 @@ export function SubsSearchResults({
     translationInput.lines,
     l1.code,
     baseCode(l2.code),
-    listTranslationsEnabled && translationInput.lines.length > 0,
+    listTranslationsEnabled && !videoOpen && translationInput.lines.length > 0,
     listFirstLineIndex,
-    translationInput.forms,
+    translationInput.forms,undefined,visibleLineIndexes,
   );
 
   const selectFromList = useCallback(

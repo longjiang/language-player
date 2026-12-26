@@ -146,6 +146,7 @@ export function Collocations({ word, l2Code, l1Code = 'en', corpname = null, hig
                   return (
                     <li
                       key={`${gramrel.name || gramrelIndex}-${w.word || w.cm || wordIndex}-${wordIndex}`}
+                      data-translation-index={flatIdx}
                       className="min-w-0 py-1 text-sm text-foreground"
                     >
                       <TextActionMenu text={display} l2Code={l2Code} l1Code={l1Code} noMargin alwaysShow>

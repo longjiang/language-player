@@ -5,7 +5,9 @@ import { md5 } from '@langplayer/utils';
 import WebReaderPage from './page';
 
 const language = vi.hoisted(() => ({ code: "es" }));
-const settings = vi.hoisted(() => ({ translation: false }));
+const settings = vi.hoisted(() => ({ translation: false,owner:'fixture-owner' as string|null }));
+vi.mock('@/hooks/use-translation-owner',()=>({useTranslationOwner:()=>settings.owner}));
+vi.mock('@/lib/auth-tokens',async(importOriginal)=>({...await importOriginal<typeof import('@/lib/auth-tokens')>(),getTranslationOwner:()=>settings.owner}));
 const { send, replace, push, translateTextsKeyed } = vi.hoisted(() => ({
   send: vi.fn(), replace: vi.fn(), push: vi.fn(), translateTextsKeyed: vi.fn(),
 }));
@@ -61,7 +63,7 @@ afterEach(() => {
   vi.clearAllMocks();
   localStorage.clear();
   readerParams.value = '';
-  settings.translation = false;
+  settings.translation = false;settings.owner='fixture-owner';
   window.history.replaceState({}, '', '/');
 });
 
@@ -244,7 +246,7 @@ it('lazily translates visited-site titles underneath when translation is enabled
   }));
   render(<WebReaderPage />);
   expect(await screen.findByText('TR:Hola mundo')).toBeTruthy();
-  expect(translateTextsKeyed).toHaveBeenCalledWith(['Hola mundo'], 'en', 'es');
+  expect(translateTextsKeyed).toHaveBeenCalledWith(['Hola mundo'], 'en', 'es','fixture-owner',expect.anything(),'ui-label');
 });
 
 it('offers follow-link and image-reader actions when an image is tapped', async () => {
@@ -344,7 +346,7 @@ it('automatically reveals another batch while translating only viewport titles',
   const viewport = observers.find(o => o.nodes.includes(first))!;
   act(() => viewport.callback([{ target: first, isIntersecting: true, intersectionRatio: 1 } as unknown as IntersectionObserverEntry], {} as IntersectionObserver));
   expect(await screen.findByText('TR:Automatic 1')).toBeTruthy();
-  expect(translateTextsKeyed).toHaveBeenCalledWith(['Automatic 1'], 'en', 'es');
+  expect(translateTextsKeyed).toHaveBeenCalledWith(['Automatic 1'], 'en', 'es','fixture-owner',expect.anything(),'ui-label');
   const sentinel = screen.getByRole('button', { name: 'action.load_more' });
   const observer = observers.find(o => o.nodes.includes(sentinel))!;
   expect(observer).toBeTruthy();
@@ -353,4 +355,27 @@ it('automatically reveals another batch while translating only viewport titles',
   expect(screen.queryByText('Automatic 21')).toBeNull();
   expect(translateTextsKeyed).toHaveBeenCalledTimes(1);
   expect(send).toHaveBeenCalledTimes(1);
+});
+
+it('guest does not translate even when the persisted translation setting is on',async()=>{
+  settings.owner=null;settings.translation=true;
+  localStorage.setItem('lp:web-reader:visited-sites:v2:es',JSON.stringify([{url:'https://example.org/guest',title:'Guest source',visitedAt:1}]));
+  render(<WebReaderPage/>);
+  expect(await screen.findByText('Guest source')).toBeTruthy();
+  await act(async()=>{await Promise.resolve();});
+  expect(translateTextsKeyed).not.toHaveBeenCalled();
+});
+
+it('hidden browser tab delays dynamic titles until visible',async()=>{
+ const prior=Object.getOwnPropertyDescriptor(document,'visibilityState');
+ try{
+  Object.defineProperty(document,'visibilityState',{configurable:true,value:'hidden'});
+  settings.translation=true;
+  localStorage.setItem('lp:web-reader:visited-sites:v2:es',JSON.stringify([{url:'https://example.org/hidden',title:'Hidden title',visitedAt:1}]));
+  translateTextsKeyed.mockImplementation(async(texts:string[])=>({keys:texts.map(md5),byKey:Object.fromEntries(texts.map(x=>[md5(x),'TR:'+x]))}));
+  render(<WebReaderPage/>);expect(await screen.findByText('Hidden title')).toBeTruthy();
+  await act(async()=>{await Promise.resolve();});expect(translateTextsKeyed).not.toHaveBeenCalled();
+  act(()=>{Object.defineProperty(document,'visibilityState',{configurable:true,value:'visible'});document.dispatchEvent(new Event('visibilitychange'));});
+  expect(await screen.findByText('TR:Hidden title')).toBeTruthy();
+ }finally{if(prior)Object.defineProperty(document,'visibilityState',prior);else Reflect.deleteProperty(document,'visibilityState');}
 });

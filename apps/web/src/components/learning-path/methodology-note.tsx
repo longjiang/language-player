@@ -58,7 +58,7 @@ export function MethodologyNote() {
 
     if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
 
-    translateText(SOURCE_NOTE, locale, 'en',ownerId).then((translated) => {
+    translateText(SOURCE_NOTE,locale,'en',ownerId,'ui-label').then((translated) => {
       if (cancelled || !translated || translated === SOURCE_NOTE) return;
       setNote(translated);
       try {

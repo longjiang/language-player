@@ -438,10 +438,10 @@ export default function ReaderPage() {
   }, [currentNoteId]);
 
   const translationOwner=useTranslationOwner();
-  const handlePageTranslate = useCallback(async (texts: string[]) => {
+  const handlePageTranslate = useCallback(async (texts: string[],signal?:AbortSignal) => {
     setTranslating(true);
     try {
-      const { byKey } = await translateTextsKeyed(texts, l1.code, l2.code,translationOwner);
+      const { byKey } = await translateTextsKeyed(texts, l1.code, l2.code,translationOwner,signal);
       return byKey;
     } catch (e: any) {
       setError(e?.message || 'Translation failed');

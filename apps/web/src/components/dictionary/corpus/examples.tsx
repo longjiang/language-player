@@ -106,7 +106,7 @@ export function CorpusExamples({ word, l2Code, l1Code = 'en', corpname = null, h
         {data.examples.map((example, index) => {
           const display = displayTexts[index] ?? '';
           return (
-            <li key={`${example.l2}-${index}`} className="py-3">
+            <li key={`${example.l2}-${index}`} data-translation-index={index} className="py-3">
               <TextActionMenu text={display} l2Code={l2} l1Code={l1Code} noMargin alwaysShow>
                 <p lang={glyphLang} className="text-sm leading-relaxed text-foreground">
                   <TokenizedText

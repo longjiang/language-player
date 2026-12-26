@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { md5 } from '@langplayer/utils';
 import { setAuthTokens,setTranslationOwner } from './auth-tokens';
-import { translateText,translateTextsKeyed } from './translate';
+import { translateText,translateTextsKeyed,translateCanonicalReaderGroup } from './translate';
 
 const TEXTS = ['Hello world', '你好世界', 'third block'];
 
@@ -147,4 +147,25 @@ it('discards a late response after account change',async()=>{
  setTranslationOwner('other-owner');setAuthTokens('other-token',null);
  release(Response.json({translated_text:'bonjour'}));
  expect(await req).toBe('');
+});
+
+describe('canonical reader translation window',()=>{
+ const group={texts:['Ella lo vio.','Ella lo vio.'],paragraph_context:{segments:[{id:'m:0',text:'Un perro.'},{id:'m:1',text:'Ella lo vio.'},{id:'m:2',text:'Ella lo vio.'},{id:'m:3',text:'Un gato.'}],target_ids:['m:1','m:2']}};
+ it('sends canonical context and target-only text; keeps identical source positions distinct',async()=>{
+   const fetch=stubFetch({translated_texts:['She saw him.','She saw it.']});
+   const out=await translateCanonicalReaderGroup(group,'en','es','fixture-owner',new AbortController().signal);
+   expect(requestBodyOf(fetch)).toEqual({...group,l1:'en',l2:'es'});
+   expect(out).toEqual({'m:1':'She saw him.','m:2':'She saw it.'});
+ });
+ it('rejects incomplete response and never publishes a partial target map',async()=>{
+   stubFetch({translated_texts:['She saw him.']});
+   await expect(translateCanonicalReaderGroup(group,'en','es','fixture-owner',new AbortController().signal)).rejects.toThrow('alignment');
+ });
+ it('never dispatches for guest or canceled visible page',async()=>{
+   const fetch=stubFetch({translated_texts:['She saw him.','She saw it.']});
+   expect(await translateCanonicalReaderGroup(group,'en','es',null,new AbortController().signal)).toEqual({});
+   const controller=new AbortController();controller.abort();
+   expect(await translateCanonicalReaderGroup(group,'en','es','fixture-owner',controller.signal)).toEqual({});
+   expect(fetch).not.toHaveBeenCalled();
+ });
 });

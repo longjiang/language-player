@@ -68,7 +68,7 @@ export interface ReaderPanelProps {
   onTokenize: () => void;
   onFillSample: (text: string, title: string) => void;
   /** Returns translations keyed by the md5 of each source text (see translateTextsKeyed). */
-  onPageTranslate: (texts: string[]) => Promise<Record<string, string>>;
+  onPageTranslate: (texts: string[],signal?:AbortSignal) => Promise<Record<string, string>>;
   /** Called by the reader to lemmatize text blocks for the current page. */
   onLemmatize: (texts: string[]) => Promise<LemmatizedToken[][]>;
   /** Site-navigation headings removed from the cleaned article content. */

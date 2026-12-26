@@ -130,3 +130,40 @@ it('legacy video array cap prevents hidden non-Pro translation rows',async()=>{
  expect(state.translation.mock.calls).toHaveLength(2);
  expect(state.translation.mock.calls.flatMap(([,url,init])=>{expect(url).toMatch(/\/translate_array$/);return JSON.parse(init.body).texts;})).toEqual(lines.map(l=>l.line));
 });
+
+it('full subtitle demand stops after current and one adjacent chunk, resumes at new playhead',async()=>{
+ Object.assign(state,{loading:false,owner:'A',confirmed:true,isPro:true});
+ const lines=Array.from({length:60},(_,i)=>({line:`line ${i}`,starttime:i}));
+ const hook=renderHook((index:number)=>useSubtitleTranslation(lines,'en','ja',true,index),{initialProps:0});
+ await waitFor(()=>expect(hook.result.current.progress).toBe(10));
+ expect(state.translation.mock.calls).toHaveLength(2);
+ hook.rerender(30);
+ await waitFor(()=>expect(hook.result.current.progress).toBe(20));
+ expect(state.translation.mock.calls).toHaveLength(4);
+ expect(state.translation.mock.calls.flatMap(([,url,init])=>JSON.parse(init.body).texts)).toEqual([...lines.slice(0,10),...lines.slice(30,40)].map(x=>x.line));
+});
+
+it('failed subtitle batch waits for explicit retry rather than seeking into more failures',async()=>{
+ Object.assign(state,{loading:false,owner:'A',confirmed:true,isPro:true});
+ state.translation.mockResolvedValueOnce(new Response(null,{status:503}));
+ const lines=Array.from({length:60},(_,i)=>({line:`line ${i}`,starttime:i}));
+ const hook=renderHook((index:number)=>useSubtitleTranslation(lines,'en','ja',true,index),{initialProps:0});
+ await waitFor(()=>expect(hook.result.current.error).toBeTruthy());
+ hook.rerender(30);
+ await act(async()=>{await Promise.resolve();});
+ expect(state.translation).toHaveBeenCalledTimes(1);
+ act(()=>hook.result.current.retry());
+ await waitFor(()=>expect(hook.result.current.progress).toBe(10));
+ expect(state.translation).toHaveBeenCalledTimes(3);
+});
+
+it('subtitle search translates only actual viewport chunks, not intervening hidden rows',async()=>{
+ Object.assign(state,{loading:false,owner:'A',confirmed:true,isPro:true});
+ const lines=Array.from({length:60},(_,i)=>({line:`line ${i}`,starttime:0}));
+ const hook=renderHook((visible:number[])=>useSubtitleTranslation(lines,'en','ja',true,visible[0],undefined,undefined,visible),{initialProps:[] as number[]});
+ await act(async()=>{await Promise.resolve();});
+ expect(state.translation).not.toHaveBeenCalled();
+ hook.rerender([2,20]);
+ await waitFor(()=>expect(hook.result.current.progress).toBe(10));
+ expect(state.translation.mock.calls.flatMap(([,url,init])=>JSON.parse(init.body).texts)).toEqual([...lines.slice(0,5),...lines.slice(20,25)].map(x=>x.line));
+});

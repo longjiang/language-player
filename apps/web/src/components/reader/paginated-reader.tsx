@@ -30,6 +30,8 @@ import {
   type ReaderLoc,
   type ReaderPageItem,
 } from '@/hooks/use-paginated-reader';
+import { translateCanonicalReaderGroup } from '@/lib/translate';
+import type { CanonicalParagraphGroup } from '@langplayer/utils';
 import type { ReaderBlock } from '@/lib/parse-markdown';
 import type { EpubBook } from '@/lib/epub-book';
 import type { BookLocation } from '@/lib/epub-book-types';
@@ -92,7 +94,7 @@ export interface PaginatedReaderProps {
   /** Initial reading location to restore on mount (saved position / jump). */
   initialLocation?: ReaderLoc | null;
   onLemmatize: (texts: string[]) => Promise<LemmatizedToken[][]>;
-  onPageTranslate: (texts: string[]) => Promise<Record<string, string>>;
+  onPageTranslate: (texts: string[],signal?:AbortSignal) => Promise<Record<string, string>>;
   /** Layout identity — re-measure when it changes (zoom, translation, ruby…). */
   measureNonce?: string | number;
   /** Chrome (nav bar, padding) subtracted from the viewport height. */
@@ -251,6 +253,16 @@ export function PaginatedReader({
   );
   const hPad = readerHorizontalPadding ?? defaultHorizontalPadding;
 
+  // Only readers with an entire known semantic source (not fixed physical
+  // PDF/image pages) can build canonical context; backend pilot flag defaults off.
+  const resource=ctx.source?.resource;
+  const digest=resource?.kind==='epub'&&'sha256' in resource&&/^[a-f0-9]{64}$/i.test(resource.sha256)?resource.sha256:undefined;
+  const canonicalEnabled=process.env.NEXT_PUBLIC_LP_PARAGRAPH_CACHE_ENABLED==='1'&&!source&&
+    (!!book||ctx.source?.resource.kind==='note'||ctx.source?.resource.kind==='web');
+  const onCanonicalTranslate=useCallback((group:CanonicalParagraphGroup,signal:AbortSignal)=>{
+    const withResource=digest?{...group,paragraph_context:{...group.paragraph_context,resource:{id:'epub:'+digest,revision:digest}}}:group;
+    return translateCanonicalReaderGroup(withResource,l1.code,l2.code,translationOwner,signal);
+  },[l1.code,l2.code,translationOwner,digest]);
   const internal = usePaginatedReader({
     singlePage: !!source,
     blocks,
@@ -261,6 +273,7 @@ export function PaginatedReader({
     onLocationChange,
     onLemmatize,
     onPageTranslate,
+    onCanonicalTranslate: canonicalEnabled?onCanonicalTranslate:undefined,
     showTranslation,
     translationOwner,
     measureNonce,

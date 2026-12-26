@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Globe, MoreHorizontal, Pencil, Trash2, X } from 'lucide-react';
 import { useT } from '@/hooks/use-t';
 import { Button } from '@/components/ui/button';
@@ -35,6 +35,7 @@ interface VisitedSitesDialogProps {
   dateLocale: string;
   showTranslation?: boolean;
   titleTranslations?: Record<string, string>;
+  onVisibleUrls?: (urls:string[])=>void;
   totalHistoryLanguages: number;
   onLoad: (url: string) => void;
   onRename: (url: string, title: string) => void;
@@ -52,6 +53,7 @@ export function VisitedSitesDialog({
   dateLocale,
   showTranslation = false,
   titleTranslations,
+  onVisibleUrls,
   totalHistoryLanguages,
   onLoad,
   onRename,
@@ -72,6 +74,23 @@ export function VisitedSitesDialog({
       setConfirmingClear(false);
     }
   }, [open]);
+
+  const historyList=useRef<HTMLUListElement|null>(null);
+  useEffect(()=>{
+    const list=historyList.current;
+    if(!open||!list||!onVisibleUrls)return;
+    if(typeof IntersectionObserver==='undefined'){onVisibleUrls(sites.slice(0,5).map(s=>s.url));return()=>onVisibleUrls([]);}
+    const visible=new Set<string>();
+    const observer=new IntersectionObserver(entries=>{
+      for(const entry of entries){
+        const url=(entry.target as HTMLElement).dataset.visitedUrl;
+        if(url){if(entry.isIntersecting)visible.add(url);else visible.delete(url);}
+      }
+      onVisibleUrls([...visible]);
+    },{root:list.parentElement,rootMargin:'80px 0px'});
+    list.querySelectorAll('[data-visited-url]').forEach(row=>observer.observe(row));
+    return()=>{observer.disconnect();onVisibleUrls([]);};
+  },[open,sites,onVisibleUrls,confirmingClear]);
 
   const commitRename = (url: string) => {
     onRename(url, editValue);
@@ -164,12 +183,12 @@ export function VisitedSitesDialog({
           </p>
         ) : (
           <div className="min-h-0 flex-1 overflow-y-auto">
-            <ul className="flex flex-col gap-0.5">
+            <ul ref={historyList} className="flex flex-col gap-0.5">
               {sites.map(site => {
                 const isEditing = editingUrl === site.url;
                 const isMenuOpen = menuUrl === site.url;
                 return (
-                  <li key={site.url} className="relative">
+                  <li key={site.url} data-visited-url={site.url} className="relative">
                     {isMenuOpen && (
                       <div className="fixed inset-0 z-10" onClick={() => setMenuUrl(null)} />
                     )}

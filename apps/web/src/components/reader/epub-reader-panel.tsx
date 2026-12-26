@@ -75,7 +75,7 @@ interface EpubReaderPanelProps {
   /** Called when the user pages away from the highlighted block. */
   onHighlightDismiss?: () => void;
   onLemmatize: (texts: string[]) => Promise<LemmatizedToken[][]>;
-  onPageTranslate: (texts: string[]) => Promise<Record<string, string>>;
+  onPageTranslate: (texts: string[],signal?:AbortSignal) => Promise<Record<string, string>>;
   /** Called whenever the visible page changes (persists the position). */
   onLocationChange: (loc: BookLocation) => void;
 /**

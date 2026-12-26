@@ -1,4 +1,5 @@
 'use client';
+import {useDocumentVisible} from '@/hooks/use-document-visible';
 import { useTranslationOwner } from '@/hooks/use-translation-owner';
 import { getTranslationOwner } from '@/lib/auth-tokens';
 
@@ -171,6 +172,7 @@ export default function WebReaderPage() {
   // text has arrived), so its Close button can cancel a slow fetch.
   const readerActive = Boolean(text) || loading;
   const translationOwner=useTranslationOwner();
+  const documentVisible=useDocumentVisible();
   const showTranslation = !!translationOwner&&getL2(l2.code).display.translation;
   const [rawTitleTranslations, setTitleTranslations] = useState<Record<string, string>>({});
   const [titleOwner,setTitleOwner]=useState(translationOwner);
@@ -285,38 +287,64 @@ export default function WebReaderPage() {
   }, [readerActive, visibleResults, results, resultChecks]);
   const [searching, setSearching] = useState(false);
   const input = readerInput(queryText);
-  const titleTexts = useMemo(() => {
-    const titles = new Set<string>();
-    for (const site of visitedSites) if (site.title) titles.add(site.title);
-    for (const item of visibleResults) {
-      if (item.title && (typeof IntersectionObserver === 'undefined' || viewportResultUrls.has(item.url))) titles.add(item.title);
+  const homeHistoryList=useRef<HTMLUListElement|null>(null);
+  const [homeHistoryUrls,setHomeHistoryUrls]=useState<ReadonlySet<string>>(new Set());
+  const [dialogHistoryUrls,setDialogHistoryUrls]=useState<ReadonlySet<string>>(new Set());
+  const onHistoryVisible=useCallback((urls:string[])=>setDialogHistoryUrls(new Set(urls)),[]);
+  useEffect(()=>{
+    const list=homeHistoryList.current;
+    if(readerActive||historyOpen||results||!list)return;
+    if(typeof IntersectionObserver==='undefined'){setHomeHistoryUrls(new Set(visitedSites.slice(0,5).map(s=>s.url)));return;}
+    const visible=new Set<string>();
+    const observer=new IntersectionObserver(entries=>{
+      for(const entry of entries){
+        const url=(entry.target as HTMLElement).dataset.visitedUrl;
+        if(url){if(entry.isIntersecting)visible.add(url);else visible.delete(url);}
+      }
+      setHomeHistoryUrls(new Set(visible));
+    },{rootMargin:'100px 0px'});
+    list.querySelectorAll('[data-visited-url]').forEach(row=>observer.observe(row));
+    return()=>{observer.disconnect();setHomeHistoryUrls(new Set());};
+  },[readerActive,historyOpen,results,visitedSites]);
+  const titleTexts=useMemo(()=>{
+    const titles=new Set<string>();
+    const visibleUrls=historyOpen?dialogHistoryUrls:!readerActive&&!results?homeHistoryUrls:new Set<string>();
+    for(const site of visitedSites)if(site.title&&visibleUrls.has(site.url))titles.add(site.title);
+    if(!readerActive&&!historyOpen)for(const item of visibleResults){
+      if(item.title&&viewportResultUrls.has(item.url))titles.add(item.title);
     }
-    return Array.from(titles);
-  }, [visitedSites, visibleResults, viewportResultUrls]);
+    return [...titles];
+  },[visitedSites,visibleResults,viewportResultUrls,historyOpen,readerActive,results,homeHistoryUrls,dialogHistoryUrls]);
 
-  useEffect(() => {
-    if (!translationOwner || titleOwner!==translationOwner || !showTranslation || l1.code === l2.code) return;
-    const missing = titleTexts.filter(text => (
-      text.trim().length > 0 && !requestedTitleTranslationsRef.current.has(text)
-    ));
-    if (missing.length === 0) return;
-    missing.forEach(text => requestedTitleTranslationsRef.current.add(text));
-    void translateTextsKeyed(missing, l1.code, l2.code,translationOwner)
-      .then(({ byKey }) => {
-        if (!mountedRef.current||getTranslationOwner()!==translationOwner) return;
-        setTitleTranslations(prev => {
-          const next = { ...prev };
-          for (const text of missing) {
-            const translated = byKey[md5(text)]?.trim();
-            if (translated && translated !== text) next[text] = translated;
-          }
-          return next;
-        });
-      })
-      .catch(() => {
-        missing.forEach(text => requestedTitleTranslationsRef.current.delete(text));
-      });
-  }, [showTranslation, l1.code, l2.code, titleTexts,translationOwner,titleOwner]);
+  useEffect(()=>{
+    if(!documentVisible||!translationOwner||titleOwner!==translationOwner||!showTranslation||l1.code===l2.code)return;
+    const controller=new AbortController();
+    let inFlight:string[]=[];
+    // One flight, bounded row targets; stale viewport requests are canceled.
+    const run=async()=>{
+      while(!controller.signal.aborted){
+        const missing=titleTexts.filter(text=>text.trim()&&!requestedTitleTranslationsRef.current.has(text)).slice(0,10);
+        if(!missing.length)return;
+        inFlight=missing;
+        missing.forEach(text=>requestedTitleTranslationsRef.current.add(text));
+        try{
+          const {byKey}=await translateTextsKeyed(missing,l1.code,l2.code,translationOwner,controller.signal,'ui-label');
+          if(controller.signal.aborted||!mountedRef.current||getTranslationOwner()!==translationOwner)return;
+          inFlight=[];
+          setTitleTranslations(prev=>{
+            const next={...prev};
+            for(const text of missing){const translated=byKey[md5(text)]?.trim();if(translated&&translated!==text)next[text]=translated;}
+            return next;
+          });
+        }catch{
+          inFlight=[];
+          return;
+        }
+      }
+    };
+    void Promise.resolve().then(run);
+    return()=>{controller.abort();inFlight.forEach(text=>requestedTitleTranslationsRef.current.delete(text));};
+  },[showTranslation,l1.code,l2.code,titleTexts,translationOwner,titleOwner,documentVisible]);
 
   const showHome = useCallback(() => {
     loadSeqRef.current++;
@@ -579,9 +607,9 @@ export default function WebReaderPage() {
     return data?.results ?? [];
   }, [l2.code]);
 
-  const handlePageTranslate = useCallback(async (texts: string[]) => {
+  const handlePageTranslate = useCallback(async (texts: string[],signal?:AbortSignal) => {
     try {
-      const { byKey } = await translateTextsKeyed(texts, l1.code, l2.code,translationOwner);
+      const { byKey } = await translateTextsKeyed(texts, l1.code, l2.code,translationOwner,signal);
       return byKey;
     } catch {
       return {};
@@ -849,6 +877,7 @@ export default function WebReaderPage() {
           dateLocale={l1.code}
           showTranslation={showTranslation}
           titleTranslations={titleTranslations}
+          onVisibleUrls={onHistoryVisible}
           totalHistoryLanguages={historyLanguageTotal}
           onLoad={(siteUrl) => { void handleLoad(siteUrl); }}
           onRename={handleRename}
@@ -1049,9 +1078,9 @@ export default function WebReaderPage() {
                     {t('action.clear')}
                   </button>
                 </div>
-                <ul className="flex max-h-96 flex-col gap-0.5 overflow-y-auto">
+                <ul ref={homeHistoryList} className="flex max-h-96 flex-col gap-0.5 overflow-y-auto">
                   {visitedSites.map(site => (
-                    <li key={site.url}>
+                    <li key={site.url} data-visited-url={site.url}>
                       <button
                         type="button"
                         title={site.url}
@@ -1103,6 +1132,7 @@ export default function WebReaderPage() {
         dateLocale={l1.code}
         showTranslation={showTranslation}
         titleTranslations={titleTranslations}
+          onVisibleUrls={onHistoryVisible}
         totalHistoryLanguages={historyLanguageTotal}
         onLoad={(siteUrl) => { void handleLoad(siteUrl); }}
         onRename={handleRename}

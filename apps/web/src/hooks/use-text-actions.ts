@@ -108,7 +108,7 @@ export function useTextActions({ text, l2Code, l1Code, context }: UseTextActions
       const res = await authenticatedTranslationFetch(ownerId,`${PYTHON_API_URL}/translate`, {
         signal:controller.signal,
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json','X-LP-Surface':'text-action' },
         body: JSON.stringify({ text, l1: effectiveL1, l2: l2Code }),
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);

@@ -1,5 +1,5 @@
 import { PYTHON_API_URL } from '@/lib/api-url';
-import { md5 } from '@langplayer/utils';
+import { md5, type CanonicalParagraphGroup } from '@langplayer/utils';
 import { authenticatedTranslationFetch } from '@/lib/authenticated-fetch';
 import { getTranslationOwner } from '@/lib/auth-tokens';
 import { log, logwarn } from '@/lib/logger';
@@ -8,6 +8,16 @@ import { log, logwarn } from '@/lib/logger';
  * Batch LLM calls can take a while — give them a generous timeout.
  */
 const TRANSLATE_ARRAY_TIMEOUT_MS = 60_000;
+function translationSignal(signal?:AbortSignal):AbortSignal{
+  const timeout=AbortSignal.timeout(TRANSLATE_ARRAY_TIMEOUT_MS);
+  if(!signal)return timeout;
+  if(typeof AbortSignal.any==='function')return AbortSignal.any([signal,timeout]);
+  if(signal.aborted)return signal;
+  const combined=new AbortController();
+  const abort=()=>{combined.abort();signal.removeEventListener('abort',abort);timeout.removeEventListener('abort',abort);};
+  signal.addEventListener('abort',abort,{once:true});timeout.addEventListener('abort',abort,{once:true});
+  return combined.signal;
+}
 
 /** Translations keyed by the md5 hash of the source text. */
 export type KeyedTranslations = Record<string, string>;
@@ -28,12 +38,14 @@ export async function translateText(
   l1: string,
   l2: string,
   ownerId:string|null=getTranslationOwner(),
+  surface:'dictionary-context'|'ui-label'|'unknown'='unknown',
 ): Promise<string> {
   if (!ownerId || !text || l1 === l2) return '';
 
   try {
     const params = new URLSearchParams({ text, l1, l2 });
     const res = await authenticatedTranslationFetch(ownerId,`${PYTHON_API_URL}/translate?${params}`, {
+      headers:{'X-LP-Surface':surface},
       signal: AbortSignal.timeout(5000),
     });
     if (!res.ok) return '';
@@ -96,6 +108,8 @@ export async function translateTextsKeyed(
   l1: string,
   l2: string,
   ownerId:string|null=getTranslationOwner(),
+  signal?:AbortSignal,
+  surface:'reader'|'ui-label'='reader',
 ): Promise<KeyedTranslateResult> {
   const keys = texts.map(t => md5(t));
   const sourceTexts=new Map(keys.map((key,i)=>[key,texts[i]!.trim()]));
@@ -106,9 +120,9 @@ export async function translateTextsKeyed(
   try {
     const res = await authenticatedTranslationFetch(ownerId,`${PYTHON_API_URL}/translate_array`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'X-LP-Surface':surface },
       body: JSON.stringify({ texts, keys, l1, l2 }),
-      signal: AbortSignal.timeout(TRANSLATE_ARRAY_TIMEOUT_MS),
+      signal: translationSignal(signal),
     });
     if (!res.ok) throw new Error(`translate_array HTTP ${res.status}`);
     data = await res.json();
@@ -173,4 +187,28 @@ export async function translateTextsKeyed(
   const byKey = omitEchoes(reconcilePairs(pairs));
   log('[LP Web] translateTextsKeyed: %d/%d verified translation(s) via positional pairing', Object.keys(byKey).length, texts.length);
   return { keys, byKey };
+}
+
+/** Stable semantic context window, target-only output. Each result remains keyed
+ * to its explicit target ID even where identical source sentences recur. */
+export async function translateCanonicalReaderGroup(
+  group:CanonicalParagraphGroup,l1:string,l2:string,ownerId:string|null,signal:AbortSignal,
+):Promise<Record<string,string>>{
+  if(!ownerId||signal.aborted||l1===l2)return {};
+  const {texts,paragraph_context}=group;
+  const response=await authenticatedTranslationFetch(ownerId,`${PYTHON_API_URL}/translate_array`,{
+    method:'POST',headers:{'Content-Type':'application/json','X-LP-Surface':'reader'},
+    body:JSON.stringify({texts,l1,l2,paragraph_context}),
+    signal:translationSignal(signal),
+  });
+  if(!response.ok)throw new Error(`translate_array HTTP ${response.status}`);
+  const result=await response.json();
+  if(signal.aborted||getTranslationOwner()!==ownerId)return {};
+  if(!isStringArray(result?.translated_texts)||result.translated_texts.length!==texts.length)throw new Error('Canonical translation alignment mismatch');
+  const out:Record<string,string>={};
+  paragraph_context.target_ids.forEach((id,index)=>{
+    const value=result.translated_texts[index].trim();
+    if(value&&value!==texts[index]?.trim())out[id]=value;
+  });
+  return out;
 }
