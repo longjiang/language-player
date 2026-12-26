@@ -128,6 +128,7 @@ export default function EpubPage() {
   const ownerRef=useRef(owner);ownerRef.current=owner;
   const [sourceIntent,setSourceIntent]=useState<SavedSourceIntent|null>(null);
   const [sourceLanding,setSourceLanding]=useState(false);
+  const [sourceDownloadTitle,setSourceDownloadTitle]=useState<string|null>(null);
   const [sourceNotice,setSourceNotice]=useState<string|null>(null);
   const activeSourceBookRef=useRef<string|null>(null);
   activeSourceBookRef.current=epub.openBookId;
@@ -439,17 +440,21 @@ export default function EpubPage() {
     sourceCancelledRef.current=false;setSourceIntent(intent);setSourceLanding(true);
     void (async()=>{
       const target=await resolveWebInternal(intent.context,l2.code,owner);
-      if(!target||ownerRef.current!==owner||sourceCancelledRef.current){setSourceNotice(t('msg.saved_source_unavailable'));setSourceLanding(false);return;}
+      if(sourceCancelledRef.current)return;
+      if(!target||ownerRef.current!==owner){setSourceNotice(t('msg.saved_source_unavailable'));setSourceLanding(false);return;}
       if(target.cloudOnly){
+        setSourceDownloadTitle(target.displayTitle || intent.context.source?.title || intent.context.textTitle || t('title.epub_reader'));
         // Current-account shelf row, not the captured ID alone, authorizes download.
         const {listShelf}=await import('@/lib/shelf-sync'); const fresh=await listShelf('ebook'); const row=fresh.items.find(i=>i.sha256===target.sha256);
-        if(!row||ownerRef.current!==owner||!await shelf.makeAvailableOffline(row)){setSourceNotice(t('msg.saved_source_unavailable'));setSourceLanding(false);return;}
+        if(sourceCancelledRef.current)return;
+        if(!row||ownerRef.current!==owner||!await shelf.makeAvailableOffline(row)){if(!sourceCancelledRef.current){setSourceNotice(t('msg.saved_source_unavailable'));setSourceLanding(false);}return;}
+        if(sourceCancelledRef.current)return;
         await epub.refreshBooks();
       }
       if(ownerRef.current!==owner||sourceCancelledRef.current)return;
       await handleOpenBook(target.cloudOnly?target.sha256!:target.id);
       if(sourceCancelledRef.current){await epub.close();setSourceIntent(null);setSourceLanding(false);return;}
-    })().catch(()=>{if(ownerRef.current===owner){setSourceNotice(t('msg.saved_source_unavailable'));setSourceLanding(false);}});
+    })().catch(()=>{if(ownerRef.current===owner&&!sourceCancelledRef.current){setSourceNotice(t('msg.saved_source_unavailable'));setSourceLanding(false);}});
   },[initialized,sessionStatus,owner,epub,shelf,handleOpenBook,l2.code]);
 
   // Prefer the verified stored block; otherwise find the first exact quote
@@ -1051,6 +1056,7 @@ export default function EpubPage() {
       <div className="mx-auto max-w-7xl px-4 py-6">
         <div className="flex min-h-[60vh] flex-col gap-3 items-center justify-center">
           <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+          {sourceLanding&&sourceDownloadTitle&&<><p className="max-w-md text-center font-semibold">{sourceDownloadTitle}</p><p className="max-w-md text-center text-sm text-muted-foreground" role="status">{t('msg.saved_source_download_open')}</p><p className="max-w-md text-center text-xs text-muted-foreground">{t('msg.saved_source_download_leave')}</p></>}
           {sourceLanding&&<button type="button" className="text-sm underline" onClick={()=>{sourceCancelledRef.current=true;setSourceIntent(null);setSourceLanding(false);void epub.close();}}>{t('action.cancel')}</button>}
         </div>
       </div>

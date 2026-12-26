@@ -295,7 +295,7 @@ export interface UseEpubReturn {
    *  banner. The mount-time auto-open uses it: the user did not ask for that
    *  book, so a banner about it (naming nothing, when its metadata is gone) is
    *  noise on top of the badges. */
-  openBook: (id: string, opts?: { skipCover?: boolean; quiet?: boolean; sourceIntent?: SourceIntent }) => Promise<BookLocation | null>;
+  openBook: (id: string, opts?: { skipCover?: boolean; quiet?: boolean; sourceIntent?: SourceIntent; sourceOpenCurrent?: () => boolean }) => Promise<BookLocation | null>;
   /** Close the book and return to the bookshelf (the handle is kept). */
   close: () => Promise<void>;
   /** Enter the reader after the cover has been tapped. */
@@ -863,13 +863,16 @@ export function useEpub(l2Code?: string, options?: UseEpubOptions): UseEpubRetur
   }, [books, importing, imports, enqueueUpload, t, writeImport]);
 
   /** Open a stored book; returns the location to resume at. */
-  const openBook = useCallback(async (id: string, opts?: { skipCover?: boolean; quiet?: boolean; sourceIntent?: SourceIntent }): Promise<BookLocation | null> => {
+  const openBook = useCallback(async (id: string, opts?: { skipCover?: boolean; quiet?: boolean; sourceIntent?: SourceIntent; sourceOpenCurrent?: () => boolean }): Promise<BookLocation | null> => {
     const skipCover = opts?.skipCover ?? false;
+    const sourceCurrent = () => !opts?.sourceOpenCurrent || opts.sourceOpenCurrent();
+    if (!sourceCurrent()) return null;
     /**
      * Report an open failure. Always badges the book; shows the message and the
      * recovery notice unless this open was quiet (the mount auto-open).
      */
     const failOpen = (kind: 'unreadable' | 'error') => {
+      if (!sourceCurrent()) return;
       markUnavailable(id, kind);
       if (!opts?.quiet) {
         setOpenFailureId(id);
@@ -880,7 +883,10 @@ export function useEpub(l2Code?: string, options?: UseEpubOptions): UseEpubRetur
     // Opening a book clears the persisted "reader closed" latch — from here
     // on, leaving and returning resumes normally (until the next explicit
     // close).
-    void clearReaderClosed(l2Ref.current).then(() => setReaderClosedState(false));
+    const markReaderOpen = () => { void clearReaderClosed(l2Ref.current).then(() => setReaderClosedState(false)); };
+    // Explicit source landing may be cancelled while opening. Its persisted
+    // resume latch must not change until a verified book really lands.
+    if (!opts?.sourceOpenCurrent) markReaderOpen();
     if (!opts?.sourceIntent && openBookIdRef.current === id && modelRef.current) {
       setCoverTapped(skipCover);
       return initialLocation;
@@ -923,6 +929,7 @@ export function useEpub(l2Code?: string, options?: UseEpubOptions): UseEpubRetur
       openErrorFormat = isPdfFileName(meta.fileName) ? 'PDF' : 'EPUB';
       const fileUri = libraryFileUri(id);
       const info = await FileSystem.getInfoAsync(fileUri);
+      if (!sourceCurrent()) return null;
       if (!info.exists) {
         // The sandbox file is gone (user deleted it, or the OS reclaimed it):
         // report + badge it, and offer the recovery (remove, then re-import).
@@ -949,6 +956,7 @@ export function useEpub(l2Code?: string, options?: UseEpubOptions): UseEpubRetur
       if (looksLikePdf) {
         try {
           const info = await openPdf(fileUri);
+          if (!sourceCurrent()) { if (pdfDocRef.current?.uri !== fileUri) await closePdf(fileUri).catch(() => undefined); return null; }
           if (meta.format !== 'pdf') {
             // Repair the record once, so the next open is cheap and the shelf
             // agrees about what this entry is.
@@ -957,8 +965,11 @@ export function useEpub(l2Code?: string, options?: UseEpubOptions): UseEpubRetur
           }
           // Replacing an open book: release its handle first (a PDF session and
           // an EPUB model are mutually exclusive).
+          if (!sourceCurrent()) { if (pdfDocRef.current?.uri !== fileUri) await closePdf(fileUri).catch(() => undefined); return null; }
           await modelRef.current?.close().catch(() => undefined);
+          if (!sourceCurrent()) { if (pdfDocRef.current?.uri !== fileUri) await closePdf(fileUri).catch(() => undefined); return null; }
           modelRef.current = null;
+          if (opts?.sourceOpenCurrent) markReaderOpen();
           openBookIdRef.current = id;
           setModel(null);
           setPdfDoc({
@@ -991,6 +1002,7 @@ export function useEpub(l2Code?: string, options?: UseEpubOptions): UseEpubRetur
           log(`[pdf] opened "${meta.fileName}" pages=${info.pageCount} outline=${info.outline.length}`);
           return null;
         } catch (err) {
+          if (!sourceCurrent()) return null;
           // Locked, damaged, or missing module: badge it and say which format
           // could not be opened (not "this EPUB file").
           log(`[pdf] open failed for "${meta.fileName}": ${(err as Error)?.message ?? err}`);
@@ -1004,11 +1016,8 @@ export function useEpub(l2Code?: string, options?: UseEpubOptions): UseEpubRetur
 
       const archive = await loadEpubArchive(fileUri);
       const fixedLayout = await parseFixedLayoutArchive(archive);
+      if (!sourceCurrent()) return null;
       if (fixedLayout) {
-        await modelRef.current?.close().catch(() => undefined);
-        modelRef.current = null;
-        openBookIdRef.current = id;
-        setModel(null);
         let legacySpine = meta.syncLocation?.spineIndex;
         if (!meta.pdfPage && legacySpine == null && meta.lastLocation) {
           // A device-only legacy block position needs the old model's actual
@@ -1019,6 +1028,13 @@ export function useEpub(l2Code?: string, options?: UseEpubOptions): UseEpubRetur
             await legacy.close().catch(() => undefined);
           }
         }
+        if (!sourceCurrent()) return null;
+        await modelRef.current?.close().catch(() => undefined);
+        if (!sourceCurrent()) return null;
+        modelRef.current = null;
+        if (opts?.sourceOpenCurrent) markReaderOpen();
+        openBookIdRef.current = id;
+        setModel(null);
         const session: PdfBookSession = {
           id, bookId: meta.bookId, uri: fileUri, fileName: meta.fileName, fixedLayout,
           title: meta.bookTitle ?? meta.title, pageCount: fixedLayout.pages.length, outline: [],
@@ -1034,6 +1050,7 @@ export function useEpub(l2Code?: string, options?: UseEpubOptions): UseEpubRetur
         return null;
       }
       const m = await openEpubBook(fileUri, meta.fileName, { archive, coverUri: await coverUriIfExists(meta.coverUrl) });
+      if (!sourceCurrent()) { await m.close().catch(() => undefined); return null; }
       // Resume from the portable (cross-device) position when it resolves; it is
       // the only position a pull from another device updates. Falls back to the
       // native location, then the first TOC marker.
@@ -1044,6 +1061,8 @@ export function useEpub(l2Code?: string, options?: UseEpubOptions): UseEpubRetur
       const { location: resume, fromSync } = sourceIntent
         ? {location:located ? {blockIndex:located.blockIndex,offset:located.start} : {blockIndex:0,offset:0},fromSync:false}
         : resolveResumeLocation(meta, m);
+      if (!sourceCurrent()) { await m.close().catch(() => undefined); return null; }
+      if (opts?.sourceOpenCurrent) markReaderOpen();
       setCurrentModel(m, id, skipCover, resume);
       clearUnavailable(id);
       // Remember WHICH book is open, now that it really opened: the mount-time
@@ -1075,6 +1094,7 @@ export function useEpub(l2Code?: string, options?: UseEpubOptions): UseEpubRetur
       log('[epub] openBook finish', { id, openBookIdRef: openBookIdRef.current, skipCover });
       return resume;
     } catch (e: any) {
+      if (!sourceCurrent()) return null;
       log('[epub] openBook error', { id, message: e?.message ?? String(e) });
       // Keys only: the screen renders `t(epub.error)`.
       if (opts?.quiet) {
