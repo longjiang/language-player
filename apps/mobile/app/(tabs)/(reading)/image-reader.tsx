@@ -61,7 +61,8 @@ import {
   subscribeDashboardImageHandoff,
   type PendingImageAsset,
 } from '@/lib/image-reader-handoff';
-import { downloadShelfFile, sha256Bytes, shelfFileUrl, touchShelfItem } from '@/lib/shelf-sync';
+import { downloadShelfFile, sha256Bytes, touchShelfItem } from '@/lib/shelf-sync';
+import { getGalleryPreview, discardGalleryPreview, copyGalleryPreviewForOpen } from '@/lib/image-gallery-preview-cache';
 import { useShelf } from '@/hooks/use-shelf';
 import { admitImage, dashboardShelfImageSha, firstDashboardShelfImage, isImageUnsynced, remoteShelfItems, shelfSurfaceHasContent, sortByAddedAt, justifiedImageGalleryLayout, imageUploadFormats } from '@langplayer/shared';
 import type { ShelfItem } from '@langplayer/shared';
@@ -261,13 +262,14 @@ function SidebarThumb({ uri, onAspectRatio }: { uri: string; onAspectRatio: (rat
 }
 
 /**
- * The picture of an online-only shelf image, loaded from a short-lived signed
- * URL so it can be shown without being downloaded onto the device. Until the
- * URL arrives (or if it cannot be loaded) a cloud icon stands in for it.
+ * The picture of an online-only image from the private preview cache.
+ * The bounded cache retains exact bytes but not gallery availability. Until
+ * a preview arrives (or if it fails), keep the cloud marker.
  */
 function ShelfImageThumb({
-  sha256, title, onlineOnlyLabel, onAspectRatio,
+  owner, sha256, title, onlineOnlyLabel, onAspectRatio,
 }: {
+  owner?: string;
   sha256: string;
   /** Shown only when the picture cannot be loaded (offline). */
   title: string;
@@ -278,15 +280,13 @@ function ShelfImageThumb({
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     let cancelled = false;
-    shelfFileUrl(sha256, 'image').then(
-      (url) => { if (!cancelled) setUri(url); },
-      (err) => {
-        log(`[image-reader] thumbnail url failed sha=${sha256.slice(0, 12)}: ${(err as Error)?.message ?? err}`);
-        if (!cancelled) setFailed(true);
-      },
+    setUri(null); setFailed(false);
+    void getGalleryPreview(owner, sha256).then(
+      (url) => { if (!cancelled) { setUri(url); setFailed(!url); } },
+      () => { if (!cancelled) setFailed(true); },
     );
     return () => { cancelled = true; };
-  }, [sha256]);
+  }, [owner,sha256]);
   if (uri && !failed) {
     return (
       <View className="h-full w-full">
@@ -299,7 +299,7 @@ function ShelfImageThumb({
             if (width > 0 && height > 0) onAspectRatio(width / height);
           }}
           onError={() => {
-            log(`[image-reader] thumbnail failed to load sha=${sha256.slice(0, 12)}`);
+            if(owner)void discardGalleryPreview(owner,sha256);
             setFailed(true);
           }}
         />
@@ -1454,14 +1454,19 @@ export default function ImageReaderScreen() {
 
   /** Download a shelf image into this device's gallery and open it. */
   const openRemoteImage = useCallback(async (item: ShelfItem, source?:SourceIntent) => {
-    if (downloadingSha) return;
+    const owner=ownerRef.current;
+    if (downloadingSha || !owner || (source && source.owner!==owner)) return;
     setDownloadingSha(item.sha256);
     try {
       const id = nextId();
       const target = imageFileUri(galleryL2, id, extForMime(item.mime));
-      const { mime } = await downloadShelfFile(item.sha256, 'image', target);
+      // Explicit open is still the only operation that promotes bytes into
+      // the gallery. A preview hit avoids downloading the same source twice.
+      const copied=await copyGalleryPreviewForOpen(owner,item.sha256,target);
+      if(ownerRef.current!==owner){await FileSystem.deleteAsync(target,{idempotent:true}).catch(()=>{});return;}
+      const mime=copied?item.mime:(await downloadShelfFile(item.sha256, 'image', target)).mime;
       if(await sha256FileHex(target)!==item.sha256){await FileSystem.deleteAsync(target,{idempotent:true}).catch(()=>{});throw Error('Shelf identity mismatch');}
-      if(source&&ownerRef.current!==source.owner){await FileSystem.deleteAsync(target,{idempotent:true}).catch(()=>{});return;}
+      if(ownerRef.current!==owner){await FileSystem.deleteAsync(target,{idempotent:true}).catch(()=>{});return;}
       const md = stripReadabilityVerdict(item.ocrMarkdown ?? '');
       const title = item.title || null;
       const entry: ImageEntry = {
@@ -1935,6 +1940,8 @@ export default function ImageReaderScreen() {
           accessibilityLabel={item.title || t('msg.online_only')}
         >
           <ShelfImageThumb
+            key={`${user?.id}:${item.sha256}`}
+            owner={user?.id}
             sha256={item.sha256}
             title={item.title || item.sha256.slice(0, 8)}
             onlineOnlyLabel={t('msg.online_only')}

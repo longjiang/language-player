@@ -6,7 +6,8 @@ import { CloudDownload, Image as ImageIcon, Upload } from 'lucide-react-native';
 import { baseCode } from '@langplayer/utils';
 import { dashboardShelfImageId, firstDashboardShelfImage } from '@langplayer/shared';
 import { useAuth } from '@/contexts/AuthContext';
-import { listShelf, shelfFileUrl } from '@/lib/shelf-sync';
+import { listShelf } from '@/lib/shelf-sync';
+import { getGalleryPreview, discardGalleryPreview } from '@/lib/image-gallery-preview-cache';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useT } from '@/hooks/use-t';
 import {
@@ -90,13 +91,9 @@ export function ImageReaderWidget({ size, refreshToken = 0 }: DashboardWidgetPro
     enabled: cloudEnabled,
     refreshToken,
     load: loadCloud,
-    prepare: (items) => ({
-      items,
-      previews: items.map(({ sha256 }) => ({
-        id: sha256,
-        url: () => shelfFileUrl(sha256, 'image'),
-      })),
-    }),
+    // Image tiles use the shared private owner/SHA byte cache; other
+    // dashboard feeds retain their existing preview mechanism.
+    prepare: (items) => ({items,previews:[]}),
   });
   const cloud = cloudEnabled ? preview.items[0] : undefined;
   const remoteAction = useRemotePreviewAction(preview.offline);
@@ -163,7 +160,8 @@ export function ImageReaderWidget({ size, refreshToken = 0 }: DashboardWidgetPro
         <WidgetErrorState compact onRetry={preview.retry} />
       ) : cloud ? (
         <CloudImageCard
-          key={cloud.sha256}
+          key={`${userId}:${cloud.sha256}`}
+          owner={userId}
           sha256={cloud.sha256}
           label={cloud.title || t('title.image_reader')}
           onlineOnlyLabel={t('msg.online_only')}
@@ -230,7 +228,8 @@ export function ImageReaderWidget({ size, refreshToken = 0 }: DashboardWidgetPro
 }
 
 
-function CloudImageCard({ sha256, label, onlineOnlyLabel, connectionLabel, savedLabel, offline, saved, cachedUri, onPress }: {
+function CloudImageCard({ owner, sha256, label, onlineOnlyLabel, connectionLabel, savedLabel, offline, saved, cachedUri, onPress }: {
+  owner?: string | null;
   sha256: string;
   label: string;
   onlineOnlyLabel: string;
@@ -245,17 +244,15 @@ function CloudImageCard({ sha256, label, onlineOnlyLabel, connectionLabel, saved
   const [failedUri, setFailedUri] = useState<string | null>(null);
   const [urlFailed, setUrlFailed] = useState(false);
   useEffect(() => {
-    if (offline) return;
     let active = true;
-    setFailedUri(null);
-    setUrlFailed(false);
-    void shelfFileUrl(sha256, 'image').then(
-      (url) => { if (active) setUri(url); },
+    setFailedUri(null); setUrlFailed(false); setUri(null);
+    void getGalleryPreview(owner,sha256,!offline).then(
+      (url) => { if (active) { setUri(url);setUrlFailed(!url); } },
       () => { if (active) setUrlFailed(true); },
     );
     return () => { active = false; };
-  }, [offline, sha256]);
-  const displayed = offline || urlFailed || uri === failedUri ? cachedUri : uri;
+  }, [owner,offline,sha256]);
+  const displayed = uri && uri !== failedUri ? uri : cachedUri;
   const hasImage = !!displayed && displayed !== failedUri;
   return (
     <Pressable accessibilityRole="link" accessibilityLabel={`${label}, ${offline ? connectionLabel : onlineOnlyLabel}`}
@@ -264,7 +261,7 @@ function CloudImageCard({ sha256, label, onlineOnlyLabel, connectionLabel, saved
       {hasImage ? (
         <>
           <Image source={{ uri: displayed }} className="h-full w-full" resizeMode="cover"
-            onError={() => setFailedUri(displayed)} />
+            onError={() => {setFailedUri(displayed);if(owner && displayed===uri)void discardGalleryPreview(owner,sha256);}} />
           <View pointerEvents="none" className="absolute left-1 top-1 rounded-full bg-black/60 p-1">
             <CloudDownload size={14} color={ICON_ON_PRIMARY} />
           </View>

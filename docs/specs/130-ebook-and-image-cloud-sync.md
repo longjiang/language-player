@@ -122,9 +122,10 @@ Show the cloud icon if the cover cannot load. A failed preview never fails a boo
 
 **Native shelf memory budget.** Keep the complete, filterable shelf in metadata,
 but render cover tiles through a windowed grid. Request signed previews only
-for tiles visible in the viewport. Reuse each signed URL briefly within
-the shelf instance so scrolling back does not repeatedly decode the same cover
-under newly signed URLs. Decode to tile size on Android. Do
+for tiles visible in the viewport. The initial design reused each signed URL
+briefly within the shelf instance; the native persistent cover cache below
+now reuses owner-authorized immutable thumbnail bytes instead. Decode to tile
+size on Android. Do
 not mount the entire shelf or increase the native heap to compensate. Preserve
 the order of imports, local books, online-only books and the Add tile, as well
 as the existing placeholders and availability controls. Web behaviour and the
@@ -1037,3 +1038,7 @@ times. Web and native expose these same four options.
 The compact dashboard Books widget shows only a smaller two-line title caption
 below each cover, without author or year. The full bookshelf retains its complete
 byline. Reading progress and PDF badges stay on the cover.
+
+### Native online-only image preview retention
+
+[SPEC-090 — persistent native gallery previews](090-image-reader.md#2026-12-25--owner-approved-persistent-native-gallery-previews) governs a separate private owner/SHA-scoped, bounded byte cache for the stored downscaled image. It does not change online-only availability; an explicit open may reuse the SHA-verified bytes in the existing local gallery workflow. Web and server storage/token semantics are unchanged.

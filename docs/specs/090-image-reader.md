@@ -246,6 +246,46 @@ and the historical sidebar behavior they replaced.
   keep their own borders. There is **no** back arrow and no select/paste in the chrome
   (those live on the shelf). Removing an image is the shelf tile's × only.
 
+### 2026-12-25 — owner-approved persistent native gallery previews
+
+The native Image Reader's online-only thumbnail previously fetched the full
+already-downscaled cloud image (at most the existing 2 MB source limit) on
+each fresh signed URL/session; the gallery did not retain those bytes. Preserve
+the exact source copy as an app-private, evictable preview, **not** as a
+downloaded gallery entry or an available-offline flag.
+
+- Key by verified signed-in owner plus immutable source SHA-256. Before
+  publishing, verify raster MIME (JPEG/PNG/WebP), magic, bounded full body
+  and exact SHA-256 of the bytes. Reject wrong, incomplete or oversize
+  responses. Do not persist signed URLs or authorization headers.
+- Use the same bounded private cache mechanics as book covers, but a distinct
+  image cache (at most 64 entries, 32 MiB; existing image source cap
+  2,000,000 bytes). LRU eviction, atomic publication, same-key coalescing,
+  maximum four active fills, bounded queue; 10-second sign+body attempt
+  deadline and at most one fresh signed URL retry on transient errors.
+  Keep preview thumbnails and dashboard Image Reader tile sharing the same
+  owner/SHA cache, with the full native memory/decoder budget unchanged.
+- Reuse existing cached bytes across mounts and app restarts, including
+  offline; cloud marker remains because this is still an online-only shelf
+  item. No background gallery import, change to local availability, or OCR.
+  On an explicit open, if exact verified cached source bytes are present,
+  copy them through the normal local gallery path and reverify the SHA;
+  only after successful copy/validation open and save the gallery entry as
+  before. If unavailable or corrupt, discard the preview and use the
+  existing authorized download flow. Reuse synced OCR or start recognition
+  only under the existing explicit-open behavior.
+- Cancel stale owner work and remove entries on confirmed deletion or
+  replacement, complete successful owner image shelf inventory, account
+  switch/logout/session termination. Do not prune from partial or failed
+  lists. Use the same offline/cloud fallback and no raw IDs, signatures or
+  content in logs. Web retains its documented browser signed-URL approach;
+  a durable web byte cache is outside this native approval. No server change.
+- Synthetic tests: restart, same-key cross-surface reuse, owner isolation and
+  logout in flight, SHA mismatch or unsupported MIME rejected, bounded
+  retry/deadline, LRU and deletion, explicit open copies verified cached
+  bytes without a second download and preserves gallery semantics. Native
+  build/device validation separately authorized.
+
 ## Online-only images (revised 2026-12-08)
 
 The sidebar is also the images' shelf (SPEC-130): an image that is on the account
@@ -272,7 +312,7 @@ but not on this device is listed as an **online-only** card. Rules for those car
   - Logging (`log`, level 3): per render, how many local entries are keyed, how
     many shelf rows there are and how many are shown online-only; per backfill,
     which hash matched (`as-is` / `downscaled`) and whether the shelf has it.
-- **Shows its picture without downloading it.** An online-only card displays the
+- **Shows its picture without adding it to the local gallery.** An online-only card displays the
   image as its thumbnail, with no title and no gradient: the only marker is a
   small white cloud icon on a dark round scrim in the top-left corner (the
   remove × is top-right). The title stays as the card's tooltip / accessibility
@@ -281,11 +321,12 @@ but not on this device is listed as an **online-only** card. Rules for those car
   the "online only" label, since there is no picture to say what it is. While
   the picture is merely still loading, only the cloud shows (no title flash). The
   picture is loaded from the short-lived signed URL of `GET /books/<sha256>/url`
-  (SPEC-113, 300 s; the clients cache it for 240 s) as a plain image; nothing is
-  written to the gallery or the library, so the item stays online-only and is
-  not counted as available offline. Web requests the URL only when the card
-  scrolls into view (`IntersectionObserver`); mobile requests it when the card
-  mounts. Until the picture loads, or if it cannot (offline, an expired URL), the
+  (SPEC-113, 300 s; web caches it for 240 s). Native uses the owner/SHA-scoped
+  preview byte cache described above and signs a fresh URL only on a miss.
+  Nothing is written to the gallery or the library until explicit open, so
+  the item remains online-only. Web requests the URL only when the card
+  scrolls into view (`IntersectionObserver`); mobile checks its preview cache
+  when the card mounts. Until the picture loads, or if it cannot (offline, an expired URL), the
   card shows the cloud icon as before. The shelf serves the full stored copy
   (≤ 2 MiB, the downscaled OCR copy); a server-generated thumbnail would save
   bandwidth but needs a Flask endpoint and image processing on the host, so it is

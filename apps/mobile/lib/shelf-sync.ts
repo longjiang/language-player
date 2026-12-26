@@ -334,6 +334,13 @@ export async function shelfFileUrl(sha256: string, kind: ShelfKind): Promise<str
   return full;
 }
 
+/** A fresh, never memoized URL for the owner-authorized gallery preview. */
+export async function freshGalleryImageUrl(sha256: string, signal?: AbortSignal): Promise<string> {
+  const { url } = await shelfJson<{ url: string }>(`/books/${sha256}/url${shelfKindQuery('image')}&cb=${Date.now()}`,
+    { cache: 'no-store', signal });
+  return new URL(url, PYTHON_API_URL).href;
+}
+
 /** Access time only feeds the server's downgrade rule; never block a read on
  *  it, so a failure is logged and swallowed. */
 export async function touchShelfItem(
