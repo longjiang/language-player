@@ -1,5 +1,5 @@
 import { describe,it,expect,vi } from 'vitest';
-import { cachedPopupTranslation, parseContextLemma, parseContextLemmaPos, contextualLemmaDisplayText, contextLemmaKey, storeContextLemma, readContextLemma, popupLookupTexts, popupLookupKey, storePopupResult, readPopupResult, relevantPopupFallback } from './popup-lookup-cache';
+import { boundedPopupContext, popupDictionaryCacheEntries, popupGeneratedExplanation, cachedPopupTranslation, parseContextLemma, parseContextLemmaPos, contextualLemmaDisplayText, contextLemmaKey, storeContextLemma, readContextLemma, popupLookupTexts, popupLookupKey, storePopupResult, readPopupResult, relevantPopupFallback } from './popup-lookup-cache';
 import type { DictionaryEntry } from '@langplayer/shared';
 const card = (head:string, match_type:DictionaryEntry['match_type']) => ({head,match_type,id:head} as DictionaryEntry);
 describe('popup session lookup',()=>{
@@ -54,3 +54,19 @@ describe('contextual lemma display boundary',()=>{
 });
 
 it('popup translation guest and other owner scopes cannot reuse cached results',async()=>{const load=vi.fn(async()=> 'test');await cachedPopupTranslation('scope','en','es','a',load);expect(await cachedPopupTranslation('scope','en','es',null,load)).toBeNull();expect(load).toHaveBeenCalledTimes(1);await cachedPopupTranslation('scope','en','es','b',load);expect(load).toHaveBeenCalledTimes(2);});
+
+
+it('isolates generated bundles by context and matching card; ignores old generic AI cache hits',()=>{
+ const technical=popupLookupKey('es','en','PBR',['PBR'],'materiales PBR y sombras');
+ const beer=popupLookupKey('es','en','PBR',['PBR'],'cerveza PBR');
+ const generated={...card('PBR','exact'),id:'es-context-a',dictionary:{id:'llm',name:'AI',version:'v1'}};
+ const real={...card('hola','exact'),dictionary:{id:'wiktionary',name:'Wiktionary',version:'2026'}};
+ storePopupResult(technical,{entries:[generated],recovered:['PBR'],generatedExplanation:{entryId:generated.id,text:'Physically based rendering.'}});
+ expect(popupGeneratedExplanation(technical,generated.id)).toBe('Physically based rendering.');
+ expect(popupGeneratedExplanation(beer,generated.id)).toBeUndefined();
+ expect(popupGeneratedExplanation(technical,real.id)).toBeUndefined();
+ expect(popupDictionaryCacheEntries([generated,real])).toEqual([real]);
+ const window=boundedPopupContext('前'.repeat(1500)+'PBR'+'后'.repeat(1500),'PBR');
+ expect(Array.from(window)).toHaveLength(1200);
+ expect(window).toContain('PBR');
+});

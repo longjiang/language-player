@@ -16,6 +16,7 @@ import { CorpusPanel } from '@/components/dictionary/corpus/corpus-panel';
 import { ExternalSearch } from '@/components/dictionary/external-search';
 
 interface DictionaryEntryTabsProps {
+  initialExplanation?: string;
   /** Omit while the popup has source context but no resolved dictionary entry. */
   entry?: DictionaryEntry;
   /** SPEC-148: context is the initial panel for an in-place lookup. */
@@ -59,6 +60,7 @@ export function DictionaryEntryTabs({
   contextPanel,
   selection,
   onContextLemma,
+  initialExplanation,
   fallbackTerm,
   saveContext,
   l2Code,
@@ -210,7 +212,7 @@ export function DictionaryEntryTabs({
           />
         )}
         {effectiveTab === 'deepseek' && (
-          <AiExplanation key={String(useSelection)}
+          <AiExplanation key={entry.id + ":" + String(useSelection)} initialExplanation={initialExplanation}
             word={useSelection && selection ? selection : entry.head}
         onContextLemma={!selection || useSelection || selection === entry.head ? onContextLemma : undefined}
             contextText={contextText}

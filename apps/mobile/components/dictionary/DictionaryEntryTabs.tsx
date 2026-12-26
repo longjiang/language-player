@@ -16,6 +16,7 @@ import { ExternalSearch } from '@/components/dictionary/ExternalSearch';
 import { ICON_MUTED } from '@/lib/theme-colors';
 
 interface DictionaryEntryTabsProps {
+  initialExplanation?: string;
   /** Omit while the popup has source context but no resolved dictionary entry. */
   entry?: DictionaryEntry;
   /** SPEC-148: context is the initial panel for an in-place lookup. */
@@ -61,6 +62,7 @@ export function DictionaryEntryTabs({
   contextPanel,
   selection,
   onContextLemma,
+  initialExplanation,
   fallbackTerm,
   saveContext,
   l2Code,
@@ -206,7 +208,7 @@ export function DictionaryEntryTabs({
   const deepseekPanel = (
     <View className={embedded ? 'px-0 pt-4' : 'p-4'}>
       {scope}
-      <AiExplanation key={String(useSelection)}
+      <AiExplanation key={entry.id + ":" + String(useSelection)} initialExplanation={initialExplanation}
         keyboardAwareParent={keyboardAwareParent}
         word={useSelection && selection ? selection : entry.head}
         onContextLemma={!selection || useSelection || selection === entry.head ? onContextLemma : undefined}

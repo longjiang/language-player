@@ -296,7 +296,10 @@ export interface Tokenizer {
 }
 
 /** Matches the Python backend's dictionary/lookup response format. */
+export interface GeneratedCardExplanation { entryId: string; text: string }
+
 export interface DictionaryLookupResponse {
+  generatedExplanation?: GeneratedCardExplanation;
   recovery?: { lemmas: string[]; rejected: boolean };
   query: {
     text: string;

@@ -7,10 +7,10 @@ function aborted(){const error=new Error('Popup request no longer needed');error
 export function uniquePopupPhrases(value:unknown):string[]{
   return Array.isArray(value)?[...new Set(value.filter((phrase):phrase is string=>typeof phrase==='string').map(phrase=>phrase.trim()).filter(Boolean))]:[];
 }
-export function popupDemandKey(operation:'phrases'|'lookup'|'entry',l2:string,text:string,l1?:string,surface?:string){
+export function popupDemandKey(operation:'phrases'|'lookup'|'entry',l2:string,text:string,l1?:string,surface?:string,context?:string){
   // Contextual surface permits recovery of the proposed lemma, so it must
   // not coalesce with the same spelling's ordinary dictionary lookup.
-  return JSON.stringify([operation,l2,text,l1??'',surface??'']);
+  return JSON.stringify([operation,l2,text,l1??'',surface??'',context??null]);
 }
 export async function coalescedPopupRequest<T>(key:string,signal:AbortSignal,load:(signal:AbortSignal)=>Promise<T>):Promise<T>{
   if(signal.aborted)throw aborted();

@@ -1135,3 +1135,13 @@ Note: The `l2` parameter serves two purposes — for dedicated dictionaries (EDI
 - **Positive**: Dictionary-scoped IDs enable clean migration when dictionaries are updated.
 - **Negative**: Migrating from Classic's four separate stores requires a normalization pass. Legacy data shapes (CSV phrasebooks, composite IDs) must be parsed into the new types on load.
 - **Negative**: The lack of a database ID on `LexicalItem` means identity is computed, not stored. Normalization bugs (e.g., NFC vs NFKC mismatch) could cause duplicate items.
+
+
+### Contextual AI fallback privacy amendment (2026-12-26, SPEC-132)
+
+The optional `contextSentence` field is omitted for newly generated contextual
+popup cards: saved-word instances already carry source context, and the
+generation cache uses a versioned scoped context hash instead of persisting the
+raw sentence on a dictionary entry. Legacy IDs and optional fields remain
+readable. The combined explanation is scoped to the lookup response and the
+active generated card, not the saved-entry snapshot.

@@ -15,7 +15,7 @@
 import React, { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import type { LemmatizedToken, DictionaryEntry, SavedWordContext, SavedLexicalItemRecord, SavedLexicalItemInstance } from '@langplayer/shared';
 import { formatProficiencyLevel, primaryScale, shouldShowLevel, isHanLanguage, glyphLangTag, buildImageSearchUrls, buildExternalSearchLinks, groupExternalSearchLinks, EXTERNAL_SEARCH_GROUP_TITLES, faviconUrl } from '@langplayer/shared';
-import { baseCode, formatPronunciation, getCachedEntries, setCachedEntries, getL1CachedEntries, setL1CachedEntry, subscribeToCache, isLatinPhonetic, mergePopupEntryGroups, buildWordExplainPrompt } from '@langplayer/utils';
+import { buildAiChatHistory, boundedPopupContext, popupDictionaryCacheEntries, popupGeneratedExplanation, popupLookupKey, popupLemmas, readPopupResult, storePopupResult, coalescedPopupRequest, popupDemandKey, baseCode, formatPronunciation, getCachedEntries, setCachedEntries, getL1CachedEntries, setL1CachedEntry, subscribeToCache, isLatinPhonetic, mergePopupEntryGroups, buildWordExplainPrompt } from '@langplayer/utils';
 import { useSavedWords } from './SavedWordsProvider';
 import { languagePlayerPath } from '../web-links';
 import {
@@ -121,16 +121,22 @@ async function fetchEntries(
   l2Code: string,
   l1Code: string,
   signal: AbortSignal,
+  surface?: string,
+  context?: string,
 ): Promise<DictionaryEntry[]> {
+  return (await fetchLookup(text,l2Code,l1Code,signal,surface,context)).results ?? [];
+}
+
+async function fetchLookup(text:string,l2Code:string,l1Code:string,signal:AbortSignal,surface?:string,context?:string):Promise<import("@langplayer/shared").DictionaryLookupResponse> {
   const res = await apiFetch(`${API_BASE}/dictionary/lookup`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ text, l2: baseCode(l2Code), l1: l1Code }),
+    body: JSON.stringify({ text, l2: baseCode(l2Code), l1: l1Code, surface, context }),
     signal,
   });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const data = await res.json();
-  return (data.results ?? []) as DictionaryEntry[];
+  return data as import("@langplayer/shared").DictionaryLookupResponse;
 }
 
 /**
@@ -617,6 +623,7 @@ export const DictionaryCard: React.FC<DictionaryCardProps> = ({
   onBack,
 }) => {
   const [entries, setEntries] = useState<DictionaryEntry[]>([]);
+  const [recoveredLemmas, setRecoveredLemmas] = useState<string[] | null>(null);
 
   // SPEC-133 C2 — dismissal state for the review banner. `null` while it is
   // being read, so the banner cannot flash before it hides.
@@ -700,6 +707,7 @@ export const DictionaryCard: React.FC<DictionaryCardProps> = ({
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [cacheVersion, setCacheVersion] = useState(0);
+  const [lookupComplete, setLookupComplete] = useState(false);
 
   useEffect(() => subscribeToCache(() => setCacheVersion((v) => v + 1)), []);
   // Surface a cacheVersion bump re-render (e.g. an L1 entry arriving from
@@ -710,6 +718,8 @@ export const DictionaryCard: React.FC<DictionaryCardProps> = ({
     let cancelled = false;
     const controller = new AbortController();
     setLoading(true);
+    setLookupComplete(false);
+    setRecoveredLemmas(null);
     setError(null);
     setEntries([]);
     const startedAt = performance.now();
@@ -726,6 +736,11 @@ export const DictionaryCard: React.FC<DictionaryCardProps> = ({
         .filter((t, i, a) => !!t && a.indexOf(t) === i);
       const texts = [...lemmaTexts, token.text].filter((t, i, a) => a.indexOf(t) === i);
       const primaryText = lemmaTexts[0] ?? token.text;
+      const popupKey=popupLookupKey(l2,l1Code,token.text,lemmaTexts,contextText);
+      const prior=readPopupResult(popupKey);
+      if(prior){setEntries(prior.entries);setRecoveredLemmas(prior.recovered);setLoading(false);return;}
+      let recovered: string[] | null = null;
+      let generatedExplanation: import("@langplayer/shared").GeneratedCardExplanation | undefined;
       const isSurface = (text: string) => text === token.text;
 
       // One entry group per lookup text, read without short-circuiting: a
@@ -733,7 +748,7 @@ export const DictionaryCard: React.FC<DictionaryCardProps> = ({
       // (SPEC-125), and a second analysis must not be dropped (SPEC-132).
       const groups = new Map<string, DictionaryEntry[]>();
       const readCache = (text: string) =>
-        getCachedEntries(l2, text) ?? getCachedEntries(l2Code, text) ?? [];
+        popupDictionaryCacheEntries(getCachedEntries(l2, text) ?? getCachedEntries(l2Code, text)) ?? [];
       for (const text of texts) groups.set(text, [...readCache(text)]);
       const cacheHit = texts.every((text) => (groups.get(text) ?? []).length > 0);
 
@@ -803,10 +818,15 @@ export const DictionaryCard: React.FC<DictionaryCardProps> = ({
       const richL1Entries = new Map<string, DictionaryEntry>();
       if ((groups.get(primaryText) ?? []).length === 0) {
         try {
-          const results = await fetchEntries(primaryText, l2Code, l1Code, controller.signal);
+          const context=boundedPopupContext(contextText,token.text);
+          const response=await coalescedPopupRequest(popupDemandKey("lookup",l2,primaryText,l1Code,token.text,context),controller.signal,signal=>fetchLookup(primaryText,l2Code,l1Code,signal,token.text,context));
+          const results=response.results ?? [];
+          generatedExplanation=response.generatedExplanation;
+          if(response.recovery && !cancelled){recovered=popupLemmas(lemmaTexts,response.recovery);setRecoveredLemmas(recovered);}
           if (!cancelled && results.length > 0) {
             groups.set(primaryText, results);
-            setCachedEntries(l2, primaryText, results);
+            const realEntries=popupDictionaryCacheEntries(results) ?? [];
+            if(realEntries.length && !response.recovery)setCachedEntries(l2, primaryText, realEntries);
             if (l1Code !== 'en') {
               for (const entry of results) {
                 if (entry.id) {
@@ -816,6 +836,7 @@ export const DictionaryCard: React.FC<DictionaryCardProps> = ({
               }
             }
             publish('rich');
+            storePopupResult(popupKey,{entries:mergePopupEntryGroups(texts.map(text=>groups.get(text)??[])),recovered,generatedExplanation});
           }
         } catch {
           // Keep whatever the exact lookup produced.
@@ -864,6 +885,7 @@ export const DictionaryCard: React.FC<DictionaryCardProps> = ({
             ),
           );
           publish('l1', translated);
+          storePopupResult(popupKey,{entries:translated,recovered,generatedExplanation});
           log('[DICT] L1 definitions swapped in', {
             l1: l1Code,
             entries: l1ById.size,
@@ -879,13 +901,13 @@ export const DictionaryCard: React.FC<DictionaryCardProps> = ({
         setError(err?.message ?? t('lookupFailed'));
         setLoading(false);
       }
-    });
+    }).finally(()=>{if(!cancelled)setLookupComplete(true);});
 
     return () => {
       cancelled = true;
       controller.abort();
     };
-  }, [token, l1Code, l2Code]);
+  }, [token, l1Code, l2Code, contextText]);
 
   // SPEC-135 EXT-25: a multi-word selection also yields canonical phrase cards
   // from /extract-phrases (web selection popup parity). Each phrase is looked up
@@ -961,7 +983,7 @@ export const DictionaryCard: React.FC<DictionaryCardProps> = ({
     setDraft('');
     initialStartedRef.current = false;
     setShowExplain(false);
-  }, [token]);
+  }, [token, contextText, l1Code, l2Code]);
 
   const usedPresetKeys = useMemo(
     () => new Set(chat.map((message) => message.presetKey).filter(Boolean) as FollowUpKind[]),
@@ -984,11 +1006,10 @@ export const DictionaryCard: React.FC<DictionaryCardProps> = ({
     chatRef.current = chatRef.current.map((message) => (message.id === id ? { ...message, ...patch } : message));
   }, []);
 
+  // Seeded and streamed replies both preserve the opening prompt and actual
+  // assistant response in follow-up history, like web and mobile.
   const historyFrom = useCallback((messages: ChatMessage[]): ChatTurn[] =>
-    messages
-      .filter((message) => !message.failed && message.text)
-      .map((message) => ({ role: message.role, content: message.prompt || message.text })),
-  []);
+    buildAiChatHistory(messages.filter(message=>!message.failed && message.text)), []);
 
   const runTurn = useCallback(async (prompt: string, history: ChatTurn[], assistantId: string) => {
     setChatBusy(true);
@@ -1005,7 +1026,7 @@ export const DictionaryCard: React.FC<DictionaryCardProps> = ({
   }, [patchMessage]);
 
   const buildInitialPrompt = useCallback(() => {
-    const lemma = token.lemmas[0]?.lemma || token.text;
+    const lemma = recoveredLemmas?.[0] || token.lemmas[0]?.lemma || token.text;
     // SPEC-135 EXT-23: shared assembly, real language name, code ticks.
     return buildWordExplainPrompt({
       templates: {
@@ -1021,24 +1042,26 @@ export const DictionaryCard: React.FC<DictionaryCardProps> = ({
       context: contextText,
       l2Code,
     });
-  }, [token, l2Code, l2DisplayName, contextText, rawTemplate]);
+  }, [token, l2Code, l2DisplayName, contextText, rawTemplate, recoveredLemmas]);
 
   const startInitialExplanation = useCallback(() => {
     const prompt = buildInitialPrompt();
     const id = `assistant-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-    appendMessage({ id, role: 'assistant', text: '', prompt });
-    void runTurn(prompt, [], id);
-  }, [appendMessage, buildInitialPrompt, runTurn]);
+    const key=popupLookupKey(baseCode(l2Code),l1Code,token.text,token.lemmas.map(l=>l.lemma).filter((t,i,a)=>t&&a.indexOf(t)===i),contextText);
+    const seed=entries.map(entry=>popupGeneratedExplanation(key,entry.id)).find(Boolean);
+    appendMessage({ id, role: 'assistant', text: seed ?? '', prompt });
+    if(!seed)void runTurn(prompt, [], id);
+  }, [appendMessage, buildInitialPrompt, runTurn, entries, l2Code, l1Code, token, contextText]);
 
   // Start the initial explanation once the subscription check resolves and the
   // learner is Pro. The button is visible immediately; free users get the
   // unified Pro banner inside the section (ADR-0034 / SPEC-134 parity).
   useEffect(() => {
-    if (!showExplain || subLoading || !isPro) return;
+    if (!showExplain || subLoading || !isPro || !lookupComplete) return;
     if (initialStartedRef.current) return;
     initialStartedRef.current = true;
     startInitialExplanation();
-  }, [showExplain, subLoading, isPro, startInitialExplanation]);
+  }, [showExplain, subLoading, isPro, lookupComplete, startInitialExplanation]);
 
   const sendMessage = useCallback(async (displayText: string, prompt: string, presetKey?: FollowUpKind) => {
     if (chatBusy) return;
@@ -1177,9 +1200,9 @@ export const DictionaryCard: React.FC<DictionaryCardProps> = ({
               [{token.pronunciation}]
             </span>
           )}
-          {token.lemmas.length > 0 && token.lemmas[0]!.lemma !== token.text && (
+          {(recoveredLemmas ?? token.lemmas.map(l=>l.lemma)).some(lemma=>lemma !== token.text) && (
             <span className="lpv-dict-card-lemma">
-              {t('lemma')}: {token.lemmas.map((l) => l.lemma).join(', ')}
+              {t('lemma')}: {(recoveredLemmas ?? token.lemmas.map(l=>l.lemma)).join(', ')}
             </span>
           )}
         </div>

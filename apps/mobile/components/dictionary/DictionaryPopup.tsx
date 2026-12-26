@@ -3,7 +3,7 @@ import { useTranslationAccess } from '@/hooks/use-translation-access';
 import { reanchorSavedWordContext } from '@langplayer/shared';
 import { makeMobileSnippet, enqueueSavedContextDetail } from '@/lib/saved-source-navigation';
 import { ExplanationLookupContext } from './ExplanationLookupContext';
-import { hasConfirmedDictionaryMiss,coalescedPopupRequest,popupDemandKey,uniquePopupPhrases,resolvePopupPhraseEntries,popupLookupKey, contextLemmaKey, readContextLemma, storeContextLemma, readPopupResult, storePopupResult, cachedPopupTranslation, relevantPopupFallback, popupLookupTexts } from '@langplayer/utils';
+import { boundedPopupContext, popupDictionaryCacheEntries, popupGeneratedExplanation, hasConfirmedDictionaryMiss,coalescedPopupRequest,popupDemandKey,uniquePopupPhrases,resolvePopupPhraseEntries,popupLookupKey, contextLemmaKey, readContextLemma, storeContextLemma, readPopupResult, storePopupResult, cachedPopupTranslation, relevantPopupFallback, popupLookupTexts } from '@langplayer/utils';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, ScrollView, Animated, useWindowDimensions, Linking } from 'react-native';
 import { TranslationDemandEnabled, DemandKeyboardScrollView as KeyboardAwareScrollView } from '@/components/TranslationDemandViewport';
@@ -223,9 +223,9 @@ export function DictionaryPopup({
   // changes don't cancel and restart the dictionary fetch on every render.
   const dictRef = useRef(dict);
   dictRef.current = dict;
-  const richLookup=useCallback((text:string,l1:string,signal:AbortSignal,surface?:string)=>
-    coalescedPopupRequest(popupDemandKey('lookup',l2,text,l1,surface),signal,
-      sharedSignal=>dictRef.current.lookup(text,l2,l1,false,surface,sharedSignal)),[l2]);
+  const richLookup=useCallback((text:string,l1:string,signal:AbortSignal,surface?:string,sourceContext?:string)=>
+    coalescedPopupRequest(popupDemandKey('lookup',l2,text,l1,surface,sourceContext),signal,
+      sharedSignal=>dictRef.current.lookup(text,l2,l1,false,surface,sharedSignal,sourceContext)),[l2]);
   const { colorScheme } = useColorScheme();
   const popupIconColor = semanticColorsForMobile(colorScheme === 'dark' ? 'dark' : 'light').foreground;
   const tRef = useRef(t);
@@ -402,9 +402,11 @@ export function DictionaryPopup({
       return current ? [...new Set([current.lemma,...(heads ?? lemmaTexts)])] : heads;
     };
     let recoveredLemmas: string[] | null = null;
+    let generatedExplanation: import("@langplayer/shared").GeneratedCardExplanation | undefined;
     if (prior) { setResults(withContext(prior.entries)); setRecovered(withLemma(prior.recovered)); return; }
-    const allCached = !!getCachedEntries(l2, primaryText)?.length
-      && textBatch.every((t) => getCachedEntries(l2, t) !== undefined);
+    const readCache = (text:string) => popupDictionaryCacheEntries(getCachedEntries(l2,text));
+    const allCached = !!readCache(primaryText)?.length
+      && textBatch.every((t) => readCache(t) !== undefined);
 
     // Render English/batch results immediately, then upgrade to L1-translated
     // definitions in the background. Translation must never block the cards.
@@ -416,7 +418,7 @@ export function DictionaryPopup({
         // Rich responses already contain L1 definitions. Only translate
         // actual batch hits, since a miss would start generation again.
         const translated = await applyL1Translations(merged,sources,l2,l1,text=>richLookup(text,l1,controller.signal),()=>cancelled);
-        if (!cancelled) { setResults(withContext(translated)); storePopupResult(popupKey, { entries: translated, recovered: recoveredLemmas }); }
+        if (!cancelled) { setResults(withContext(translated)); storePopupResult(popupKey, { entries: translated, recovered: recoveredLemmas, generatedExplanation }); }
       } catch {
         // Keep the English results.
       }
@@ -441,7 +443,7 @@ export function DictionaryPopup({
           log(`[DictionaryPopup] ⏱ LOOKUP-READY ${source} latency=${Date.now() - popupLookupStartRef.current}ms entries=${merged.length}`);
         }
         setResults(withContext(merged)); setRecovered(withLemma(recoveredLemmas));
-        storePopupResult(popupKey, { entries: merged, recovered: recoveredLemmas });
+        storePopupResult(popupKey, { entries: merged, recovered: recoveredLemmas, generatedExplanation });
       }
       const sources=textBatch.flatMap((text,i)=>groups[i]?.length&&!rich.has(i)?[{text,ids:groups[i]!.map(entry=>entry.id).filter(Boolean)}]:[]);
       void translateInBackground(merged, sources);
@@ -449,7 +451,7 @@ export function DictionaryPopup({
 
     const run = async () => {
       if (allCached) {
-        publishResults(textBatch.map((t) => getCachedEntries(l2, t) ?? []), 'cache');
+        publishResults(textBatch.map((t) => readCache(t) ?? []), 'cache');
         return;
       }
 
@@ -494,7 +496,7 @@ export function DictionaryPopup({
           PYTHON_API_URL,
         );
 
-        const groups = textBatch.map((t) => getCachedEntries(l2, t) ?? []);
+        const groups = textBatch.map((t) => readCache(t) ?? []);
 
         // Batch lookup is exact-match SQL only. When the PRIMARY analysis
         // misses (inflected forms, proper nouns, or words that need the LLM
@@ -506,7 +508,7 @@ export function DictionaryPopup({
         await fillPopupGroups(groups, indices, async index => {
           if (didRecover) return [];
           const term = textBatch[index]!;
-          const response = await richLookup(term,l1,controller.signal,index===0?word:undefined);
+          const response = await richLookup(term,l1,controller.signal,index===0?word:term,boundedPopupContext(context,word));
           if (cancelled) return [];
           rich.add(index);
           if (response.recovery) {
@@ -515,7 +517,9 @@ export function DictionaryPopup({
             setRecovered(recoveredLemmas);
           }
           const entries = relevantPopupFallback(response.results ?? [],l2);
-          if (!didRecover && (entries.length || index !== 0)) setCachedEntries(l2, term, entries);
+          if (response.generatedExplanation) { generatedExplanation = response.generatedExplanation; didRecover = true; }
+          const realEntries = popupDictionaryCacheEntries(entries) ?? [];
+          if (!didRecover && realEntries.length) setCachedEntries(l2, term, realEntries);
           if (l1 !== 'en') {
             for (const entry of entries) setL1CachedEntry(l2, l1, entry);
           }
@@ -534,7 +538,7 @@ export function DictionaryPopup({
 
     void run();
     return () => { cancelled = true;controller.abort(); };
-  }, [visible,lookupFocused,word,lemma,lemmas,l2Lang.code,l1Lang.code,richLookup]);
+  }, [visible,lookupFocused,word,lemma,lemmas,l2Lang.code,l1Lang.code,richLookup,context]);
 
   useEffect(() => {
     if (!visible) popupLookupStartRef.current = null;
@@ -920,6 +924,7 @@ export function DictionaryPopup({
                   <View className="mt-3">
                     <ExplanationLookupContext.Provider value={(word, lemmas, pronunciation, snippet) => replaceContextLookup(word,lemmas,pronunciation,false,undefined,snippet || word)}>
               <DictionaryEntryTabs entry={effectiveOffline ? undefined : active?.entry} embedded keyboardAwareParent
+                      initialExplanation={popupGeneratedExplanation(popupLookupKey(l2,l1Lang.code,word,(lemmas?.length ? lemmas : lemma ? [lemma] : []).filter((t,i,a)=>t&&a.indexOf(t)===i),context),active?.entry.id)}
                       fallbackTerm={!active && !loading && !phraseLoading && !effectiveOffline ? word : undefined}
                       l2Code={l2} l1Code={l1Lang.code} contextPanel={sentence}
                       contextText={context} contextForm={word} selection={word} onContextLemma={(head,pos) => { void addContextLemma(head,pos).catch(() => {}); }} />

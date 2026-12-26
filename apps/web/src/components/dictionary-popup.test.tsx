@@ -62,7 +62,7 @@ vi.mock('./dictionary-entry-card', () => ({
 }));
 vi.mock('./speak-button', () => ({ SpeakButton: () => null }));
 vi.mock('./save-button', () => ({ SaveButton: ({context}:{context:SavedWordContext}) => <button data-testid="merged-header-save" data-save-context={JSON.stringify(context)} /> }));
-vi.mock('./ai-explanation', () => ({ AiExplanation: ({ word }: { word: string }) => <div>AI for {word}</div> }));
+vi.mock('./ai-explanation', () => ({ AiExplanation: ({ word, initialExplanation }: { word: string; initialExplanation?: string }) => <div><span>AI for {word}</span>{initialExplanation && <span>{initialExplanation}</span>}</div> }));
 vi.mock('@/components/dictionary/external-search', () => ({ ExternalSearch: ({ term }: { term: string }) => <div>External for {term}</div> }));
 vi.mock('@/components/dictionary/corpus/corpus-panel', () => ({ CorpusPanel: () => null }));
 vi.mock('@/components/video/subs-search-results', () => ({ SubsSearchResults: () => null }));
@@ -382,4 +382,23 @@ it('selection phrase uses exact SQL first and preserves non-English definition b
     expect(requests.mock.calls.filter(([url])=>String(url).includes('/dictionary/entry?'))).toHaveLength(1);
     expect(requests.mock.calls.filter(([url])=>String(url).includes('/dictionary/lookup'))).toHaveLength(0);
   }finally{view.unmount();cache.entriesByHead=undefined;vi.unstubAllGlobals();}
+});
+
+
+it('sends selected source context and forwards only the matching generated explanation to Explain',async()=>{
+ vi.stubGlobal('ResizeObserver',class{observe(){} disconnect(){}});
+ const sentence='Renderizar con materiales PBR y sombras.';
+ const generated={id:'es-012345abcdef012345abcdef',dictionary:{id:'llm',name:'AI',version:'v1'},kind:'llm',head:'PBR',definitions:['physically based rendering']};
+ const fetchMock=vi.fn(async (_url:string,_init?:RequestInit)=>({ok:true,json:async()=>({results:[generated],recovery:{lemmas:['PBR'],rejected:false},generatedExplanation:{entryId:generated.id,text:'The graphics meaning fits the lighting context.'}})}));
+ vi.stubGlobal('fetch',fetchMock);
+ const view=render(<DictionaryPopup token={{text:'PBR',lemmas:[]}} l1Code="en" l2Code="es" context={{form:'PBR',text:sentence}} readerTranslation="Render with PBR materials and shadows." onClose={()=>{}}/>);
+ try {
+  await act(async()=>{cache.finish?.();});
+  expect(await view.findByText('physically based rendering')).toBeTruthy();
+  const lookup=fetchMock.mock.calls.find(([url])=>url.endsWith('/dictionary/lookup'));
+  expect(JSON.parse(String(lookup?.[1]?.body))).toMatchObject({text:'PBR',surface:'PBR',context:sentence});
+  expect(view.queryByText('The graphics meaning fits the lighting context.')).toBeNull();
+  fireEvent.keyDown(view.getByRole('tab',{name:'action.explain'}),{key:'Enter'});
+  expect(await view.findByText('The graphics meaning fits the lighting context.')).toBeTruthy();
+ }finally{view.unmount();vi.unstubAllGlobals();}
 });

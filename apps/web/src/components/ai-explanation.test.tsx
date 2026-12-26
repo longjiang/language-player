@@ -247,3 +247,15 @@ it('renders a contextual explanation without its metadata but preserves raw lemm
   const followUp=await sendFollowUp('再举一个例子',2);
   expect(followUp.body.messages![1]!.content).toBe(raw);
 });
+
+
+it('uses a bundled explanation without a model request and grounds the first follow-up', async()=>{
+ const seed='ここではクラブ活動に参加する意味です。';
+ render(<React.StrictMode><AiExplanation word="加わる" contextText="彼は部活に加わる。" entryFound autoLoad initialExplanation={seed}/></React.StrictMode>);
+ await waitFor(()=>expect(screen.getAllByTestId('reply').map(el=>el.textContent)).toEqual([seed]));
+ expect(requests).toHaveLength(0);
+ const followUp=await sendFollowUp('再举一个例子',1);
+ expect(followUp.body.messages?.map(turn=>turn.role)).toEqual(['user','assistant']);
+ expect(followUp.body.messages?.[0]?.content).toContain('彼は部活に加わる');
+ expect(followUp.body.messages?.[1]?.content).toBe(seed);
+});

@@ -85,6 +85,8 @@ interface ChatMessage {
 }
 
 interface AiExplanationProps {
+  /** Already generated for the active contextual AI card; no initial model call. */
+  initialExplanation?: string;
   onContextLemma?: (lemma: string, pos?: string) => void;
   /** The word being looked up (lemma/dictionary form). */
   word: string;
@@ -242,7 +244,7 @@ function clearPersistedMessages(storageKey: string): void {
  * history so the model keeps the word/context grounding without re-assembling
  * a flat prompt.
  */
-export function AiExplanation({ onContextLemma, word, contextText, contextForm, entryFound, autoLoad = false, searchTerms, followUpPresets = [], readerContent, initialPreset, quoteChips = false, onQuotePress, demandMode = false, storageKey, onTimestampPress }: AiExplanationProps) {
+export function AiExplanation({ initialExplanation, onContextLemma, word, contextText, contextForm, entryFound, autoLoad = false, searchTerms, followUpPresets = [], readerContent, initialPreset, quoteChips = false, onQuotePress, demandMode = false, storageKey, onTimestampPress }: AiExplanationProps) {
   const { l1, l2 } = useLanguage();
   const t = useT();
   const { isPro, loaded: subLoaded } = useSubscriptionContext();
@@ -278,6 +280,7 @@ export function AiExplanation({ onContextLemma, word, contextText, contextForm, 
   const messageIdRef = useRef(0);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const initialStreamStartedRef = useRef(false);
+  const seededExplanationRef = useRef<string | null>(null);
   const prevWordRef = useRef(word);
   const loggedEmptyBubbleRef = useRef<Set<number>>(new Set());
   /** Id of the latest empty assistant placeholder, if any (for retries). */
@@ -407,6 +410,7 @@ export function AiExplanation({ onContextLemma, word, contextText, contextForm, 
 
   /** Clear the persisted transcript (and drop the stored copy). */
   const handleClear = useCallback(() => {
+    seededExplanationRef.current = null;
     setMessages([]);
     setStreamingId(null);
     setDroppedByRegenerate(0);
@@ -543,6 +547,12 @@ export function AiExplanation({ onContextLemma, word, contextText, contextForm, 
   const fetchExplanation = useCallback(() => {
     // Reader "Ask AI": stream the initial preset instead of the word explain.
     const prompt = initialPreset ? buildPresetPrompt(initialPreset) : buildPrompt();
+    if (initialExplanation) {
+      if (seededExplanationRef.current === initialExplanation) return;
+      seededExplanationRef.current = initialExplanation;
+      appendMessage({ role: "assistant", text: initialExplanation, prompt });
+      return;
+    }
     // Reuse the latest empty assistant placeholder (e.g. retry after an error
     // or StrictMode's double-mount abort) instead of stacking a new message.
     // Tracked in a ref because the StrictMode second effect pass re-runs this
@@ -562,7 +572,7 @@ export function AiExplanation({ onContextLemma, word, contextText, contextForm, 
       reusing: existingEmptyId !== null,
     });
     stream(prompt);
-  }, [stream, buildPrompt, buildPresetPrompt, initialPreset, word, appendMessage, updateMessage]);
+  }, [stream, buildPrompt, buildPresetPrompt, initialPreset, word, appendMessage, updateMessage, initialExplanation]);
 
   // Reconstruct the prior conversation as {role, content} turns for the
   // multi-turn endpoint. The walk is shared with mobile (`buildAiChatHistory`
@@ -957,6 +967,7 @@ export function AiExplanation({ onContextLemma, word, contextText, contextForm, 
     initialStreamStartedRef.current = false;
     loggedEmptyBubbleRef.current = new Set();
     emptyAssistantIdRef.current = null;
+    seededExplanationRef.current = null;
     setMessages([]);
     setStreamingId(null);
     setDroppedByRegenerate(0);

@@ -39,6 +39,7 @@ describe('popup phrase demand',()=>{
     finish('entry');expect(await b).toBe('entry');expect(load).toHaveBeenCalledTimes(1);
     expect(key).not.toBe(popupDemandKey('lookup','es','ser','es'));
     expect(key).not.toBe(popupDemandKey('lookup','es','ser','en','soy'));
+    expect(popupDemandKey('lookup','es','PBR','en','PBR','materiales PBR')).not.toBe(popupDemandKey('lookup','es','PBR','en','PBR','cerveza PBR'));
   });
   it('abandoning before shared dispatch starts no lookup',async()=>{
     const control=new AbortController();

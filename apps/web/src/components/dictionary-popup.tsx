@@ -2,7 +2,7 @@
 import { useTranslationOwner } from '@/hooks/use-translation-owner';
 import { snippetContext } from '@/lib/saved-source-navigation';
 import { ExplanationLookupContext } from '@/components/explanation-lookup-context';
-import { hasConfirmedDictionaryMiss,coalescedPopupRequest,popupDemandKey,uniquePopupPhrases,resolvePopupPhraseEntries,popupLookupKey, contextLemmaKey, readContextLemma, storeContextLemma, readPopupResult, storePopupResult, cachedPopupTranslation, relevantPopupFallback, popupLookupTexts } from '@langplayer/utils';
+import { boundedPopupContext, popupDictionaryCacheEntries, popupGeneratedExplanation, hasConfirmedDictionaryMiss,coalescedPopupRequest,popupDemandKey,uniquePopupPhrases,resolvePopupPhraseEntries,popupLookupKey, contextLemmaKey, readContextLemma, storeContextLemma, readPopupResult, storePopupResult, cachedPopupTranslation, relevantPopupFallback, popupLookupTexts } from '@langplayer/utils';
 
 import { useEffect, useLayoutEffect, useState, useCallback, useMemo, useRef, type CSSProperties } from 'react';
 import { useRouter } from 'next/navigation';
@@ -243,13 +243,13 @@ export function DictionaryPopup({
     return base as CSSProperties;
   }, [position]);
 
-  const lookupWord=useCallback(async(text:string,signal:AbortSignal,surface?:string)=>{
+  const lookupWord=useCallback(async(text:string,signal:AbortSignal,surface?:string,sourceContext?:string)=>{
     try {
       const l2=baseCode(l2Code);
-      return await coalescedPopupRequest(popupDemandKey('lookup',l2,text,l1Code,surface),signal,async sharedSignal=>{
+      return await coalescedPopupRequest(popupDemandKey('lookup',l2,text,l1Code,surface,sourceContext),signal,async sharedSignal=>{
         const res=await fetch(`${PYTHON_API_URL}/dictionary/lookup`,{
           method:'POST',headers:{'Content-Type':'application/json','X-LP-Surface':'dictionary-context','X-LP-Demand':'visible'},
-          body:JSON.stringify({text,surface,l2,l1:l1Code}),signal:sharedSignal,
+          body:JSON.stringify({text,surface,context:sourceContext,l2,l1:l1Code}),signal:sharedSignal,
         });
         if(!res.ok)throw new Error(`HTTP ${res.status}`);
         return await res.json() as DictionaryLookupResponse;
@@ -393,12 +393,13 @@ export function DictionaryPopup({
         return current ? [...new Set([current.lemma,...(heads ?? lemmaTexts)])] : heads;
       };
       let recoveredLemmas: string[] | null = null;
+      let generatedExplanation: DictionaryLookupResponse["generatedExplanation"];
       if (prior) { setEntries(withContext(prior.entries)); setRecovered(withLemma(prior.recovered)); setLoading(false); return; }
       // The batch cache is keyed by the base L2 code (TokenizedText enqueues
       // baseCode(l2Code)); the mounted code is checked too so a regional code
       // such as "zh-Hans" still reads what the batch wrote.
       const readCache = (text: string) =>
-        getCachedEntries(l2Code, text) ?? getCachedEntries(base, text);
+        popupDictionaryCacheEntries(getCachedEntries(l2Code, text) ?? getCachedEntries(base, text));
 
       // One group per lookup text, filled from the cache or the exact batch.
       const groups = new Map<string, DictionaryEntry[]>();
@@ -449,7 +450,7 @@ export function DictionaryPopup({
       const primaryText = lemmaTexts[0] ?? token.text;
       if (!groups.size) {
         setLoading(true);
-        const response = await lookupWord(primaryText, controller.signal, token.text);
+        const response = await lookupWord(primaryText, controller.signal, token.text, boundedPopupContext(context?.text,token.text));
         const results = relevantPopupFallback(response?.results ?? [],l2Code);
         if (cancelled) return;
         if (results.length > 0) {
@@ -457,7 +458,9 @@ export function DictionaryPopup({
             if (!e.match_type) e.match_type = primaryText === token.text ? 'exact' : 'lemma';
           }
           if (response?.recovery) { recoveredLemmas = popupLemmas(lemmaTexts, response.recovery); setRecovered(recoveredLemmas); }
-          else setCachedEntries(l2Code, primaryText, results);
+          generatedExplanation = response?.generatedExplanation;
+          const dictionaryEntries = popupDictionaryCacheEntries(results) ?? [];
+          if (!response?.recovery && dictionaryEntries.length) setCachedEntries(l2Code, primaryText, dictionaryEntries);
           // lookupWord always sends l1 — when non-English, the results are
           // already L1-translated; index them by id so the review back side
           // reuses the exact same translation.
@@ -474,7 +477,7 @@ export function DictionaryPopup({
       if (!cancelled) {
         const merged = relevantPopupFallback(mergePopupEntryGroups(texts.map((t) => groups.get(t) ?? [])),l2Code);
         setEntries(withContext(merged)); setRecovered(withLemma(recoveredLemmas));
-        storePopupResult(popupKey,{entries:merged,recovered: recoveredLemmas});
+        storePopupResult(popupKey,{entries:merged,recovered: recoveredLemmas,generatedExplanation});
         setLoading(false);
         log(`🎙 POPUP-LOOKUP word=${JSON.stringify(token.text)} lemma=${JSON.stringify(token.lemmas[0]?.lemma ?? null)} lemmas=${JSON.stringify(lemmaTexts)} pron=${JSON.stringify(token.pronunciation ?? null)} primary=${JSON.stringify(primaryText)} groups=${JSON.stringify(texts.map((t) => ({ text: t, heads: (groups.get(t) ?? []).map((e) => e.head), ids: (groups.get(t) ?? []).map((e) => e.id) })))} entries=${JSON.stringify(merged.map((e) => ({ id: e.id, head: e.head })))} surface=${JSON.stringify(surfaceEntries.map((e) => ({ id: e.id, head: e.head })))}`);
 
@@ -515,7 +518,7 @@ export function DictionaryPopup({
           if (!cancelled && byId.size > 0) {
             const translated = merged.map((e) => byId.get(e.id) ?? e);
             setEntries(withContext(translated));
-            storePopupResult(popupKey,{entries: translated,recovered: recoveredLemmas});
+            storePopupResult(popupKey,{entries: translated,recovered: recoveredLemmas,generatedExplanation});
           }
         }
       }
@@ -729,6 +732,7 @@ export function DictionaryPopup({
           {(active || sentence || (!loading && !phraseLoading)) && (
             <ExplanationLookupContext.Provider value={lookupGeneratedToken}>
               <DictionaryEntryTabs entry={active?.entry} embedded
+              initialExplanation={popupGeneratedExplanation(popupLookupKey(baseCode(l2Code),l1Code,token.text,token.lemmas.map(l=>l.lemma).filter((t,i,a)=>t&&a.indexOf(t)===i),context?.text),active?.entry.id)}
               fallbackTerm={!active && !loading && !phraseLoading ? token.text : undefined}
               l2Code={l2Code} l1Code={l1Code} contextPanel={sentence}
               contextText={context?.text} contextForm={token.text} selection={token.text} onContextLemma={(head,pos) => { void addContextLemma(head,pos).catch(() => {}); }} />

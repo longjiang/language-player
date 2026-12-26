@@ -75,6 +75,8 @@ function firstMatchingForm(line: string, terms: string[]): string | undefined {
 }
 
 interface AiExplanationProps {
+  /** Already generated for the active contextual AI card; no initial model call. */
+  initialExplanation?: string;
   onContextLemma?: (lemma: string, pos?: string) => void;
   /** The word being looked up (surface form). */
   word: string;
@@ -208,7 +210,7 @@ async function clearPersistedMessages(storageKey: string): Promise<void> {
   }
 }
 
-export function AiExplanation({ onContextLemma, word, contextForm, contextText, entryFound, autoLoad = false, searchTerms, followUpPresets = [], readerContent, initialPreset, quoteChips = false, onQuotePress, demandMode = false, storageKey, onTimestampPress, keyboardAwareParent = false }: AiExplanationProps) {
+export function AiExplanation({ initialExplanation, onContextLemma, word, contextForm, contextText, entryFound, autoLoad = false, searchTerms, followUpPresets = [], readerContent, initialPreset, quoteChips = false, onQuotePress, demandMode = false, storageKey, onTimestampPress, keyboardAwareParent = false }: AiExplanationProps) {
   const { isPro, loaded: subLoaded } = useSubscription();
   const { l1Lang, l2Lang } = useLanguage();
   const t = useT();
@@ -282,6 +284,7 @@ export function AiExplanation({ onContextLemma, word, contextForm, contextText, 
    *  Reset on unmount and when the looked-up word changes, so a remount /
    *  re-target can auto-fetch again instead of showing nothing. */
   const initialStreamStartedRef = useRef(false);
+  const seededExplanationRef = useRef<string | null>(null);
   /** Id of the newest empty assistant placeholder. A retry — or the re-run of
    *  the automatic stream after an abort — reuses it instead of appending a
    *  second empty bubble. */
@@ -389,6 +392,7 @@ export function AiExplanation({ onContextLemma, word, contextForm, contextText, 
 
   /** Clear the persisted transcript (and drop the stored copy). */
   const handleClear = useCallback(() => {
+    seededExplanationRef.current = null;
     setMessages([]);
     setStreamingId(null);
     setDroppedByRegenerate(0);
@@ -589,6 +593,12 @@ export function AiExplanation({ onContextLemma, word, contextForm, contextText, 
   const fetchExplanation = useCallback(() => {
     // Reader "Ask AI": stream the initial preset instead of the word explain.
     const prompt = initialPreset ? buildPresetPrompt(initialPreset) : buildPrompt();
+    if (initialExplanation) {
+      if (seededExplanationRef.current === initialExplanation) return;
+      seededExplanationRef.current = initialExplanation;
+      appendMessage({ role: "assistant", text: initialExplanation, prompt });
+      return;
+    }
     // Reuse the newest empty assistant placeholder (a retry after a failed or
     // aborted stream) instead of stacking a second empty bubble. Tracked in a
     // ref because an effect re-run reads this with a stale `messages` closure.
@@ -613,7 +623,7 @@ export function AiExplanation({ onContextLemma, word, contextForm, contextText, 
       prompt,
     });
     void stream(prompt);
-  }, [buildPrompt, buildPresetPrompt, initialPreset, word, appendMessage, updateMessage, stream]);
+  }, [buildPrompt, buildPresetPrompt, initialPreset, word, appendMessage, updateMessage, stream, initialExplanation]);
 
   /**
    * The request to re-issue when a reply is regenerated.
@@ -1103,6 +1113,7 @@ export function AiExplanation({ onContextLemma, word, contextForm, contextText, 
     initialStreamStartedRef.current = false;
     emptyAssistantIdRef.current = null;
     loggedEmptyBubbleRef.current = new Set();
+    seededExplanationRef.current = null;
     setMessages([]);
     setStreamingId(null);
     setDroppedByRegenerate(0);

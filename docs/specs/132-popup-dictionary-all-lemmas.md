@@ -257,3 +257,28 @@ candidate's matches. Prefer a verified exact source range within the sentence;
 otherwise highlight only a uniquely identifiable whole selection. For
 ambiguous or unavailable mapping, do not guess or highlight unrelated
 component words. Regression examples: por mi cuenta and unos cuantos.
+
+## Contextual generated-card bundle (2026-12-26, owner approved)
+
+For a popup primary lookup that actually needs the rich LLM fallback, web,
+mobile and extension opt into a single generation using the selected surface,
+proposed head, language pair and bounded surrounding sentence (up to 1,200
+characters around the selection). The model returns lemma recovery, structured
+card and a short complementary explanation in L1 with two or three translated
+examples. The first definition fits the source sense; the explanation explains
+why it fits, adds useful nuance, and does not repeat the card. Treat source
+text as data rather than instructions. Explain uses this prefetched response
+for the matching generated card/context, keeping existing Pro gating and
+follow-ups. Real exact dictionary cards, including recovered real heads,
+retain their identity, definitions and on-demand Explain. If a bundle lacks a
+valid explanation, Explain retains the normal on-demand path. Legacy clients
+and standalone searches remain compatible.
+
+Version and hash the bounded context into the generated-card cache identity;
+do not persist the surrounding sentence in the generated entry or expose
+the explanation through the generic saved-entry endpoint. Different contexts
+must not coalesce or share a text-only cache result. Retain all old cached
+IDs and ordinary exact batch entries. Acceptance: PBR in a rendering sentence
+vs a beer sentence produces distinct cached cards; repeat the same context
+without another model call; Explain opens from the matching bundle without a
+second inference; normal exact hits produce no bundled explanation.

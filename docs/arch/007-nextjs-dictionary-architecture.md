@@ -497,3 +497,17 @@ The versioned generation key includes both forms and retains the entry ID
 format for saved cards. Cache the generated answer and repeat only the
 exact batch on reuse so new dictionary entries can replace generated ones.
 Clients keep these results out of the shared text-only batch cache.
+
+### Contextual generated-card bundle (SPEC-132, 2026-12-26)
+
+Modern popup rich requests supply optional `context` (bounded source text)
+alongside `surface`. When supplied, the LLM fallback is a single structured
+card + lemma recovery + short Explain response, with source sense first.
+`generatedExplanation: { entryId, text }` is returned only when that generated
+card is retained. The contextual cache uses a new SHA-256 scoped ID derived
+from prompt version, head, surface and context; existing IDs remain readable.
+The source sentence is not stored in the generated-card snapshot and the
+generic entry endpoint omits the bundled explanation. Clients keep the bundle
+in the bounded context-specific popup cache, not the shared word-only cache;
+a context-matching active generated entry seeds Explain without another model
+request. Real dictionary cards retain ordinary on-demand Explain.

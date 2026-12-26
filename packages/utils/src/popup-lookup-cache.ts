@@ -1,12 +1,29 @@
-import type { DictionaryEntry } from '@langplayer/shared';
-type PopupResult = { entries: DictionaryEntry[]; recovered: string[] | null };
+import type { DictionaryEntry, GeneratedCardExplanation } from '@langplayer/shared';
+type PopupResult = { entries: DictionaryEntry[]; recovered: string[] | null; generatedExplanation?: GeneratedCardExplanation };
 const results = new Map<string, PopupResult>();
 const contextual = new Map<string,{lemma:string;pos?:string;entries:DictionaryEntry[]}>();
 export const contextLemmaKey = (l2:string,l1:string,surface:string,context:string) => JSON.stringify([l2,l1,surface,context]);
 export const readContextLemma = (key:string) => contextual.get(key);
 export function storeContextLemma(key:string,value:{lemma:string;pos?:string;entries:DictionaryEntry[]}) { boundedSet(contextual,key,value); }
 const translations = new Map<string, Promise<string | null>>();
-export const popupLookupKey = (l2:string,l1:string,word:string,lemmas:string[],context?:string) => JSON.stringify([l2,l1,word,lemmas,context ?? ""]);
+/** Only send a bounded window around the selected source form. */
+export function boundedPopupContext(context: string | undefined, surface: string): string {
+  const text = context?.trim() ?? '';
+  const chars = Array.from(text);
+  if (chars.length <= 1200) return text;
+  const match = text.indexOf(surface);
+  const start = match >= 0 ? Math.max(0, Math.min(Array.from(text.slice(0, match)).length - 600, chars.length - 1200)) : 0;
+  return chars.slice(start, start + 1200).join('');
+}
+/** Word-only cache may contain old AI cards; never use them for a contextual lookup. */
+export function popupDictionaryCacheEntries(entries: DictionaryEntry[] | undefined): DictionaryEntry[] | undefined {
+  return entries?.filter(entry => entry.dictionary?.id !== 'llm');
+}
+export const popupLookupKey = (l2:string,l1:string,word:string,lemmas:string[],context?:string) => JSON.stringify([l2,l1,word,lemmas,boundedPopupContext(context,word)]);
+export function popupGeneratedExplanation(key:string, entryId?:string):string|undefined {
+  const value=results.get(key)?.generatedExplanation;
+  return entryId && value?.entryId===entryId ? value.text : undefined;
+}
 function boundedSet<T>(map:Map<string,T>,key:string,value:T) {
   if (map.size >= 256 && !map.has(key)) map.delete(map.keys().next().value!);
   map.set(key,value);
