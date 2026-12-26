@@ -4,6 +4,7 @@ import {
   bulkLookupWords,
   enqueueLookupWords,
   getCachedEntries,
+  hasConfirmedDictionaryMiss,
 } from './dictionary-cache';
 
 const API = 'http://dict-test';
@@ -229,4 +230,12 @@ describe('enqueueLookupWords', () => {
     expect(getCachedEntries('ja', 'overflow-0')).toBeDefined();
     expect(getCachedEntries('ja', 'overflow-119')).toBeDefined();
   });
+});
+
+it('distinguishes explicit SQL misses from malformed or missing result rows',async()=>{
+  const fetchMock=vi.fn(async()=>Response.json({results:{'spec154-miss':[]}}));
+  await bulkLookupWords([{text:'spec154-miss',l2Code:'es'},{text:'spec154-unknown',l2Code:'es'}],API,fetchMock);
+  expect(hasConfirmedDictionaryMiss('es','spec154-miss')).toBe(true);
+  expect(hasConfirmedDictionaryMiss('es','spec154-unknown')).toBe(false);
+  expect(getCachedEntries('es','spec154-miss')).toBeUndefined();
 });

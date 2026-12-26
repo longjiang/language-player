@@ -1,3 +1,5 @@
+import {useTranslationDemandActive} from '@/hooks/use-translation-demand-active';
+import { DemandScrollView } from '@/components/TranslationDemandViewport';
 import { useLayoutEffect } from 'react';
 import { useTranslationAccess } from '@/hooks/use-translation-access';
 import React, { useState, useCallback, useEffect, useMemo, useRef } from 'react';
@@ -53,6 +55,7 @@ import {
   scriptVariants,
   bestScriptSimilarity,
   resolveReviewMode,
+  nextReviewPrefetchKind,
   type SrsTestQuestion,
   type SrsTestDiagnostic,
   type SrsTestPriority,
@@ -299,7 +302,8 @@ async function buildSpellVariants(text: string, l2Code: string): Promise<string[
 export default function ReviewScreen() {
   const { l1Lang, l2Lang } = useLanguage();
   const { user } = useAuth();
-  const { ownerId, fetcher } = useTranslationAccess();
+  const { ownerId, fetcher } = useTranslationAccess('review');
+  const translationFocused=useTranslationDemandActive();
   const t = useT();
   const router = useRouter();
   const { isSm } = useResponsive();
@@ -393,6 +397,7 @@ export default function ReviewScreen() {
    *  (mode switch, card change, rating, remove), so stale async results from
    *  the shared manager never land on the wrong card. */
   const testRequestVersionRef = useRef(0);
+  const testIntentRef=useRef<{key:string;version:number}|null>(null);
   /** Wall-clock start of the current test (for the 10s/test slow + 5s/test fast
    *  time adjustments in scoreTestResult). Set when a test begins, NOT reset per
    *  question. */
@@ -1191,6 +1196,7 @@ export default function ReviewScreen() {
     const card = cards[currentIndex];
     if (!card || testSlots.length > 0) return;
     const sessionVersion = ++testRequestVersionRef.current;
+    testIntentRef.current={key:JSON.stringify([l2Code,l1Lang.code,card.word.id,card.word.context?.text??'',card.word.context?.form??'',card.word.instances?.[0]?.timestamp??card.word.date]),version:sessionVersion};
     // The pronunciation test only appears when the SURFACE form in the
     // context contains kanji (Japanese) — the learner reads the surface, not
     // the lemma.
@@ -1244,63 +1250,44 @@ export default function ReviewScreen() {
     });
   }, [cards, currentIndex, wordForm, l2Code, testSlots, regeneratingKind, loadSlot]);
 
-  // ── Prefetch tests for the next two cards ──
-  // The current card's tests are only generated on Start Test (so the user
-  // can read the context first); the next two cards' tests are warmed through
-  // the shared manager so their Start Test is instant. All requests route
-  // through the manager's single queue (one LLM call at a time) at prefetch
-  // priority, which sits behind user regeneration and current-card work.
-  useEffect(() => {
-    if (reviewMode === 'recall' || rated) return;
-    const manager = getSrsTestManager();
-    void manager.ready();
-    const wantedKeys: string[] = [];
-    for (let offset = 0; offset <= 2; offset++) {
-      const card = cards[currentIndex + offset];
-      if (!card) continue;
-      // In mixed mode only NEW cards are choice-tested (review cards use spell
-      // / scrabble and need no generated test); in choose mode every card is
-      // choice-tested.
-      const cardMode = resolveReviewMode(reviewMode, fsrs.getCardState(card.srs), card.srs.reps);
-      if (cardMode !== 'choose') continue;
-      const cardKey = `${l2Code}:${baseCode(l1Lang.code)}:${card.word.id}`;
-      wantedKeys.push(cardKey);
-      if (offset === 0) continue; // current card: generated on Start Test only
-      const context = (card.word.context?.text as string | undefined) ?? '';
-      const word = firstLookupForm(card.word);
-      // The pronunciation test targets the lemma; the Japanese presence check
-      // uses the surface form. Both must match loadSlot exactly so the
-      // prefetched test is a cache hit when the card is tested.
-      // Resolve the entry the same way loadSlot will (exact saved id first,
-      // then form cache) and use ITS headword as the pronunciation target —
-      // the ground truth below is that entry's reading (SPEC-066 fix).
-      const prefetchExact = getCachedEntryById(l2Code, card.word.id);
-      const prefetchEntry = prefetchExact && isSameEntryId(card.word.id, prefetchExact.id, baseCode(l2Code))
-        ? prefetchExact
-        : findReviewEntry(card.word.id, baseCode(l2Code), getCachedEntries(baseCode(l2Code), word) ?? []);
-      const lemma = pronunciationTargetOf(card.word, word, prefetchEntry);
-      const kinds: TestQuestionKind[] = getTestKinds(l2Code, surfaceFormOf(card.word, word));
-      for (const kind of kinds) {
-        void manager.requestTest({
-          cardKey,
-          priority: 'prefetch',
-          input: {
-            kind,
-            wordForm: kind === 'pronunciation' ? lemma : surfaceFormOf(card.word, word),
-            context,
-            l1Code: baseCode(l1Lang.code),
-            l2Code,
-            pronunciation: kind === 'pronunciation'
-              ? pronunciationReadingOf(prefetchEntry, l2Code)
-              : undefined,
-          },
-        }).catch(() => {});
-      }
-    }
-    // Drop prefetches for cards that are no longer relevant so stale requests
-    // never burn LLM tokens.
-    manager.cancelPrefetchesExcept(new Set(wantedKeys));
-  }, [reviewMode, currentIndex, cards, l2Code, l1Lang.code, rated]);
+  // SPEC-154: no paid speculative work until Start Test has been requested
+  // and the last current choice question is ready. One next question only.
+  useEffect(()=>{
+    const current=cards[currentIndex],card=cards[currentIndex+1];
+    if(!current||!card)return;
+    const currentKey=JSON.stringify([l2Code,l1Lang.code,current.word.id,current.word.context?.text??'',current.word.context?.form??'',current.word.instances?.[0]?.timestamp??current.word.date]);
+    const version=testRequestVersionRef.current;
+    const currentKinds=getTestKinds(l2Code,surfaceFormOf(current.word,firstLookupForm(current.word)));
+    const word=firstLookupForm(card.word);
+    const nextKinds=getTestKinds(l2Code,surfaceFormOf(card.word,word));
+    const kind=nextReviewPrefetchKind({
+      active:translationFocused&&!offlineMode,intent:testIntentRef.current?.key===currentKey&&testIntentRef.current?.version===version,
+      rated,currentMode:resolveReviewMode(reviewMode,fsrs.getCardState(current.srs),current.srs.reps),
+      nextMode:resolveReviewMode(reviewMode,fsrs.getCardState(card.srs),card.srs.reps),
+      currentKinds,nextKinds,slots:testSlots,
+    });
+    if(!kind)return;
+    const manager=getSrsTestManager();
+    let live=true;
+    const lease=()=>live&&testRequestVersionRef.current===version;
+    const cardKey=`${l2Code}:${baseCode(l1Lang.code)}:${card.word.id}`;
+    const prefetchExact=getCachedEntryById(l2Code,card.word.id);
+    const prefetchEntry=prefetchExact&&isSameEntryId(card.word.id,prefetchExact.id,baseCode(l2Code))?prefetchExact:findReviewEntry(card.word.id,baseCode(l2Code),getCachedEntries(baseCode(l2Code),word)??[]);
+    const pronunciation=kind==='pronunciation'?pronunciationReadingOf(prefetchEntry,l2Code):undefined;
+    // Do not speculatively generate a pronunciation with missing ground truth:
+    // the later resolved sense may require a different prompt/cache key.
+    if(kind==='pronunciation'&&!pronunciation)return;
+    const lemma=pronunciationTargetOf(card.word,word,prefetchEntry);
+    void manager.requestTest({
+      cardKey,priority:'prefetch',prefetchLease:lease,
+      input:{
+        kind,wordForm:kind==='pronunciation'?lemma:surfaceFormOf(card.word,word),
+        context:typeof card.word.context?.text==='string'?card.word.context.text:'',l1Code:baseCode(l1Lang.code),l2Code,
+        pronunciation,
+      },
+    }).catch(()=>{});
+    return()=>{live=false;manager.cancelInvalidPrefetches();};
+  },[reviewMode,currentIndex,cards,l2Code,l1Lang.code,rated,testSlots,translationFocused&&!offlineMode]);
 
   // ── Start the test session (progress-bar countdown) once the current
   // (first unanswered, unskipped) question is ready to be answered. In the
@@ -1842,7 +1829,7 @@ export default function ReviewScreen() {
   // display.translation setting — the review surface always shows the
   // translation, unlike the video/reader surfaces which respect the toggle.
   useEffect(() => {
-    if (!ownerId || !showContextTranslation) { setContextTranslation(null); return; }
+    if (!translationFocused || !ownerId || !showContextTranslation) { setContextTranslation(null); return; }
 
     const card = cards[currentIndex];
     const instance = card?.word.instances?.filter(inst => !!inst.context?.text).at(-1);
@@ -1899,7 +1886,7 @@ export default function ReviewScreen() {
     };
     fetchTranslation();
     return () => { cancelled = true; };
-  }, [showContextTranslation, sameLangRephrase, cards, currentIndex, l2Code, l1Lang.code, resolveSurfaceFor, ownerId, fetcher]);
+  }, [showContextTranslation, sameLangRephrase, cards, currentIndex, l2Code, l1Lang.code, resolveSurfaceFor, ownerId, fetcher, translationFocused]);
 
   // ── Per-card L1 dictionary lookup (non-English L1 users) ──
   // The batched lookup returns English-only definitions for speed; on reveal,
@@ -2364,7 +2351,7 @@ export default function ReviewScreen() {
               scrabble tiles block it; `cardScrollPinned` additionally disables
               scrolling outright for the duration of a block gesture. */}
           <GestureDetector gesture={cardScrollGesture}>
-            <ScrollView keyboardShouldPersistTaps="handled" scrollEnabled={!cardScrollPinned}>
+            <DemandScrollView keyboardShouldPersistTaps="handled" scrollEnabled={!cardScrollPinned}>
             {/* Context sentences — loop over saved word instances */}
           {instances.length === 0 ? (
             /* No saved context (e.g. word saved from dictionary search):
@@ -2663,7 +2650,7 @@ export default function ReviewScreen() {
             </View>
           )}
 
-          </ScrollView>
+          </DemandScrollView>
           </GestureDetector>
         </View>
       </View>

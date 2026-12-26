@@ -66,7 +66,7 @@ export interface SrsTestGenerationInput {
 
 /** The endpoint call, injected by each app (fetch on web, apiClient on mobile). */
 export interface SrsTestTransport {
-  generate(prompt: string, options: { cache: boolean }): Promise<string>;
+  generate(prompt: string, options: { cache: boolean; demand?:'visible'|'prefetch'|'manual' }): Promise<string>;
 }
 
 /** Optional persistence for the test cache (localStorage / AsyncStorage). */
@@ -114,6 +114,9 @@ export interface SrsTestRequestParams {
    * card's offline material). Overrides the manager-level `fallback`.
    */
   fallback?: SrsTestFallback;
+  /** True only while this speculative consumer is still relevant. Explicit
+   * user/current requests are never cancelled by it. */
+  prefetchLease?:()=>boolean;
 }
 
 interface QueuedRequest {
@@ -127,6 +130,7 @@ interface QueuedRequest {
   promise: Promise<SrsTestRequestResult>;
   resolve: (result: SrsTestRequestResult) => void;
   superseded?: boolean;
+  prefetchLease?:()=>boolean;
 }
 
 const PRIORITY_RANK: Record<SrsTestPriority, number> = { user: 2, current: 1, prefetch: 0 };
@@ -349,6 +353,7 @@ export class SrsTestManager {
   async requestTest(params: SrsTestRequestParams): Promise<SrsTestRequestResult> {
     await this.ready();
     const { cardKey, priority, input } = params;
+    if(priority==='prefetch'&&params.prefetchLease&&!params.prefetchLease())return this.cancelledResult(input.kind);
     const dedupeKey = this.cacheKey(cardKey, input);
 
     if (!input.regenerate) {
@@ -365,6 +370,10 @@ export class SrsTestManager {
           this.log('priority-upgrade', { cardKey, kind: input.kind, from: existing.priority, to: priority });
           existing.priority = priority;
           this.sortQueue();
+        }
+        if(existing.priority==='prefetch'&&params.prefetchLease){
+          const previous=existing.prefetchLease;
+          existing.prefetchLease=previous?.()?()=>previous()||params.prefetchLease!():params.prefetchLease;
         }
         if (params.onRetry) {
           const previous = existing.onRetry;
@@ -408,6 +417,7 @@ export class SrsTestManager {
       input,
       onRetry: params.onRetry,
       fallback: params.fallback,
+      prefetchLease:params.prefetchLease,
       promise,
       resolve: resolveRequest,
     };
@@ -431,9 +441,22 @@ export class SrsTestManager {
    * calls this with the set of cardKeys it still wants (current + next two).
    */
   cancelPrefetchesExcept(keepCardKeys: Set<string>): void {
+    this.cancelQueuedPrefetches(request=>!keepCardKeys.has(request.cardKey));
+  }
+
+  /** Cancel only obsolete consumers (does not cancel another page's live work). */
+  cancelInvalidPrefetches():void {
+    this.cancelQueuedPrefetches(request=>!!request.prefetchLease&&!request.prefetchLease());
+  }
+
+  private cancelledResult(kind:TestQuestionKind):SrsTestRequestResult {
+    return {ok:false,diagnostic:diagnosticFor(kind,'',null,'Cancelled')};
+  }
+
+  private cancelQueuedPrefetches(shouldCancel:(request:QueuedRequest)=>boolean):void {
     const remaining: QueuedRequest[] = [];
     for (const request of this.queue) {
-      if (request.priority === 'prefetch' && !keepCardKeys.has(request.cardKey)) {
+      if (request.priority === 'prefetch' && shouldCancel(request)) {
         request.superseded = true;
         this.pending.delete(request.dedupeKey);
         this.log('cancelled', { cardKey: request.cardKey, kind: request.input.kind });
@@ -464,6 +487,7 @@ export class SrsTestManager {
 
   private async pump(): Promise<void> {
     if (this.inflight) return;
+    this.cancelInvalidPrefetches();
     const request = this.queue.shift();
     if (!request) return;
     this.inflight = request;
@@ -497,6 +521,7 @@ export class SrsTestManager {
     let lastDiagnostic: SrsTestDiagnostic | null = null;
 
     for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
+      if(request.priority==='prefetch'&&request.prefetchLease&&!request.prefetchLease())return this.cancelledResult(input.kind);
       // A retry (automatic or the user's "Try again" after a failed test) tells
       // the model exactly what was rejected and what it returned. Without that
       // feedback the prompt is effectively unchanged, so the model reproduces
@@ -517,6 +542,7 @@ export class SrsTestManager {
         });
         response = await this.transport.generate(prompt, {
           cache: !input.regenerate && attempt === 0,
+          demand: request.priority==='prefetch'?'prefetch':request.priority==='user'?'manual':'visible',
         });
         this.log('response-received', {
           cardKey,
@@ -547,6 +573,7 @@ export class SrsTestManager {
       }
     }
 
+    if(request.priority==='prefetch'&&request.prefetchLease&&!request.prefetchLease())return this.cancelledResult(input.kind);
     if (lastDiagnostic) this.rememberFailure(request.dedupeKey, lastDiagnostic);
 
     // Every attempt failed. Before giving up, build a question from local data

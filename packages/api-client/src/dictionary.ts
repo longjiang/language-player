@@ -17,14 +17,14 @@ export function useDictionary() {
      * byDefinition: also match English definitions (dictionary search only,
      * not the popup dictionary).
      */
-    lookup: (text: string, l2: string, l1: string = 'en', byDefinition = false, surface?: string) =>
+    lookup: (text: string, l2: string, l1: string = 'en', byDefinition = false, surface?: string, signal?: AbortSignal) =>
       apiClient.post<DictionaryLookupResponse>('/dictionary/lookup', {
         surface,
         text,
         l2,
         l1,
         by_definition: byDefinition,
-      }),
+      },signal?{signal}:undefined),
 
     /**
      * Fast, LLM-free autocomplete suggestions for a partial query.
@@ -40,9 +40,10 @@ export function useDictionary() {
       }),
 
     /** Fetch a single entry by ID. GET /dictionary/entry?l2=&dict=&id=&l1= */
-    getEntry: (l2: string, dictId: string, entryId: string, l1: string = 'en') =>
+    getEntry: (l2: string, dictId: string, entryId: string, l1: string = 'en', signal?:AbortSignal) =>
       apiClient.get<{ entry: DictionaryEntry }>('/dictionary/entry', {
         params: { l2, dict: dictId, id: entryId, l1 },
+        ...(signal?{signal}:{}),
       }),
 
     /** Tokenize + lemmatize a sentence. POST /lemmatize-normalized */

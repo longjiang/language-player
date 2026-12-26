@@ -50,6 +50,21 @@ export function resolveReviewMode(
   return mode;
 }
 
+/** SPEC-154/066: warm only the immediate next choice card's first question,
+ * after explicit intent and when the current card's last question is ready.
+ * This keeps a guessed future request from blocking needed current work. */
+export function nextReviewPrefetchKind(args:{
+  active:boolean;intent:boolean;rated:boolean;
+  currentMode:ReviewMode;nextMode:ReviewMode|null;
+  currentKinds:readonly TestQuestionKind[];nextKinds:readonly TestQuestionKind[];
+  slots:readonly {kind:TestQuestionKind;status:string}[];
+}):TestQuestionKind|undefined{
+  if(!args.active||!args.intent||args.rated||args.currentMode!=='choose'||args.nextMode!=='choose')return;
+  const last=args.currentKinds.at(-1);
+  if(!last||!args.currentKinds.every(kind=>args.slots.some(slot=>slot.kind===kind&&(slot.status==='ready'||slot.status==='skipped')))||!args.slots.some(slot=>slot.kind===last&&slot.status==='ready'))return;
+  return args.nextKinds[0];
+}
+
 export interface SrsTestQuestion {
   kind: TestQuestionKind;
   prompt: string;

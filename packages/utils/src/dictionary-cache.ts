@@ -40,6 +40,13 @@ export function getCachedEntries(l2Code: string, text: string): DictionaryEntry[
   return textCache.get(`${l2Code}:${text}`);
 }
 
+/** True only when a complete exact SQL response explicitly returned an empty
+ * array. Network/malformed responses stay unknown, not permission for rich
+ * generation on an unconfirmed miss. */
+export function hasConfirmedDictionaryMiss(l2Code:string,text:string):boolean{
+  return negativeTextCache.has(`${l2Code}:${text}`);
+}
+
 export function setCachedEntries(l2Code: string, text: string, entries: DictionaryEntry[]): void {
   if (entries.length > 0) {
     const key = `${l2Code}:${text}`;
@@ -240,13 +247,15 @@ async function _postBulkLookup(
   });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const data = await res.json();
-  const results: Record<string, DictionaryEntry[]> = data.results ?? {};
+  const results: Record<string, DictionaryEntry[]> = data?.results;
+  if(!results||typeof results!=='object'||Array.isArray(results))throw new Error('Invalid dictionary batch response');
 
   // A group is single-language by construction (see bulkLookupWords).
   const l2 = words[0]?.l2Code ?? '';
   for (const word of words) {
     const text = word.text;
-    const entries = results[text] ?? [];
+    if(!Object.prototype.hasOwnProperty.call(results,text)||!Array.isArray(results[text]))continue;
+    const entries = results[text];
     if (entries.length > 0) {
       const key = `${l2}:${text}`;
       negativeTextCache.delete(key);

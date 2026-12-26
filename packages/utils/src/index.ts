@@ -1,5 +1,6 @@
 export {
   getCachedEntries,
+  hasConfirmedDictionaryMiss,
   setCachedEntries,
   getCacheVersion,
   subscribeToCache,
@@ -211,6 +212,7 @@ export {
   SPELL_TEST_FAST_MS,
   spellHintInfo,
   resolveReviewMode,
+  nextReviewPrefetchKind,
   shuffleScrabbleBlocks,
   NON_INFLECTING_LANGUAGES,
   isInflectingLanguage,
@@ -527,3 +529,5 @@ export { parseFixedLayoutArchive } from './fixed-layout-epub';
 export type { FixedLayoutArchive, FixedLayoutPage, TextLayer, TextStyle, LocalFont } from './fixed-layout-epub';
 
 export { canonicalParagraphGroups, type CanonicalParagraph, type CanonicalParagraphGroup, type CanonicalParagraphResource } from './canonical-paragraph-groups';
+
+export {coalescedPopupRequest,popupDemandKey,uniquePopupPhrases,resolvePopupPhraseEntries} from './popup-demand';

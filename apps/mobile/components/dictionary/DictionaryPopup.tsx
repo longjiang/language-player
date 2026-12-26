@@ -1,11 +1,12 @@
+import {useTranslationDemandActive} from '@/hooks/use-translation-demand-active';
 import { useTranslationAccess } from '@/hooks/use-translation-access';
 import { reanchorSavedWordContext } from '@langplayer/shared';
 import { makeMobileSnippet, enqueueSavedContextDetail } from '@/lib/saved-source-navigation';
 import { ExplanationLookupContext } from './ExplanationLookupContext';
-import { popupLookupKey, contextLemmaKey, readContextLemma, storeContextLemma, readPopupResult, storePopupResult, cachedPopupTranslation, relevantPopupFallback, popupLookupTexts } from '@langplayer/utils';
+import { hasConfirmedDictionaryMiss,coalescedPopupRequest,popupDemandKey,uniquePopupPhrases,resolvePopupPhraseEntries,popupLookupKey, contextLemmaKey, readContextLemma, storeContextLemma, readPopupResult, storePopupResult, cachedPopupTranslation, relevantPopupFallback, popupLookupTexts } from '@langplayer/utils';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, ScrollView, Animated, useWindowDimensions, Linking } from 'react-native';
-import { KeyboardAwareScrollView } from '@/components/ui/keyboard-aware-scroll-view';
+import { TranslationDemandEnabled, DemandKeyboardScrollView as KeyboardAwareScrollView } from '@/components/TranslationDemandViewport';
 import * as Clipboard from 'expo-clipboard';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button, buttonTextClass } from '@/components/ui/button';
@@ -70,8 +71,9 @@ function ContextSentenceSection({ context, surface, highlightRange, l2Code, l1Co
 }) {
   const t = useT();
   const { getL2, loaded } = useSettingsContext();
-  const { ownerId, fetcher } = useTranslationAccess();
-  const enabled = !!ownerId && getL2(baseCode(l2Code)).display.translation;
+  const { ownerId, fetcher } = useTranslationAccess('dictionary-context');
+  const focused=useTranslationDemandActive();
+  const enabled = focused && !!ownerId && getL2(baseCode(l2Code)).display.translation;
   const [translation, setTranslation] = useState<string | null | undefined>(undefined);
   useLayoutEffect(() => { setTranslation(undefined); }, [ownerId, context, l1Code, l2Code]);
   const translationState = popupContextTranslationState({enabled,settingsLoaded:loaded,l1Code,l2Code,offline,readerTranslation,translation});
@@ -155,10 +157,10 @@ interface DictionaryPopupProps {
  */
 async function applyL1Translations(
   entries: DictionaryEntry[],
-  texts: string[],
-  l2: string,
-  l1: string,
-  lookup: (text: string, l2: string, l1: string) => Promise<{ results?: DictionaryEntry[] }>,
+  sources:{text:string;ids:string[]}[],
+  l2:string,l1:string,
+  lookup:(text:string)=>Promise<{results?:DictionaryEntry[]}>,
+  cancelled:()=>boolean,
 ): Promise<DictionaryEntry[]> {
   if (l1 === 'en' || entries.length === 0) return entries;
 
@@ -169,8 +171,11 @@ async function applyL1Translations(
 
   // Merge translations from every text in the batch (lemma + surface form)
   // so ALL entry cards get L1 definitions, not just the first lookup's hits.
-  for (const text of texts) {
-    const res = await lookup(text, l2, l1);
+  for(const {text,ids} of sources){
+    if(cancelled())break;
+    if(!ids.some(id=>!byId.has(id)))continue;
+    const res=await lookup(text);
+    if(cancelled())break;
     const translated = res.results ?? [];
     for (const e of translated) {
       if (!e?.id) continue;
@@ -212,11 +217,15 @@ export function DictionaryPopup({
   const { savedWords } = useSavedWords();
   const t = useT();
   const effectiveOffline = useEffectiveOffline();
+  const lookupFocused=useTranslationDemandActive();
   // `useDictionary()` and `useT()` return fresh objects/functions on every
   // render. Holding them in refs keeps the lookup effect stable so state
   // changes don't cancel and restart the dictionary fetch on every render.
   const dictRef = useRef(dict);
   dictRef.current = dict;
+  const richLookup=useCallback((text:string,l1:string,signal:AbortSignal,surface?:string)=>
+    coalescedPopupRequest(popupDemandKey('lookup',l2,text,l1,surface),signal,
+      sharedSignal=>dictRef.current.lookup(text,l2,l1,false,surface,sharedSignal)),[l2]);
   const { colorScheme } = useColorScheme();
   const popupIconColor = semanticColorsForMobile(colorScheme === 'dark' ? 'dark' : 'light').foreground;
   const tRef = useRef(t);
@@ -346,8 +355,9 @@ export function DictionaryPopup({
 
   // ── Look up the word when the popup opens (cache-first) ──
   useEffect(() => {
-    if (!visible || !word) return;
+    if (!visible || !word||!lookupFocused) return;
     let cancelled = false;
+    const controller=new AbortController();
     if (popupLookupStartRef.current === null) {
       popupLookupStartRef.current = Date.now();
       log(`[DictionaryPopup] ⏱ OPEN word="${word}" lemma="${lemma ?? ''}"`);
@@ -400,12 +410,12 @@ export function DictionaryPopup({
     // definitions in the background. Translation must never block the cards.
     const rich = new Set<number>();
     let didRecover = false;
-    const translateInBackground = async (merged: DictionaryEntry[], sources: string[]) => {
-      if (l1 === 'en' || merged.length === 0) return;
+    const translateInBackground=async(merged:DictionaryEntry[],sources:{text:string;ids:string[]}[])=> {
+      if (cancelled || l1 === 'en' || merged.length === 0) return;
       try {
         // Rich responses already contain L1 definitions. Only translate
         // actual batch hits, since a miss would start generation again.
-        const translated = await applyL1Translations(merged, sources, l2, l1, dictRef.current.lookup);
+        const translated = await applyL1Translations(merged,sources,l2,l1,text=>richLookup(text,l1,controller.signal),()=>cancelled);
         if (!cancelled) { setResults(withContext(translated)); storePopupResult(popupKey, { entries: translated, recovered: recoveredLemmas }); }
       } catch {
         // Keep the English results.
@@ -433,7 +443,7 @@ export function DictionaryPopup({
         setResults(withContext(merged)); setRecovered(withLemma(recoveredLemmas));
         storePopupResult(popupKey, { entries: merged, recovered: recoveredLemmas });
       }
-      const sources = textBatch.filter((_, i) => groups[i]?.length && !rich.has(i));
+      const sources=textBatch.flatMap((text,i)=>groups[i]?.length&&!rich.has(i)?[{text,ids:groups[i]!.map(entry=>entry.id).filter(Boolean)}]:[]);
       void translateInBackground(merged, sources);
     };
 
@@ -496,7 +506,7 @@ export function DictionaryPopup({
         await fillPopupGroups(groups, indices, async index => {
           if (didRecover) return [];
           const term = textBatch[index]!;
-          const response = await dictRef.current.lookup(term, l2, l1, false, index === 0 ? word : undefined);
+          const response = await richLookup(term,l1,controller.signal,index===0?word:undefined);
           if (cancelled) return [];
           rich.add(index);
           if (response.recovery) {
@@ -523,8 +533,8 @@ export function DictionaryPopup({
     };
 
     void run();
-    return () => { cancelled = true; };
-  }, [visible, word, lemma, lemmas, l2Lang.code, l1Lang.code]);
+    return () => { cancelled = true;controller.abort(); };
+  }, [visible,lookupFocused,word,lemma,lemmas,l2Lang.code,l1Lang.code,richLookup]);
 
   useEffect(() => {
     if (!visible) popupLookupStartRef.current = null;
@@ -536,7 +546,7 @@ export function DictionaryPopup({
   // dedupe against both themselves and the standard results. Failure never
   // blocks the standard cards (web parity).
   useEffect(() => {
-    if (!extractPhrases || !word.trim()) return;
+    if (!visible||!lookupFocused||effectiveOffline||!extractPhrases||!word.trim()){setPhraseLoading(false);setPhraseCards([]);setPhrasePronunciation(null);return;}
     let cancelled = false;
     const controller = new AbortController();
     setPhraseLoading(true);
@@ -545,47 +555,50 @@ export function DictionaryPopup({
 
     const run = async () => {
       try {
-        const res = await fetch(`${PYTHON_API_URL}/extract-phrases`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ text: word, lang: l2 }),
-          signal: controller.signal,
+        const data=await coalescedPopupRequest(popupDemandKey('phrases',l2,word),controller.signal,async signal=>{
+          const response=await fetch(`${PYTHON_API_URL}/extract-phrases`,{
+            method:'POST',headers:{'Content-Type':'application/json','X-LP-Surface':'dictionary-context','X-LP-Demand':'manual'},body:JSON.stringify({text:word,lang:l2}),signal,
+          });
+          if(!response.ok)throw new Error(`HTTP ${response.status}`);
+          return await response.json();
         });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const data = await res.json();
-        if (cancelled) return;
-
-        const phrases = Array.isArray(data?.phrases)
-          ? (data.phrases as unknown[]).filter((p): p is string => typeof p === 'string' && p.trim().length > 0)
-          : [];
-        if (typeof data?.pronunciation === 'string' && data.pronunciation.trim()) {
-          setPhrasePronunciation(data.pronunciation);
-        }
-        if (phrases.length === 0) return;
-
-        const found: DictionaryEntry[] = [];
-        for (const phrase of phrases) {
-          if (cancelled) break;
-          const cached = getCachedEntries(l2, phrase);
-          if (cached && cached.length > 0) {
-            found.push(...cached);
-            continue;
-          }
-          const offline = await lookupOfflineByL2(l2, phrase, true).then((r) => r ?? []);
-          if (offline.length > 0) {
-            setCachedEntries(l2, phrase, offline);
-            found.push(...offline);
-            continue;
-          }
-          await bulkLookupWords([{ text: phrase, l2Code: l2 }], PYTHON_API_URL);
-          let entries = getCachedEntries(l2, phrase) ?? [];
-          if (entries.length === 0) {
-            const rich = await dictRef.current.lookup(phrase, l2, l1Lang.code);
-            entries = (rich.results ?? []).filter(e=>isExactPopupHead(phrase,e.head,l2));
-            if (entries.length > 0) setCachedEntries(l2, phrase, entries);
-          }
-          found.push(...entries);
-        }
+        if(cancelled)return;
+        const phrases=uniquePopupPhrases(data?.phrases);
+        if(typeof data?.pronunciation==='string'&&data.pronunciation.trim())setPhrasePronunciation(data.pronunciation);
+        if(!phrases.length)return;
+        const found=await resolvePopupPhraseEntries(phrases,{
+          signal:controller.signal,read:phrase=>getCachedEntries(l2,phrase)??(hasConfirmedDictionaryMiss(l2,phrase)?[]:undefined),
+          primeExact:async missing=>{
+            const offline=await lookupOfflineManyByL2(l2,missing);
+            if(cancelled)return;
+            for(const phrase of missing){const entries=offline.get(phrase)??[];if(entries.length)setCachedEntries(l2,phrase,entries);}
+            const missingSql=missing.filter(phrase=>getCachedEntries(l2,phrase)===undefined&&!hasConfirmedDictionaryMiss(l2,phrase));
+            if(missingSql.length&&!cancelled)await bulkLookupWords(missingSql.map(text=>({text,l2Code:l2})),PYTHON_API_URL);
+          },
+          localizeExact:async entries=>{
+            const l1=l1Lang.code;if(l1==='en')return entries;
+            const localized=new Map(getL1CachedEntries(l2,l1,entries.map(e=>e.id).filter(Boolean)).map(e=>[e.id,e]));
+            for(const entry of entries){
+              if(cancelled)break;
+              if(!entry.id||localized.has(entry.id))continue;
+              const ref=decomposeWordId(entry.id,l2);if(!ref)continue;
+              try{
+                const result=await coalescedPopupRequest(popupDemandKey('entry',l2,entry.id,l1),controller.signal,
+                   signal=>dictRef.current.getEntry(l2,ref.dict,ref.id,l1,signal));
+                if(result.entry&&isSameEntryId(entry.id,result.entry.id,l2)){
+                  setL1CachedEntry(l2,l1,result.entry);localized.set(entry.id,result.entry);
+                }
+              }catch{if(cancelled)break;}
+            }
+            return entries.map(entry=>localized.get(entry.id)??entry);
+          },
+          lookupMissing:async phrase=>{
+            const rich=await richLookup(phrase,l1Lang.code,controller.signal);
+            const entries=(rich.results??[]).filter(entry=>isExactPopupHead(phrase,entry.head,l2));
+            if(!cancelled&&entries.length)setCachedEntries(l2,phrase,entries);
+            return entries;
+          },
+        });
 
         if (!cancelled) {
           const seen = new Set<string>();
@@ -599,7 +612,7 @@ export function DictionaryPopup({
         }
       } catch (err: any) {
         if (!cancelled && err?.name !== 'AbortError') {
-          log(`[DictionaryPopup] ⚠️ phrase extraction failed word="${word.slice(0, 40)}" error=${err?.message ?? String(err)}`);
+          log('[DictionaryPopup] phrase extraction failed');
         }
       } finally {
         if (!cancelled) setPhraseLoading(false);
@@ -611,7 +624,7 @@ export function DictionaryPopup({
       cancelled = true;
       controller.abort();
     };
-  }, [extractPhrases, word, l2, l1Lang.code, dictRef]);
+  }, [visible,lookupFocused,effectiveOffline,extractPhrases,word,l2,l1Lang.code,richLookup]);
 
   // Header "Lemma:" line — every analysis the tokenizer reported when any of
   // them differs from the surface form (web parity: joined with ", "). Two
@@ -853,7 +866,7 @@ export function DictionaryPopup({
                 onContentSizeChange={(_w, h) => setScrollContentHeight(h)}
               >
                 {searching && <PopupSearch l2={l2} l1={l1Lang.code} offline={effectiveOffline} />}
-                <View style={searching ? { display: 'none' } : undefined}>
+                <TranslationDemandEnabled value={!searching}><View style={searching ? { display: 'none' } : undefined}>
                 {linkUrl ? (
                   <Button
                     onPress={() => {
@@ -914,7 +927,7 @@ export function DictionaryPopup({
                   </View>
                 )}
                 </View>
-              </KeyboardAwareScrollView>
+              </TranslationDemandEnabled></KeyboardAwareScrollView>
             </View>
           </View>
         </Animated.View>

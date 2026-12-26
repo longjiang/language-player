@@ -610,3 +610,52 @@ describe('SrsTestManager pronunciation confounder repair (SPEC-066)', () => {
     expect(retryPrompt).toContain('duplicate of the correct reading');
   });
 });
+
+describe('SPEC154 review prefetch leases',()=>{
+  it('does not enqueue a speculative request after asynchronous cache hydration when intent is gone',async()=>{
+    let release!:(value:Record<string,SrsTestQuestion>)=>void;
+    const {transport,calls}=recordingTransport();
+    const manager=new SrsTestManager(transport,{storage:{load:()=>new Promise(r=>{release=r;}),save:()=>{}}});
+    let active=true;
+    const request=manager.requestTest({cardKey:'lease-hydrate',priority:'prefetch',input:input('definition'),prefetchLease:()=>active});
+    active=false;await vi.waitFor(()=>expect(release).toBeTypeOf('function'));release({});
+    expect(await request).toMatchObject({ok:false});
+    expect(calls).toHaveLength(0);
+  });
+  it('cancels queued stale future work without cancelling current question',async()=>{
+    const transport=deferredTransport(),manager=new SrsTestManager(transport);
+    const current=manager.requestTest({cardKey:'current-a',priority:'current',input:input('definition')});
+    await vi.waitFor(()=>expect(transport.calls).toHaveLength(1));
+    let active=true;
+    const future=manager.requestTest({cardKey:'future-b',priority:'prefetch',input:input('definition'),prefetchLease:()=>active});
+    await sleep();active=false;manager.cancelInvalidPrefetches();
+    expect(await future).toMatchObject({ok:false});
+    transport.calls[0]!.resolve(makeResponse('definition'));expect(await current).toMatchObject({ok:true});
+    expect(transport.calls).toHaveLength(1);
+  });
+  it('does not retry a failed speculative inference once the screen is gone',async()=>{
+    const transport=deferredTransport(),manager=new SrsTestManager(transport);
+    let active=true;
+    const future=manager.requestTest({cardKey:'future-retry',priority:'prefetch',input:input('definition'),prefetchLease:()=>active});
+    await vi.waitFor(()=>expect(transport.calls).toHaveLength(1));
+    active=false;transport.calls[0]!.resolve('invalid response');
+    expect(await future).toMatchObject({ok:false});
+    expect(transport.calls).toHaveLength(1);
+  });
+  it('upgrades an identical queued prefetch to a current question and preserves its validation',async()=>{
+    const transport=deferredTransport(),manager=new SrsTestManager(transport);
+    const blocker=manager.requestTest({cardKey:'blocker',priority:'current',input:input('definition')});
+    await vi.waitFor(()=>expect(transport.calls).toHaveLength(1));
+    let active=true;
+    const params={cardKey:'future-upgrade',input:input('definition')};
+    const future=manager.requestTest({...params,priority:'prefetch',prefetchLease:()=>active});
+    await sleep();
+    const current=manager.requestTest({...params,priority:'current'});
+    await sleep();active=false;manager.cancelInvalidPrefetches();
+    transport.calls[0]!.resolve(makeResponse('definition'));await blocker;
+    await vi.waitFor(()=>expect(transport.calls).toHaveLength(2));
+    transport.calls[1]!.resolve(makeResponse('definition'));
+    expect(await current).toMatchObject({ok:true});expect(await future).toMatchObject({ok:true});
+    expect(transport.calls).toHaveLength(2);
+  });
+});

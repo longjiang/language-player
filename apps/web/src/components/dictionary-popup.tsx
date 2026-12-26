@@ -2,7 +2,7 @@
 import { useTranslationOwner } from '@/hooks/use-translation-owner';
 import { snippetContext } from '@/lib/saved-source-navigation';
 import { ExplanationLookupContext } from '@/components/explanation-lookup-context';
-import { popupLookupKey, contextLemmaKey, readContextLemma, storeContextLemma, readPopupResult, storePopupResult, cachedPopupTranslation, relevantPopupFallback, popupLookupTexts } from '@langplayer/utils';
+import { hasConfirmedDictionaryMiss,coalescedPopupRequest,popupDemandKey,uniquePopupPhrases,resolvePopupPhraseEntries,popupLookupKey, contextLemmaKey, readContextLemma, storeContextLemma, readPopupResult, storePopupResult, cachedPopupTranslation, relevantPopupFallback, popupLookupTexts } from '@langplayer/utils';
 
 import { useEffect, useLayoutEffect, useState, useCallback, useMemo, useRef, type CSSProperties } from 'react';
 import { useRouter } from 'next/navigation';
@@ -96,7 +96,7 @@ function ContextSentenceSection({ context, surface, highlightRange, l2Code, l1Co
   useEffect(() => {
     if (resultOwner!==ownerId || !shown || !canTranslate || !online || readerTranslation !== undefined || translation !== undefined) return;
     let active = true;
-    const request = cachedPopupTranslation(context,l1Code,l2Code,ownerId,()=>loadReaderTranslation?.() ?? translateText(context,l1Code,l2Code,ownerId));
+    const request = cachedPopupTranslation(context,l1Code,l2Code,ownerId,()=>loadReaderTranslation?.() ?? translateText(context,l1Code,l2Code,ownerId,'dictionary-context'));
     void request.then(tr => {
       if (active) setTranslation(!tr || tr === context ? null : tr);
     }).catch(() => { if (active) setTranslation(null); });
@@ -158,6 +158,12 @@ export function DictionaryPopup({
 
   const { savedWords, removeSavedWord } = useSavedWordsContext();
   const [dialogOpen, setDialogOpen] = useState(true);
+  const [lookupForeground,setLookupForeground]=useState(()=>typeof document==='undefined'||!document.hidden);
+  useEffect(()=>{
+    const sync=()=>setLookupForeground(!document.hidden);
+    document.addEventListener('visibilitychange',sync);sync();
+    return()=>document.removeEventListener('visibilitychange',sync);
+  },[]);
   const [searching, setSearching] = useState(false);
   const [activeKey, setActiveKey] = useState('');
   // Brief "copied" feedback for the surface-form copy button.
@@ -237,21 +243,19 @@ export function DictionaryPopup({
     return base as CSSProperties;
   }, [position]);
 
-  const lookupWord = useCallback(async (text: string, signal: AbortSignal, surface?: string) => {
+  const lookupWord=useCallback(async(text:string,signal:AbortSignal,surface?:string)=>{
     try {
-      const res = await fetch(`${PYTHON_API_URL}/dictionary/lookup`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text, surface, l2: baseCode(l2Code), l1: l1Code }),
-        signal,
+      const l2=baseCode(l2Code);
+      return await coalescedPopupRequest(popupDemandKey('lookup',l2,text,l1Code,surface),signal,async sharedSignal=>{
+        const res=await fetch(`${PYTHON_API_URL}/dictionary/lookup`,{
+          method:'POST',headers:{'Content-Type':'application/json','X-LP-Surface':'dictionary-context','X-LP-Demand':'visible'},
+          body:JSON.stringify({text,surface,l2,l1:l1Code}),signal:sharedSignal,
+        });
+        if(!res.ok)throw new Error(`HTTP ${res.status}`);
+        return await res.json() as DictionaryLookupResponse;
       });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = await res.json();
-      return data as DictionaryLookupResponse;
-    } catch {
-      return undefined;
-    }
-  }, [l1Code, l2Code]);
+    }catch{return undefined;}
+  },[l1Code,l2Code]);
 
   const contextualLookupRef = useRef('');
   contextualLookupRef.current = JSON.stringify([token.text, context?.text, l2Code,l1Code]);
@@ -277,46 +281,60 @@ export function DictionaryPopup({
   const [phrasePronunciation, setPhrasePronunciation] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!extractPhrases || !token.text.trim()) return;
+    if(!dialogOpen||!lookupForeground||!extractPhrases||!token.text.trim()){setPhraseLoading(false);setPhraseCards([]);setPhrasePronunciation(null);return;}
     let cancelled = false;
     const controller = new AbortController();
-    setPhraseLoading(true);
+    setPhraseLoading(true);setPhraseCards([]);setPhrasePronunciation(null);
 
     const run = async () => {
       try {
-        const res = await fetch(`${PYTHON_API_URL}/extract-phrases`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ text: token.text, lang: baseCode(l2Code) }),
-          signal: controller.signal,
+        const base=baseCode(l2Code);
+        const data=await coalescedPopupRequest(popupDemandKey('phrases',base,token.text),controller.signal,async signal=>{
+          const response=await fetch(`${PYTHON_API_URL}/extract-phrases`,{
+            method:'POST',headers:{'Content-Type':'application/json','X-LP-Surface':'dictionary-context','X-LP-Demand':'manual'},
+            body:JSON.stringify({text:token.text,lang:base}),signal,
+          });
+          if(!response.ok)throw new Error(`HTTP ${response.status}`);
+          return await response.json();
         });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const data = await res.json();
-        if (cancelled) return;
-
-        const phrases = Array.isArray(data?.phrases)
-          ? (data.phrases as unknown[]).filter((p): p is string => typeof p === 'string' && p.trim().length > 0)
-          : [];
-        if (typeof data?.pronunciation === 'string' && data.pronunciation.trim()) {
-          setPhrasePronunciation(data.pronunciation);
-        }
-        if (phrases.length === 0) return;
-
-        const results: DictionaryEntry[] = [];
-        for (const phrase of phrases) {
-          if (cancelled) break;
-          const cached = getCachedEntries(l2Code, phrase);
-          if (cached && cached.length > 0) {
-            results.push(...cached);
-            continue;
-          }
-          const found = ((await lookupWord(phrase, controller.signal))?.results ?? []).filter(e=>isExactPopupHead(phrase,e.head,l2Code));
-          if (cancelled) break;
-          if (found.length > 0) {
-            setCachedEntries(l2Code, phrase, found);
-            results.push(...found);
-          }
-        }
+        if(cancelled)return;
+        const phrases=uniquePopupPhrases(data?.phrases);
+        if(typeof data?.pronunciation==='string'&&data.pronunciation.trim())setPhrasePronunciation(data.pronunciation);
+        if(!phrases.length)return;
+        const readCache=(phrase:string)=>getCachedEntries(l2Code,phrase)??getCachedEntries(base,phrase)??(hasConfirmedDictionaryMiss(base,phrase)?[]:undefined);
+        const results=await resolvePopupPhraseEntries(phrases,{
+          signal:controller.signal,read:readCache,
+          primeExact:async missing=>{
+            const uncached=missing.filter(phrase=>readCache(phrase)===undefined);
+            if(uncached.length)await bulkLookupWords(uncached.map(text=>({text,l2Code:base})),PYTHON_API_URL);
+          },
+          localizeExact:async entries=>{
+            if(l1Code==='en')return entries;
+            const localized=new Map(getL1CachedEntries(base,l1Code,entries.map(e=>e.id).filter(Boolean)).map(e=>[e.id,e]));
+            for(const entry of entries){
+              if(controller.signal.aborted)break;
+              if(!entry.id||localized.has(entry.id))continue;
+              const ref=decomposeWordId(entry.id,base);if(!ref)continue;
+              try{
+                const translated=await coalescedPopupRequest(popupDemandKey('entry',base,entry.id,l1Code),controller.signal,async signal=>{
+                  const params=new URLSearchParams({l2:base,dict:ref.dict,id:ref.id,l1:l1Code});
+                  const response=await fetch(`${PYTHON_API_URL}/dictionary/entry?${params}`,{signal,headers:{'X-LP-Surface':'dictionary-context','X-LP-Demand':'visible'}});
+                  if(!response.ok)throw new Error(`HTTP ${response.status}`);
+                  return (await response.json() as {entry?:DictionaryEntry}).entry;
+                });
+                if(translated&&isSameEntryId(entry.id,translated.id,base)){
+                  setL1CachedEntry(base,l1Code,translated);localized.set(entry.id,translated);
+                }
+              }catch{if(controller.signal.aborted)break;}
+            }
+            return entries.map(entry=>localized.get(entry.id)??entry);
+          },
+          lookupMissing:async phrase=>{
+            const found=((await lookupWord(phrase,controller.signal))?.results??[]).filter(entry=>isExactPopupHead(phrase,entry.head,l2Code));
+            if(!controller.signal.aborted&&found.length)setCachedEntries(base,phrase,found);
+            return found;
+          },
+        });
 
         if (!cancelled) {
           const seen = new Set<string>();
@@ -330,7 +348,7 @@ export function DictionaryPopup({
         }
       } catch (err: any) {
         if (!cancelled && err?.name !== 'AbortError') {
-          logwarn('Phrase extraction failed', { text: token.text.slice(0, 80), error: err?.message ?? String(err) });
+          logwarn('Phrase extraction failed');
         }
       } finally {
         if (!cancelled) setPhraseLoading(false);
@@ -342,9 +360,10 @@ export function DictionaryPopup({
       cancelled = true;
       controller.abort();
     };
-  }, [extractPhrases, token.text, l2Code, lookupWord]);
+  }, [dialogOpen,lookupForeground,extractPhrases,token.text,l2Code,l1Code,lookupWord]);
 
   useEffect(() => {
+    if(!dialogOpen||!lookupForeground)return;
     let cancelled = false;
     const controller = new AbortController();
     setError(null);
@@ -486,7 +505,8 @@ export function DictionaryPopup({
             // shares this path) and caches every result by entry id.
             for (const text of translatedSources) {
               if (cancelled) break;
-              const results = await lookupL1Text(text, l2Code, l1Code);
+              if(!groups.get(text)?.some(entry=>entry.id&&!byId.has(entry.id)))continue;
+              const results=await lookupL1Text(text,l2Code,l1Code);
               for (const e of results) if (e?.id) byId.set(e.id, e);
             }
           }
@@ -512,7 +532,7 @@ export function DictionaryPopup({
       cancelled = true;
       controller.abort();
     };
-  }, [token, lookupWord, l2Code, l1Code, context?.text]);
+  }, [dialogOpen,lookupForeground,token,lookupWord,l2Code,l1Code,context?.text]);
 
   // Independently resolve saved forms whose actual entry is absent from the
   // normal lookup. This also handles cold-cache and AI-only surface results.

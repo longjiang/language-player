@@ -14,7 +14,7 @@ const { log } = srsLogger;
 const CACHE_KEY = 'lp:srs-test-cache';
 
 const transport: SrsTestTransport = {
-  async generate(prompt: string, options: { cache: boolean }) {
+  async generate(prompt: string, options: { cache: boolean; demand?:'visible'|'prefetch'|'manual' }) {
     // Offline, don't even try: the request would be rejected by the Offline
     // Mode gate or hang until the fetch times out. Failing immediately hands
     // the request to the programmatic fallback (SPEC-066 § "Offline test
@@ -26,7 +26,7 @@ const transport: SrsTestTransport = {
     const payload = await apiClient.post(
       '/chatgpt',
       { prompt, cache: options.cache, max_tokens: 500 },
-      options.cache ? undefined : { headers: { 'Cache-Control': 'no-cache', Pragma: 'no-cache' } },
+      {headers:{'X-LP-Surface':'review','X-LP-Demand':options.demand??'unknown',...(options.cache?{}:{'Cache-Control':'no-cache',Pragma:'no-cache'})}},
     );
     return String((payload as { response?: unknown })?.response ?? '');
   },

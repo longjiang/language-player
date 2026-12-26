@@ -38,7 +38,7 @@ vi.mock('@/lib/dictionary-cache', () => ({
   getL1CachedEntries: () => [],
   setL1CachedEntry: vi.fn(),
 }));
-vi.mock('@/lib/l1-lookup', () => ({ lookupL1Text: vi.fn() }));
+vi.mock('@/lib/l1-lookup', () => ({ lookupL1Text: vi.fn(async()=>[]) }));
 vi.mock('@/components/tokenized-text', () => ({
   TokenizedText: ({ text, onWordLookup, onSelectionLookup, selectionDictionary, highlightSourceRange }: {
     text: string;
@@ -356,4 +356,30 @@ it.each(nestedSources)('nested Context lookup preserves and retargets saved sour
   else if(location?.kind==='note')expect(result.source.location).toEqual({...location,offset:53});
   else expect(result.source.location).toEqual(location);
  }finally{view.unmount();cache.entriesByHead=undefined;vi.unstubAllGlobals();}
+});
+
+it('selection phrase uses exact SQL first and preserves non-English definition by entry ID without rich generation',async()=>{
+  vi.stubGlobal('ResizeObserver',class{observe(){}disconnect(){}});
+  const selection='spec154 selection',phrase='nombre';
+  const primary={id:'w123456',kind:'dictionary',head:selection,definitions:['primary']} as DictionaryEntry;
+  const exact={id:'w234567',kind:'dictionary',head:phrase,definitions:['name']} as DictionaryEntry;
+  cache.entriesByHead={[selection]:[primary]};
+  cache.finish=undefined;
+  const requests=vi.fn(async(url:string)=>{
+    if(String(url).includes('/extract-phrases'))return {ok:true,json:async()=>({phrases:[phrase,' '+phrase+' ',phrase]})};
+    if(String(url).includes('/dictionary/entry?'))return {ok:true,json:async()=>({entry:{...exact,definitions:['名字']}})};
+    return {ok:true,json:async()=>({results:[]})};
+  });
+  vi.stubGlobal('fetch',requests);
+  const view=render(<DictionaryPopup token={{text:selection,lemmas:[]}} l1Code="zh" l2Code="es" extractPhrases onClose={()=>{}}/>);
+  try{
+    await vi.waitFor(()=>expect(cache.finish).toBeTypeOf('function'));
+    await act(async()=>{cache.entriesByHead![phrase]=[exact];cache.finish?.();});
+    const strip=await view.findByTestId('dictionary-entry-strip');
+    const phraseButton=[...strip.querySelectorAll('button')].find(button=>button.textContent?.includes(phrase));
+    expect(phraseButton).toBeTruthy();fireEvent.click(phraseButton!);
+    expect(view.getByText('名字')).toBeTruthy();
+    expect(requests.mock.calls.filter(([url])=>String(url).includes('/dictionary/entry?'))).toHaveLength(1);
+    expect(requests.mock.calls.filter(([url])=>String(url).includes('/dictionary/lookup'))).toHaveLength(0);
+  }finally{view.unmount();cache.entriesByHead=undefined;vi.unstubAllGlobals();}
 });
