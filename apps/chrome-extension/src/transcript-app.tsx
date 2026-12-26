@@ -1,4 +1,6 @@
-import { authenticatedTranslationFetch,useTranslationOwner } from './translation-auth';
+import {useTranslationOwner} from './translation-auth';
+import {translateExtensionBatch} from './translation-batch';
+import {useTranslationVisibility} from './use-translation-visibility';
 /**
  * TranscriptApp — React component that renders tokenized subtitle lines.
  *
@@ -56,6 +58,7 @@ interface SubtitleCue {
 interface TranscriptAppProps {
   cues: SubtitleCue[];
   activeCueIdx: number;
+  translationActive?:boolean;
   /** Current playback time (seconds), pushed by the content script for the
    *  karaoke word-highlighting clock (SPEC-135 karaoke visual). */
   currentTime?: number;
@@ -645,12 +648,16 @@ const CueLine: React.FC<CueLineProps> = React.memo(
     const [manualTranslation, setManualTranslation] = useState<string | null>(null);
     const ownerRef=useRef(translationOwner);
     const ownerGeneration=useRef(0);
-    if(ownerRef.current!==translationOwner){ownerRef.current=translationOwner;ownerGeneration.current++;}
+    const cueIdentity=JSON.stringify([translationOwner,cue.text,l1Code,l2Code]);
+    const cueIdentityRef=useRef(cueIdentity);
+    const manualController=useRef<AbortController|null>(null);
+    if(cueIdentityRef.current!==cueIdentity){cueIdentityRef.current=cueIdentity;ownerRef.current=translationOwner;ownerGeneration.current++;manualController.current?.abort();manualController.current=null;}
     const resultOwner=useRef<string|null>(null);
+    const resultIdentity=useRef<string|null>(null);
     const [translatingLine, setTranslatingLine] = useState(false);
     const [isSpeaking, setIsSpeaking] = useState(false);
     const menuRef = useRef<HTMLDivElement>(null);
-    useEffect(() => { setManualTranslation(null);setTranslatingLine(false); }, [cue.text,translationOwner]);
+    useEffect(() => { setManualTranslation(null);setTranslatingLine(false);return ()=>manualController.current?.abort(); }, [cueIdentity]);
 
     // Close menu on click outside
     useEffect(() => {
@@ -702,25 +709,21 @@ const CueLine: React.FC<CueLineProps> = React.memo(
       if(!translationOwner){onRequireLogin?.();return;}
       if (manualTranslation || translatingLine) return;
       const requestGeneration=ownerGeneration.current;
+      const controller=new AbortController();manualController.current=controller;
       setTranslatingLine(true);
       try {
-        const res = await authenticatedTranslationFetch(translationOwner,`${API_BASE}/translate_array`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ texts: [cue.text], l1: l1Code, l2: l2Code }),
-        });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const data = await res.json();
-        const translated = (data.translated_texts ?? [])[0];
-        if (ownerGeneration.current===requestGeneration&&ownerRef.current===translationOwner&&typeof translated === 'string' && translated) {resultOwner.current=translationOwner;setManualTranslation(translated);}
+        const values=await translateExtensionBatch(translationOwner,[cue.text],l1Code,l2Code,'text-action',controller.signal);
+        const translated=values[0];
+        if (!controller.signal.aborted&&ownerGeneration.current===requestGeneration&&ownerRef.current===translationOwner&&typeof translated === 'string' && translated) {resultOwner.current=translationOwner;resultIdentity.current=cueIdentity;setManualTranslation(translated);}
       } catch (err) {
-        logwarn('[TRANSCRIPT] on-demand line translation failed', err);
+        if(!controller.signal.aborted)logwarn('[TRANSCRIPT] on-demand line translation failed');
       } finally {
-        if(ownerGeneration.current===requestGeneration&&ownerRef.current===translationOwner)setTranslatingLine(false);
+        if(manualController.current===controller)manualController.current=null;
+        if(!controller.signal.aborted&&ownerGeneration.current===requestGeneration&&ownerRef.current===translationOwner)setTranslatingLine(false);
       }
-    }, [cue.text, l1Code, l2Code, manualTranslation, translatingLine,translationOwner,onRequireLogin]);
+    }, [cue.text, l1Code, l2Code, manualTranslation, translatingLine,translationOwner,onRequireLogin,cueIdentity]);
 
-    const shownTranslation = translationOwner ? (resultOwner.current===translationOwner?manualTranslation:null) ?? (showTranslation ? translation : '') : '';
+    const shownTranslation = translationOwner ? (resultOwner.current===translationOwner&&resultIdentity.current===cueIdentity?manualTranslation:null) ?? (showTranslation ? translation : '') : '';
 
     const minutes = Math.floor(cue.start / 60);
     const seconds = Math.floor(cue.start % 60);
@@ -846,6 +849,7 @@ function karaokeWordWeight(text: string): number {
 export const TranscriptAppInner: React.FC<TranscriptAppProps> = ({
   cues: sourceCues,
   activeCueIdx,
+  translationActive=true,
   currentTime = 0,
   l2Code,
   l1Code,
@@ -874,6 +878,8 @@ export const TranscriptAppInner: React.FC<TranscriptAppProps> = ({
 
   // SPEC-135 EXT-19: web shows translations by default (shared display default).
   const [showTranslation, setShowTranslation] = useState(true);
+  const [translationPrefReadyL2,setTranslationPrefReadyL2]=useState<string|null>(null);
+  const translationPrefChanged=useRef(false);
   const [showPhonetics, setShowPhonetics] = useState(true);
   /** SPEC-135 EXT-8: Settings tri-state. The legacy `showPhonetics` boolean is
    *  derived from it so older stored preferences keep working. */
@@ -928,10 +934,13 @@ export const TranscriptAppInner: React.FC<TranscriptAppProps> = ({
   // so it is disabled entirely and the toggle is hidden in that case.
   const canTranslate = baseCode(l1Code) !== baseCode(l2Code);
   const translationOwner=useTranslationOwner();
-  const effectiveShowTranslation = showTranslation && canTranslate && !!translationOwner;
+  const translationVisible=useTranslationVisibility();
+  const effectiveShowTranslation = showTranslation && canTranslate && !!translationOwner && translationVisible && translationActive && translationPrefReadyL2===l2Code;
 
   // Load saved preferences
   useEffect(() => {
+    translationPrefChanged.current=false;
+    let prefsCancelled=false;
     try {
       chrome.storage.local.get(['showPhonetics', 'phoneticsMode', 'showTranslation', 'showGlossSaved', 'textScale', 'extensionPlaybackSettings', 'extensionDisplaySettings', 'textSizePx', 'translationSize', 'leading', 'typeFace', 'phoneticsScope', 'progressLevels', 'showDefinition', 'quizMode', 'byeonggi', 'useTraditional'], (result) => {
         log('[PAGE] loaded prefs:', JSON.stringify(result));
@@ -977,7 +986,10 @@ export const TranscriptAppInner: React.FC<TranscriptAppProps> = ({
           && displayObject?.byeonggi !== false);
         setUseTraditional((result as Record<string, unknown>).useTraditional === true
           || displayObject?.useTraditional === true);
-        if (result.showTranslation !== undefined) setShowTranslation(result.showTranslation);
+        if(!prefsCancelled){
+          if(!translationPrefChanged.current&&result.showTranslation!==undefined)setShowTranslation(result.showTranslation);
+          if(!chrome.runtime.lastError)setTranslationPrefReadyL2(l2Code);
+        }
         if (result.showGlossSaved !== undefined) setShowGlossSaved(result.showGlossSaved !== false);
         if (result.textScale !== undefined) setTextScale(result.textScale);
         if (result.extensionPlaybackSettings?.smoothScroll !== undefined) setSmoothScroll(result.extensionPlaybackSettings.smoothScroll);
@@ -1026,7 +1038,7 @@ export const TranscriptAppInner: React.FC<TranscriptAppProps> = ({
         setPhoneticsMode(mode);
         setShowPhonetics(mode !== 'off');
       }
-      if (changes.showTranslation) setShowTranslation(changes.showTranslation.newValue === true);
+      if(changes.showTranslation){translationPrefChanged.current=true;setShowTranslation(changes.showTranslation.newValue===true);setTranslationPrefReadyL2(l2Code);}
       if (changes.showGlossSaved) setShowGlossSaved(changes.showGlossSaved.newValue !== false);
       if (changes.textScale) setTextScale(Math.max(0, Math.min(4, Number(changes.textScale.newValue) || 0)));
       if (changes.extensionPlaybackSettings?.newValue?.smoothScroll !== undefined) setSmoothScroll(changes.extensionPlaybackSettings.newValue.smoothScroll);
@@ -1045,7 +1057,7 @@ export const TranscriptAppInner: React.FC<TranscriptAppProps> = ({
       }
     };
     chrome.storage.onChanged.addListener(onChange);
-    return () => chrome.storage.onChanged.removeListener(onChange);
+    return () => {prefsCancelled=true;chrome.storage.onChanged.removeListener(onChange);};
   }, [l2Code]);
 
   // Persist phonetics preference on change
@@ -1057,9 +1069,9 @@ export const TranscriptAppInner: React.FC<TranscriptAppProps> = ({
   // Persist translation preference on change
   const handleTranslationToggle = useCallback((checked: boolean) => {
     if(checked&&!translationOwner){onRequireLogin?.();return;}
-    setShowTranslation(checked);
+    translationPrefChanged.current=true;setTranslationPrefReadyL2(l2Code);setShowTranslation(checked);
     try { chrome.storage.local.set({ showTranslation: checked }); } catch {}
-  }, [translationOwner,onRequireLogin]);
+  }, [translationOwner,onRequireLogin,l2Code]);
 
   // Persist text scale
   const adjustTextScale = useCallback((delta: number) => {
@@ -1537,7 +1549,8 @@ export const PagePanel: React.FC<PagePanelProps> = ({ l1Code, l2Code, pageUrl, o
   // Translation between a language and itself (l1 === l2) is disabled.
   const canTranslate = baseCode(l1Code) !== baseCode(l2Code);
   const translationOwner=useTranslationOwner();
-  const effectiveShowTranslation = showTranslation && canTranslate && !!translationOwner;
+  const translationVisible=useTranslationVisibility();
+  const effectiveShowTranslation = showTranslation && canTranslate && !!translationOwner && translationVisible;
 
   useEffect(() => {
     try {
@@ -1551,7 +1564,7 @@ export const PagePanel: React.FC<PagePanelProps> = ({ l1Code, l2Code, pageUrl, o
 
   useEffect(() => {
     if (!lookup?.token) return;
-    log(`[PAGE] lookup: "${lookup.token.text}", blockText chars=${(lookup.blockText || '').length}, href=${lookup.href || 'none'}`);
+    log('[PAGE] lookup received');
     const newBlockId = lookup.blockId || null;
     setSelectedToken(lookup.token);
     // Prefer the immediate sentence (page reader restricts dict context to the
@@ -1581,17 +1594,9 @@ export const PagePanel: React.FC<PagePanelProps> = ({ l1Code, l2Code, pageUrl, o
     translatedBlockIdRef.current = blockKey;
     const controller = new AbortController();
     setTranslationLoading(true);
-    authenticatedTranslationFetch(translationOwner,`${API_BASE}/translate_array`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ texts: [blockText], l1: l1Code, l2: l2Code }),
-      signal: controller.signal,
-    })
-      .then(async (res) => {
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const data = await res.json();
-        const translated = data.translated_texts?.[0] || '';
-        log(`[PAGE] translate response: status=${res.status}, translated chars=${translated.length}`);
+    translateExtensionBatch(translationOwner,[blockText],l1Code,l2Code,'reader',controller.signal)
+      .then(values=>{
+        const translated=values[0]||'';
         if(!controller.signal.aborted)setTranslation(translated);
       })
       .catch((err: Error) => {

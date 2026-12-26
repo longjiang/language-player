@@ -788,6 +788,7 @@ function SidePanelApp() {
         <TranscriptAppInner
           cues={videoState.cues}
           activeCueIdx={videoState.activeCueIdx}
+          translationActive={panelOpen&&languageReady&&activeTab==='subtitles'}
           currentTime={currentTime}
           l2Code={videoState.l2Code}
           l1Code={videoState.l1Code}
@@ -832,6 +833,7 @@ function SidePanelApp() {
 
   const pageTranslationContent = activeTab === 'page-translation' ? (
       <PageTranslationPanel
+        active={panelOpen&&languageReady}
         onRequireLogin={()=>openPageModal({kind:'login'})}
         tabId={tabId}
         l1Code={pageState?.l1Code || l1Code}

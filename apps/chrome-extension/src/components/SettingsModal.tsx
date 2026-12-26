@@ -1,5 +1,5 @@
-import { authenticatedTranslationFetch, useTranslationOwner } from '../translation-auth';
-import React, { useEffect, useRef, useState, useMemo } from 'react';
+import {useSettingsPreviewTranslation} from '../use-settings-preview-translation';
+import React, { useEffect, useState, useMemo } from 'react';
 import { Dialog } from './ui/dialog';
 import { Input } from './ui/input';
 import { Select } from './ui/select';
@@ -83,19 +83,21 @@ export function SettingsModal({ open, l2Code, onOpenChange, onThemeChange }: Set
   const [speech, setSpeech] = useState<SpeechSettings>(DEFAULT_SPEECH);
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
   const [sampleText, setSampleText] = useState('');
-  const [sampleTranslation, setSampleTranslation] = useState('');
-  const owner=useTranslationOwner();
-  const sampleOwner=useRef<string|null>(null);
+  const [previewReadyL2,setPreviewReadyL2]=useState<string|null>(null);
+
   /** SPEC-135 EXT-10: tokenized preview, so the preview honours the phonetics
    *  mode (Above/Replace/Off) and script preference like the real transcript. */
   const [sampleTokens, setSampleTokens] = useState<LemmatizedToken[] | null>(null);
 
   const localeVersion = getLocaleVersion();
+  const sampleTranslation=useSettingsPreviewTranslation(open,category,settings.showTranslation&&previewReadyL2===l2Code,sampleText,l2Code,localeVersion);
 
   // Load the stored settings + L2-specific sample sentence each time the dialog
   // opens (or the L2 changes). SpeechSynthesis voices load asynchronously.
   useEffect(() => {
+    setPreviewReadyL2(null);
     if (!open) return;
+    let cancelled=false;
     setSearch('');
     setCategory('display');
 
@@ -103,6 +105,7 @@ export function SettingsModal({ open, l2Code, onOpenChange, onThemeChange }: Set
     // from the account row), and the module mirrors the flat keys the readers
     // consume.
     bootstrapSettings().then((v2) => {
+      if(cancelled)return;
       const l2s = l2SettingsFor(v2, l2Code);
       const phoneticsShow = l2s.tokenSpan.phonetics.show;
       setSettings({
@@ -122,7 +125,9 @@ export function SettingsModal({ open, l2Code, onOpenChange, onThemeChange }: Set
       });
       setPlayback({ smoothScroll: v2.playback.smoothScroll, karaokeMode: v2.playback.karaokeMode });
       setSpeech({ voiceURI: l2s.speech.voiceURI ?? '', rate: l2s.speech.rate });
+      setPreviewReadyL2(l2Code);
     }).catch((err) => {
+      if(cancelled)return;
       logerr('[LP Extension] SettingsModal SettingsV2 load failed — falling back to defaults:', err);
       setSettings(DEFAULTS);
     });
@@ -130,7 +135,6 @@ export function SettingsModal({ open, l2Code, onOpenChange, onThemeChange }: Set
     // L2-specific short sample sentence (apps/web uses loadSampleShort; the
     // extension bundles everything, so use the synchronous shared sentence).
     setSampleText(getSampleSentence(l2Code));
-    setSampleTranslation('');
 
     const loadVoices = () => { try { setVoices(speechSynthesis.getVoices()); } catch { setVoices([]); } };
     loadVoices();
@@ -138,6 +142,7 @@ export function SettingsModal({ open, l2Code, onOpenChange, onThemeChange }: Set
       speechSynthesis.addEventListener('voiceschanged', loadVoices);
     }
     return () => {
+      cancelled=true;
       if (typeof speechSynthesis !== 'undefined') {
         speechSynthesis.removeEventListener('voiceschanged', loadVoices);
       }
@@ -170,29 +175,6 @@ export function SettingsModal({ open, l2Code, onOpenChange, onThemeChange }: Set
     })();
     return () => { cancelled = true; };
   }, [open, sampleText, l2Code]);
-
-  // Translate the preview sample when Show Translation is on (web parity). Avoid
-  // re-fetching on every slider tick — only on sample/L1/L2/toggle change. The
-  // destination L1 is the interface language stored in l1Language.
-  useEffect(() => {
-    if (!owner || !open || !settings.showTranslation || !sampleText) {
-      setSampleTranslation('');
-      return;
-    }
-    let cancelled = false;
-    chrome.storage.local.get('l1Language').then(({ l1Language }) => {
-      const l1Code = typeof l1Language === 'string' && l1Language ? l1Language : 'en';
-      authenticatedTranslationFetch(owner, `${API_BASE}/translate_array`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ texts: [sampleText], l1: l1Code, l2: l2Code }),
-      })
-        .then((res) => res.ok ? res.json() : {})
-        .then((data) => { if (!cancelled) { sampleOwner.current=owner;setSampleTranslation(data.translated_texts?.[0] ?? ''); } })
-        .catch((err) => { logwarn('[LP Extension] SettingsModal sample translation failed:', err); if (!cancelled) setSampleTranslation(''); });
-    }).catch(() => { if (!cancelled) setSampleTranslation(''); });
-    return () => { cancelled = true; };
-  }, [open, settings.showTranslation, sampleText, l2Code,owner]);
 
   const update = (patch: Partial<ExtensionDisplaySettings>) => {
     setSettings((current) => {
@@ -312,7 +294,7 @@ export function SettingsModal({ open, l2Code, onOpenChange, onThemeChange }: Set
           </nav>
         </aside>
         <section className="lpv-settings-content">
-          {category === 'display' && <DisplaySettings settings={settings} update={update} sampleText={sampleText} sampleTranslation={owner&&sampleOwner.current===owner?sampleTranslation:''} sampleTokens={sampleTokens} l2Code={l2Code} />}
+          {category === 'display' && <DisplaySettings settings={settings} update={update} sampleText={sampleText} sampleTranslation={sampleTranslation} sampleTokens={sampleTokens} l2Code={l2Code} />}
           {category === 'playback' && <PlaybackSettings playback={playback} update={updatePlayback} />}
           {category === 'speech' && <SpeechSettings speech={speech} update={updateSpeech} voiceOptions={voiceOptions} speak={handleTestSpeak} />}
         </section>

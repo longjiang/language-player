@@ -24,9 +24,9 @@ export function useTranslationOwner(): string|null {
   },[]);
   return owner;
 }
-export async function authenticatedTranslationFetch(owner:string|null,url:string,init:RequestInit):Promise<Response> {
+export async function authenticatedTranslationFetch(owner:string|null,url:string,init:RequestInit,onDispatch?:()=>boolean):Promise<Response> {
   if(!owner||init.signal?.aborted)throw new DOMException('Translation session unavailable','AbortError');
-  const response=await authorizedFetch(url,init,owner);
+  const response=await (onDispatch?authorizedFetch(url,init,owner,onDispatch):authorizedFetch(url,init,owner));
   const current=await getAuthState();
   if(!response||!current?.token||current.userId!==owner||init.signal?.aborted)throw new DOMException('Translation session unavailable','AbortError');
   return response;

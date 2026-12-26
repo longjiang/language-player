@@ -230,21 +230,25 @@ export async function authorizedFetch(
   url: string,
   init: RequestInit = {},
   expectedOwner?: string,
+  onDispatch?:()=>boolean,
 ): Promise<Response | null> {
+  if(init.signal?.aborted)return null;
   let auth = await getAuthState();
-  if (!auth?.token || (expectedOwner && auth.userId !== expectedOwner)) return null;
+  if (init.signal?.aborted || !auth?.token || (expectedOwner && auth.userId !== expectedOwner)) return null;
 
   const headers: Record<string, string> = {
     ...(init.headers ? (init.headers as Record<string, string>) : {}),
     Authorization: `Bearer ${auth.token}`,
   };
+  if(onDispatch&&!onDispatch())return null;
   let res = await apiFetch(url, { ...init, headers });
 
-  if (res.status === 401 && auth.refreshToken) {
+  if (!init.signal?.aborted && res.status === 401 && auth.refreshToken) {
     try {
       auth = await refreshAuth(auth);
-      if (!auth.token || (expectedOwner && auth.userId !== expectedOwner)) return null;
+      if (init.signal?.aborted || !auth.token || (expectedOwner && auth.userId !== expectedOwner)) return null;
       headers.Authorization = `Bearer ${auth.token}`;
+      if(onDispatch&&!onDispatch())return null;
       res = await apiFetch(url, { ...init, headers });
     } catch (err) {
       if (!(err instanceof SessionChangedError)) {

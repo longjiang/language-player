@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { baseCode, buildSentenceMap, sentenceIndexAt } from '@langplayer/utils';
-import { API_BASE } from '../api-config';
-import { authenticatedTranslationFetch,useTranslationOwner } from '../translation-auth';
+import { useTranslationOwner } from '../translation-auth';
+import {translateExtensionBatch} from '../translation-batch';
+import {useTranslationVisibility} from '../use-translation-visibility';
 import { log, logwarn, t } from '../i18n';
 import { Button } from './ui/button';
 import { Ellipsis } from './Icons';
@@ -32,6 +33,7 @@ interface PageTranslationPanelProps {
   /** SPEC-135 EXT-18: open the line-explanation surface for a block. */
   onExplainBlock?: (text: string) => void;
   onRequireLogin?:()=>void;
+  active?:boolean;
 }
 
 const TRANSLATION_BATCH_SIZE = 5;
@@ -57,7 +59,7 @@ export const PageTranslationPanel: React.FC<PageTranslationPanelProps> = ({
   l2Code,
   pageUrl,
   lookup,
-  onExplainBlock,onRequireLogin,
+  onExplainBlock,onRequireLogin,active=true,
 }) => {
   const [blocks, setBlocks] = useState<PageBlock[]>([]);
   const [status, setStatus] = useState<TranslationStatus>('idle');
@@ -77,6 +79,10 @@ export const PageTranslationPanel: React.FC<PageTranslationPanelProps> = ({
   const translatedRef = useRef(new Map<string, string>());
   const queueRef = useRef<string[]>([]);
   const inFlightRef = useRef(new Set<string>());
+  const visibleRef=useRef(new Set<string>());
+  const failedRef=useRef(new Set<string>());
+  const controllerRef=useRef<AbortController|null>(null);
+  const scheduleRef=useRef<()=>void>(()=>{});
   const flushTimerRef = useRef<number | null>(null);
   const requestGenerationRef = useRef(0);
   const translateBlocksRef = useRef<(ids: string[], generation: number) => void>(() => {});
@@ -84,6 +90,9 @@ export const PageTranslationPanel: React.FC<PageTranslationPanelProps> = ({
   // Translating a language into itself is meaningless (l1 === l2) — disable
   // page translation entirely in that case.
   const owner=useTranslationOwner();
+  const visible=useTranslationVisibility();
+  const enabled=!!owner&&active&&visible;
+  const enabledRef=useRef(enabled);enabledRef.current=enabled;
   const ownerRef=useRef(owner);ownerRef.current=owner;
   const loadedOwner=useRef<string|null>(null);
   const canTranslate = baseCode(l1Code) !== baseCode(l2Code);
@@ -108,6 +117,10 @@ export const PageTranslationPanel: React.FC<PageTranslationPanelProps> = ({
     setActiveHover({});
     queueRef.current = [];
     inFlightRef.current.clear();
+    visibleRef.current.clear();failedRef.current.clear();
+    controllerRef.current?.abort();controllerRef.current=null;
+    if(flushTimerRef.current!==null)window.clearTimeout(flushTimerRef.current);
+    flushTimerRef.current=null;
 
     if (!tabId) {
       setStatus('error');
@@ -183,119 +196,91 @@ export const PageTranslationPanel: React.FC<PageTranslationPanelProps> = ({
       flushTimerRef.current=null;
       queueRef.current = [];
       inFlightRef.current.clear();
+      visibleRef.current.clear();failedRef.current.clear();
+      controllerRef.current?.abort();controllerRef.current=null;
     };
   }, [canTranslate, loadSnapshot,owner]);
 
   const translateBlocks = useCallback(async (ids: string[], generation: number) => {
-    if (!owner||ownerRef.current!==owner||generation !== requestGenerationRef.current) return;
-    const selected = ids
-      .map((id) => blocksRef.current.find((block) => block.id === id))
-      .filter((block): block is PageBlock => !!block);
-    if (selected.length === 0) return;
-    selected.forEach((block) => inFlightRef.current.add(block.id));
-
-    try {
-      const response = await authenticatedTranslationFetch(owner,`${API_BASE}/translate_array`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          texts: selected.map((block) => block.text),
-          l1: l1Code,
-          l2: l2Code,
-        }),
-      });
-      const bodyText = await response.text();
-      let data: any = {};
-      try {
-        data = bodyText ? JSON.parse(bodyText) : {};
-      } catch (parseError: any) {
-        logwarn('[PAGE] translation response JSON parse failed', {
-          generation,
-          status: response.status,
-          bodyPreview: bodyText.slice(0, 240),
-          message: parseError?.message,
+    if(!owner||!enabledRef.current||ownerRef.current!==owner||generation!==requestGenerationRef.current||inFlightRef.current.size)return;
+    const selected=ids
+      .filter(id=>visibleRef.current.has(id)&&!translatedRef.current.has(id)&&!failedRef.current.has(id))
+      .map(id=>blocksRef.current.find(block=>block.id===id))
+      .filter((block):block is PageBlock=>!!block);
+    if(!selected.length){setPending(current=>{const next=new Set(current);ids.forEach(id=>next.delete(id));return next;});scheduleRef.current();return;}
+    const controller=new AbortController();controllerRef.current=controller;
+    selected.forEach(block=>inFlightRef.current.add(block.id));
+    try{
+      const values=await translateExtensionBatch(owner,selected.map(block=>block.text),l1Code,l2Code,'reader',controller.signal);
+      if(controller.signal.aborted||ownerRef.current!==owner||generation!==requestGenerationRef.current||!enabledRef.current)return;
+      if(values.length!==selected.length)throw new Error('Incomplete translation');
+      const next=new Map(translatedRef.current);
+      selected.forEach((block,index)=>next.set(block.id,values[index]!));
+      translatedRef.current=next;setTranslated(next);
+    }catch(err:any){
+      if(controller.signal.aborted||ownerRef.current!==owner||generation!==requestGenerationRef.current)return;
+      selected.forEach(block=>failedRef.current.add(block.id));
+      setFailed(new Set(failedRef.current));
+    }finally{
+      if(controllerRef.current===controller&&generation===requestGenerationRef.current&&ownerRef.current===owner){
+        controllerRef.current=null;
+        selected.forEach(block=>inFlightRef.current.delete(block.id));
+        setPending(current=>{
+          const next=new Set(current);selected.forEach(block=>next.delete(block.id));return next;
         });
-      }
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      if (ownerRef.current!==owner||generation !== requestGenerationRef.current) return;
-
-      const values: string[] = Array.isArray(data.translated_texts) ? data.translated_texts : [];
-      if (values.length !== selected.length) {
-        logwarn('[PAGE] translation response count mismatch', {
-          generation,
-          requestedIds: selected.map((block) => block.id),
-          returnedCount: values.length,
-        });
-      }
-      setTranslated((current) => {
-        const next = new Map(current);
-        selected.forEach((block, index) => {
-          if (values[index]) next.set(block.id, values[index]!);
-        });
-        translatedRef.current = next;
-        return next;
-      });
-      setFailed((current) => {
-        const next = new Set(current);
-        selected.forEach((block, index) => {
-          if (values[index]) next.delete(block.id);
-          else next.add(block.id);
-        });
-        return next;
-      });
-    } catch (err: any) {
-      if (ownerRef.current!==owner||generation !== requestGenerationRef.current) return;
-      logwarn('[PAGE] page translation failed', {
-        generation,
-        ids: selected.map((block) => block.id),
-        message: err?.message,
-        name: err?.name,
-      });
-      setFailed((current) => new Set([...current, ...selected.map((block) => block.id)]));
-    } finally {
-      if (generation === requestGenerationRef.current && ownerRef.current===owner) {
-        selected.forEach((block) => inFlightRef.current.delete(block.id));
-        setPending((current) => {
-          const next = new Set(current);
-          selected.forEach((block) => next.delete(block.id));
-          return next;
-        });
+        scheduleRef.current();
       }
     }
-  }, [l1Code, l2Code,owner]);
+  },[l1Code,l2Code,owner]);
 
-  translateBlocksRef.current = translateBlocks;
-
-  const queueBlock = useCallback((id: string) => {
-    if (!owner || ownerRef.current!==owner)return;
-    if (translatedRef.current.has(id) || inFlightRef.current.has(id) || queueRef.current.includes(id)) return;
+  translateBlocksRef.current=translateBlocks;
+  const schedule=useCallback(()=>{
+    if(!enabledRef.current||inFlightRef.current.size||flushTimerRef.current!==null||!queueRef.current.length)return;
+    flushTimerRef.current=window.setTimeout(()=>{
+      flushTimerRef.current=null;
+      if(!enabledRef.current||inFlightRef.current.size)return;
+      const ids=queueRef.current.splice(0,TRANSLATION_BATCH_SIZE);
+      const visible=ids.filter(id=>visibleRef.current.has(id));
+      if(visible.length)void translateBlocksRef.current(visible,requestGenerationRef.current);
+      else scheduleRef.current();
+    },60);
+  },[]);
+  scheduleRef.current=schedule;
+  const queueBlock=useCallback((id:string,retry=false)=>{
+    if(!owner||!enabledRef.current||ownerRef.current!==owner||!visibleRef.current.has(id))return;
+    if(retry){failedRef.current.delete(id);setFailed(new Set(failedRef.current));}
+    if(translatedRef.current.has(id)||failedRef.current.has(id)||inFlightRef.current.has(id)||queueRef.current.includes(id))return;
     queueRef.current.push(id);
-    setPending((current) => new Set(current).add(id));
-    if (flushTimerRef.current === null) {
-      const flush = () => {
-        flushTimerRef.current = null;
-        const ids = queueRef.current.splice(0, TRANSLATION_BATCH_SIZE);
-        if (ids.length > 0) translateBlocksRef.current(ids, requestGenerationRef.current);
-        if (queueRef.current.length > 0) flushTimerRef.current = window.setTimeout(flush, 0);
-      };
-      flushTimerRef.current = window.setTimeout(flush, 60);
-    }
-  }, [owner]);
+    setPending(current=>new Set(current).add(id));
+    schedule();
+  },[owner,schedule]);
 
-  useEffect(() => {
-    const root = scrollRef.current;
-    if (!root || blocks.length === 0) return;
-    const observer = new IntersectionObserver(
-      (entries) => entries.forEach((entry) => {
-        if (!entry.isIntersecting) return;
-        const id = (entry.target as HTMLElement).dataset.blockId;
-        if (id) queueBlock(id);
-      }),
-      { root, rootMargin: '0px' },
-    );
-    blockElements.current.forEach((element) => observer.observe(element));
-    return () => observer.disconnect();
-  }, [blocks, queueBlock]);
+  useEffect(()=>{
+    if(!enabled){
+      if(flushTimerRef.current!==null)window.clearTimeout(flushTimerRef.current);
+      flushTimerRef.current=null;queueRef.current=[];
+      controllerRef.current?.abort();controllerRef.current=null;inFlightRef.current.clear();
+      setPending(new Set());
+    }else visibleRef.current.forEach(id=>queueBlock(id));
+  },[enabled,queueBlock]);
+
+  useEffect(()=>{
+    const root=scrollRef.current;
+    if(!root||!blocks.length)return;
+    const observer=new IntersectionObserver(entries=>{
+      for(const entry of entries){
+        const id=(entry.target as HTMLElement).dataset.blockId;if(!id)continue;
+        if(entry.isIntersecting){visibleRef.current.add(id);queueBlock(id);}
+        else{
+          visibleRef.current.delete(id);
+          queueRef.current=queueRef.current.filter(value=>value!==id);
+          if(!inFlightRef.current.has(id))setPending(current=>{const next=new Set(current);next.delete(id);return next;});
+        }
+      }
+    },{root,rootMargin:'0px'});
+    blockElements.current.forEach(element=>observer.observe(element));
+    return ()=>observer.disconnect();
+  },[blocks,queueBlock]);
 
   // SPEC-135 EXT-18: hovering a source token highlights the translation
   // sentence that contains it (web reader parity); leaving the token clears it.
@@ -479,7 +464,7 @@ export const PageTranslationPanel: React.FC<PageTranslationPanelProps> = ({
             ) : hasFailed ? (
               <div className="lpv-page-translation-failed">
                 <p>{t('failedToLoadSubtitles')}</p>
-                <button className="lpv-page-translation-retry" onClick={() => queueBlock(block.id)}>{t('retry')}</button>
+                <button className="lpv-page-translation-retry" onClick={() => queueBlock(block.id,true)}>{t('retry')}</button>
               </div>
             ) : (
               <div className="lpv-page-translation-skeleton" aria-busy={isPending || undefined} aria-label={isPending ? t('translating') : undefined}>
