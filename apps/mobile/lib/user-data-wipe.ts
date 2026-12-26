@@ -24,6 +24,7 @@ import { SRS_PROGRESS_KEY, srsBackup } from './srs-backup';
 import { log } from '@/lib/logger';
 import { LIBRARY_DIR } from '@/lib/epub-store';
 import { clearDashboardPreviews } from '@/lib/dashboard-preview-cache';
+import { clearBookCovers } from '@/lib/book-cover-cache';
 
 /** Local media sandbox — mirrors `MEDIA_DIR` in hooks/use-local-media.ts. */
 const LOCAL_MEDIA_DIR = `${FileSystem.documentDirectory}local-media/`;
@@ -69,7 +70,7 @@ const ASYNC_PREFIXES = [
 /** Remove all account-scoped local user data. */
 export async function wipeUserData(): Promise<void> {
   const started = Date.now();
-  await Promise.all([savedWordBackup.discard(), srsBackup.discard(), clearDashboardPreviews().catch((error) => {
+  await Promise.all([savedWordBackup.discard(), srsBackup.discard(), clearBookCovers().catch(() => {}), clearDashboardPreviews().catch((error) => {
     log('[LP Mobile] logout wipe — dashboard preview cleanup failed:', String(error));
   })]);
 

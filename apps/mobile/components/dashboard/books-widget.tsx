@@ -10,7 +10,8 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useSettingsContext } from '@/contexts/SettingsContext';
 import { useT } from '@/hooks/use-t';
 import { useEpub } from '@/hooks/use-epub';
-import { bookCoverUrl, listShelf } from '@/lib/shelf-sync';
+import { listShelf } from '@/lib/shelf-sync';
+import { getBookCover, discardBookCover } from '@/lib/book-cover-cache';
 import { setLastOpenBook, clearReaderClosed } from '@/lib/epub-store';
 import { dashboardBookProgress, dashboardBooksColumns } from '@/lib/dashboard-format';
 import { logwarn } from '@/lib/logger';
@@ -96,10 +97,9 @@ export function BooksWidget({ size, refreshToken = 0 }: DashboardWidgetProps) {
     prepare: (items) => {
       // Cover signatures are fetched on demand and never written to disk.
       const first = items.filter((item) => !localHashes.has(item.sha256)).slice(0, rows * 5);
-      return {
-        items: first.map(({ coverFileId: _coverFileId, ...item }) => item),
-        previews: first.flatMap((item) => item.coverFileId ? [{ id: item.key, url: () => bookCoverUrl(item.coverFileId!) }] : []),
-      };
+      // Stable cover identity is metadata, not a signed URL. Book tiles share
+      // the dedicated private cache, while other dashboard preview feeds remain unchanged.
+      return { items: first, previews: [] };
     },
   });
 
@@ -220,7 +220,8 @@ export function BooksWidget({ size, refreshToken = 0 }: DashboardWidgetProps) {
                 >
                   {pageItems.map((card) => (
                     <BookTile
-                      key={card.key}
+                      key={`${user?.id}:${card.key}:${card.coverFileId ?? ''}`}
+                      owner={user?.id}
                       card={card}
                       offline={preview.offline}
                       cachedCover={preview.images[card.key]}
@@ -238,47 +239,40 @@ export function BooksWidget({ size, refreshToken = 0 }: DashboardWidgetProps) {
   );
 }
 
-function BookTile({ card, l2Code, width, offline, cachedCover }: { card: BookCard; l2Code: string; width?: number; offline: boolean; cachedCover?: string }) {
+function BookTile({ owner, card, l2Code, width, offline, cachedCover }: { owner?: string; card: BookCard; l2Code: string; width?: number; offline: boolean; cachedCover?: string }) {
   const remoteAction = useRemotePreviewAction(offline);
   const t = useT();
   const pct = card.progressPct ?? 0;
   const [coverUri, setCoverUri] = useState<string | null>(card.coverUrl ?? null);
   const [failed, setFailed] = useState(false);
   const [retried, setRetried] = useState(false);
+  const coverEpoch = useRef(0);
   useEffect(() => {
+    const epoch = ++coverEpoch.current;
     let active = true;
-    setFailed(false);
-    setRetried(false);
-    if (offline) {
-      setCoverUri(card.coverUrl && /^(file|data):/.test(card.coverUrl) ? card.coverUrl : cachedCover ?? null);
-      return () => { active = false; };
-    }
-    if (card.coverUrl) {
+    setFailed(false); setRetried(false);
+    if (card.coverUrl && /^(file|data):/.test(card.coverUrl)) {
       setCoverUri(card.coverUrl);
-      return () => { active = false; };
-    }
-    if (!card.coverFileId) {
+    } else if (card.coverFileId) {
       setCoverUri(null);
-      return () => { active = false; };
+      void getBookCover(owner, card.coverFileId, !offline).then(uri => {
+        if (active && epoch === coverEpoch.current) setCoverUri(uri);
+      });
+    } else {
+      // Older dashboard snapshots did not retain a cover ID.
+      setCoverUri(offline ? cachedCover ?? null : card.coverUrl ?? null);
     }
-    void bookCoverUrl(card.coverFileId).then(
-      (url) => { if (active) setCoverUri(url); },
-      () => { if (active) setCoverUri(null); },
-    );
-    return () => { active = false; };
-  }, [card.coverFileId, card.coverUrl, offline, cachedCover]);
+    return () => { active = false; ++coverEpoch.current; };
+  }, [owner, card.coverFileId, card.coverUrl, offline, cachedCover]);
 
-  // A cover URL is signed for a few minutes; if the image request arrives
-  // after it expires (slow network / long-lived mounted tile), resolve a fresh
-  // URL once and retry before giving up on the fallback icon.
   const retryCover = useCallback(() => {
-    if (offline || retried || !card.coverFileId) { setFailed(true); return; }
+    if (offline || retried || !owner || !card.coverFileId) { setFailed(true); return; }
     setRetried(true);
-    void bookCoverUrl(card.coverFileId).then(
-      (url) => setCoverUri(`${url}`),
-      () => setFailed(true),
-    );
-  }, [card.coverFileId, retried, offline]);
+    const epoch = ++coverEpoch.current;
+    void discardBookCover(owner, card.coverFileId)
+      .then(() => epoch === coverEpoch.current ? getBookCover(owner, card.coverFileId!) : null)
+      .then(uri => { if (epoch === coverEpoch.current) { if (uri) setCoverUri(uri); else setFailed(true); } });
+  }, [owner, card.coverFileId, retried, offline]);
 
   const open = useCallback(async () => {
     if (card.localId) {

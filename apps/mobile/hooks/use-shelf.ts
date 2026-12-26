@@ -53,6 +53,7 @@ import {
 } from '@/lib/shelf-sync';
 import { dataUrlMime, dataUrlToBytes } from '@/lib/shelf-plan';
 import { persistBookCover } from '@/lib/book-cover';
+import { pruneBookCovers, revokeBookCover } from '@/lib/book-cover-cache';
 import { inspectEpubBook } from '@/lib/epub-book';
 import { isPdfFile } from '@/lib/pdf-reader';
 
@@ -199,13 +200,19 @@ export function useShelf(booksOnly = false): UseShelfResult {
   }, []);
 
   const refresh = useCallback(async () => {
-    if (!identityRef.current) return;
+    const owner = identityRef.current;
+    if (!owner) return;
     const request = ++revision.current;
     setLoading(true);
     try {
       const list = await listShelf(booksOnly ? 'ebook' : undefined);
-      if (request !== revision.current) return;
+      if (request !== revision.current || identityRef.current !== owner) return;
       setAccountLoaded(true);
+      const bookRows = list.items.filter(row => row.kind === 'ebook');
+      // Only the complete dedicated ebook inventory may prune. Old server omits coverFileId.
+      if (booksOnly && bookRows.every(row => row.coverFileId !== undefined)) {
+        void pruneBookCovers(owner, bookRows.flatMap(row => row.coverFileId ? [row.coverFileId] : []));
+      }
       if (booksOnly) {
         const supported = list.items.filter(row => row.coverFileId !== undefined).length;
         const covers = list.items.filter(row => row.coverFileId).length;
@@ -558,7 +565,10 @@ export function useShelf(booksOnly = false): UseShelfResult {
 
   const removeItem = useCallback(
     async (item: ShelfItem) => {
+      const owner = identityRef.current;
       await removeShelfItem(item.sha256, item.kind);
+      if (owner && item.coverFileId) void revokeBookCover(owner, item.coverFileId);
+      if (identityRef.current !== owner) return;
       revision.current++;
       setLoading(false);
       setItems((prev) => prev.filter((entry) => entry.sha256 !== item.sha256));

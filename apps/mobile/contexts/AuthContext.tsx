@@ -325,6 +325,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     if (malformedStoredOwner || (previousOwner && previousOwner !== user.id)) {
       const { clearDashboardPreviews } = await import('@/lib/dashboard-preview-cache');
+      const { clearBookCovers } = await import('@/lib/book-cover-cache');
+      await clearBookCovers().catch(() => {});
       await clearDashboardPreviews().catch((error) => {
         log('[Auth] dashboard preview cleanup failed:', String(error));
       });

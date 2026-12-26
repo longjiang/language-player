@@ -13,7 +13,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { loadSavedSourceCandidates } from '@/lib/saved-source-candidates';
 import { formatSavedSourceMetadataLine } from '@/lib/saved-source-flow';
-import { bookCoverUrl } from '@/lib/shelf-sync';
+import { getBookCover } from '@/lib/book-cover-cache';
 import { videoCoverUrl } from '@/lib/video-thumbnail';
 import { enqueueSavedSourceIntent, resolveMobileDestination, type ReaderDestination } from '@/lib/saved-source-navigation';
 
@@ -104,7 +104,7 @@ export function SavedWordSource({ context, date, locale='en', review=false, comp
       const id=r?.kind==='youtube'?r.videoId:contextRef.current?.youtube_id;
       if(id&&/^[a-zA-Z0-9_-]{11}$/.test(id))setThumb(videoCoverUrl(id));
     }else if(destination?.coverUri)setThumb(destination.coverUri);
-    else if(destination?.coverFileId){setThumbLoading(true);void bookCoverUrl(destination.coverFileId).then(uri=>{if(active&&ownerRef.current===owner){setThumb(uri);setThumbLoading(false);}},()=>{if(active)setThumbLoading(false);});}
+    else if(destination?.coverFileId){setThumbLoading(true);void getBookCover(owner,destination.coverFileId).then(uri=>{if(active&&ownerRef.current===owner){setThumb(uri);setThumbLoading(false);}},()=>{if(active)setThumbLoading(false);});}
     return()=>{active=false;};
   },[review,compact,owner,destination,source.kind,serializedCtx]);
   // SPEC-153: a legacy untyped title is not evidence of a resource, but it

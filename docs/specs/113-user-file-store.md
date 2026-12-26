@@ -709,3 +709,7 @@ hundred MB per file) plus a per-user quota, which small kinds do not need.
 
 > **Part size amended 2026-12-09:** the resumability row's 4 MiB became **2 MiB**, and each
 > part became a multipart `file` part; see § Long takes. Everything else in the table stands.
+
+### Native ebook-cover byte cache
+
+[SPEC-130 — persistent native book-cover cache](130-ebook-and-image-cloud-sync.md#2026-12-25--persistent-native-book-cover-cache-owner-approved) governs private local JPEG bytes keyed by authenticated owner and immutable cover ID. Signed URLs remain short-lived for network authorization only; never persist them or widen server authorization. Web HTTP-cache semantics and all other file routes are unchanged.

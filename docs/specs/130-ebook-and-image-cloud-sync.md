@@ -137,6 +137,51 @@ without a process exit or new allocation warnings in that run. The app
 still used substantial memory; this check is not a guarantee for larger
 libraries or prolonged use.
 
+### 2026-12-25 — persistent native book-cover cache (owner-approved)
+
+A visible native shelf spinner/failed cover must not trigger a whole-book
+download. A valid remote cover has an immutable live `coverFileId`; the signed
+download URL is short lived, but the JPEG bytes are not. The iPhone investigation
+confirmed multiple valid storage JPEGs and fast direct origin responses, with
+intermittent public gateway timeouts/520; Flask's rate limiter is disabled.
+Do not treat the earlier transient failure as a proven provider, allocator,
+or memory-trimming regression.
+
+- Cache the existing owner-authorized cover JPEG in the app-private, evictable
+  native cache directory (not the downloaded EPUB/PDF library). Key it by the
+  current authenticated owner plus immutable `coverFileId`, not the signed URL
+  or mutable title. Prefer an existing local extracted cover. Render the
+  cached local file when present, including on app restart or while offline.
+  The signed URL is used for network retrieval only, and is never persisted.
+- Mobile shelf remains windowed/visible-only; dashboard book tiles and saved
+  context cards use the same cache when they have the same verified owner and
+  cover ID. Do not alter unrelated dashboard preview feeds or video images.
+  Offline dashboard book metadata may retain its cover ID, never a signature.
+  A preview does not change the book's local/cloud availability.
+- Maximum 128 KiB per JPEG, at most 256 covers and 32 MiB total; least recently
+  used entries are evicted. Validate successful JPEG MIME and bounded body,
+  reject incomplete/corrupt bytes, publish completed bytes atomically. At most
+  four simultaneous fills; exact owner+cover requests coalesce. Bound each
+  signed-URL lookup plus byte download attempt to 10 seconds, retry once with
+  a fresh URL on transient failure; do not repeatedly retry permanent refusal,
+  invalid content or unmounted stale owner. Failure leaves the existing
+  fallback, never a permanent spinner. Local OS cache eviction is allowed.
+- Verify current signed-in owner before lookup/network/cache publication;
+  generation and cancellation fence stale work. Remove cached bytes for
+  replaced/deleted cover IDs after a successful complete owner bookshelf
+  inventory; remove on explicit deletion, account switch, logout or session
+  cleanup. Do not prune based on a partial or failed list. No cache key grants
+  authorization to retrieve a remote file. Do not log signatures, image data,
+  owner IDs or private titles.
+- Web retains the browser-managed account-scoped signed URL session map and
+  private HTTP cache documented below. A new durable browser byte cache is
+  deliberately outside this native change. No server routing, token lifetime,
+  storage schema, privacy policy or production deployment is changed.
+- Verify synthetic fixtures for restart/reuse across surfaces, same-owner
+  coalescing, distinct owners and logout, deletion/replacement, bounded LRU,
+  size/MIME/truncation, one retry and timeout. Verify native TypeScript and
+  relevant regression tests; physical-device QA requires a later build.
+
 ### Registry entries (Flask, `utils_user_files.py`)
 
 ```python

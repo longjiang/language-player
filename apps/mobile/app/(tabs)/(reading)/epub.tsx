@@ -854,6 +854,7 @@ export default function EpubReaderScreen() {
           </View>
         )}
         <EpubBookshelf
+          owner={user?.id}
           books={local}
           l2Code={l2Lang.code}
           l2Name={l2Lang.name}

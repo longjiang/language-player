@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { View, Text, Image, FlatList, Alert, ActivityIndicator, Platform, type ViewToken } from 'react-native';
 import { MenuView } from '@/components/ui/menu-view';
 import { Pressable } from '@/components/ui/pressable';
@@ -14,23 +14,32 @@ import { ICON_MUTED, ICON_DESTRUCTIVE, ICON_PRIMARY } from '@/lib/theme-colors';
 import { Button, buttonTextClass } from '@/components/ui/button';
 import { SearchBar } from '@/components/ui/search-bar';
 import type { EpubSummary } from '@/lib/epub-store';
-import { bookCoverUrl } from '@/lib/shelf-sync';
+import { getBookCover, discardBookCover } from '@/lib/book-cover-cache';
 import { GeneratedBookCover } from './GeneratedBookCover';
 
-function CoverPreview({ fileId, getCover }: {
-  fileId: string;
-  getCover: (fileId: string) => Promise<string>;
-}) {
+function CoverPreview({ owner, fileId }: { owner: string | null | undefined; fileId: string }) {
   const t = useT();
   const [uri, setUri] = useState<string>();
   const [failed, setFailed] = useState(false);
+  const [retry, setRetry] = useState(0);
+  const retryEpoch = useRef(0);
   useEffect(() => {
+    const epoch = ++retryEpoch.current;
     let active = true;
-    void getCover(fileId).then(url => { if (active) { setUri(url); setFailed(false); } }, () => { if (active) setFailed(true); });
-    return () => { active = false; };
-  }, [fileId, getCover]);
+    setUri(undefined); setFailed(false);
+    void getBookCover(owner, fileId).then(url => {
+      if (active && epoch === retryEpoch.current) { setUri(url ?? undefined); setFailed(!url); }
+    }, () => { if (active) setFailed(true); });
+    return () => { active = false; ++retryEpoch.current; };
+  }, [owner, fileId, retry]);
   return uri ? (
-    <Image source={{ uri }} className="absolute inset-0 h-full w-full" resizeMode="cover" resizeMethod="resize" onError={() => { setUri(undefined); setFailed(true); }} />
+    <Image source={{ uri }} className="absolute inset-0 h-full w-full" resizeMode="cover" resizeMethod="resize" onError={() => {
+      setUri(undefined);
+      if (owner && retry === 0) {
+        const epoch = ++retryEpoch.current;
+        void discardBookCover(owner, fileId).then(() => { if (epoch === retryEpoch.current) setRetry(1); });
+      } else setFailed(true);
+    }} />
   ) : (
     <View className="absolute inset-0 items-center justify-center bg-muted">
       {failed ? <TriangleAlert size={28} color={ICON_MUTED} accessibilityLabel={t('msg.failed_to_load_images')} /> : <ActivityIndicator color={ICON_MUTED} accessibilityLabel={t('msg.loading')} />}
@@ -52,6 +61,7 @@ export interface AvailabilityToggle {
 }
 
 interface EpubBookshelfProps {
+  owner?: string | null;
   /** Stored books (metadata only), sorted by last read. */
   books: (EpubSummary & { coverFileId?: string | null })[];
   /** Current target-language code — the shelf only shows books in it. */
@@ -114,6 +124,7 @@ type ShelfGridItem =
  * exactly ONE availability entry in the action menu.
  */
 export function EpubBookshelf({
+  owner,
   books,
   l2Code,
   l2Name,
@@ -146,24 +157,6 @@ export function EpubBookshelf({
   const [sort, setSort] = useState<BookShelfSort>('recent');
 
   const [visibleKeys, setVisibleKeys] = useState<ReadonlySet<string>>(new Set());
-  const coverUrls = useMemo(() => new Map<string, { until: number; url: Promise<string> }>(), [l2Code]);
-  const getCover = useCallback((fileId: string) => {
-    const now = Date.now();
-    const cached = coverUrls.get(fileId);
-    if (cached && cached.until > now) return cached.url;
-    if (coverUrls.size >= 80) {
-      const first = coverUrls.keys().next().value;
-      if (first !== undefined) coverUrls.delete(first);
-    }
-    const url = bookCoverUrl(fileId).catch(error => {
-      if (coverUrls.get(fileId)?.url === url) coverUrls.delete(fileId);
-      throw error;
-    });
-    // Signed URLs normally live five minutes. Reuse briefly for a stable
-    // native image cache key, but never put the URLs in persistent storage.
-    coverUrls.set(fileId, { until: now + 60_000, url });
-    return url;
-  }, [coverUrls]);
   const onViewableItemsChanged = useRef(({ viewableItems }: { viewableItems: ViewToken<ShelfGridItem>[] }) => {
     const keys = new Set(viewableItems.map(({ item }) => item.key));
     setVisibleKeys(previous =>
@@ -332,7 +325,7 @@ export function EpubBookshelf({
               </View>
             )}
             {showCover && !book.unavailable && (!book.coverUrl || coverFailedIds.has(book.id)) && book.coverFileId && (
-              <CoverPreview key={book.coverFileId} fileId={book.coverFileId} getCover={getCover} />
+              <CoverPreview key={`${owner}:${book.coverFileId}`} owner={owner} fileId={book.coverFileId} />
             )}
             {openingId === book.id && (
               <View className="absolute inset-0 items-center justify-center bg-background/60">
@@ -476,7 +469,7 @@ export function EpubBookshelf({
             ) : (
               <GeneratedBookCover name={bibliography.title} width={cardWidth - 16} />
             )}
-            {showCover && item.coverFileId && <CoverPreview key={item.coverFileId} fileId={item.coverFileId} getCover={getCover} />}
+            {showCover && item.coverFileId && <CoverPreview key={`${owner}:${item.coverFileId}`} owner={owner} fileId={item.coverFileId} />}
             {isPdfShelfBook(item) && <PdfCoverBadge />}
             {busy && (
               <View className="absolute inset-0 items-center justify-center bg-background/60">

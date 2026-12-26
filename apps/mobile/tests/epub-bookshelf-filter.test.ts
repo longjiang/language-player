@@ -35,7 +35,7 @@ vi.mock('@/hooks/use-responsive', () => ({ useResponsive: () => ({ width: 820 })
 vi.mock('@langplayer/utils', () => ({ baseCode: (code: string) => code.split('-')[0], BOOK_IMPORT_FORMATS: ['epub', 'pdf'] }));
 vi.mock('@langplayer/shared', () => import('../../../packages/shared/src/ebook-shelf'));
 vi.mock('@/lib/theme-colors', () => ({ ICON_MUTED: 'gray', ICON_DESTRUCTIVE: 'red', ICON_PRIMARY: 'purple' }));
-vi.mock('@/lib/shelf-sync', () => ({ bookCoverUrl: vi.fn() }));
+vi.mock('@/lib/book-cover-cache', () => ({ getBookCover: vi.fn(), discardBookCover: vi.fn() }));
 
 import { EpubBookshelf } from '../components/reader/EpubBookshelf';
 
