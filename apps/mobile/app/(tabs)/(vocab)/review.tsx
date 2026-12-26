@@ -957,8 +957,8 @@ export default function ReviewScreen() {
     return spellSurfaceInContext(contextText, tokens, card.word, wordForm, resolvedEntry);
   }, [currentTokensForCard, l1Entry, fallbackEntry, currentEntry, wordForm]);
 
-  const nextReviewLabelFor = useCallback((card: { srs: SrsFields }, quality: Rating) => {
-    const nextReviewInterval = getNextReviewInterval(fsrs.rate(card.srs, quality).due);
+  const nextReviewLabelFor = useCallback((scheduled: SrsFields) => {
+    const nextReviewInterval = getNextReviewInterval(scheduled.due, scheduled.lastReview);
     const nextReviewKey = nextReviewInterval.unit === 'minutes'
       ? 'msg.next_review_in_minutes'
       : nextReviewInterval.unit === 'hours'
@@ -970,7 +970,8 @@ export default function ReviewScreen() {
    *  "Next review in" prefix ("1 minute", "3 hours", "2 days"). The toast
    *  keeps the full label (SPEC-066 §Rating). */
   const nextReviewShortLabelFor = useCallback((card: { srs: SrsFields }, quality: Rating) => {
-    const nextReviewInterval = getNextReviewInterval(fsrs.rate(card.srs, quality).due);
+    const scheduled = fsrs.rate(card.srs, quality);
+    const nextReviewInterval = getNextReviewInterval(scheduled.due, scheduled.lastReview);
     const nextReviewKey = nextReviewInterval.unit === 'minutes'
       ? 'msg.next_review_minutes'
       : nextReviewInterval.unit === 'hours'
@@ -1616,7 +1617,7 @@ export default function ReviewScreen() {
     updated.ratingId = newRatingId(user?.id, card.word.id);
     updated.rating = quality;
     undoRef.current.ratingId = updated.ratingId;
-    const nextReviewLabel = nextReviewLabelFor(card, quality);
+    const nextReviewLabel = nextReviewLabelFor(updated);
     log('[srs] mark', {
       quality,
       wordId: card.word.id,

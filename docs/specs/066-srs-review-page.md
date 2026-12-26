@@ -133,8 +133,8 @@ and undo must not recreate an unsaved entry. Other senses remain intact.
 ## Intended SRS Algorithm
 
 The scheduling target is FSRS (Free Spaced Repetition Scheduler) — Anki's
-current built-in algorithm — implemented with the maintained `ts-fsrs`
-package. The four rating buttons map one-to-one onto FSRS's Again / Hard /
+model-based scheduler — implemented with the maintained `ts-fsrs`
+package (installed version 5.4.1, FSRS-6). The four rating buttons map one-to-one onto FSRS's Again / Hard /
 Good / Easy, and every card moves through the same states as Anki:
 **new** → **learning** → **review**, with failed review cards dropping back
 into **relearning**.
@@ -186,12 +186,17 @@ machine; the app persists the card state it returns.
 
 - First appearance: due immediately at step 1 (`1m`).
 - **Again** — back to the first step (`1m`).
-- **Hard** — repeats the current step (a blend between Again and Good; on the
-  first step it behaves like Again).
+- **Hard** — stays on the current learning step; the installed
+  `ts-fsrs` 5.4.1 strategy schedules `6m` (the rounded average of `1m`
+  and `10m`) at both learning steps. The Anki manual specifies `10m`
+  on the second step instead; Language Player retains the package's
+  behavior rather than introducing a custom learning-step strategy (see
+  [upstream v5.4.1 strategy](https://github.com/open-spaced-repetition/ts-fsrs/blob/v5.4.1/packages/fsrs/src/strategies/learning_steps.ts)).
 - **Good** — advances one step; on the final step the card graduates to
   Review.
 - **Easy** — graduates immediately.
-- Learning-stage ratings do not update the memory state.
+- Learning-stage ratings also update the FSRS memory state; the explicit
+learning steps control the short-term due times, not the memory calculation.
 
 **Review cards**
 
@@ -208,9 +213,11 @@ retention target, not from interval multipliers.
 **Relearning**
 
 - A failed review card enters Relearning at the first step (`10m`).
-- Again / Hard behave like the learning-stage buttons; they do not make the
-  memory state worse again (the damage happened when the card failed).
-- Good (or Easy) exits Relearning back to Review.
+- Again returns to the `10m` step; Hard stays on that step with a
+  `15m` delay (1.5 times the single step).
+- Good (or Easy) exits Relearning back to Review with a day-scale interval
+  calculated from the updated memory state.
+- All relearning ratings update the FSRS memory state.
 
 **Late reviews**
 
@@ -233,15 +240,16 @@ without resetting it.
 
 **Settings**
 
-Scheduler parameters stay at `ts-fsrs` defaults: desired retention 90%,
-learning steps `1m`/`10m`, relearning step `10m`. The only user-facing
+The shared scheduler explicitly uses desired retention 90%, learning
+steps `1m`/`10m`, relearning step `10m`, short-term scheduling enabled,
+fuzz disabled, and a maximum interval of 36,500 days. The only user-facing
 scheduling setting is the daily new-card limit
 (`SettingsContext.review.dailyNewLimit`, default 20). Per-user FSRS parameter
 optimization is a future enhancement, not required initially.
 
-### How this differs from the SM-2 variants and the current app
+### How this differs from the SM-2 variants and the former app
 
-| | Textbook SM-2 | Anki classic SM-2 | Anki FSRS (intended) | Current app (`sm2.ts`) |
+| | Textbook SM-2 | Anki classic SM-2 | Anki FSRS | Former app (`sm2.ts`, retired) |
 |---|---|---|---|---|
 | Answer scale | 0–5 quality | 4 buttons | 4 buttons | 4 buttons mapped to 0 / 2 / 4 / 5 |
 | Hard on a review card | fail (quality < 3) | pass with slower growth | pass with a small stability gain | fail — same as Again |
@@ -452,24 +460,33 @@ code ignores them; removal is scheduled for the release after this one.
 
 ### Ratings → scheduling effects
 
-Intended FSRS behavior (learning steps applied by the app, memory-state
-updates by `ts-fsrs`):
+Implemented FSRS-6 behavior (both learning steps and memory-state
+updates applied by `ts-fsrs` 5.4.1):
 
 | Rating | New / learning card | Review card |
 |---|---|---|
-| Again | Back to first step (`1m`); memory state untouched | Relearning (`10m`); stability drops significantly, difficulty increases |
-| Hard | Repeats the current step; memory state untouched | Pass: stability increases slightly, difficulty increases moderately |
-| Good | Next step; final step graduates | Pass: stability increases, difficulty changes very little |
-| Easy | Graduates immediately | Pass: stability increases significantly, difficulty decreases moderately |
+| Again | Back to first step (`1m`) | Relearning (`10m`); stability generally drops and difficulty rises |
+| Hard | Stays at current step, due in `6m` | Pass: slower interval growth than Good |
+| Good | Next step (`10m`); final step graduates | Pass: model-derived interval |
+| Easy | Graduates immediately at model-derived interval | Pass: longest model-derived interval |
 
-The current implementation instead maps the buttons to SM-2 qualities
-(Again → 0, Hard → 2, Good → 4, Easy → 5): Again and Hard both fail (60-second
-re-queue, ease unchanged), Good and Easy both graduate `1d` → `6d` →
-`interval × ease`, with Easy getting a larger ease bump. This is the gap
-described in [Intended SRS Algorithm](#intended-srs-algorithm).
+**Interval verification (2026-12-26).** A Learning card with three Hard
+ratings and a 33-day gap can legitimately offer Again `1m`, Hard `6m`,
+Good `10m`, Easy `61d`. A Relearning card with five ratings, the most recent
+Again, and a 33-day gap can offer `10m`, `15m`, `5d`, `8d` respectively.
+These exact examples are reproduced by synthetic regression histories in
+`fsrs-scheduler.test.ts`; the real intervals depend on the card's persisted
+difficulty, stability, step and elapsed time, not review count alone.
+Web and mobile use the same shared `rate` function to preview and persist
+the due time. The rating toast formats the actual saved due/last-review pair
+without rerating; otherwise a second scheduler call crossing UTC midnight
+could contradict the persisted interval. A button preview is calculated as
+of its render time; the actual rating uses the real review time. See the [Anki deck options](https://docs.ankiweb.net/manual/deck-options#learning-steps)
+for the reference learning-step rules. No custom algorithm or parameter
+change was made.
 
-The 60-second re-queue means a failed card leaves the current queue with
-`nextReview = now + 60s`. It is technically due again a minute later; the UI
+A failed card leaves the current queue and becomes due at the scheduled
+learning or relearning step; the UI
 recomputes the session deck when the learner **advances** (rating, undo, the
 displayed card's word being unsaved, a language change) or on page reload — not
 on an arbitrary store change, because a background sync must never swap the card

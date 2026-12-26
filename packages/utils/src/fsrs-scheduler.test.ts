@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { State } from 'ts-fsrs';
+import { getNextReviewInterval } from './format';
 import {
   restoreReviewFront,
   countDueCards,
@@ -25,6 +26,7 @@ import {
   remainingNewCardsToday,
   srsDueLabel,
   type FsrsCard,
+  type SrsRating,
 } from './fsrs-scheduler';
 
 const NOW = Date.parse('2026-08-11T00:00:00Z');
@@ -129,6 +131,70 @@ describe('fsrs-scheduler: review/relearning ratings', () => {
     const next = rate(relearning, 'good', NOW + 5 * 86_400_000 + 10 * 60_000);
     expect(next.state).toBe(State.Review);
     expect(next.lapses).toBe(1);
+  });
+});
+
+describe('fsrs-scheduler: reported Review interval regression (SPEC-066)', () => {
+  const DAY = 86_400_000;
+  const ratings: SrsRating[] = ['again', 'hard', 'good', 'easy'];
+  const interval = (result: FsrsCard) => getNextReviewInterval(result.due, result.lastReview);
+  const intervals = (card: FsrsCard, now: number) =>
+    ratings.map((rating) => {
+      const preview = rate(card, rating, now);
+      // Both UI surfaces preview and save using rate(). Preserve the exact
+      // chosen due time and its review timestamp through the sync round trip.
+      const persisted = deserializeSrsCard(JSON.parse(JSON.stringify(preview)));
+      expect(persisted).toEqual(preview);
+      return interval(persisted);
+    });
+
+  // Three Hard ratings with overdue visits, followed by another long gap.
+  // The card is still at learning step 0: Easy skips the remaining steps.
+  function firstStepCard() {
+    const first = Date.parse('2026-01-01T18:00:00Z');
+    let card = rate(newCard(first), 'hard', first);
+    card = rate(card, 'hard', card.due + 6 * DAY);
+    return rate(card, 'hard', card.due + 5 * DAY);
+  }
+
+  it('can legitimately offer 1m / 6m / 10m / 61d for a 3-review Learning card', () => {
+    const card = firstStepCard();
+    expect(card.reps).toBe(3);
+    expect(card.state).toBe(State.Learning);
+    expect(card.learning_steps).toBe(0);
+    expect(intervals(card, card.lastReview + 33 * DAY)).toEqual([
+      { value: 1, unit: 'minutes' },
+      { value: 6, unit: 'minutes' },
+      { value: 10, unit: 'minutes' },
+      { value: 61, unit: 'days' },
+    ]);
+  });
+
+  it('can legitimately offer 10m / 15m / 5d / 8d for a 5-review Relearning card', () => {
+    const first = Date.parse('2026-10-01T18:00:00Z');
+    let card = rate(newCard(first), 'again', first);
+    card = rate(card, 'again', card.due);
+    card = rate(card, 'hard', card.due + DAY);
+    card = rate(card, 'easy', card.due + 7 * DAY);
+    card = rate(card, 'again', card.due + 33 * DAY);
+    expect(card.reps).toBe(5);
+    expect(card.state).toBe(State.Relearning);
+    expect(intervals(card, card.lastReview + 33 * DAY)).toEqual([
+      { value: 10, unit: 'minutes' },
+      { value: 15, unit: 'minutes' },
+      { value: 5, unit: 'days' },
+      { value: 8, unit: 'days' },
+    ]);
+  });
+
+  it('formats the committed interval even when recalculation across UTC midnight differs', () => {
+    const card = firstStepCard();
+    const midnight = Date.parse('2026-02-15T00:00:00Z');
+    const committed = rate(card, 'easy', midnight - 1);
+    const persisted = deserializeSrsCard(JSON.parse(JSON.stringify(committed)));
+    const incorrectlyRecomputed = rate(card, 'easy', midnight);
+    expect(interval(persisted)).toEqual({ value: 61, unit: 'days' });
+    expect(interval(incorrectlyRecomputed)).toEqual({ value: 62, unit: 'days' });
   });
 });
 

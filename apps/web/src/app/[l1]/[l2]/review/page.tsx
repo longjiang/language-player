@@ -706,8 +706,8 @@ export default function ReviewPage() {
     return spellSurfaceInContext(contextText, tokens, card.word, wordForm, resolvedEntry);
   }, [currentTokensForCard, l1Entry, fallbackEntry, wordForm]);
 
-  const nextReviewLabelFor = useCallback((card: ReviewCard, quality: Rating) => {
-    const nextReviewInterval = getNextReviewInterval(fsrs.rate(card.srs, quality).due);
+  const nextReviewLabelFor = useCallback((scheduled: SrsFields) => {
+    const nextReviewInterval = getNextReviewInterval(scheduled.due, scheduled.lastReview);
     const nextReviewKey = nextReviewInterval.unit === 'minutes'
       ? 'msg.next_review_in_minutes'
       : nextReviewInterval.unit === 'hours'
@@ -761,7 +761,7 @@ export default function ReviewPage() {
     updated.rating = quality;
     undoRef.current.ratingId = updated.ratingId;
 
-    const nextReviewLabel = nextReviewLabelFor(card, quality);
+    const nextReviewLabel = nextReviewLabelFor(updated);
 
     // Visual feedback via toast — matches button color, includes Undo
     const label = RATING_LABELS.find((r) => r.key === quality);
@@ -2513,7 +2513,7 @@ export default function ReviewPage() {
                     {keyShortcut}
                   </kbd>
                 </span>
-                <span className="text-xs opacity-80">{currentCard ? nextReviewLabelFor(currentCard, key) : ''}</span>
+                <span className="text-xs opacity-80">{currentCard ? nextReviewLabelFor(fsrs.rate(currentCard.srs, key)) : ''}</span>
               </button>
             ))}
           </div>
