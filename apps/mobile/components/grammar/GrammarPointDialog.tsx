@@ -1,4 +1,4 @@
-import { KeyboardAwareScrollView } from '@/components/ui/keyboard-aware-scroll-view';
+import { DemandKeyboardScrollView as KeyboardAwareScrollView } from '@/components/TranslationDemandViewport';
 import React from 'react';
 import { View } from 'react-native';
 import { X } from 'lucide-react-native';

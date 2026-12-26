@@ -1,4 +1,4 @@
-import { KeyboardAwareScrollView } from '@/components/ui/keyboard-aware-scroll-view';
+import { DemandKeyboardScrollView as KeyboardAwareScrollView } from '@/components/TranslationDemandViewport';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { View, Text, ActivityIndicator } from 'react-native';
 import { Button, buttonTextClass } from '@/components/ui/button';

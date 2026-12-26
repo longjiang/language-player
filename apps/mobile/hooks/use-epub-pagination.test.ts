@@ -7,6 +7,7 @@ const auth = vi.hoisted(() => ({ ownerId: 'fixture' as string | null }));
 vi.mock('@/hooks/use-translation-access', () => ({
   useTranslationAccess: () => ({ ownerId: auth.ownerId, fetcher: globalThis.fetch }),
 }));
+vi.mock('@/hooks/use-translation-demand-active',()=>({useTranslationDemandActive:()=>true}));
 vi.mock('react-native', () => ({ useWindowDimensions: () => ({ width: 800, height: 1000 }) }));
 vi.mock('@/lib/parse-markdown', () => ({
   parseMarkdownBlocks: (text: string) => [{ kind: 'text', type: 'paragraph', text }],
@@ -126,4 +127,41 @@ it('keeps the current reader page original-only as a guest, resumes on login and
     expect(result.current.page).toBe(0);
     unmount();
   } finally { auth.ownerId='fixture';vi.unstubAllGlobals(); }
+});
+
+it('opts into canonical context only with explicit mobile feature flag and full semantic source',async()=>{
+ for(const enable of [false,true]){
+  vi.stubEnv('EXPO_PUBLIC_LP_PARAGRAPH_CACHE_ENABLED',enable?'1':'0');
+  const send=vi.fn(async(url:string,init:RequestInit)=>{
+    const body=JSON.parse(String(init.body??'{}'));
+    return url.endsWith('/translate_array')?Response.json({translated_texts:body.texts.map(()=> 'valid translation')}):Response.json({results:[]});
+  });
+  vi.stubGlobal('fetch',send);
+  const blocks=[paragraph('uno'),paragraph('dos'),paragraph('tres')];
+  const {result,unmount}=renderHook(()=>useEpubPagination({text:'',resetKey:'canonical-fixture',preParsedBlocks:blocks,canonicalTranslation:true,l1Code:'en',l2Code:'es',showTranslation:true}));
+  await waitFor(()=>expect(result.current.blocks).toBe(blocks));
+  act(()=>{for(let i=0;i<blocks.length;i++)result.current.handleMeasureBlock(i,200,i*200,0);});
+  await waitFor(()=>expect(send.mock.calls.some(c=>c[0].endsWith('/translate_array'))).toBe(true));
+  const body=JSON.parse(String(send.mock.calls.find(c=>c[0].endsWith('/translate_array'))![1].body));
+  if(enable){
+   expect(body.paragraph_context.segments).toEqual(blocks.map((b,i)=>({id:String(i),text:b.text})));
+   expect(body.paragraph_context.target_ids).toEqual(body.texts.map((t:string)=>String(blocks.findIndex(b=>b.text===t))));
+  }else expect(body.paragraph_context).toBeUndefined();
+  unmount();vi.unstubAllGlobals();vi.unstubAllEnvs();
+ }
+});
+it('stops automatic retries after three attempts for an unresolved page target',async()=>{
+ vi.useFakeTimers();
+ const send=vi.fn(async(url:string)=>url.endsWith('/translate_array')?Response.json({translated_texts:['']}):Response.json({results:[[]]}));
+ vi.stubGlobal('fetch',send);
+ try{
+   const {result,unmount}=renderHook(()=>useEpubPagination({text:'uno',resetKey:'retry-fixture',singlePage:true,l1Code:'en',l2Code:'es',showTranslation:true}));
+   for(let i=0;i<12;i++)await act(async()=>{await vi.advanceTimersByTimeAsync(1000);});
+   expect(send.mock.calls.filter(c=>c[0].endsWith('/translate_array'))).toHaveLength(3);
+   expect(result.current.isTranslating).toBe(false);
+   expect(result.current.blockTranslations).toEqual({});
+   await act(async()=>{await vi.advanceTimersByTimeAsync(60000);});
+   expect(send.mock.calls.filter(c=>c[0].endsWith('/translate_array'))).toHaveLength(3);
+   unmount();
+ }finally{vi.useRealTimers();vi.unstubAllGlobals();}
 });

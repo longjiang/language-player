@@ -525,3 +525,5 @@ export { ReaderSpeechRequestError, readerSpeechRequestError } from "./reader-spe
 
 export { parseFixedLayoutArchive } from './fixed-layout-epub';
 export type { FixedLayoutArchive, FixedLayoutPage, TextLayer, TextStyle, LocalFont } from './fixed-layout-epub';
+
+export { canonicalParagraphGroups, type CanonicalParagraph, type CanonicalParagraphGroup, type CanonicalParagraphResource } from './canonical-paragraph-groups';

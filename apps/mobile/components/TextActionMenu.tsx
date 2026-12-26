@@ -72,7 +72,7 @@ type ActionKind = 'explain' | 'translate';
 export function TextActionMenu(props: TextActionMenuProps) {
   const { text, l2Code, l1Code, className, centered = false, fitContent = false, triggerTextScale = 1, hideSpeak = false, children } = props;
   const { l1Lang } = useLanguage();
-  const { ownerId, fetcher } = useTranslationAccess();
+  const { ownerId, fetcher } = useTranslationAccess('text-action');
   const effectiveL1 = l1Code ?? l1Lang.code;
   const t = useT();
   // ── Trigger geometry (shared rule, see @langplayer/utils/action-trigger) ──

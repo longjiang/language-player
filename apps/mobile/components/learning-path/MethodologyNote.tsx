@@ -1,3 +1,4 @@
+import {useTranslationDemandActive} from '@/hooks/use-translation-demand-active';
 import { useLayoutEffect } from 'react';
 import { useTranslationAccess } from '@/hooks/use-translation-access';
 import React, { useEffect, useState } from 'react';
@@ -33,7 +34,8 @@ function openSource(url: string) {
 }
 
 export function MethodologyNote() {
-  const { ownerId, fetcher } = useTranslationAccess();
+  const translationFocused=useTranslationDemandActive();
+  const { ownerId, fetcher } = useTranslationAccess('ui-label');
   const { l1Lang } = useLanguage();
   const locale = l1Lang.code;
   const [note, setNote] = useState(SOURCE_NOTE);
@@ -41,7 +43,7 @@ export function MethodologyNote() {
   useLayoutEffect(() => { setNote(SOURCE_NOTE); }, [ownerId]);
   useEffect(() => {
     setNote(SOURCE_NOTE);
-    if (!ownerId || locale === 'en') return;
+    if (!translationFocused || !ownerId || locale === 'en') return;
 
     let cancelled = false;
     const cacheKey = `${CACHE_PREFIX}${ownerId}.${locale}`;
@@ -95,7 +97,7 @@ export function MethodologyNote() {
     return () => {
       cancelled = true;
     };
-  }, [locale, ownerId, fetcher]);
+  }, [locale, ownerId, fetcher, translationFocused]);
 
   return (
     <View className="mt-4">

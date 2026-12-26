@@ -1,5 +1,6 @@
+import { useMeasuredTranslationRows } from '@/components/TranslationDemandViewport';
 import { makeMobileSnippet } from '@/lib/saved-source-navigation';
-import React, { useMemo, useState } from 'react';
+import React, { useMemo } from 'react';
 import { View, Text, ActivityIndicator } from 'react-native';
 import { isContinua, type SketchExamplesResponse } from '@langplayer/shared';
 import { sentenceContaining } from '@langplayer/utils';
@@ -29,7 +30,7 @@ interface CorpusExamplesProps {
  */
 export function CorpusExamples({ word, l2Code, l1Code = 'en', corpname = null, highlightForms = [] }: CorpusExamplesProps) {
   const t = useT();
-  const [visible, setVisible] = useState(false);
+  const demand=useMeasuredTranslationRows(true);
   const l2 = l2Code.split('-')[0];
   const corpnameParam = corpname ? `&corpname=${encodeURIComponent(corpname)}` : '';
   const url = `${PYTHON_API_URL}/sketch-engine/examples?word=${encodeURIComponent(word)}&l2=${l2}&l1=${l1Code.split('-')[0]}${corpnameParam}`;
@@ -53,12 +54,13 @@ export function CorpusExamples({ word, l2Code, l1Code = 'en', corpname = null, h
     });
   }, [data, stripSpaces, l2, highlightForms, word]);
 
+  const keys=displayTexts.map((_,i)=>JSON.stringify([word,corpname,i]));
   const { translations } = useCorpusTranslations(
     displayTexts,
     l1Code.split('-')[0],
     l2,
     displayTexts.map(() => highlightForms),
-    visible,
+    keys, demand.visible,
   );
 
   if (loading) {
@@ -82,11 +84,11 @@ export function CorpusExamples({ word, l2Code, l1Code = 'en', corpname = null, h
   }
 
   return (
-    <View onLayout={() => setVisible(true)}>
+    <View>
       {data.examples.map((example, index) => {
         const display = displayTexts[index] ?? '';
         return (
-          <View key={`${example.l2}-${index}`} className="border-b border-border py-3">
+          <View key={`${example.l2}-${index}`} {...demand.rowProps(keys[index]!)} className="border-b border-border py-3">
             <TextActionMenu className="w-full" text={display} l2Code={l2} l1Code={l1Code.split('-')[0]}>
               <TokenizedText ctx={{source:makeMobileSnippet('corpus')}} text={display} l2Code={l2} highlightTerms={highlightForms} textScale={1} />
             </TextActionMenu>

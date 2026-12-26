@@ -253,6 +253,7 @@ export default function EpubReaderScreen() {
   const hasBook = epub.openBookId != null;
 
   const pagination = useEpubPagination({
+    canonicalTranslation: true,
     text: '',
     l1Code: l1Lang.code,
     l2Code: l2Lang.code,

@@ -28,7 +28,7 @@ export function useWatchTrack(video: string, language: string) {
       controller.abort();
       setResult({ ticket });
     }, 60_000);
-    const translate = translationFetcher(ticket.owner ?? null);
+    const translate = translationFetcher(ticket.owner ?? null, 'watch');
     const request = (url: string, init: RequestInit) => url.endsWith('/watch/translate')
       ? translate(url, init)
       : (ticket.full ? authenticatedFetch : fetch)(url, init);

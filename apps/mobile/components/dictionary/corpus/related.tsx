@@ -1,3 +1,4 @@
+import {useMeasuredTranslationRows} from '@/components/TranslationDemandViewport';
 import { makeMobileSnippet } from '@/lib/saved-source-navigation';
 import React, { useEffect, useState } from 'react';
 import { View, Text, ActivityIndicator } from 'react-native';
@@ -30,6 +31,7 @@ interface RelatedWordsProps {
  */
 export function RelatedWords({ word, l2Code, l1Code = 'en', corpname = null }: RelatedWordsProps) {
   const t = useT();
+  const demand=useMeasuredTranslationRows(true);
   const router = useRouter();
   const { setDetailHead, setSidebarSource, setCameFromSearch } = useDictionaryContext();
   const corpnameParam = corpname ? `&corpname=${encodeURIComponent(corpname)}` : '';
@@ -94,14 +96,16 @@ export function RelatedWords({ word, l2Code, l1Code = 'en', corpname = null }: R
       {data.related
         .filter((related) => related.word)
         .map((related, index) => (
+          <View key={`${related.word}-${index}`} {...demand.rowProps(JSON.stringify([word,corpname,related.word,index]))}>
           <RelatedWordCard
-            key={`${related.word}-${index}`}
+            visible={demand.visible.includes(JSON.stringify([word,corpname,related.word,index]))}
             text={related.word}
             sourceWord={word}
             l1Code={l1Code}
             l2Code={l2Code}
             onOpen={openWord}
           />
+          </View>
         ))}
     </View>
   );
@@ -110,12 +114,14 @@ export function RelatedWords({ word, l2Code, l1Code = 'en', corpname = null }: R
 /** A single related word as a compact dictionary entry card (lazily fetched). */
 function RelatedWordCard({
   text,
+  visible,
   sourceWord,
   l1Code,
   l2Code,
   onOpen,
 }: {
   text: string;
+  visible:boolean;
   /** The entry-page word this related word was found under (save-context source). */
   sourceWord: string;
   l1Code: string;
@@ -136,18 +142,18 @@ function RelatedWordCard({
       setEntry(cached[0]);
       return;
     }
-    if (requestedRef.current) return;
+    if (!visible || requestedRef.current) return;
     requestedRef.current = true;
     void enqueueLookupWords([{ text, l2Code: base }], PYTHON_API_URL).then(() => {
       setEntry(getCachedEntries(base, text)?.[0] ?? null);
     });
-  }, [base, text]);
+  }, [base, text, visible]);
 
   if (entry === undefined) {
     return (
       <View className="flex-row items-center gap-2 rounded-lg border border-border bg-card p-3">
         <Text className="flex-1 text-lg font-bold text-muted-foreground/60" numberOfLines={1}>{text}</Text>
-        <ActivityIndicator size="small" color={ICON_MUTED} />
+        {visible&&<ActivityIndicator size="small" color={ICON_MUTED} />}
       </View>
     );
   }

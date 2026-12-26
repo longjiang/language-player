@@ -7,6 +7,7 @@ import { useSubtitleTranslation } from './use-subtitle-translation';
 const auth = vi.hoisted(() => ({
   loading: true, owner: '', isPro: false, confirmed: false, paid: vi.fn(),
 }));
+vi.mock('@/hooks/use-translation-demand-active',()=>({useTranslationDemandActive:()=>true}));
 vi.mock('react-native', () => ({ Platform: { OS: 'ios' } }));
 vi.mock('@/contexts/AuthContext', () => ({
   readTranslationSession: async (owner: string) => owner === auth.owner ? { token: "token", revision: 1 } : null,
@@ -64,7 +65,7 @@ it('uses only permitted offsets on a late seek and ignores a stale translation',
     useSubtitleTranslation(source, 'en', 'zh', true, index, undefined, track),
   { initialProps: { source: lines, index: 0 } });
   await waitFor(() => expect(batch).toHaveBeenCalledTimes(1));
-  const next = [...lines];
+  const next = lines.map(line=>({...line,line:line.line+' changed'}));
   rerender({ source: next, index: 9 });
   await waitFor(() => expect(result.current.progress).toBe(10));
   await act(async () => finish(Response.json({ translated_texts: Array(5).fill('stale') })));
@@ -103,4 +104,16 @@ it('attaches bearer to a free preview translation but not the public transcript'
   await result.current.track!.batch('translate',0,5,controller.signal,'en');
   expect(send.mock.calls[0]![1]?.headers).not.toHaveProperty('Authorization');
   expect(new Headers(send.mock.calls[1]![1]?.headers).get('Authorization')).toBe('Bearer token');
+});
+
+it('keeps current five first, at most one neighbor each way, and reuses identity-only changes',async()=>{
+ Object.assign(auth,{loading:false,owner:'free',isPro:false});
+ const lines=Array.from({length:50},(_,i)=>({starttime:i,line:String(i)}));
+ const batch=vi.fn(async()=>Response.json({translated_texts:Array(5).fill('translated')}));
+ const track={batch,full:false,limited:true,generated:false,lines:[]};
+ const {result,rerender}=renderHook(({source,index})=>useSubtitleTranslation(source,'en','zh',true,index,undefined,track),{initialProps:{source:lines,index:22}});
+ await waitFor(()=>expect(result.current.progress).toBe(15));
+ expect(batch.mock.calls.map(c=>c.slice(1,3))).toEqual([[20,5],[25,5],[15,5]]);
+ rerender({source:[...lines],index:22});
+ expect(batch).toHaveBeenCalledTimes(3);
 });

@@ -2,7 +2,7 @@ import React from 'react';
 import {
   View, Text, Modal, Pressable, useWindowDimensions,
 } from 'react-native';
-import { KeyboardAwareScrollView } from '@/components/ui/keyboard-aware-scroll-view';
+import { DemandKeyboardScrollView as KeyboardAwareScrollView } from '@/components/TranslationDemandViewport';
 import { useT } from '@/hooks/use-t';
 import { X } from 'lucide-react-native';
 import { ICON_MUTED } from '@/lib/theme-colors';

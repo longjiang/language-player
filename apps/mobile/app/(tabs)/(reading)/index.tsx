@@ -204,6 +204,7 @@ export default function ReaderScreen() {
   }, [notes.currentNoteId,savedSource]);
 
   const pagination = useEpubPagination({
+    canonicalTranslation: true,
     // Only tokenize/measure when the Read tab is actually visible — the
     // kuromoji data-pack load otherwise freezes the UI on every Notes Reader
     // open while the user is still editing.

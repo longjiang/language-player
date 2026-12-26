@@ -37,7 +37,7 @@ import type { AiGroupingResult, SubsSearchSortKey } from '@langplayer/utils';
 import type { SubsSearchVideo, SubtitleLine } from '@langplayer/shared';
 import { youTubeCategoryLabel } from '@langplayer/shared';
 
-import { useSubtitleTranslation } from '@/hooks/use-subtitle-translation';
+import { useDemandTranslations } from '@/hooks/use-demand-translations';
 import { SubsSearchRow } from './SubsSearchRow';
 import { SubsSearchPlaybackModal } from './SubsSearchPlaybackModal';
 import { ProBanner } from '@/components/pro-banner';
@@ -154,7 +154,12 @@ export function SubsSearchResults({
   const [listSearch, setListSearch] = useState('');
   const [listSort, setListSort] = useState<SubsSearchSortKey>('views');
   /** First visible row in the show-all list — drives lazy translation. */
-  const [listFirstVisible, setListFirstVisible] = useState(0);
+  const [visibleVideoRows,setVisibleVideoRows]=useState<string[]>([]);
+  const viewabilityConfig=useRef({itemVisiblePercentThreshold:10,minimumViewTime:100}).current;
+  const onDemandViewable=useRef(({viewableItems}:{viewableItems:import('react-native').ViewToken<ListItem>[]})=>{
+    const rows=viewableItems.flatMap(({item})=>item?.kind==='row'?[JSON.stringify([item.video.id,item.video.matchLineIndex])]:[]);
+    setVisibleVideoRows(prev=>JSON.stringify(prev)===JSON.stringify(rows)?prev:rows);
+  }).current;
 
   // ── Advanced search (custom terms / exclude terms / shows / categories) ──
   // Null tvShowIds / categoryIds mean unrestricted; [] means none. `customTerms` replaces the
@@ -550,16 +555,14 @@ export function SubsSearchResults({
     return { lines, forms, rowStarts };
   }, [rowSegments, highlightTerms]);
 
-  const {
-    translatedLines: listTranslations,
-  } = useSubtitleTranslation(
-    translationInput.lines,
-    l1Lang.code,
-    baseCode(l2Lang.code),
-    showTranslation,
-    listFirstVisible,
-    translationInput.forms,
+  const translationKeys=filteredVideos.flatMap((video,i)=>rowSegments[i]!.map((_,j)=>JSON.stringify([video.id,video.matchLineIndex,j])));
+  const visibleKeys=visibleVideoRows.flatMap(row=>translationKeys.filter(key=>key.startsWith(row.slice(0,-1)+',')));
+  const {translations: translatedListText}=useDemandTranslations(
+    translationInput.lines.map(line=>line.line),l1Lang.code,baseCode(l2Lang.code),translationInput.forms,
+    translationKeys,visibleKeys,'subtitle-search',showTranslation&&!videoOpen&&!formsDialogOpen&&!advancedOpen,
   );
+  const listTranslations=translatedListText.map((line,i)=>line?{line,starttime:translationInput.lines[i]!.starttime}:undefined) as SubtitleLine[];
+
 
   // ── Full-subtitles loading ("Load Full Subtitles", web parity) ──
   // The subs-search pool only carries a limited subtitle range around each
@@ -1293,13 +1296,8 @@ export function SubsSearchResults({
             <FlatList
               data={listItems}
               keyExtractor={(item) => (item.kind === 'header' ? `h-${item.key}` : String(item.video.id))}
-              viewabilityConfig={{ itemVisiblePercentThreshold: 10, minimumViewTime: 100 }}
-              onViewableItemsChanged={({ viewableItems }) => {
-                const first = viewableItems[0];
-                if (first?.item?.kind === 'row' && first.item.videoIndex != null) {
-                  setListFirstVisible(first.item.videoIndex);
-                }
-              }}
+              viewabilityConfig={viewabilityConfig}
+              onViewableItemsChanged={onDemandViewable}
               renderItem={({ item }) => {
                 if (item.kind === 'header') {
                   const collapsed = collapsedGroups.has(item.key);

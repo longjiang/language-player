@@ -21,7 +21,8 @@ import { baseCode, parseSubsL2, findMatchLine, parseNotes, durationToSeconds, AI
 import type { SubtitleLine, SubsSearchVideo } from '@langplayer/shared';
 import { SubsSearchRow, type SubsSearchRowSegment } from '@/components/video/SubsSearchRow';
 import { SubsSearchPlaybackModal } from '@/components/video/SubsSearchPlaybackModal';
-import { useSubtitleTranslation } from '@/hooks/use-subtitle-translation';
+import { useDemandTranslations } from '@/hooks/use-demand-translations';
+import {useMeasuredTranslationRows} from '@/components/TranslationDemandViewport';
 import { Sparkles, RefreshCw, Copy, Check, Send, Quote, ChevronRight } from 'lucide-react-native';
 import { ICON_MUTED, ICON_PRIMARY } from '@/lib/theme-colors';
 
@@ -955,18 +956,10 @@ export function AiExplanation({ onContextLemma, word, contextForm, contextText, 
   );
 
   // ── Example chips: lazy translations (same pipeline as the results list) ──
-  const examplesMessage = useMemo(
-    () => messages.find((m) => m.examples && m.examples.length > 0),
-    [messages],
-  );
-  // Memoized exactly like web (ai-explanation.tsx): a raw `?? []` would hand
-  // useSubtitleTranslation a NEW l2Lines identity on every render, re-firing
-  // its `[l2Lines]` reset effect (setState) after every render — an infinite
-  // update loop that crashed the dictionary popup with "Maximum update depth
-  // exceeded" on any re-render (saving a word, Let DeepSeek Explain, etc.).
+  // Stable aggregate row order for the measured example transcript cards.
   const exampleVideos = useMemo(
-    () => examplesMessage?.examples ?? [],
-    [examplesMessage],
+    () => messages.flatMap(m=>m.examples??[]),
+    [messages],
   );
   const exampleSegments = useMemo(
     () =>
@@ -992,16 +985,14 @@ export function AiExplanation({ onContextLemma, word, contextForm, contextText, 
     }
     return { lines, forms, rowStarts };
   }, [exampleSegments, word]);
-  const {
-    translatedLines: exampleTranslations,
-  } = useSubtitleTranslation(
-    exampleTranslationInput.lines,
-    l1Lang.code,
-    baseCode(l2Lang.code),
-    showTranslation && exampleTranslationInput.lines.length > 0,
-    0,
-    exampleTranslationInput.forms,
+  const exampleDemand=useMeasuredTranslationRows(showTranslation&&examplePlayerIndex===null);
+  const exampleKeys=exampleVideos.flatMap((ex,i)=>exampleSegments[i]!.map((_,j)=>JSON.stringify([ex.video.id,ex.video.matchLineIndex,i,j])));
+  const {translations:exampleText}=useDemandTranslations(
+    exampleTranslationInput.lines.map(line=>line.line),l1Lang.code,baseCode(l2Lang.code),
+    exampleTranslationInput.forms,exampleKeys,exampleDemand.visible,'subtitle-search',showTranslation&&examplePlayerIndex===null,
   );
+  const exampleTranslations=exampleText.map((line,i)=>line?{line,starttime:exampleTranslationInput.lines[i]!.starttime}:undefined) as SubtitleLine[];
+
 
 
   const handleCopy = useCallback(async (messageId: number) => {
@@ -1257,8 +1248,10 @@ export function AiExplanation({ onContextLemma, word, contextForm, contextText, 
                           ) : null}
                         </View>
                       )}
-                      {message.examples!.map((ex, i) => (
-                        <View key={ex.video.id}>
+                      {message.examples!.map((ex) => {
+                        const i=exampleVideos.indexOf(ex);
+                        const demandKey=JSON.stringify([ex.video.id,ex.video.matchLineIndex,i,0]);
+                        return <View key={demandKey} {...exampleDemand.rowProps(demandKey)}>
                           <SubsSearchRow
                             video={ex.video}
                             isActive={false}
@@ -1275,7 +1268,7 @@ export function AiExplanation({ onContextLemma, word, contextForm, contextText, 
                             </Text>
                           ) : null}
                         </View>
-                      ))}
+                      })}
                     </View>
                   )}
                 </View>

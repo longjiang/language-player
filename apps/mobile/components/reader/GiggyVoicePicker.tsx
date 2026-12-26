@@ -1,5 +1,7 @@
+import {useMeasuredTranslationRows,useTranslationViewport} from '@/components/TranslationDemandViewport';
+import {useTranslationDemandActive} from '@/hooks/use-translation-demand-active';
 import { useTranslationAccess } from '@/hooks/use-translation-access';
-import React,{useEffect,useMemo,useRef,useState,type ReactNode} from 'react';
+import React,{useCallback,useEffect,useMemo,useRef,useState,type ReactNode} from 'react';
 import { ActivityIndicator, ScrollView, Text, View } from 'react-native';
 import { useColorScheme } from 'nativewind';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -27,23 +29,28 @@ const energyIcons = Object.fromEntries((['light', 'dark'] as const).map(theme =>
 }));
 
 const human=(value:string)=>value.replaceAll('_',' ').replace(/^./u,ch=>ch.toLocaleUpperCase());
+const STATIC_VOICE_LABELS:Record<string,string>={'low':'reader_voice.energy_low','medium':'reader_voice.energy_medium','high':'reader_voice.energy_high','low energy':'reader_voice.energy_low','medium energy':'reader_voice.energy_medium','high energy':'reader_voice.energy_high','male':'reader_voice.gender_male','female':'reader_voice.gender_female','neutral':'reader_voice.gender_neutral','unknown':'reader_voice.gender_unknown'};
+const staticVoiceLabel=(value:string)=>STATIC_VOICE_LABELS[value.toLowerCase()];
 export function useVoiceLabels(values:string[],locale:string) {
-  const {ownerId,fetcher}=useTranslationAccess();
+  const {ownerId,fetcher}=useTranslationAccess('ui-label');
+  const focused=useTranslationDemandActive();
+  const t=useT();
   const [,rerender]=useState(0);
-  const signature=[...new Set(values.filter(Boolean).map(human))].sort().join('\u0000');
+  const signature=[...new Set(values.filter(v=>v&&!staticVoiceLabel(v)).map(human))].sort().join('\u0000');
   useEffect(()=>{
-    if(!ownerId||!signature||locale==='en')return;
+    if(!focused||!ownerId||!signature||locale==='en')return;
     const values=signature.split('\u0000').filter(v=>!labelsByLocale.has(`${ownerId}:${locale}:${v}`));
     if(!values.length)return;
     const controller=new AbortController();
     void translateTexts({texts:values,l1:locale,l2:'en',apiBaseUrl:PYTHON_API_URL,ownerId,fetcher,signal:controller.signal}).then(results=>{
       if(controller.signal.aborted||!results)return;
       values.forEach((v,i)=>{if(results[i])labelsByLocale.set(`${ownerId}:${locale}:${v}`,results[i]!);});
+      while(labelsByLocale.size>512)labelsByLocale.delete(labelsByLocale.keys().next().value!);
       rerender(v=>v+1);
     }).catch(()=>{});
     return()=>controller.abort();
-  },[locale,signature,ownerId,fetcher]);
-  return (value:string)=>(ownerId?labelsByLocale.get(`${ownerId}:${locale}:${human(value)}`):undefined)??human(value);
+  },[locale,signature,ownerId,fetcher,focused]);
+  return (value:string)=>staticVoiceLabel(value)?t(staticVoiceLabel(value)!):(ownerId?labelsByLocale.get(`${ownerId}:${locale}:${human(value)}`):undefined)??human(value);
 }
 const KEYS=['accent','gender','useCase','energy'] as const;
 const TITLES={accent:'Accent',gender:'Gender',useCase:'Speaking style',energy:'Energy'};
@@ -102,7 +109,14 @@ export function GiggyVoicePicker({language,rate,children}:{language:string;rate:
   const [voices,setVoices]=useState<GiggyVoice[]>([]),[loading,setLoading]=useState(false),[error,setError]=useState(false),[retry,setRetry]=useState(0);
   const [previewLoading,setPreviewLoading]=useState(false),[previewActive,setPreviewActive]=useState(false),[previewFailed,setPreviewFailed]=useState(false);
   const pending=useRef(false),list=useRef<ScrollView>(null);
-  const labels=useMemo(()=>[...Object.values(facets).flat(),...voices.flatMap(v=>[v.accent,v.gender,v.useCase,readerVoiceEnergyLabel(v.energy)]),...(selected?[selected.accent,selected.gender,selected.useCase,readerVoiceEnergyLabel(selected.energy)]:[])],[facets,voices,selected]);
+  const voiceViewport=useTranslationViewport();
+  const voiceScrollRef=useCallback((node:ScrollView|null)=>{list.current=node;voiceViewport.ref(node?.getNativeScrollRef()??null);},[voiceViewport.ref]);
+  const visibleVoices=useMeasuredTranslationRows(open&&availability.catalogAvailable,voiceViewport.viewport,40,10);
+  const labels=useMemo(()=>[
+    ...voices.filter(v=>visibleVoices.visible.includes(v.id)).flatMap(v=>[v.accent,v.gender,v.useCase]),
+    ...(effective?[effective.accent,effective.gender,effective.useCase]:[]),
+    ...(open&&filtersOpen?[filters.accent,filters.useCase].filter(Boolean):[]),
+  ],[voices,visibleVoices.visible,effective,open,filtersOpen,filters.accent,filters.useCase]);
   const localize=useVoiceLabels(labels,l1Lang.code);
   const tx=(value:string)=>FIXED[value]?t(FIXED[value]!):localize(value);
   const describe=(v:GiggyVoice)=>[v.accent,v.useCase,v.gender].filter(Boolean).map(localize).join(' · ');
@@ -181,9 +195,9 @@ export function GiggyVoicePicker({language,rate,children}:{language:string;rate:
         </View></View>)}
         {active>0&&<Pressable onPress={()=>{setOffset(0);updateFilters(EMPTY_FILTERS);}}><Text className="text-primary text-xs">{tx('Clear filters')}</Text></Pressable>}
       </View>}
-      <ScrollView ref={list} nestedScrollEnabled keyboardShouldPersistTaps="handled" style={{maxHeight:240}} onScroll={({nativeEvent})=>{if(nativeEvent.layoutMeasurement.height+nativeEvent.contentOffset.y>=nativeEvent.contentSize.height-100)more();}} scrollEventThrottle={80}>
+      <ScrollView ref={voiceScrollRef} onLayout={voiceViewport.invalidate} nestedScrollEnabled keyboardShouldPersistTaps="handled" style={{maxHeight:240}} onScroll={({nativeEvent})=>{voiceViewport.invalidate();if(nativeEvent.layoutMeasurement.height+nativeEvent.contentOffset.y>=nativeEvent.contentSize.height-100)more();}} scrollEventThrottle={80}>
         <Pressable className="flex-row items-center gap-2 px-2 py-2 rounded-md active:bg-muted" onPress={()=>choose(null)}><VoiceAvatar/><Text className="flex-1 text-sm text-foreground">{tx('System voice')}</Text>{!effective&&!automatic&&<Check size={16} color={ICON_PRIMARY}/>}</Pressable>
-        {voices.map(v=><Pressable accessibilityRole="button" accessibilityState={{selected:effective?.id===v.id}} accessibilityLabel={[v.name,readerVoiceEnergyLabel(v.energy)?localize(readerVoiceEnergyLabel(v.energy)):null,describe(v)].filter(Boolean).join(', ')} key={v.id} onPress={()=>choose(v)} className="flex-row items-center gap-2 px-2 py-2 rounded-md active:bg-muted"><VoiceAvatar voice={v}/><View className="flex-1 min-w-0"><Text className="text-sm text-foreground" numberOfLines={1}>{v.name}{v.recommended?' ('+tx('Suggested')+')':''}</Text>{voiceDetails(v)}</View>{effective?.id===v.id&&<Check size={16} color={ICON_PRIMARY}/>}</Pressable>)}
+        {voices.map(v=><Pressable accessibilityRole="button" accessibilityState={{selected:effective?.id===v.id}} accessibilityLabel={[v.name,readerVoiceEnergyLabel(v.energy)?localize(readerVoiceEnergyLabel(v.energy)):null,describe(v)].filter(Boolean).join(', ')} key={v.id} {...visibleVoices.rowProps(v.id)} onPress={()=>choose(v)} className="flex-row items-center gap-2 px-2 py-2 rounded-md active:bg-muted"><VoiceAvatar voice={v}/><View className="flex-1 min-w-0"><Text className="text-sm text-foreground" numberOfLines={1}>{v.name}{v.recommended?' ('+tx('Suggested')+')':''}</Text>{voiceDetails(v)}</View>{effective?.id===v.id&&<Check size={16} color={ICON_PRIMARY}/>}</Pressable>)}
         {loading&&<ActivityIndicator color={ICON_MUTED} />}
         {(!owner||error)&&<Text className="text-xs text-muted-foreground">{tx('Cloud voices are unavailable.')} {owner&&<Text onPress={()=>setRetry(v=>v+1)} className="text-primary">{tx('Retry')}</Text>}</Text>}
         {owner&&!loading&&!error&&!voices.length&&<Text className="text-xs text-muted-foreground">{tx('No matching voices.')}</Text>}

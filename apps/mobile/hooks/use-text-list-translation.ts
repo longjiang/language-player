@@ -1,3 +1,4 @@
+import {useTranslationDemandActive} from '@/hooks/use-translation-demand-active';
 import { useLayoutEffect } from 'react';
 import { useTranslationAccess } from '@/hooks/use-translation-access';
 import { useEffect, useState } from 'react';
@@ -27,14 +28,15 @@ export function useTextListTranslation(
   l2Code: string,
   enabled: boolean,
 ): string[] | null {
-  const { ownerId, fetcher } = useTranslationAccess();
+  const translationFocused=useTranslationDemandActive();
+  const { ownerId, fetcher } = useTranslationAccess('reader');
   const [translated, setTranslated] = useState<string[] | null>(null);
   // The array identity changes on every render; its text is what the request depends on.
   const signature = lines.join('\n');
 
   useLayoutEffect(() => { setTranslated(null); }, [ownerId]);
   useEffect(() => {
-    if (!ownerId || !enabled || lines.length === 0 || l1Code === l2Code) {
+    if (!translationFocused || !ownerId || !enabled || lines.length === 0 || l1Code === l2Code) {
       setTranslated(null);
       return;
     }
@@ -67,7 +69,7 @@ export function useTextListTranslation(
       controller.abort();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [signature, l1Code, l2Code, enabled, ownerId, fetcher]);
+  }, [signature, l1Code, l2Code, enabled, ownerId, fetcher, translationFocused]);
 
   return ownerId ? translated : null;
 }

@@ -1,3 +1,4 @@
+import { useMeasuredTranslationRows } from '@/components/TranslationDemandViewport';
 import { makeMobileSnippet } from '@/lib/saved-source-navigation';
 import React, { useMemo, useState } from 'react';
 import { View, Text, ActivityIndicator } from 'react-native';
@@ -35,7 +36,7 @@ const DEFAULT_VISIBLE = 3;
  */
 export function Collocations({ word, l2Code, l1Code = 'en', corpname = null, highlightForms = [] }: CollocationsProps) {
   const t = useT();
-  const [visible, setVisible] = useState(false);
+  const demand=useMeasuredTranslationRows(true);
   const [expanded, setExpanded] = useState<Set<number>>(new Set());
   const corpnameParam = corpname ? `&corpname=${encodeURIComponent(corpname)}` : '';
   const url = `${PYTHON_API_URL}/sketch-engine/collocations?word=${encodeURIComponent(word)}&l2=${l2Code.split('-')[0]}${corpnameParam}`;
@@ -45,28 +46,28 @@ export function Collocations({ word, l2Code, l1Code = 'en', corpname = null, hig
 
   // Flat list of collocation phrases (respects per-gramrel expansion) for
   // batch translation.
-  const flatTexts = useMemo(() => {
-    const texts: string[] = [];
-    if (!data) return texts;
+  const flatRows = useMemo(() => {
+    const rows: {key:string,text:string}[] = [];
+    if (!data) return rows;
     data.gramrels.forEach((gramrel, gramrelIndex) => {
       const words = (gramrel.words || []).filter((w) => w.cm || w.word);
       if (words.length === 0) return;
       const isExpanded = expanded.has(gramrelIndex);
       const visible = isExpanded ? words : words.slice(0, DEFAULT_VISIBLE);
-      for (const w of visible) {
+      visible.forEach((w,i)=>{
         const text = w.cm || w.word;
-        texts.push(stripSpaces ? text.replace(/ /g, '') : text);
-      }
+        rows.push({key:JSON.stringify([word,corpname,gramrelIndex,i]),text:stripSpaces ? text.replace(/ /g, '') : text});
+      });
     });
-    return texts;
-  }, [data, expanded, stripSpaces]);
+    return rows;
+  }, [data, expanded, stripSpaces, word, corpname]);
 
   const { translations } = useCorpusTranslations(
-    flatTexts,
+    flatRows.map(row=>row.text),
     l1Code.split('-')[0],
     l2Code.split('-')[0],
-    flatTexts.map(() => highlightForms),
-    visible,
+    flatRows.map(() => highlightForms),
+    flatRows.map(row=>row.key), demand.visible,
   );
 
   const toggleExpanded = (gramrelIndex: number) => {
@@ -99,7 +100,7 @@ export function Collocations({ word, l2Code, l1Code = 'en', corpname = null, hig
   }
 
   return (
-    <View className="gap-1" onLayout={() => setVisible(true)}>
+    <View className="gap-1">
       {data.gramrels.map((gramrel, gramrelIndex) => {
         const words = (gramrel.words || []).filter((w) => w.cm || w.word);
         if (words.length === 0) return null;
@@ -124,7 +125,7 @@ export function Collocations({ word, l2Code, l1Code = 'en', corpname = null, hig
                 const display = stripSpaces ? text.replace(/ /g, '') : text;
                 const translation = translations[flatIdx + wordIndex];
                 return (
-                  <View key={`${gramrel.name || gramrelIndex}-${w.word || w.cm || wordIndex}`} className="py-1">
+                  <View key={`${gramrel.name || gramrelIndex}-${w.word || w.cm || wordIndex}`} {...demand.rowProps(JSON.stringify([word,corpname,gramrelIndex,wordIndex]))} className="py-1">
                     <TextActionMenu
                       className="w-full"
                       text={display}

@@ -1,3 +1,4 @@
+import {useTranslationDemandActive} from '@/hooks/use-translation-demand-active';
 import { useLayoutEffect } from 'react';
 import { useTranslationAccess } from '@/hooks/use-translation-access';
 import React, { useState, useEffect } from 'react';
@@ -18,7 +19,8 @@ import { SliderRow } from '@/components/settings/SliderRow';
 import { SegmentedRow } from '@/components/settings/SegmentedRow';
 
 export function DisplaySettings() {
-  const { ownerId, fetcher } = useTranslationAccess();
+  const translationFocused=useTranslationDemandActive();
+  const { ownerId, fetcher } = useTranslationAccess('ui-label');
   const { l1Lang, l2Lang } = useLanguage();
   const {
     tokenizedText,
@@ -75,7 +77,7 @@ export function DisplaySettings() {
   useLayoutEffect(() => { setPreviewTranslation(''); }, [ownerId]);
   useEffect(() => {
     setPreviewTranslation('');
-    if (!ownerId || !previewText || !l2Settings.display.translation || !popupEnabled) {
+    if (!translationFocused || !ownerId || !previewText || !l2Settings.display.translation || !popupEnabled) {
       setPreviewTranslation('');
       return;
     }
@@ -93,7 +95,7 @@ export function DisplaySettings() {
     return () => {
       cancelled = true;
     };
-  }, [previewText, l1Lang.code, l2Lang.code, l2Settings.display.translation, popupEnabled, ownerId, fetcher]);
+  }, [previewText, l1Lang.code, l2Lang.code, l2Settings.display.translation, popupEnabled, ownerId, fetcher, translationFocused]);
 
   if (!loaded) return null;
 

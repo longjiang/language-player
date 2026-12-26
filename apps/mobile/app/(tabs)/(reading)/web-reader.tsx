@@ -1,3 +1,4 @@
+import {useTranslationViewport,useMeasuredTranslationRows} from '@/components/TranslationDemandViewport';
 import { useLayoutEffect } from 'react';
 import { useTranslationAccess } from '@/hooks/use-translation-access';
 import { makeMobileSource } from '@/lib/saved-source-navigation';
@@ -68,7 +69,7 @@ function faviconUrl(url: string): string {
 }
 
 export default function WebReaderScreen() {
-  const { ownerId, fetcher } = useTranslationAccess();
+  const { ownerId, fetcher } = useTranslationAccess('ui-label');
   const { l1Lang, l2Lang } = useLanguage();
   const { display, updateDisplay, tokenizedText, getL2, updateL2 } = useSettingsContext();
   const t = useT();
@@ -114,6 +115,8 @@ export default function WebReaderScreen() {
   const [imageAction, setImageAction] = useState<ReaderImageTarget | null>(null);
   const requestedTitleTranslationsRef = useRef(new Set<string>());
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [visibleHistoryTitles,setVisibleHistoryTitles]=useState<string[]>([]);
+  const reportHistoryTitles=useCallback((titles:string[])=>setVisibleHistoryTitles(prev=>JSON.stringify(prev)===JSON.stringify(titles)?prev:titles),[]);
   const [historyLanguageTotal, setHistoryLanguageTotal] = useState(0);
   /** Reader's current global block (for the TOC active-entry highlight). */
   const [currentBlockIndex, setCurrentBlockIndex] = useState<number | null>(null);
@@ -151,6 +154,7 @@ export default function WebReaderScreen() {
   }, [url, title]);
 
   const pagination = useEpubPagination({
+    canonicalTranslation: true,
     text,
     l1Code: l1Lang.code,
     l2Code: l2Lang.code,
@@ -235,12 +239,18 @@ export default function WebReaderScreen() {
   }, [readerActive, results, resetResultLayouts, resultChecks]);
   const [searching, setSearching] = useState(false);
   const input = readerInput(queryText);
-  const titleTexts = useMemo(() => {
-    const titles = new Set<string>();
-    for (const site of visitedSites) if (site.title) titles.add(site.title);
-    for (const item of results ?? []) if (item.title) titles.add(item.title);
-    return Array.from(titles);
-  }, [visitedSites, results]);
+  const titleViewport=useTranslationViewport();
+  const titleScrollRef=useCallback((node:ScrollView|null)=>titleViewport.ref(node?.getNativeScrollRef()??null),[titleViewport.ref]);
+  const visibleTitleRows=useMeasuredTranslationRows(showTranslation&&!readerActive&&!searching&&!historyOpen,titleViewport.viewport,80,10);
+  const titleTexts=useMemo(()=>{
+    if(historyOpen)return visibleHistoryTitles;
+    if(readerActive||searching)return[];
+    const visible=new Set(visibleTitleRows.visible);
+    return Array.from(new Set([
+      ...(results??[]).filter(item=>visible.has('result:'+item.url)).map(item=>item.title),
+      ...visitedSites.filter(item=>visible.has('history:'+item.url)).map(item=>item.title),
+    ].filter(Boolean)));
+  },[historyOpen,visibleHistoryTitles,readerActive,searching,visibleTitleRows.visible,results,visitedSites]);
 
   // Immersive reader chrome (same pattern as the mobile EPUB/image readers).
   useFocusEffect(useCallback(() => {
@@ -542,6 +552,7 @@ export default function WebReaderScreen() {
       totalHistoryLanguages={historyLanguageTotal}
       showTranslation={showTranslation}
       titleTranslations={titleTranslations}
+      onVisibleTitles={reportHistoryTitles}
       onLoad={handleLoadSite}
       onRename={handleRenameSite}
       onDelete={handleDeleteSite}
@@ -827,14 +838,17 @@ export default function WebReaderScreen() {
         )}
 
         <ScrollView
+          ref={titleScrollRef}
           className="flex-1"
           keyboardShouldPersistTaps="handled"
           scrollEventThrottle={100}
           onLayout={event => {
+            titleViewport.invalidate();
             resultScroll.current.height = event.nativeEvent.layout.height;
             reportVisibleResults();
           }}
           onScroll={event => {
+            titleViewport.invalidate();
             resultScroll.current = { y: event.nativeEvent.contentOffset.y, height: event.nativeEvent.layoutMeasurement.height };
             reportVisibleResults();
           }}
@@ -873,8 +887,10 @@ export default function WebReaderScreen() {
                   return (
                     <View
                       key={item.url}
+                      {...visibleTitleRows.rowProps('result:'+item.url)}
                       className="mb-3 rounded-xl border border-border bg-card"
                       onLayout={event => {
+                        visibleTitleRows.rowProps('result:'+item.url).onLayout();
                         const { y, height } = event.nativeEvent.layout;
                         resultLayouts.current.set(item.url, { y, height });
                         reportVisibleResults();
@@ -995,6 +1011,7 @@ export default function WebReaderScreen() {
                     {visitedSites.map(site => (
                       <Pressable
                         key={site.url}
+                        {...visibleTitleRows.rowProps('history:'+site.url)}
                         onPress={() => void handleLoad(site.url)}
                         className="flex-row items-start gap-2 rounded-md px-2 py-1.5 active:bg-muted"
                         accessibilityRole="button"

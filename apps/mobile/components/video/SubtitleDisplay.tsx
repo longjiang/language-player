@@ -108,6 +108,7 @@ export const SubtitleDisplay = React.memo(function SubtitleDisplay({ watch, show
     activeLineIndex,
     highlightFormsForLines,
     watch,
+    'watch',
   );
 
   // Merge translations into SyncedLine shape

@@ -1,3 +1,4 @@
+import {useTranslationDemandActive} from '@/hooks/use-translation-demand-active';
 import { useLayoutEffect } from 'react';
 import { useTranslationAccess } from '@/hooks/use-translation-access';
 import { useEffect, useState } from 'react';
@@ -23,12 +24,13 @@ export function useInstructionTranslation(
   l2Code: string,
   enabled: boolean,
 ): string | null {
-  const { ownerId, fetcher } = useTranslationAccess();
+  const translationFocused=useTranslationDemandActive();
+  const { ownerId, fetcher } = useTranslationAccess('reader');
   const [translated, setTranslated] = useState<string | null>(null);
 
   useLayoutEffect(() => { setTranslated(null); }, [ownerId]);
   useEffect(() => {
-    if (!ownerId || !enabled || !text || l1Code === l2Code) {
+    if (!translationFocused || !ownerId || !enabled || !text || l1Code === l2Code) {
       setTranslated(null);
       return;
     }
@@ -59,7 +61,7 @@ export function useInstructionTranslation(
       cancelled = true;
       controller.abort();
     };
-  }, [text, l1Code, l2Code, enabled, ownerId, fetcher]);
+  }, [text, l1Code, l2Code, enabled, ownerId, fetcher, translationFocused]);
 
   return ownerId ? translated : null;
 }

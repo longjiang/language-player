@@ -1,5 +1,6 @@
+import {useTranslationViewport,useMeasuredTranslationRows} from '@/components/TranslationDemandViewport';
 import { KeyboardAwareScrollView } from '@/components/ui/keyboard-aware-scroll-view';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useCallback, useState } from 'react';
 import { View, Text, Modal } from 'react-native';
 import { Pressable } from '@/components/ui/pressable';
 import { Input } from '@/components/ui/input';
@@ -15,6 +16,7 @@ interface VisitedSitesDialogProps {
   languageLabel: string;
   showTranslation?: boolean;
   titleTranslations?: Record<string, string>;
+  onVisibleTitles?: (titles:string[])=>void;
   totalHistoryLanguages: number;
   onLoad: (url: string) => void;
   onRename: (url: string, title: string) => Promise<void> | void;
@@ -31,6 +33,7 @@ export function VisitedSitesDialog({
   languageLabel,
   showTranslation = false,
   titleTranslations,
+  onVisibleTitles,
   totalHistoryLanguages,
   onLoad,
   onRename,
@@ -43,6 +46,14 @@ export function VisitedSitesDialog({
   const [editValue, setEditValue] = useState('');
   const [menuUrl, setMenuUrl] = useState<string | null>(null);
   const [confirmingClear, setConfirmingClear] = useState(false);
+  const viewport=useTranslationViewport();
+  const scrollRef=useCallback((node:import('react-native-keyboard-controller').KeyboardAwareScrollViewRef|null)=>viewport.ref(node?.getNativeScrollRef()??null),[viewport.ref]);
+  const demand=useMeasuredTranslationRows(open&&showTranslation&&!confirmingClear,viewport.viewport,80,10);
+  const signature=JSON.stringify(demand.visible);
+  useEffect(()=>{
+    const urls=new Set(demand.visible);
+    onVisibleTitles?.(open&&!confirmingClear?sites.filter(site=>urls.has(site.url)&&site.url!==editingUrl).map(site=>site.title):[]);
+  },[signature,sites,open,confirmingClear,editingUrl,onVisibleTitles]);
 
   useEffect(() => {
     if (!open) {
@@ -131,12 +142,12 @@ export function VisitedSitesDialog({
               {t('msg.no_visited_sites')}
             </Text>
           ) : (
-            <KeyboardAwareScrollView className="max-h-[70vh]" style={{ flexGrow: 0, flexShrink: 1 }} bottomOffset={16} keyboardShouldPersistTaps="handled">
+            <KeyboardAwareScrollView ref={scrollRef} onLayout={viewport.invalidate} onScroll={viewport.invalidate} scrollEventThrottle={80} className="max-h-[70vh]" style={{ flexGrow: 0, flexShrink: 1 }} bottomOffset={16} keyboardShouldPersistTaps="handled">
               <View className="p-2">
                 {sites.map((site) => {
                   const isEditing = editingUrl === site.url;
                   return (
-                    <View key={site.url} className="relative">
+                    <View key={site.url} {...demand.rowProps(site.url)} className="relative">
                       {menuUrl !== null && (
                         <Pressable
                           onPress={() => setMenuUrl(null)}
