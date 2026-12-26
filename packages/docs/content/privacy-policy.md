@@ -46,7 +46,7 @@ At Zero to Hero we consider privacy to be a very important matter and as such we
 
 * Account information: your name, email address, password, language preferences and learning level.
 * Learning data: saved words, phrases, review progress, notes, playlists, liked videos, watch history, books and reading progress.
-* Content you upload or create: custom media, EPUB files, and text you ask us to translate or explain.
+* Content you upload or create: custom media, EPUB and PDF files, images, and text you ask us to translate, explain or use in learning features.
 * Payment information: when you purchase a subscription, payment is processed by Stripe, PayPal, the Apple App Store or Google Play. We receive confirmation and subscription details, but we generally do not store your full card number.
 
 **Information collected automatically:**
@@ -86,9 +86,11 @@ We share personal information only with service providers who help us operate th
 
 * hosting and database providers, including Supabase;
 * payment processors, including Stripe, PayPal, the Apple App Store and Google Play;
-* translation and AI providers, including DeepSeek, when you use translation or AI explanation features;
+* translation, optical character recognition (OCR) and AI service providers, including DeepSeek and DeepInfra, when you use translation, AI explanation, vocabulary/review/test or image and document recognition features. We may send relevant text, subtitle excerpts and surrounding context, submitted images or PDF page images, and inputs needed for explanations or learning exercises, as applicable, to provide the requested feature;
 * analytics providers, including Google Analytics;
 * video platforms, including YouTube and Google, when you watch embedded videos.
+
+These service providers may process information outside Canada, including in the United States, where it may be subject to local laws. We use contractual and technical safeguards appropriate to the processing and seek to limit information shared to what is needed to provide the requested feature. Provider processing and retention practices are subject to their applicable terms and privacy policies; our own application caching and retention practices are separate. For more information, see [DeepInfra's Privacy Policy](https://deepinfra.com/privacy) and [DeepSeek's Privacy Policy](https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html).
 
 We will not use or disclose personal information for purposes other than that for which it was collected, unless it is with your consent, if it is permitted or required by law, or you violate our Terms of Use.
 
