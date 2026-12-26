@@ -717,6 +717,21 @@ upload the page. The popup may use its existing on-demand sentence
 translation; native page-wide translation/caching is a follow-up. Verify on iPad 10 at fit and zoom and on a rotated or cropped
 fixture; exercise margins, swipes and scans and check for stale results.
 
+### iPhone Page View single-word lookup (2026-12-26)
+
+Enable the same verified PDFKit single-word hit test on iPhone as on iPad.
+The previous iPad-only native guard returned no word on iPhone even though
+embedded-text and saved-word span geometry already worked there. This appeared
+as a non-interactive underlined page when reaching the physical page through a
+Review saved-source chip. Use the exact same native tap path after both a
+saved-source open and an ordinary shelf open; no special OCR, download or
+lookup call is needed. Blank taps, scans, page turns and zoom retain their
+existing behavior, including the 1.2-second bounded hit test. This change is
+limited to single-word lookup; iPhone multiword drag selection and Quick Gloss
+remain outside this follow-up. A fresh native binary is required; real iPhone
+verification at fit and zoom after a Review-source open remains a release QA
+step.
+
 ### Android Page View word lookup prototype
 
 Use the same mobile tap, highlight, and dictionary flow when the local

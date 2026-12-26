@@ -44,7 +44,9 @@ public final class PdfRenderModule: Module {
 
     /// Embedded text only. Coordinates are normalized to the rendered image (top left).
     AsyncFunction("wordAtPoint") { (uri: String, page: Int, x: Double, y: Double) throws -> [String: Any]? in
-      guard (0...1).contains(x), (0...1).contains(y), UIDevice.current.userInterfaceIdiom == .pad else { return nil }
+      // Single-word lookup uses the same verified PDFKit geometry on phones and tablets.
+      // Only the separate multiword range-selection interface remains iPad-only.
+      guard (0...1).contains(x), (0...1).contains(y) else { return nil }
       let doc = try self.document(for: uri)
       guard page >= 0, page < doc.pageCount, let pdfPage = doc.page(at: page) else { return nil }
       return Self.embeddedWord(on: pdfPage, at: CGPoint(x: x, y: y))

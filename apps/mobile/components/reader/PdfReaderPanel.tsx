@@ -320,7 +320,10 @@ export function PdfReaderPanel({
   }, [uri, currentPage, original, focused]);
   const selectedWord = focused && original && wordHit?.uri === uri && wordHit.page === currentPage ? wordHit : null;
   const handlePageTap = useCallback((point: PdfViewPoint | null) => {
-    if (!focused) return;
+    if (!focused) {
+      log(`[pdf] tap ignored page=${currentPage} focused=false`);
+      return;
+    }
     rangeRequest.current += 1;
     if (selectedRangeRef.current) {
       setTouchRange(null);
@@ -341,6 +344,7 @@ export function PdfReaderPanel({
     }
     void resolvePdfWordTap(point, () => lookupPdfWord(uri, currentPage, point)).then(hit => {
       if (request !== wordLookup.current) return;
+      log(`[pdf] word tap page=${currentPage} platform=${Platform.OS} tablet=${Platform.OS === 'ios' && Platform.isPad} hit=${!!hit}`);
       if (hit) setWordHit({ ...hit, page: currentPage, uri });
       else {
         setWordHit(null);
