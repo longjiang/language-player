@@ -15,6 +15,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { giggyReaderPilot,useReaderVoice,useReaderAvailability } from '@/lib/giggy-reader';
 import { VoiceAvatar } from './VoiceAvatar';
 import { ICON_MUTED,ICON_PRIMARY } from '@/lib/theme-colors';
+import { readerLogger } from '@/lib/logger';
 
 function LoadingRing(){
   const spin=useRef(new Animated.Value(0)).current;
@@ -38,7 +39,16 @@ export function ReaderSpeechPlaybackBar({language,playback,onClose,onInteract,me
   const playing=playback.state.playing;
   const loading=playing&&(playback.audioLoading||playback.waiting);
   return <>
-    <View accessible={false} className="flex-row items-center gap-1 rounded-full border border-border bg-card p-1">
+    {/* The pill owns its whole visible region, including gaps and disabled
+        controls. Deepest enabled Pressables claim first; the View only becomes
+        responder for otherwise-unclaimed touches. Guard both touch edges so
+        a late/unmount retarget cannot escape to the reader's blank-tap surface. */}
+    <View accessible={false} collapsable={false} pointerEvents="auto"
+      onStartShouldSetResponder={() => true}
+      onTouchStart={() => { readerLogger.log('[Reader] speech pill touch start'); onInteract?.(); }}
+      onTouchEnd={() => { readerLogger.log('[Reader] speech pill touch end'); onInteract?.(); }}
+      onTouchCancel={() => { readerLogger.log('[Reader] speech pill touch cancel'); onInteract?.(); }}
+      className="flex-row items-center gap-1 rounded-full border border-border bg-card p-1">
       {([
         [Speech,'setting.speech',()=>change(true),false],
         [ChevronLeft,'action.previous',()=>move(-1),playback.waiting],
@@ -47,7 +57,7 @@ export function ReaderSpeechPlaybackBar({language,playback,onClose,onInteract,me
         [X,'action.close',onClose??playback.close,false],
       ] as const).map(([Icon,label,onPress,disabled],i)=><Pressable key={i} accessibilityRole="button" accessibilityLabel={t(label)} accessibilityState={{disabled,busy:i===2&&loading}} disabled={disabled}
         className={`h-11 w-11 items-center justify-center rounded-full active:bg-muted ${i===0&&!avatar?'bg-muted':''}`}
-        onPressIn={()=>{expected.current=playback.state;}} onPress={()=>{onInteract?.();onPress();}}>
+        onPressIn={()=>{onInteract?.();expected.current=playback.state;}} onPress={()=>{onInteract?.();readerLogger.log(`[Reader] speech control ${label}`);onPress();}}>
         {i===2&&loading&&<LoadingRing/>}
         {i===0&&avatar?<VoiceAvatar voice={avatar}/>:<Icon size={22} color={ICON_MUTED}/>}
       </Pressable>)}

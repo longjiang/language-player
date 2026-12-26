@@ -2,7 +2,7 @@ import type {ReaderMediaMetadata} from '@/lib/reader-media-coordinator';
 import { router } from 'expo-router';
 import { useTranslationAccess } from '@/hooks/use-translation-access';
 import { readerPageVisibilityKey, resetReaderVisibility, recordReaderBlockLayout } from '@/lib/reader-page-visibility';
-import { deferReaderBlankTap, suppressReaderTap } from '@/lib/reader-tap-guard';
+import { deferReaderBlankTap, isReaderTapSuppressed, suppressReaderTap } from '@/lib/reader-tap-guard';
 import { MenuView } from '@/components/ui/menu-view';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -635,8 +635,11 @@ export function PaginatedReader({
     return () => cancelAnimationFrame(raf);
   }, [playback.state?.playing, activeSpeechGlobalIndex, activeSpeechRange?.start, activeSpeechRange?.end, pageOverflow, page]);
 
+  // The overlay is rendered after, and as a sibling of, TapSurfaceView.
+  // Keeping it outside the blank-tap Pressable's responder ancestry prevents
+  // native controls/pill gaps from toggling chrome. Only the pill is hit-testable.
   const speechControls = playback.state ? (
-    <View pointerEvents="box-none" className="absolute inset-x-0 z-30 items-center" style={{ bottom: speechBarBottom }}>
+    <View pointerEvents="box-none" className="absolute inset-x-0 items-center" style={{ bottom: speechBarBottom, zIndex: 30 }}>
       <ReaderSpeechPlaybackBar language={l2Code} playback={playback} mediaMetadata={mediaMetadata} onInteract={suppressReaderTap}/>
     </View>
   ) : null;
@@ -994,6 +997,7 @@ export function PaginatedReader({
     : undefined;
 
   return (
+    <View className="flex-1 relative">
     <TapSurfaceView tapSurface={tapSurface} onPress={onToggleChrome} style={containerStyle}>
       {textPending && <View className="flex-1" onLayout={handleViewportLayout}>{pendingContent}</View>}
       {!textPending && blocks && !hasMeasured && (
@@ -1050,8 +1054,6 @@ export function PaginatedReader({
           </GestureDetector>
         </View>
       )}
-
-      {speechControls}
 
       {/* Immersive metadata overlays — muted chapter title (top strip) and
           page count (bottom strip). Non-interactive, never reflow the book.
@@ -1291,6 +1293,8 @@ export function PaginatedReader({
         </View>
       )}
     </TapSurfaceView>
+    {speechControls}
+    </View>
   );
 }
 
@@ -1300,7 +1304,8 @@ export function PaginatedReader({
  * `tapSurface` is true — so blank-space taps, including the reserved strips
  * and the empty page area below the last paragraph, toggle the chrome — and
  * as a plain View otherwise. Deeper interactive Pressables (tokens, links,
- * bar controls) always win the touch.
+ * page controls) claim their own touches. Floating speech controls are a
+ * sibling, not descendants, of this surface.
  */
 function TapSurfaceView({
   tapSurface,
@@ -1317,7 +1322,16 @@ function TapSurfaceView({
   useEffect(() => () => cancelBlankTap.current?.(), [tapSurface, onPress]);
   const handleBlankTap = useCallback(() => {
     cancelBlankTap.current?.();
-    if (onPress) cancelBlankTap.current = deferReaderBlankTap(onPress);
+    if (isReaderTapSuppressed()) {
+      log('[Reader] blank-tap ignored — interactive overlay owns touch');
+      return;
+    }
+    if (onPress) {
+      cancelBlankTap.current = deferReaderBlankTap(() => {
+        log('[Reader] blank-tap confirmed — toggle chrome');
+        onPress();
+      });
+    }
   }, [onPress]);
   if (tapSurface) {
     return (

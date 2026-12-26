@@ -831,6 +831,16 @@ handlers/`toggleChrome` ignore taps inside the window. On web, taps are also
 ignored while any dialog overlay is still mounted (open or animating out),
 matching SPEC-085 §11.
 
+### Native speech-bar input isolation (2026-12-26)
+The shared `PaginatedReader` places `ReaderSpeechPlaybackBar` as a front-most
+sibling of `TapSurfaceView`, outside the latter’s blank-tap responder ancestry.
+The full-width overlay passes touches outside the pill through to the reader;
+the materialized pill claims gaps and disabled-control touches and arms the
+reader tap guard throughout the interaction (also before its Close action
+unmounts). This preserves the same bottom offset and thumbnail rail clearance
+for regular EPUB and fixed-layout EPUB/PDF Text View. The web group already
+stops outgoing click propagation. See SPEC-085 §5 and SPEC-150.
+
 ### Mobile file handling — UNIMPLEMENTED (removed)
 > **Status: unimplemented / removed.** The OS file-open feature was implemented
 > in `6ec2de25` but **discarded** because a Release (TestFlight) build

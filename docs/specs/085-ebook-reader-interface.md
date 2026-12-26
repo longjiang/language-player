@@ -66,6 +66,7 @@ The tap surface is the region in which a blank-space tap toggles the chrome. **I
 
 - **Word tokens** (tap → dictionary lookup) and **links** (internal book links, external URLs)
 - **Buttons and controls**: prev/next page chevrons, the page-number readout, the translation switch, the TOC button, the Search button, the close (✕) button, any header control (logo, nav links, search, menu)
+- **Floating Natural Reading speech pill**, including disabled controls and gaps within the pill; taps outside the pill still reach the normal tap surface (SPEC-150).
 - **Inputs** (search fields, etc.)
 - **Active text selection** (web: a tap while `window.getSelection()` is non-empty must not toggle; mobile: a long-press selection gesture must not toggle)
 - **The TOC/Search modals and their backdrops**, while open
@@ -92,6 +93,8 @@ A temporary debug switch paints the tap surface red (a dev-only class/style on t
 
 - **Web** (`paginated-reader.tsx`): move the immersive blank-tap click listener from `pager.viewportRef.current` to the reader's outermost padded container (the `relative … flex flex-col` element that carries `immersiveReserve` as padding). It spans the full reader area including both strips. The existing guards stay: ignore when text is selected; `closest('a, button, input, textarea, select, [contenteditable="true"]')` excludes interactive elements. The existing post-drag click suppression on the viewport is registered in the capture phase, so it still stops the container-level listener after a flick (§7.2 of SPEC-077's behavior, already implemented).
 - **Mobile** (`PaginatedReader.tsx`): when `immersive && onToggleChrome`, make the **root of the padded container** the tap surface instead of wrapping only the visible blocks: a single `Pressable` around the whole padded container (or a full-screen `Pressable` at the bottom of its z-order with the `ScrollView` above it). Nested `Pressable`s (tokens, links, chevrons, switch, TOC/Search) claim their own touches; the `ScrollView` claims movement (canceling the press on a swipe), so blank areas — including below the last paragraph — land on the surface. Keep the overlays and measuring view `pointerEvents="none"`.
+
+- **Mobile speech controls (2026-12-26):** keep the floating pill above, and outside the responder ancestry of, the full-area blank-tap Pressable. The full-width overlay uses `box-none`, the actual pill is an explicit interactive native view, and touch start/end/cancel guard any deferred blank tap without affecting the normal outside surface. This also applies when fixed-layout EPUB Text View is hosted by the shared PDF text renderer.
 
 ## 6. Geometry: the two strips and the clearance rules
 

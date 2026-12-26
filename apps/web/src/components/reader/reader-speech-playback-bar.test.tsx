@@ -59,3 +59,19 @@ it('shows a visible limit notice once without changing the saved voice',()=>{
     view.unmount();
   } finally {giggy.selectGiggyReaderVoice(null);vi.restoreAllMocks();}
 });
+
+it('keeps clicks in the whole speech pill from reaching reader chrome; outside taps still propagate',()=>{
+  const toggleChrome=vi.fn();
+  const close=vi.fn();
+  const playback={state:{id:'one',text:'Hola.',page:0,playing:false},waiting:true,audioLoading:false,toggle:vi.fn(),close,move:vi.fn()} as unknown as ReaderPlayback;
+  const view=render(<div onClick={toggleChrome}>
+    <ReaderSpeechPlaybackBar playback={playback} onSettings={vi.fn()} language="es"/>
+    <div data-testid="blank-page">Page</div>
+  </div>);
+  act(()=>view.getByRole('group').click()); // gaps and disabled controls hit the pill
+  act(()=>view.getByRole('button',{name:'action.close'}).click());
+  expect(close).toHaveBeenCalledOnce();
+  expect(toggleChrome).not.toHaveBeenCalled();
+  act(()=>view.getByTestId('blank-page').click());
+  expect(toggleChrome).toHaveBeenCalledOnce();
+});
