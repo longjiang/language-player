@@ -1,6 +1,6 @@
 'use client';
 
-import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { SavedWordContext } from '@langplayer/shared';
 import { buildPlaybackVideoFromContext, describeSavedWordSource, formatSavedSourceDate, formatSavedSourceEpisode, legacySavedSourceLabel, splitSavedContextEmphasis } from '@langplayer/shared';
 import { ArrowUpRight, BookOpen, ChevronRight, Clapperboard, FileText, Globe, Image, LoaderCircle, NotebookPen, Play } from 'lucide-react';
@@ -66,6 +66,54 @@ function SourceTextFlow({title,metadata,icons}:{title:string;metadata:string;ico
   </span>;
 }
 
+/** The compact saved occurrence retains its two-line preview until explicitly
+ * expanded. An unclamped probe remeasures the same styled literal spans. */
+function CompactSavedContextSentence({text,form,lang}:{text:string;form:string;lang:string}) {
+  const t=useT();
+  const id=useId();
+  const probe=useRef<HTMLParagraphElement>(null);
+  const [overflow,setOverflow]=useState(false);
+  const [expanded,setExpanded]=useState(false);
+  const sentenceStyle='text-sm leading-snug font-normal italic text-foreground';
+  const spans=splitSavedContextEmphasis(text,form).map((part,index)=>part.emphasis?
+    <b key={index} className="font-bold">{part.text}</b>:<Fragment key={index}>{part.text}</Fragment>);
+  useLayoutEffect(()=>{
+    const node=probe.current;
+    if(!node)return;
+    const measure=()=>{
+      const lineHeight=parseFloat(getComputedStyle(node).lineHeight);
+      if(!Number.isFinite(lineHeight)||lineHeight<=0)return;
+      const clipped=node.getBoundingClientRect().height>2*lineHeight+1;
+      setOverflow(clipped);
+      if(!clipped)setExpanded(false);
+    };
+    measure();
+    const observer=typeof ResizeObserver==='function'?new ResizeObserver(measure):undefined;
+    observer?.observe(node);
+    window.addEventListener('resize',measure);
+    document.fonts?.addEventListener?.('loadingdone',measure);
+    return()=>{
+      observer?.disconnect();
+      window.removeEventListener('resize',measure);
+      document.fonts?.removeEventListener?.('loadingdone',measure);
+    };
+  },[text,form,lang]);
+  return <div className="flex min-w-0 flex-col gap-1.5 pb-1">
+    <span aria-hidden className="block h-px w-6 self-start bg-muted-foreground/40"/>
+    <div className="relative min-w-0">
+      <p ref={probe} aria-hidden="true" lang={lang} dir="auto" data-testid="compact-saved-context-probe"
+        className={sentenceStyle+' invisible pointer-events-none absolute inset-x-0 top-0'}>{spans}</p>
+      <p id={id} lang={lang} dir="auto" data-testid="compact-saved-context-sentence"
+        className={sentenceStyle+(expanded?'':' line-clamp-2')} title={text}>{spans}</p>
+    </div>
+    {overflow&&<button type="button" aria-expanded={expanded} aria-controls={id}
+      className="self-start min-h-9 text-start text-sm font-medium text-highlight-foreground"
+      onClick={event=>{event.stopPropagation();setExpanded(value=>!value);}}>
+      {t(expanded?'action.show_less':'action.show_more')}
+    </button>}
+  </div>;
+}
+
 export function SavedWordSource({context,date,className='',showDate=true,review=false,compactSentence}:SavedWordSourceProps) {
   const { l1,l2 }=useLanguage();const t=useT();
   const {data:session,status}=useSession();
@@ -117,7 +165,9 @@ export function SavedWordSource({context,date,className='',showDate=true,review=
     return()=>{active=false;};
   },[cloudImageId,cloudImageKey,owner,review,compactSentence==null]);
   const kind=legacyUnknown&&resolved&&resolveKey===key?resolved.kind:info.kind;
-  const plainSentence=compactSentence&&<div className="flex min-w-0 flex-col gap-1.5 pb-1"><span aria-hidden className="block h-px w-6 self-start bg-muted-foreground/40"/><p lang={l2.code} dir="auto" className="text-sm leading-snug font-normal italic text-foreground line-clamp-2" title={compactSentence}>{splitSavedContextEmphasis(compactSentence,context.form).map((segment,index)=>segment.emphasis?<b key={index} className="font-bold">{segment.text}</b>:<Fragment key={index}>{segment.text}</Fragment>)}</p></div>;
+  const plainSentence=compactSentence&&<CompactSavedContextSentence
+    key={JSON.stringify([compactSentence,context.form,l2.code])}
+    text={compactSentence} form={context.form} lang={l2.code}/>;
   if(kind==='text'){
     const label=legacySavedSourceLabel(context);
     if(!label)return plainSentence||null;

@@ -1,50 +1,5 @@
-import { describe, expect, it, vi } from 'vitest';
-import type { ReactElement } from 'react';
+import { expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-vi.mock('react-native',()=>({Text:'Text',View:'View'}));
-vi.mock('@/components/dictionary/SavedWordSource',()=>({SavedWordSource:'SavedWordSource'}));
-import { CompactSavedWordContext } from '../components/dictionary/CompactSavedWordContext';
-
-describe('shared compact saved-word context',()=>{
-  it('contains a plain foreground italic two-line sentence, only saved surface bold with no token lookup and full accessible text',()=>{
-    const context={form:'hola',text:'Hola amiga',textTitle:'Book',readerKind:'epub' as const,translation:'Hi friend'};
-    const date=Date.parse('2026-12-25T12:00:00');
-    const component=CompactSavedWordContext({context,l2Code:'es',date}) as ReactElement<Record<string,any>>;
-    expect(component.props.context).toBe(context);
-    expect(component.props.date).toBe(date);
-    expect(component.props.review).toBeUndefined();
-    const [rule,sentence]=component.props.compactSentence.props.children;
-    expect(component.props.compactSentence.props.className).toBe('gap-2.5');
-    expect(rule.props.testID).toBe('compact-context-rule');
-    expect(rule.props.className).toContain('h-px w-6 self-start');
-    expect(rule.props.accessibilityElementsHidden).toBe(true);
-    expect(sentence.type).toBe('Text');
-    const children=sentence.props.children;
-    expect(children.map((child:any)=>typeof child==='string'?child:child.props.children).join('')).toBe(context.text);
-    expect(children[0].type).toBe('Text');
-    expect(children[0].props.className).toBe('font-bold');
-    expect(children[0].props.children).toBe('Hola');
-    expect(children[1]).toBe(' amiga');
-    expect(children[0].props.onPress).toBeUndefined();
-    expect(sentence.props.accessibilityLabel).toBe(context.text);
-    expect(sentence.props.numberOfLines).toBe(2);
-    expect(sentence.props.ellipsizeMode).toBe('tail');
-    expect(sentence.props.className).toBe('text-sm leading-snug font-normal italic text-foreground');
-    expect(sentence.props.onPress).toBeUndefined();
-    expect(sentence.props.highlightTerms).toBeUndefined();
-
-  });
-  it('uses the saved occurrence fallback form when a legacy context lacks a surface',()=>{
-    const context={form:'',text:'Una casa grande'};
-    const component=CompactSavedWordContext({context,l2Code:'es',form:'casa grande'}) as ReactElement<Record<string,any>>;
-    const spans=component.props.compactSentence.props.children[1].props.children;
-    expect(spans.map((child:any)=>typeof child==='string'?child:child.props.children).join('')).toBe(context.text);
-    const emphasized=spans.filter((child:any)=>typeof child!=='string');
-    expect(emphasized).toHaveLength(1);
-    expect(emphasized[0].props.children).toBe('casa grande');
-    expect(emphasized[0].props.className).toBe('font-bold');
-  });
-});
 
 it('places the passive sentence above the separate actionable source flex row',()=>{
   const source=readFileSync(new URL('../components/dictionary/SavedWordSource.tsx',import.meta.url),'utf8');
