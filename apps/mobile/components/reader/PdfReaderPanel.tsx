@@ -1,3 +1,4 @@
+import type {ReaderMediaMetadata} from '@/lib/reader-media-coordinator';
 import { bookSource, findSavedQuote } from '@/lib/saved-source-navigation';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -75,6 +76,7 @@ export interface PdfReaderPanelProps {
   fileName: string;
   /** Actual book title for an illustrated EPUB; never a page/chapter label. */
   sourceTitle?:string;
+  mediaMetadata?:ReaderMediaMetadata;
   /** Stable book key for the local Re-recognize budget ("<bookId>:<page>"). */
   sourceId: string;
   sourceSha256?: string;
@@ -121,7 +123,7 @@ export function PdfReaderPanel({
   uri,
   fixedLayout,
   fileName,
-  sourceTitle,
+  sourceTitle, mediaMetadata,
   sourceId,
   sourceSha256,
   sourceLocal,
@@ -280,7 +282,7 @@ export function PdfReaderPanel({
   const [phraseLookup, setPhraseLookup] = useState<(PdfEmbeddedRange & { page: number; uri: string; end?: number }) | null>(null);
   const rangeRequest = useRef(0);
   const lastRangeMove = useRef(0);
-  const { speak, stop, isSpeaking } = useSpeech();
+  const { speak, stop, isSpeaking } = useSpeech(undefined,true);
   const playback = useReaderPlayback(speak, stop, l2Lang.code);
   const closePlayback = playback.close;
   useEffect(() => { if (original || !focused || ocrFailure) closePlayback(); }, [original, focused, ocrFailure, closePlayback]);
@@ -588,6 +590,7 @@ export function PdfReaderPanel({
     return (
       <View className="min-h-0 flex-1">
         <PaginatedReader
+          mediaMetadata={mediaMetadata}
           playback={playback}
           pendingContent={pendingContent}
           prepareSpeechPage={async index => !!(await recognizePage(index + 1, false)).trim()}

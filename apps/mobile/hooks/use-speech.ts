@@ -33,7 +33,7 @@ import {
  * L2, speak() does nothing beyond a warning: the OS default voice would read
  * e.g. Japanese text with English phonetics.
  */
-export function useSpeech(languageCode?: string) {
+export function useSpeech(languageCode?: string,continuousReading=false) {
   const { getL2, loaded } = useSettingsContext();
   const { l2Lang } = useLanguage();
   const { user } = useAuth();
@@ -70,7 +70,8 @@ export function useSpeech(languageCode?: string) {
 
   /** Speak text in the given language, using the saved voice + rate. */
   const speak = useCallback((text: string, langCode: string, fallbackRate?: number, callbacks?: ReaderSpeechCallbacks) => {
-    stopSpeech();
+    const reader=continuousReading&&!!callbacks;
+    stopSpeech(reader);
     const useCloud = callbacks && owner && !offline && !isOfflineModeEnabled() && giggyReaderPilot(langCode) && eligibleGiggyText(text) && readerCanAttemptCloud(owner, langCode);
     let started = false;
     const options: Speech.SpeechOptions = {
@@ -95,9 +96,9 @@ export function useSpeech(languageCode?: string) {
     };
 
     const launch = () => {
-      void playSpeech(text, options).catch(() => callbacks?.onInterrupted());
+      void playSpeech(text, options,reader).catch(() => callbacks?.onInterrupted());
       if (!callbacks) return;
-      const session = captureReaderSpeechSession(() => started, callbacks.onInterrupted);
+      const session = captureReaderSpeechSession(() => started, callbacks.onInterrupted,reader);
       return {
         pause: () => {
           const paused = session.pause();
@@ -143,15 +144,15 @@ export function useSpeech(languageCode?: string) {
     };
     if (callbacks && owner && useCloud) {
       setIsSpeaking(true);
-      return startGiggyReaderSpeech(owner, langCode, text, getReaderVoice(owner,langCode), rate ?? fallbackRate ?? 1, callbacks, setIsSpeaking, nativeFallback);
+      return startGiggyReaderSpeech(owner, langCode, text, getReaderVoice(owner,langCode), rate ?? fallbackRate ?? 1, callbacks, setIsSpeaking, nativeFallback,reader);
     }
     return nativeFallback();
-  }, [voiceURI, rate, owner, offline]);
+  }, [voiceURI, rate, owner, offline,continuousReading]);
 
   const stop = useCallback(() => {
-    stopSpeech();
+    stopSpeech(continuousReading);
     setIsSpeaking(false);
-  }, []);
+  }, [continuousReading]);
 
   return { speak, stop, isSpeaking, settings: { voiceURI, rate } };
 }

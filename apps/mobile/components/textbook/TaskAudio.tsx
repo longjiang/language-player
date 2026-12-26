@@ -3,6 +3,7 @@ import { useVideoPlayer } from 'expo-video';
 import { audioTracksIn, createAssetResolver, type Task } from '@langplayer/textbooks';
 import { ASSET_BASE_URL } from '@/lib/asset-url';
 import { log } from '@/lib/logger';
+import { interruptActiveReaderMedia } from '@/lib/reader-media-controls';
 
 /**
  * Task audio playback (SPEC-095).
@@ -93,6 +94,7 @@ export function TaskAudioProvider({
       return;
     }
     try {
+      interruptActiveReaderMedia();
       player.play();
     } catch (err) {
       log('[LP Mobile] Textbook: audio play rejected', err);

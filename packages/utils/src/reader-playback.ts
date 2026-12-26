@@ -70,6 +70,8 @@ interface Controls {
   startFirst(expectedPage: number): void;
   startBlock(blockId: string, offset?: number): void;
   pause(): void;
+  resume(): void;
+  interrupt(): void;
   toggle(): void;
   move(direction: -1 | 1, completed?: boolean, expected?: State): void;
   requestTurn(page: ReaderSpeechPage, direction: -1 | 1, playing: boolean, automatic?: boolean): void;
@@ -243,6 +245,21 @@ export function useReaderPlayback(speak: Speak, stop: () => void, language: stri
       else {
         generation.current++;
         cancelUtterance(true);
+      }
+    },
+    resume() {
+      if (current.current && !current.current.playing) controls.current.toggle();
+    },
+    interrupt() {
+      const active = current.current;
+      if (!active) return;
+      // Keep the same sentence/boundary but discard an interrupted native
+      // utterance, so OS auto-resume cannot speak after a call/headset loss.
+      const hadUtterance = !gap.current && !pending.current;
+      controls.current.pause();
+      if (hadUtterance && session.current) {
+        generation.current++;
+        cancelUtterance(false);
       }
     },
     toggle() {

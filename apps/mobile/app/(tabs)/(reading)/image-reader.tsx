@@ -372,7 +372,7 @@ export default function ImageReaderScreen() {
   const [notice, setNotice] = useState<string | null>(null);
   /** Immersive reader chrome: hidden by default, toggled by tapping blank space. */
   const [original, setOriginal] = useState(false);
-  const readerSpeech = useSpeech();
+  const readerSpeech = useSpeech(undefined,true);
   const playback = useReaderPlayback(readerSpeech.speak, readerSpeech.stop, l2Lang.code);
   const closePlayback = playback.close;
   useEffect(() => { if (original || !currentId) closePlayback(); }, [original, currentId, closePlayback]);

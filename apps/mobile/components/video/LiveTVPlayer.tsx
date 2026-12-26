@@ -1,3 +1,4 @@
+import {interruptActiveReaderMedia} from '@/lib/reader-media-controls';
 import React, { useCallback, useRef, useImperativeHandle, forwardRef, useState, useEffect } from 'react';
 import { View, Text, ActivityIndicator } from 'react-native';
 import { Pressable } from '@/components/ui/pressable';
@@ -72,6 +73,7 @@ export const LiveTVPlayer = forwardRef<LiveTVPlayerHandle, LiveTVPlayerProps>(
     // Listen to player events
     useEffect(() => {
       const onPlayingChange = player.addListener('playingChange', (p) => {
+        if(p.isPlaying)interruptActiveReaderMedia();
         setIsPlaying(p.isPlaying);
         // Live streams can emit a ready/playing status without a matching
         // statusChange after loading; clear the spinner as soon as playback

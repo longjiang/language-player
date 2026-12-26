@@ -1,3 +1,4 @@
+import type {ReaderMediaMetadata} from '@/lib/reader-media-coordinator';
 import { router } from 'expo-router';
 import { useTranslationAccess } from '@/hooks/use-translation-access';
 import { readerPageVisibilityKey, resetReaderVisibility, recordReaderBlockLayout } from '@/lib/reader-page-visibility';
@@ -81,6 +82,7 @@ const FLICK_VELOCITY = 800;
 
 interface PaginatedReaderProps {
   playback?: ReaderPlayback;
+  mediaMetadata?:ReaderMediaMetadata;
   prepareSpeechPage?: (page: number) => Promise<boolean>;
   /** Exact first sentence of the immediate next measured logical page. */
   nextPageFirstSentences?: readonly string[];
@@ -231,7 +233,7 @@ interface PaginatedReaderProps {
 }
 
 export function PaginatedReader({
-  playback: externalPlayback,
+  playback: externalPlayback, mediaMetadata,
   prepareSpeechPage,
   nextPageFirstSentences,
   blocks, visibleBlocks: visibleBlocksProp, page = 0, totalPages = 1,
@@ -573,7 +575,7 @@ export function PaginatedReader({
   const [readerChromeHeight, setReaderChromeHeight] = useState(0);
   const speechBarBottom = bottomPanel && (!immersive || chromeVisible)
     ? Math.max(72, readerChromeHeight + 16) : 72;
-  const speech = useSpeech(l2Code);
+  const speech = useSpeech(l2Code,true);
   const localPlayback = useReaderPlayback(speech.speak, speech.stop, l2Code);
   const playback = externalPlayback ?? localPlayback;
   const { updatePage: updateSpeechPage, detach: detachSpeechPage } = playback;
@@ -635,7 +637,7 @@ export function PaginatedReader({
 
   const speechControls = playback.state ? (
     <View pointerEvents="box-none" className="absolute inset-x-0 z-30 items-center" style={{ bottom: speechBarBottom }}>
-      <ReaderSpeechPlaybackBar language={l2Code} playback={playback} onInteract={suppressReaderTap}/>
+      <ReaderSpeechPlaybackBar language={l2Code} playback={playback} mediaMetadata={mediaMetadata} onInteract={suppressReaderTap}/>
     </View>
   ) : null;
 

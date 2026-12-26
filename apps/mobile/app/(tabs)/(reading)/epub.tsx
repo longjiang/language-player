@@ -950,6 +950,7 @@ export default function EpubReaderScreen() {
       <View className="flex-1">
         {epub.pdfDoc ? (
           <PdfReaderPanel
+            mediaMetadata={{title:openMeta?.bookTitle||epub.pdfDoc.title||openMeta?.title||epub.pdfDoc.fileName,coverUri:openMeta?.coverUrl}}
             key={JSON.stringify([epub.pdfDoc.id,sourceForOpenPdf?.routeToken])}
             uri={epub.pdfDoc.uri}
             fixedLayout={epub.pdfDoc.fixedLayout}
@@ -975,6 +976,7 @@ export default function EpubReaderScreen() {
           />
         ) : (
           <PaginatedReader
+          mediaMetadata={{title:openMeta?.bookTitle||epub.epubTitle||openMeta?.title||epub.fileName||'Language Player',coverUri:epub.coverUrl||openMeta?.coverUrl}}
           blocks={pagination.blocks}
           visibleBlocks={pagination.visibleBlocks}
           nextPageFirstSentences={pagination.nextPageFirstSentences}

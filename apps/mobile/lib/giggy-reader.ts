@@ -1,5 +1,6 @@
+import {configureSpeechAudio} from '@/lib/reader-media-audio';
 import { useEffect, useState } from 'react';
-import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from 'expo-audio';
+import { createAudioPlayer, type AudioPlayer } from 'expo-audio';
 import { File, Paths } from 'expo-file-system';
 import * as SecureStore from 'expo-secure-store';
 import { blockedReaderVoice, READER_SPEECH_LOOKAHEAD, ReaderSpeechRequestError, readerSpeechRequestError, type ReaderSpeechCallbacks, type ReaderSpeechSession } from '@langplayer/utils';
@@ -269,7 +270,7 @@ export function stopGiggyReaderSpeech() {const old=ongoing;ongoing=null;old?.can
 
 /** One native player and disposable cache file per utterance; in-flight generation
  * can be paused and resumed without starting another paid request. */
-export function startGiggyReaderSpeech(owner:string,language:string,text:string,initialVoice:GiggyVoice|null,rate:number,callbacks:ReaderSpeechCallbacks,speaking:(v:boolean)=>void,fallback?:()=>ReaderSpeechSession|void):ReaderSpeechSession {
+export function startGiggyReaderSpeech(owner:string,language:string,text:string,initialVoice:GiggyVoice|null,rate:number,callbacks:ReaderSpeechCallbacks,speaking:(v:boolean)=>void,fallback?:()=>ReaderSpeechSession|void,continuousReader=false):ReaderSpeechSession {
   stopGiggyReaderSpeech();
   const controller=new AbortController();
   let player:AudioPlayer|null=null;
@@ -316,7 +317,7 @@ export function startGiggyReaderSpeech(owner:string,language:string,text:string,
       if(!voice)throw new Error('System voice selected');
       const audio=await fetchAudio(owner,language,text,voice,controller.signal);
       if(closed)return;
-      await setAudioModeAsync({playsInSilentMode:true,interruptionMode:'mixWithOthers'});
+      await configureSpeechAudio(continuousReader,true);
       if(closed)return;
       file=new File(Paths.cache,`lp-reader-voice-${Date.now()}-${++serial}.mp3`);file.create();file.write(audio);
       clearTimer();
@@ -327,6 +328,7 @@ export function startGiggyReaderSpeech(owner:string,language:string,text:string,
         if(status.error){finish(false,true);return;}
         if(status.isLoaded&&paused)clearTimer();
         if(status.didJustFinish){finish(started&&!paused);return;}
+        if(continuousReader&&started&&!paused&&status.isLoaded&&!status.playing&&!status.isBuffering&&status.timeControlStatus==='paused'&&status.duration>0&&status.currentTime<status.duration-0.15){finish(false);return;}
         if(status.playing&&!paused){
           if(!started){started=true;clearTimer();const key=selectionKey(owner,language);const transient=transientUnavailable.delete(key);const limited=usageLimited.delete(key);if(transient||limited)listeners.forEach(fn=>fn());}
           if(!prefetchStarted){prefetchStarted=true;const version=++prefetchVersion;void warmNextSentences(owner,language,callbacks.nextTexts??[],voice,()=>!closed&&!paused&&version===prefetchVersion);}

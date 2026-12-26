@@ -491,7 +491,10 @@ supply.
   a visibility event or final media data from arriving; continuity is not
   promised. The recording control advises keeping the screen open. Android
   retains ordinary microphone access and does not declare foreground services
-  for recording or unused Expo Audio lock-screen playback controls.
+  for recording or unused Expo Audio lock-screen playback controls. SPEC-150's
+  native continuous-reading media session adds iOS audio playback capability
+  only; speaking takes still end when backgrounded, no background microphone
+  recording or Android media foreground service is added.
 - **Web records to a Blob, then uploads it in 2 MiB parts** when the student stops. A
   closed tab before that loses the take, and the control says so before recording
   starts. Uploading *while* recording is deferred: the parts endpoint wants a known

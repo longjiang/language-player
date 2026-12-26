@@ -1,3 +1,4 @@
+import {interruptActiveReaderMedia} from '@/lib/reader-media-controls';
 import React, { useCallback, useRef, useImperativeHandle, forwardRef, useState, useEffect } from 'react';
 import { View, ActivityIndicator, Text, Linking, useWindowDimensions } from 'react-native';
 import { Pressable } from '@/components/ui/pressable';
@@ -205,6 +206,7 @@ export const YouTubePlayer = forwardRef<YouTubePlayerHandle, YouTubePlayerProps>
     }), []);
 
     const handleStateChange = useCallback((state: string) => {
+      if(state==='playing')interruptActiveReaderMedia();
       onStateChangeRef.current?.(state);
       if (state === 'playing' || state === 'paused') setPlayRequest(state === 'playing');
       setPlayerState(state);

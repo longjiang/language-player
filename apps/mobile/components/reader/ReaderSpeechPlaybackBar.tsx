@@ -1,3 +1,5 @@
+import {useReaderMediaSession} from '@/hooks/use-reader-media-session';
+import type {ReaderMediaMetadata} from '@/lib/reader-media-coordinator';
 import React,{useEffect,useRef,useState} from 'react';
 import { Animated,Easing,ScrollView,View } from 'react-native';
 import Toast from 'react-native-toast-message';
@@ -19,13 +21,14 @@ function LoadingRing(){
   useEffect(()=>{const loop=Animated.loop(Animated.timing(spin,{toValue:1,duration:850,easing:Easing.linear,useNativeDriver:true}));loop.start();return()=>loop.stop();},[spin]);
   return <Animated.View pointerEvents="none" style={{position:'absolute',width:42,height:42,borderRadius:21,borderWidth:2,borderColor:'rgba(128,128,128,.25)',borderTopColor:ICON_PRIMARY,transform:[{rotate:spin.interpolate({inputRange:[0,1],outputRange:['0deg','360deg']})}]}}/>;
 }
-export function ReaderSpeechPlaybackBar({language,playback,onClose,onInteract}:{language:string;playback:ReaderPlayback;onClose?:()=>void;onInteract?:()=>void}){
+export function ReaderSpeechPlaybackBar({language,playback,onClose,onInteract,mediaMetadata}:{language:string;playback:ReaderPlayback;onClose?:()=>void;onInteract?:()=>void;mediaMetadata?:ReaderMediaMetadata}){
   const t=useT();const {user}=useAuth();
   const offline=useEffectiveOffline();const enhanced=!offline&&giggyReaderPilot(language);const voice=useReaderVoice(user?.id,language);
   const availability=useReaderAvailability(user?.id,language);
   const avatar=enhanced&&availability.cloudAvailable?voice:null;
   const speech=useSpeech(language);
   const [settingsOpen,setSettingsOpen]=useState(false);
+  useReaderMediaSession(playback,{enabled:!settingsOpen,metadata:mediaMetadata});
   const expected=useRef<typeof playback.state>(null);
   const change=(open:boolean)=>{if(open)playback.pause();else speech.stop();setSettingsOpen(open);};
   const move=(direction:-1|1)=>{const current=expected.current??playback.state;expected.current=null;playback.move(direction,false,current);};

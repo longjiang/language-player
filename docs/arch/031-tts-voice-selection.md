@@ -203,3 +203,27 @@ stale-preferred fallback, and no-match → null.
 ## Enhanced reader voice provider (2026-12-24)
 
 The system voice ranking above remains authoritative for device pronunciation and offline/fallback. Continuous reading additionally has a local-development Giggy provider; see [SPEC-150](../specs/150-continuous-reading-speech.md) for the complete selection, playback, security and cache requirements and audited candidate table. Map canonical L2 codes at the provider boundary, following [ADR-0021](../adr/0021-migrate-video-content-to-supabase.md) and [ADR-0028](../adr/0028-consolidate-arb-into-ar.md); never change product L2 codes, settings or stored data to match a provider. Catalog language labels and verified provider codes are distinct from a device BCP-47 speech tag. The owner-approved local pilot now covers 90 verified selector languages; four mapped languages with no live voice stay system-only. No production rollout.
+
+
+## Native continuous-reading media session (SPEC-150, 2026-12-25)
+
+Native media-session support is deliberately separate from selecting or
+generating speech: a lightweight Expo module forwards OS media commands
+to the existing shared ReaderPlayback controller. It owns no audio player.
+On iOS it registers exact MPRemoteCommandCenter targets and publishes the
+current title/optional already-local, app-sandbox cover through
+MPNowPlayingInfoCenter; the app declares iOS audio playback capability,
+not background microphone recording. The live continuous-reading engine
+uses exclusive media audio focus, reverting to ordinary pronunciation/
+preview behavior when that session is suspended or released. On Android
+a framework MediaSession exposes foreground hardware controls and best-
+effort metadata; sustained background playback/foreground service is
+deferred, with foreground exit pausing and releasing the session. Only
+the explicit current owner can update or clear its session. Events are
+token-checked and dispatched through ReaderPlayback, so gaps, pending
+pages, pause state, cancellation and the ten-page cap are not bypassed.
+The optional native module must fail safely on older binaries. No silent
+audio, parallel player, network metadata fetch or publication of source
+sentences. Actual system media command delivery, lock-screen behavior and
+system-voice/background limitations require a separately authorized
+physical-device build and verification.

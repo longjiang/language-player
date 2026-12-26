@@ -1,0 +1,16 @@
+{
+  "platforms": [
+    "apple",
+    "android"
+  ],
+  "apple": {
+    "modules": [
+      "ReaderMediaModule"
+    ]
+  },
+  "android": {
+    "modules": [
+      "expo.modules.readermedia.ReaderMediaModule"
+    ]
+  }
+}

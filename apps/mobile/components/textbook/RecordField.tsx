@@ -1,3 +1,4 @@
+import {interruptActiveReaderMedia} from '@/lib/reader-media-controls';
 import { makeMobileSnippet } from '@/lib/saved-source-navigation';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, Platform, Pressable, Text, View } from 'react-native';
@@ -243,8 +244,10 @@ export function RecordField({ stimulus }: { stimulus: RecordStimulus }) {
         setErrorCode('permission');
         return;
       }
+      interruptActiveReaderMedia();
       await setAudioModeAsync({
         allowsRecording: true,
+        shouldPlayInBackground: false,
         playsInSilentMode: true,
         allowsBackgroundRecording: false,
       });
@@ -405,7 +408,10 @@ export function RecordField({ stimulus }: { stimulus: RecordStimulus }) {
         <Pressable
           onPress={() => {
             if (playerStatus.playing) player.pause();
-            else player.play();
+            else {
+              interruptActiveReaderMedia();
+              player.play();
+            }
           }}
           className="rounded-md border border-border px-3 py-2 active:opacity-80"
         >

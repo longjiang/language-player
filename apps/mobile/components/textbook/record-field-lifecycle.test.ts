@@ -11,6 +11,7 @@ const fake = vi.hoisted(() => ({
   listeners: new Set<(state: string) => void>(),
   onStatus: null as null | ((status: { isFinished: boolean; hasError: boolean; url: string }) => void),
   record: vi.fn(),
+  interruptReader: vi.fn(),
   stop: vi.fn(async () => {}),
   upload: vi.fn<(args: unknown) => Promise<void>>(async () => {}),
 }));
@@ -70,6 +71,7 @@ vi.mock('@/contexts/SettingsContext', () => ({
 vi.mock('@/components/TokenizedText', () => ({ TokenizedText: () => null }));
 vi.mock('@/hooks/use-instruction-translation', () => ({ useInstructionTranslation: () => null }));
 vi.mock('@/lib/logger', () => ({ log: vi.fn() }));
+vi.mock('@/lib/reader-media-controls', () => ({ interruptActiveReaderMedia: fake.interruptReader }));
 vi.mock('@/lib/sync-db', () => ({ makeSyncId: () => 'test-id' }));
 vi.mock('@/lib/user-files-client', () => ({
   UploadError: Error,
@@ -92,6 +94,7 @@ async function start() {
   render(createElement(RecordField, { stimulus: { kind: 'record' } }));
   fireEvent.click(screen.getByText('task.record'));
   await screen.findByText('task.stop_recording');
+  expect(fake.interruptReader).toHaveBeenCalledTimes(1);
 }
 
 async function appState(state: string) {

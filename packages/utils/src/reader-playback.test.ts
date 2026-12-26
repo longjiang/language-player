@@ -496,3 +496,22 @@ it('keeps a paused sentence highlight only on its matching current page and bloc
   expect(readerSpeechHighlightRange(block,false,2,'1')).toBeUndefined();
   expect(readerSpeechHighlightRange(null,false,2,'0')).toBeUndefined();
 });
+
+
+it('supports idempotent remote play/pause without a double toggle',()=>{
+ const {view,speak}=setup();act(()=>view.result.current.start('0'));
+ act(()=>{view.result.current.pause();view.result.current.pause();});
+ expect(view.result.current.state?.playing).toBe(false);
+ act(()=>{view.result.current.resume();view.result.current.resume();});
+ expect(view.result.current.state?.playing).toBe(true);
+ expect(speak.mock.calls.map(c=>c[0])).toEqual(['one','one']);
+});
+it('interrupt cancels a native utterance, keeps sentence, ignores stale completion',()=>{
+ const session={pause:vi.fn(()=>true),resume:vi.fn(()=>true),cancel:vi.fn()};
+ const {view,speak,done}=setup(session);act(()=>view.result.current.start('1'));
+ act(()=>view.result.current.interrupt());
+ expect(session.pause).toHaveBeenCalledOnce();expect(session.cancel).toHaveBeenCalledOnce();
+ expect(view.result.current.state).toMatchObject({id:'1',playing:false});act(done);
+ expect(view.result.current.state?.id).toBe('1');act(()=>view.result.current.resume());
+ expect(session.resume).not.toHaveBeenCalled();expect(speak.mock.calls.map(c=>c[0])).toEqual(['two','two']);
+});

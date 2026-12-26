@@ -11,7 +11,7 @@ export function releaseStandaloneTextSpeech(close:()=>void){if(activeClose===clo
 export function dismissStandaloneTextSpeech(){activeClose?.();activeClose=null;}
 let nextId=0;
 export function StandaloneTextSpeech({text,language,onClose}:{text:string;language:string;onClose:()=>void}){
- const speech=useSpeech(language);
+ const speech=useSpeech(language,true);
  const playback=useReaderPlayback(speech.speak,speech.stop,language);
  const {updatePage,start,detach,close}=playback;
  const blocks=useMemo(()=>readerSpeechSentences('standalone',text),[text]);

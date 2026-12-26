@@ -37,6 +37,8 @@ module.exports = {
         // prompt ("Missing Compliance") and builds become available
         // immediately instead of waiting for a manual answer.
         ITSAppUsesNonExemptEncryption: false,
+        // SPEC-150: real continuous reading only; no background recording.
+        UIBackgroundModes: ['audio'],
       },
       associatedDomains: [
         'applinks:languageplayer.io',
@@ -120,7 +122,8 @@ module.exports = {
         {
           microphonePermission:
             'Language Player records your spoken answer for the current speaking task.',
-          // Speaking takes finish when backgrounded (SPEC-111). Keep ordinary
+          // Speaking takes finish when backgrounded (SPEC-111). The scoped iOS
+          // reader media module declares audio playback above (not mic). Keep ordinary
           // microphone access, not either Android foreground service.
           enableBackgroundRecording: false,
           enableBackgroundPlayback: false,

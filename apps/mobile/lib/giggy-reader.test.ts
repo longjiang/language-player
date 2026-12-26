@@ -4,6 +4,7 @@ const mock=vi.hoisted(()=>({
  players:[] as Array<{play:ReturnType<typeof vi.fn>;pause:ReturnType<typeof vi.fn>;remove:ReturnType<typeof vi.fn>;status?: (x:Record<string,unknown>)=>void}>,
  files:[] as Array<{delete:ReturnType<typeof vi.fn>}>,
 }));
+vi.mock('react-native',()=>({Platform:{OS:'ios'}}));
 vi.mock('@/lib/api-url',()=>({PYTHON_API_URL:'http://localhost:5001'}));
 vi.mock('@/lib/authenticated-fetch',()=>({authenticatedFetch:mock.fetch}));
 vi.mock('expo-secure-store',()=>({getItemAsync:vi.fn((key:string)=>key==='authToken'?mock.token():Promise.resolve(mock.stored.get(key)??null)),setItemAsync:vi.fn(async(key:string,value:string)=>{mock.stored.set(key,value);})}));
@@ -11,6 +12,7 @@ vi.mock('expo-file-system',()=>({Paths:{cache:'test-cache'},File:class{
  uri='file:///test.mp3';exists=true;create=vi.fn();write=vi.fn();delete=vi.fn();
  constructor(){mock.files.push(this);}
 }}));
+vi.mock('../modules/reader-media/src',()=>({readerMediaNative:null}));
 vi.mock('expo-audio',()=>({setAudioModeAsync:vi.fn(async()=>{}),createAudioPlayer:vi.fn(()=>{
  const player={play:vi.fn(),pause:vi.fn(),remove:vi.fn(),setPlaybackRate:vi.fn(),addListener:(_name:string,cb:(x:Record<string,unknown>)=>void)=>{
  player.status=cb;return {remove:vi.fn()};

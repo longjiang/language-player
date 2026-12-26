@@ -1,0 +1,19 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+group = 'expo.modules.readermedia'
+version = '0.1.0'
+android {
+  namespace "expo.modules.readermedia"
+  defaultConfig {
+    versionCode 1
+    versionName '0.1.0'
+    minSdkVersion 24
+  }
+}
+
+dependencies {
+  // appContext.reactContext uses React APIs; Expo provides the version.
+  implementation 'com.facebook.react:react-android'
+}
