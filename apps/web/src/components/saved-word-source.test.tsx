@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, within, waitFor } from '@testing-library/react';
+import { render, within, waitFor, fireEvent } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 import { SavedWordSource } from './saved-word-source';
 
@@ -9,6 +9,10 @@ vi.mock('@/hooks/use-t',()=>({useT:()=>(key:string)=>key}));
 vi.mock('@/components/video/subs-search-playback-modal',()=>({SubsSearchPlaybackModal:()=>null}));
 const resolve=vi.hoisted(()=>vi.fn(async()=>null as unknown));
 vi.mock('@/lib/saved-source-navigation',()=>({sourceOwner:()=> 'fixture-owner',resolveWebInternal:resolve,prepareInternalSourcePath:()=>null}));
+const imagePreview=vi.hoisted(()=>vi.fn());
+const invalidatePreview=vi.hoisted(()=>vi.fn());
+vi.mock('@/lib/shelf-sync',async importOriginal=>({...await importOriginal<typeof import('@/lib/shelf-sync')>(),shelfFileUrl:imagePreview,invalidateShelfFileUrl:invalidatePreview}));
+
 
 for(const review of [false,true]) it(`keeps unresolved PDF metadata display-only (${review?'Review':'compact'})`,async()=>{
   const context={text:'Una frase de ejemplo.',form:'frase',readerKind:'pdf' as const,textTitle:'Fictional Book.pdf — Page 10'};
@@ -90,4 +94,36 @@ for(const review of [false,true]) for(const matched of [false,true]) it(`known n
   expect(!!root.queryByRole('button')).toBe(matched);
   expect(root.queryByRole('link')).toBeNull();
   view.unmount();
+});
+
+for(const review of [false,true])it(`retains the actual two-line image slot across unresolved, authorized preview and decode failure (${review?'Review':'compact'})`,async()=>{
+ const sha='c'.repeat(64);
+ const context={form:'frase',text:'Una frase.',textTitle:'Image',readerKind:'image' as const,source:{version:1 as const,capturedVia:'web' as const,title:'Image',resource:{kind:'image' as const,sha256:sha}}};
+ imagePreview.mockClear().mockResolvedValue('https://example.test/image.jpg');
+ invalidatePreview.mockClear();
+ resolve.mockResolvedValueOnce(null);
+ const props={context,date:new Date(2026,11,25).getTime(),review,compactSentence:review?undefined:context.text};
+ const unresolved=render(<SavedWordSource {...props}/>);
+ await waitFor(()=>expect(unresolved.container.querySelector('.animate-spin')).toBeNull());
+ let box=within(unresolved.container).getByTestId('saved-source-image-placeholder').parentElement!;
+ expect(box.className).toContain('h-8');
+ expect(box.className).toContain('w-6');
+ expect(unresolved.container.querySelector('.lucide-image')).toBeNull();
+ expect(imagePreview).not.toHaveBeenCalled();
+ unresolved.unmount();
+ resolve.mockResolvedValueOnce({kind:'image',id:sha,sha256:sha,cloudOnly:true});
+ const resolved=render(<SavedWordSource {...props}/>);
+ await waitFor(()=>expect(resolved.container.querySelector('img[src="https://example.test/image.jpg"]')).not.toBeNull());
+ expect(imagePreview).toHaveBeenCalledWith(sha,'image','fixture-owner');
+ const img=resolved.container.querySelector('img[src="https://example.test/image.jpg"]')!;
+ expect(img.getAttribute('referrerpolicy')).toBe('no-referrer');
+ fireEvent.error(img);
+ await waitFor(()=>expect(within(resolved.container).queryByTestId('saved-source-image-placeholder')).not.toBeNull());
+ box=within(resolved.container).getByTestId('saved-source-image-placeholder').parentElement!;
+ expect(box.className).toContain('h-8');
+ expect(box.className).toContain('w-6');
+ expect(resolved.container.querySelector('.lucide-image')).toBeNull();
+ expect(invalidatePreview).toHaveBeenCalledWith('fixture-owner',sha,'image','https://example.test/image.jpg');
+ expect(within(resolved.container).getByRole('button')).toBeTruthy();
+ resolved.unmount();
 });

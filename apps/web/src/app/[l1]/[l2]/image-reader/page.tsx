@@ -731,6 +731,9 @@ export default function ImageReaderPage() {
       // (SPEC-090 § Low-quality images). No verdict — an older stored result, a
       // non-compliant answer — means "no opinion", never a warning.
       const unclear = readability === 'unclear';
+      // Bind newly accepted OCR text to the exact shelf upload bytes before
+      // exposing token taps. Keep any previously known shelf identity.
+      const captureSha = entry.sha256 ?? (!unclear ? await sha256OfBlob(await (await fetch(payload)).blob()) : undefined);
       epubLog(`image reader OCR md length=${md.length} title=${title ?? '(none)'} readability=${readability ?? '(none)'}`);
       epubLog(`image reader OCR sample: ${content.slice(0, 160).replace(/\n/g, ' ⏎ ')}`);
       log(`image reader OCR: readability=${readability ?? 'missing'} unclear=${unclear}`);
@@ -744,6 +747,7 @@ export default function ImageReaderPage() {
             converting: false,
             ocrFailure: undefined,
             ocrRevision: IMAGE_READER_OCR_PROMPT_REVISION,
+            sha256: captureSha ?? im.sha256,
             unconfirmed: unclear ? true : undefined,
           }
           : im
@@ -1420,13 +1424,15 @@ export default function ImageReaderPage() {
   const acceptLowQuality = useCallback(async (entry: ImageEntry) => {
     log(`image reader low-quality: user accepted "${entry.name}"`);
     setConfirmId(null);
-    setImages((prev) => prev.map((im) => (
-      im.id === entry.id ? { ...im, unconfirmed: undefined } : im
+    const reveal = (sha256?: string) => setImages((prev) => prev.map((im) => (
+      im.id === entry.id ? { ...im, sha256: sha256 ?? im.sha256, unconfirmed: undefined } : im
     )));
     try {
       const payload = await downscaleImage(entry.dataUrl);
+      reveal(entry.sha256 ?? await sha256OfBlob(await (await fetch(payload)).blob()));
       syncEntry(entry.id, payload, entry.title || entry.name, entry.md, entry.sha256);
     } catch (err) {
+      reveal(entry.sha256);
       epubLog(`image reader low-quality: could not re-encode "${entry.name}": ${errMsg(err)}`);
     }
   }, [syncEntry]);

@@ -38,3 +38,15 @@ it('uses true current PDF physical page across clean text, native word and range
  expect(load('components/video/SubtitleDisplay.tsx')).toContain('makeMobileVideoSource(youtubeId,videoTitle,shownLine.starttime)');
  expect(load('contexts/SavedWordsContext.tsx')).toContain('context: meta.context as SavedWordContext | undefined,');
 });
+
+it('assigns the exact new image upload digest before exposing accepted OCR text, not after cloud upload completes',()=>{
+ const source=load('app/(tabs)/(reading)/image-reader.tsx');
+ const capture=source.indexOf('const captureSha = entry.sha256');
+ const reveal=source.indexOf('sha256: captureSha ?? im.sha256');
+ const sync=source.indexOf('void shelfRef.current.syncImage(',reveal);
+ expect(capture).toBeGreaterThan(0);
+ expect(reveal).toBeGreaterThan(capture);
+ expect(sync).toBeGreaterThan(reveal);
+ expect(source).toContain('reveal(entry.sha256 ?? await sha256Bytes(dataUrlToBytes(payload)))');
+ expect(source).toContain("current?.sha256,current?.name,{kind:'image'},localSource");
+});

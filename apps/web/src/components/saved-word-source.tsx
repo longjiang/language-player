@@ -10,6 +10,8 @@ import { useT } from '@/hooks/use-t';
 import { SubsSearchPlaybackModal } from '@/components/video/subs-search-playback-modal';
 import { youtubeThumbnail } from '@/lib/video-service';
 import { getBookCover, peekBookCover, invalidateBookCover } from '@/lib/book-cover-session-cache';
+import { shelfFileUrl, invalidateShelfFileUrl } from '@/lib/shelf-sync';
+import { DashboardPreviewProvider, DashboardPreviewImage } from '@/components/dashboard/offline-preview';
 import { prepareInternalSourcePath, resolveWebInternal, sourceOwner } from '@/lib/saved-source-navigation';
 
 interface SavedWordSourceProps { context: SavedWordContext; date: number; className?: string; showDate?: boolean; review?:boolean; compactSentence?:string }
@@ -75,6 +77,7 @@ export function SavedWordSource({context,date,className='',showDate=true,review=
   const [pending,setPending]=useState(false);
   const [blocked,setBlocked]=useState(false);
   const [cloudCover,setCloudCover]=useState<{owner:string;id:string;url:string}|null>(null);
+  const [cloudImage,setCloudImage]=useState<{key:string;url:string|null;loading:boolean}|null>(null);
   const [failedThumb,setFailedThumb]=useState<string|null>(null);
   const [loadedThumb,setLoadedThumb]=useState<string|null>(null);
   const [failedCover,setFailedCover]=useState<string|null>(null);
@@ -92,7 +95,7 @@ export function SavedWordSource({context,date,className='',showDate=true,review=
     }).catch(()=>{if(alive)setResolveKey(key);}).finally(()=>{if(alive)setPending(false);});
     return()=>{alive=false;};
   },[context,info.showAttribution,legacyUnknown,internal,owner,l2.code,status,key]);
-  const coverId=resolveKey===key&&resolved?.kind!=='note'?resolved?.coverFileId:undefined;
+  const coverId=resolveKey===key&&(resolved?.kind==='epub'||resolved?.kind==='pdf')?resolved.coverFileId:undefined;
   useEffect(()=>{
     if(!coverId||owner==='anonymous'||resolved?.coverUrl||(!review&&compactSentence==null))return;
     let active=true;
@@ -100,6 +103,19 @@ export function SavedWordSource({context,date,className='',showDate=true,review=
     void getBookCover(owner,coverId).then(url=>{if(active)setCloudCover({owner,id:coverId,url});},()=>{if(active)setFailedCover(JSON.stringify([owner,coverId]));});
     return()=>{active=false;};
   },[owner,coverId,resolved?.coverUrl,review,compactSentence==null]);
+  const cloudImageId=resolveKey===key&&resolved?.kind==='image'&&resolved.cloudOnly&&owner!=='anonymous'?resolved.sha256:undefined;
+  const cloudImageKey=JSON.stringify([owner,cloudImageId]);
+  const imagePreview=cloudImage?.key===cloudImageKey?cloudImage:null;
+  useEffect(()=>{
+    if(!cloudImageId||(!review&&compactSentence==null))return;
+    let active=true;
+    setCloudImage({key:cloudImageKey,url:null,loading:true});
+    void shelfFileUrl(cloudImageId,'image',owner).then(
+      url=>{if(active)setCloudImage({key:cloudImageKey,url,loading:false});},
+      ()=>{if(active)setCloudImage({key:cloudImageKey,url:null,loading:false});},
+    );
+    return()=>{active=false;};
+  },[cloudImageId,cloudImageKey,owner,review,compactSentence==null]);
   const kind=legacyUnknown&&resolved&&resolveKey===key?resolved.kind:info.kind;
   const plainSentence=compactSentence&&<div className="flex min-w-0 flex-col gap-1.5 pb-1"><span aria-hidden className="block h-px w-6 self-start bg-muted-foreground/40"/><p lang={l2.code} dir="auto" className="text-sm leading-snug font-normal italic text-foreground line-clamp-2" title={compactSentence}>{splitSavedContextEmphasis(compactSentence,context.form).map((segment,index)=>segment.emphasis?<b key={index} className="font-bold">{segment.text}</b>:<Fragment key={index}>{segment.text}</Fragment>)}</p></div>;
   if(kind==='text'){
@@ -135,18 +151,25 @@ export function SavedWordSource({context,date,className='',showDate=true,review=
   const skeleton=thumbEligible&&((!thumb&&!!coverId&&failedCover!==JSON.stringify([owner,coverId]))||(showThumb&&loadedThumb!==thumb));
   const bookPlaceholder=thumbEligible&&(kind==='epub'||kind==='pdf')&&!showThumb&&!skeleton;
   const notePlaceholder=(review||compactSentence!=null)&&kind==='note';
+  const imagePlaceholder=thumbEligible&&kind==='image'&&!showThumb&&!skeleton;
   const episode=formatSavedSourceEpisode(info.source);
   const displayPlace=kind==='external-video'?(info.provider==='netflix'?episode:time):place;
   const metadata=[displayPlace&&(page?t('msg.pdf_page',{page:String(page)}):displayPlace),dateText].filter(Boolean).join(' · ');
-  const thumbnail=(showThumb||skeleton||bookPlaceholder||notePlaceholder)?<span aria-hidden className={`relative flex h-8 shrink-0 items-center justify-center overflow-hidden rounded ${kind==='youtube'?'w-14':'w-6'} ${bookPlaceholder||notePlaceholder?'bg-muted':''}`}>
+  const imageFallback=<span data-testid="saved-source-image-placeholder" className={`absolute inset-0 rounded ${imagePreview?.loading?'animate-pulse bg-muted-foreground/25':'bg-muted-foreground/15'}`}/>;
+  const thumbnail=(showThumb||skeleton||bookPlaceholder||notePlaceholder||imagePlaceholder)?<span aria-hidden className={`relative flex h-8 shrink-0 items-center justify-center overflow-hidden rounded ${kind==='youtube'?'w-14':'w-6'} ${bookPlaceholder||notePlaceholder?'bg-muted':''}`}>
     {bookPlaceholder&&<BookOpen className="size-3.5 text-muted-foreground"/>}
     {notePlaceholder&&<NotebookPen className="size-3.5 text-muted-foreground"/>}
     {skeleton&&<span className="absolute inset-0 animate-pulse rounded bg-muted-foreground/25"/>}
+    {imagePlaceholder&&(cloudImageId?<DashboardPreviewProvider owner={owner} l1={l1.code} l2={l2.code}>
+      <DashboardPreviewImage key={cloudImageKey} id={`image-reader:${cloudImageId}`} src={imagePreview?.url??null}
+        persist preferSaved className="absolute inset-0 h-full w-full object-contain" fallback={imageFallback}
+        onMissing={()=>{if(imagePreview?.url)invalidateShelfFileUrl(owner,cloudImageId,'image',imagePreview.url);}}/>
+    </DashboardPreviewProvider>:imageFallback)}
     {showThumb&&<img alt="" src={thumb || undefined} referrerPolicy="no-referrer" onLoad={()=>setLoadedThumb(thumb||null)} onError={()=>{setFailedThumb(thumb||null);if(coverId&&thumb)invalidateBookCover(owner,coverId,thumb);}} className={`absolute inset-0 h-full w-full object-contain ${loadedThumb===thumb?'opacity-100':'opacity-0'}`}/>}
   </span>:null;
   const layout=(row:ReactNode)=>compactSentence==null?row:<div className="flex min-w-0 flex-col gap-2 text-xs leading-4">{plainSentence}<div className="flex items-start gap-2">{thumbnail}<div className="flex min-w-0 flex-1 flex-col">{row}</div></div></div>;
   const inlineIcons=<>
-    {!showThumb&&!skeleton&&!bookPlaceholder&&!notePlaceholder&&!(kind==='external-video'&&mark)&&<Icon aria-hidden className="me-1 inline-block size-3.5 shrink-0 align-[-2px]" fill={kind==='youtube'?'currentColor':'none'}/>}
+    {!showThumb&&!skeleton&&!bookPlaceholder&&!notePlaceholder&&!imagePlaceholder&&!(kind==='external-video'&&mark)&&<Icon aria-hidden className="me-1 inline-block size-3.5 shrink-0 align-[-2px]" fill={kind==='youtube'?'currentColor':'none'}/>}
     <span className="sr-only">{t(labelKey[kind])}</span>
     {favicon&&<img src={favicon} alt="" loading="lazy" referrerPolicy="no-referrer" className="me-1 inline-block size-3.5 shrink-0 align-[-2px] object-contain" onError={e=>{e.currentTarget.hidden=true;}}/>}
     {mark&&<span className="me-1 inline-flex size-4 shrink-0 items-center justify-center rounded-full align-[-3px]" style={{background:mark.bg}} title={mark.label}><img alt="" src={'/img/platforms/'+mark.file} className="max-h-3 max-w-[13px] object-contain"/><span className="sr-only">{mark.label}</span></span>}

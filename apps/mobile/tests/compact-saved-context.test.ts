@@ -144,3 +144,17 @@ it('uses the same stable portrait cover shell for a note, never an artwork fetch
  expect(source).toContain("['epub','pdf','image','youtube'].includes(kind)");
  expect(source.indexOf('if(legacyLabel&&!destination)')).toBeLessThan(source.indexOf('const notePlaceholder='));
 });
+
+it('keeps a stable two-line image slot on preview absence or failure and uses the existing cloud gallery cache by authorized digest',()=>{
+ const source=readFileSync(new URL('../components/dictionary/SavedWordSource.tsx',import.meta.url),'utf8');
+ expect(source).toContain("destination?.kind==='image'&&destination.cloud&&destination.sha256");
+ expect(source).toContain("getGalleryPreview(owner,sha)");
+ expect(source).toContain("discardGalleryPreview(owner,currentPreview.cachedImageSha)");
+ expect(source).toContain("(review||compact)&&kind==='image'&&!thumb&&!skeleton");
+ expect(source).toContain('testID="saved-source-image-placeholder"');
+ expect(source).toContain('thumb||skeleton||coverPlaceholder||notePlaceholder||imagePlaceholder');
+ expect(source).toContain('!notePlaceholder&&!imagePlaceholder&&!(kind');
+ expect(source).toContain("resolved?.key===resolutionKey?resolved.value:null");
+ expect(source).toContain('preview?.key===previewKey?preview:null');
+ expect(source).toContain('previous?.key===previewKey&&previous.uri===thumb');
+});

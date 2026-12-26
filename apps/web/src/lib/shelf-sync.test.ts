@@ -10,6 +10,9 @@ import {
   markUploadFailed,
   setAvailableOffline,
   sha256OfBlob,
+  shelfFileUrl,
+  bindShelfPreviewOwner,
+  invalidateShelfFileUrl,
   uploadBookCover,
   uploadShelfFile,
 } from './shelf-sync';
@@ -197,4 +200,38 @@ it('rejects oversized books before contacting the shelf API', async () => {
     kind: 'ebook', l2: 'es', sha256: 'a'.repeat(64), byteSize: 128 * 1024 * 1024 + 1,
   })).rejects.toMatchObject({ status: 413, code: 'file_too_large' });
   expect(authenticatedFetchMock).not.toHaveBeenCalled();
+});
+
+describe('private web shelf-image URL session cache',()=>{
+ const sha='c'.repeat(64);
+ beforeEach(()=>{bindShelfPreviewOwner('owner-one');authenticatedFetchMock.mockReset();});
+ afterEach(()=>{bindShelfPreviewOwner(null);authenticatedFetchMock.mockReset();vi.useRealTimers();});
+ it('coalesces and reuses only same-account signed previews, discarding a failed or expired URL',async()=>{
+  vi.useFakeTimers();
+  let issued=0;
+  authenticatedFetchMock.mockImplementation(async()=>({ok:true,json:async()=>({url:`/files/image?token=${++issued}&exp=${Math.floor(Date.now()/1000)+300}`})}));
+  const [a,b]=await Promise.all([shelfFileUrl(sha,'image','owner-one'),shelfFileUrl(sha,'image','owner-one')]);
+  expect(a).toBe(b);
+  expect(await shelfFileUrl(sha,'image')).toBe(a);
+  expect(authenticatedFetchMock).toHaveBeenCalledTimes(1);
+  invalidateShelfFileUrl('owner-one',sha,'image',a);
+  const refreshed=await shelfFileUrl(sha,'image','owner-one');
+  expect(refreshed).not.toBe(a);
+  vi.advanceTimersByTime(301_000);
+  expect(await shelfFileUrl(sha,'image','owner-one')).not.toBe(refreshed);
+  bindShelfPreviewOwner('owner-two');
+  await expect(shelfFileUrl(sha,'image','owner-one')).rejects.toThrow('account changed');
+  expect(await shelfFileUrl(sha,'image','owner-two')).not.toBe(refreshed);
+  expect(authenticatedFetchMock).toHaveBeenCalledTimes(4);
+ });
+ it('cannot hand an in-flight old session URL to a newly signed-in owner',async()=>{
+  let finish!:(res:unknown)=>void;
+  authenticatedFetchMock.mockReturnValueOnce(new Promise(resolve=>{finish=resolve;}));
+  const old=shelfFileUrl(sha,'image','owner-one');
+  bindShelfPreviewOwner('owner-two');
+  finish({ok:true,json:async()=>({url:'/files/old-image?token=old'})});
+  await expect(old).rejects.toThrow('account changed');
+  authenticatedFetchMock.mockResolvedValueOnce({ok:true,json:async()=>({url:'/files/new-image?token=new'})});
+  expect(await shelfFileUrl(sha,'image','owner-two')).toContain('new-image');
+ });
 });

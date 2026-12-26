@@ -255,6 +255,7 @@ export function DashboardPreviewImage({
       src={effectiveSrc}
       alt={alt}
       loading="lazy"
+      referrerPolicy="no-referrer"
       className={className}
       onLoad={() => {
         if (!context || !persist || !online || cachedSrc) return;

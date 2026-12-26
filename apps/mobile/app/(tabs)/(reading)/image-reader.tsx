@@ -591,6 +591,10 @@ export default function ImageReaderScreen() {
       // (SPEC-090 § Low-quality images). No verdict means "no opinion", never a
       // warning.
       const unclear = readability === 'unclear';
+      // OCR text is tappable as soon as it is rendered. Bind it to the exact
+      // bytes the shelf upload will use, before the asynchronous upload starts.
+      // An older/current shelf row keeps its existing identity on re-recognition.
+      const captureSha = entry.sha256 ?? (!unclear ? await sha256Bytes(dataUrlToBytes(payload)) : undefined);
       log(`[image-reader] OCR md length=${md.length} title=${title ?? '(none)'} readability=${readability ?? '(none)'}`);
       setImages((prev) => prev.map((im) => (
         im.id === id
@@ -601,6 +605,7 @@ export default function ImageReaderScreen() {
             converting: false,
             recognitionFailure: undefined,
             ocrRevision: IMAGE_READER_OCR_PROMPT_REVISION,
+            sha256: captureSha ?? im.sha256,
             unconfirmed: unclear ? true : undefined,
           }
           : im
@@ -1287,13 +1292,16 @@ export default function ImageReaderScreen() {
   const acceptLowQuality = useCallback(async (entry: ImageEntry) => {
     log(`[image-reader] low-quality: user accepted ${entry.name}`);
     setConfirmId(null);
-    setImages((prev) => prev.map((im) => (
-      im.id === entry.id ? { ...im, unconfirmed: undefined } : im
+    // Preserve accepted text even if its bytes cannot be rebuilt, but do not
+    // expose it before an available stable digest is assigned.
+    const reveal = (sha256?: string) => setImages((prev) => prev.map((im) => (
+      im.id === entry.id ? { ...im, sha256: sha256 ?? im.sha256, unconfirmed: undefined } : im
     )));
     try {
       const dataUrl = entry.dataUrl ?? (entry.uri ? await readImageDataUrl(entry.uri) : null);
-      if (!dataUrl) return;
+      if (!dataUrl) { reveal(entry.sha256); return; }
       const payload = await downscaleImage(dataUrl);
+      reveal(entry.sha256 ?? await sha256Bytes(dataUrlToBytes(payload)));
       void shelfRef.current.syncImage({
         payloadDataUrl: payload,
         l2: galleryKeyRef.current,
@@ -1310,6 +1318,7 @@ export default function ImageReaderScreen() {
         }
       });
     } catch (err) {
+      reveal(entry.sha256);
       log(`[image-reader] low-quality: could not re-encode: ${(err as Error)?.message ?? err}`);
     }
   }, []);

@@ -183,3 +183,14 @@ describe('secure source intent IDs over LAN HTTP',()=>{
   }finally{vi.unstubAllGlobals();}
  });
 });
+
+it('roundtrips an image digest through web saved context and resolves the exact remote image regardless of same-title alternatives',async()=>{
+ const digest='c'.repeat(64),other='d'.repeat(64);
+ const context=JSON.parse(JSON.stringify({text:'Los códices mayas.',form:'códices',...webFileContext({kind:'image',title:'Same title',id:'local-image',sha256:digest,ownedOnShelf:true,owner:'owner',location:{kind:'image'}})}));
+ expect(context.source.resource).toMatchObject({kind:'image',sha256:digest});
+ inventory.items=[{kind:'image',mime:'image/png',l2:'es',title:'Same title',sha256:other}];
+ expect(await resolveWebInternal(context,'es','owner')).toBeNull();
+ inventory.items.push({kind:'image',mime:'image/png',l2:'es',title:'Renamed',sha256:digest});
+ expect(await resolveWebInternal(context,'es','owner')).toMatchObject({kind:'image',cloudOnly:true,sha256:digest});
+ inventory.items=[];
+});

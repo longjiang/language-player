@@ -14,6 +14,7 @@ import { useLanguage } from '@/contexts/LanguageContext';
 import { loadSavedSourceCandidates } from '@/lib/saved-source-candidates';
 import { formatSavedSourceMetadataLine } from '@/lib/saved-source-flow';
 import { getBookCover } from '@/lib/book-cover-cache';
+import { getGalleryPreview, discardGalleryPreview } from '@/lib/image-gallery-preview-cache';
 import { videoCoverUrl } from '@/lib/video-thumbnail';
 import { enqueueSavedSourceIntent, resolveMobileDestination, type ReaderDestination } from '@/lib/saved-source-navigation';
 
@@ -61,7 +62,7 @@ export function SavedWordSource({ context, date, locale='en', review=false, comp
   const { l2Lang }=useLanguage();
   const owner=user?.id;
   const [playing,setPlaying]=useState(false);
-  const [destination,setDestination]=useState<ReaderDestination|null>(null);
+  const [resolved,setResolved]=useState<{key:string;value:ReaderDestination|null}|null>(null);
   const [pending,setPending]=useState(false);
   const [resolving,setResolving]=useState(false);
   const [failed,setFailed]=useState(false);
@@ -69,44 +70,61 @@ export function SavedWordSource({ context, date, locale='en', review=false, comp
   const actionRef=useRef(0);
   const source=useMemo(()=>describeSavedWordSource(context),[context]);
   const playbackVideo=useMemo(()=>buildPlaybackVideoFromContext(context),[context]);
-  const [thumb,setThumb]=useState<string|null>(null);
-  const [thumbLoading,setThumbLoading]=useState(false);
-  const [loadedThumb,setLoadedThumb]=useState<string|null>(null);
+  const [preview,setPreview]=useState<{key:string;uri:string|null;loading:boolean;cachedImageSha?:string}|null>(null);
+  const [decoded,setDecoded]=useState<{key:string;uri:string}|null>(null);
   const [faviconFailed,setFaviconFailed]=useState(false);
   useEffect(()=>setFaviconFailed(false),[source.url]);
   const favicon=source.kind==='web'&&source.url?(()=>{try{const u=new URL(source.url!);return u.protocol==='https:'||u.protocol==='http:'?'https://'+u.hostname+'/favicon.ico':null;}catch{return null;}})():null;
   const legacyUnknown=source.kind==='text'&&!context?.source&&!!context?.textTitle&&!context?.youtube_id&&!context?.videoTitle;
   const local=legacyUnknown||source.kind==='note'||source.kind==='epub'||source.kind==='pdf'||source.kind==='image';
   const serializedCtx=JSON.stringify(context??null);
+  const resolutionKey=JSON.stringify([owner,l2Lang.code,serializedCtx]);
+  const destination=resolved?.key===resolutionKey?resolved.value:null;
+  // A reused card or changed owner must not display the previous source's bytes.
+  const previewKey=JSON.stringify([resolutionKey,review,compact,destination]);
+  const previewKeyRef=useRef(previewKey);previewKeyRef.current=previewKey;
+  const currentPreview=preview?.key===previewKey?preview:null;
+  const thumb=currentPreview?.uri??null;
+  const thumbLoading=currentPreview?.loading??false;
+  const loadedThumb=decoded?.key===previewKey?decoded.uri:null;
   const contextRef=useRef(context);contextRef.current=context;
   // Resolve metadata, not bytes. An explicitly identified or legacy-unique
   // resource can link; ambiguous or missing titles remain informational.
   useEffect(()=>{
     let alive=true;
-    setPlaying(false);setPending(false);setFailed(false);setDestination(null);
+    setPlaying(false);setPending(false);setFailed(false);setResolved(null);
     ++actionRef.current;
     if(!owner||!local||!contextRef.current){setResolving(false);return;}
     const ctx=contextRef.current;
     setResolving(true);
     void loadSavedSourceCandidates(ctx,owner,l2Lang.code).then(candidates=>{
-      if(alive && ownerRef.current===owner){setDestination(resolveMobileDestination(ctx,candidates));setResolving(false);}
+      if(alive && ownerRef.current===owner){setResolved({key:resolutionKey,value:resolveMobileDestination(ctx,candidates)});setResolving(false);}
     }).catch(()=>{if(alive){setResolving(false);setFailed(true);}});
     return ()=>{alive=false;++actionRef.current;};
-  },[serializedCtx,owner,l2Lang.code,local]);
+  },[serializedCtx,owner,l2Lang.code,local,resolutionKey]);
   useEffect(()=>{
     let active=true;
-    setThumb(null);setThumbLoading(false);
+    function show(uri:string|null,loading=false,cachedImageSha?:string){
+      if(active&&ownerRef.current===owner&&previewKeyRef.current===previewKey)setPreview({key:previewKey,uri,loading,cachedImageSha});
+    }
+    show(null);setDecoded(null);
     if(!review&&!compact)return;
     // Notes have a static glyph, never a fetched or loading thumbnail.
     if(source.kind==='note'||destination?.kind==='note')return;
     if(source.kind==='youtube'){
       const r=source.source?.resource;
       const id=r?.kind==='youtube'?r.videoId:contextRef.current?.youtube_id;
-      if(id&&/^[a-zA-Z0-9_-]{11}$/.test(id))setThumb(videoCoverUrl(id));
-    }else if(destination?.coverUri)setThumb(destination.coverUri);
-    else if(destination?.coverFileId){setThumbLoading(true);void getBookCover(owner,destination.coverFileId).then(uri=>{if(active&&ownerRef.current===owner){setThumb(uri);setThumbLoading(false);}},()=>{if(active)setThumbLoading(false);});}
+      if(id&&/^[a-zA-Z0-9_-]{11}$/.test(id))show(videoCoverUrl(id));
+    }else if(destination?.coverUri)show(destination.coverUri);
+    else if(destination?.kind==='image'&&destination.cloud&&destination.sha256){
+      // Online-only image rows have a stable image SHA, not an ebook cover ID.
+      // Reuse the bounded owner-private gallery cache (no gallery entry or OCR).
+      const sha=destination.sha256;
+      show(null,true);
+      void getGalleryPreview(owner,sha).then(uri=>show(uri,false,uri?sha:undefined),()=>show(null));
+    }else if(destination?.coverFileId){show(null,true);void getBookCover(owner,destination.coverFileId).then(uri=>show(uri),()=>show(null));}
     return()=>{active=false;};
-  },[review,compact,owner,destination,source.kind,serializedCtx]);
+  },[review,compact,owner,destination,source.kind,serializedCtx,previewKey]);
   // SPEC-153: a legacy untyped title is not evidence of a resource, but it
   // remains useful provenance. While lookup is pending or unresolved, show
   // only the original label; a unique authorized destination uses normal UI.
@@ -148,7 +166,7 @@ export function SavedWordSource({ context, date, locale='en', review=false, comp
       const candidates=await loadSavedSourceCandidates(context,owner,l2Lang.code,true);
       if(request!==actionRef.current||ownerRef.current!==owner)return;
       const fresh=resolveMobileDestination(context,candidates);
-      if(!fresh){setDestination(null);setFailed(true);return;}
+      if(!fresh){setResolved(null);setFailed(true);return;}
       const token=enqueueSavedSourceIntent(owner,l2Lang.code,context,fresh);
       const path=fresh.kind==='note'?'/(tabs)/(reading)':fresh.kind==='image'?'/(tabs)/(reading)/image-reader':'/(tabs)/(reading)/epub';
       router.push({pathname:path,params:{savedSource:token}} as any);
@@ -160,18 +178,26 @@ export function SavedWordSource({ context, date, locale='en', review=false, comp
   const skeleton=thumbEligible&&(resolving||thumbLoading||!!thumb&&loadedThumb!==thumb);
   const coverPlaceholder=(review||compact)&&(kind==='epub'||kind==='pdf')&&!canOpen&&!thumb&&!skeleton;
   const notePlaceholder=(review||compact)&&kind==='note';
-  const thumbnail=(thumb||skeleton||coverPlaceholder||notePlaceholder)?<View style={{width:kind==='youtube'?56:24,height:32,borderRadius:3,overflow:'hidden'}} accessibilityElementsHidden>
+  const imagePlaceholder=(review||compact)&&kind==='image'&&!thumb&&!skeleton;
+  const thumbnail=(thumb||skeleton||coverPlaceholder||notePlaceholder||imagePlaceholder)?<View style={{width:kind==='youtube'?56:24,height:32,borderRadius:3,overflow:'hidden'}} accessibilityElementsHidden>
     {skeleton&&<View className="absolute inset-0 rounded bg-muted-foreground/25" />}
+    {imagePlaceholder&&<View className="flex-1 rounded bg-muted-foreground/15" testID="saved-source-image-placeholder"/>}
     {coverPlaceholder&&<View className="flex-1 items-center justify-center rounded bg-muted-foreground/15" testID="saved-source-book-placeholder">
       <BookOpen size={15} color={reviewColors.mutedForeground} strokeWidth={1.8}/>
     </View>}
     {notePlaceholder&&<View className="flex-1 items-center justify-center rounded bg-muted-foreground/15" testID="saved-source-note-placeholder">
       <NotebookPen size={15} color={reviewColors.mutedForeground} strokeWidth={1.8}/>
     </View>}
-    {!notePlaceholder&&thumb&&<RasterImage source={{uri:thumb}} resizeMode="contain" onLoad={()=>setLoadedThumb(thumb)} onError={()=>{setThumb(null);setThumbLoading(false);}} style={{width:'100%',height:'100%',opacity:loadedThumb===thumb?1:0}}/>}
+    {!notePlaceholder&&thumb&&<RasterImage key={previewKey} source={{uri:thumb}} resizeMode="contain"
+      onLoad={()=>{if(previewKeyRef.current===previewKey)setDecoded({key:previewKey,uri:thumb});}}
+      onError={()=>{
+        if(previewKeyRef.current!==previewKey)return;
+        if(owner&&ownerRef.current===owner&&currentPreview?.cachedImageSha)void discardGalleryPreview(owner,currentPreview.cachedImageSha);
+        setPreview(previous=>previous?.key===previewKey&&previous.uri===thumb?{key:previewKey,uri:null,loading:false}:previous);
+      }} style={{width:'100%',height:'100%',opacity:loadedThumb===thumb?1:0}}/>}
   </View>:null;
   const flowIcons=<>
-    {!thumb&&!skeleton&&!coverPlaceholder&&!notePlaceholder&&!(kind==='external-video'&&mark)&&<ReaderSourceIcon kind={kind}/>}
+    {!thumb&&!skeleton&&!coverPlaceholder&&!notePlaceholder&&!imagePlaceholder&&!(kind==='external-video'&&mark)&&<ReaderSourceIcon kind={kind}/>}
     {mark&&<View style={{width:18,height:18,borderRadius:9,backgroundColor:mark.color,alignItems:'center',justifyContent:'center'}}>
       <RasterImage source={mark.asset} resizeMode="contain" style={{width:Math.min(15,mark.width),height:12}} accessibilityElementsHidden/>
     </View>}

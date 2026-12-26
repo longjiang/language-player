@@ -130,3 +130,21 @@ test('nested Context tab uses exact new form and keeps all reader sources; verif
   assert.equal(nested.form,'Hola');assert.equal(nested.text,sentence);assert.deepEqual(nested.source,source);
  }
 });
+
+test('saved Image Reader context carries the real immutable digest through serialization and resolves on a second device despite an identical title',()=>{
+ const form='códices', text='Los códices mayas.';
+ const source=bookSource('image','Same title',digest,'same.png',{kind:'image'});
+ const original={form,text,readerKind:'image' as const,textTitle:'Same title',source};
+ assert.deepEqual(original.source?.resource,{kind:'image',sha256:digest,fileName:'same.png'});
+ // Simulate the JSON boundary and native context merge on another device.
+ const synced=JSON.parse(JSON.stringify({context:original,timestamp:1000,form}));
+ const merged=mergeMobileOccurrences(undefined,undefined,0,[synced],undefined,0);
+ const restored=merged?.[0]?.context;
+ assert.deepEqual(restored?.source?.resource,original.source?.resource);
+ assert.ok(restored);
+ const wrong={kind:'image' as const,id:'other',title:'Same title',sha256:'b'.repeat(64),cloud:true};
+ const exact={...wrong,id:digest,sha256:digest,title:'Renamed on the shelf'};
+ assert.equal(resolveMobileDestination(restored,[wrong]),null);
+ assert.deepEqual(resolveMobileDestination(restored,[wrong,exact])?.sha256,digest);
+ assert.equal(resolveMobileDestination(restored,[wrong,exact])?.cloud,true);
+});

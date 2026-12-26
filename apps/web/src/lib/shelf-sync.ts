@@ -370,6 +370,24 @@ export async function downloadShelfFile(
 /** Signed-URL lifetime is 300 s on the server (SPEC-113); refresh a bit early. */
 const SHELF_URL_TTL_MS = 240_000;
 const shelfUrlCache = new Map<string, { url: string; expires: number }>();
+const shelfUrlPending = new Map<string, Promise<string>>();
+const SHELF_URL_MAX = 128;
+let shelfPreviewOwner: string | null = null;
+let shelfPreviewGeneration = 0;
+
+/** Signed image URLs are private to their authenticated session, even when
+ * another account has the same exact image digest. */
+export function bindShelfPreviewOwner(owner: string | null) {
+  if (shelfPreviewOwner === owner) return;
+  shelfPreviewOwner = owner;
+  shelfPreviewGeneration++;
+  shelfUrlCache.clear();
+  shelfUrlPending.clear();
+}
+export function invalidateShelfFileUrl(owner: string, sha256: string, kind: ShelfKind, expected?: string) {
+  const key = `${kind}:${sha256}`;
+  if (owner === shelfPreviewOwner && (!expected || shelfUrlCache.get(key)?.url === expected)) shelfUrlCache.delete(key);
+}
 
 /**
  * A short-lived, directly loadable URL for a shelf file, for showing an
@@ -379,17 +397,31 @@ const shelfUrlCache = new Map<string, { url: string; expires: number }>();
  * auth header. Nothing is stored on this device by this call: it is display
  * only, and the item stays online-only (SPEC-090 § Online-only images).
  */
-export async function shelfFileUrl(sha256: string, kind: ShelfKind): Promise<string> {
+export async function shelfFileUrl(sha256: string, kind: ShelfKind, owner = shelfPreviewOwner): Promise<string> {
+  if (!owner || owner !== shelfPreviewOwner) throw Error('Shelf preview account changed');
   const key = `${kind}:${sha256}`;
   const hit = shelfUrlCache.get(key);
   if (hit && hit.expires > Date.now()) return hit.url;
-  const { url } = await shelfJson<{ url: string }>(`/books/${sha256}/url?kind=${kind}`, {
-    cache: 'no-store',
+  const inFlight = shelfUrlPending.get(key);
+  if (inFlight) return inFlight;
+  const generation = shelfPreviewGeneration;
+  const request = (async () => {
+    const { url } = await shelfJson<{ url: string }>(`/books/${sha256}/url?kind=${kind}`, {
+      cache: 'no-store',
+    });
+    if (generation !== shelfPreviewGeneration || owner !== shelfPreviewOwner) throw Error('Shelf preview account changed');
+    const full = `${PYTHON_API_URL}${url}`;
+    const signedExpiry = Number(new URL(full).searchParams.get('exp'));
+    const expires = Math.min(Date.now() + SHELF_URL_TTL_MS, signedExpiry > 0 ? signedExpiry * 1000 - 2000 : Infinity);
+    shelfUrlCache.set(key, { url: full, expires });
+    while (shelfUrlCache.size > SHELF_URL_MAX) shelfUrlCache.delete(shelfUrlCache.keys().next().value!);
+    log('[LP Web] Shelf: display url', { kind, sha256: sha256.slice(0, 12) });
+    return full;
+  })().finally(() => {
+    if (shelfUrlPending.get(key) === request) shelfUrlPending.delete(key);
   });
-  const full = `${PYTHON_API_URL}${url}`;
-  shelfUrlCache.set(key, { url: full, expires: Date.now() + SHELF_URL_TTL_MS });
-  log('[LP Web] Shelf: display url', { kind, sha256: sha256.slice(0, 12) });
-  return full;
+  shelfUrlPending.set(key, request);
+  return request;
 }
 
 export async function touchShelfItem(sha256: string, kind: ShelfKind, lastOpenedAt = Date.now()) {
