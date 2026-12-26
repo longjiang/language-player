@@ -1110,6 +1110,12 @@ answering the final question reveals the card back and the rating buttons.
   the test from that question, and hides the revealed back so the user
   re-answers before rating. The whole-test retry (Try Again) remains for
   generation failures.
+  **Web and native question layout (2026-12-26)** — the prompt uses the full
+  card width with relaxed line spacing on both surfaces. Its own right-aligned, localized
+  "Regenerate question" action appears on a separate row below it, leaving
+  long multilingual prompts room to wrap naturally. This is presentational
+  only; per-question regeneration, loading/disabled states, and rating
+  behavior remain unchanged.
 - **Pronunciation confounders (2026-08-25; repaired instead of rejected
   2026-10-21)** — confounders are validated against
   `isObviousPronunciationWrong()` / `validateSrsPronunciationChoices()`:

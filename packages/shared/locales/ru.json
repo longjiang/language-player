@@ -2113,6 +2113,7 @@
         "rating_undone": "Оценка отменена",
         "recall_mode": "Режим вспоминания",
         "recovered_definition": "Восстановленное определение ИИ",
+        "regenerate_question": "Создать вопрос заново",
         "scrabble_mode": "Режим «Скраббл»",
         "scrabble_prompt": "Расставьте буквы",
         "shortcut_hint": "Нажми <space></space> чтобы перевернуть, <k1></k1>–<k2></k2> чтобы оценить, <enter></enter> чтобы продолжить",

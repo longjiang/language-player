@@ -2113,6 +2113,7 @@
         "rating_undone": "تم التراجع عن التقييم",
         "recall_mode": "وضع الاستدعاء",
         "recovered_definition": "تعريف الذكاء الاصطناعي المستعاد",
+        "regenerate_question": "إعادة إنشاء السؤال",
         "scrabble_mode": "وضع الحروف",
         "scrabble_prompt": "رتب الحروف",
         "shortcut_hint": "اضغط <space></space> للقلب، <k1></k1>–<k2></k2> للتقييم، <enter></enter> للمتابعة",

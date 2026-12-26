@@ -2113,6 +2113,7 @@
         "rating_undone": "ยกเลิกการให้คะแนนแล้ว",
         "recall_mode": "โหมดทบทวนความจำ",
         "recovered_definition": "คำจำกัดความ AI ที่กู้คืน",
+        "regenerate_question": "สร้างคำถามใหม่",
         "scrabble_mode": "โหมดสแคร็บเบิล",
         "scrabble_prompt": "เรียงตัวอักษร",
         "shortcut_hint": "กด <space></space> เพื่อพลิก, <k1></k1>–<k2></k2> เพื่อให้คะแนน, <enter></enter> เพื่อดำเนินการต่อ",

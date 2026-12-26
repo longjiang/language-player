@@ -2113,6 +2113,7 @@
         "rating_undone": "Calificación deshecha",
         "recall_mode": "Modo de recuerdo",
         "recovered_definition": "Definición de IA recuperada",
+        "regenerate_question": "Regenerar pregunta",
         "scrabble_mode": "Modo Scrabble",
         "scrabble_prompt": "Ordena las letras",
         "shortcut_hint": "Pulsa <space></space> para voltear, <k1></k1>–<k2></k2> para valorar, <enter></enter> para continuar",

@@ -2113,6 +2113,7 @@
         "rating_undone": "評価を取り消しました",
         "recall_mode": "想起モード",
         "recovered_definition": "復元したAI定義",
+        "regenerate_question": "質問を再生成",
         "scrabble_mode": "スクラブルモード",
         "scrabble_prompt": "文字を並べる",
         "shortcut_hint": "<space></space>で裏返す、<k1></k1>–<k2></k2>で評価、<enter></enter>で続行",

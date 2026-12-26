@@ -2469,8 +2469,8 @@ export default function ReviewScreen() {
                 if (slot.status === 'ready' && slot.question) {
                   return (
                     <View key={`${slot.kind}-${slotIndex}`} className="gap-2 border-t border-border pt-4 first:border-t-0 first:pt-0">
-                      <View className="flex-row items-start justify-between gap-2">
-                        <Text className="mb-2 flex-1 font-medium text-foreground">{slot.question.prompt}</Text>
+                      <View className="gap-1">
+                        <Text className="text-base leading-relaxed font-medium text-foreground">{slot.question.prompt}</Text>
                         {/* Explicit per-test regeneration: the user can replace a
                             problematic definition or pronunciation test on its
                             own (disabled while another regeneration is in
@@ -2479,15 +2479,15 @@ export default function ReviewScreen() {
                           onPress={() => handleRegenerateTest(slot.kind)}
                           disabled={rated || regeneratingKind !== null}
                           accessibilityRole="button"
-                          accessibilityLabel={t('action.regenerate')}
-                          className={`shrink-0 flex-row items-center gap-1 rounded-md px-2 py-1 active:bg-muted ${rated || regeneratingKind !== null ? 'opacity-40' : ''}`}
+                          accessibilityLabel={t('review.regenerate_question')}
+                          className={`self-end max-w-full flex-row items-center gap-1 rounded-md px-2 py-1 active:bg-muted ${rated || regeneratingKind !== null ? 'opacity-40' : ''}`}
                         >
                           {regeneratingKind === slot.kind ? (
                             <ActivityIndicator size="small" color={ICON_MUTED} />
                           ) : (
                             <RefreshCw size={12} color={ICON_MUTED} />
                           )}
-                          <Text className="text-xs font-medium text-muted-foreground">{t('action.regenerate')}</Text>
+                          <Text className="shrink text-right text-xs font-medium text-muted-foreground">{t('review.regenerate_question')}</Text>
                         </Pressable>
                       </View>
                       {slot.question.choices.map((choice, index) => {

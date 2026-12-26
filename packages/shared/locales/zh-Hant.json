@@ -2081,6 +2081,7 @@
         "rating_undone": "已撤銷評分",
         "recall_mode": "回憶模式",
         "recovered_definition": "已恢復的 AI 釋義",
+        "regenerate_question": "重新產生問題",
         "scrabble_mode": "拼字模式",
         "scrabble_prompt": "排列字母",
         "shortcut_hint": "按<space></space>翻轉，<k1></k1>–<k2></k2>評分，<enter></enter>繼續",

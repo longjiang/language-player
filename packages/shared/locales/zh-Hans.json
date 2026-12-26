@@ -2092,6 +2092,7 @@
         "rating_undone": "已撤销评分",
         "recall_mode": "回忆模式",
         "recovered_definition": "已恢复的 AI 释义",
+        "regenerate_question": "重新生成问题",
         "scrabble_mode": "拼字模式",
         "scrabble_prompt": "排列字母",
         "shortcut_hint": "按<space></space>翻转，<k1></k1>–<k2></k2>评分，<enter></enter>继续",

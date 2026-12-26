@@ -2113,6 +2113,7 @@
         "rating_undone": "Évaluation annulée",
         "recall_mode": "Mode rappel",
         "recovered_definition": "Définition IA récupérée",
+        "regenerate_question": "Régénérer la question",
         "scrabble_mode": "Mode Scrabble",
         "scrabble_prompt": "Ordonne les lettres",
         "shortcut_hint": "Appuyez sur <space></space> pour retourner, <k1></k1>–<k2></k2> pour noter, <enter></enter> pour continuer",

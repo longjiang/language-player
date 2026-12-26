@@ -2274,8 +2274,8 @@ export default function ReviewPage() {
               if (slot.status === 'ready' && slot.question) {
                 return (
                   <div key={`${slot.kind}-${slotIndex}`} className="space-y-3 border-t border-border pt-4 first:border-t-0 first:pt-0">
-                    <div className="flex items-start justify-between gap-2">
-                      <p className="font-medium text-foreground">{slot.question.prompt}</p>
+                    <div className="flex flex-col gap-1">
+                      <p className="break-words text-base leading-relaxed font-medium text-foreground">{slot.question.prompt}</p>
                       {/* Explicit per-test regeneration: the user can replace a
                           problematic definition or pronunciation test on its own
                           (disabled while another regeneration is in flight or
@@ -2284,15 +2284,15 @@ export default function ReviewPage() {
                         type="button"
                         onClick={() => handleRegenerateTest(slot.kind)}
                         disabled={rated || regeneratingKind !== null}
-                        className="flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:cursor-default disabled:opacity-40"
-                        title={t('action.regenerate')}
+                        className="flex max-w-full items-center gap-1 self-end rounded-md px-2 py-1 text-right text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:cursor-default disabled:opacity-40"
+                        title={t('review.regenerate_question')}
                       >
                         {regeneratingKind === slot.kind ? (
-                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" />
                         ) : (
-                          <RefreshCw className="h-3.5 w-3.5" />
+                          <RefreshCw className="h-3.5 w-3.5 shrink-0" />
                         )}
-                        <span>{t('action.regenerate')}</span>
+                        <span className="min-w-0 break-words">{t('review.regenerate_question')}</span>
                       </button>
                     </div>
                     {slot.question.choices.map((choice, index) => {

@@ -2113,6 +2113,7 @@
         "rating_undone": "Bewertung rückgängig gemacht",
         "recall_mode": "Abrufmodus",
         "recovered_definition": "Wiederhergestellte KI-Definition",
+        "regenerate_question": "Frage neu generieren",
         "scrabble_mode": "Buchstabenmodus",
         "scrabble_prompt": "Ordne die Buchstaben",
         "shortcut_hint": "Drücke <space></space> zum Umdrehen, <k1></k1>–<k2></k2> zum Bewerten, <enter></enter> zum Fortfahren",
