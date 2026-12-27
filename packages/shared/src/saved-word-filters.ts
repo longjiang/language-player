@@ -2,6 +2,11 @@ import type { DictionaryEntry } from './types';
 import { formatNumericLevel, primaryScale, shouldShowLevel } from './levels';
 import { WORD_LIST_POS_KEYS } from './word-list';
 
+export const SAVED_WORD_UNKNOWN_LEVEL = '__unknown__';
+export const SAVED_WORD_UNKNOWN_POS = '__unknown__';
+export const SAVED_WORD_FILTER_BATCH = 16;
+export const SAVED_WORD_FILTER_PAGE = 48;
+export type SavedWordFilterMetadata = Pick<DictionaryEntry, 'part_of_speech' | 'levels'>;
 export type SavedWordDateFilter = '' | 'today' | 'earlier' | '7' | '30';
 export interface SavedWordFilters {
   pos: string;
@@ -24,11 +29,11 @@ const POS_ALIASES: Record<string, string> = {
 };
 
 /** Filter using only exact metadata already available to the list. Missing
- * metadata stays visible (and flagged as unclassified), allowing normal
- * viewport enrichment without fetching the entire saved collection. */
+ * dates stay visible (and flagged as unclassified). POS and level filters
+ * are strict; unavailable entries are not genuine Unknown results. */
 export function matchSavedWordFilters(
   filters: SavedWordFilters, l2: string, date: number | undefined,
-  entry?: DictionaryEntry | null, now = new Date(),
+  entry?: SavedWordFilterMetadata | null, now = new Date(),
 ): { matches: boolean; unknown: boolean } {
   let unknown = false;
   const mismatch = { matches: false, unknown: false };
@@ -44,19 +49,67 @@ export function matchSavedWordFilters(
       }
     }
   }
+  // An absent entry is not an entry with no assigned metadata. Never
+  // classify an unloaded or unresolvable record as genuine Unknown.
+  if ((filters.pos || filters.level) && !entry) return { matches: false, unknown: true };
   if (filters.pos) {
     const raw = entry?.part_of_speech?.trim().toLowerCase().replace(/ /g, '_');
-    if (!raw) unknown = true;
-    else {
+    if (filters.pos === SAVED_WORD_UNKNOWN_POS) {
+      if (raw) return mismatch;
+    } else {
+      if (!raw) return mismatch;
       const pos = POS_ALIASES[raw] ?? raw;
       const normalized = WORD_LIST_POS_KEYS.some(p => p === pos) ? pos : 'other';
       if (normalized !== filters.pos) return mismatch;
     }
   }
   if (filters.level) {
-    const levels = entry?.levels?.filter(l => l.numeric >= 1 && l.numeric <= 7 && shouldShowLevel(l, l2));
-    if (!levels?.length) unknown = true;
-    else if (!levels.some(l => formatNumericLevel(l.numeric, primaryScale(l2)).short === filters.level)) return mismatch;
+    if (!entry) return { matches: false, unknown: true };
+    const levels = (entry.levels ?? []).filter(l => l.numeric >= 1 && l.numeric <= 7 && shouldShowLevel(l, l2));
+    if (filters.level === SAVED_WORD_UNKNOWN_LEVEL) {
+      if (levels.length) return mismatch;
+    } else if (!levels.some(l => formatNumericLevel(l.numeric, primaryScale(l2)).short === filters.level)) return mismatch;
   }
   return { matches: true, unknown };
+}
+
+/** Walk the sorted full roster, not just the visible/virtualized rows. Only a
+ * small pending batch may be resolved at once; continue until the requested
+ * number of verified matches is reached. A null metadata value is a completed
+ * but unavailable exact-ID lookup; undefined is not yet attempted. */
+export function projectSavedWordFilterPage<W>(
+  roster: readonly W[],
+  filters: SavedWordFilters,
+  l2: string,
+  metadata: (word: W) => SavedWordFilterMetadata | null | undefined,
+  date: (word: W) => number | undefined,
+  matchLimit = SAVED_WORD_FILTER_PAGE,
+  batchLimit = SAVED_WORD_FILTER_BATCH,
+  now = new Date(),
+): { words: W[]; pending: W[]; unknownCount: number; unavailableCount: number; hasMore: boolean } {
+  const words: W[] = [];
+  const pending: W[] = [];
+  let unknownCount = 0;
+  let unavailableCount = 0;
+  let scanned = 0;
+  const metadataFilter = Boolean(filters.level || filters.pos);
+  for (const word of roster) {
+    if (metadataFilter && (words.length >= matchLimit || pending.length >= batchLimit)) break;
+    scanned++;
+    const entry = metadataFilter ? metadata(word) : undefined;
+    const savedDate = date(word);
+    if (metadataFilter && entry == null) {
+      // Check the remaining criteria before doing any dictionary work.
+      if (!matchSavedWordFilters({ ...filters, level: '', pos: '' }, l2, savedDate, entry, now).matches) continue;
+      if (entry === undefined) pending.push(word);
+      else unavailableCount++;
+      continue;
+    }
+    const result = matchSavedWordFilters(filters, l2, savedDate, entry, now);
+    if (result.matches) {
+      words.push(word);
+      if (result.unknown) unknownCount++;
+    }
+  }
+  return { words, pending, unknownCount, unavailableCount, hasMore: scanned < roster.length };
 }

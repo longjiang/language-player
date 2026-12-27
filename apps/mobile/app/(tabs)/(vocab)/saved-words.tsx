@@ -1,4 +1,4 @@
-import React, { useMemo, useState, useCallback, useRef } from 'react';
+import React, { useMemo, useState, useCallback, useEffect, useRef } from 'react';
 import { View, Text, FlatList, ActivityIndicator, Alert } from 'react-native';
 import { Button, buttonTextClass } from '@/components/ui/button';
 import { SearchBar } from '@/components/ui/search-bar';
@@ -11,10 +11,16 @@ import { useSavedWords } from '@/hooks/use-saved-words';
 import { useT } from '@/hooks/use-t';
 import { useResponsive } from '@/hooks/use-responsive';
 import { gridColumnCount } from '@/lib/constants';
-import { decomposeWordId, resolveSavedEntrySnapshot, WORD_LIST_POS_KEYS, EMPTY_SAVED_WORD_FILTERS, hasSavedWordFilters, matchSavedWordFilters, savedWordLevelOptions, type SavedWordFilters } from '@langplayer/shared';
+import { decomposeWordId, resolveSavedEntrySnapshot, WORD_LIST_POS_KEYS, EMPTY_SAVED_WORD_FILTERS, hasSavedWordFilters, savedWordLevelOptions, SAVED_WORD_UNKNOWN_LEVEL, SAVED_WORD_UNKNOWN_POS, isSameEntryId, type SavedWordFilterMetadata, type SavedWordFilters } from '@langplayer/shared';
 import { Pressable } from '@/components/ui/pressable';
 import { MenuView } from '@/components/ui/menu-view';
 import * as Dialog from '@/components/ui/dialog';
+import { useSavedWordFilterScan } from '@/hooks/use-saved-word-filter-scan';
+import { getOfflineEntriesById } from '@/lib/dictionary-db';
+import { isOfflineModeEnabled } from '@/lib/offline-mode';
+import { PYTHON_API_URL } from '@/lib/api-url';
+import { cachedSavedWordFilterEntry, fetchSavedWordFilterMetadata, savedWordFilterMetadata, baseCode } from '@langplayer/utils';
+import type { SavedWordMeta } from '@/contexts/SavedWordsContext';
 import { useReviewCounts } from '@/hooks/use-review-counts';
 import { BookOpen, Layers, ChevronRight, ChevronDown, Ellipsis, SlidersHorizontal } from 'lucide-react-native';
 import { ICON_MUTED } from '@/lib/theme-colors';
@@ -67,25 +73,50 @@ export default function SavedWordsScreen() {
     return map;
   }, [allWords, getCard, l2Lang.code]);
 
-  // Use existing snapshots and normal visible-row enrichment; unknown
-  // metadata stays visible instead of being silently filtered out.
-  const { words, unknownCount } = useMemo(() => {
+  // Search/sort the full local saved roster, not the mounted FlatList
+  // rows. Then scan only enough exact metadata to fill the next match page.
+  const candidates = useMemo(() => {
     const q = filterText.trim().toLowerCase();
-    let unknownCount = 0;
     const result = allWords.filter(w => {
       const textFields = [w.head, ...(w.forms ?? []), w.context?.text, w.context?.videoTitle,
         ...(w.instances ?? []).flatMap(i => [i.form, i.context.text, i.context.videoTitle])];
-      if (q && !textFields.some(field => typeof field === 'string' && field.toLowerCase().includes(q))) return false;
-      const entry = w.canonicalEntry ?? resolveSavedEntrySnapshot(w.id, l2Lang.code, w.entrySnapshot)?.entry;
-      const match = matchSavedWordFilters(filters, l2Lang.code,
-        w.date ?? (w.savedAt ? Date.parse(w.savedAt) : undefined), entry);
-      if (match.matches && match.unknown) unknownCount++;
-      return match.matches;
+      return !q || textFields.some(field => typeof field === 'string' && field.toLowerCase().includes(q));
     });
     const getTs = (w: typeof allWords[number]) => w.date ?? new Date(w.savedAt ?? 0).getTime();
     result.sort((a, b) => getTs(b) - getTs(a));
-    return { words: result, unknownCount };
-  }, [allWords, filterText, filters, l2Lang.code]);
+    return result;
+  }, [allWords, filterText]);
+  const toCandidate = useCallback((w: SavedWordMeta) => ({
+    id: w.id, forms: [w.head ?? '', ...(w.forms ?? []), typeof w.context?.form === 'string' ? w.context.form : ''],
+  }), []);
+  const getMetadata = useCallback((w: SavedWordMeta) =>
+    (w.canonicalEntry && isSameEntryId(w.id, w.canonicalEntry.id, l2Lang.code) ? w.canonicalEntry : undefined) ??
+    resolveSavedEntrySnapshot(w.id, l2Lang.code, w.entrySnapshot)?.entry ??
+    cachedSavedWordFilterEntry(toCandidate(w), l2Lang.code),
+  [l2Lang.code, toCandidate]);
+  const getDate = useCallback((w: SavedWordMeta) => w.date ?? (w.savedAt ? Date.parse(w.savedAt) : undefined), []);
+  const offline = isOfflineModeEnabled();
+  const resolveBatch = useCallback(async (batch: Parameters<typeof fetchSavedWordFilterMetadata>[0], signal: AbortSignal) => {
+    const l2 = baseCode(l2Lang.code);
+    const out: Record<string, SavedWordFilterMetadata | null> = Object.create(null);
+    const ids = [...new Set(batch.flatMap(w => [w.id, decomposeWordId(w.id, l2)?.id ?? w.id]))];
+    const entries = await getOfflineEntriesById(l2, ids);
+    if (signal.aborted) throw new Error('Cancelled');
+    const pending = batch.filter(w => {
+      const entry = entries.find(e => isSameEntryId(w.id, e.id, l2));
+      if (entry) out[w.id] = savedWordFilterMetadata(entry);
+      return !entry;
+    });
+    if (offline || isOfflineModeEnabled()) {
+      for (const word of pending) out[word.id] = null;
+    } else {
+      Object.assign(out, await fetchSavedWordFilterMetadata(pending, l2, PYTHON_API_URL, signal));
+    }
+    return out;
+  }, [l2Lang.code, offline]);
+  const scan = useSavedWordFilterScan(candidates, filters, l2Lang.code, l2Lang.code + ':' + l1Lang.code + ':' + offline, filterText, getMetadata, getDate, toCandidate, resolveBatch);
+  const { words, unknownCount } = scan;
+  const canLoadMore = Boolean((filters.level || filters.pos) && scan.hasMore && !scan.loading && !scan.error);
 
   // Group by Today / Earlier (matches Next.js) and flatten into a row-based
   // model for responsive tiling: each element is either a section header or a
@@ -115,6 +146,12 @@ export default function SavedWordsScreen() {
     }
     return out;
   }, [words, t, numColumns]);
+  const listRef = useRef<FlatList<(typeof rows)[number]>>(null);
+  useEffect(() => {
+    // The native toolbar remains accessible while the list is scrolled.
+    // Changing criteria starts on the first matching page, not an old offset.
+    listRef.current?.scrollToOffset({ offset: 0, animated: false });
+  }, [filterText, filters, l1Lang.code, l2Lang.code]);
 
   const handleWordPress = useCallback((word: typeof allWords[number]) => {
     const decomposed = decomposeWordId(word.id, l2Lang.code);
@@ -273,14 +310,15 @@ export default function SavedWordsScreen() {
           </View>
         </MenuView>
       </View>
+      {scan.unavailableCount > 0 && <Text accessibilityLiveRegion="polite" className="px-4 pb-3 text-sm text-muted-foreground">{t('msg.saved_words_filter_unavailable')}</Text>}
       {unknownCount > 0 && <Text accessibilityLiveRegion="polite" className="px-4 pb-3 text-sm text-muted-foreground">{t('msg.saved_words_unclassified')}</Text>}
       <Dialog.Root open={filterOpen} onOpenChange={setFilterOpen}>
         <Dialog.Portal>
           <Dialog.Content containerClassName="px-4">
             <Dialog.Title>{t('label.filters')}</Dialog.Title>
             {([
-              ['pos', 'label.part_of_speech', WORD_LIST_POS_KEYS.map(pos => [pos, t('pos.' + pos)])],
-              ['level', 'label.level', savedWordLevelOptions(l2Lang.code).map(level => [level, level])],
+              ['pos', 'label.part_of_speech', [...WORD_LIST_POS_KEYS.map(pos => [pos, t('pos.' + pos)]), [SAVED_WORD_UNKNOWN_POS, t('label.unknown')]]],
+              ['level', 'label.level', [...savedWordLevelOptions(l2Lang.code).map(level => [level, level]), [SAVED_WORD_UNKNOWN_LEVEL, t('label.unknown')]]],
               ['date', 'title.date', [['today', t('msg.today')], ['earlier', t('msg.earlier')], ['7', t('range.last_7_days')], ['30', t('range.last_30_days')]]],
             ] as const).map(([key, label, options]) => {
               const selected = options.find(([value]) => value === filters[key])?.[1] ?? t('label.all');
@@ -308,7 +346,20 @@ export default function SavedWordsScreen() {
 
       {/* Tiled saved-word entry cards, grouped by Today / Earlier */}
       <FlatList
+        ref={listRef}
         data={rows}
+        onEndReached={canLoadMore ? scan.loadMore : undefined}
+        onEndReachedThreshold={0.2}
+        ListFooterComponent={
+          scan.loading ? <View className="flex-row items-center justify-center gap-2 py-4">
+            <ActivityIndicator size="small" color={ICON_MUTED} /><Text className="text-muted-foreground">{t('msg.loading')}</Text>
+          </View> : scan.error ? <View className="items-center gap-2 py-4">
+            <Text className="text-muted-foreground">{t('error.something_went_wrong')}</Text>
+            <Button variant="outline" onPress={scan.retry}><Text className={buttonTextClass('outline')}>{t('action.retry')}</Text></Button>
+          </View> : canLoadMore ? <View className="items-center py-4">
+            <Button variant="outline" onPress={scan.loadMore}><Text className={buttonTextClass('outline')}>{t('action.load_more')}</Text></Button>
+          </View> : null
+        }
         // Key rows by content, never by position: an index key re-identifies
         // every later row when one is removed, unmounting and remounting every
         // card below it (each mount costs SRS hydration + TTS enumeration).
@@ -350,7 +401,7 @@ export default function SavedWordsScreen() {
           );
         }}
         ListEmptyComponent={
-          words.length === 0 && (filterText.trim() || activeFilters) ? (
+          words.length === 0 && !scan.loading && !scan.error && !scan.hasMore && (filterText.trim() || activeFilters) ? (
             <View className="mx-4 mt-6 rounded-lg border border-dashed p-8 items-center">
               <Text className="text-sm text-muted-foreground">{t('msg.no_results')}</Text>
             </View>

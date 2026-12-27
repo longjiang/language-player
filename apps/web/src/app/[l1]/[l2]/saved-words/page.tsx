@@ -2,7 +2,7 @@
 
 import { SearchField } from '@/components/ui/search-field';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useLanguage } from '@/providers/language-provider';
 import { useSavedWordsContext } from '@/providers/saved-words-provider';
@@ -26,10 +26,13 @@ import {
 import { SavedWordEntryCard } from '@/components/dictionary/saved-word-entry-card';
 import { WordList } from '@/components/dictionary/word-list';
 import { setWordListNav, savedWordToNavItem, buildEntryRouteWithList } from '@/lib/word-list-navigation';
-import { decomposeWordId, resolveSavedEntrySnapshot, WORD_LIST_POS_KEYS, EMPTY_SAVED_WORD_FILTERS, hasSavedWordFilters, matchSavedWordFilters, savedWordLevelOptions, type SavedWordFilters } from '@langplayer/shared';
+import { decomposeWordId, resolveSavedEntrySnapshot, WORD_LIST_POS_KEYS, EMPTY_SAVED_WORD_FILTERS, hasSavedWordFilters, savedWordLevelOptions, SAVED_WORD_UNKNOWN_LEVEL, SAVED_WORD_UNKNOWN_POS, type SavedWordFilters } from '@langplayer/shared';
 import type { DictionaryEntry, SavedLexicalItemRecord } from '@langplayer/shared';
 import { normalizeInstances } from '@/hooks/use-saved-words';
 import { useSrs } from '@/providers/srs-provider';
+import { useSavedWordFilterScan } from '@/hooks/use-saved-word-filter-scan';
+import { PYTHON_API_URL } from '@/lib/api-url';
+import { cachedSavedWordFilterEntry, fetchSavedWordFilterMetadata } from '@langplayer/utils';
 import { getSrsReviewStatus } from '@langplayer/utils';
 import type { SrsReviewStatus } from '@langplayer/utils';
 import { log } from '@/lib/logger';
@@ -95,24 +98,40 @@ export default function SavedWordsPage() {
     });
   }, [loaded, l1.code, l2.code, allWords.length, savedWords]);
 
-  // Keep existing text search and newest-first order; use exact snapshots
-  // populated by the ordinary lazy entry cards for metadata filters.
-  const { words, unknownCount } = useMemo(() => {
+  // Search the full roster before projecting bounded pages of verified
+  // metadata matches. Normal visible-card loading still enriches ordinary lists.
+  const candidates = useMemo(() => {
     const q = filterText.trim().toLowerCase();
-    let unknownCount = 0;
-    const words = allWords.filter((w) => {
-      if (q && !w.forms.some((f) => f.toLowerCase().includes(q)) &&
-        !normalizeInstances(w).some((i) =>
-          i.form.toLowerCase().includes(q) ||
-          i.context.text.toLowerCase().includes(q) ||
-          i.context.videoTitle?.toLowerCase().includes(q))) return false;
-      const entry = resolvedEntries[l2.code + ':' + l1.code + ':' + w.id] ?? resolveSavedEntrySnapshot(w.id, l2.code, w.entrySnapshot)?.entry;
-      const result = matchSavedWordFilters(filters, l2.code, w.date, entry);
-      if (result.matches && result.unknown) unknownCount++;
-      return result.matches;
-    });
-    return { words, unknownCount };
-  }, [allWords, filterText, filters, l1.code, l2.code, resolvedEntries]);
+    return q ? allWords.filter(w =>
+      w.forms.some(f => f.toLowerCase().includes(q)) ||
+      normalizeInstances(w).some(i => i.form.toLowerCase().includes(q) ||
+        i.context.text.toLowerCase().includes(q) || i.context.videoTitle?.toLowerCase().includes(q))) : allWords;
+  }, [allWords, filterText]);
+  const toCandidate = useCallback((w: SavedLexicalItemRecord) => ({
+    id: w.id, forms: [...w.forms, w.context?.form ?? ''],
+  }), []);
+  const getMetadata = useCallback((w: SavedLexicalItemRecord) =>
+    resolvedEntries[l2.code + ':' + l1.code + ':' + w.id] ??
+    resolveSavedEntrySnapshot(w.id, l2.code, w.entrySnapshot)?.entry ??
+    cachedSavedWordFilterEntry(toCandidate(w), l2.code),
+  [l1.code, l2.code, resolvedEntries, toCandidate]);
+  const getDate = useCallback((w: SavedLexicalItemRecord) => w.date, []);
+  const resolveBatch = useCallback((batch: Parameters<typeof fetchSavedWordFilterMetadata>[0], signal: AbortSignal) =>
+    fetchSavedWordFilterMetadata(batch, l2.code, PYTHON_API_URL, signal), [l2.code]);
+  const scan = useSavedWordFilterScan(candidates, filters, l2.code, l2.code + ':' + l1.code, filterText, getMetadata, getDate, toCandidate, resolveBatch);
+  const { words, unknownCount } = scan;
+  const moreRef = useRef<HTMLDivElement>(null);
+  const loadMoreRef = useRef(scan.loadMore);
+  loadMoreRef.current = scan.loadMore;
+  const canLoadMore = Boolean((filters.level || filters.pos) && scan.hasMore && !scan.loading && !scan.error);
+  useEffect(() => {
+    if (!canLoadMore || !moreRef.current) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry?.isIntersecting) { observer.disconnect(); loadMoreRef.current(); }
+    }, { rootMargin: '200px' });
+    observer.observe(moreRef.current);
+    return () => observer.disconnect();
+  }, [canLoadMore, words.length]);
 
   // Group by date: today vs earlier
   const { today, earlier } = useMemo(() => {
@@ -247,13 +266,14 @@ export default function SavedWordsPage() {
               </PopoverContent>
             </Popover>
           </div>
+          {scan.unavailableCount > 0 && <p className="mb-4 text-sm text-muted-foreground" role="status">{t('msg.saved_words_filter_unavailable')}</p>}
           {unknownCount > 0 && <p className="mb-4 text-sm text-muted-foreground" role="status">{t('msg.saved_words_unclassified')}</p>}
           <Dialog open={filterOpen} onOpenChange={setFilterOpen}>
             <DialogContent>
               <DialogHeader><DialogTitle>{t('label.filters')}</DialogTitle></DialogHeader>
               {([
-                ['pos', 'label.part_of_speech', WORD_LIST_POS_KEYS.map(pos => [pos, t('pos.' + pos)])],
-                ['level', 'label.level', savedWordLevelOptions(l2.code).map(level => [level, level])],
+                ['pos', 'label.part_of_speech', [...WORD_LIST_POS_KEYS.map(pos => [pos, t('pos.' + pos)]), [SAVED_WORD_UNKNOWN_POS, t('label.unknown')]]],
+                ['level', 'label.level', [...savedWordLevelOptions(l2.code).map(level => [level, level]), [SAVED_WORD_UNKNOWN_LEVEL, t('label.unknown')]]],
                 ['date', 'title.date', [['today', t('msg.today')], ['earlier', t('msg.earlier')], ['7', t('range.last_7_days')], ['30', t('range.last_30_days')]]],
               ] as const).map(([key, label, options]) => (
                 <label key={key} className="flex flex-col gap-2 text-sm font-medium">
@@ -298,12 +318,20 @@ export default function SavedWordsPage() {
               />
             )}
 
-            {words.length === 0 && (filterText.trim() || activeFilters) && (
+            {words.length === 0 && !scan.loading && !scan.error && !scan.hasMore && (filterText.trim() || activeFilters) && (
               <div className="rounded-lg border border-dashed p-8 text-center">
                 <p className="text-sm text-muted-foreground">{t('msg.no_results')}</p>
               </div>
             )}
           </div>
+          {scan.loading && <div className="flex items-center justify-center gap-2 py-4 text-muted-foreground" role="status"><Loader2 className="h-4 w-4 animate-spin" />{t('msg.loading')}</div>}
+          {scan.error && <div className="flex flex-col items-center gap-2 py-4 text-sm text-muted-foreground" role="status">
+            <p>{t('error.something_went_wrong')}</p>
+            <Button variant="outline" onClick={scan.retry}>{t('action.retry')}</Button>
+          </div>}
+          {canLoadMore && <div ref={moreRef} className="flex justify-center py-4">
+            <Button variant="outline" onClick={scan.loadMore}>{t('action.load_more')}</Button>
+          </div>}
         </>
       )}
 

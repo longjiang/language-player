@@ -532,3 +532,5 @@ export type { FixedLayoutArchive, FixedLayoutPage, TextLayer, TextStyle, LocalFo
 export { canonicalParagraphGroups, type CanonicalParagraph, type CanonicalParagraphGroup, type CanonicalParagraphResource } from './canonical-paragraph-groups';
 
 export {coalescedPopupRequest,popupDemandKey,uniquePopupPhrases,resolvePopupPhraseEntries} from './popup-demand';
+
+export * from './saved-word-filter-metadata';

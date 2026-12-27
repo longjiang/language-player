@@ -1107,6 +1107,45 @@ export async function lookupEntriesSharingChar(
   return [];
 }
 
+/**
+ * Bounded exact-ID batch for metadata-only Saved Words filtering. Each
+ * downloaded store is queried once; callers validate the saved identity.
+ * Preserve the normal offline-band overlay and avoid per-entry SQLite IO.
+ */
+export async function getOfflineEntriesById(l2: string, ids: readonly string[]): Promise<DictionaryEntry[]> {
+  const remaining = new Set(ids);
+  const entries: DictionaryEntry[] = [];
+  if (!remaining.size) return entries;
+  const table = dictTableName(l2);
+  const collect = async (db: SQLite.SQLiteDatabase) => {
+    if (!remaining.size) return;
+    const keys = [...remaining];
+    const rows = await db.getAllAsync<{ id: string; entry_json: string }>(
+      `SELECT id, entry_json FROM ${table} WHERE id IN (${keys.map(() => '?').join(',')})`, keys,
+    );
+    for (const row of rows) {
+      try {
+        const entry = JSON.parse(row.entry_json) as DictionaryEntry;
+        if (entry && typeof entry.id === 'string') {
+          entries.push(entry);
+          remaining.delete(String(row.id));
+        }
+      } catch { /* corrupt entry stays unresolved */ }
+    }
+  };
+  try {
+    const db = await openOfflineDictionaryDB(l2);
+    if (db) await collect(db);
+  } catch { /* legacy store may still have entry */ }
+  if (remaining.size) {
+    try {
+      const db = await openDictionaryDB();
+      if (await hasLegacyDictTable(db, l2)) await collect(db);
+    } catch { /* unavailable metadata, not a fabricated Unknown level */ }
+  }
+  return entries.length ? applyOfflineBands(l2, entries) : entries;
+}
+
 export async function getOfflineEntryById(
   l2: string,
   entryId: string,
