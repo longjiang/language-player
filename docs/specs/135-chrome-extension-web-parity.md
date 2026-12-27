@@ -249,6 +249,22 @@ The detail below is the contract. An implementer should not need the web diff to
 - **EXT-28 (card/entry chrome):** use the shared entry-route builder (including the CEDICT `,`→`~` id encoding — verify against a real entry page before changing), localize the source label, style the non-exact match badge, and top-anchor the dialog at web's `POPUP_TOP` so entries arriving do not re-centre it.
 - **EXT-29 (saved-word context):** render the saved source as a link that reopens the source at the saved timestamp when `youtube_id`/`starttime` exist; resolve saved entries from the shared id cache and warn + offer "remove and re-save" for an unmatched saved id (web parity).
 - **EXT-30 (settings scope + sync):** move the per-L2 values (translation display, phonetics, TTS voice/rate) into an `l2[code]` slice, hydrate from and debounce-write to `GET/PUT /user-settings` when authenticated (same read-modify-write helper the promo dismissals use), keep `chrome.storage.local` as the offline cache.
+
+  **2026-12-27 safety amendment:** hydration must never upload cached or
+  migrated defaults, even if their local timestamp is newer. A successful
+  GET containing an existing settings object is authoritative; an explicit null
+  response is confirmed absence, not a network/auth/malformed response.
+  Persist explicit user edits (including a single speech or playback leaf,
+  and promo dismissal) locally as account-scoped pending intents. Debounced
+  or retried writes apply only these intents to a fresh authenticated cloud
+  read; confirmed absence may seed the defaults with those edits. Verify the
+  intended leaves after a successful legacy PUT before clearing its queue. Unknown
+  account state forbids PUT and retains the pending work for the same account.
+  Cancel stale work on account change and preserve unrelated language entries,
+  review limits and reader voices. Bootstrap/flat-key mirroring never constitutes
+  an edit. Language-picker default/seed values also never count as script
+  edits; only a touched script checkbox does. Interim full-row writes still have cross-device races; see
+  ARCH-011 for the incident and follow-on atomic patch plan.
 - **EXT-33 (examples entitlement):** decide the free/Pro split (see Open Question 1) and implement it consistently with the pricing copy; Pro must not see 5 where web shows 50.
 - **EXT-35 (rare Han):** wrap extension L2 text in a `RareGlyphText` equivalent using the shared ranges and the Flask `/glyph-font` service **through the existing `bgFetch` relay** (no new host permissions), with the `U+XXXX` chip fallback while loading/missing.
 - **EXT-15..21, 31, 32, 34, 36:** implement as described in the register; if a P3 item is declined, record the divergence in ARCH-019 with its reason (that is the only acceptable "no").
@@ -536,8 +552,9 @@ These rows depend on runtime behavior that a static audit cannot prove; reproduc
   caught by a static "cannot find name" sweep over the extension sources), and
   added a `ModalErrorBoundary` in the dictionary frame so a future render crash
   closes the modal instead of blocking the page. Also tightened the SettingsV2
-  hydrate so it PUTs the account row only when this install is strictly newer
-  (equal timestamps no longer cause a PUT on every page load).
+  hydrate at the time so it PUTs the account row only when this install is
+  strictly newer. **Superseded 2026-12-27:** no PUT from hydration without
+  explicit queued user edits (including those from an earlier failed sync).
 - **Popup layout aligned with web (2026-12-09).** The two icon-only image
   buttons beside the context sentence were removed (web has no image button in
   the popup; the entry card's source row carries the scoped Bing/Google links).

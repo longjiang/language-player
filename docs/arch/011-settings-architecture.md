@@ -27,7 +27,9 @@ across devices sharing the `settings_v2` column (web + mobile).
   `settings_v2` (verified: `store/settings.js` + server `upsert_settings`
   `coalesce` keeps the columns independent). Classic's own reset bug is
   isolated to classic.
-- **Chrome extension** — device-local `chrome.storage.local`, no backend sync.
+- **Chrome extension** — originally device-local only; SPEC-135 EXT-30 added
+  `GET/PUT /user-settings` sync. It is no longer ruled out (see the incident
+  below).
 
 **Root cause (first pass, fixed):** the confirmed production root cause
 (commit `32154e91`, 2026-08-18) was `createSettingsV2()` stamping fresh
@@ -49,6 +51,36 @@ mobile sync pulls. Web promo dismissals use the existing settings provider
 so a separate snapshot cannot overwrite newer edits in the same tab. Web
 sends each debounced edit even if a previous request is still pending.
 Whole-row last-write-wins still applies to concurrent edits across devices.
+
+**Reset incident (2026-12-27, 07:06:45 UTC).** Production sync history
+confirmed a whole-row `PUT /user-settings` immediately after a GET in
+the same second, without a referrer. The preceding settings snapshot
+(`ts=2026-12-27T07:01:50.634Z`) had review daily limit 200, Quick Gloss
+off, an explicit Spanish reader voice, and seven L2 entries. The replacement
+had daily limit 20, Quick Gloss on, automatic voice, and two L2 entries
+(en/ja). This is consistent with extension migration: `migrateLegacySettings`
+stamped a fresh defaults-filled blob with "now"; `hydrateSettings` then
+uploaded that blob on a larger local timestamp, and `putSettingsBlob` gave
+the write a fresh server LWW timestamp without a device identifier. This is
+a strong code-path match, not proof of the precise device or client.
+
+**Phase 1 — extension bootstrap hardening (owner approved).** Existing
+cloud settings always win over an unverified local or migrated cache, regardless
+of its timestamp; hydration itself never PUTs. A successful authenticated GET
+with explicit null is distinct from failed, malformed, or unavailable GET.
+Only explicit settings edits and promo dismissals are eligible writes: store
+their intended leaf changes locally, scoped to the authenticated account.
+Apply them to a fresh verified cloud base, or defaults after confirmed absence,
+not a stale cached blob; if GET/PUT fails, retain pending intents and retry.
+A successful legacy PUT is not an acknowledgement: read back the intended
+leaves before clearing pending work, since a lost LWW write also returns 200.
+Do not synthesize unedited fields as explicit mutations, including unrelated
+per-language speech settings. Logged-out edits stay local. Pending work and
+delayed responses must never cross account boundaries. An authenticated
+write sends its freshly reconciled blob timestamp and a stable install
+identifier. This interim GET/PUT path narrows the race but is still whole-row
+LWW with concurrent web/mobile writes; phase 2 will replace the settings
+writers with an atomic leaf-patch API.
 
 **Diagnostics shipped (2026-08-24):**
 - `ab8efbb9` — durable `lp_settings_diag` ring buffer

@@ -20,7 +20,7 @@ import {
   DEFAULT_SPEECH,
   applySpeechToUtterance,
 } from '../extension-settings';
-import { bootstrapSettings, ensureL2, l2SettingsFor, mutateSettings } from '../settings-v2';
+import { bootstrapSettings, l2SettingsFor, mutateSettings, type SettingsPatch } from '../settings-v2';
 
 type Theme = 'light' | 'dark' | 'system';
 type PhoneticsMode = 'above' | 'replace' | 'off';
@@ -180,30 +180,39 @@ export function SettingsModal({ open, l2Code, onOpenChange, onThemeChange }: Set
     setSettings((current) => {
       const next = { ...current, ...patch };
       log('[LP Extension] SettingsModal write SettingsV2', { patch });
-      void mutateSettings((v2) => {
-        if (patch.theme) v2.display.theme = next.theme;
-        if (patch.showGlossSaved !== undefined) v2.tokenizedText.quickGloss = next.showGlossSaved;
-        if (patch.typeFace !== undefined) v2.tokenizedText.typeFace = next.typeFace;
-        if (patch.textSize !== undefined) {
-          v2.tokenizedText.zoom = Math.max(0, Math.min(7, Math.round(((next.textSize - 16) / 20) * 7)));
-        }
-        if (patch.translationSize !== undefined) v2.tokenizedText.translationSize = next.translationSize;
-        if (patch.leading !== undefined) v2.tokenizedText.leading = next.leading;
-        if (patch.quizMode !== undefined) v2.tokenizedText.mode = next.quizMode ? 'quiz' : 'normal';
-        const l2 = ensureL2(v2, l2Code);
-        if (patch.showTranslation !== undefined) l2.display.translation = next.showTranslation;
-        if (patch.useTraditional !== undefined) l2.display.traditional = next.useTraditional;
-        if (patch.byeonggi !== undefined) l2.display.byeonggi = next.byeonggi;
-        if (patch.showDefinition !== undefined) l2.tokenSpan.definition.show = next.showDefinition;
-        if (patch.phoneticsMode !== undefined) {
-          l2.tokenSpan.phonetics.show = next.phoneticsMode === 'off'
-            ? false
-            : next.phoneticsMode === 'replace' ? 'word' : 'ruby';
-        }
-        if (patch.phoneticsScope !== undefined) {
-          l2.tokenSpan.phonetics.conditions = next.phoneticsScope === 'hard' ? 'hardWords' : 'always';
-        }
-      }, l2Code);
+      // Send only explicit choices. Do not copy other fields from the
+      // displayed cache or create a default L2 on a global-setting edit.
+      const edit: SettingsPatch = {};
+      const globalText: NonNullable<SettingsPatch['tokenizedText']> = {};
+      if (patch.theme !== undefined) edit.display = { theme: next.theme };
+      if (patch.showGlossSaved !== undefined) globalText.quickGloss = next.showGlossSaved;
+      if (patch.typeFace !== undefined) globalText.typeFace = next.typeFace;
+      if (patch.textSize !== undefined) globalText.zoom = Math.max(0, Math.min(7, Math.round(((next.textSize - 16) / 20) * 7)));
+      if (patch.translationSize !== undefined) globalText.translationSize = next.translationSize;
+      if (patch.leading !== undefined) globalText.leading = next.leading;
+      if (patch.quizMode !== undefined) globalText.mode = next.quizMode ? 'quiz' : 'normal';
+      if (Object.keys(globalText).length) edit.tokenizedText = globalText;
+      const display: NonNullable<NonNullable<NonNullable<SettingsPatch['l2']>[string]>['display']> = {};
+      if (patch.showTranslation !== undefined) display.translation = next.showTranslation;
+      if (patch.useTraditional !== undefined) display.traditional = next.useTraditional;
+      if (patch.byeonggi !== undefined) display.byeonggi = next.byeonggi;
+      const tokenSpan: NonNullable<NonNullable<NonNullable<SettingsPatch['l2']>[string]>['tokenSpan']> = {};
+      if (patch.showDefinition !== undefined) tokenSpan.definition = { show: next.showDefinition };
+      if (patch.phoneticsMode !== undefined || patch.phoneticsScope !== undefined) {
+        tokenSpan.phonetics = {
+          ...(patch.phoneticsMode !== undefined ? {
+            show: next.phoneticsMode === 'off' ? false : next.phoneticsMode === 'replace' ? 'word' : 'ruby',
+          } : {}),
+          ...(patch.phoneticsScope !== undefined ? { conditions: next.phoneticsScope === 'hard' ? 'hardWords' : 'always' } : {}),
+        };
+      }
+      if (Object.keys(display).length || Object.keys(tokenSpan).length) {
+        edit.l2 = { [l2Code]: {
+          ...(Object.keys(display).length ? { display } : {}),
+          ...(Object.keys(tokenSpan).length ? { tokenSpan } : {}),
+        } };
+      }
+      if (Object.keys(edit).length) void mutateSettings(edit, l2Code);
       if (patch.theme) onThemeChange(next.theme);
       return next;
     });
@@ -213,10 +222,10 @@ export function SettingsModal({ open, l2Code, onOpenChange, onThemeChange }: Set
     setPlayback((current) => {
       const next = { ...current, ...patch };
       log('[LP Extension] SettingsModal write playback settings:', next);
-      void mutateSettings((v2) => {
-        v2.playback.smoothScroll = next.smoothScroll;
-        v2.playback.karaokeMode = next.karaokeMode;
-      }, l2Code);
+      void mutateSettings({ playback: {
+        ...(patch.smoothScroll !== undefined ? { smoothScroll: next.smoothScroll } : {}),
+        ...(patch.karaokeMode !== undefined ? { karaokeMode: next.karaokeMode } : {}),
+      } }, l2Code);
       return next;
     });
   };
@@ -225,10 +234,10 @@ export function SettingsModal({ open, l2Code, onOpenChange, onThemeChange }: Set
     setSpeech((current) => {
       const next = { ...current, ...patch };
       log('[LP Extension] SettingsModal write speech settings:', next);
-      void mutateSettings((v2) => {
-        const l2 = ensureL2(v2, l2Code);
-        l2.speech = { voiceURI: next.voiceURI || null, rate: next.rate };
-      }, l2Code);
+      void mutateSettings({ l2: { [l2Code]: { speech: {
+        ...(patch.voiceURI !== undefined ? { voiceURI: next.voiceURI || null } : {}),
+        ...(patch.rate !== undefined ? { rate: next.rate } : {}),
+      } } } }, l2Code);
       return next;
     });
   };

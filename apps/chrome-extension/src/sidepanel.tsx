@@ -23,7 +23,7 @@ import { Button } from './components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './components/ui/tabs';
 import { t, setLocale, log, logwarn, logerr } from './i18n';
 import { languageName } from './language-names';
-import { bootstrapSettings, ensureL2, mutateSettings } from './settings-v2';
+import { bootstrapSettings, loadSettings, mutateSettings } from './settings-v2';
 import { ChevronDown } from './components/Icons';
 import { LANGUAGE_PLAYER_URL } from './web-links';
 
@@ -882,18 +882,22 @@ function SidePanelApp() {
   /** Persist a chosen pair and close the first-run gate if it was open. Shared
    *  by the change-language dialog and the setup gate so both write the same
    *  keys (including the completion flag that stops the gate reappearing). */
-  const applyLanguagePair = useCallback(async (nextL1: string, nextL2: string, traditional: boolean) => {
+  const applyLanguagePair = useCallback(async (nextL1: string, nextL2: string, traditional: boolean, traditionalEdited: boolean) => {
     await chrome.storage.local.set({
       l1Language: nextL1,
       l2Language: nextL2,
-      useTraditional: traditional,
       languageSetupCompleted: true,
     });
     // SPEC-135 EXT-30: keep the synced SettingsV2 script preference in step with
     // the picker's legacy flat key (the picker also offers the character set).
-    void mutateSettings((v2) => {
-      ensureL2(v2, nextL2).display.traditional = traditional;
-    }, nextL2);
+    // The script control is shown only for Mandarin. Other language
+    // confirmations mirror their existing settings without manufacturing an
+    // explicit traditional=false edit for the newly selected language.
+    if (nextL2 === 'zh' && traditionalEdited) {
+      await mutateSettings({ l2: { [nextL2]: { display: { traditional } } } }, nextL2);
+    } else {
+      await loadSettings();
+    }
     if (nextL1 !== l1Code) {
       setL1Code(nextL1);
       await setLocale(nextL1);
@@ -914,14 +918,14 @@ function SidePanelApp() {
     sendToTab('changeLanguage', { l1: nextL1, l2: nextL2 });
   }, [l1Code, sendToTab, pullState]);
 
-  const handleLanguageConfirm = useCallback(async (nextL1: string, nextL2: string, traditional: boolean) => {
+  const handleLanguageConfirm = useCallback(async (nextL1: string, nextL2: string, traditional: boolean, traditionalEdited: boolean) => {
     setLanguagePickerOpen(false);
-    await applyLanguagePair(nextL1, nextL2, traditional);
+    await applyLanguagePair(nextL1, nextL2, traditional, traditionalEdited);
   }, [applyLanguagePair]);
 
   /** First-run gate confirm: same write path, then the panel resumes normally. */
-  const handleLanguageSetupComplete = useCallback(async (nextL1: string, nextL2: string, traditional: boolean) => {
-    await applyLanguagePair(nextL1, nextL2, traditional);
+  const handleLanguageSetupComplete = useCallback(async (nextL1: string, nextL2: string, traditional: boolean, traditionalEdited: boolean) => {
+    await applyLanguagePair(nextL1, nextL2, traditional, traditionalEdited);
   }, [applyLanguagePair]);
 
   const handleThemeChange = useCallback((nextTheme: Theme) => {
@@ -932,7 +936,7 @@ function SidePanelApp() {
   pageModalEventRef.current = (event: any) => {
     if (!event?.action) return;
     if (event.action === 'languageConfirm') {
-      handleLanguageConfirm(event.l1Code, event.l2Code, event.traditional === true).catch(() => {});
+      handleLanguageConfirm(event.l1Code, event.l2Code, event.traditional === true, event.traditionalEdited === true).catch(() => {});
     } else if (event.action === 'themeChange' && (event.theme === 'light' || event.theme === 'dark' || event.theme === 'system')) {
       handleThemeChange(event.theme);
     }

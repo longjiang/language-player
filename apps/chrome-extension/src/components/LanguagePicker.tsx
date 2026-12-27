@@ -5,6 +5,7 @@ import { Input } from './ui/input';
 import { Button } from './ui/button';
 import { languageName, nativeLanguageName } from '../language-names';
 import { t } from '../i18n';
+import { loadSettings, l2SettingsFor } from '../settings-v2';
 
 type PickerTab = 'l1' | 'l2';
 
@@ -129,7 +130,7 @@ interface LanguagePickerProps {
   l1Code: string;
   l2Code: string;
   onOpenChange: (open: boolean) => void;
-  onConfirm: (l1: string, l2: string, traditional: boolean) => void;
+  onConfirm: (l1: string, l2: string, traditional: boolean, traditionalEdited: boolean) => void;
   /** Called as soon as an L1 row is picked, to retranslate the UI immediately
    *  (apps/web language-picker parity — `switchLocale()` runs on L1 select,
    *  before the pair is confirmed). */
@@ -142,6 +143,11 @@ export function LanguagePicker({ open, l1Code, l2Code, onOpenChange, onConfirm, 
   const [selectedL2, setSelectedL2] = useState(l2Code);
   const [search, setSearch] = useState('');
   const [traditional, setTraditional] = useState(false);
+  const traditionalEdited = React.useRef(false);
+  const changeTraditional = (value: boolean) => {
+    traditionalEdited.current = true;
+    setTraditional(value);
+  };
   // Re-seed the dialog ONLY when it opens. `l1Code` also changes while it is
   // open (picking an L1 previews the new UI locale), and re-syncing on that
   // would wipe a just-picked L2 / the search query.
@@ -157,7 +163,12 @@ export function LanguagePicker({ open, l1Code, l2Code, onOpenChange, onConfirm, 
     setSelectedL1(l1Code);
     setSelectedL2(l2Code);
     setSearch('');
-    chrome.storage.local.get('useTraditional').then((result) => setTraditional(result.useTraditional === true)).catch(() => {});
+    traditionalEdited.current = false;
+    // The active flat key may describe a different L2. Read Mandarin's
+    // own preference, and never turn this display seed into a write.
+    void loadSettings().then(settings => {
+      if (!traditionalEdited.current) setTraditional(l2SettingsFor(settings, 'zh').display.traditional);
+    });
   }, [open, l1Code, l2Code]);
 
   const select = (code: string) => {
@@ -182,12 +193,12 @@ export function LanguagePicker({ open, l1Code, l2Code, onOpenChange, onConfirm, 
         selectedL1={selectedL1}
         selectedL2={selectedL2}
         traditional={traditional}
-        onTraditionalChange={setTraditional}
+        onTraditionalChange={changeTraditional}
         onSelect={select}
       />
       <div className="lpv-dialog-actions">
         <Button variant="outline" onClick={() => onOpenChange(false)}>{t('close')}</Button>
-        <Button onClick={() => onConfirm(selectedL1, selectedL2, traditional)}>{t('confirm')}</Button>
+        <Button onClick={() => onConfirm(selectedL1, selectedL2, traditional, traditionalEdited.current)}>{t('confirm')}</Button>
       </div>
     </Dialog>
   );
@@ -209,7 +220,7 @@ export function LanguageSetupGate({
   onPreviewL1,
 }: {
   initialL1: string;
-  onComplete: (l1: string, l2: string, traditional: boolean) => void | Promise<void>;
+  onComplete: (l1: string, l2: string, traditional: boolean, traditionalEdited: boolean) => void | Promise<void>;
   /** Retranslate the gate (and the whole panel) the moment an L1 is picked —
    *  apps/web language-picker parity; nothing is persisted until Continue. */
   onPreviewL1?: (l1: string) => void;
@@ -219,10 +230,20 @@ export function LanguageSetupGate({
   const [selectedL2, setSelectedL2] = useState('');
   const [search, setSearch] = useState('');
   const [traditional, setTraditional] = useState(false);
+  const traditionalEdited = React.useRef(false);
+  const changeTraditional = (value: boolean) => {
+    traditionalEdited.current = true;
+    setTraditional(value);
+  };
   const [saving, setSaving] = useState(false);
 
   React.useEffect(() => {
-    chrome.storage.local.get('useTraditional').then((result) => setTraditional(result.useTraditional === true)).catch(() => {});
+    traditionalEdited.current = false;
+    // The active flat key may describe a different L2. Read Mandarin's
+    // own preference, and never turn this display seed into a write.
+    void loadSettings().then(settings => {
+      if (!traditionalEdited.current) setTraditional(l2SettingsFor(settings, 'zh').display.traditional);
+    });
   }, []);
 
   const ready = isSupportedL1(selectedL1) && isSupportedL2(selectedL2);
@@ -246,7 +267,7 @@ export function LanguageSetupGate({
     if (!ready || saving) return;
     setSaving(true);
     try {
-      await onComplete(selectedL1, selectedL2, traditional);
+      await onComplete(selectedL1, selectedL2, traditional, traditionalEdited.current);
     } finally {
       setSaving(false);
     }
@@ -270,7 +291,7 @@ export function LanguageSetupGate({
           selectedL1={selectedL1}
           selectedL2={selectedL2}
           traditional={traditional}
-          onTraditionalChange={setTraditional}
+          onTraditionalChange={changeTraditional}
           onSelect={select}
         />
       </div>

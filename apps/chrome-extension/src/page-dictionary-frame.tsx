@@ -364,7 +364,7 @@ function PageDictionaryFrame() {
     : modal?.kind === 'line-explanation'
       ? <LineExplanationSurface modal={modal} onClose={close} onRequireLogin={openLoginFromDictionary} />
       : modal?.kind === 'language'
-        ? <LanguagePicker open l1Code={modal.l1Code} l2Code={modal.l2Code} onOpenChange={(open) => { if (!open) close(); }} onConfirm={(l1Code, l2Code, traditional) => { postModalEvent({ action: 'languageConfirm', l1Code, l2Code, traditional }); setModal(null); }} />
+        ? <LanguagePicker open l1Code={modal.l1Code} l2Code={modal.l2Code} onOpenChange={(open) => { if (!open) close(); }} onConfirm={(l1Code, l2Code, traditional, traditionalEdited) => { postModalEvent({ action: 'languageConfirm', l1Code, l2Code, traditional, traditionalEdited }); setModal(null); }} />
         : modal?.kind === 'settings'
           ? <SettingsModal open l2Code={modal.l2Code} onOpenChange={(open) => { if (!open) close(); }} onThemeChange={(theme) => { applyTheme(theme); postModalEvent({ action: 'themeChange', theme }); }} />
           : modal?.kind === 'help'

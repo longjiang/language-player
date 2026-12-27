@@ -240,6 +240,10 @@ Settings use a Shadcn Dialog with a two-panel list-to-detail layout matching app
 - At narrow widths, render the list above the detail content and provide a back-to-settings-list control.
 - Search uses shared SETTINGS_SEARCH_KEYS labels and localized values where possible. Search results update immediately and provide the same no-results and clear-search behavior as web.
 - Settings changes apply immediately, persist in chrome.storage.local, and synchronize to the existing /user-settings pathway when authenticated. Migrate legacy extension keys once without resetting user preferences.
+  Per SPEC-135's 2026-12-27 safety amendment, migration and hydration do not
+  generate writes. Apply account-scoped pending explicit leaf changes only
+  against a freshly confirmed cloud record or confirmed absence; failed reads
+  keep changes pending, and account switches cannot replay a prior owner's edits.
 
 ### 4.2 Display category
 
@@ -474,7 +478,7 @@ Build the destination from the active language pair and the entry's dictionary a
 | First-run language setup | chrome.storage.local.languageSetupCompleted | Set with the chosen pair; absent + invalid pair → setup gate (§2.4). Existing valid pairs are migrated lazily |
 | L2 | chrome.storage.local.l2Language | Existing key; notifies video/page content scripts |
 | Selected panel tab | `chrome.storage.local.sidePanelTab` + `sidePanelTabByTab` | Global last-selected tab, plus a per-tab map so switching back to a tab and reopening restores that tab's own sub-tab |
-| Display/settings model | chrome.storage.local plus /user-settings when authenticated | Migrate legacy extension keys once |
+| Display/settings model | chrome.storage.local plus /user-settings when authenticated | Account-tagged cache; migrate legacy keys locally once; queue authenticated explicit edits, no bootstrap PUT |
 | L2 level | Existing progress local/cloud pathway | Same seven-level mapping as web |
 | Auth session | chrome.storage.local.lpv_auth | Existing rotating refresh-token implementation |
 | Saved words | Existing row API/cache | Invalidate on logout/user change |
