@@ -27,7 +27,8 @@ export interface ZoomableImageHandle {
   turn: (step: -1 | 1) => boolean;
 }
 
-export function ZoomableImage({ src, alt, onSwipe, pagePreview, resolveImageTap, selectedWord, selectedRange, savedWordBounds, savedGlosses, renderZoomRaster, pdfOverlayOffsets = PDF_OVERLAY_DEFAULTS, beginImageSelection, clearImageSelection, fitFrame = false, counter, counterShown = true, counterBottomInset = 0, ref }: {
+export function ZoomableImage({ onRasterLoad, src, alt, onSwipe, pagePreview, resolveImageTap, selectedWord, selectedRange, savedWordBounds, savedGlosses, renderZoomRaster, pdfOverlayOffsets = PDF_OVERLAY_DEFAULTS, beginImageSelection, clearImageSelection, fitFrame = false, counter, counterShown = true, counterBottomInset = 0, ref }: {
+  onRasterLoad?: (failed: boolean) => void;
   src: string;
   alt: string;
   onSwipe?: (direction: number) => void;
@@ -328,7 +329,9 @@ export function ZoomableImage({ src, alt, onSwipe, pagePreview, resolveImageTap,
           src={src}
           alt={alt}
           draggable={false}
+          onError={onRasterLoad ? () => onRasterLoad(true) : undefined}
           onLoad={event => {
+            onRasterLoad?.(false);
             refreshHover();
             const image = event.currentTarget;
             if (image.naturalHeight > 0 && (fitFrame || selectedWord || resolveImageTap)) setAspect(image.naturalWidth / image.naturalHeight);

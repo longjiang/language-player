@@ -172,6 +172,7 @@ export interface PaginatedReaderProps {
   pageInfoOverlay?: (page: number, total: number, isEstimate: boolean) => ReactNode;
   /** Reports the current 1-based page (and total) whenever it changes — used
    *  by the epub page to label the "Back to page {n}" jump-undo button. */
+  onSourceRender?: (failed?: boolean) => void;
   onPageChange?: (page: number, totalPages: number) => void;
 
   /**
@@ -230,6 +231,7 @@ export function PaginatedReader({
   reRecognizeDisabled = false,
   topOverlay,
   pageInfoOverlay,
+  onSourceRender,
   onPageChange,
   disableKeyboardPaging = false,
   renderBlock,
@@ -796,6 +798,15 @@ export function PaginatedReader({
     });
     return () => cancelAnimationFrame(raf);
   }, [jumpNonce, location, pager.pageBlocks, pager.viewportRef, header]);
+
+  // Reveal a saved jump only after the measured page has scrolled into place.
+  useEffect(() => {
+    if (!onSourceRender || !speechPageReady) return;
+    const frame = requestAnimationFrame(() => {
+      if (!jumpNonce || lastScrolledJumpRef.current === jumpNonce) onSourceRender();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [onSourceRender, speechPageReady, jumpNonce, pager.pageBlocks]);
 
   const dir = l2.direction === 'rtl' ? 'rtl' : 'ltr';
 

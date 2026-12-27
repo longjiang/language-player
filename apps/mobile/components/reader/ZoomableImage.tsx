@@ -62,6 +62,7 @@ type RangeEndpoints = readonly [PdfViewPoint, PdfViewPoint];
 export type PdfTouchSelection = (start: PdfViewPoint, end: PdfViewPoint, phase: 'begin' | 'move' | 'end') => void;
 
 export interface ZoomableImageProps {
+  onRasterLoad?: (failed: boolean) => void;
   /** Full-size image URI (remote URL or local `file://` page render). */
   uri: string;
   renderSharpPage?: RenderSharpPdfPage;
@@ -87,7 +88,7 @@ export interface ZoomableImageProps {
   counterBottomInset?: number;
 }
 
-export function ZoomableImage({ uri, renderSharpPage, accessibilityLabel, style, onSwipe, onTap, wordHighlight, savedWordMarks, savedGlosses, pdfOverlayOffsets = PDF_OVERLAY_DEFAULTS, rangeHighlights, rangeHandles, onRangeSelection, selectionMenu, selectionTopInset = 0, pagePreview, counter, counterShown = true, counterOpacity, counterBottomInset = 0 }: ZoomableImageProps) {
+export function ZoomableImage({ onRasterLoad, uri, renderSharpPage, accessibilityLabel, style, onSwipe, onTap, wordHighlight, savedWordMarks, savedGlosses, pdfOverlayOffsets = PDF_OVERLAY_DEFAULTS, rangeHighlights, rangeHandles, onRangeSelection, selectionMenu, selectionTopInset = 0, pagePreview, counter, counterShown = true, counterOpacity, counterBottomInset = 0 }: ZoomableImageProps) {
   // Reader state and callbacks change as background rasters arrive. Keep the
   // native recognizer graph stable across those renders and read the latest
   // data only inside callbacks. The actual gesture modes still change with
@@ -569,7 +570,8 @@ export function ZoomableImage({ uri, renderSharpPage, accessibilityLabel, style,
               source={{ uri }}
               style={StyleSheet.absoluteFill}
               resizeMode="contain"
-              onLoad={handleImageLoad}
+              onLoad={event => { handleImageLoad(event); onRasterLoad?.(false); }}
+              onError={onRasterLoad ? () => onRasterLoad(true) : undefined}
               accessible
               accessibilityRole="image"
               accessibilityLabel={accessibilityLabel}

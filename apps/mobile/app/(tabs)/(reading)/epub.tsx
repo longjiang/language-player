@@ -1,12 +1,16 @@
+import { listShelf } from '@/lib/shelf-sync';
+import { getBookCover } from '@/lib/book-cover-cache';
+import { loadSavedSourceCandidates } from '@/lib/saved-source-candidates';
+import { resolveMobileDestination } from '@/lib/saved-source-navigation';
 import { useMobileLocalHandle } from '@/lib/saved-source-local';
-import { runSavedBookLanding, type SavedBookLandingPhase } from '@/lib/saved-book-landing';
+import { savedPageReady, runSavedBookLanding, type SavedBookLandingPhase } from '@/lib/saved-book-landing';
 import { mobileEpubCapture, findSavedQuote, peekSavedSourceIntent, finishSavedSourceIntent, type SourceIntent } from '@/lib/saved-source-navigation';
 import { useAuth } from '@/contexts/AuthContext';
 import { sha256FileHex } from '@/lib/book-hash';
 import { KeyboardHeightSpacer } from '@/components/ui/keyboard-height-spacer';
 import { useReaderOverlay, useReaderOverlayForeground } from '@/hooks/use-reader-overlay';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, ActivityIndicator, Modal, Animated, ScrollView, useWindowDimensions, Linking, AppState, Alert } from 'react-native';
+import { View, Text, Image, ActivityIndicator, Modal, Animated, ScrollView, useWindowDimensions, Linking, AppState, Alert } from 'react-native';
 import { Button, buttonTextClass } from '@/components/ui/button';
 import { Pressable } from '@/components/ui/pressable';
 import { useLanguage } from '@/contexts/LanguageContext';
@@ -33,7 +37,7 @@ import { ReaderAskAiSheet } from '@/components/reader/ReaderAskAiSheet';
 import { READER_ASK_AI_EPUB_PRESETS, type ReaderAiContent } from '@langplayer/utils';
 import { Header } from '@/components/layout/Header';
 import { ReaderChromeProvider, useReaderChrome } from '@/contexts/ReaderChromeContext';
-import { PanelTopOpen, X, ChevronLeft, ChevronRight, ArrowLeft, Trash2, CloudOff } from 'lucide-react-native';
+import { BookOpen, PanelTopOpen, X, ChevronLeft, ChevronRight, ArrowLeft, Trash2, CloudOff } from 'lucide-react-native';
 import { baseCode } from '@langplayer/utils';
 import {
   ebookShelf,
@@ -59,11 +63,14 @@ import type { BookLocation, TocMarker } from '@/lib/epub-book';
  *  flipping would otherwise write to disk on every single turn. */
 const SAVE_LOCATION_DEBOUNCE_MS = 800;
 
+type BookAttempt = { token: string; intent: SourceIntent; phase: SavedBookLandingPhase };
+
 export default function EpubReaderScreen() {
   const { view, savedSource } = useLocalSearchParams<{ view?: string; savedSource?: string }>();
   const { user }=useAuth();
   const ownerRef=useRef(user?.id); ownerRef.current=user?.id;
   const [sourceTarget,setSourceTarget]=useState<(SourceIntent&{routeToken:string})|null>(null);
+  const sourceAttempt = useRef<BookAttempt | null>(null);
   const sourceHandled=useRef<string|null>(null);
   const navigation = useNavigation();
   const { l1Lang, l2Lang } = useLanguage();
@@ -82,12 +89,12 @@ export default function EpubReaderScreen() {
     () => ebookShelf(epub.books, items, accountLoaded, isOffline, book => book.bookId),
     [epub.books, items, accountLoaded, isOffline],
   );
-  useBookCovers(missingCovers);
+  useBookCovers(savedSource ? [] : missingCovers);
 
   // The tab stays mounted while other readers or devices change the shelf.
   const retryFailed = useRef(() => {});
   retryFailed.current = () => {
-    if (!accountLoaded || isOfflineModeEnabled() || getConnectivity() === 'offline') return;
+    if (savedSource || !accountLoaded || isOfflineModeEnabled() || getConnectivity() === 'offline') return;
     for (const id of epub.failedUploads) {
       const book = local.find(entry => entry.id === id);
       if (book && !book.unavailable && !shelf.isOnShelf(book.bookId ?? '')) epub.retryUpload(id);
@@ -268,13 +275,13 @@ export default function EpubReaderScreen() {
       setLocation(loc);
       // Debounce persistence: rapid page flipping would otherwise write the
       // reading location to disk on every turn. Flushed on close/unmount.
-      if (sourceTarget && !sourceHandled.current) return;
+      if (savedSource && sourceAttempt.current) return;
       if (saveLocationTimerRef.current) clearTimeout(saveLocationTimerRef.current);
       saveLocationTimerRef.current = setTimeout(() => {
         saveLocationTimerRef.current = null;
         void epub.saveLocation(loc);
       }, SAVE_LOCATION_DEBOUNCE_MS);
-    }, [epub]),
+    }, [epub, savedSource]),
     estimate: true,
     // The reader fills the screen with the top/bottom chrome strips reserved
     // as padding — the paginator measures against the true remaining height
@@ -629,33 +636,44 @@ export default function EpubReaderScreen() {
     await handleOpenBook(localId);
   }, [shelf, epub, handleOpenBook]);
 
-  // SPEC-153: explicit owner-scoped source navigation. A cloud source has
-  // its own landing, not the ordinary shelf. Keep exactly one attempt and
+  // SPEC-153: keep one attempt through local or cloud rendering and
   // never open a downloaded book after Back, blur or identity change.
   const sourceRequest = useRef<string | null>(null);
   const sourceRouteRef = useRef(savedSource); sourceRouteRef.current = savedSource;
   const sourceLanguageRef = useRef(l2Lang.code); sourceLanguageRef.current = l2Lang.code;
   const sourceFocused = useRef(false);
-  const sourceAttempt = useRef<{ token: string; intent: SourceIntent; phase: SavedBookLandingPhase } | null>(null);
-  const [sourceLanding, setSourceLanding] = useState<{ token: string; intent: SourceIntent; phase: SavedBookLandingPhase } | null>(null);
+  const [sourceLanding, setSourceLanding] = useState<BookAttempt | null>(null);
   const cancelPendingSource = useCallback(() => {
     const attempt = sourceAttempt.current;
     sourceAttempt.current = null;
-    if (attempt) finishSavedSourceIntent(attempt.token);
+    if (attempt) sourceHandled.current = null;
+    finishSavedSourceIntent(attempt?.token ?? sourceRouteRef.current);
     setSourceLanding(null);
     setSourceTarget(null);
   }, []);
   useFocusEffect(useCallback(() => {
     sourceFocused.current = true;
+    // A blurred pending route must never resume or sit on an empty wait.
+    if (sourceRequest.current && sourceRequest.current === sourceRouteRef.current &&
+        !sourceAttempt.current && sourceHandled.current !== sourceRequest.current) router.back();
     return () => {
       sourceFocused.current = false;
-      if (sourceAttempt.current) cancelPendingSource();
+      // A development effect replay re-focuses synchronously. A real blur
+      // invalidates the attempt immediately via sourceFocused, even before
+      // the reader has loaded its local inventory.
+      const token = sourceRouteRef.current;
+      queueMicrotask(() => {
+        if (sourceFocused.current || !token || sourceRouteRef.current !== token) return;
+        if (sourceAttempt.current) cancelPendingSource();
+        else if (sourceRequest.current !== token) finishSavedSourceIntent(token);
+      });
     };
   }, [cancelPendingSource]));
 
   const startSavedBook = useCallback(async (intent: SourceIntent, token: string) => {
     if (sourceAttempt.current) return;
-    const attempt: { token: string; intent: SourceIntent; phase: SavedBookLandingPhase } = { token, intent, phase: 'opening' };
+    setHighlight(null);
+    const attempt: BookAttempt = { token, intent, phase: 'opening' };
     sourceAttempt.current = attempt;
     const valid = () => sourceAttempt.current === attempt && sourceFocused.current
       && ownerRef.current === intent.owner && sourceRouteRef.current === token
@@ -664,22 +682,40 @@ export default function EpubReaderScreen() {
     // test the actual local library before showing a download state.
     const localBook = epub.books.find(b => !b.unavailable && (intent.destination.sha256
       ? b.bookId === intent.destination.sha256 : b.id === intent.destination.id));
-    const cloudLanding = Boolean(intent.destination.cloud || (!localBook && intent.destination.sha256));
+    setSourceLanding({ token, intent, phase: 'opening' });
+    try {
+      const candidates = await loadSavedSourceCandidates(intent.context, intent.owner, l2Lang.code, true);
+      if (!valid()) return;
+      const fresh = resolveMobileDestination(intent.context, candidates);
+      const expected = intent.destination;
+      if (!fresh || fresh.kind !== expected.kind || (expected.sha256
+        ? fresh.sha256 !== expected.sha256 : fresh.id !== expected.id)) throw new Error('Book changed');
+    } catch {
+      if (valid()) {
+        attempt.phase = 'failed';
+        setSourceLanding({ token, intent, phase: 'failed' });
+      }
+      return;
+    }
     attempt.phase = localBook ? 'opening' : 'downloading';
-    if (cloudLanding) setSourceLanding({ token, intent, phase: attempt.phase });
+    setSourceLanding({ token, intent, phase: attempt.phase });
     const outcome = await runSavedBookLanding({
       current: valid,
       local: () => localBook?.id,
       download: async () => {
-        const item = shelf.items.find(i => i.kind === 'ebook' && i.sha256 === intent.destination.sha256);
-        return item ? shelf.makeAvailableOffline(item) : null;
+        if (isOfflineModeEnabled() || getConnectivity() === 'offline') return null;
+        // A failed initial shelf load leaves accountLoaded false. Re-check
+        // the current inventory on Retry instead of waiting on that flag.
+        const rows = shelf.accountLoaded ? shelf.items : (await listShelf('ebook')).items;
+        const item = rows.find(i => i.kind === 'ebook' && i.sha256 === intent.destination.sha256);
+        return item && valid() ? shelf.makeAvailableOffline(item) : null;
       },
       verify: async id => !intent.destination.sha256 || await sha256FileHex(libraryFileUri(id)) === intent.destination.sha256,
       refresh: async () => { await epub.refreshBooks(); },
       phase: phase => {
         if (!valid()) return;
         attempt.phase = phase;
-        if (cloudLanding) setSourceLanding({ token, intent, phase });
+        setSourceLanding({ token, intent, phase });
       },
       open: async id => {
         if (!valid()) return;
@@ -690,26 +726,23 @@ export default function EpubReaderScreen() {
     if (!valid()) return;
     if (outcome === 'failed') {
       setSourceTarget(null);
-      if (!cloudLanding) {
-        finishSavedSourceIntent(token); sourceAttempt.current = null;
-        Alert.alert(t('msg.saved_source_unavailable')); router.back();
-      }
     }
-    // For actual parsing/opening, the effect below observes the real reader
-    // outcome. A failed cloud attempt remains owned for explicit Retry/Back.
-  }, [epub, shelf, handleOpenBook, t]);
+  }, [epub, shelf, handleOpenBook, l2Lang.code]);
   useEffect(() => {
     if (!savedSource || sourceRequest.current === savedSource || !epub.ready || !user || !sourceFocused.current) return;
     const intent = peekSavedSourceIntent(savedSource, user.id, l2Lang.code, ['epub','pdf']);
-    if (!intent || (intent.destination.cloud && !shelf.accountLoaded)) return;
+    if (!intent) { router.back(); return; }
     if (sourceAttempt.current && sourceAttempt.current.token !== savedSource) cancelPendingSource();
     sourceRequest.current = savedSource;
     void startSavedBook(intent, savedSource);
   }, [savedSource, epub.ready, shelf.accountLoaded, user?.id, l2Lang.code, startSavedBook, cancelPendingSource]);
   const leaveSourceLanding = useCallback(() => {
+    sourceRequest.current = savedSource ?? null;
+    finishSavedSourceIntent(savedSource);
     cancelPendingSource();
+    if (sourceTarget || epub.openBookId) void epub.close();
     router.back();
-  }, [cancelPendingSource]);
+  }, [cancelPendingSource, savedSource, epub.close, epub.openBookId, sourceTarget]);
   const retrySourceLanding = useCallback(() => {
     if (!sourceLanding || sourceLanding.phase !== 'failed' || sourceLanding.token !== savedSource
       || sourceLanding.intent.owner !== user?.id || sourceLanding.intent.l2 !== baseCode(l2Lang.code)
@@ -722,7 +755,10 @@ export default function EpubReaderScreen() {
   useEffect(() => {
     const attempt = sourceAttempt.current;
     if (attempt && (attempt.token !== savedSource || attempt.intent.owner !== user?.id
-      || attempt.intent.l2 !== baseCode(l2Lang.code))) cancelPendingSource();
+      || attempt.intent.l2 !== baseCode(l2Lang.code))) {
+      cancelPendingSource();
+      if (attempt.token === savedSource && sourceFocused.current) router.back();
+    }
   }, [savedSource, user?.id, l2Lang.code, cancelPendingSource]);
   useEffect(()=>{
     if(sourceTarget&&sourceTarget.owner!==user?.id){setSourceTarget(null);void epub.close();}
@@ -746,20 +782,10 @@ export default function EpubReaderScreen() {
     if (!attempt || attempt.token !== savedSource || attempt.intent.owner !== user?.id || !sourceFocused.current) return;
     if (epub.error) {
       setSourceTarget(null);
-      if (sourceLanding && sourceLanding.token === savedSource) {
-        attempt.phase = 'failed';
-        setSourceLanding({ token: savedSource, intent: attempt.intent, phase: 'failed' });
-      } else {
-        finishSavedSourceIntent(savedSource); sourceAttempt.current = null;
-        Alert.alert(t('msg.saved_source_unavailable')); router.back();
-      }
-      return;
+      attempt.phase = 'failed';
+      setSourceLanding({ ...attempt });
     }
-    const active = epub.books.find(b => b.id === epub.openBookId);
-    if (epub.openBookId && (sourceTarget.destination.sha256 ? active?.bookId === sourceTarget.destination.sha256 : active?.id === sourceTarget.destination.id)) {
-      setSourceLanding(null); sourceAttempt.current = null;
-    }
-  }, [savedSource, sourceTarget, sourceLanding, epub.error, epub.loading, epub.openBookId, epub.books, openingId, user?.id, t]);
+  }, [savedSource, sourceTarget, epub.error, epub.loading, openingId, user?.id]);
   /** Remove an online-only item from the account's shelf on every device. */
   const handleRemoveShelfItem = useCallback(async (item: ShelfItem) => {
     try {
@@ -877,30 +903,38 @@ export default function EpubReaderScreen() {
     setChromeVisible(v => !v);
   }, [revealOverlay]);
 
-  // A source landing takes precedence over the ordinary shelf until the
-  // authorized book finishes downloading and opening. No byte-accurate
-  // percent is available from this adapter, so progress stays indeterminate.
-  if (sourceLanding && sourceLanding.token === savedSource && sourceLanding.intent.owner === user?.id) {
-    const failed = sourceLanding.phase === 'failed';
-    const title = sourceLanding.intent.destination.displayTitle || sourceLanding.intent.context.source?.title
-      || sourceLanding.intent.context.textTitle || t('title.epub_reader');
-    return (
-      <View className="flex-1 items-center justify-center bg-background px-6">
-        <View className="w-full max-w-md items-center gap-4">
-          {!failed && <ActivityIndicator size="large" color={ICON_MUTED} accessibilityRole="progressbar" accessibilityLabel={t(sourceLanding.phase === 'downloading' ? 'log.downloading' : 'msg.loading')} />}
-          <Text className="text-center text-lg font-semibold text-foreground" accessibilityRole="header">{title}</Text>
-          {!failed && <Text className="text-center text-sm font-medium text-foreground">{t(sourceLanding.phase === 'downloading' ? 'log.downloading' : 'msg.loading')}</Text>}
-          <Text className="text-center text-sm text-muted-foreground" accessibilityLiveRegion="polite">
-            {failed ? t('msg.saved_source_unavailable') : t('msg.saved_source_download_open')}
-          </Text>
-          {!failed && <Text className="text-center text-xs text-muted-foreground">{t('msg.saved_source_download_leave')}</Text>}
-          <View className="flex-row items-center gap-3">
-            {failed && <Button onPress={retrySourceLanding} accessibilityRole="button"><Text className={buttonTextClass()}>{t('action.retry')}</Text></Button>}
-            <Button variant="outline" onPress={leaveSourceLanding} accessibilityRole="button"><Text className={buttonTextClass('outline')}>{t('action.back')}</Text></Button>
-          </View>
-        </View>
-      </View>
-    );
+  const pending = savedSource && sourceLanding?.token === savedSource ? sourceLanding : null;
+  const intent = pending && pending.intent.owner === user?.id && pending.intent.l2 === baseCode(l2Lang.code)
+    ? pending.intent : peekSavedSourceIntent(savedSource, user?.id, l2Lang.code, ['epub','pdf']);
+  const waiting = !!savedSource && (!!pending || sourceTarget?.routeToken !== savedSource);
+  const finishRender = useCallback((failed = false) => {
+    const attempt = sourceAttempt.current;
+    if (!attempt || attempt.token !== savedSource || sourceRouteRef.current !== savedSource || attempt.phase !== 'opening' ||
+        !sourceFocused.current || attempt.intent.owner !== ownerRef.current ||
+        attempt.intent.l2 !== baseCode(sourceLanguageRef.current)) return;
+    if (failed) {
+      attempt.phase = 'failed';
+      setSourceTarget(null);
+      setSourceLanding({ ...attempt });
+      return;
+    }
+    sourceAttempt.current = null;
+    setSourceLanding(null);
+  }, [savedSource]);
+  useEffect(() => {
+    if (!pending || sourceHandled.current !== savedSource || epub.pdfDoc || openingId || epub.error ||
+        !savedPageReady(pagination, highlight?.blockIndex)) return;
+    const frame = requestAnimationFrame(() => finishRender());
+    return () => cancelAnimationFrame(frame);
+  }, [pending, savedSource, epub.pdfDoc, epub.error, pagination, highlight, openingId, finishRender]);
+
+  const landing = waiting ? (
+    <BookWait key={savedSource} intent={intent} phase={pending?.phase} top={insets.top}
+      onClose={leaveSourceLanding} onRetry={retrySourceLanding} />
+  ) : null;
+  if (waiting && (!sourceTarget || sourceTarget.routeToken !== savedSource || !hasBook ||
+      openingId || epub.loading || epub.error || !epub.coverTapped)) {
+    return <View className="flex-1 bg-background">{landing}</View>;
   }
 
   // ── Bookshelf (no book open) ──
@@ -1049,7 +1083,8 @@ export default function EpubReaderScreen() {
     (sourceTarget.destination.sha256?epub.pdfDoc.bookId===sourceTarget.destination.sha256:epub.pdfDoc.id===sourceTarget.destination.id)?sourceTarget:null;
   return (
     <View className="flex-1 bg-background">
-      <View className="flex-1">
+      {landing}
+      <View className="flex-1" accessibilityElementsHidden={!!waiting} importantForAccessibility={waiting ? 'no-hide-descendants' : 'auto'}>
         {epub.pdfDoc ? (
           <PdfReaderPanel
             mediaMetadata={{title:openMeta?.bookTitle||epub.pdfDoc.title||openMeta?.title||epub.pdfDoc.fileName,coverUri:openMeta?.coverUrl}}
@@ -1064,9 +1099,10 @@ export default function EpubReaderScreen() {
             pageCount={epub.pdfDoc.pageCount}
             outline={epub.pdfDoc.outline}
             initialPage={epub.pdfDoc.initialPage}
+            onSourceRender={waiting ? finishRender : undefined}
             sourceQuote={sourceForOpenPdf?.context.text}
             sourcePageHint={sourceForOpenPdf?.destination.pageHint}
-            onPageChange={(page) => { revealOverlay(); void epub.savePdfPage(page); }}
+            onPageChange={(page) => { revealOverlay(); if (!waiting) void epub.savePdfPage(page); }}
             onOriginalChange={setPdfOriginal}
             overlayShown={overlayShown}
             overlayOpacity={overlayOpacity}
@@ -1321,6 +1357,48 @@ export default function EpubReaderScreen() {
         storageKey={epub.openBookId != null ? `lp-ask-ai:epub:${epub.openBookId}` : undefined}
         onQuotePress={openSearchFor}
       />
+    </View>
+  );
+}
+
+function BookWait({ intent, phase, top, onClose, onRetry }: {
+  intent: SourceIntent | null; phase?: SavedBookLandingPhase; top: number;
+  onClose(): void; onRetry(): void;
+}) {
+  const t = useT();
+  const [cover, setCover] = useState<string | null>(null);
+  const [motion] = useState(() => new Animated.Value(0));
+  const failed = phase === 'failed';
+  const label = t(failed ? 'msg.saved_source_unavailable' : phase === 'downloading' ? 'log.downloading' : 'msg.loading');
+  useEffect(() => {
+    let active = true;
+    setCover(intent?.destination.coverUri || null);
+    const id = intent?.destination.coverFileId;
+    if (intent && id && !intent.destination.coverUri) {
+      void getBookCover(intent.owner, id).then(uri => { if (active) setCover(uri); }, () => {});
+    }
+    return () => { active = false; };
+  }, [intent]);
+  useEffect(() => {
+    if (failed) return;
+    const loop = Animated.loop(Animated.timing(motion, { toValue: 1, duration: 1350, useNativeDriver: true, isInteraction: false }));
+    loop.start();
+    return () => loop.stop();
+  }, [motion, failed]);
+  return (
+    <View className="absolute inset-0 z-50 items-center justify-center gap-4 bg-background px-6" accessibilityViewIsModal>
+      <Pressable style={{ position: 'absolute', top: top + 8, right: 12, padding: 12 }} accessibilityLabel={t('action.close')} accessibilityRole="button" onPress={onClose}>
+        <X size={22} color={ICON_MUTED} />
+      </Pressable>
+      <View className="items-center justify-center rounded-lg bg-muted overflow-hidden" style={{ width: 120, height: 174 }}>
+        {cover ? <Image source={{ uri: cover }} style={{ width: 120, height: 174 }} resizeMode="contain" onError={() => setCover(null)} /> : <BookOpen size={40} color={ICON_MUTED} />}
+      </View>
+      <Text numberOfLines={2} className="text-center text-lg font-semibold text-foreground">{intent?.destination.displayTitle || intent?.context.source?.title || intent?.context.textTitle || t('title.epub_reader')}</Text>
+      {!failed && <View accessibilityRole="progressbar" accessibilityLabel={label} className="overflow-hidden rounded-full bg-muted" style={{ width: 216, height: 5 }}>
+        <Animated.View className="bg-primary" style={{ width: 72, height: 5, transform: [{ translateX: motion.interpolate({ inputRange: [0, 1], outputRange: [-72, 216] }) }] }} />
+      </View>}
+      <Text accessibilityLiveRegion="polite" className="text-center text-sm text-muted-foreground">{label}</Text>
+      {failed && <Button onPress={onRetry}><Text className={buttonTextClass()}>{t('action.retry')}</Text></Button>}
     </View>
   );
 }

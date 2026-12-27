@@ -106,6 +106,7 @@ interface EpubReaderPanelProps {
   pageInfoOverlay?: (page: number, total: number, isEstimate: boolean) => React.ReactNode;
   /** Reports the current 1-based page whenever it changes (the epub page's
    *  "Back to page {n}" jump-undo button). */
+  onSourceRender?: (failed?: boolean) => void;
   onPageChange?: (page: number, totalPages: number) => void;
 }
 
@@ -133,6 +134,7 @@ export function EpubReaderPanel({
   onPageTextChange,
   topOverlay,
   pageInfoOverlay,
+  onSourceRender,
   onPageChange,
 }: EpubReaderPanelProps) {
   const { display, getL2, tokenizedText, updateDisplay } = useSettingsContext();
@@ -337,6 +339,7 @@ export function EpubReaderPanel({
       onPageTextChange={onPageTextChange}
       topOverlay={topOverlay}
       pageInfoOverlay={pageInfoOverlay}
+      onSourceRender={onSourceRender}
       onPageChange={onPageChange}
       readerHorizontalPadding={readerPadding}
       onLemmatize={onLemmatize}

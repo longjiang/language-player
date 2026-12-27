@@ -8,7 +8,7 @@ vi.mock('@/providers/language-provider',()=>({useLanguage:()=>({l1:{code:'en'},l
 vi.mock('@/hooks/use-t',()=>({useT:()=>(key:string)=>key}));
 vi.mock('@/components/video/subs-search-playback-modal',()=>({SubsSearchPlaybackModal:()=>null}));
 const resolve=vi.hoisted(()=>vi.fn(async()=>null as unknown));
-vi.mock('@/lib/saved-source-navigation',()=>({sourceOwner:()=> 'fixture-owner',resolveWebInternal:resolve,prepareInternalSourcePath:()=>null}));
+vi.mock('@/lib/saved-source-navigation',()=>({sourceOwner:()=> 'fixture-owner',resolveWebInternal:resolve,prepareInternalSourcePath:()=>"/en/es/epub?sourceIntent=fixture"}));
 const imagePreview=vi.hoisted(()=>vi.fn());
 const invalidatePreview=vi.hoisted(()=>vi.fn());
 vi.mock('@/lib/shelf-sync',async importOriginal=>({...await importOriginal<typeof import('@/lib/shelf-sync')>(),shelfFileUrl:imagePreview,invalidateShelfFileUrl:invalidatePreview}));
@@ -126,4 +126,24 @@ for(const review of [false,true])it(`retains the actual two-line image slot acro
  expect(invalidatePreview).toHaveBeenCalledWith('fixture-owner',sha,'image','https://example.test/image.jpg');
  expect(within(resolved.container).getByRole('button')).toBeTruthy();
  resolved.unmount();
+});
+
+it('opens a single isolated book tab directly from rapid review chip taps', async () => {
+  resolve.mockResolvedValueOnce({kind:'pdf', id:'fixture', cloudOnly:true});
+  const context={text:'Una frase.',form:'frase',readerKind:'pdf' as const,textTitle:'Fixture.pdf — Page 10'};
+  const tab={opener:window};
+  const open=vi.spyOn(window,'open').mockReturnValue(tab as unknown as Window);
+  const view=render(<SavedWordSource context={context} date={1} review />);
+  try {
+    const chip=await within(view.container).findByRole('button');
+    fireEvent.click(chip);
+    fireEvent.click(chip);
+    expect(open).toHaveBeenCalledTimes(1);
+    expect(open).toHaveBeenCalledWith('/en/es/epub?sourceIntent=fixture','_blank');
+    expect(tab.opener).toBeNull();
+    expect(view.container.contains(chip)).toBe(true);
+  } finally {
+    open.mockRestore();
+    view.unmount();
+  }
 });

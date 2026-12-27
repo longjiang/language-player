@@ -88,6 +88,7 @@ export interface PdfReaderPanelProps {
   initialPage?: number;
   sourceQuote?: string;
   sourcePageHint?: number;
+  onSourceRender?: (failed: boolean) => void;
   /** Called after a page opens, so the shelf remembers it. */
   onPageChange?: (page: number) => void;
   onOriginalChange: (original: boolean) => void;
@@ -131,7 +132,7 @@ export function PdfReaderPanel({
   pageCount,
   outline,
   initialPage = 1,
-  sourceQuote, sourcePageHint,
+  sourceQuote, sourcePageHint, onSourceRender,
   onPageChange,
   onOriginalChange,
   overlayShown,
@@ -412,6 +413,14 @@ export function PdfReaderPanel({
     setOriginal(!original);
   };
 
+  useEffect(() => {
+    if (!onSourceRender) return;
+    if (sourcePageHint && Number.isInteger(sourcePageHint) && sourcePageHint > 0 &&
+        sourcePageHint <= pageCount && currentPage !== sourcePageHint) return;
+    if (original ? !previewFailed : !ocrFailure && (!cleanText || !pagination.hasMeasured)) return;
+    onSourceRender(original ? previewFailed : !!ocrFailure);
+  }, [onSourceRender, sourcePageHint, pageCount, currentPage, original, previewUri, previewFailed, ocrFailure, cleanText, pagination.hasMeasured]);
+
   // Reuse the carousel thumbnail cache for the immediate drag previews.
   useEffect(() => {
     if (previewPage === null || (fixedLayout && !previewUri && !previewFailed)) return;
@@ -562,6 +571,7 @@ export function PdfReaderPanel({
     if (original) {
       return (
         <OriginalView
+          onRasterLoad={previewUri ? onSourceRender : undefined}
           src={previewUri ?? thumbs[currentPage] ?? null}
           renderSharpPage={previewUri ? renderSharpPage : undefined}
           pagePreview={pagePreview}

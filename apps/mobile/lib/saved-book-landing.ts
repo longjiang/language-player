@@ -34,3 +34,15 @@ export async function runSavedBookLanding(io: SavedBookLandingIO): Promise<'open
     return 'failed';
   }
 }
+
+/** A measured page can still be the page preceding a deferred saved jump. */
+export function savedPageReady<T>(pagination: {
+  hasMeasured: boolean; measuring: boolean; flipping: boolean;
+  blocks: T[] | null; visibleBlocks: T[] | null;
+}, target?: number): boolean {
+  const { hasMeasured, measuring, flipping, blocks, visibleBlocks } = pagination;
+  if (!hasMeasured || measuring || flipping || !visibleBlocks?.length) return false;
+  if (target === undefined) return true;
+  const block = blocks?.[target];
+  return block !== undefined && visibleBlocks.includes(block);
+}

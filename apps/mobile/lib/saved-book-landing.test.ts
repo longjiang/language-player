@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { runSavedBookLanding, type SavedBookLandingIO } from './saved-book-landing';
+import { savedPageReady, runSavedBookLanding, type SavedBookLandingIO } from './saved-book-landing';
 
 function fixture(local?: string) {
   let active = true;
@@ -69,4 +69,24 @@ describe('saved book source landing', () => {
     expect(await runSavedBookLanding(io)).toBe('stale');
     expect(io.download).not.toHaveBeenCalled();
   });
+});
+
+it.each(['verify', 'open'] as const)('does not complete a warm source after Close during %s', async stage => {
+  const { io, leave } = fixture('local-id');
+  if (stage === 'verify') io.verify = vi.fn(async () => { leave(); return true; });
+  else io.open = vi.fn(async () => { leave(); });
+  expect(await runSavedBookLanding(io)).toBe('stale');
+  expect(io.download).not.toHaveBeenCalled();
+  if (stage === 'verify') expect(io.open).not.toHaveBeenCalled();
+  expect(io.phase).not.toHaveBeenCalledWith('failed');
+});
+
+it('waits for the saved block to be visible and the page flip to commit', () => {
+  const blocks = [{text:'earlier'}, {text:'saved'}];
+  const page = { blocks, hasMeasured:true, measuring:false, flipping:false, visibleBlocks:blocks.slice(1) };
+  expect(savedPageReady({...page, visibleBlocks:blocks.slice(0,1)}, 1)).toBe(false);
+  expect(savedPageReady({...page, hasMeasured:false}, 1)).toBe(false);
+  expect(savedPageReady({...page, flipping:true}, 1)).toBe(false);
+  expect(savedPageReady({...page, measuring:true}, 1)).toBe(false);
+  expect(savedPageReady(page, 1)).toBe(true);
 });

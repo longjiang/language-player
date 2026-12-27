@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, Image as RasterImage, Linking, Alert } from 'react-native';
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { useColorScheme } from 'nativewind';
 import { Pressable } from '@/components/ui/pressable';
 import { Clapperboard, NotebookPen, BookOpen, Play, Image, FileText, Globe, Type, ChevronRight, ArrowUpRight, LoaderCircle, Bookmark } from 'lucide-react-native';
@@ -68,6 +68,8 @@ export function SavedWordSource({ context, date, locale='en', review=false, comp
   const [failed,setFailed]=useState(false);
   const ownerRef=useRef(owner);ownerRef.current=owner;
   const actionRef=useRef(0);
+  const openingBook = useRef(false);
+  useFocusEffect(React.useCallback(() => { openingBook.current = false; }, []));
   const source=useMemo(()=>describeSavedWordSource(context),[context]);
   const playbackVideo=useMemo(()=>buildPlaybackVideoFromContext(context),[context]);
   const [preview,setPreview]=useState<{key:string;uri:string|null;loading:boolean;cachedImageSha?:string}|null>(null);
@@ -153,7 +155,7 @@ export function SavedWordSource({ context, date, locale='en', review=false, comp
     loc?.kind==='epub'?(loc.portable.pdfPage?t('msg.pdf_page',{page:String(loc.portable.pdfPage)}):loc.portable.chapterLabel):(destination?.pageHint??source.pageHint)?t('msg.pdf_page',{page:String(destination?.pageHint??source.pageHint)}):null;
   const canOpen=!!playbackVideo||!!source.url||!!destination;
   async function open(){
-    if(pending||resolving)return;
+    if(pending||resolving||openingBook.current)return;
     if(playbackVideo){setPlaying(true);return;}
     if(source.url){
       try{await Linking.openURL(source.url);}catch{Alert.alert(t('msg.could_not_open_link'));}
@@ -163,13 +165,16 @@ export function SavedWordSource({ context, date, locale='en', review=false, comp
     const request=++actionRef.current;
     setPending(true);setFailed(false);
     try {
-      const candidates=await loadSavedSourceCandidates(context,owner,l2Lang.code,true);
+      // Books revalidate inside the destination so a slow shelf read is covered.
+      const book = destination.kind === 'epub' || destination.kind === 'pdf';
+      const candidates=book ? null : await loadSavedSourceCandidates(context,owner,l2Lang.code,true);
       if(request!==actionRef.current||ownerRef.current!==owner)return;
-      const fresh=resolveMobileDestination(context,candidates);
+      const fresh=candidates ? resolveMobileDestination(context,candidates) : destination;
       if(!fresh){setResolved(null);setFailed(true);return;}
       const token=enqueueSavedSourceIntent(owner,l2Lang.code,context,fresh);
       const path=fresh.kind==='note'?'/(tabs)/(reading)':fresh.kind==='image'?'/(tabs)/(reading)/image-reader':'/(tabs)/(reading)/epub';
       router.push({pathname:path,params:{savedSource:token}} as any);
+      openingBook.current = book;
     }catch{if(request===actionRef.current)setFailed(true);}
     finally{if(request===actionRef.current)setPending(false);}
   }

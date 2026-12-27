@@ -152,6 +152,7 @@ export function SavedWordSource({context,date,className='',showDate=true,review=
   const [resolved,setResolved]=useState<Awaited<ReturnType<typeof resolveWebInternal>>>(null);
   const [pending,setPending]=useState(false);
   const [blocked,setBlocked]=useState(false);
+  const lastBookTap = useRef(-Infinity);
   const [cloudCover,setCloudCover]=useState<{owner:string;id:string;url:string}|null>(null);
   const [cloudImage,setCloudImage]=useState<{key:string;url:string|null;loading:boolean}|null>(null);
   const [failedThumb,setFailedThumb]=useState<string|null>(null);
@@ -270,13 +271,17 @@ export function SavedWordSource({context,date,className='',showDate=true,review=
   if(link)return layout(<a href={link} target="_blank" rel="noopener noreferrer" onClick={e=>e.stopPropagation()} className={base+' hover:text-foreground '+className} aria-label={[title,metadata].filter(Boolean).join(' · ')}>{contents}{compactSentence==null&&<ArrowUpRight aria-hidden className={`h-4 w-4 shrink-0 ${review?'text-foreground':''}`}/>}</a>);
   if(available)return layout(<button type="button" className={base+' hover:text-foreground '+className} onClick={e=>{
     e.stopPropagation();
+    const book = resolved?.kind === 'pdf' || resolved?.kind === 'epub';
+    if (book && performance.now() - lastBookTap.current < 500) return;
     const path=prepareInternalSourcePath(resolved!,context,owner,l1.code,l2.code);
     if(!path){setBlocked(true);return;}
     // Synchronous user gesture; detach browser opener without losing access
     // to the result (noopener window.open returns null even on success).
-    const newTab=window.open('about:blank','_blank');
+    const newTab=window.open(book ? path : 'about:blank','_blank');
     if(!newTab){setBlocked(true);return;}
-    newTab.opener=null;newTab.location.replace(path);
+    newTab.opener=null;
+    if (book) lastBookTap.current = performance.now();
+    else newTab.location.replace(path);
     setBlocked(false);
   }} title={title} aria-label={[title,metadata].filter(Boolean).join(' · ')}>{contents}{compactSentence==null&&<ChevronRight aria-hidden className={`h-4 w-4 shrink-0 rtl:rotate-180 ${review?'text-foreground':''}`}/>}{blocked&&<span role="status">{t('msg.saved_source_unavailable')}</span>}</button>);
   return layout(<span className={base+' '+className}>{contents}{busy&&<LoaderCircle aria-hidden className="h-4 w-4 shrink-0 animate-spin"/>}</span>);

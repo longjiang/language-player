@@ -28,6 +28,7 @@ export function ViewSwitch({ original, pdf, toggle, chromeInset, chromeVisible, 
 }
 
 interface OriginalProps {
+  onRasterLoad?: (failed: boolean) => void;
   src: string | null;
   alt: string;
   page: number;
@@ -52,7 +53,7 @@ interface OriginalProps {
 }
 
 export function OriginalView({
-  src, alt, page, total, select, chrome, overlayShown, failed, carousel, contents,
+  onRasterLoad, src, alt, page, total, select, chrome, overlayShown, failed, carousel, contents,
   keyboardPaging = false, pagePreview, resolveImageTap, selectedWord, selectedRange, savedWordBounds, savedGlosses, renderZoomRaster, pdfOverlayOffsets, beginImageSelection, clearImageSelection,
 }: OriginalProps) {
   const t = useT();
@@ -100,7 +101,7 @@ export function OriginalView({
     <div className="relative flex min-h-0 flex-1 flex-col">
       <div className="min-h-0 flex-1">
         {failed ? <p className="text-center text-destructive">{t('error.something_went_wrong')}</p>
-          : src ? <ZoomableImage ref={zoomable} key={pagePreview || renderZoomRaster ? page : src} src={src} alt={alt} onSwipe={swipe} pagePreview={pagePreview} resolveImageTap={resolveImageTap} selectedWord={selectedWord}
+          : src ? <ZoomableImage onRasterLoad={onRasterLoad} ref={zoomable} key={pagePreview || renderZoomRaster ? page : src} src={src} alt={alt} onSwipe={swipe} pagePreview={pagePreview} resolveImageTap={resolveImageTap} selectedWord={selectedWord}
               selectedRange={selectedRange} renderZoomRaster={renderZoomRaster} savedWordBounds={savedWordBounds} savedGlosses={savedGlosses} pdfOverlayOffsets={pdfOverlayOffsets} beginImageSelection={beginImageSelection} clearImageSelection={clearImageSelection}
               fitFrame counterShown={overlayShown || chrome} counter={`${page} / ${total}`}
               counterBottomInset={chrome ? bottomBarHeight : 0} />

@@ -78,6 +78,7 @@ export function PdfReaderPanel({
   sourceId,
   initialPage = 1,
   savedSourceQuote,
+  onSourceRender,
   onPageChange,
   onOriginalChange,
   overlayShown,
@@ -103,6 +104,7 @@ export function PdfReaderPanel({
   initialPage?: number;
   savedSourceQuote?: string;
   /** Called after a page opens, so the shelf can remember it. */
+  onSourceRender?: (failed?: boolean) => void;
   onPageChange?: (page: number) => void;
   onOriginalChange: (original: boolean) => void;
   overlayShown: boolean;
@@ -194,6 +196,7 @@ export function PdfReaderPanel({
 
   const [previewFailed, setPreviewFailed] = useState(false);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [loadedSource, setLoadedSource] = useState<string | null>(null);
   const [renderedPage, setRenderedPage] = useState<number | null>(null);
   const [wordLayer, setWordLayer] = useState<{ data: ArrayBuffer; page: number; map: PdfPageWordMap } | null>(null);
   type PageLookup = { page: number; word: PdfPageWord & { sentence: string; focus?: PopupContextRange }; anchor: PdfWordBounds; rangeBounds?: PdfWordBounds[]; savedPhrase?: boolean };
@@ -435,6 +438,11 @@ export function PdfReaderPanel({
   // A source request is bound to this resource instance, not live UI callbacks.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   },[data,fixedLayout,sourceId,initialPage,pageCount,savedSourceQuote]);
+  useEffect(() => {
+    if (!original || (savedSourceQuote && !sourceMissing)) return;
+    if (previewFailed || (loadedSource && loadedSource === previewUrl && renderedPage === currentPage)) onSourceRender?.(previewFailed);
+  }, [original, savedSourceQuote, sourceMissing, previewFailed, renderedPage, currentPage, onSourceRender, loadedSource, previewUrl]);
+
   // Remember the Text View's actual results, not a fresh translation of OCR.
   const translatedBlocks = useMemo(() => new Map<string, string>(), [data, l1.code, l2.code,translationOwner]); // eslint-disable-line react-hooks/exhaustive-deps
   const translateTextView = useCallback(async (texts: string[],signal?:AbortSignal) => {
@@ -731,7 +739,7 @@ export function PdfReaderPanel({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      {sourceSearch&&<div role="status" className="flex items-center justify-center gap-2 text-sm p-2"><Loader2 className="size-4 animate-spin"/>{t('msg.loading')}<button type="button" className="underline" onClick={()=>{sourceSearchCancelled.current=true;setSourceSearch(false);}}>{t('action.cancel')}</button></div>}
+      {sourceSearch&&!onSourceRender&&<div role="status" className="flex items-center justify-center gap-2 text-sm p-2"><Loader2 className="size-4 animate-spin"/>{t('msg.loading')}<button type="button" className="underline" onClick={()=>{sourceSearchCancelled.current=true;setSourceSearch(false);}}>{t('action.cancel')}</button></div>}
       {sourceMissing&&<p role="status" className="p-2 text-sm text-muted-foreground">{t('msg.saved_source_quote_not_found')}</p>}
       {activeRange?.ready && createPortal(
         <div onClick={event => event.stopPropagation()}>
@@ -762,6 +770,10 @@ export function PdfReaderPanel({
       )}
       {original ? (
         <OriginalView
+          onRasterLoad={onSourceRender && previewUrl ? failed => {
+            if (failed) setPreviewFailed(true);
+            else setLoadedSource(previewUrl);
+          } : undefined}
           src={previewUrl ?? thumbs[currentPage] ?? null}
           pagePreview={pagePreview}
           alt={t('msg.pdf_page', { page: String(currentPage) })}
@@ -783,6 +795,7 @@ export function PdfReaderPanel({
         />
       ) : (
         <PaginatedReader
+          onSourceRender={sourceMatch ? onSourceRender : undefined}
               playback={playback}
               prepareSpeechPage={async page => !!(await loadPage(page, false)).trim()}
               source={{ page: currentPage, totalPages: pageCount, select: openPage }}
