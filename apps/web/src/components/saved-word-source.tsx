@@ -2,7 +2,7 @@
 
 import { Fragment, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { SavedWordContext } from '@langplayer/shared';
-import { buildPlaybackVideoFromContext, describeSavedWordSource, formatSavedSourceDate, formatSavedSourceEpisode, legacySavedSourceLabel, splitSavedContextEmphasis } from '@langplayer/shared';
+import { buildPlaybackVideoFromContext, describeSavedWordSource, formatSavedSourceDate, formatSavedSourceEpisode, legacySavedSourceLabel, clipSavedContextEmphasis, savedContextDisplayForm, splitSavedContextEmphasis } from '@langplayer/shared';
 import { ArrowUpRight, BookOpen, ChevronRight, Clapperboard, FileText, Globe, Image, LoaderCircle, NotebookPen, Play } from 'lucide-react';
 import { useSession } from 'next-auth/react';
 import { useLanguage } from '@/providers/language-provider';
@@ -14,7 +14,7 @@ import { shelfFileUrl, invalidateShelfFileUrl } from '@/lib/shelf-sync';
 import { DashboardPreviewProvider, DashboardPreviewImage } from '@/components/dashboard/offline-preview';
 import { prepareInternalSourcePath, resolveWebInternal, sourceOwner } from '@/lib/saved-source-navigation';
 
-interface SavedWordSourceProps { context: SavedWordContext; date: number; className?: string; showDate?: boolean; review?:boolean; compactSentence?:string }
+interface SavedWordSourceProps { context: SavedWordContext; date: number; className?: string; showDate?: boolean; review?:boolean; compactSentence?:string; occurrenceForm?:string; storedForms?:readonly string[] }
 const icons = {note:NotebookPen, epub:BookOpen, pdf:FileText, image:Image, web:Globe, youtube:Play, 'external-video':Clapperboard};
 const brand = {
   netflix: {file:'netflix.svg',bg:'#000',label:'Netflix'},
@@ -71,25 +71,49 @@ function SourceTextFlow({title,metadata,icons}:{title:string;metadata:string;ico
 function CompactSavedContextSentence({text,form,lang}:{text:string;form:string;lang:string}) {
   const t=useT();
   const id=useId();
-  const probe=useRef<HTMLParagraphElement>(null);
-  const [overflow,setOverflow]=useState(false);
+  const root=useRef<HTMLDivElement>(null);
+  const ruler=useRef<HTMLDivElement>(null);
+  const rulerText=useRef<HTMLSpanElement>(null);
+  const rulerAction=useRef<HTMLSpanElement>(null);
+  const [preview,setPreview]=useState<{length:number;fallback:boolean}|null>(null);
   const [expanded,setExpanded]=useState(false);
-  const sentenceStyle='text-sm leading-snug font-normal italic text-foreground';
-  const spans=splitSavedContextEmphasis(text,form).map((part,index)=>part.emphasis?
-    <b key={index} className="font-bold">{part.text}</b>:<Fragment key={index}>{part.text}</Fragment>);
+  const sentenceStyle='text-sm leading-snug font-normal italic text-foreground [overflow-wrap:anywhere]';
+  const actionStyle='ms-1 inline-block max-w-full align-baseline text-sm leading-none not-italic font-medium text-highlight-foreground hover:underline [overflow-wrap:anywhere]';
+  const more=t('action.show_more'),less=t('action.show_less');
+  const runs=useMemo(()=>splitSavedContextEmphasis(text,form),[text,form]);
   useLayoutEffect(()=>{
-    const node=probe.current;
-    if(!node)return;
+    const box=ruler.current, content=rulerText.current, action=rulerAction.current, container=root.current;
+    if(!box||!content||!action||!container)return;
+    const write=(length?:number)=>{
+      const visible=length===undefined?runs:clipSavedContextEmphasis(runs,length);
+      content.replaceChildren(...visible.map(run=>{
+        if(!run.emphasis)return document.createTextNode(run.text);
+        const bold=document.createElement('b');
+        bold.className='font-bold';bold.textContent=run.text;
+        return bold;
+      }));
+      if(length!==undefined)content.append('…');
+    };
     const measure=()=>{
-      const lineHeight=parseFloat(getComputedStyle(node).lineHeight);
-      if(!Number.isFinite(lineHeight)||lineHeight<=0)return;
-      const clipped=node.getBoundingClientRect().height>2*lineHeight+1;
-      setOverflow(clipped);
-      if(!clipped)setExpanded(false);
+      const lineHeight=parseFloat(getComputedStyle(box).lineHeight);
+      if(!Number.isFinite(lineHeight)||lineHeight<=0||box.clientWidth===0)return;
+      const limit=2*lineHeight+1;
+      write();action.style.display='none';
+      if(box.getBoundingClientRect().height<=limit){setPreview(null);setExpanded(false);return;}
+      const characters=Array.from(text);
+      let low=0,high=characters.length-1,best:number|null=null;
+      action.style.removeProperty('display');
+      while(low<=high){
+        const middle=Math.floor((low+high)/2),length=characters.slice(0,middle).join('').trimEnd().length;
+        write(length);
+        if(box.getBoundingClientRect().height<=limit){best=length;low=middle+1;}else high=middle-1;
+      }
+      const next={length:best??0,fallback:best===null};
+      setPreview(previous=>previous?.length===next.length&&previous.fallback===next.fallback?previous:next);
     };
     measure();
     const observer=typeof ResizeObserver==='function'?new ResizeObserver(measure):undefined;
-    observer?.observe(node);
+    observer?.observe(container);
     window.addEventListener('resize',measure);
     document.fonts?.addEventListener?.('loadingdone',measure);
     return()=>{
@@ -97,24 +121,28 @@ function CompactSavedContextSentence({text,form,lang}:{text:string;form:string;l
       window.removeEventListener('resize',measure);
       document.fonts?.removeEventListener?.('loadingdone',measure);
     };
-  },[text,form,lang]);
+  },[runs,text,lang,more]);
+  const collapsed=!expanded&&preview!==null;
+  const visible=collapsed?clipSavedContextEmphasis(runs,preview.length):runs;
   return <div className="flex min-w-0 flex-col gap-1.5 pb-1">
     <span aria-hidden className="block h-px w-6 self-start bg-muted-foreground/40"/>
-    <div className="relative min-w-0">
-      <p ref={probe} aria-hidden="true" lang={lang} dir="auto" data-testid="compact-saved-context-probe"
-        className={sentenceStyle+' invisible pointer-events-none absolute inset-x-0 top-0'}>{spans}</p>
+    <div ref={root} className="relative min-w-0">
       <p id={id} lang={lang} dir="auto" data-testid="compact-saved-context-sentence"
-        className={sentenceStyle+(expanded?'':' line-clamp-2')} title={text}>{spans}</p>
+        className={sentenceStyle+(!expanded&&!preview?.fallback?' line-clamp-2':'')} title={text}>
+        {visible.map((part,index)=>part.emphasis?<b key={index} className="font-bold">{part.text}</b>:<Fragment key={index}>{part.text}</Fragment>)}
+        {collapsed&&'…'}
+        {preview!==null&&<button type="button" aria-expanded={expanded} aria-controls={id} className={actionStyle}
+          onClick={event=>{event.stopPropagation();setExpanded(value=>!value);}}>{expanded?less:more}</button>}
+      </p>
+      <div ref={ruler} aria-hidden="true" lang={lang} dir="auto" data-testid="compact-saved-context-probe"
+        className={sentenceStyle+' invisible pointer-events-none absolute inset-x-0 top-0'}>
+        <span ref={rulerText}/><span ref={rulerAction} className={actionStyle}>{more}</span>
+      </div>
     </div>
-    {overflow&&<button type="button" aria-expanded={expanded} aria-controls={id}
-      className="self-start min-h-9 text-start text-sm font-medium text-highlight-foreground"
-      onClick={event=>{event.stopPropagation();setExpanded(value=>!value);}}>
-      {t(expanded?'action.show_less':'action.show_more')}
-    </button>}
   </div>;
 }
 
-export function SavedWordSource({context,date,className='',showDate=true,review=false,compactSentence}:SavedWordSourceProps) {
+export function SavedWordSource({context,date,className='',showDate=true,review=false,compactSentence,occurrenceForm,storedForms}:SavedWordSourceProps) {
   const { l1,l2 }=useLanguage();const t=useT();
   const {data:session,status}=useSession();
   const owner=sourceOwner(session);
@@ -165,9 +193,10 @@ export function SavedWordSource({context,date,className='',showDate=true,review=
     return()=>{active=false;};
   },[cloudImageId,cloudImageKey,owner,review,compactSentence==null]);
   const kind=legacyUnknown&&resolved&&resolveKey===key?resolved.kind:info.kind;
+  const targetForm=compactSentence?savedContextDisplayForm(compactSentence,occurrenceForm,context.form,storedForms):'';
   const plainSentence=compactSentence&&<CompactSavedContextSentence
-    key={JSON.stringify([compactSentence,context.form,l2.code])}
-    text={compactSentence} form={context.form} lang={l2.code}/>;
+    key={JSON.stringify([compactSentence,targetForm,l2.code])}
+    text={compactSentence} form={targetForm} lang={l2.code}/>;
   if(kind==='text'){
     const label=legacySavedSourceLabel(context);
     if(!label)return plainSentence||null;

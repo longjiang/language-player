@@ -359,7 +359,7 @@ export function DictionaryEntryCard({
 
   const savedMetadata = savedRecord && savedCtx?.text ? (
     <CompactSavedWordContext context={savedCtx} l2Code={l2Code||l2Lang.code}
-      form={savedInstances?.at(-1)?.form ?? savedRecord.forms?.[0] ?? head}
+      form={savedInstances?.at(-1)?.form} storedForms={savedRecord.forms}
       date={savedInstances?.[savedInstances.length-1]?.timestamp ?? savedRecord.date ?? (savedRecord.savedAt?Date.parse(savedRecord.savedAt):undefined)}/>
   ) : null;
 

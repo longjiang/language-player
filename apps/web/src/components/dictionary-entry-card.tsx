@@ -246,7 +246,7 @@ export function DictionaryEntryCard({
   const contextSentence = savedCtx?.text || undefined;
   const renderSavedContext = () => savedRecord && savedCtx && (contextSentence || savedCtx.source || savedCtx.videoTitle || savedCtx.readerKind) ? (
     <div className="mt-1.5 text-xs text-muted-foreground" onClick={e=>e.stopPropagation()}>
-      <SavedWordSource context={savedCtx} date={savedInsts[savedInsts.length-1]?.timestamp??savedRecord.date} compactSentence={contextSentence??''}/>
+      <SavedWordSource context={savedCtx} date={savedInsts[savedInsts.length-1]?.timestamp??savedRecord.date} compactSentence={contextSentence??''} occurrenceForm={savedInsts.at(-1)?.form} storedForms={savedRecord.forms}/>
     </div>
   ) : null;
   // ── Shared: SRS review-status dot (appears when this entry is a saved word

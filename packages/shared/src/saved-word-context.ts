@@ -421,3 +421,33 @@ export function splitSavedContextEmphasis(text: string, form: string | null | un
   if (last < text.length) result.push({text:text.slice(last),emphasis:false});
   return result.length ? result : [{text,emphasis:false}];
 }
+
+
+/** Pick the form belonging to the saved sentence, not the live lookup or
+ * dictionary head. A legacy record may have only a collection of stored
+ * forms: recover only an unambiguous exact literal match. */
+export function savedContextDisplayForm(text:string, occurrenceForm?:string|null, contextForm?:string|null, storedForms?:readonly string[]):string {
+  const matches=(form:string|null|undefined)=>!!form?.trim()&&splitSavedContextEmphasis(text,form).some(part=>part.emphasis);
+  if(matches(occurrenceForm))return occurrenceForm!.trim();
+  if(matches(contextForm))return contextForm!.trim();
+  const found=new Map<string,string>();
+  for(const form of storedForms??[])if(matches(form))found.set(form.trim().toLowerCase(),form.trim());
+  return found.size===1?Array.from(found.values())[0]!:'';
+}
+
+/** Clip already matched literal spans without falsely highlighting the
+ * partial prefix of a word that crosses the preview boundary. */
+export function clipSavedContextEmphasis(runs:ReturnType<typeof splitSavedContextEmphasis>,length:number) {
+  const clipped:typeof runs=[];
+  let remaining=length;
+  for(const run of runs){
+    if(remaining<=0)break;
+    if(run.text.length<=remaining){clipped.push(run);remaining-=run.text.length;continue;}
+    if(!run.emphasis)clipped.push({...run,text:run.text.slice(0,remaining).trimEnd()});
+    break;
+  }
+  // Whitespace immediately before an ellipsis belongs to the omitted text.
+  const last=clipped.at(-1);
+  if(last&&!last.emphasis)clipped[clipped.length-1]={...last,text:last.text.trimEnd()};
+  return clipped;
+}

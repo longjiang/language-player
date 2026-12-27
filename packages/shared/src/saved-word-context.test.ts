@@ -233,3 +233,16 @@ it('retains only an untyped legacy nonblank title as a display-only label',()=>{
  expect(legacySavedSourceLabel({...ctx,textTitle:'Future',source:{version:9} as any})).toBeNull();
  expect(describeSavedWordSource({...ctx,textTitle:'Historical chapter-7'})).toMatchObject({kind:'text',showAttribution:false});
 });
+
+import { clipSavedContextEmphasis, savedContextDisplayForm } from './saved-word-context';
+it('selects stored occurrence form before stale context form and recovers only unique exact stored forms',()=>{
+  expect(savedContextDisplayForm('Se sacudió.','sacudió','sacudida',['sacudir','sacudió'])).toBe('sacudió');
+  expect(savedContextDisplayForm('Se sacudió.','sacudir','sacudida',['sacudir','sacudió','sacudida'])).toBe('sacudió');
+  expect(savedContextDisplayForm('Se sacudió, luego otra sacudida.',null,'sacudir',['sacudió','sacudida'])).toBe('');
+  expect(savedContextDisplayForm('Se sacudieron.',null,'sacudió',['sacudió'])).toBe('');
+});
+it('does not turn an incomplete literal match into a bold substring in the collapsed preview',()=>{
+  const runs=splitSavedContextEmphasis('Se sacudió.','sacudió');
+  expect(clipSavedContextEmphasis(runs,6)).toEqual([{text:'Se',emphasis:false}]);
+  expect(clipSavedContextEmphasis(runs,10)).toEqual([{text:'Se ',emphasis:false},{text:'sacudió',emphasis:true}]);
+});

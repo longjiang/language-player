@@ -276,7 +276,7 @@ export function SavedWordEntryCard({
           </button>
         </div>
         {latest?.context.text&&<div className="mt-1.5 text-xs leading-4" onClick={e=>e.stopPropagation()}>
-          <SavedWordSource context={latest.context} date={latest.timestamp} className="text-xs text-muted-foreground" compactSentence={latest.context.text}/>
+          <SavedWordSource context={latest.context} date={latest.timestamp} className="text-xs text-muted-foreground" compactSentence={latest.context.text} occurrenceForm={latest.form} storedForms={word.forms}/>
         </div>}
       </div>
     );
