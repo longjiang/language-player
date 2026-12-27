@@ -4,7 +4,7 @@
 
 - **Spec ID**: SPEC-155
 - **Created**: 2026-12-27
-- **Status**: Local development, rollout pending
+- **Status**: Production clock migration and compatible Flask backend deployed (2026-12-27); compatible client rollout and monitoring pending
 
 Authenticated PATCH /user-settings and mobile settings upserts carry changes,
 a bounded nonempty list of {path, value, at, id}. Paths are string arrays such
@@ -46,3 +46,39 @@ ignoring it can display a local change until their next refresh.
 Keep sync pushes within Flask's 200-operation cap even after long offline
 periods. Recheck the active account before dispatch and before applying
 delayed responses. Never send a queued field operation under another owner.
+
+## Production backend rollout (2026-12-27)
+
+Owner approved the exact additive migration followed by the compatible Flask
+revision. The production privileged and runtime connections were checked
+against the same PostgreSQL catalog (17.6), and the normal
+`public.user_settings` table was confirmed eligible for PostgreSQL's
+metadata-only constant-default column addition. Executed only the committed
+`settings_fields.sql` in one transaction with a 1-second lock-acquisition
+timeout and short statement/idle timeouts. All 43,437 existing rows were
+preserved, the physical relation file was unchanged, and exclusive-lock
+work took 0.159 seconds. The runtime role sees `field_clocks jsonb NOT NULL
+DEFAULT '{}'::jsonb` and already holds SELECT/INSERT/UPDATE privileges.
+No migration of preferences, data recovery, or other schema change occurred.
+
+Flask production advanced from `c5296494c8f290e4ab31adfc2ad4d0ef4ed749cf`
+to `8738cabb04821ed2265fc019d13b554d9f430b4f` (the approved contextual AI
+dictionary, settings field/legacy guard, and read-only library count commits).
+The tracked checkout was clean, remote branch and VPS fast-forwarded to the
+same exact hash, the documented dependency step succeeded, and the gunicorn
+service was restarted via ARCH-029 §3. Root and dictionary lookup returned
+HTTP 200 before and after, service active with no unexpected restart.
+Unauthenticated GET, PATCH and legacy PUT settings, mobile sync push, and
+library count requests returned their expected 401 without writing anything.
+Nineteen exact-revision focused fixture tests passed, including destructive
+reset guards, duplicate/conflict handling, both HTTP settings write paths,
+contextual dictionary behavior, and authenticated count contract. The
+production venv does not include pytest; no test tooling was installed and
+no authenticated production write was performed. Therefore live client
+round-trip/field conflict monitoring remains part of compatible client adoption.
+
+Code rollback uses ARCH-029 §3.3 and prior backend revision `c529649`.
+Keep the additive `field_clocks` column intact on rollback; dropping it
+could lose newly recorded clocks once compatible clients write. Do not
+restore or alter any owner's settings. Web, extension and public app
+releases were not part of this backend rollout.

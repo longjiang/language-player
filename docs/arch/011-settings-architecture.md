@@ -66,6 +66,16 @@ uploaded that blob on a larger local timestamp, and `putSettingsBlob` gave
 the write a fresh server LWW timestamp without a device identifier. This is
 a strong code-path match, not proof of the precise device or client.
 
+**Compatible backend deployed (2026-12-27).** With explicit owner approval,
+SPEC-155's additive clock column was migrated in production before Flask
+revision `8738cab` (formerly `c529649`) was deployed. The migration preserved
+all 43,437 rows, with no table rewrite or preference changes. Runtime app-role
+column access, public root/dictionary health, settings/mobile-sync auth guards,
+and 19 exact-revision fixture tests passed. No authenticated production write
+or personal settings recovery was performed. Compatible clients still need
+distribution and adoption monitoring; old clients remain supported with
+legacy snapshot safeguards. See [SPEC-155 rollout](../specs/155-settings-fields.md#production-backend-rollout-2026-12-27).
+
 **Phase 1 — extension bootstrap hardening (owner approved).** Existing
 cloud settings always win over an unverified local or migrated cache, regardless
 of its timestamp; hydration itself never PUTs. A successful authenticated GET
