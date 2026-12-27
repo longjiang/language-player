@@ -444,6 +444,90 @@ Level and part-of-speech filtering (owner-approved 2026-12-27) pages the full sa
 
 Filtering uses `normalizeInstances()` to treat legacy single-context and modern multi-instance records uniformly.
 
+### 4.1 Performance audit: metadata before card hydration (2026-12-27)
+
+Build 76 fixes correctness, not cold-filter latency. The current shared
+`projectSavedWordFilterPage` starts at the beginning of the roster after every
+16-candidate batch, stopping at 48 verified matches or exhaustion. The web and
+native `useSavedWordFilterScan` hooks serially resolve a pending batch and
+retain results in page-session state. This avoids mounting nonmatching cards and
+paid requests, but a selective or empty filter still reads nearly the entire
+roster. Warm in-session scans are fast; leaving the page loses the scan state.
+Date and text filtering can already use the roster without dictionary calls.
+
+**Definition and level path:** ordinary saved records carry ID, forms, first-save
+date and contexts, not POS/levels. The durable `entrySnapshot` is specifically
+for exact original AI entries (SPEC-034); do not turn it into a full ordinary
+dictionary snapshot. Web uses resolved exact entries, an AI snapshot, and
+the shared dictionary cache before invoking
+`packages/utils/src/saved-word-filter-metadata.ts`. Its fallback uses
+`/dictionary/lookup-batch`, up to two head aliases per exact saved ID. The backend
+returns full English entries, including definitions, pronunciation, homographs
+and levels; the helper discards everything except POS/levels. Visible matching
+cards then independently use `SavedWordEntryCard` and the capped rich entry
+queue to fetch display definitions (including L1-specific enrichment). This
+can load an ordinary entry twice; the batch deliberately does not warm the rich
+card cache or call LLMs.
+
+For Spanish, WiktionaryLoader.batch_lookup selects full rows;
+`_build_entry` generates the entry, then `_enrich_entry` derives levels from
+the SPEC-124 serving band/ladder (or appropriate curriculum/legacy frequency
+source). The vocabulary eligibility gate uses POS, head and definition
+classification; removing definition *transport* is safe, but skipping that
+gate would change level semantics. Canonical curriculum levels take priority,
+and a banded language's deliberately unclassified tail stays unclassified.
+The web badge consumes the returned levels; there is no separate per-card
+web level HTTP request in this path. On native, `getOfflineEntriesById`
+selects and parses full `entry_json`, then `applyOfflineBands` reads
+`band_entry` by exact ID and `band_word` by head where appropriate
+(SPEC-137); visible-card `refreshEntry` separately retrieves/decorates the
+entry. This confirms the apparent definition-then-level sequence on native.
+An older or missing sidecar is not evidence that a word has no level.
+HSK and other curriculum values must be normalized consistently with the
+badge's scale/value mapping; local Chinese samples had numeric curriculum
+levels, but the format also permits scale/value without numeric.
+
+**Measured evidence (Mac mini, no owner data/AI/production):** a synthetic
+4,000-record Spanish roster exercised the actual shared page projection and
+batch helper using a mocked fetch (one exact synthetic dictionary entry per
+candidate, short illustrative definitions, no artificial wait). All other
+entries are nouns; the sparse case places a determiner every 50th record.
+The two sections below are cumulative through the requested page, not
+additional calls.
+
+| Scenario | Confirmed matches | Unique inspected | Metadata reads | Sequential batches | Request + response bytes (raw) | Full entry objects returned |
+|---|---:|---:|---:|---:|---:|---:|
+| 2% determiner, first 48 | 48 | 2,400 | 183,600 | 150 | 79,740 + 1,168,818 | 2,400 |
+| 2% determiner, next page / exhaustion | 80 | 4,000 | 508,400 | 250 | 133,640 + 1,949,510 | 4,000 |
+| Zero matches, exhaustion | 0 | 4,000 | 506,000 | 250 | 133,640 + 1,949,030 | 4,000 |
+
+Measured fixture CPU/mocked fetch time was about 60 ms for first sparse page,
+54 ms additional to exhaust and 89 ms for zero matches; **not end-to-end
+network/UI latency**. With an illustrative 80 ms sequential round-trip alone,
+150 batches cost 12 s and 250 cost 20 s, excluding real SQL, scheduling
+and rendering. Warm same-session first page took 0.62 ms and empty scan
+0.42 ms, zero requests. A simple prebuilt compact JSON roster projection
+(ID, date, POS, level objects) was about 544 KB raw for 4,000 entries, filtered
+in 0.18–0.19 ms with no network or definition materialization. This is an
+illustrative in-memory index baseline, not a shipped implementation; an
+indexed local store or compact encoding should be measured separately.
+
+A real **local** SQL-only Spanish batch of 16 public determiner-like headwords
+returned 23 entries (27 definitions, 16 entries with levels), 495 request bytes,
+21,925 response bytes, 47.8 ms first request and 16.8–19.1 ms subsequent four
+requests (median 17.5 ms). Projecting the same response to entry IDs/POS/levels
+was 2,915 raw bytes (86.7% smaller), before any compression. This measures
+actual payload overhead; it is not a benchmark of a new endpoint or production
+network. The synthetic full entry counts describe metadata lookup payloads,
+not mounted or richly hydrated UI cards. The existing 22 focused tests passed
+again (including filter switches/cancellation, sparse matches, scroll and
+reset). Physical device/network timings and full-card hydration timing were not
+measured in this audit.
+
+See [SPEC-034 — Proposed Saved Words metadata index](../specs/034-saved-words-supabase-migration.md#proposed-saved-words-metadata-index-2026-12-27)
+for the proposed next phase, explicitly not implemented in build 76.
+
+
 ### 5. Display — Component Hierarchy
 
 ```
