@@ -1,5 +1,7 @@
 # Settings Architecture
 
+> ADR-0068 and [SPEC-155](../specs/155-settings-fields.md) govern V2 field writes. Whole-object PUT and row LWW below describe legacy clients only.
+
 ## Metadata
 - **Arch ID**: ARCH-011
 - **Feature**: Settings storage, mutation, and synchronization

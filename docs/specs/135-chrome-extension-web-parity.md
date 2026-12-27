@@ -1,5 +1,7 @@
 # SPEC-135 — Chrome Extension Web-Parity Catch-Up
 
+> ADR-0068 and [SPEC-155](../specs/155-settings-fields.md) govern V2 field writes. Whole-object PUT and row LWW below describe legacy clients only.
+
 > **Implemented follow-on (release verification pending):** [SPEC-153](153-saved-word-context-sources.md) governs navigable saved-word source identifiers, unified attribution cards, legacy resolution and occurrence identity migration.
 
 ## Metadata

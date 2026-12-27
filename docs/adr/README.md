@@ -84,3 +84,4 @@ Every ADR carries a Metadata block with **Date** and **Status** (`accepted`, `su
 | 0065 | [Run Web Reader searches through Flask](0065-web-reader-search.md) | accepted | 2026-12-17 |
 | 0066 | [Clean fetched pages server-side with Trafilatura and a DeepSeek Fetch fallback](0066-reader-main-content-cleaning.md) | accepted | 2026-12-17 |
 | 0067 | [Migrate watch transcripts to authenticated access in stages](0067-watch-transcript-access.md) | accepted | 2026-12-23 |
+| 0068 | [Reconcile settings by field](0068-settings-fields.md) | accepted | 2026-12-27 |

@@ -112,6 +112,11 @@ export const getUserSettings = (accessToken?: string) =>
       : undefined,
   );
 
+export const patchUserSettings = (body: {
+  owner: string;
+  changes: import('@langplayer/shared').SettingsChange[];
+}) => apiClient.patch<import('@langplayer/shared').SettingsAck>('/user-settings', body);
+
 export const putUserSettings = (body: {
   settings_v2?: SettingsV2;
   settings_classic?: Record<string, unknown>;
@@ -130,6 +135,7 @@ export function useUserDataColumns() {
     deleteSrsCard,
     deleteSrsCardsBatch,
     getUserSettings,
+    patchUserSettings,
     putUserSettings,
   };
 }

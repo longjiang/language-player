@@ -16,6 +16,7 @@ export {
   deleteSrsCardsBatch,
   reconcileSrsCards,
   getUserSettings,
+  patchUserSettings,
   putUserSettings,
   useUserDataColumns,
 } from './user-data-columns';

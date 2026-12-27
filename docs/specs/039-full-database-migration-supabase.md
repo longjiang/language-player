@@ -1,5 +1,7 @@
 # SPEC-039: Full Database Migration — Directus → Supabase (Remaining Workstreams)
 
+> ADR-0068 and [SPEC-155](../specs/155-settings-fields.md) govern V2 field writes. Whole-object PUT and row LWW below describe legacy clients only.
+
 ## Metadata
 - **Spec ID**: SPEC-039
 - **Feature**: Complete the Directus → Supabase migration: auth/users, remaining user-data columns, watch history/likes/playlists, notes, subscriptions/payments, content read-path cutover, Classic consolidation, and decommission

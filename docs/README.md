@@ -168,6 +168,7 @@ docs/
 | 151 | [Flask memory resilience](specs/151-flask-memory-resilience.md) | — | 🔄 Both mitigations live; monitoring |
 | 153 | [Navigable saved-word contexts and unified context cards](specs/153-saved-word-context-sources.md) | 4 | 🔄 Implemented locally; release QA pending |
 | 154 | [LLM usage attribution and cost optimization](specs/154-llm-cost-optimization.md) | — | ⬜ Draft |
+| 155 | [Settings field sync](specs/155-settings-fields.md) | — | ⬜ Draft |
 
 ## ADRs
 
