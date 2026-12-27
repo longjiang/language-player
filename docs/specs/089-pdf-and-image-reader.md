@@ -501,6 +501,11 @@ the current page with the pointer or finger and reveals the previous or
 next page. A short drag snaps back; a deliberate drag or flick settles
 on one adjacent page without wrapping. A cancelled drag leaves the source
 page unchanged. While zoomed, a drag pans instead of turning a page.
+An accepted adjacent-page turn must finish and commit once; another touch or
+flick during its settling animation cannot cancel or replay it. Ignore that
+additional gesture until settling completes (on web and native); short or
+cancelled drags may still snap back. Applies equally to fixed-layout EPUB
+Page View.
 Keep the existing platform gesture and animation tools: browser pointer and
 transform APIs on web; native gesture recognition and React Native Animated
 on mobile. Preload only the nearby previews ahead of the gesture and use the

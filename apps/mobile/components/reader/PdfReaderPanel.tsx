@@ -257,6 +257,7 @@ export function PdfReaderPanel({
 
   // ── Page conversion ──
   const openPage = useCallback(async (page: number, opts?: { fresh?: boolean; text?: boolean }) => {
+    if (__DEV__ && fixedLayout) log('[fixed-reader-diag] openPage', {page,currentPage,pageCount,original});
     if (page < 1 || page > pageCount) return;
     if (original && !opts?.text) {
       if (currentPage === page) return;
@@ -271,7 +272,7 @@ export function PdfReaderPanel({
     // Persist the resume point when chosen, not after recognition finishes.
     onPageChange?.(page);
     await loadCleanText(page, !!opts?.fresh);
-  }, [pageCount, onPageChange, original, currentPage, cancelPending, loadCleanText]);
+  }, [pageCount, onPageChange, original, currentPage, cancelPending, loadCleanText, fixedLayout]);
 
   const { user } = useAuth();
   const focused = useIsFocused();
@@ -320,6 +321,7 @@ export function PdfReaderPanel({
   }, [uri, currentPage, original, focused]);
   const selectedWord = focused && original && wordHit?.uri === uri && wordHit.page === currentPage ? wordHit : null;
   const handlePageTap = useCallback((point: PdfViewPoint | null) => {
+    if (__DEV__ && fixedLayout) log('[fixed-reader-diag] page tap', {currentPage,focused,point:!!point});
     if (!focused) {
       log(`[pdf] tap ignored page=${currentPage} focused=false`);
       return;

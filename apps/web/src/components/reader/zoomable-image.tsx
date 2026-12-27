@@ -50,12 +50,14 @@ export function ZoomableImage({ src, alt, onSwipe, pagePreview, resolveImageTap,
   const frame = useRef<HTMLDivElement>(null);
   const img = useRef<HTMLImageElement>(null);
   const lane = useRef<HTMLDivElement>(null);
-  const slide = useRef({ offset: 0, vx: 0, lastX: 0, lastTime: 0, animation: null as Animation | null });
+  const slide = useRef({ offset: 0, vx: 0, lastX: 0, lastTime: 0, animation: null as Animation | null, committing: false });
   const pointers = useRef(new Map<number, Point>());
   const drag = useRef<{ start: Point; offset: Point } | null>(null);
   const pinch = useRef(0);
   const selectionDrag = useRef<ReturnType<BeginImageSelection>>(undefined);
   const moved = useRef(false);
+  const clearSelectionRef = useRef(clearImageSelection);
+  clearSelectionRef.current = clearImageSelection;
   const pendingTap = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const hoveredAt = useRef<Point | null>(null);
   const [overWord, setOverWord] = useState(false);
@@ -85,13 +87,13 @@ export function ZoomableImage({ src, alt, onSwipe, pagePreview, resolveImageTap,
 
   useEffect(() => {
     const box = frame.current!;
-    const motion = slide.current;
     const wheel = (event: WheelEvent) => {
       if (!event.ctrlKey) return;
       event.preventDefault();
+      if (slide.current.committing) return;
       selectionDrag.current?.cancel();
       selectionDrag.current = undefined;
-      clearImageSelection?.();
+      clearSelectionRef.current?.();
       slide.current.animation?.cancel();
       slide.current.animation = null;
       slide.current.offset = 0;
@@ -101,9 +103,9 @@ export function ZoomableImage({ src, alt, onSwipe, pagePreview, resolveImageTap,
     box.addEventListener('wheel', wheel, { passive: false });
     return () => {
       box.removeEventListener('wheel', wheel);
-      motion.animation?.cancel();
     };
-  }, [bounded, clearImageSelection]);
+  }, [bounded]);
+  useEffect(() => () => slide.current.animation?.cancel(), []);
 
   const drawSlide = (offset: number) => {
     slide.current.offset = offset;
@@ -114,7 +116,8 @@ export function ZoomableImage({ src, alt, onSwipe, pagePreview, resolveImageTap,
     const el = lane.current;
     if (!el) return;
     const state = slide.current;
-    if (!step && state.offset === 0) return;
+    if (state.committing || (!step && state.offset === 0)) return;
+    state.committing = step !== 0;
     const destination = step ? -step * el.clientWidth : 0;
     state.animation?.cancel();
     const duration = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 175;
@@ -126,6 +129,7 @@ export function ZoomableImage({ src, alt, onSwipe, pagePreview, resolveImageTap,
     animation.onfinish = () => {
       if (state.animation !== animation) return;
       state.animation = null;
+      state.committing = false;
       drawSlide(destination);
       if (step) onSwipe?.(step);
     };
@@ -163,6 +167,7 @@ export function ZoomableImage({ src, alt, onSwipe, pagePreview, resolveImageTap,
   const down = (event: React.PointerEvent<HTMLDivElement>) => {
     if (event.button !== 0) return;
     const state = slide.current;
+    if (state.committing) { moved.current = true; clearTimeout(pendingTap.current); return; }
     state.animation?.cancel();
     state.animation = null;
     drawSlide(0);
@@ -226,6 +231,7 @@ export function ZoomableImage({ src, alt, onSwipe, pagePreview, resolveImageTap,
   };
 
   const up = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (!pointers.current.has(event.pointerId)) return;
     pointers.current.delete(event.pointerId);
     const d = drag.current;
     drag.current = null;
@@ -271,7 +277,7 @@ export function ZoomableImage({ src, alt, onSwipe, pagePreview, resolveImageTap,
       onPointerUp={up}
       onPointerCancel={up}
       onClick={event => {
-        if (moved.current) { event.stopPropagation(); return; }
+        if (moved.current || slide.current.committing) { event.stopPropagation(); return; }
         if (onSwipe && event.detail < 2) {
           if (!event.detail) return;
           const tap = resolveAt({ x: event.clientX, y: event.clientY });

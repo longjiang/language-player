@@ -35,7 +35,10 @@ import {
 import { usePdfZoomRaster, type RenderSharpPdfPage } from '@/hooks/use-pdf-zoom-raster';
 import { needsPdfSharpRaster } from '@/lib/pdf-zoom-raster';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import { log } from '@/lib/logger';
 import { fittedPdfImage, normalizedPdfTap, pdfQuickGlossLayout, pdfSelectionMenuPosition, type PdfQuickGlossLabel, type PdfViewPoint, type PdfViewRect } from '@/lib/pdf-page-hit';
+
+const gestureTrace = (...args: unknown[]) => { if (__DEV__) log('[page-gesture-diag]', ...args); };
 
 /** Zoom bounds — web parity (`Math.min(4, Math.max(1, …))`). */
 const MIN_SCALE = 1;
@@ -85,14 +88,26 @@ export interface ZoomableImageProps {
 }
 
 export function ZoomableImage({ uri, renderSharpPage, accessibilityLabel, style, onSwipe, onTap, wordHighlight, savedWordMarks, savedGlosses, pdfOverlayOffsets = PDF_OVERLAY_DEFAULTS, rangeHighlights, rangeHandles, onRangeSelection, selectionMenu, selectionTopInset = 0, pagePreview, counter, counterShown = true, counterOpacity, counterBottomInset = 0 }: ZoomableImageProps) {
+  // Reader state and callbacks change as background rasters arrive. Keep the
+  // native recognizer graph stable across those renders and read the latest
+  // data only inside callbacks. The actual gesture modes still change with
+  // zoom state and supported features.
+  const latestInteraction = useRef({onSwipe,onTap,onRangeSelection,pagePreview,renderSharpPage});
+  latestInteraction.current = {onSwipe,onTap,onRangeSelection,pagePreview,renderSharpPage};
+  const canNavigate = !!onSwipe && !!onTap;
+  const hasPagePreview = !!pagePreview;
+  const canSelectRange = !!onRangeSelection;
   // Transform driven by Animated values, never React state: a pinch or drag
   // writes straight to the native view without a re-render per frame.
   const scale = useRef(new Animated.Value(MIN_SCALE)).current;
   const translate = useRef(new Animated.ValueXY({ x: 0, y: 0 })).current;
   const pageSlide = useRef(new Animated.Value(0)).current;
   const pageSliding = useRef(false);
+  const settlingTurn = useRef(false);
+  const rejectedSwipe = useRef(false);
   const pageAnimation = useRef<Animated.CompositeAnimation | null>(null);
   const resetPageSlide = useCallback(() => {
+    if (settlingTurn.current) return;
     pageAnimation.current?.stop();
     pageAnimation.current = null;
     pageSliding.current = false;
@@ -215,7 +230,7 @@ export function ZoomableImage({ uri, renderSharpPage, accessibilityLabel, style,
       scale.stopAnimation();
       translate.stopAnimation();
       const target = clampTranslation(nextScale, x, y);
-      if (renderSharpPage) setSettledScale(MIN_SCALE);
+      if (latestInteraction.current.renderSharpPage) setSettledScale(MIN_SCALE);
       // Flip the pan on/off for the destination right away: while zooming back
       // out the image is being recentred, so it must not be draggable.
       syncZoomed(nextScale);
@@ -235,11 +250,11 @@ export function ZoomableImage({ uri, renderSharpPage, accessibilityLabel, style,
           useNativeDriver: false,
         }),
       ]).start(({ finished }) => {
-        if (finished && renderSharpPage) setSettledScale(nextScale);
+        if (finished && latestInteraction.current.renderSharpPage) setSettledScale(nextScale);
         updateMenuPosition();
       });
     },
-    [clampTranslation, renderSharpPage, scale, syncZoomed, translate, updateMenuPosition],
+    [clampTranslation, scale, syncZoomed, translate, updateMenuPosition],
   );
 
   const resetTransform = useCallback(() => {
@@ -295,6 +310,7 @@ export function ZoomableImage({ uri, renderSharpPage, accessibilityLabel, style,
 
   /** Tap: 1× → 2×, or back to 1× centred when already zoomed (web parity). */
   const handleTap = useCallback(() => {
+    if (settlingTurn.current) return;
     if (scaleRef.current > MIN_SCALE + SCALE_EPSILON) {
       animateTo(MIN_SCALE, 0, 0);
     } else {
@@ -309,9 +325,10 @@ export function ZoomableImage({ uri, renderSharpPage, accessibilityLabel, style,
         // thread, where the Animated values and mirrors live.
         .runOnJS(true)
         .onStart((event) => {
+          if (settlingTurn.current) return;
           resetPageSlide();
           stopAnimations();
-          if (renderSharpPage) setSettledScale(MIN_SCALE);
+          if (latestInteraction.current.renderSharpPage) setSettledScale(MIN_SCALE);
           const { width: cw, height: ch } = containerRef.current;
           const startScale = Math.max(MIN_SCALE, scaleRef.current);
           // Content-space point under the pinch focal point (relative to the
@@ -344,11 +361,11 @@ export function ZoomableImage({ uri, renderSharpPage, accessibilityLabel, style,
           applyTransform(nextScale, next.x, next.y);
         })
         .onFinalize(() => {
-          if (pinchStartRef.current && renderSharpPage) setSettledScale(scaleRef.current);
+          if (pinchStartRef.current && latestInteraction.current.renderSharpPage) setSettledScale(scaleRef.current);
           pinchStartRef.current = null;
           updateMenuPosition();
         }),
-    [applyTransform, clampTranslation, stopAnimations, resetPageSlide, renderSharpPage, updateMenuPosition],
+    [applyTransform, clampTranslation, stopAnimations, resetPageSlide, updateMenuPosition],
   );
 
   const pan = useMemo(
@@ -377,10 +394,10 @@ export function ZoomableImage({ uri, renderSharpPage, accessibilityLabel, style,
         })
         .onFinalize(() => {
           // If a pan interrupted a double-tap animation, use its actual scale.
-          if (renderSharpPage && !pinchStartRef.current) setSettledScale(scaleRef.current);
+          if (latestInteraction.current.renderSharpPage && !pinchStartRef.current) setSettledScale(scaleRef.current);
           updateMenuPosition();
         }),
-    [applyTransform, clampTranslation, stopAnimations, zoomed, renderSharpPage, updateMenuPosition],
+    [applyTransform, clampTranslation, stopAnimations, zoomed, updateMenuPosition],
   );
 
   const tap = useMemo(
@@ -426,27 +443,37 @@ export function ZoomableImage({ uri, renderSharpPage, accessibilityLabel, style,
 
   const gesture = useMemo(() => {
     const gestures = Gesture.Simultaneous(pinch, pan);
-    if (!onSwipe || !onTap) return Gesture.Exclusive(gestures, tap);
-    const swipe = Gesture.Pan().enabled(!zoomed).maxPointers(1).minDistance(pagePreview ? 8 : 12);
-    if (pagePreview) swipe.activeOffsetX([-8, 8]).failOffsetY([-16, 16]);
+    if (!canNavigate) return Gesture.Exclusive(gestures, tap);
+    gestureTrace('compose', {zoomed, preview:hasPagePreview, range:canSelectRange});
+    const swipe = Gesture.Pan().enabled(!zoomed).maxPointers(1).minDistance(hasPagePreview ? 8 : 12);
+    if (hasPagePreview) swipe.activeOffsetX([-8, 8]).failOffsetY([-16, 16]);
     swipe.runOnJS(true)
-      .onStart(() => { if (pagePreview) resetPageSlide(); })
+      .onBegin(() => gestureTrace('swipe begin', {scale:scaleRef.current, pinch:!!pinchStartRef.current}))
+      .onStart(() => {
+        rejectedSwipe.current = settlingTurn.current;
+        gestureTrace('swipe start', {rejected:rejectedSwipe.current});
+        if (hasPagePreview && !rejectedSwipe.current) resetPageSlide();
+      })
       .onUpdate((event) => {
-        if (!pagePreview || pinchStartRef.current || scaleRef.current > MIN_SCALE + SCALE_EPSILON) return;
+        const pagePreview=latestInteraction.current.pagePreview;
+        if (rejectedSwipe.current || settlingTurn.current || !pagePreview || pinchStartRef.current || scaleRef.current > MIN_SCALE + SCALE_EPSILON) return;
         pageSliding.current = true;
         pageSlide.setValue(readerPageDrag(event.translationX, event.translationY, containerRef.current.width, pagePreview));
       })
       .onEnd((event, success) => {
-        if (!success || pinchStartRef.current) return;
+        const pagePreview=latestInteraction.current.pagePreview;
+        gestureTrace('swipe end', {success,pinch:!!pinchStartRef.current,sliding:pageSliding.current,scale:scaleRef.current,dx:event.translationX,dy:event.translationY});
+        if (rejectedSwipe.current || settlingTurn.current || !success || pinchStartRef.current) return;
         if (!pagePreview) {
           const step = readerSwipe(event.translationX, event.translationY, scaleRef.current);
-          if (step) onSwipe(step);
+          if (step) latestInteraction.current.onSwipe?.(step);
           return;
         }
         if (!pageSliding.current || scaleRef.current > MIN_SCALE + SCALE_EPSILON) return;
         pageSliding.current = false;
         const width = containerRef.current.width;
         const step = readerPageFlick(event.translationX, event.translationY, event.velocityX, width, pagePreview);
+        settlingTurn.current = step !== 0;
         const motion = Animated.timing(pageSlide, {
           toValue: -step * width,
           duration: 175,
@@ -455,25 +482,32 @@ export function ZoomableImage({ uri, renderSharpPage, accessibilityLabel, style,
         });
         pageAnimation.current = motion;
         motion.start(({ finished }) => {
+          gestureTrace('slide completion', {finished, step, current:pageAnimation.current===motion});
           if (pageAnimation.current !== motion) return;
           pageAnimation.current = null;
-          if (finished && step) onSwipe(step);
+          settlingTurn.current = false;
+          if (finished && step) latestInteraction.current.onSwipe?.(step);
         });
       })
-      .onFinalize(() => {
-        if (pageSliding.current) resetPageSlide();
+      .onFinalize((_event,success) => {
+        gestureTrace('swipe finalize', {success,sliding:pageSliding.current});
+        if (!rejectedSwipe.current && pageSliding.current) resetPageSlide();
+        rejectedSwipe.current = false;
       });
     const doubleTap = Gesture.Tap().numberOfTaps(2).runOnJS(true)
-      .onEnd((_, ok) => { if (ok) handleTap(); });
+      .onEnd((_, ok) => { gestureTrace('double tap end', {ok}); if (ok) handleTap(); });
     const singleTap = Gesture.Tap().maxDistance(TAP_MAX_DISTANCE).runOnJS(true)
+      .onBegin(() => gestureTrace('single tap begin'))
+      .onFinalize((_event,ok) => gestureTrace('single tap finalize', {ok}))
       .onEnd((event, ok) => {
-        if (!ok) return;
+        gestureTrace('single tap end', {ok,scale:scaleRef.current});
+        if (!ok || settlingTurn.current) return;
         const frame = containerRef.current;
         const fit = fittedPdfImage(frame, naturalRef.current);
-        onTap(fit ? normalizedPdfTap(event, frame, fit, scaleRef.current, translateRef.current) : null);
+        latestInteraction.current.onTap?.(fit ? normalizedPdfTap(event, frame, fit, scaleRef.current, translateRef.current) : null);
       });
     const navigation = Gesture.Simultaneous(pinch, pan, swipe);
-    if (!onRangeSelection) return Gesture.Exclusive(navigation, doubleTap, singleTap);
+    if (!canSelectRange) return Gesture.Exclusive(navigation, doubleTap, singleTap);
     let anchor: PdfViewPoint | null = null;
     let endpoint: PdfViewPoint | null = null;
     const normalized = (x: number, y: number) => {
@@ -485,19 +519,19 @@ export function ZoomableImage({ uri, renderSharpPage, accessibilityLabel, style,
       .onStart(event => {
         anchor = normalized(event.x - event.translationX, event.y - event.translationY);
         endpoint = anchor;
-        if (anchor) onRangeSelection(anchor, anchor, 'begin');
+        if (anchor) latestInteraction.current.onRangeSelection?.(anchor, anchor, 'begin');
       })
       .onUpdate(event => {
         endpoint = normalized(event.x, event.y) ?? endpoint;
-        if (anchor && endpoint) onRangeSelection(anchor, endpoint, 'move');
+        if (anchor && endpoint) latestInteraction.current.onRangeSelection?.(anchor, endpoint, 'move');
       })
       .onFinalize(event => {
         endpoint = normalized(event.x, event.y) ?? endpoint;
-        if (anchor && endpoint) onRangeSelection(anchor, endpoint, 'end');
+        if (anchor && endpoint) latestInteraction.current.onRangeSelection?.(anchor, endpoint, 'end');
         anchor = endpoint = null;
       });
     return Gesture.Exclusive(Gesture.Race(navigation, select), doubleTap, singleTap);
-  }, [pan, pinch, tap, zoomed, handleTap, onSwipe, onTap, onRangeSelection, pagePreview, pageSlide, resetPageSlide]);
+  }, [pan, pinch, tap, zoomed, handleTap, canNavigate, canSelectRange, hasPagePreview, pageSlide, resetPageSlide]);
 
   const transform = useMemo(
     () => ({

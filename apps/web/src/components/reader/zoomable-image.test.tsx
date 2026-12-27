@@ -31,6 +31,12 @@ it('reveals the neighbor during a drag, then commits only after settling', () =>
   expect(swipe).not.toHaveBeenCalled();
   pointer('pointerup', 100);
   expect(swipe).not.toHaveBeenCalled();
+  // A second rapid flick while the first is settling cannot cancel it.
+  pointer('pointerdown', 180);
+  pointer('pointermove', 95);
+  pointer('pointerup', 95);
+  expect(lane.animate).toHaveBeenCalledTimes(1);
+  expect(animation.cancel).not.toHaveBeenCalled();
   animation.onfinish?.();
   expect(swipe).toHaveBeenCalledTimes(1);
   expect(swipe).toHaveBeenCalledWith(1);
