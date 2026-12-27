@@ -20,6 +20,8 @@ for(const review of [false,true]) it(`keeps unresolved PDF metadata display-only
   await waitFor(()=>expect(view.container.querySelector('.animate-spin')).toBeNull());
   const screen=within(view.container);
   expect(screen.getByText("Fictional Book.pdf")).toBeTruthy();
+  expect(screen.getByText('PDF')).toBeTruthy();
+  expect(screen.queryByText('title.pdf_reader')).toBeNull();
   expect(screen.getByText(/2026-12-25/)).toBeTruthy();
   expect(screen.queryByRole('button')).toBeNull();
   expect(screen.queryByRole('link')).toBeNull();

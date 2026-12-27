@@ -21,7 +21,7 @@ const brand = {
   'prime-video': {file:'prime-video-white.svg',bg:'#1399E3',label:'Prime Video'},
   'disney-plus': {file:'disney-plus-white.svg',bg:'#07134A',label:'Disney+'},
 } as const;
-const labelKey = {note:'title.notes_reader',epub:'title.epub_reader',pdf:'title.pdf_reader',image:'title.image_reader',web:'title.web_reader',youtube:'title.video','external-video':'title.video'} as const;
+const labelKey = {note:'title.notes_reader',epub:'title.epub_reader',image:'title.image_reader',web:'title.web_reader',youtube:'title.video','external-video':'title.video'} as const;
 
 /** A single two-line metadata flow. Fit the title before truncating metadata;
  * the full title and metadata remain available to assistive technology. */
@@ -217,7 +217,8 @@ export function SavedWordSource({context,date,className='',showDate=true,review=
   const link=info.url&&kind==='web'&&info.source?.location?.kind==='web'&&info.source.location.fragment?
     info.url+'#'+info.source.location.fragment.replace(/^#/,""):info.url;
   const favicon=kind==='web'&&link ? (()=>{try{return `https://${new URL(link).hostname}/favicon.ico`;}catch{return null;}})():null;
-  const title=(kind==='epub'&&available?resolved?.displayTitle:undefined)??info.title??context.textTitle??t(labelKey[kind]);
+  const sourceLabel=kind==='pdf'?'PDF':t(labelKey[kind]);
+  const title=(kind==='epub'&&available?resolved?.displayTitle:undefined)??info.title??context.textTitle??sourceLabel;
   const dateText=showDate?formatSavedSourceDate(date):'';
   const pos=info.source?.location;
   const page=pos?.kind==='page'?pos.page:info.pageHint??resolved?.pageHint;
@@ -250,7 +251,7 @@ export function SavedWordSource({context,date,className='',showDate=true,review=
   const layout=(row:ReactNode)=>compactSentence==null?row:<div className="flex min-w-0 flex-col gap-2 text-xs leading-4">{plainSentence}<div className="flex items-start gap-2">{thumbnail}<div className="flex min-w-0 flex-1 flex-col">{row}</div></div></div>;
   const inlineIcons=<>
     {!showThumb&&!skeleton&&!bookPlaceholder&&!notePlaceholder&&!imagePlaceholder&&!(kind==='external-video'&&mark)&&<Icon aria-hidden className="me-1 inline-block size-3.5 shrink-0 align-[-2px]" fill={kind==='youtube'?'currentColor':'none'}/>}
-    <span className="sr-only">{t(labelKey[kind])}</span>
+    <span className="sr-only">{sourceLabel}</span>
     {favicon&&<img src={favicon} alt="" loading="lazy" referrerPolicy="no-referrer" className="me-1 inline-block size-3.5 shrink-0 align-[-2px] object-contain" onError={e=>{e.currentTarget.hidden=true;}}/>}
     {mark&&<span className="me-1 inline-flex size-4 shrink-0 items-center justify-center rounded-full align-[-3px]" style={{background:mark.bg}} title={mark.label}><img alt="" src={'/img/platforms/'+mark.file} className="max-h-3 max-w-[13px] object-contain"/><span className="sr-only">{mark.label}</span></span>}
   </>;
