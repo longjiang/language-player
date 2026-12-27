@@ -147,7 +147,18 @@ Classic's WordBlockPopup.vue provides the selection and entry actions. The curre
 
 ### Corpus row speech and compact layout (web and mobile)
 
-Show collocation groups as full-width heading-separated compact rows (no padded cards in the popup). Each collocation and corpus example has the standard text action menu; its Speak opens the same [sentence playback controls](087-paginated-reader.md#experimental-multilingual-continuous-reading-cloud-voice-local-pilot) as Review and reader text. Individual dictionary pronunciation buttons remain unchanged.
+Show collocation groups as heading-separated compact rows (no padded cards).
+Use a responsive one- or two-column group layout based on the actual panel's
+available content width, not device type or viewport breakpoint. Two columns
+must each have at least 200 logical pixels at standard text size, separated
+by a 16-pixel gap; grow the minimum with learner zoom/accessibility scale,
+and use one column if the pair cannot fit. Wrap long headings, phrases and
+translations instead of clipping; preserve source/group order, appropriate
+UI-language direction, independent group disclosure and visible-row
+translation scheduling. The same rules apply to standalone Dictionary Corpus
+and popups on web/mobile, including iPad portrait and landscape, desktop and
+any sufficiently wide narrow device. The Design Workbench includes a
+no-network specimen using the production grid at narrow and wide widths. Each collocation and corpus example has the standard text action menu; its Speak opens the same [sentence playback controls](087-paginated-reader.md#experimental-multilingual-continuous-reading-cloud-voice-local-pilot) as Review and reader text. Individual dictionary pronunciation buttons remain unchanged.
 
 ## Popup header wrapping (2026-12-26 owner polish)
 

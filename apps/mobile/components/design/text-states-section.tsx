@@ -5,6 +5,7 @@ import { useT } from '@/hooks/use-t';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { PlainTokenSpan } from '@/components/tokenized-text-spans';
 import { NoteBadge } from '@/components/note-popup';
+import { CollocationGroupGrid } from '@/components/dictionary/corpus/collocation-group-grid';
 import { renderInlineMarkdown } from '@/lib/inline-markdown';
 import {
   levelBgClass,
@@ -12,7 +13,7 @@ import {
   levelSubtleTextClass,
 } from '@/lib/level-colors';
 import {
-  lightSemantic, darkSemantic,
+  lightSemantic, darkSemantic, COLLOCATION_LAYOUT_SPECIMENS,
   VISUAL_TOKEN_SAMPLES,
   VISUAL_TRANSLATION_SAMPLES,
 } from '@langplayer/shared';
@@ -321,6 +322,23 @@ export function TextStatesSection() {
         </View>
           </View>
         ))}
+        <View className="gap-3 rounded-lg border border-border p-3">
+          <Text className="font-semibold text-foreground">{t('title.collocations')}</Text>
+          {[350, 448].map(width => (
+            <View key={width} style={{width: '100%', maxWidth: width}}>
+              <Text className="text-xs text-muted-foreground">{width} pt max</Text>
+              <CollocationGroupGrid>
+                {COLLOCATION_LAYOUT_SPECIMENS.map(group => (
+                  <View key={group.title} className="border-b border-border py-2">
+                    <Text className="text-sm font-semibold text-foreground">{group.title}</Text>
+                    <Text className="text-base text-foreground">{group.phrase}</Text>
+                    <Text className="text-xs text-muted-foreground">{renderInlineMarkdown(group.translation, {markBold: true})}</Text>
+                  </View>
+                ))}
+              </CollocationGroupGrid>
+            </View>
+          ))}
+        </View>
         <NoteBadgeRow label={t('label.note_badge')} />
         <LevelBadgeRow label={t('label.level_badge')} />
       </View>

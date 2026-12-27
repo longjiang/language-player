@@ -4,6 +4,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { Collocations } from './collocations';
 import { CorpusExamples } from './examples';
 
+vi.mock('@/hooks/use-text-scale', () => ({ useTextScale: () => 1 }));
 vi.mock('@/hooks/use-t', () => ({ useT: () => (key: string) => key }));
 vi.mock('@/hooks/use-glyph-lang', () => ({ useGlyphLang: () => 'es' }));
 vi.mock('@/hooks/use-lazy-translations', () => ({ useLazyTranslations: () => ({ translations: ['Photo gallery'], containerRef: null }) }));
@@ -26,6 +27,10 @@ it('uses flat heading-separated collocations with one explicit action menu per p
   expect(screen.getByText('galería fotográfica').closest('[data-action-text]')?.getAttribute('data-action-text')).toBe('galería fotográfica');
   const heading = screen.getByText('Modifiers of galería');
   expect(heading.parentElement?.className).not.toContain('rounded-lg');
+  const grid = heading.closest('[data-collocation-grid]');
+  expect(grid).toBeTruthy();
+  expect(grid?.children).toHaveLength(2);
+  expect((grid as HTMLElement).style.gridTemplateColumns).toContain('repeat(auto-fill');
   expect(screen.getByText('Photo gallery')).toBeTruthy();
 });
 it('includes a text action menu and retains the source for corpus examples', () => {
@@ -33,4 +38,13 @@ it('includes a text action menu and retains the source for corpus examples', () 
   expect(screen.getByRole('button', { name: 'action.more' })).toBeTruthy();
   expect(screen.getByText('La galería abre sus puertas.').closest('[data-action-text]')?.getAttribute('data-action-text')).toBe('La galería abre sus puertas.');
   expect(screen.getByText('Example corpus')).toBeTruthy();
+});
+
+it('retains RTL UI direction and stable independent group order', () => {
+  render(<Collocations word="galería" l2Code="es" l1Code="ar" />);
+  const grid = screen.getByText('Modifiers of galería').closest('[data-collocation-grid]');
+  expect(grid?.getAttribute('dir')).toBe('rtl');
+  expect(Array.from(grid?.children ?? []).map(child => child.querySelector('h4')?.textContent)).toEqual([
+    'Modifiers of galería', 'Verbs with galería',
+  ]);
 });

@@ -15,6 +15,9 @@ import { useCorpusTranslations } from './use-corpus-translations';
 import { TokenizedText } from '@/components/TokenizedText';
 import { TextActionMenu } from '@/components/TextActionMenu';
 import { renderInlineMarkdown } from '@/lib/inline-markdown';
+import { useTextScale } from '@/lib/text-scale';
+import { getLanguageDirection } from '@langplayer/utils';
+import { CollocationGroupGrid } from './collocation-group-grid';
 
 interface CollocationsProps {
   word: string;
@@ -36,6 +39,7 @@ const DEFAULT_VISIBLE = 3;
  */
 export function Collocations({ word, l2Code, l1Code = 'en', corpname = null, highlightForms = [] }: CollocationsProps) {
   const t = useT();
+  const textScale = useTextScale();
   const demand=useMeasuredTranslationRows(true);
   const [expanded, setExpanded] = useState<Set<number>>(new Set());
   const corpnameParam = corpname ? `&corpname=${encodeURIComponent(corpname)}` : '';
@@ -100,7 +104,7 @@ export function Collocations({ word, l2Code, l1Code = 'en', corpname = null, hig
   }
 
   return (
-    <View className="gap-1">
+    <CollocationGroupGrid textScale={textScale} dir={getLanguageDirection(l1Code)}>
       {data.gramrels.map((gramrel, gramrelIndex) => {
         const words = (gramrel.words || []).filter((w) => w.cm || w.word);
         if (words.length === 0) return null;
@@ -116,7 +120,7 @@ export function Collocations({ word, l2Code, l1Code = 'en', corpname = null, hig
 
         return (
           <View key={gramrel.name || gramrelIndex} className="border-b border-border py-2">
-            <Text className="mb-1 text-sm font-semibold text-foreground">
+            <Text className="mb-1 text-sm font-semibold text-foreground" style={{writingDirection: 'auto'}}>
               {gramrel.description.replace(/{word}/g, word)}
             </Text>
             <View>
@@ -140,7 +144,7 @@ export function Collocations({ word, l2Code, l1Code = 'en', corpname = null, hig
                       />
                     </TextActionMenu>
                     {translation ? (
-                      <Text className="mt-0.5 text-xs leading-relaxed text-muted-foreground/70">
+                      <Text className="mt-0.5 text-xs leading-relaxed text-muted-foreground/70" style={{writingDirection: getLanguageDirection(l1Code)}}>
                         {renderInlineMarkdown(translation, { markBold: true })}
                       </Text>
                     ) : null}
@@ -174,6 +178,6 @@ export function Collocations({ word, l2Code, l1Code = 'en', corpname = null, hig
           </View>
         );
       })}
-    </View>
+    </CollocationGroupGrid>
   );
 }

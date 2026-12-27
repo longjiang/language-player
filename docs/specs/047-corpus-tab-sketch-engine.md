@@ -87,6 +87,7 @@ Added to `translations.csv` (all 31 locales): `title.corpus`, `title.collocation
 - **Collocation pills show `cm`** (the full collocation phrase, e.g. `学习 知识`)
   with the term highlighted, matching Classic's `Collocation.vue`, rather than
   the bare `word` field.
+- **Responsive groups (owner-approved 2026-12-27):** use the compact one/two-column measured-width contract in SPEC-148 on web and mobile; only Collocations changes, not the other corpus panels.
 - **Collocations are collapsible per category**: each grammatical-relation group
   shows 3 words by default with a per-category `Show more (N)` / `Show less`
   toggle (reusing `action.show_more` / `action.show_less`), mirroring Classic's

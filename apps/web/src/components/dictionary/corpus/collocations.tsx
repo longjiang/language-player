@@ -12,6 +12,9 @@ import { renderInlineMarkdown } from '@/components/text-action-panels';
 import { snippetContext } from '@/lib/saved-source-navigation';
 import { TokenizedText } from '@/components/tokenized-text';
 import { TextActionMenu } from '@/components/text-action-menu';
+import { CollocationGroupGrid } from './collocation-group-grid';
+import { useTextScale } from '@/hooks/use-text-scale';
+import { getLanguageDirection } from '@langplayer/utils';
 
 interface CollocationsProps {
   word: string;
@@ -35,6 +38,7 @@ const DEFAULT_VISIBLE = 3;
  */
 export function Collocations({ word, l2Code, l1Code = 'en', corpname = null, highlightForms = [], highlightEntryIds = [] }: CollocationsProps) {
   const t = useT();
+  const textScale = useTextScale();
   /** Gramrel indices the user has expanded to see all their collocations. */
   const [expanded, setExpanded] = useState<Set<number>>(new Set());
   const corpnameParam = corpname ? `&corpname=${encodeURIComponent(corpname)}` : '';
@@ -117,8 +121,7 @@ export function Collocations({ word, l2Code, l1Code = 'en', corpname = null, hig
 
   return (
     <>
-      {/* Compact full-width groups leave room for long phrases and text actions even in a narrow popup. */}
-      <div ref={containerRef} className="min-w-0 divide-y divide-border">
+      <CollocationGroupGrid containerRef={containerRef} textScale={textScale} dir={getLanguageDirection(l1Code)}>
         {data.gramrels.map((gramrel, gramrelIndex) => {
           // Some gramrels contain null cm/word tokens (ARCH-020 §9) — drop
           // them so they never render as empty rows or collide on keys.
@@ -132,9 +135,9 @@ export function Collocations({ word, l2Code, l1Code = 'en', corpname = null, hig
           return (
             <div
               key={gramrel.name || gramrelIndex}
-              className="min-w-0 py-3 first:pt-0 last:pb-0"
+              className="min-w-0 border-b border-border py-2"
             >
-              <h4 className="mb-1 text-sm font-semibold text-foreground">
+              <h4 dir="auto" className="mb-1 text-sm font-semibold text-foreground">
                 {gramrel.description.replace(/{word}/g, word)}
               </h4>
               <ul className="flex flex-col">
@@ -161,7 +164,7 @@ export function Collocations({ word, l2Code, l1Code = 'en', corpname = null, hig
                           highlightEntryIds={highlightEntryIds}
                         />
                         {translation ? (
-                          <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground/70">
+                          <p dir={getLanguageDirection(l1Code)} className="mt-0.5 break-words text-xs leading-relaxed text-muted-foreground/70">
                             {renderInlineMarkdown(translation, { markBold: true })}
                           </p>
                         ) : null}
@@ -193,7 +196,7 @@ export function Collocations({ word, l2Code, l1Code = 'en', corpname = null, hig
             </div>
           );
         })}
-      </div>
+      </CollocationGroupGrid>
     </>
   );
 }

@@ -58,3 +58,4 @@ export * from './justified-image-layout';
 export * from './settings-fields';
 
 export * from './saved-word-filters';
+export * from './collocation-layout';
