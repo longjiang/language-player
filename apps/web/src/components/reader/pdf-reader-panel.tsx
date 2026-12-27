@@ -342,15 +342,16 @@ export function PdfReaderPanel({
 
   // Pre-render the first few thumbnails so the sidebar isn't empty on open.
   useEffect(() => {
+    if (fixedLayout) return;
     for (let i = 1; i <= Math.min(pageCount, 8); i++) void renderThumb(i);
-  }, [renderThumb, pageCount]);
+  }, [renderThumb, pageCount, fixedLayout]);
 
   // Lazily render thumbnails as they scroll into the carousel. The pre-render
   // above only covers the first few pages, so without this any page beyond
   // that never gets its thumbnail rendered (page numbers would show forever).
   useEffect(() => {
     const grid = carouselRef.current;
-    if (!grid || typeof IntersectionObserver === 'undefined') return;
+    if (!grid || typeof IntersectionObserver === 'undefined' || (fixedLayout && original && renderedPage!==previewPage && !previewFailed)) return;
     const scrollRoot = grid.parentElement;
     const io = new IntersectionObserver((entries) => {
       for (const entry of entries) {
@@ -361,7 +362,7 @@ export function PdfReaderPanel({
     }, { root: scrollRoot, rootMargin: '200px 0px' });
     Array.from(grid.children).forEach((child) => io.observe(child));
     return () => io.disconnect();
-  }, [renderThumb, pageCount, chromeVisible, original, converted?.page]);
+  }, [renderThumb, pageCount, chromeVisible, original, converted?.page, fixedLayout, renderedPage, previewPage, previewFailed]);
 
   // Position the rail before paint, without moving the surrounding reader.
   useLayoutEffect(() => {
@@ -549,11 +550,11 @@ export function PdfReaderPanel({
 
   // Reuse the carousel thumbnail cache for the immediate drag previews.
   useEffect(() => {
-    if (previewPage === null) return;
-    for (const page of [previewPage - 1, previewPage, previewPage + 1]) {
+    if (previewPage === null || (fixedLayout && renderedPage!==previewPage && !previewFailed)) return;
+    for (const page of fixedLayout ? [previewPage - 1, previewPage + 1, previewPage] : [previewPage - 1, previewPage, previewPage + 1]) {
       if (page >= 1 && page <= pageCount) void renderThumb(page);
     }
-  }, [previewPage, pageCount, renderThumb]);
+  }, [previewPage, pageCount, renderThumb, fixedLayout, renderedPage, previewFailed]);
 
   // Render the full-size page image for the original view on demand.
   useEffect(() => {

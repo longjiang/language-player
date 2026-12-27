@@ -31,6 +31,7 @@ import { isRecognitionOffline } from '@/lib/reader-recognition-state';
 import { useEpubPagination } from '@/hooks/use-epub-pagination';
 import type { FixedLayoutArchive } from '@langplayer/utils';
 import { useFixedLayoutRaster } from '@/hooks/use-fixed-layout-raster';
+import { fixedRailVisiblePages, type FixedRasterPurpose } from '@/lib/fixed-raster-priority';
 import type { PdfRenderOptions } from '../../modules/pdf-render/src';
 import { usePdfCleanText } from '@/hooks/use-pdf-clean-text';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
@@ -148,7 +149,7 @@ export function PdfReaderPanel({
   const offline = useEffectiveOffline();
   const rail = useRef<FlatList<number>>(null);
   const raster = useFixedLayoutRaster(fixedLayout);
-  const renderSource = useCallback((page: number, options: PdfRenderOptions) => fixedLayout ? raster.render(page, options) : renderPdfPage(uri, page, options), [fixedLayout, raster.render, uri]);
+  const renderSource = useCallback((page: number, options: PdfRenderOptions, purpose: FixedRasterPurpose = 'recognition') => fixedLayout ? raster.render(page, options, purpose) : renderPdfPage(uri, page, options), [fixedLayout, raster.render, uri]);
 
   const showTranslation = getL2(l2Lang.code).display.translation;
 
@@ -194,6 +195,7 @@ export function PdfReaderPanel({
   },[fixedLayout,sourceQuote,sourcePageHint,currentPage,cleanText,ocrFailure,t]);
   useEffect(() => onOriginalChange(original), [onOriginalChange, original]);
   const previewPage = original ? currentPage : null;
+  useEffect(() => { if (fixedLayout) raster.cancelObsoleteVisuals(previewPage); }, [fixedLayout, previewPage, raster.cancelObsoleteVisuals]);
   const pdfQuickGlossPlatform = Platform.OS === 'android' || (Platform.OS === 'ios' && Platform.isPad);
   const quickGlossL1 = pdfQuickGlossPlatform && tokenizedText.quickGloss ? l1Lang.code : undefined;
   const pdfOverlayOffsets = getL2(l2Lang.code).display.pdfOverlay;
@@ -202,7 +204,7 @@ export function PdfReaderPanel({
   const [previewRaster, setPreviewRaster] = useState<{ document: string; page: number; file: string } | null>(null);
   const previewUri = previewRaster?.document === uri && previewRaster.page === previewPage ? previewRaster.file : null;
   const renderSharpPage = useCallback(async () => {
-    const page = await renderSource(currentPage, { maxDimension: PDF_SHARP_LONG_EDGE, format: 'jpeg', quality: 92 });
+    const page = await renderSource(currentPage, { maxDimension: PDF_SHARP_LONG_EDGE, format: 'jpeg', quality: 92 }, 'zoom');
     return page.uri;
   }, [renderSource, currentPage]);
   const beforePreview = thumbs[currentPage - 1];
@@ -236,13 +238,13 @@ export function PdfReaderPanel({
         maxDimension: THUMB_MAX_DIM,
         format: 'jpeg',
         quality: 70,
-      });
+      }, 'thumbnail');
       thumbsRef.current = { ...thumbsRef.current, [page]: rendered.uri };
       setThumbs(thumbsRef.current);
     } catch (err) {
       // A thumbnail that cannot render keeps showing its page number; that is
       // not worth an error state, but it must be visible in the logs.
-      log(`[pdf] thumbnail failed page=${page}: ${(err as Error)?.message ?? err}`);
+      if ((err as Error)?.message !== 'Illustrated page superseded') log(`[pdf] thumbnail failed page=${page}: ${(err as Error)?.message ?? err}`);
     } finally {
       renderingRef.current.delete(page);
     }
@@ -250,10 +252,11 @@ export function PdfReaderPanel({
 
   // Pre-render the first few so the rail is not empty on open.
   useEffect(() => {
+    if (fixedLayout) return;
     for (let page = 1; page <= Math.min(pageCount, THUMB_EAGER_COUNT); page += 1) {
       void renderThumb(page);
     }
-  }, [pageCount, renderThumb]);
+  }, [pageCount, renderThumb, fixedLayout]);
 
   // ── Page conversion ──
   const openPage = useCallback(async (page: number, opts?: { fresh?: boolean; text?: boolean }) => {
@@ -411,11 +414,11 @@ export function PdfReaderPanel({
 
   // Reuse the carousel thumbnail cache for the immediate drag previews.
   useEffect(() => {
-    if (previewPage === null) return;
-    for (const page of [previewPage - 1, previewPage, previewPage + 1]) {
+    if (previewPage === null || (fixedLayout && !previewUri && !previewFailed)) return;
+    for (const page of fixedLayout ? [previewPage - 1, previewPage + 1, previewPage] : [previewPage - 1, previewPage, previewPage + 1]) {
       if (page >= 1 && page <= pageCount) void renderThumb(page);
     }
-  }, [previewPage, pageCount, renderThumb]);
+  }, [previewPage, pageCount, renderThumb, fixedLayout, previewUri, previewFailed]);
 
   // ── Full-size original page ──
   useEffect(() => {
@@ -425,13 +428,13 @@ export function PdfReaderPanel({
       return;
     }
     let cancelled = false;
-    void renderSource(previewPage, { maxDimension: PDF_BASE_LONG_EDGE, format: 'jpeg', quality: 85 })
+    void renderSource(previewPage, { maxDimension: PDF_BASE_LONG_EDGE, format: 'jpeg', quality: 85 }, 'preview')
       .then((rendered) => {
         if (!cancelled) setPreviewRaster({ document: uri, page: previewPage, file: rendered.uri });
       })
       .catch((err) => {
-        if (!cancelled) setPreviewFailed(true);
-        log(`[LP Mobile] [pdf] preview failed page=${previewPage}: ${(err as Error)?.message ?? err}`);
+        if (!cancelled) {setPreviewFailed(true);
+          log(`[LP Mobile] [pdf] preview failed page=${previewPage}: ${(err as Error)?.message ?? err}`);}
       });
     return () => {
       cancelled = true;
@@ -477,7 +480,7 @@ export function PdfReaderPanel({
           if (!isCurrent) void openPage(item);
           else if (!original) { setOriginal(true); onToggleChrome(); }
         }}
-        onLayout={() => void renderThumb(item)}
+        onLayout={fixedLayout ? undefined : () => void renderThumb(item)}
         className={`overflow-hidden rounded-lg border-2 ${
           isCurrent ? 'border-primary' : 'border-border'
         }`}
@@ -502,6 +505,25 @@ export function PdfReaderPanel({
     [pageCount],
   );
 
+  // The illustrated worker must not render every FlatList cell merely
+  // because virtualization mounted it offscreen. Calculate the actual
+  // visible source-page positions from the measured rail and scroll offset.
+  const railVisiblePages = useRef<number[]>([]);
+  const updateFixedRail = useCallback((offset:number,width:number)=>{
+    if (!fixedLayout || !chromeVisible || width<=0) return;
+    const visible=fixedRailVisiblePages(offset,width,stride,pageCount);
+    if (visible.join(',')===railVisiblePages.current.join(',')) return;
+    railVisiblePages.current=visible;
+    raster.retainThumbnails([currentPage-1,currentPage,currentPage+1,...visible]);
+    for(const page of visible) void renderThumb(page);
+  },[fixedLayout,chromeVisible,stride,pageCount,currentPage,raster.retainThumbnails,renderThumb]);
+  useEffect(()=>{
+    if (!fixedLayout) return;
+    if (!chromeVisible) railVisiblePages.current=[];
+    else if(railWidth.current>0) updateFixedRail(thumbnailOffset(railWidth.current),railWidth.current);
+    raster.retainThumbnails([currentPage-1,currentPage,currentPage+1,...railVisiblePages.current]);
+  },[fixedLayout, chromeVisible, currentPage, raster.retainThumbnails,updateFixedRail,thumbnailOffset]);
+
   // The thumbnail strip is part of the full toolbar in both PDF views.
   const pageCarousel = (
     <View className="border-t border-border bg-background" style={{ height: CAROUSEL_HEIGHT }}>
@@ -510,7 +532,10 @@ export function PdfReaderPanel({
         onLayout={e => {
           railWidth.current = e.nativeEvent.layout.width;
           centerPage(railWidth.current);
+          updateFixedRail(thumbnailOffset(railWidth.current),railWidth.current);
         }}
+        onScroll={fixedLayout ? (event=>updateFixedRail(event.nativeEvent.contentOffset.x,event.nativeEvent.layoutMeasurement.width)) : undefined}
+        scrollEventThrottle={32}
         horizontal
         data={pages}
         keyExtractor={(page) => String(page)}
