@@ -1644,6 +1644,7 @@
         "saved_source_quote_not_found": "تم فتح المصدر، ولكن تعذّر العثور على السياق المحفوظ.",
         "saved_source_unavailable": "المصدر المحفوظ غير متاح.",
         "saved_words_desc": "تم حفظ {count} كلمة في {l2}",
+        "saved_words_unclassified": "تُعرض أيضًا الكلمات التي لا تتوفر معلومات تصفيتها.",
         "saving": "جارٍ الحفظ…",
         "screening_caption_error": "فشل البحث عن الترجمة ({kind}): {message}. توقف فحص النصوص عند هذا الصف؛ أعد محاولة الصفوف غير المفحوصة عند تعافي الخدمة.",
         "screening_checking": "يجري فحص البيانات الوصفية والنصوص…",

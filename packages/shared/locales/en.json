@@ -1691,6 +1691,7 @@
         "saved_source_quote_not_found": "Source opened, but the saved context could not be found.",
         "saved_source_unavailable": "Saved source is unavailable.",
         "saved_words_desc": "{count} words saved in {l2}",
+        "saved_words_unclassified": "Words with unavailable filter metadata are also shown.",
         "saving": "Saving…",
         "screening_caption_error": "Caption lookup failed ({kind}): {message}. Transcript checks stopped at this row; retry the unchecked rows when the service recovers.",
         "screening_checking": "Checking metadata and transcripts…",

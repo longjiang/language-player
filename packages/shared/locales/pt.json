@@ -1644,6 +1644,7 @@
         "saved_source_quote_not_found": "A fonte foi aberta, mas não foi possível encontrar o contexto salvo.",
         "saved_source_unavailable": "A fonte salva não está disponível.",
         "saved_words_desc": "{count} palavras salvas em {l2}",
+        "saved_words_unclassified": "Também são exibidas as palavras sem dados de filtragem disponíveis.",
         "saving": "Salvando…",
         "screening_caption_error": "Falha na consulta de legendas ({kind}): {message}. A verificação de transcrições parou nesta linha; tente novamente as linhas não verificadas quando o serviço recuperar.",
         "screening_checking": "A verificar metadados e transcrições…",

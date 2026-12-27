@@ -435,7 +435,10 @@ The page (`apps/web/src/app/[l1]/[l2]/saved-words/page.tsx`) computes three deri
 | **Sort: newest first** | `words.sort((a, b) => b.date - a.date)` (default) |
 | **Sort: alphabetical** | `words.sort((a, b) => a.forms[0].localeCompare(b.forms[0]))` |
 | **Text filter** | Case-insensitive match against `forms[]`, `instances[].form`, `instances[].context.text`, `instances[].context.videoTitle` |
+| **Metadata filters** | A trailing sliders dialog filters by dictionary part of speech, normalized proficiency level and first-save date (today, earlier, last 7/30 days); filters combine with text search and retain newest-first order. Use exact saved-entry snapshots or existing lazy enrichment, never eagerly resolve the entire list. Keep rows with unavailable requested metadata visible and show a localized notice that these rows have not been classified; known mismatches are excluded. Reset clears the metadata criteria. |
 | **Date grouping** | `w.date >= startOfToday` → "Today" group, otherwise "Earlier" group |
+
+Web and mobile use the same metadata criteria. Export and Clear All live in a trailing overflow menu; Clear All requires confirmation and still affects the current language, not the filtered selection. The compact Review CTA sits beside the title (wraps beneath it if narrow), uses the existing shared `useReviewCounts` hook and app-wide SRS store (ADR-0064), and links to Review. The total is the sum of due-new (blue), learning/relearning (red), and review (green); loading never renders a fabricated zero. No additional SRS hydration or card creation occurs.
 
 Filtering uses `normalizeInstances()` to treat legacy single-context and modern multi-instance records uniformly.
 
@@ -443,7 +446,8 @@ Filtering uses `normalizeInstances()` to treat legacy single-context and modern 
 
 ```
 SavedWordsPage                  (apps/web/src/app/[l1]/[l2]/saved-words/page.tsx)
-├── SearchBar / FilterToolbar   (sort toggle, text filter, export, clear-all)
+├── Review CTA                  (due total, three colored counts, link to Review)
+├── SearchBar / FilterToolbar   (text filter, metadata dialog, overflow actions)
 ├── SavedWordGroup              (inline sub-component, "Today"/"Earlier" header)
 │   └── WordList                (apps/web/src/components/dictionary/word-list.tsx)
 │       └── SavedWordEntryCard  (apps/web/src/components/dictionary/saved-word-entry-card.tsx)

@@ -1644,6 +1644,7 @@
         "saved_source_quote_not_found": "出典を開きましたが、保存した文脈が見つかりませんでした。",
         "saved_source_unavailable": "保存した出典を利用できません。",
         "saved_words_desc": "{count} 個の単語を {l2} に保存しました",
+        "saved_words_unclassified": "絞り込みに必要な情報がない単語も表示されます。",
         "saving": "保存中…",
         "screening_caption_error": "字幕の取得に失敗しました（{kind}）：{message}。トランスクリプトの確認はこの行で停止しました。サービスが回復したら未確認の行を再試行してください。",
         "screening_checking": "メタデータとトランスクリプトを確認中…",

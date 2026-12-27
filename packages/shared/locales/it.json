@@ -1644,6 +1644,7 @@
         "saved_source_quote_not_found": "La fonte è stata aperta, ma non è stato possibile trovare il contesto salvato.",
         "saved_source_unavailable": "La fonte salvata non è disponibile.",
         "saved_words_desc": "{count} parole salvate in {l2}",
+        "saved_words_unclassified": "Vengono mostrate anche le parole senza dati di filtro disponibili.",
         "saving": "Salvataggio…",
         "screening_caption_error": "Ricerca dei sottotitoli non riuscita ({kind}): {message}. Il controllo delle trascrizioni si è fermato a questa riga; riprova le righe non controllate quando il servizio sarà disponibile.",
         "screening_checking": "Controllo di metadati e trascrizioni…",

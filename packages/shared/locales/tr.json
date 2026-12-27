@@ -1644,6 +1644,7 @@
         "saved_source_quote_not_found": "Kaynak açıldı ancak kaydedilen bağlam bulunamadı.",
         "saved_source_unavailable": "Kaydedilen kaynak kullanılamıyor.",
         "saved_words_desc": "{count} kelime, {l2} içinde kaydedildi",
+        "saved_words_unclassified": "Filtre bilgisi bulunmayan sözcükler de gösterilir.",
         "saving": "Kaydediliyor…",
         "screening_caption_error": "Altyazı araması başarısız ({kind}): {message}. Transkript denetimi bu satırda durdu; hizmet düzelince denetlenmeyen satırları yeniden deneyin.",
         "screening_checking": "Üst veriler ve transkriptler denetleniyor…",

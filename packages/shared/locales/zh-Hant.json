@@ -1626,6 +1626,7 @@
         "saved_source_quote_not_found": "已開啟來源，但未找到儲存的上下文。",
         "saved_source_unavailable": "儲存的來源無法使用。",
         "saved_words_desc": "已在 {l2} 儲存 {count} 個單字",
+        "saved_words_unclassified": "同時顯示缺少篩選資訊的單詞。",
         "saving": "儲存中…",
         "screening_caption_error": "字幕查詢失敗（{kind}）：{message}。字幕稿檢查在此列停止；服務恢復後請重試未檢查的列。",
         "screening_checking": "正在檢查中繼資料和字幕稿…",

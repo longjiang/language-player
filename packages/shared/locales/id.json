@@ -1644,6 +1644,7 @@
         "saved_source_quote_not_found": "Sumber dibuka, tetapi konteks yang disimpan tidak ditemukan.",
         "saved_source_unavailable": "Sumber yang disimpan tidak tersedia.",
         "saved_words_desc": "{count} kata tersimpan di {l2}",
+        "saved_words_unclassified": "Kata yang informasi filternya belum tersedia juga ditampilkan.",
         "saving": "Menyimpan…",
         "screening_caption_error": "Pencarian takarir gagal ({kind}): {message}. Pemeriksaan transkrip berhenti pada baris ini; coba lagi baris yang belum diperiksa saat layanan pulih.",
         "screening_checking": "Memeriksa metadata dan transkrip…",

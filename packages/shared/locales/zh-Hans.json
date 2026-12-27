@@ -1626,6 +1626,7 @@
         "saved_source_quote_not_found": "已打开来源，但未找到保存的上下文。",
         "saved_source_unavailable": "保存的来源不可用。",
         "saved_words_desc": "已在{l2}中收藏 {count} 个单词",
+        "saved_words_unclassified": "同时显示缺少筛选信息的单词。",
         "saving": "保存中…",
         "screening_caption_error": "字幕查询失败（{kind}）：{message}。字幕稿检查在此行停止；服务恢复后请重试未检查的行。",
         "screening_checking": "正在检查元数据和字幕稿…",

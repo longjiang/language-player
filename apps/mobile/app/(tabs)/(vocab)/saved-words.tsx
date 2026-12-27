@@ -11,8 +11,12 @@ import { useSavedWords } from '@/hooks/use-saved-words';
 import { useT } from '@/hooks/use-t';
 import { useResponsive } from '@/hooks/use-responsive';
 import { gridColumnCount } from '@/lib/constants';
-import { decomposeWordId } from '@langplayer/shared';
-import { Trash2, Download, BookOpen } from 'lucide-react-native';
+import { decomposeWordId, resolveSavedEntrySnapshot, WORD_LIST_POS_KEYS, EMPTY_SAVED_WORD_FILTERS, hasSavedWordFilters, matchSavedWordFilters, savedWordLevelOptions, type SavedWordFilters } from '@langplayer/shared';
+import { Pressable } from '@/components/ui/pressable';
+import { MenuView } from '@/components/ui/menu-view';
+import * as Dialog from '@/components/ui/dialog';
+import { useReviewCounts } from '@/hooks/use-review-counts';
+import { BookOpen, Layers, ChevronRight, ChevronDown, Ellipsis, SlidersHorizontal } from 'lucide-react-native';
 import { ICON_MUTED } from '@/lib/theme-colors';
 import { log, logwarn } from '@/lib/logger';
 import { PageContainer } from '@/components/layout/PageContainer';
@@ -42,6 +46,10 @@ export default function SavedWordsScreen() {
   const numColumns = gridColumnCount(screenWidth);
 
   const [filterText, setFilterText] = useState('');
+  const [filters, setFilters] = useState<SavedWordFilters>(EMPTY_SAVED_WORD_FILTERS);
+  const [filterOpen, setFilterOpen] = useState(false);
+  const activeFilters = hasSavedWordFilters(filters);
+  const { loaded: reviewLoaded, counts, totalDue } = useReviewCounts();
   const [exporting, setExporting] = useState(false);
 
   const allWords = useMemo(
@@ -59,23 +67,25 @@ export default function SavedWordsScreen() {
     return map;
   }, [allWords, getCard, l2Lang.code]);
 
-  // Filter + keep newest-first order (matches Next.js — sort toggle removed).
-  const words = useMemo(() => {
-    let result = [...allWords];
-
-    if (filterText.trim()) {
-      const q = filterText.trim().toLowerCase();
-      result = result.filter((w) => {
-        const display = (w.head || w.forms?.[0] || w.id).toLowerCase();
-        return display.includes(q);
-      });
-    }
-
-    const getTs = (w: typeof allWords[number]) =>
-      w.date ?? new Date(w.savedAt ?? 0).getTime();
+  // Use existing snapshots and normal visible-row enrichment; unknown
+  // metadata stays visible instead of being silently filtered out.
+  const { words, unknownCount } = useMemo(() => {
+    const q = filterText.trim().toLowerCase();
+    let unknownCount = 0;
+    const result = allWords.filter(w => {
+      const textFields = [w.head, ...(w.forms ?? []), w.context?.text, w.context?.videoTitle,
+        ...(w.instances ?? []).flatMap(i => [i.form, i.context.text, i.context.videoTitle])];
+      if (q && !textFields.some(field => typeof field === 'string' && field.toLowerCase().includes(q))) return false;
+      const entry = w.canonicalEntry ?? resolveSavedEntrySnapshot(w.id, l2Lang.code, w.entrySnapshot)?.entry;
+      const match = matchSavedWordFilters(filters, l2Lang.code,
+        w.date ?? (w.savedAt ? Date.parse(w.savedAt) : undefined), entry);
+      if (match.matches && match.unknown) unknownCount++;
+      return match.matches;
+    });
+    const getTs = (w: typeof allWords[number]) => w.date ?? new Date(w.savedAt ?? 0).getTime();
     result.sort((a, b) => getTs(b) - getTs(a));
-    return result;
-  }, [allWords, filterText]);
+    return { words: result, unknownCount };
+  }, [allWords, filterText, filters, l2Lang.code]);
 
   // Group by Today / Earlier (matches Next.js) and flatten into a row-based
   // model for responsive tiling: each element is either a section header or a
@@ -116,7 +126,7 @@ export default function SavedWordsScreen() {
       kind: 'wordlist',
       source: 'saved',
       currentId: word.id,
-      items: words.map((w) => {
+      items: allWords.map((w) => {
         const dec = decomposeWordId(w.id, l2Lang.code);
         return {
           id: w.id,
@@ -129,15 +139,18 @@ export default function SavedWordsScreen() {
     setCameFromSearch(false);
     const safeId = word.id.replace(/,/g, '~');
     router.push(`word/${safeId}` as any);
-  }, [l2Lang.code, words, setDetailHead, setSidebarSource, setCameFromSearch, router]);
+  }, [l2Lang.code, allWords, setDetailHead, setSidebarSource, setCameFromSearch, router]);
 
   const handleRemove = useCallback((word: typeof allWords[number]) => {
     removeWord(l2Lang.code, word.id);
   }, [l2Lang.code, removeWord]);
 
   const handleClearAll = useCallback(() => {
-    clearAll(l2Lang.code);
-  }, [l2Lang.code, clearAll]);
+    Alert.alert(t('action.clear_all'), t('msg.confirm_clear_words'), [
+      { text: t('action.cancel'), style: 'cancel' },
+      { text: t('action.clear_all'), style: 'destructive', onPress: () => clearAll(l2Lang.code) },
+    ]);
+  }, [l2Lang.code, clearAll, t]);
 
   const handleExport = useCallback(async () => {
     setExporting(true);
@@ -219,45 +232,79 @@ export default function SavedWordsScreen() {
   return (
     <PageContainer maxWidth="7xl">
       <OfflineFeatureNotice l2Code={l2Lang.code} requiresDictionary />
-      {/* Header row — title + export + clear */}
-      <View className="flex-row items-center justify-between px-4 py-5">
-        <View className="flex-1">
+      <View className="flex-row flex-wrap items-center justify-between gap-3 px-4 py-5">
+        <View className="min-w-[160px] flex-1">
           <Text className="text-3xl font-bold text-foreground">{t('title.saved_words')}</Text>
           <Text className="mt-1 text-base text-muted-foreground">
             {t('msg.saved_words_desc', { count: allWords.length, l2: l2Lang.name })}
           </Text>
         </View>
-        <View className="flex-row gap-2">
-          <Button
-            onPress={handleExport}
-            disabled={exporting || allWords.length === 0}
-            variant="outline"
-            size="sm"
-          >
-            {exporting ? (
-              <ActivityIndicator size="small" color={ICON_MUTED} />
-            ) : (
-              <Download size={14} color={ICON_MUTED} />
-            )}
-            <Text className={buttonTextClass('outline')}>{t('action.export')}</Text>
-          </Button>
-          <Button onPress={handleClearAll} variant="outline" size="sm">
-            <Trash2 size={14} color={ICON_MUTED} />
-            <Text className={buttonTextClass('outline')}>{t('action.clear_all')}</Text>
-          </Button>
-        </View>
+        <Pressable accessibilityRole="link"
+          accessibilityLabel={reviewLoaded ? [t('title.review'), t('dashboard.review_total', { count: totalDue }), t('dashboard.review_new') + ' ' + counts.newCount, t('dashboard.review_learning') + ' ' + counts.againCount, t('dashboard.review_review') + ' ' + counts.reviewCount].join(', ') : t('title.review')}
+          onPress={() => router.push('/(tabs)/(vocab)/review' as any)}
+          className="min-h-12 flex-row items-center gap-3 rounded-xl border border-border bg-card px-3 py-2">
+          <Layers size={20} color={ICON_MUTED} />
+          <View>
+            <Text className="text-sm font-semibold text-foreground">{reviewLoaded ? t('dashboard.review_total', { count: totalDue }) : t('msg.loading')}</Text>
+            {reviewLoaded && <View className="flex-row gap-2">
+              <Text className="text-xs font-semibold text-level5-text">{counts.newCount}</Text>
+              <Text className="text-xs font-semibold text-level4-text">{counts.againCount}</Text>
+              <Text className="text-xs font-semibold text-level7-text">{counts.reviewCount}</Text>
+            </View>}
+          </View>
+          <ChevronRight size={16} color={ICON_MUTED} />
+        </Pressable>
       </View>
 
-      {/* Toolbar: filter only (sort toggle removed — always newest-first) */}
-      <View className="flex-row items-center gap-3 px-4 pb-3">
-        <View className="flex-1">
-          <SearchBar
-            value={filterText}
-            onChangeText={setFilterText}
-            placeholder={t('placeholder.filter')}
-          />
+      <View className="flex-row items-center gap-2 px-4 pb-3">
+        <View className="min-w-0 flex-1">
+          <SearchBar value={filterText} onChangeText={setFilterText} placeholder={t('placeholder.filter')} />
         </View>
+        <Pressable accessibilityRole="button" accessibilityLabel={t('label.filters')} accessibilityState={{ selected: activeFilters }}
+          onPress={() => setFilterOpen(true)} className={`h-11 w-11 items-center justify-center rounded-md border border-border ${activeFilters ? 'bg-accent' : 'bg-background'}`}>
+          <SlidersHorizontal size={19} color={ICON_MUTED} />
+        </Pressable>
+        <MenuView actions={[
+          { id: 'export', title: t('action.export'), attributes: { disabled: exporting } },
+          { id: 'clear', title: t('action.clear_all'), attributes: { destructive: true } },
+        ]} onPressAction={({ nativeEvent }) => nativeEvent.event === 'export' ? void handleExport() : handleClearAll()}>
+          <View accessible accessibilityRole="button" accessibilityLabel={t('action.more')} className="h-11 w-11 items-center justify-center rounded-md border border-border">
+            {exporting ? <ActivityIndicator size="small" color={ICON_MUTED} /> : <Ellipsis size={22} color={ICON_MUTED} />}
+          </View>
+        </MenuView>
       </View>
+      {unknownCount > 0 && <Text accessibilityLiveRegion="polite" className="px-4 pb-3 text-sm text-muted-foreground">{t('msg.saved_words_unclassified')}</Text>}
+      <Dialog.Root open={filterOpen} onOpenChange={setFilterOpen}>
+        <Dialog.Portal>
+          <Dialog.Content containerClassName="px-4">
+            <Dialog.Title>{t('label.filters')}</Dialog.Title>
+            {([
+              ['pos', 'label.part_of_speech', WORD_LIST_POS_KEYS.map(pos => [pos, t('pos.' + pos)])],
+              ['level', 'label.level', savedWordLevelOptions(l2Lang.code).map(level => [level, level])],
+              ['date', 'title.date', [['today', t('msg.today')], ['earlier', t('msg.earlier')], ['7', t('range.last_7_days')], ['30', t('range.last_30_days')]]],
+            ] as const).map(([key, label, options]) => {
+              const selected = options.find(([value]) => value === filters[key])?.[1] ?? t('label.all');
+              return <View key={key} className="gap-2">
+                <Text className="text-sm font-medium text-foreground">{t(label)}</Text>
+                <MenuView actions={[
+                  { id: '__all__', title: t('label.all'), state: filters[key] === '' ? 'on' : 'off' },
+                  ...options.map(([value, name]) => ({ id: value, title: name, state: (filters[key] === value ? 'on' : 'off') as 'on' | 'off' })),
+                ]} onPressAction={({ nativeEvent }) => setFilters(prev => ({ ...prev, [key]: nativeEvent.event === '__all__' ? '' : nativeEvent.event }))}>
+                  <View accessible accessibilityRole="button" accessibilityLabel={t(label) + ': ' + selected}
+                    className="min-h-11 flex-row items-center justify-between rounded-md border border-border px-3 py-2">
+                    <Text className="text-sm text-foreground">{selected}</Text>
+                    <ChevronDown size={16} color={ICON_MUTED} />
+                  </View>
+                </MenuView>
+              </View>;
+            })}
+            <View className="flex-row justify-end gap-2">
+              <Button variant="outline" onPress={() => setFilters(EMPTY_SAVED_WORD_FILTERS)}><Text className={buttonTextClass('outline')}>{t('action.reset')}</Text></Button>
+              <Button onPress={() => setFilterOpen(false)}><Text className={buttonTextClass()}>{t('action.close')}</Text></Button>
+            </View>
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
 
       {/* Tiled saved-word entry cards, grouped by Today / Earlier */}
       <FlatList
@@ -303,7 +350,7 @@ export default function SavedWordsScreen() {
           );
         }}
         ListEmptyComponent={
-          words.length === 0 && filterText.trim() ? (
+          words.length === 0 && (filterText.trim() || activeFilters) ? (
             <View className="mx-4 mt-6 rounded-lg border border-dashed p-8 items-center">
               <Text className="text-sm text-muted-foreground">{t('msg.no_results')}</Text>
             </View>

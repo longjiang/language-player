@@ -1644,6 +1644,7 @@
         "saved_source_quote_not_found": "Otwarto źródło, ale nie znaleziono zapisanego kontekstu.",
         "saved_source_unavailable": "Zapisane źródło jest niedostępne.",
         "saved_words_desc": "{count} zapisanych słów w {l2}",
+        "saved_words_unclassified": "Wyświetlane są również słowa, dla których brakuje danych filtrowania.",
         "saving": "Zapisywanie…",
         "screening_caption_error": "Nie udało się pobrać napisów ({kind}): {message}. Sprawdzanie transkrypcji zatrzymało się na tym wierszu; ponów nieznalezione wiersze, gdy usługa wróci.",
         "screening_checking": "Sprawdzanie metadanych i transkrypcji…",

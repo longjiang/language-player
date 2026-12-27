@@ -2,7 +2,7 @@
 
 import { SearchField } from '@/components/ui/search-field';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useLanguage } from '@/providers/language-provider';
 import { useSavedWordsContext } from '@/providers/saved-words-provider';
@@ -10,7 +10,10 @@ import { useT } from '@/hooks/use-t';
 import { languageName } from '@/lib/language-data';
 import {
   BookOpen, Trash2, Download,
-  Loader2, } from 'lucide-react';
+  Loader2, SlidersHorizontal, Ellipsis, Layers, ChevronRight, } from 'lucide-react';
+import Link from 'next/link';
+import { useReviewCounts } from '@/hooks/use-review-counts';
+import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -23,8 +26,8 @@ import {
 import { SavedWordEntryCard } from '@/components/dictionary/saved-word-entry-card';
 import { WordList } from '@/components/dictionary/word-list';
 import { setWordListNav, savedWordToNavItem, buildEntryRouteWithList } from '@/lib/word-list-navigation';
-import { decomposeWordId } from '@langplayer/shared';
-import type { SavedLexicalItemRecord } from '@langplayer/shared';
+import { decomposeWordId, resolveSavedEntrySnapshot, WORD_LIST_POS_KEYS, EMPTY_SAVED_WORD_FILTERS, hasSavedWordFilters, matchSavedWordFilters, savedWordLevelOptions, type SavedWordFilters } from '@langplayer/shared';
+import type { DictionaryEntry, SavedLexicalItemRecord } from '@langplayer/shared';
 import { normalizeInstances } from '@/hooks/use-saved-words';
 import { useSrs } from '@/providers/srs-provider';
 import { getSrsReviewStatus } from '@langplayer/utils';
@@ -56,6 +59,16 @@ export default function SavedWordsPage() {
   const { getCard } = useSrs();
 
   const [filterText, setFilterText] = useState('');
+  const [resolvedEntries, setResolvedEntries] = useState<Record<string, DictionaryEntry>>({});
+  const onEntryResolved = useCallback((id: string, entry: DictionaryEntry) => {
+    const key = l2.code + ':' + l1.code + ':' + id;
+    setResolvedEntries(prev => prev[key] === entry ? prev : { ...prev, [key]: entry });
+  }, [l1.code, l2.code]);
+  const [filters, setFilters] = useState<SavedWordFilters>(EMPTY_SAVED_WORD_FILTERS);
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [actionsOpen, setActionsOpen] = useState(false);
+  const { loaded: reviewLoaded, counts, totalDue, reviewHref } = useReviewCounts();
+  const activeFilters = hasSavedWordFilters(filters);
   const [confirmClearOpen, setConfirmClearOpen] = useState(false);
 
   const allWords = useMemo(() => getSavedWords(l2.code), [getSavedWords, l2.code]);
@@ -82,22 +95,24 @@ export default function SavedWordsPage() {
     });
   }, [loaded, l1.code, l2.code, allWords.length, savedWords]);
 
-  // Apply filter (keeps newest-first order from getSavedWords)
-  const words = useMemo(() => {
-    if (!filterText.trim()) return allWords;
+  // Keep existing text search and newest-first order; use exact snapshots
+  // populated by the ordinary lazy entry cards for metadata filters.
+  const { words, unknownCount } = useMemo(() => {
     const q = filterText.trim().toLowerCase();
-    return allWords.filter((w) => {
-      // Check global forms
-      if (w.forms.some((f) => f.toLowerCase().includes(q))) return true;
-      // Check all instances
-      const insts = normalizeInstances(w);
-      return insts.some((i) =>
-        i.form.toLowerCase().includes(q) ||
-        i.context.text.toLowerCase().includes(q) ||
-        i.context.videoTitle?.toLowerCase().includes(q),
-      );
+    let unknownCount = 0;
+    const words = allWords.filter((w) => {
+      if (q && !w.forms.some((f) => f.toLowerCase().includes(q)) &&
+        !normalizeInstances(w).some((i) =>
+          i.form.toLowerCase().includes(q) ||
+          i.context.text.toLowerCase().includes(q) ||
+          i.context.videoTitle?.toLowerCase().includes(q))) return false;
+      const entry = resolvedEntries[l2.code + ':' + l1.code + ':' + w.id] ?? resolveSavedEntrySnapshot(w.id, l2.code, w.entrySnapshot)?.entry;
+      const result = matchSavedWordFilters(filters, l2.code, w.date, entry);
+      if (result.matches && result.unknown) unknownCount++;
+      return result.matches;
     });
-  }, [allWords, filterText]);
+    return { words, unknownCount };
+  }, [allWords, filterText, filters, l1.code, l2.code, resolvedEntries]);
 
   // Group by date: today vs earlier
   const { today, earlier } = useMemo(() => {
@@ -162,14 +177,27 @@ export default function SavedWordsPage() {
   return (
     <div className="mx-auto max-w-7xl px-4 py-8">
       {/* Header */}
-      <div className="mb-6">
-        <h1 className="text-3xl font-bold">{t('title.saved_words')}</h1>
-        <p className="mt-1 text-muted-foreground">
-          {t('msg.saved_words_desc', {
-            count: allWords.length,
-            l2: languageName(l2.code, l1.code),
-          })}
-        </p>
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="text-3xl font-bold">{t('title.saved_words')}</h1>
+          <p className="mt-1 text-muted-foreground">
+            {t('msg.saved_words_desc', { count: allWords.length, l2: languageName(l2.code, l1.code) })}
+          </p>
+        </div>
+        {allWords.length > 0 && <Link href={reviewHref}
+          className="flex min-h-12 items-center gap-3 rounded-xl border bg-card px-3 py-2 hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          aria-label={reviewLoaded ? [t('title.review'), t('dashboard.review_total', { count: totalDue }), t('dashboard.review_new') + ' ' + counts.newCount, t('dashboard.review_learning') + ' ' + counts.againCount, t('dashboard.review_review') + ' ' + counts.reviewCount].join(', ') : t('title.review')}>
+          <Layers className="h-5 w-5 text-muted-foreground" />
+          <div>
+            <div className="font-semibold text-sm">{reviewLoaded ? t('dashboard.review_total', { count: totalDue }) : t('msg.loading')}</div>
+            {reviewLoaded && <div className="flex items-center gap-2 text-xs font-semibold tabular-nums">
+              <span className="text-level5-text" title={t('dashboard.review_new')}>{counts.newCount}</span>
+              <span className="text-level4-text" title={t('dashboard.review_learning')}>{counts.againCount}</span>
+              <span className="text-level7-text" title={t('dashboard.review_review')}>{counts.reviewCount}</span>
+            </div>}
+          </div>
+          <ChevronRight className="h-4 w-4 text-muted-foreground rtl:rotate-180" />
+        </Link>}
       </div>
 
       {allWords.length === 0 ? (
@@ -198,32 +226,51 @@ export default function SavedWordsPage() {
               className="h-10 w-full rounded-lg border border-border bg-background pl-10 pr-3 text-sm placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
             />
 
-            {/* Export / Clear All — icon-only on narrow screens */}
-            <div className="flex shrink-0 items-center gap-2">
-              <Button
-                variant="outline"
-                onClick={handleExport}
-                disabled={allWords.length === 0}
-                className="shrink-0 gap-1.5 px-2 sm:px-4"
-                title={t('action.export')}
-                aria-label={t('action.export')}
-              >
-                <Download className="h-4 w-4" />
-                <span className="hidden sm:inline">{t('action.export')}</span>
-              </Button>
-              <Button
-                variant="outline"
-                onClick={() => setConfirmClearOpen(true)}
-                disabled={allWords.length === 0}
-                className="shrink-0 gap-1.5 px-2 sm:px-4"
-                title={t('action.clear_all')}
-                aria-label={t('action.clear_all')}
-              >
-                <Trash2 className="h-4 w-4" />
-                <span className="hidden sm:inline">{t('action.clear_all')}</span>
-              </Button>
-            </div>
+            <Button variant={activeFilters ? 'default' : 'outline'} size="icon"
+              aria-label={t('label.filters')} title={t('label.filters')} aria-pressed={activeFilters}
+              onClick={() => setFilterOpen(true)}>
+              <SlidersHorizontal className="h-4 w-4" />
+            </Button>
+            <Popover open={actionsOpen} onOpenChange={setActionsOpen}>
+              <PopoverTrigger asChild>
+                <Button variant="outline" size="icon" aria-label={t('action.more')} title={t('action.more')}>
+                  <Ellipsis className="h-5 w-5" />
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent align="end" className="w-48 p-1">
+                <Button variant="ghost" className="w-full justify-start gap-2" onClick={() => { setActionsOpen(false); handleExport(); }}>
+                  <Download className="h-4 w-4" />{t('action.export')}
+                </Button>
+                <Button variant="ghost" className="w-full justify-start gap-2 text-destructive" onClick={() => { setActionsOpen(false); setConfirmClearOpen(true); }}>
+                  <Trash2 className="h-4 w-4" />{t('action.clear_all')}
+                </Button>
+              </PopoverContent>
+            </Popover>
           </div>
+          {unknownCount > 0 && <p className="mb-4 text-sm text-muted-foreground" role="status">{t('msg.saved_words_unclassified')}</p>}
+          <Dialog open={filterOpen} onOpenChange={setFilterOpen}>
+            <DialogContent>
+              <DialogHeader><DialogTitle>{t('label.filters')}</DialogTitle></DialogHeader>
+              {([
+                ['pos', 'label.part_of_speech', WORD_LIST_POS_KEYS.map(pos => [pos, t('pos.' + pos)])],
+                ['level', 'label.level', savedWordLevelOptions(l2.code).map(level => [level, level])],
+                ['date', 'title.date', [['today', t('msg.today')], ['earlier', t('msg.earlier')], ['7', t('range.last_7_days')], ['30', t('range.last_30_days')]]],
+              ] as const).map(([key, label, options]) => (
+                <label key={key} className="flex flex-col gap-2 text-sm font-medium">
+                  {t(label)}
+                  <select className="h-10 rounded-md border border-border bg-background px-3 text-sm"
+                    value={filters[key]} onChange={e => setFilters(prev => ({ ...prev, [key]: e.target.value }))}>
+                    <option value="">{t('label.all')}</option>
+                    {options.map(([value, name]) => <option key={value} value={value}>{name}</option>)}
+                  </select>
+                </label>
+              ))}
+              <DialogFooter>
+                <Button variant="outline" onClick={() => setFilters(EMPTY_SAVED_WORD_FILTERS)}>{t('action.reset')}</Button>
+                <Button onClick={() => setFilterOpen(false)}>{t('action.close')}</Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
 
           {/* Word groups */}
           <div className="space-y-8">
@@ -235,6 +282,7 @@ export default function SavedWordsPage() {
                 l2Code={l2.code}
                 srsStatusByWordId={srsStatusByWordId}
                 onWordClick={handleWordClick}
+                onEntryResolved={onEntryResolved}
               />
             )}
 
@@ -246,10 +294,11 @@ export default function SavedWordsPage() {
                 l2Code={l2.code}
                 srsStatusByWordId={srsStatusByWordId}
                 onWordClick={handleWordClick}
+                onEntryResolved={onEntryResolved}
               />
             )}
 
-            {words.length === 0 && filterText.trim() && (
+            {words.length === 0 && (filterText.trim() || activeFilters) && (
               <div className="rounded-lg border border-dashed p-8 text-center">
                 <p className="text-sm text-muted-foreground">{t('msg.no_results')}</p>
               </div>
@@ -289,6 +338,7 @@ function SavedWordGroup({
   l2Code,
   srsStatusByWordId,
   onWordClick,
+  onEntryResolved,
 }: {
   label: string;
   words: SavedLexicalItemRecord[];
@@ -296,6 +346,7 @@ function SavedWordGroup({
   l2Code: string;
   srsStatusByWordId: Map<string, SrsReviewStatus>;
   onWordClick: (word: SavedLexicalItemRecord) => void;
+  onEntryResolved: (id: string, entry: DictionaryEntry) => void;
 }) {
   return (
     <WordList
@@ -313,6 +364,7 @@ function SavedWordGroup({
           l2Code={l2Code}
           srsStatus={srsStatusByWordId.get(word.id)}
           onClick={() => onWordClick(word)}
+          onEntryResolved={onEntryResolved}
         />
       ))}
     </WordList>

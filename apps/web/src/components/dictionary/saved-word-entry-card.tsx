@@ -158,6 +158,8 @@ interface SavedWordEntryCardProps {
    *  down so each card does not mount its own useSrs() / GET /srs. */
   srsStatus?: SrsReviewStatus;
   onClick: () => void;
+  /** Publish metadata from ordinary visible-card loading to the list filter. */
+  onEntryResolved?: (id: string, entry: DictionaryEntry) => void;
 }
 
 /**
@@ -174,6 +176,7 @@ export function SavedWordEntryCard({
   l2Code,
   srsStatus,
   onClick,
+  onEntryResolved,
 }: SavedWordEntryCardProps) {
   const t = useT();
   const { removeSavedWord, rememberEntrySnapshot } = useSavedWordsContext();
@@ -225,6 +228,10 @@ export function SavedWordEntryCard({
     const exact = createSavedEntrySnapshot(word.id, l2Code, l1Code, entry, recoveredFetchKeys.has(key));
     if (exact && !word.entrySnapshot) rememberEntrySnapshot(l2Code, word.id, exact);
   }, [entry, word.id, word.entrySnapshot, l1Code, l2Code, rememberEntrySnapshot]);
+
+  useEffect(() => {
+    if (displayEntry) onEntryResolved?.(word.id, displayEntry);
+  }, [displayEntry, word.id, onEntryResolved]);
 
   const handleRemove = (e: MouseEvent<HTMLButtonElement>) => {
     e.stopPropagation();

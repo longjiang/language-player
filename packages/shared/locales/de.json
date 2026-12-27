@@ -1644,6 +1644,7 @@
         "saved_source_quote_not_found": "Die Quelle wurde geöffnet, aber der gespeicherte Kontext konnte nicht gefunden werden.",
         "saved_source_unavailable": "Die gespeicherte Quelle ist nicht verfügbar.",
         "saved_words_desc": "{count} Wörter gespeichert in {l2}",
+        "saved_words_unclassified": "Wörter ohne verfügbare Filterinformationen werden ebenfalls angezeigt.",
         "saving": "Wird gespeichert…",
         "screening_caption_error": "Untertitelabfrage fehlgeschlagen ({kind}): {message}. Die Transkriptprüfung endete bei dieser Zeile; versuche die ungeprüften Zeilen erneut, wenn der Dienst wieder verfügbar ist.",
         "screening_checking": "Metadaten und Transkripte werden geprüft…",

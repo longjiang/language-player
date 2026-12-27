@@ -1644,6 +1644,7 @@
         "saved_source_quote_not_found": "Se abrió la fuente, pero no se pudo encontrar el contexto guardado.",
         "saved_source_unavailable": "La fuente guardada no está disponible.",
         "saved_words_desc": "{count} palabras guardadas en {l2}",
+        "saved_words_unclassified": "También se muestran las palabras sin datos de filtrado disponibles.",
         "saving": "Guardando…",
         "screening_caption_error": "Falló la consulta de subtítulos ({kind}): {message}. La comprobación de transcripciones se detuvo en esta fila; reintenta las filas no comprobadas cuando el servicio se recupere.",
         "screening_checking": "Comprobando metadatos y transcripciones…",
