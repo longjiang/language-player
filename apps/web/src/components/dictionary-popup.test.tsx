@@ -402,3 +402,22 @@ it('sends selected source context and forwards only the matching generated expla
   expect(await view.findByText('The graphics meaning fits the lighting context.')).toBeTruthy();
  }finally{view.unmount();vi.unstubAllGlobals();}
 });
+
+it('lays out surface pronunciation and distinct lemma below the control row in normal flow', () => {
+  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
+  const view = render(<DictionaryPopup token={{text:'sacudida',lemmas:[{lemma:'sacudir'}],pronunciation:'sa.kuˈði.ða'} as LemmatizedToken}
+    l1Code="zh-Hans" l2Code="es" onClose={()=>{}}/>);
+  try{
+    const row=view.getByTestId('dictionary-popup-control-row');
+    const pronunciation=view.getByTestId('dictionary-popup-surface-pronunciation');
+    const lemma=view.getByTestId('dictionary-popup-lemma');
+    expect(row.parentElement).toBe(pronunciation.parentElement);
+    expect(pronunciation.nextElementSibling).toBe(lemma);
+    expect(row.nextElementSibling).toBe(pronunciation);
+    expect(pronunciation.className).toContain('leading-snug');
+    expect(pronunciation.className).toContain('break-words');
+    expect(lemma.className).toContain('mt-1');
+    expect(lemma.textContent).toContain('sacudir');
+    expect(row.contains(view.getByRole('button',{name:'action.close'}))).toBe(true);
+  }finally{view.unmount();vi.unstubAllGlobals();}
+});

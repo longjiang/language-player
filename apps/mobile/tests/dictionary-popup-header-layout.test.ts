@@ -12,6 +12,9 @@ it('uses one aligned 44pt popup control row, wrapping leading actions before the
   expect(header).toContain('marginStart:-4');
   expect(header).toContain('popupIcon');
   expect(header.match(/className="h-11 w-11"/g)?.length).toBe(2);
-  expect(header).toContain('pointerEvents="none" style={{marginTop:-6,marginBottom:8}}');
+  expect(header).toContain('pointerEvents="none" className="mt-1 mb-2"');
+  expect(header).not.toContain('marginTop:-6');
+  expect(source.indexOf('testID="dictionary-popup-surface-pronunciation"')).toBeGreaterThan(source.indexOf('testID="dictionary-popup-close"'));
+  expect(source.indexOf('testID="dictionary-popup-lemma"')).toBeGreaterThan(source.indexOf('testID="dictionary-popup-surface-pronunciation"'));
   expect(source.indexOf('testID="dictionary-popup-lemma"')).toBeGreaterThan(source.indexOf('testID="dictionary-popup-close"'));
 });

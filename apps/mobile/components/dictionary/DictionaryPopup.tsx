@@ -818,9 +818,6 @@ export function DictionaryPopup({
                           : <Copy size={14} color={ICON_MUTED} />}
                       </Pressable>
                     </View>
-                    {surfacePron && (!mergeHeader || searching || !formatPronunciation(active.entry, l2)) ? (
-                      <Text className="text-sm text-muted-foreground font-ipa" lang={glyphLang}>{formatPopupPronunciation(surfacePron)}</Text>
-                    ) : null}
                   </View>
                 <View className="min-h-11 shrink-0 flex-row items-center" testID="dictionary-popup-trailing-controls">
                   {mergeHeader && active && !searching && (
@@ -847,9 +844,13 @@ export function DictionaryPopup({
                   </Button>
                 </View>
                 </View>
+                {surfacePron && (!mergeHeader || searching || !formatPronunciation(active.entry, l2)) ? (
+                  <Text className="mt-1 text-sm leading-snug text-muted-foreground font-ipa"
+                    lang={glyphLang} testID="dictionary-popup-surface-pronunciation">{formatPopupPronunciation(surfacePron)}</Text>
+                ) : null}
                 {lemmaForm && !isExactPopupHead(word, lemmaForm, l2) && (
-                  <View pointerEvents="none" style={{marginTop:-6,marginBottom:8}}>
-                    <Text className="text-xs leading-tight text-muted-foreground" numberOfLines={3} testID="dictionary-popup-lemma">
+                  <View pointerEvents="none" className="mt-1 mb-2">
+                    <Text className="text-xs leading-snug text-muted-foreground" testID="dictionary-popup-lemma">
                       {t('label.lemma')}: {lemmaForm}
                     </Text>
                   </View>

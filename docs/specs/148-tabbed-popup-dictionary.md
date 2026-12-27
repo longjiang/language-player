@@ -148,3 +148,7 @@ Classic's WordBlockPopup.vue provides the selection and entry actions. The curre
 ### Corpus row speech and compact layout (web and mobile)
 
 Show collocation groups as full-width heading-separated compact rows (no padded cards in the popup). Each collocation and corpus example has the standard text action menu; its Speak opens the same [sentence playback controls](087-paginated-reader.md#experimental-multilingual-continuous-reading-cloud-voice-local-pilot) as Review and reader text. Individual dictionary pronunciation buttons remain unchanged.
+
+## Popup header wrapping (2026-12-26 owner polish)
+
+Keep the surface word, speech/copy and trailing controls intact on narrow phone layouts, including localized Chinese UI and larger accessibility fonts. The surface word and pronunciation may wrap naturally within the remaining leading column. Put the pronunciation and lemma in independently measured normal-flow text below the control row, with explicit nonnegative spacing; never overlap the previous row by negative margins or fixed heights. Preserve actual surface pronunciation/lemma selection, accessible 44-point trailing controls, and sense/entry tabs. Apply on web and native. Test long surface/IPA and lemma, narrow widths, font scaling and controls.
