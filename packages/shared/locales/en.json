@@ -2142,6 +2142,7 @@
         "answer_correct": "Correct",
         "answer_incorrect": "Incorrect",
         "choose_mode": "Choose mode",
+        "confirm_rating_override": "We recommend {recommended} based on your answer. Do you want to rate this card {selected} instead?",
         "context_label": "Context",
         "diagnostic": "Diagnostic",
         "easy": "Easy",

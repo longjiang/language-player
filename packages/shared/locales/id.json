@@ -2094,6 +2094,7 @@
         "answer_correct": "Benar",
         "answer_incorrect": "Salah",
         "choose_mode": "Mode pilihan",
+        "confirm_rating_override": "Berdasarkan jawaban Anda, kami menyarankan {recommended}. Apakah Anda ingin memberi nilai {selected} pada kartu ini sebagai gantinya?",
         "context_label": "Konteks",
         "diagnostic": "Diagnostik",
         "easy": "Mudah",

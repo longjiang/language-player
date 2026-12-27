@@ -2094,6 +2094,7 @@
         "answer_correct": "ถูกต้อง",
         "answer_incorrect": "ไม่ถูกต้อง",
         "choose_mode": "โหมดเลือก",
+        "confirm_rating_override": "จากคำตอบของคุณ เราแนะนำให้เลือก “{recommended}” คุณต้องการให้คะแนนการ์ดนี้เป็น “{selected}” แทนหรือไม่",
         "context_label": "บริบท",
         "diagnostic": "การวินิจฉัย",
         "easy": "ง่าย",

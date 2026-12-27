@@ -2094,6 +2094,7 @@
         "answer_correct": "Đúng",
         "answer_incorrect": "Sai",
         "choose_mode": "Chế độ chọn",
+        "confirm_rating_override": "Dựa trên câu trả lời của bạn, chúng tôi đề xuất «{recommended}». Bạn có muốn đánh giá thẻ này là «{selected}» thay thế không?",
         "context_label": "Ngữ cảnh",
         "diagnostic": "Chẩn đoán",
         "easy": "Dễ",

@@ -2094,6 +2094,7 @@
         "answer_correct": "صحيح",
         "answer_incorrect": "غير صحيح",
         "choose_mode": "وضع الاختيار",
+        "confirm_rating_override": "بناءً على إجابتك، نوصي بتقييم «{recommended}». هل تريد تقييم هذه البطاقة بـ «{selected}» بدلاً منه؟",
         "context_label": "السياق",
         "diagnostic": "تشخيص",
         "easy": "سهل",

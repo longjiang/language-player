@@ -805,6 +805,17 @@ export default function ReviewPage() {
     }, 400);
   }, [cards, currentIndex, rated, updateCard, l2Code, t, nextReviewLabelFor, advanceDeck]);
 
+  // SPEC-066: dimmed ratings are still available after explicit confirmation.
+  const requestRating = useCallback((quality: Rating) => {
+    if (rated || !showDefinition) return;
+    if (suggestedRating && quality !== suggestedRating) {
+      const recommended = RATING_LABELS.find((r) => r.key === suggestedRating)!.label;
+      const selected = RATING_LABELS.find((r) => r.key === quality)!.label;
+      if (!window.confirm(t('review.confirm_rating_override', { recommended, selected }))) return;
+    }
+    handleRate(quality);
+  }, [rated, showDefinition, suggestedRating, RATING_LABELS, t, handleRate]);
+
   /** Undo the most recent rating — restores the card's previous SRS state. */
   const handleUndo = useCallback(() => {
     const state = undoRef.current;
@@ -1375,17 +1386,11 @@ export default function ReviewPage() {
     advanceDeck();
   }, [l2Code, advanceDeck]);
 
-  // ── Keyboard shortcuts (after reveal: rate with 1-4, Space/Enter = Good) ──
-  // Keys map to the four rating buttons, but respect the enabled state: in
-  // test modes (choose/spell) the test result sets `suggestedRating`, so only
-  // that button is enabled and only its key (plus Space/Enter) rates — a key
-  // that corresponds to a greyed-out button is ignored. Space/Enter rate the
-  // suggested result, not always Good.
+  // ── Keyboard shortcuts after reveal: 1–4 request a rating;
+  // Space/Enter accept the suggestion (Good in Recall). ──
+  // The same confirmation path handles a non-recommended key or click.
   useEffect(() => {
     if (!showDefinition || rated) return;
-
-    const enabled = (q: Rating): boolean =>
-      !rated && (!suggestedRating || q === suggestedRating);
 
     const handler = (e: KeyboardEvent) => {
       // Don't intercept when typing in inputs
@@ -1399,15 +1404,17 @@ export default function ReviewPage() {
       else if (key === '4') rating = 'easy';
       else if (key === ' ' || key === 'Enter') rating = suggestedRating ?? 'good';
 
-      if (rating && enabled(rating)) {
+      if (rating) {
+        e.preventDefault();
+        if (e.repeat) return;
         log('[SRS Review] keyboard rate', { rating, suggestedRating, isPro });
-        handleRate(rating);
+        requestRating(rating);
       }
     };
 
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
-  }, [showDefinition, rated, suggestedRating, isPro, handleRate]);
+  }, [showDefinition, rated, suggestedRating, isPro, requestRating]);
 
   // ── Keyboard shortcuts (before reveal: Space/Enter to reveal) ──
   useEffect(() => {
@@ -2501,9 +2508,9 @@ export default function ReviewPage() {
             {RATING_LABELS.map(({ key, label, color, keyShortcut }) => (
               <button
                 key={key}
-                onClick={() => handleRate(key as 'again' | 'hard' | 'good' | 'easy')}
-                disabled={rated || (suggestedRating ? key !== suggestedRating : false)}
-                className={`${color} text-white rounded-lg py-3 px-2 text-sm font-medium transition-all
+                onClick={() => requestRating(key)}
+                disabled={rated}
+                className={`${color} ${suggestedRating && key !== suggestedRating ? 'opacity-50' : ''} text-white rounded-lg py-3 px-2 text-sm font-medium transition-all
                   hover:scale-105 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed
                   flex flex-col items-center gap-1`}
               >

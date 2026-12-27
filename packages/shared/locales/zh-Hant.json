@@ -2066,6 +2066,7 @@
         "answer_correct": "正確",
         "answer_incorrect": "錯誤",
         "choose_mode": "選擇題模式",
+        "confirm_rating_override": "根據你的回答，我們建議選擇「{recommended}」。你確定要改為「{selected}」嗎？",
         "diagnostic": "診斷",
         "easy": "簡單",
         "elapsed_days": "{count}天前",

@@ -1382,7 +1382,7 @@ choose mode.
   **Mark as correct** button (`review.mark_correct`). It flips the result to
   correct and promotes the suggested rating to **Good** (matching a correct
   answer), so an accepted variant the similarity grader rejected (e.g. 締め付け
-  vs 締めつけ) can be rated normally instead of only as Again. The override
+  vs 締めつけ) can be rated as Good directly rather than through a rating override. The override
   applies only before the learner rates the card.
 
 ### Scrabble mode
@@ -1575,20 +1575,37 @@ all key off the resolved mode rather than the raw selector value.
   undoes the last rating. (The `u` unsave shortcut was removed because it was
   dangerous in spell/scrabble modes.)
 - Shortcuts are ignored while typing in inputs.
-- **Ratings respect the enabled buttons (2026-09-06)** — after a test mode
-  (choose/spell) reveals the back, the test result sets `suggestedRating` and
-  only that button is enabled (the rest are greyed out). The shortcut keys
-  mirror this: `Space`/`Enter` rate the **suggested** result (not always Good),
-  and a number key that maps to a greyed-out button is ignored. In recall mode
-  (no `suggestedRating`) `1`–`4` all work and `Space`/`Enter` rate Good, as
-  before.
+- **Recommended rating with confirmed override (2026-12-27, supersedes the
+  2026-09-06 rating lock; owner-approved, web + mobile).** Once a test reveals
+  the back, in Choose, Spell, Scrabble, or their Mixed-mode equivalents, keep
+  the calculated `suggestedRating` at full opacity and dim the other three
+  rating buttons, but do not disable them. Selecting the recommendation
+  rates immediately. Selecting any other rating opens a localized confirmation
+  naming the recommended and requested ratings; Cancel or dismissal keeps the
+  revealed card, test feedback and schedule unchanged. Confirm records the
+  requested rating exactly once through the existing FSRS/undo path, without
+  rewriting the test score. A stale confirmation must not rate a different
+  account, language, card or test session. No change to grading or intervals.
+  Web number keys 1–4 use the same confirmation path as clicks, while
+  Space/Enter still rate the recommendation. Recall (no suggestion) keeps
+  all four ratings immediately available and Space/Enter rates Good.
+  During a rating transition, the existing rated guard still applies.
+  **Verification (2026-12-27):** Brave local Choose-mode test: alternative
+  click/cancel kept the same card; keyboard override confirmed the requested
+  rating and undo restored the original history. iPad Air M4 (retained debug
+  build 69, live Metro): all four buttons enabled, recommendation emphasized,
+  native alert named both ratings, Cancel preserved the revealed card, and
+  Confirm applied the requested rating with its FSRS interval. Test-rating
+  undo toast expired before device automation could tap it. Focused web/mobile
+  regression tests plus shared grading/scheduler suites and seven typechecks
+  passed. No new native build or deployment.
 
 **Mobile**
 
 - Touch only: no keyboard shortcuts; undo is available via the rating toast
   only.
-- Rating buttons are pinned to the bottom with safe-area padding and are
-  disabled + dimmed at the free cap.
+- Rating buttons are pinned to the bottom with safe-area padding; the same
+  recommended/confirmed-override behavior applies on touch. No plan-based rating gate.
 - The card region, the spell answer row and the rating buttons are one column
   closed at the bottom by a spacer of the keyboard's height, so the card shrinks
   to the space above the software keyboard and both bottom surfaces stay above

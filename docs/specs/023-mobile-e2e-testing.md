@@ -252,6 +252,7 @@ Run before every commit to `apps/mobile/`. It verifies the app launches and core
 | R5 | 🤖 auto | Review — undo | Rate a card → tap Undo | Card returns to queue, rating reverted |
 | R6 | 🤖 auto | Review — daily new-card quota | Review today's new cards until the daily quota is exhausted | Blue (new) count drops to 0; "No more new cards today" state shown; no new cards are introduced until the next day |
 | R7 | 🤖 auto | Review — entry preloading | Scroll through review session | Each card's dictionary data preloads before card appears |
+| R8 | Manual | Review — recommended rating override | Answer a Choose/Spell/Scrabble test, tap a dimmed rating, cancel; tap again and confirm | Cancel leaves the same card and schedule; confirm saves the selected rating, advances once, and remains undoable. Recommended and Recall ratings need no confirmation. |
 
 ### Tier 5 — Reading Tab (~8min)
 

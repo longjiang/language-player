@@ -2073,6 +2073,7 @@
         "answer_correct": "正确",
         "answer_incorrect": "错误",
         "choose_mode": "选择题模式",
+        "confirm_rating_override": "根据你的回答，我们建议选择“{recommended}”。你确定要改为“{selected}”吗？",
         "context_label": "上下文",
         "diagnostic": "诊断",
         "easy": "简单",

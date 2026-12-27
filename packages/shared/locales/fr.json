@@ -2094,6 +2094,7 @@
         "answer_correct": "Correct",
         "answer_incorrect": "Incorrect",
         "choose_mode": "Mode choix",
+        "confirm_rating_override": "D’après ta réponse, nous recommandons « {recommended} ». Veux-tu plutôt évaluer cette carte avec « {selected} » ?",
         "context_label": "Contexte",
         "diagnostic": "Diagnostic",
         "easy": "Facile",

@@ -2094,6 +2094,7 @@
         "answer_correct": "Doğru",
         "answer_incorrect": "Yanlış",
         "choose_mode": "Seçim modu",
+        "confirm_rating_override": "Yanıtınıza göre “{recommended}” seçeneğini öneriyoruz. Bunun yerine bu kartı “{selected}” olarak değerlendirmek ister misiniz?",
         "context_label": "Bağlam",
         "diagnostic": "Teşhis",
         "easy": "Kolay",

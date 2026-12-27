@@ -2094,6 +2094,7 @@
         "answer_correct": "Правильно",
         "answer_incorrect": "Неправильно",
         "choose_mode": "Режим выбора",
+        "confirm_rating_override": "На основе вашего ответа мы рекомендуем оценку «{recommended}». Хотите вместо неё поставить этой карточке оценку «{selected}»?",
         "context_label": "Контекст",
         "diagnostic": "Диагностика",
         "easy": "Легко",

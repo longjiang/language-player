@@ -3,7 +3,7 @@ import { DemandScrollView } from '@/components/TranslationDemandViewport';
 import { useLayoutEffect } from 'react';
 import { useTranslationAccess } from '@/hooks/use-translation-access';
 import React, { useState, useCallback, useEffect, useMemo, useRef } from 'react';
-import { View, Text, ScrollView, ActivityIndicator, Platform, Keyboard as RNKeyboard, useWindowDimensions, Linking } from 'react-native';
+import { View, Text, ScrollView, ActivityIndicator, Alert, Platform, Keyboard as RNKeyboard, useWindowDimensions, Linking } from 'react-native';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 import { Pressable } from '@/components/ui/pressable';
 import { Button, buttonTextClass } from '@/components/ui/button';
@@ -13,7 +13,7 @@ import {
   KeyboardEvents,
   useReanimatedKeyboardAnimation,
 } from 'react-native-keyboard-controller';
-import { useRouter } from 'expo-router';
+import { useRouter, useIsFocused } from 'expo-router';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { useSettingsContext } from '@/contexts/SettingsContext';
@@ -1670,6 +1670,39 @@ export default function ReviewScreen() {
     }, 600);
   }, [cards, currentIndex, rated, updateCard, l2Code, t, nextReviewLabelFor, advanceDeck]);
 
+  // A native alert resolves asynchronously. Invalidate it if the review
+  // context changes or this screen loses focus/unmounts (SPEC-066).
+  const ratingConfirmationRef = useRef<object | null>(null);
+  const ratingFocused = useIsFocused();
+  const ratingCardId = cards[currentIndex]?.word.id;
+  useLayoutEffect(() => {
+    return () => { ratingConfirmationRef.current = null; };
+  }, [user?.id, l1Lang.code, l2Code, ratingCardId, reviewMode, suggestedRating, showTabs, rated, ratingFocused]);
+
+  const requestRating = useCallback((quality: Rating) => {
+    if (rated || !showTabs || !ratingFocused || ratingConfirmationRef.current) return;
+    if (!suggestedRating || quality === suggestedRating) {
+      handleRate(quality);
+      return;
+    }
+    const confirmation = {};
+    const version = testRequestVersionRef.current;
+    ratingConfirmationRef.current = confirmation;
+    const dismiss = () => {
+      if (ratingConfirmationRef.current === confirmation) ratingConfirmationRef.current = null;
+    };
+    const recommended = RATING_LABELS.find((r) => r.key === suggestedRating)!.label;
+    const selected = RATING_LABELS.find((r) => r.key === quality)!.label;
+    Alert.alert(t('action.confirm'), t('review.confirm_rating_override', { recommended, selected }), [
+      { text: t('action.cancel'), style: 'cancel', onPress: dismiss },
+      { text: t('action.confirm'), onPress: () => {
+        if (ratingConfirmationRef.current !== confirmation) return;
+        dismiss();
+        if (testRequestVersionRef.current === version) handleRate(quality);
+      } },
+    ], { cancelable: true, onDismiss: dismiss });
+  }, [rated, showTabs, ratingFocused, suggestedRating, RATING_LABELS, t, handleRate]);
+
   /** Undo the most recent rating — restores the card's previous SRS state. */
   const handleUndo = useCallback(() => {
     const state = undoRef.current;
@@ -2703,15 +2736,16 @@ export default function ReviewScreen() {
         <View className="px-4" style={{ paddingBottom: insets.bottom + 8 }}>
           <View className="flex-row gap-2">
             {RATING_LABELS.map((r) => {
-              // In a test, only the recommended rating stays tappable.
-              const ratingDisabled = !!suggestedRating && r.key !== suggestedRating;
+              // Keep the recommendation emphasized, not exclusive.
+              const ratingDimmed = !!suggestedRating && r.key !== suggestedRating;
               return (
                 <Pressable
                   key={r.key}
-                  onPress={() => handleRate(r.key)}
-                  disabled={ratingDisabled}
+                  testID={`review-rating-${r.key}`}
+                  accessibilityRole="button"
+                  onPress={() => requestRating(r.key)}
                   className="flex-1 items-center rounded-lg py-3"
-                  style={{ backgroundColor: RATING_ICON_COLORS[r.key], opacity: ratingDisabled ? 0.5 : 1 }}
+                  style={{ backgroundColor: RATING_ICON_COLORS[r.key], opacity: ratingDimmed ? 0.5 : 1 }}
                 >
                   <Text className="text-center text-sm font-bold text-white">{r.label}</Text>
                   <Text className="mt-0.5 text-center text-xs text-white/70">{currentCard ? nextReviewShortLabelFor(currentCard, r.key) : ''}</Text>

@@ -2094,6 +2094,7 @@
         "answer_correct": "Poprawnie",
         "answer_incorrect": "Niepoprawnie",
         "choose_mode": "Tryb wyboru",
+        "confirm_rating_override": "Na podstawie Twojej odpowiedzi zalecamy „{recommended}”. Czy zamiast tego chcesz ocenić tę kartę jako „{selected}”?",
         "context_label": "Kontekst",
         "diagnostic": "Diagnostyka",
         "easy": "Łatwe",

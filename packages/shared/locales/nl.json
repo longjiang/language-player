@@ -2094,6 +2094,7 @@
         "answer_correct": "Correct",
         "answer_incorrect": "Onjuist",
         "choose_mode": "Keuzemodus",
+        "confirm_rating_override": "Op basis van je antwoord raden we ‘{recommended}’ aan. Wil je deze kaart in plaats daarvan beoordelen met ‘{selected}’?",
         "context_label": "Context",
         "diagnostic": "Diagnose",
         "easy": "Makkelijk",
