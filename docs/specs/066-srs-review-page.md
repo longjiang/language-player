@@ -1116,6 +1116,19 @@ answering the final question reveals the card back and the rating buttons.
   long multilingual prompts room to wrap naturally. This is presentational
   only; per-question regeneration, loading/disabled states, and rating
   behavior remain unchanged.
+  **Avoid duplicate context in definition questions (2026-12-27):** when
+  the full saved context is already displayed above a Choose-mode (including
+  Mixed-mode Choose) definition question, and the generated question simply
+  quotes that same sentence and asks about the target, display the existing
+  localized `review.test_definition_prompt` with the exact contextual surface
+  form. Match the actually displayed sentence, allowing quote styles, whitespace
+  and terminal sentence punctuation differences. Preserve questions with a
+  different or additional quoted passage and questions without a displayed
+  context; do not alter pronunciation questions. This is a presentation-only
+  shared web/native rule for fresh and cached questions: keep the original
+  question, full context supplied to generation, answer choices, grading,
+  cache keys, retry and regeneration unchanged; never request another question
+  merely to shorten its display.
 - **Pronunciation confounders (2026-08-25; repaired instead of rejected
   2026-10-21)** — confounders are validated against
   `isObviousPronunciationWrong()` / `validateSrsPronunciationChoices()`:

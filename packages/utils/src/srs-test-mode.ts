@@ -72,6 +72,81 @@ export interface SrsTestQuestion {
   correctAnswer: string;
 }
 
+// Match only a complete quoted passage, not a substring of the context. The
+// model may choose different quote glyphs in different L1s.
+const QUESTION_QUOTES = [
+  ['"', '"'], ['“', '”'], ['„', '“'], ['«', '»'], ['「', '」'],
+  ['『', '』'], ["'", "'"], ['‘', '’'], ['‚', '‘'], ['‹', '›'],
+] as const;
+
+function normalizeQuestionText(value: string): string {
+  return value.normalize('NFC').replace(/\s+/gu, ' ').trim();
+}
+
+function withoutQuotedText(text: string, value: string): string | undefined {
+  for (const [open, close] of QUESTION_QUOTES) {
+    for (const afterOpen of ['', ' ']) {
+      for (const beforeClose of ['', ' ']) {
+        const quoted = open + afterOpen + value + beforeClose + close;
+        const at = text.indexOf(quoted);
+        if (at !== -1) return text.slice(0, at) + ' ' + text.slice(at + quoted.length);
+      }
+    }
+  }
+  return undefined;
+}
+
+/**
+ * SPEC-066: presentation only. If a generated definition question quotes the
+ * exact context already visible above it, use the existing localized compact
+ * prompt. Never discard a different/additional passage or modify a cached
+ * question, its answers, or its pronunciation counterpart.
+ */
+export function displaySrsQuestionPrompt(
+  question: Pick<SrsTestQuestion, 'kind' | 'prompt'>,
+  displayedContext: string | undefined,
+  target: string,
+  localizedTemplate: string,
+): string {
+  if (question.kind !== 'definition' || !displayedContext || !target || !localizedTemplate.includes('{word}')) {
+    return question.prompt;
+  }
+  const context = normalizeQuestionText(displayedContext);
+  const word = normalizeQuestionText(target);
+  const withoutTerminalPunctuation = (text: string) => text.replace(/[.!?。！？؟]+$/u, '');
+  const stem = withoutTerminalPunctuation(context);
+  if (!word || !stem || stem === word || !context.includes(word)) return question.prompt;
+
+  const prompt = normalizeQuestionText(question.prompt);
+  // A model may omit or add a terminal full stop/question mark inside quotes.
+  // Other wording (including mid-sentence punctuation) must stay identical.
+  const repeated = [context, stem, ...['.', '。', '!', '！', '?', '？', '؟'].map((end) => stem + end)]
+    .map((candidate) => withoutQuotedText(prompt, candidate))
+    .find((rest) => rest !== undefined);
+  if (repeated === undefined) return question.prompt;
+
+  const withoutTarget = withoutQuotedText(repeated, word);
+  // Require the same target to appear outside the repeated passage. Preserve
+  // model wording if it asks about some other word instead.
+  const wordAt = repeated.indexOf(word);
+  const isWordCharacter = (char: string | undefined) => !!char && /[\p{L}\p{N}\p{M}]/u.test(char);
+  const bareWord = wordAt !== -1
+    && !isWordCharacter(repeated[wordAt - 1])
+    && !isWordCharacter(repeated[wordAt + word.length]);
+  const remainder = withoutTarget ?? (bareWord ? repeated.replace(word, () => ' ') : undefined);
+  if (remainder === undefined) return question.prompt;
+  // A different quoted phrase is pedagogical material, not duplicate chrome.
+  // Don't treat apostrophes within contractions as quote delimiters.
+  if (/["“”„«»「」『』‹›]|(?<![\p{L}\p{N}])['‘‚].*?['’‘](?![\p{L}\p{N}])/u.test(remainder)) {
+    return question.prompt;
+  }
+  // Also preserve multi-question / additional passage text outside quotes.
+  // Remove one terminal question/full-stop first; any other sentence
+  // punctuation makes the generated question more than a simple one-liner.
+  if (/[.!?。！？؟]/u.test(withoutTerminalPunctuation(remainder.trim()))) return question.prompt;
+  return localizedTemplate.replace('{word}', () => target);
+}
+
 export interface SrsQuestionResponse {
   kind: string;
   question: string;

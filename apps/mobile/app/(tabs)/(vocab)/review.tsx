@@ -56,6 +56,7 @@ import {
   bestScriptSimilarity,
   resolveReviewMode,
   nextReviewPrefetchKind,
+  displaySrsQuestionPrompt,
   type SrsTestQuestion,
   type SrsTestDiagnostic,
   type SrsTestPriority,
@@ -2503,7 +2504,7 @@ export default function ReviewScreen() {
                   return (
                     <View key={`${slot.kind}-${slotIndex}`} className="gap-2 border-t border-border pt-4 first:border-t-0 first:pt-0">
                       <View className="gap-1">
-                        <Text className="text-base leading-relaxed font-medium text-foreground">{slot.question.prompt}</Text>
+                        <Text className="text-base leading-relaxed font-medium text-foreground">{displaySrsQuestionPrompt(slot.question, displayInstance?.context.text, surfaceFormOf(savedWord, wordForm), t('review.test_definition_prompt'))}</Text>
                         {/* Explicit per-test regeneration: the user can replace a
                             problematic definition or pronunciation test on its
                             own (disabled while another regeneration is in

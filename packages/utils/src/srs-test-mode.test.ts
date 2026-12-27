@@ -3,6 +3,7 @@ import {
   bestScriptSimilarity,
   buildPronunciationQuestionText,
   buildSrsQuestionPrompt,
+  displaySrsQuestionPrompt,
   formatDefinitionList,
   getTestKinds,
   hiraganaToKatakana,
@@ -929,5 +930,54 @@ describe('review entry identity', () => {
   it('tests the contextual inflection rather than the first canonical form', () => {
     expect(surfaceFormOf({ forms: ['fincar', 'fincada'], context: { form: 'fincada' } }, 'fincar'))
       .toBe('fincada');
+  });
+});
+
+
+describe('displaySrsQuestionPrompt', () => {
+  const template = 'What does “{word}” mean in this sentence?';
+  const context = 'El visitante llegó temprano, pero el museo seguía cerrado. Al final encontró otra entrada.';
+  const definition = (prompt: string) => ({ kind: 'definition' as const, prompt });
+
+  it('shortens an exact long repeated sentence without changing the cached question', () => {
+    const question = definition(`In the sentence “${context}”, what does “encontró” mean?`);
+    const original = question.prompt;
+    expect(displaySrsQuestionPrompt(question, context, 'encontró', template))
+      .toBe('What does “encontró” mean in this sentence?');
+    expect(question.prompt).toBe(original);
+  });
+
+  it.each([
+    ['El tren llega.', 'In the sentence "El tren llega", what does "llega" mean?', 'llega', template],
+    ['El tren llega.', 'In the sentence « El tren llega. », what does « llega » mean?', 'llega', template],
+    ['El tren\n llega.', 'In the sentence “El tren llega.”, what does llega mean?', 'llega', template],
+    ['彼は駅に着いた。', '「彼は駅に着いた」の「着いた」の意味は？', '着いた', 'この文での「{word}」の意味は？'],
+    ['El tren llega.', '在「El tren llega.」中，「llega」是什么意思？', 'llega', '「{word}」在这句话里是什么意思？'],
+    ['El tren llega.', 'Dans « El tren llega. », quel est le sens de « llega » ?', 'llega', 'Que signifie « {word} » dans cette phrase ?'],
+  ])('compacts punctuation/quote/whitespace variations and localizes %s', (visible, prompt, word, localized) => {
+    expect(displaySrsQuestionPrompt(definition(prompt), visible, word, localized))
+      .toBe(localized.replace('{word}', word));
+  });
+
+  it.each([
+    [undefined, 'In “El tren llega.”, what does “llega” mean?'],
+    ['', 'In “El tren llega.”, what does “llega” mean?'],
+    ['El tren llega.', 'What does “llega” mean in this sentence?'],
+    ['El tren llega.', 'What does “llega” mean in “La visita llega tarde”?'],
+    ['El tren llega.', 'In “El tren llega.”, compare “llega” with “llegó”. What does it mean?'],
+    ['El tren llega.', 'In “El tren llega.”, what does “tren” mean?'],
+    ['El tren llega.', 'In “El tren llega. Mañana se irá.”, what does “llega” mean?'],
+    ['El tren llega.', 'In “El tren llega.”, what does “llega” mean? What happened next?'],
+    ['El tren llega.', 'Compare the other example: La visita llega tarde. In “El tren llega.”, what does “llega” mean?'],
+    ['El tren llega.', 'In “El tren llega.”, what does llegaron mean?'],
+    ['llega', 'What does “llega” mean?'],
+  ])('preserves nonredundant, different-target or missing-context question %s', (visible, prompt) => {
+    expect(displaySrsQuestionPrompt(definition(prompt), visible, 'llega', template)).toBe(prompt);
+  });
+
+  it('preserves pronunciation questions even if they contain context', () => {
+    const prompt = 'In “El tren llega.”, how is “llega” pronounced?';
+    expect(displaySrsQuestionPrompt({ kind: 'pronunciation', prompt }, 'El tren llega.', 'llega', template))
+      .toBe(prompt);
   });
 });

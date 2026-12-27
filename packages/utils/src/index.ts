@@ -213,6 +213,7 @@ export {
   spellHintInfo,
   resolveReviewMode,
   nextReviewPrefetchKind,
+  displaySrsQuestionPrompt,
   shuffleScrabbleBlocks,
   NON_INFLECTING_LANGUAGES,
   isInflectingLanguage,
