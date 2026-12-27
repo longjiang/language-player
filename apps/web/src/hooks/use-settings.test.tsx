@@ -2,12 +2,12 @@
 import React from 'react';
 import { act, cleanup, render, renderHook, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createSettingsV2, type SettingsV2 } from '@langplayer/shared';
+import { createSettingsV2, type SettingsV2, type SettingsChange } from '@langplayer/shared';
 
 const mockApi = vi.hoisted(() => ({
   signedIn: false,
   getUserSettings: vi.fn(async () => ({ settings_v2: null as SettingsV2 | null })),
-  putUserSettings: vi.fn(async () => ({})),
+  patchUserSettings: vi.fn(async (_body: { changes: SettingsChange[] }) => ({})),
 }));
 
 vi.mock('next-auth/react', () => ({
@@ -93,7 +93,7 @@ describe('useSettings cross-tab sync (SPEC-143)', () => {
       expect(screen.getByTestId('ts').textContent).toBe(incoming.ts),
     );
     expect(screen.getByTestId('theme').textContent).toBe('light');
-    expect(mockApi.putUserSettings).not.toHaveBeenCalled();
+    expect(mockApi.patchUserSettings).not.toHaveBeenCalled();
   });
 
   it('ignores an older or malformed settings blob', async () => {
@@ -115,7 +115,7 @@ describe('useSettings cross-tab sync (SPEC-143)', () => {
 
     expect(screen.getByTestId('ts').textContent).toBe(base.ts);
     expect(screen.getByTestId('theme').textContent).toBe('dark');
-    expect(mockApi.putUserSettings).not.toHaveBeenCalled();
+    expect(mockApi.patchUserSettings).not.toHaveBeenCalled();
   });
 });
 
@@ -129,7 +129,26 @@ describe('authenticated settings restore and save', () => {
     await waitFor(() => expect(result.current.cloudHydrated).toBe(true));
     expect(result.current.settings.ts).toBe(cloud.ts);
     expect(result.current.review.dailyNewLimit).toBe(8);
-    expect(mockApi.putUserSettings).not.toHaveBeenCalled();
+    expect(mockApi.patchUserSettings).not.toHaveBeenCalled();
+  });
+
+  it('retries the same field IDs until a matching acknowledgement restores server siblings', async () => {
+    mockApi.signedIn = true;
+    const { result } = renderHook(useSettings);
+    await waitFor(() => expect(result.current.cloudHydrated).toBe(true));
+    vi.useFakeTimers();
+    mockApi.patchUserSettings.mockResolvedValueOnce({}).mockImplementationOnce(async ({ changes }) => ({
+      settings_v2: { ...createSettingsV2('fr'), ts: new Date().toISOString(), review: { dailyNewLimit: 200, dayStartHour: 4 } },
+      outcomes: changes.map(c => ({ ...c, status: 'applied' })),
+    }));
+    act(() => result.current.updateReview({ dailyNewLimit: 200 }));
+    await act(async () => { await vi.advanceTimersByTimeAsync(3000); });
+    const keys = () => Object.keys(localStorage).filter(k => k.startsWith('lp_settings_edit:tester:'));
+    expect(keys()).toHaveLength(1);
+    await act(async () => { await vi.advanceTimersByTimeAsync(15000); });
+    expect(mockApi.patchUserSettings.mock.calls[1]).toEqual(mockApi.patchUserSettings.mock.calls[0]);
+    expect(keys()).toHaveLength(0);
+    expect(result.current.settings.l2.fr).toBeDefined();
   });
 
   it('sends the new review limit even during a slow previous save', async () => {
@@ -138,17 +157,17 @@ describe('authenticated settings restore and save', () => {
     await waitFor(() => expect(result.current.cloudHydrated).toBe(true));
     vi.useFakeTimers();
     let finish!: () => void;
-    mockApi.putUserSettings.mockImplementationOnce(() =>
+    mockApi.patchUserSettings.mockImplementationOnce(() =>
       new Promise(resolve => { finish = () => resolve({}); }),
     );
-    act(() => result.current.updateDisplay({ theme: 'dark' }));
+    act(() => result.current.updateDisplay({ theme: 'light' }));
     await vi.advanceTimersByTimeAsync(3000);
     act(() => result.current.updateReview({ dailyNewLimit: 7 }));
     await vi.advanceTimersByTimeAsync(3000);
     finish();
-    expect(mockApi.putUserSettings).toHaveBeenCalledTimes(2);
-    expect(mockApi.putUserSettings).toHaveBeenLastCalledWith(expect.objectContaining({
-      settings_v2: expect.objectContaining({ review: expect.objectContaining({ dailyNewLimit: 7 }) }),
+    expect(mockApi.patchUserSettings).toHaveBeenCalledTimes(2);
+    expect(mockApi.patchUserSettings).toHaveBeenLastCalledWith(expect.objectContaining({
+      owner: 'tester', changes: expect.arrayContaining([expect.objectContaining({ path: ['review', 'dailyNewLimit'], value: 7 })]),
     }));
   });
 });
@@ -178,13 +197,9 @@ describe('dashboard widget visibility (SPEC-146)', () => {
     expect(stored.dashboard.widgets.review).toBe(false);
 
     await vi.advanceTimersByTimeAsync(3000);
-    expect(mockApi.putUserSettings).toHaveBeenLastCalledWith(
+    expect(mockApi.patchUserSettings).toHaveBeenLastCalledWith(
       expect.objectContaining({
-        settings_v2: expect.objectContaining({
-          dashboard: expect.objectContaining({
-            widgets: expect.objectContaining({ review: false }),
-          }),
-        }),
+        changes: expect.arrayContaining([expect.objectContaining({ path: ['dashboard', 'widgets', 'review'], value: false })]),
       }),
     );
   });

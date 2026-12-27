@@ -9,9 +9,10 @@ import {
   isNewerSettings,
   parseSettingsStorageValue,
 } from '@/lib/settings-storage';
-import { pushSettingsDiag, readSettingsDiag, getOrCreateDeviceId } from '@langplayer/utils';
+import { pushSettingsDiag, readSettingsDiag } from '@langplayer/utils';
 import type { KeyValueStorage } from '@langplayer/utils';
 import {
+  acknowledgesSettings, overlaySettings, settingsChanges, type SettingsChange,
   createSettingsV2,
   normalizeSettingsV2,
   applyLegacySeed,
@@ -60,12 +61,12 @@ const diagStorage: KeyValueStorage = {
  * Unified settings hook (SPEC-039 5.2 row API).
  *
  * - localStorage key: `lp_settings`
- * - Authenticated: hydrate from GET /user-settings (settings_v2, ts-based LWW)
- * - Changes: localStorage immediately + debounced PUT /user-settings
+ * - Authenticated: hydrate from GET /user-settings (settings_v2, pending field overlay)
+ * - Changes: localStorage immediately + queued PATCH /user-settings
  */
 export function useSettings() {
   const { data: session, status } = useSession();
-  const { getUserSettings, putUserSettings } = useUserDataColumns();
+  const { getUserSettings, patchUserSettings } = useUserDataColumns();
   const [settings, setSettings] = useState<SettingsV2>(() => createSettingsV2());
   const [loaded, setLoaded] = useState(false);
   const [cloudHydrated, setCloudHydrated] = useState(false);
@@ -75,7 +76,7 @@ export function useSettings() {
    * blob, a legacy migration, or a successful cloud hydrate). While false the
    * state is the pristine `createSettingsV2()` defaults and persisting it —
    * with a fresh `ts` — would overwrite the user's saved copy locally and,
-   * via the debounced PUT, destroy it server-side (the exact failure mode
+   * via the queued PATCH, destroy it server-side (the exact failure mode
    * fixed in 32154e91, still reachable through persist-before-hydration
    * vectors like `ensureL2`). The guard in `persist` drops those writes.
    */
@@ -86,60 +87,76 @@ export function useSettings() {
    *  never persisted or synced. */
   const legacySeedRef = useRef<LegacySettingsSeed | null>(null);
 
-  // ── Helper: persist to localStorage + debounced row sync ──
-  const persist = useCallback((s: SettingsV2) => {
-    // Guard: never persist/sync a settings blob that was never backed by a
-    // real source (saved blob, migration, or hydrated cloud row). A pristine
-    // defaults blob stamped with a fresh ts would overwrite the user's saved
-    // copy locally (the newer ts makes the next hydrate SKIP the cloud row)
-    // and, via the debounced PUT (updatedAt = now), destroy it server-side —
-    // the same failure mode 32154e91 fixed for the load effect, still
-    // reachable through persist-before-hydration vectors (e.g. ensureL2 on
-    // the settings display page). Log the drop so the window is visible.
-    if (!hydratedFromSource.current && session) {
-      log('[settings] persist SKIPPED — settings still pristine defaults (no local blob / hydration pending)', {
-        ts: s.ts,
-        review: s.review,
-      });
-      void pushSettingsDiag(diagStorage, 'persist SKIPPED (pristine defaults)', {
-        ts: s.ts,
-        review: s.review,
-      });
-      return;
-    }
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(s));
-    } catch { /* quota exceeded */ }
-
-    if (!session) return;
+  const owner = session?.user?.id;
+  const pending = useRef(new Map<string, SettingsChange[]>());
+  const confirmed = useRef('');
+  const flushRef = useRef<() => void>(() => {});
+  const schedule = useCallback((delay = SYNC_DEBOUNCE_MS) => {
     if (syncTimer.current) clearTimeout(syncTimer.current);
-    syncTimer.current = setTimeout(async () => {
-      // The server orders writes by client timestamp. Never drop a newer
-      // edit just because the preceding request has not finished.
-      try {
-        const deviceId = await getOrCreateDeviceId(diagStorage);
-        log('[settings] PUT /user-settings', { ts: s.ts, updatedAt: Date.parse(s.ts) || Date.now(), deviceId });
-        void pushSettingsDiag(diagStorage, 'PUT /user-settings', {
-          ts: s.ts,
-          updatedAt: Date.parse(s.ts) || Date.now(),
-          review: s.review,
-          deviceId,
-        });
-        await putUserSettings({
-          settings_v2: s,
-          updatedAt: Date.parse(s.ts) || Date.now(),
-          deviceId,
-        });
-      } catch (err) {
-        logwarn('[settings] Cloud sync failed:', err);
-        void pushSettingsDiag(diagStorage, 'PUT /user-settings FAILED', { error: String(err) });
+    syncTimer.current = setTimeout(() => flushRef.current(), delay);
+  }, []);
+
+  useEffect(() => {
+    if (!owner) return;
+    const prefix = 'lp_settings_edit:' + owner + ':';
+    const queue = new Map<string, SettingsChange[]>();
+    pending.current = queue;
+    confirmed.current = '';
+    let active = true;
+    try {
+      for (const key of Object.keys(localStorage)) {
+        if (key.startsWith(prefix)) queue.set(key, JSON.parse(localStorage.getItem(key)!));
       }
-    }, SYNC_DEBOUNCE_MS);
-  }, [session, putUserSettings]);
-  // Hydrate must not re-run merely because auth/session identity changed the
-  // persist callback; the latest callback is kept here for the merge push.
-  const persistRef = useRef(persist);
-  persistRef.current = persist;
+    } catch { log('[LP Web] settings queue unavailable'); }
+    flushRef.current = async () => {
+      if (!active || !queue.size) return;
+      const keys: string[] = [];
+      const changes: SettingsChange[] = [];
+      for (const [key, batch] of queue) {
+        if (changes.length + batch.length > 256) break;
+        changes.push(...batch);
+        keys.push(key);
+      }
+      try {
+        const result = await patchUserSettings({ owner, changes });
+        if (!active) return;
+        if (!acknowledgesSettings(result, changes)) throw new Error('Missing settings acknowledgement');
+        for (const key of keys) {
+          queue.delete(key);
+          try { localStorage.removeItem(key); } catch { /* replay is idempotent */ }
+        }
+        const cloud = result.settings_v2;
+        if (cloud.ts >= confirmed.current) {
+          confirmed.current = cloud.ts;
+          const merged = overlaySettings(cloud, [...queue.values()].flat());
+          setSettings(merged);
+          try { localStorage.setItem(STORAGE_KEY, JSON.stringify(merged)); } catch { /* quota */ }
+        }
+        if (queue.size) schedule(0);
+      } catch {
+        if (active) schedule(15000);
+      }
+    };
+    if (queue.size) schedule(0);
+    return () => {
+      active = false;
+      if (syncTimer.current) clearTimeout(syncTimer.current);
+      flushRef.current = () => {};
+      pending.current = new Map();
+    };
+  }, [owner, patchUserSettings, schedule]);
+
+  const persist = useCallback((s: SettingsV2, prev?: SettingsV2) => {
+    const changes = prev ? settingsChanges(s, prev) : [];
+    if (owner && changes.length) {
+      const key = 'lp_settings_edit:' + owner + ':' + changes[0]!.id;
+      pending.current.set(key, changes);
+      try { localStorage.setItem(key, JSON.stringify(changes)); } catch { /* keep in memory */ }
+      schedule(s.languagePair !== prev?.languagePair ? 0 : SYNC_DEBOUNCE_MS);
+    }
+    if (owner && !hydratedFromSource.current && !changes.length) return;
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(s)); } catch { /* quota */ }
+  }, [owner, schedule]);
 
   // ── Migrate from legacy keys ──
   // Returns null when no legacy keys exist: an empty local store must NOT be
@@ -291,7 +308,7 @@ export function useSettings() {
     }
   }, []);
 
-  // ── Authenticated: hydrate from the row API (ts-based LWW) ──
+  // ── Authenticated: hydrate from the row API (pending field overlay) ──
   useEffect(() => {
     if (status !== 'authenticated') {
       setCloudHydrated(status === 'unauthenticated');
@@ -316,32 +333,12 @@ export function useSettings() {
           return;
         }
         setSettings((prev) => {
-          // Stale cloud (older than the local blob) must not touch local
-          // state — and must not bump the local ts either, or the next
-          // comparison would silently discard a still-newer cloud row.
-          if (cloud.ts <= prev.ts) {
-            log('[settings] hydrate SKIP cloud — cloud.ts <= local.ts',
-              { cloudTs: cloud.ts, localTs: prev.ts });
-            void pushSettingsDiag(diagStorage, 'hydrate SKIP cloud (cloud.ts <= local.ts)', {
-              cloudTs: cloud.ts,
-              localTs: prev.ts,
-              localReview: prev.review,
-            });
-            return prev;
-          }
-          const merged = normalizeSettingsV2({
-            ...prev,
+          if (cloud.ts < confirmed.current) return prev;
+          confirmed.current = cloud.ts;
+          const merged = overlaySettings({
             ...cloud,
-            v: 2 as const,
-            ts: cloud.ts,
-            // Per-widget merge: a newer blob from another device must not wipe
-            // a newly switched widget merely because its overall timestamp is
-            // newer for an unrelated setting.
-            dashboard: mergeDashboardSettings(
-              prev.dashboard,
-              normalizeSettingsV2(cloud).dashboard,
-            ),
-          });
+            dashboard: mergeDashboardSettings(prev.dashboard, normalizeSettingsV2(cloud).dashboard),
+          }, [...pending.current.values()].flat());
           log('[settings] hydrate APPLY cloud', {
             cloudTs: cloud.ts,
             localTs: prev.ts,
@@ -354,15 +351,6 @@ export function useSettings() {
             review: merged.review,
           });
           try { localStorage.setItem(STORAGE_KEY, JSON.stringify(merged)); } catch {}
-          // If this device holds a dashboard switch newer than the cloud map,
-          // push the merged blob back so the other device receives it too.
-          if (
-            JSON.stringify(merged.dashboard) !==
-            JSON.stringify(normalizeSettingsV2(cloud).dashboard)
-          ) {
-            log('[settings] dashboard merge kept a newer local switch — syncing merged blob');
-            persistRef.current(merged);
-          }
           return merged;
         });
         setCloudHydrated(true);
@@ -385,7 +373,7 @@ export function useSettings() {
         ts: new Date().toISOString(),
         tokenizedText: { ...prev.tokenizedText, ...patch },
       };
-      persist(next);
+      persist(next, prev);
       return next;
     });
   }, [persist]);
@@ -397,7 +385,7 @@ export function useSettings() {
         ts: new Date().toISOString(),
         display: { ...prev.display, ...patch },
       };
-      persist(next);
+      persist(next, prev);
       return next;
     });
   }, [persist]);
@@ -409,7 +397,7 @@ export function useSettings() {
         ts: new Date().toISOString(),
         playback: { ...prev.playback, ...patch },
       };
-      persist(next);
+      persist(next, prev);
       return next;
     });
   }, [persist]);
@@ -421,7 +409,7 @@ export function useSettings() {
         ts: new Date().toISOString(),
         review: { ...prev.review, ...patch },
       };
-      persist(next);
+      persist(next, prev);
       return next;
     });
   }, [persist]);
@@ -434,7 +422,7 @@ export function useSettings() {
         ts: new Date().toISOString(),
         promoDismissals: next,
       };
-      persist(updated);
+      persist(updated, prev);
       return updated;
     });
   }, [persist]);
@@ -446,7 +434,7 @@ export function useSettings() {
         ts: new Date().toISOString(),
         search: { ...prev.search, ...patch },
       };
-      persist(next);
+      persist(next, prev);
       return next;
     });
   }, [persist]);
@@ -461,7 +449,7 @@ export function useSettings() {
         ts: now,
         dashboard: setDashboardWidgetPreference(prev.dashboard, widgetId, enabled, now),
       };
-      persist(next);
+      persist(next, prev);
       return next;
     });
   }, [persist]);
@@ -484,7 +472,7 @@ export function useSettings() {
           },
         },
       };
-      persist(next);
+      persist(next, prev);
       return next;
     });
   }, [persist]);
@@ -527,19 +515,10 @@ export function useSettings() {
         ts: new Date().toISOString(),
         languagePair: { l1, l2, updatedAt: new Date().toISOString() },
       };
-      persist(next);
-      if (session && hydratedFromSource.current) {
-        getOrCreateDeviceId(diagStorage).then((deviceId) =>
-          putUserSettings({
-            settings_v2: next,
-            updatedAt: Date.parse(next.ts) || Date.now(),
-            deviceId,
-          }).catch(() => {})
-        );
-      }
+      persist(next, prev);
       return next;
     });
-  }, [persist, session, putUserSettings]);
+  }, [persist]);
 
   return {
     settings,
