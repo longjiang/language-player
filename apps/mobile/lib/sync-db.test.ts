@@ -130,3 +130,28 @@ it('snapshot-only pulls enrich existing saved rows but never resurrect tombstone
     database.close();
   }
 });
+
+it('stores independent offline settings edits and overlays only the active account', async () => {
+  const { DatabaseSync } = require('node:sqlite');
+  const database = new DatabaseSync(':memory:');
+  try {
+    openDatabaseAsync.mockResolvedValue({
+      execAsync: (sql: string) => database.exec(sql),
+      runAsync: (sql: string, params: unknown[]) => database.prepare(sql).run(...params),
+      getFirstAsync: (sql: string, params: unknown[]) => database.prepare(sql).get(...params),
+      getAllAsync: (sql: string) => database.prepare(sql).all(),
+      withTransactionAsync: (fn: () => Promise<void>) => fn(),
+    });
+    const { enqueueOutboxOp, pendingSettings, listOutbox, getEntityCacheRow } = await loadSyncDb();
+    for (const [i, name] of ['dailyNewLimit', 'dayStartHour'].entries()) {
+      await enqueueOutboxOp({
+        entity: 'settings', entityId: 'v2', op: 'upsert', updatedAt: i + 1,
+        payload: { owner: 'fixture', changes: [{ id: String(i), at: i + 1, path: ['review', name], value: i + 1 }] },
+      });
+    }
+    expect(new Set((await listOutbox()).map(r => r.idempotency_key)).size).toBe(2);
+    expect(await pendingSettings('fixture')).toHaveLength(2);
+    expect(await pendingSettings('other')).toEqual([]);
+    expect(await getEntityCacheRow('settings', 'v2')).toBeFalsy();
+  } finally { database.close(); }
+});

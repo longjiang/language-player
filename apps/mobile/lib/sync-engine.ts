@@ -9,7 +9,7 @@ import { resolveSavedEntrySnapshot, type SavedEntrySnapshot } from '@langplayer/
  */
 
 import { AppState } from 'react-native';
-import { normalizeSettingsV2, type SettingsV2 } from '@langplayer/shared';
+import { acknowledgesSettings, type SettingsAck } from '@langplayer/shared';
 import { repairSyncPayload } from '@langplayer/utils';
 import { PYTHON_API_URL } from '@/lib/api-url';
 import { authenticatedFetch } from '@/lib/authenticated-fetch';
@@ -415,7 +415,7 @@ async function pushOutbox(): Promise<number> {
     let payload = r.parsedPayload;
     // Self-heal legacy partial payloads (queued before the whole-row contract)
     // so strict server validation can't strand them forever.
-    if (r.op === 'upsert') {
+    if (r.op === 'upsert' && r.entity !== 'settings') {
       try {
         const cached = await getEntityCacheRow(r.entity, r.entity_id);
         const source = cached && cached.deleted_at == null
@@ -426,14 +426,6 @@ async function pushOutbox(): Promise<number> {
           log(`[sync] repaired ${r.entity}:${r.entity_id} legacy payload — ${Object.keys(repaired).join(',')}`);
         }
         payload = repaired;
-        if (r.entity === 'settings' && payload.settings_v2 && typeof payload.settings_v2 === 'object') {
-          const normalized = normalizeSettingsV2(payload.settings_v2 as Partial<SettingsV2>);
-          const next = { ...payload, settings_v2: normalized };
-          if (JSON.stringify(next) !== JSON.stringify(payload)) {
-            log(`[sync] repaired settings:${r.entity_id} legacy payload — normalized the explore-level field`);
-          }
-          payload = next;
-        }
       } catch {
         // Unrepairable — leave as-is; the server will reject loudly.
       }
@@ -493,6 +485,22 @@ async function pushOutbox(): Promise<number> {
         const row = byKey.get(result.idempotency_key);
         if (!row || !batchKeys.has(result.idempotency_key)) continue;
         if (result.ok) {
+          if (row.entity === 'settings') {
+            const sent = JSON.parse(row.payload);
+            const reply = result as Partial<SettingsAck>;
+            if (sent.changes && !acknowledgesSettings(reply, sent.changes)) {
+              throw new Error('Missing settings field acknowledgement');
+            }
+            if (reply.settings_v2) {
+              const version = Date.parse(reply.settings_v2.ts);
+              const cached = await getEntityCacheRow('settings', 'v2');
+              if (Number.isFinite(version) && (!cached || version >= cached.updated_at)) {
+                await upsertEntityCache('settings', 'v2', JSON.stringify({
+                  settings_v2: reply.settings_v2, owner: sent.owner,
+                }), version);
+              }
+            }
+          }
           okCount++;
           if (result.dropped) {
             log(`[sync] push dropped ${row.entity}:${row.entity_id} idem=${row.idempotency_key} — no-op`);
@@ -568,6 +576,7 @@ async function pushOutbox(): Promise<number> {
         .filter((r): r is NonNullable<typeof r> => !!r)
         .map((r) => ({ id: r.id, idempotencyKey: r.idempotency_key, updatedAt: r.updated_at }));
       await deleteOutboxRowsIfUnchanged(ackEntries);
+      if (acked.some(id => byId.get(id)?.entity === 'settings')) notifyEntity('settings', 'v2');
       log(`[sync] ✅ push done ok=${okCount} failed=${failedCount} skipped=${skippedCount} acked=${acked.length}`);
     } else if (skippedCount > 0) {
       log(`[sync] push done ok=0 failed=${failedCount} skipped=${skippedCount} acked=0`);

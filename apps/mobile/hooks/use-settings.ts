@@ -5,20 +5,21 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useUserDataColumns } from '@langplayer/api-client';
 import { bootLogger } from '@/lib/logger';
 import { enqueueSyncOp, subscribeEntity } from '@/lib/sync-engine';
-import { getEntityCacheRow } from '@/lib/sync-db';
+import { getEntityCacheRow, pendingSettings } from '@/lib/sync-db';
 import {
   initOfflineMode,
   isOfflineModeEnabled,
   setOfflineModeEnabled,
 } from '@/lib/offline-mode';
 import {
+  settingsChanges, overlaySettings, type SettingsChange,
   createSettingsV2,
   normalizeSettingsV2,
   mergeDashboardSettings,
   setDashboardWidgetPreference,
   L2_DEFAULTS,
 } from '@langplayer/shared';
-import { pushSettingsDiag, readSettingsDiag, getOrCreateDeviceId } from '@langplayer/utils';
+import { pushSettingsDiag, readSettingsDiag } from '@langplayer/utils';
 import type { KeyValueStorage } from '@langplayer/utils';
 import type {
   SettingsV2,
@@ -33,7 +34,7 @@ import type {
 const { log, logwarn } = bootLogger;
 
 const STORAGE_KEY = 'lp_settings';
-const SYNC_DEBOUNCE_MS = 3000;
+
 
 /** SecureStore adapter for the settings diagnostics ring buffer. */
 const diagStorage: KeyValueStorage = {
@@ -45,8 +46,8 @@ const diagStorage: KeyValueStorage = {
  * Unified settings hook (SPEC-039 5.2 row API).
  *
  * - SecureStore replaces localStorage
- * - Authenticated: hydrate from GET /user-settings (settings_v2, ts-based LWW)
- * - Changes: SecureStore immediately + debounced PUT /user-settings
+ * - Authenticated: hydrate from GET /user-settings (settings_v2, pending field overlay)
+ * - Changes: SecureStore immediately + durable settings field outbox
  */
 export function useSettings() {
   const { user, loading } = useAuth();
@@ -55,7 +56,8 @@ export function useSettings() {
   const [loaded, setLoaded] = useState(false);
   const [cloudHydrated, setCloudHydrated] = useState(false);
   const [offlineMode, setOfflineModeState] = useState<boolean>(() => isOfflineModeEnabled());
-  const syncTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const writing = useRef(new Map<string, SettingsChange[]>());
+  const confirmed = useRef('');
   const [restoredUserId, setRestoredUserId] = useState<string | null>(null);
   const userId = user?.id;
   const prevUserIdRef = useRef<string | null | undefined>(undefined);
@@ -123,7 +125,22 @@ export function useSettings() {
     });
   }, []);
 
-  // ── Authenticated: hydrate from the row API (ts-based LWW) ──
+  const applyCloud = useCallback(async (cloud: SettingsV2, owner: string) => {
+    const queued = await pendingSettings(owner);
+    if (prevUserIdRef.current !== owner || cloud.ts < confirmed.current) return;
+    confirmed.current = cloud.ts;
+    setSettings(prev => {
+      if (prevUserIdRef.current !== owner || cloud.ts < confirmed.current) return prev;
+      const merged = overlaySettings({
+        ...cloud,
+        dashboard: mergeDashboardSettings(prev.dashboard, normalizeSettingsV2(cloud).dashboard),
+      }, [...queued, ...[...writing.current.values()].flat()]);
+      SecureStore.setItemAsync(STORAGE_KEY, JSON.stringify(merged)).catch(() => {});
+      return merged;
+    });
+  }, []);
+
+  // ── Authenticated: hydrate from the row API (pending field overlay) ──
   useEffect(() => {
     if (!loaded || loading) return;
     setRestoredUserId(null);
@@ -155,62 +172,8 @@ export function useSettings() {
           setCloudHydrated(true);
           return;
         }
-        setSettings((prev) => {
-          if (cloud.ts <= prev.ts) {
-            log('[settings] hydrate SKIP cloud — cloud.ts <= local.ts',
-              { cloudTs: cloud.ts, localTs: prev.ts, localReview: prev.review });
-            void pushSettingsDiag(diagStorage, 'hydrate SKIP cloud (cloud.ts <= local.ts)', {
-              cloudTs: cloud.ts,
-              localTs: prev.ts,
-              localReview: prev.review,
-            });
-            return prev;
-          }
-          // SPEC-146: per-widget merge. A newer blob from another device (for
-          // an unrelated setting) must not erase a dashboard switch made here
-          // more recently. If this device holds a newer switch, push the merged
-          // blob back so the other device receives it too.
-          const cloudDashboard = normalizeSettingsV2(cloud).dashboard;
-          const dashboard = mergeDashboardSettings(prev.dashboard, cloudDashboard);
-          const mergedDashboardNeedsSync =
-            JSON.stringify(dashboard) !== JSON.stringify(cloudDashboard);
-          const merged = normalizeSettingsV2({
-            ...prev,
-            ...cloud,
-            v: 2 as const,
-            ts: cloud.ts,
-            dashboard,
-          });
-          log('[settings] hydrate APPLY cloud — dailyNewLimit:',
-            merged.review.dailyNewLimit, 'dayStartHour:', merged.review.dayStartHour,
-            'new ts:', merged.ts);
-          void pushSettingsDiag(diagStorage, 'hydrate APPLY cloud', {
-            cloudTs: cloud.ts,
-            localTs: prev.ts,
-            review: merged.review,
-          });
-          SecureStore.setItemAsync(STORAGE_KEY, JSON.stringify(merged)).catch(() => {});
-          if (mergedDashboardNeedsSync) {
-            log('[settings] dashboard merge kept a newer local switch — syncing merged blob');
-            const resync = { ...merged, ts: new Date().toISOString() };
-            if (syncTimer.current) clearTimeout(syncTimer.current);
-            syncTimer.current = setTimeout(async () => {
-              try {
-                const deviceId = await getOrCreateDeviceId(diagStorage);
-                await enqueueSyncOp({
-                  entity: 'settings',
-                  entityId: 'v2',
-                  op: 'upsert',
-                  payload: { settings_v2: resync, ts: resync.ts, deviceId },
-                  updatedAt: Date.parse(resync.ts) || Date.now(),
-                });
-              } catch (err) {
-                logwarn('[settings] dashboard resync failed:', err); // non-info-level: caught sync-enqueue error — stack trace needed
-              }
-            }, SYNC_DEBOUNCE_MS);
-          }
-          return merged;
-        });
+        await applyCloud(cloud, userId);
+        if (cancelled) return;
         setCloudHydrated(true);
       } catch (err) {
         if (cancelled) return;
@@ -220,7 +183,7 @@ export function useSettings() {
       }
     })();
     return () => { cancelled = true; };
-  }, [userId, loading, loaded, getUserSettings, offlineMode]);
+  }, [userId, loading, loaded, getUserSettings, offlineMode, applyCloud]);
 
   // ── User change (logout/login): drop the previous user's in-memory state ──
   useEffect(() => {
@@ -239,7 +202,8 @@ export function useSettings() {
         to: next,
       });
       setSettings(createSettingsV2());
-      if (syncTimer.current) clearTimeout(syncTimer.current);
+      writing.current.clear();
+      confirmed.current = "";
       if (next === null) {
         // Logged out: reflect the wipe's Offline Mode reset in the UI state.
         setOfflineModeState(false);
@@ -247,105 +211,41 @@ export function useSettings() {
     }
   }, [user?.id, loading]);
 
-  // ── Persist + debounced row sync ──
-  const persist = useCallback((s: SettingsV2) => {
-    // Guard: never persist/sync a settings blob that was never backed by a
-    // real source (saved SecureStore blob or hydrated cloud row). A pristine
-    // defaults blob stamped with a fresh ts would overwrite the saved copy
-    // locally and, via the outbox, destroy it server-side (the same failure
-    // mode 32154e91 fixed on web, still reachable through persist-before-
-    // hydration vectors like ensureL2 on the settings display page). Log the
-    // drop so the window is visible.
-    if (!hydratedFromSource.current && user) {
-      log('[settings] persist SKIPPED — settings still pristine defaults (no local blob / hydration pending)', {
-        ts: s.ts,
-        review: s.review,
-      });
-      void pushSettingsDiag(diagStorage, 'persist SKIPPED (pristine defaults)', {
-        ts: s.ts,
-        review: s.review,
-      });
-      return;
-    }
+  // Enqueue each edit immediately. SQLite owns network retry and replay.
+  const persist = useCallback((s: SettingsV2, prev: SettingsV2) => {
+    const changes = settingsChanges(s, prev);
+    if (!changes.length && !hydratedFromSource.current && userId) return;
     SecureStore.setItemAsync(STORAGE_KEY, JSON.stringify(s)).catch(() => {});
-
-    if (!user) return;
-    if (syncTimer.current) clearTimeout(syncTimer.current);
-    syncTimer.current = setTimeout(async () => {
+    if (!userId || !changes.length) return;
+    const { id, at } = changes[0]!;
+    writing.current.set(id, changes);
+    const save = async () => {
+      if (prevUserIdRef.current !== userId || !writing.current.has(id)) return;
       try {
-        const deviceId = await getOrCreateDeviceId(diagStorage);
-        log('[settings] enqueue sync — payload keys:', Object.keys(s).join(', '),
-          '— offlineMode present:', 'offlineMode' in s, '— deviceId:', deviceId);
-        void pushSettingsDiag(diagStorage, 'enqueue sync (outbox)', {
-          ts: s.ts,
-          updatedAt: Date.parse(s.ts) || Date.now(),
-          review: s.review,
-          deviceId,
-        });
         await enqueueSyncOp({
-          entity: 'settings',
-          entityId: 'v2',
-          op: 'upsert',
-          payload: { settings_v2: s, ts: s.ts, deviceId },
-          updatedAt: Date.parse(s.ts) || Date.now(),
+          entity: 'settings', entityId: 'v2', op: 'upsert',
+          payload: { owner: userId, changes }, updatedAt: at,
         });
-      } catch (err) {
-        logwarn('[settings] Cloud sync failed:', err);
-        void pushSettingsDiag(diagStorage, 'enqueue sync FAILED', { error: String(err) });
+        writing.current.delete(id);
+      } catch {
+        log('[LP Mobile] retrying settings outbox insert');
+        setTimeout(save, 5000);
       }
-    }, SYNC_DEBOUNCE_MS);
-  }, [user]);
+    };
+    void save();
+  }, [userId]);
 
-  // ── Pull-merge bridge: apply remote settings when the engine pulls them ──
   useEffect(() => {
-    const unsub = subscribeEntity('settings', () => {
+    if (!userId) return;
+    return subscribeEntity('settings', () => {
       void (async () => {
-        try {
-          const row = await getEntityCacheRow('settings', 'v2');
-          if (!row || row.deleted_at != null) {
-            log('[settings] pull bridge — no settings cache row');
-            return;
-          }
-          const payload = JSON.parse(row.payload) as { settings_v2?: SettingsV2 };
-          const cloud = payload.settings_v2;
-          log('[settings] pull bridge — cache row ts:', row.updated_at,
-            'cloud ts:', cloud?.ts,
-            'cloud review:', JSON.stringify(cloud?.review ?? null));
-          if (!cloud || cloud.v !== 2) return;
-          setSettings((prev) => {
-            if (cloud.ts <= prev.ts) {
-              log('[settings] pull bridge SKIP cloud — cloud.ts <= local.ts',
-                { cloudTs: cloud.ts, localTs: prev.ts, localReview: prev.review });
-              return prev;
-            }
-            const cloudDashboard = normalizeSettingsV2(cloud).dashboard;
-            const dashboard = mergeDashboardSettings(prev.dashboard, cloudDashboard);
-            const merged = normalizeSettingsV2({
-              ...prev,
-              ...cloud,
-              v: 2 as const,
-              ts: cloud.ts,
-              dashboard,
-            });
-            hydratedFromSource.current = true;
-            log('[settings] pull bridge APPLY cloud — dailyNewLimit:',
-              merged.review.dailyNewLimit, 'dayStartHour:', merged.review.dayStartHour,
-              'new ts:', merged.ts);
-            void pushSettingsDiag(diagStorage, 'pull bridge APPLY cloud', {
-              cloudTs: cloud.ts,
-              localTs: prev.ts,
-              review: merged.review,
-            });
-            SecureStore.setItemAsync(STORAGE_KEY, JSON.stringify(merged)).catch(() => {});
-            return merged;
-          });
-        } catch (err) {
-          logwarn('[settings] pull bridge failed:', err);
-        }
-      })();
+        const row = await getEntityCacheRow('settings', 'v2');
+        if (!row || row.deleted_at != null) return;
+        const { settings_v2: cloud, owner } = JSON.parse(row.payload);
+        if ((!owner || owner === userId) && cloud?.v === 2) await applyCloud(cloud, userId);
+      })().catch(() => log('[LP Mobile] settings pull unavailable'));
     });
-    return unsub;
-  }, []);
+  }, [userId, applyCloud]);
 
   // ── SSR-safe updates (write-through) ──
   // `update` accepts either a patch or a patch-builder receiving the latest
@@ -359,7 +259,7 @@ export function useSettings() {
         // not bump ts or re-persist, which would re-rank LWW for nothing.
         if (Object.keys(applied).length === 0) return prev;
         const next = { ...prev, ...applied, ts: new Date().toISOString() };
-        persist(next);
+        persist(next, prev);
         return next;
       });
     },

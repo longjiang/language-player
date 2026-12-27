@@ -214,7 +214,8 @@ export function enqueueOutboxOp(input: {
     const { entity, entityId, op, payload, updatedAt, skipCoalesceIds } = input;
     // Whole-row contract: upsert payloads must match the entity schema.
     // (Delete payloads are intentionally minimal and skip validation.)
-    if (op === 'upsert') {
+    const fields = entity === 'settings' && Array.isArray(payload.changes) && payload.changes.length > 0;
+    if (op === 'upsert' && !fields) {
       validateSyncPayload(entity, payload);
     }
     const payloadJson = JSON.stringify(payload);
@@ -231,7 +232,7 @@ export function enqueueOutboxOp(input: {
       // stale ack delete the newer edit. Insert a fresh row instead.
       const inFlight = !!(existing && skipCoalesceIds?.has(existing.id));
 
-      if (existing && !inFlight) {
+      if (!fields && existing && !inFlight) {
         // Same op type → coalesce in place, keeping the idempotency key so an
         // already-applied server op is never replayed. Different op type →
         // fresh key (the server may have already applied the old op).
@@ -277,7 +278,8 @@ export function enqueueOutboxOp(input: {
         );
       }
 
-      if (!existing || inFlight) {
+      // A field op is immutable and never replaces the canonical cache.
+      if (!fields && (!existing || inFlight)) {
         await db.runAsync(
           `INSERT OR REPLACE INTO entity_cache (entity, entity_id, payload, updated_at, deleted_at)
            VALUES (?, ?, ?, ?, ?)`,
@@ -419,4 +421,18 @@ export async function setSyncMeta(key: string, value: string): Promise<void> {
     'INSERT OR REPLACE INTO sync_meta (key, value) VALUES (?, ?)',
     [key, value],
   );
+}
+
+export async function pendingSettings(owner: string) {
+  const db = await openSyncDB();
+  const rows = await db.getAllAsync<{ payload: string }>(
+    "SELECT payload FROM outbox WHERE entity = 'settings' ORDER BY created_at, rowid",
+  );
+  return rows.flatMap(({ payload }) => {
+    try {
+      const op = JSON.parse(payload);
+      return op.owner === owner && Array.isArray(op.changes)
+        ? op.changes as import('@langplayer/shared').SettingsChange[] : [];
+    } catch { return []; }
+  }).sort((a, b) => a.at - b.at);
 }
