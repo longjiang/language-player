@@ -17,7 +17,8 @@ describe('mobile Review question layout', () => {
     expect(questionHeader).toContain('<View className="gap-1">');
     expect(questionHeader).toContain('text-base leading-relaxed font-medium text-foreground');
     expect(questionHeader).not.toContain('flex-1');
-    expect(questionHeader).toContain('{slot.question.prompt}');
+    expect(questionHeader).toContain("{displaySrsQuestionPrompt(slot.question, displayInstance?.context.text, surfaceFormOf(savedWord, wordForm), t('review.test_definition_prompt'))}");
+    expect(questionHeader).not.toContain('{slot.question.prompt}');
     expect(questionHeader).toContain('self-end max-w-full');
     expect(questionHeader).toContain('onPress={() => handleRegenerateTest(slot.kind)}');
     expect(questionHeader).toContain('disabled={rated || regeneratingKind !== null}');

@@ -13,7 +13,8 @@ it('renders the web Review prompt full-width with relaxed spacing and its own se
   const questionHeader = source.slice(container, end);
   expect(questionHeader).toContain('<div className="flex flex-col gap-1">');
   expect(questionHeader).toContain('text-base leading-relaxed font-medium text-foreground');
-  expect(questionHeader).toContain('{slot.question.prompt}');
+  expect(questionHeader).toContain("{displaySrsQuestionPrompt(slot.question, wordCtx.text, surfaceFormOf(currentCard.word, wordForm), t('review.test_definition_prompt'))}");
+  expect(questionHeader).not.toContain('{slot.question.prompt}');
   expect(questionHeader).toContain('max-w-full items-center gap-1 self-end');
   expect(questionHeader).toContain('onClick={() => handleRegenerateTest(slot.kind)}');
   expect(questionHeader).toContain('disabled={rated || regeneratingKind !== null}');

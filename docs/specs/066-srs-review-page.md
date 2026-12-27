@@ -1125,7 +1125,10 @@ answering the final question reveals the card back and the rating buttons.
   shared web/native rule for fresh and cached questions: keep the original
   question, full context supplied to generation, answer choices, grading,
   cache keys, retry and regeneration unchanged; never request another question
-  merely to shorten its display.
+  merely to shorten its display. The web and native question-layout
+  regression checks assert that the full-width prompt row calls the shared
+  projection with the current displayed context, actual surface form and
+  localized template (not the unprojected cached prompt).
 - **Pronunciation confounders (2026-08-25; repaired instead of rejected
   2026-10-21)** — confounders are validated against
   `isObviousPronunciationWrong()` / `validateSrsPronunciationChoices()`:
