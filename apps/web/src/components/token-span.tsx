@@ -490,7 +490,7 @@ export const TokenSpan: React.FC<TokenSpanProps> = ({
       : format === 'italic' ? 'italic'
       : format === 'code' ? 'rounded bg-muted font-mono text-[0.9em]'
       : format === 'link' ? 'text-primary underline underline-offset-2 decoration-primary/40 hover:decoration-primary'
-      : format === 'highlight' ? `${HIGHLIGHT_CLASS} rounded-sm`
+      : format === 'highlight' ? HIGHLIGHT_CLASS
       : format === 'strikethrough' ? 'line-through decoration-muted-foreground/60'
       : ''
     : '';

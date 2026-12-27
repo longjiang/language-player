@@ -122,7 +122,7 @@ scripts/build-tokens.mts             ← generator
     --background: 0 0% 100%;        /* light */
     --foreground: 222 47% 11%;
     --primary: 274 60% 38%;
-    --highlight: 274 45% 88%;        /* highlighted-text background */
+    --highlight: 274 45% 88%;        /* selected UI tint; lexical marks have no fill */
     --highlight-foreground: 274 60% 38%;
     /* ... all semantic colors */
   }

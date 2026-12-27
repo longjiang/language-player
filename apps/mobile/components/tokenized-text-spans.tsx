@@ -14,10 +14,10 @@ import { memo, useCallback, useMemo } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import type { RubySegment } from '@langplayer/utils';
 import { buildRuby } from '@langplayer/utils';
-import { collectRareCodePoints, rareGlyphLabel } from '@langplayer/shared';
+import { collectRareCodePoints, rareGlyphLabel, darkSemantic, hslToHex } from '@langplayer/shared';
 import { RubyText, RubyTextParagraph, type RubyTextProps } from '@/components/RubyText';
 import { NATIVE_RUBY_ACTIVE, useMobileRubyColors } from '@/lib/ruby-layout';
-import { HIGHLIGHT_BG_CLASS, HIGHLIGHT_FG_CLASS } from '@/lib/highlight';
+import { HIGHLIGHT_FG_CLASS } from '@/lib/highlight';
 import type { GridLine } from '@/lib/aligned-translation';
 import { tokenizedTextLogger } from '@/lib/logger';
 import { useRareGlyphState } from '@/contexts/RareGlyphContext';
@@ -128,9 +128,8 @@ export const RubyTokenSpan = memo(function RubyTokenSpan(props: RubyTokenSpanPro
   const rubyMutedForeground = overlayText ? rubyColors.primaryForeground : rubyColors.mutedForeground;
   const highlightTextClass = overlayText ? 'text-primary-foreground' : 'text-primary';
   const selectedTextClass = overlayText ? 'text-primary-foreground' : 'text-highlight-foreground';
-  // Highlighted text (SPEC-046 §1.4): one highlight look in both apps — a
-  // bright-purple foreground in dark mode so it reads on the tinted background.
-  const highlightForegroundHex = overlayText ? rubyColors.primaryForeground : rubyColors.highlightForeground;
+  // Foreground-only lexical marks (SPEC-046 §1.4).
+  const highlightForegroundHex = overlayText ? hslToHex(darkSemantic.highlightForeground) : rubyColors.highlightForeground;
 
   // Ruby segments are rebuilt only when the pieces change (displayText,
   // pronunciation, script); they are a fresh array each render otherwise,
@@ -171,8 +170,8 @@ export const RubyTokenSpan = memo(function RubyTokenSpan(props: RubyTokenSpanPro
             baseline-aligns with the word text at the bottom of the segment columns. */}
         <View
           className={`flex-row items-end${
-            NATIVE_RUBY_ACTIVE && !isBlanked && (isHighlighted || isSearchHighlight || isSavedWord)
-              ? ` ${isSearchHighlight ? HIGHLIGHT_BG_CLASS : isHighlighted ? `${HIGHLIGHT_BG_CLASS} rounded` : ''} ${isSavedWord ? 'bg-saved-word rounded' : ''}`.trim()
+            NATIVE_RUBY_ACTIVE && !isBlanked && isSavedWord && !isHighlighted && !isTokenSelected
+              ? ' bg-saved-word rounded'
               : ''
           }`}
         >
@@ -198,7 +197,7 @@ export const RubyTokenSpan = memo(function RubyTokenSpan(props: RubyTokenSpanPro
                   ? 'text-foreground'
                   : isTokenSelected
                     ? selectedTextClass
-                    : `${isHighlighted || isBoldFormat ? 'font-bold' : ''} ${isHighlighted || isSearchHighlight || isSpeechHighlight ? HIGHLIGHT_FG_CLASS : (textColor ?? 'text-foreground')} ${isItalicFormat ? 'italic' : ''} ${isStrikethroughFormat ? 'line-through' : ''} ${isCodeFormat ? 'font-mono' : ''} ${isLink ? `underline ${highlightTextClass}` : ''} ${isSearchHighlight ? HIGHLIGHT_BG_CLASS : isHighlighted ? `${HIGHLIGHT_BG_CLASS} rounded` : ''} ${isSavedWord ? 'bg-saved-word rounded' : ''}`
+                    : `${isHighlighted || isBoldFormat ? 'font-bold' : ''} ${isHighlighted || isSearchHighlight || isSpeechHighlight ? HIGHLIGHT_FG_CLASS : (textColor ?? 'text-foreground')} ${isItalicFormat ? 'italic' : ''} ${isStrikethroughFormat ? 'line-through' : ''} ${isCodeFormat ? 'font-mono' : ''} ${isLink ? `underline ${highlightTextClass}` : ''} ${isSavedWord && !isHighlighted && !isTokenSelected ? 'bg-saved-word rounded' : ''}`
               }
               fallbackReadingClassName={isTokenSelected ? selectedTextClass : (textColor ?? 'text-muted-foreground')}
             />
@@ -276,9 +275,8 @@ export const RubyTokenFlat = memo(function RubyTokenFlat(props: RubyTokenSpanPro
   const rubyMutedForeground = overlayText ? rubyColors.primaryForeground : rubyColors.mutedForeground;
   const highlightTextClass = overlayText ? 'text-primary-foreground' : 'text-primary';
   const selectedTextClass = overlayText ? 'text-primary-foreground' : 'text-highlight-foreground';
-  // Highlighted text (SPEC-046 §1.4): one highlight look in both apps — a
-  // bright-purple foreground in dark mode so it reads on the tinted background.
-  const highlightForegroundHex = overlayText ? rubyColors.primaryForeground : rubyColors.highlightForeground;
+  // Foreground-only lexical marks (SPEC-046 §1.4).
+  const highlightForegroundHex = overlayText ? hslToHex(darkSemantic.highlightForeground) : rubyColors.highlightForeground;
 
   const rubySegs = useMemo<RubySegment[]>(() => {
     if (!hasRuby || !pronunciation) return [{ text: displayText }];
@@ -325,7 +323,7 @@ export const RubyTokenFlat = memo(function RubyTokenFlat(props: RubyTokenSpanPro
               ? 'text-foreground'
                 : isTokenSelected
                 ? selectedTextClass
-                : `${isHighlighted || isBoldFormat ? 'font-bold' : ''} ${isHighlighted || isSearchHighlight || isSpeechHighlight ? HIGHLIGHT_FG_CLASS : (textColor ?? 'text-foreground')} ${isItalicFormat ? 'italic' : ''} ${isStrikethroughFormat ? 'line-through' : ''} ${isCodeFormat ? 'font-mono' : ''} ${isLink ? `underline ${highlightTextClass}` : ''} ${isSearchHighlight ? HIGHLIGHT_BG_CLASS : isHighlighted ? `${HIGHLIGHT_BG_CLASS} rounded` : ''} ${isSavedWord ? 'bg-saved-word rounded' : ''}`
+                : `${isHighlighted || isBoldFormat ? 'font-bold' : ''} ${isHighlighted || isSearchHighlight || isSpeechHighlight ? HIGHLIGHT_FG_CLASS : (textColor ?? 'text-foreground')} ${isItalicFormat ? 'italic' : ''} ${isStrikethroughFormat ? 'line-through' : ''} ${isCodeFormat ? 'font-mono' : ''} ${isLink ? `underline ${highlightTextClass}` : ''} ${isSavedWord && !isHighlighted && !isTokenSelected ? 'bg-saved-word rounded' : ''}`
           }
           fallbackReadingClassName={isTokenSelected ? selectedTextClass : (textColor ?? 'text-muted-foreground')}
         />
@@ -580,7 +578,7 @@ export const PlainTokenSpan = memo(function PlainTokenSpan(props: PlainTokenSpan
       {isBlanked ? (
         <Text className={textColor}>{'＿'.repeat(Math.max(1, word.length))}</Text>
       ) : (
-        <Text className={`${isHighlighted || isBoldFormat ? 'font-bold' : ''} ${isHighlighted || isSearchHighlight || isSpeechHighlight ? HIGHLIGHT_FG_CLASS : ''} ${isItalicFormat ? 'italic' : ''} ${isStrikethroughFormat ? 'line-through' : ''} ${isCodeFormat ? 'font-mono' : ''} ${isLink ? 'underline text-primary' : ''} ${isSearchHighlight ? HIGHLIGHT_BG_CLASS : isHighlighted ? `${HIGHLIGHT_BG_CLASS} rounded` : ''} ${isSavedWord && !isTokenSelected ? 'bg-saved-word' : ''}`}><RareGlyphText text={displayText} /></Text>
+        <Text className={`${isHighlighted || isBoldFormat ? 'font-bold' : ''} ${isHighlighted || isSearchHighlight || isSpeechHighlight ? HIGHLIGHT_FG_CLASS : ''} ${isItalicFormat ? 'italic' : ''} ${isStrikethroughFormat ? 'line-through' : ''} ${isCodeFormat ? 'font-mono' : ''} ${isLink ? 'underline text-primary' : ''} ${isSavedWord && !isHighlighted && !isTokenSelected ? 'bg-saved-word' : ''}`}><RareGlyphText text={displayText} /></Text>
       )}
       {showByeonggi ? ` ${byeonggiText}` : ''}
       {showQuickGloss ? <Text lang={quickGlossLang} style={{ fontSize: textStyle.fontSize ?? 16 }} className="text-muted-foreground">{` (‘${quickGlossDef}’) `}</Text> : ''}

@@ -49,7 +49,7 @@ function HighlightSnippet({
   return (
     <>
       {snippet.slice(0, matchStart)}
-      <mark className={`rounded-sm px-0.5 ${HIGHLIGHT_CLASS}`}>
+      <mark className={`${HIGHLIGHT_CLASS}`}>
         {snippet.slice(matchStart, matchStart + matchLen)}
       </mark>
       {snippet.slice(matchStart + matchLen)}

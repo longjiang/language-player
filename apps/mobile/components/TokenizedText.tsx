@@ -13,6 +13,7 @@ import {
   firstGloss,
   readerGloss,
   hslToHex,
+  darkSemantic,
   isSameEntryId,
   semanticColorsForMobile,
 } from '@langplayer/shared';
@@ -412,9 +413,8 @@ function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTe
   const overlayText = textColor === 'text-primary-foreground';
   const rubyForeground = overlayText ? rubyColors.primaryForeground : rubyColors.foreground;
   const rubyMutedForeground = overlayText ? rubyColors.primaryForeground : rubyColors.mutedForeground;
-  // Highlighted text (SPEC-046 §1.4): the same two tokens the className paths
-  // use, resolved to hex for the native paragraph runs.
-  const highlightForegroundHex = overlayText ? rubyColors.primaryForeground : rubyColors.highlightForeground;
+  // Foreground-only lexical marks: semantic color resolved to hex for native runs.
+  const highlightForegroundHex = overlayText ? hslToHex(darkSemantic.highlightForeground) : rubyColors.highlightForeground;
   const l2Settings = getL2(l2Code);
   const phonetics = l2Settings.tokenSpan.phonetics;
   // Spanish and every other suppressed language keep a stored phonetics mode
@@ -1649,7 +1649,6 @@ function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTe
                     text: isTab ? '  ' : token.text,
                     tappable: false,
                     color: rangeHighlighted || speechHighlighted ? highlightForegroundHex : rubyForeground,
-                    ...(rangeHighlighted ? { background: rubyColors.highlight, backgroundAlpha: 1 } : {}),
                     readingColor: rubyMutedForeground,
                     bold: false,
                     underline: false,
@@ -1659,7 +1658,7 @@ function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTe
                   return null;
                 }
                 return (
-                  <View key={i} className={`items-center ${rangeHighlighted && !isNewline ? "bg-highlight" : ""}`} style={whitespaceStyle}>
+                  <View key={i} className="items-center" style={whitespaceStyle}>
                     {isRubyMode && !isNewline && (
                       <View style={{ height: readingSize, marginBottom: -rubyPull }} />
                     )}
@@ -1816,11 +1815,9 @@ function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTe
                     italic: !isBlanked && isItalicFormat,
                     ...(isTokenSelected
                       ? { background: rubyColors.primary, backgroundAlpha: 0.2 }
-                      : isHighlighted || isSearchHighlight
-                        ? { background: rubyColors.highlight, backgroundAlpha: 1 }
-                        : isSavedWord
-                          ? { background: rubyColors.savedWord, backgroundAlpha: 1 }
-                          : {}),
+                      : isSavedWord
+                        ? { background: rubyColors.savedWord, backgroundAlpha: 1 }
+                        : {}),
                     opacity: isKaraokeDimmed ? karaokeDimOpacity : 1,
                   });
                 }

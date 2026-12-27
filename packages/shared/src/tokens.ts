@@ -119,7 +119,7 @@ export interface SemanticColors {
   pro: string;
   /** Text/icon on a `pro` fill — dark on yellow for contrast. */
   proForeground: string;
-  /** Background of highlighted text (matched term, search hit, highlighted run). */
+  /** Tint for selected UI controls, not lexical highlights. */
   highlight: string;
   /** Foreground of highlighted text — bright brand purple in dark mode. */
   highlightForeground: string;
@@ -173,16 +173,12 @@ export const lightSemantic: SemanticColors = {
   // the CTA label and badges stay readable on the fill in both themes.
   pro: colors.yellow[500],
   proForeground: '30 70% 10%',
-  // Highlighted text (one look for term marks, search hits, and highlighted
-  // runs — SPEC-046 §1.4). Light foreground is the brand purple, so light mode
-  // renders exactly as before; the background is the single highlight tint
-  // (≈ primary at 25% over white, resolved to a solid value so web and mobile
-  // paint the identical color). Contrast 6.25:1.
+  // Foreground-only lexical marks use the brand purple (SPEC-046 §1.4).
+  // Retain the tint for selected UI controls, not lexical marks.
   highlight: '274 45% 88%',
   highlightForeground: '274 60% 38%',
-  // Saved-word tint: the old web composite (yellow-200 at 25% over white),
-  // resolved to a solid value so web and mobile paint the same color.
-  savedWord: '48 100% 94%',
+  // Soft desaturated yellow, identical on web and mobile.
+  savedWord: '48 55% 92%',
   // Level badge fills: legacy gold (level 1) and orange (level 3) hues at the
   // lightest lightness that keeps white text above AA; the remaining levels are
   // darker shades of their legacy hues, except level 6 which mirrors the theme
@@ -233,14 +229,12 @@ export const darkSemantic: SemanticColors = {
   // Pro accent (SPEC-134 §2) — same yellow in both themes.
   pro: colors.yellow[500],
   proForeground: '30 70% 10%',
-  // Highlighted text, dark mode: the tinted background stays purple, and the
-  // foreground is a bright version of the brand token. 72% reaches 4.78:1 on
-  // the tint (AA for normal text); the old 66% was 3.78:1. See SPEC-046 §1.4.
+  // Dark foreground-only lexical marks use bright brand purple.
+  // The tint remains for selected UI controls (SPEC-046 §1.4).
   highlight: '274 45% 26%',
   highlightForeground: '274 60% 72%',
-  // Saved-word tint: the old web composite (yellow-200 at 25% over the dark
-  // background), resolved to a solid value so web and mobile paint the same.
-  savedWord: '48 15% 25%',
+  // Dim yellow on dark surfaces, identical on web and mobile.
+  savedWord: '48 13% 19%',
   // Same solid fills as light mode, except level 6 which mirrors the dark
   // primary; white text passes AA on each.
   level1: '38 92% 33%',

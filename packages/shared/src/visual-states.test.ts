@@ -1,4 +1,4 @@
-import { lightSemantic } from './tokens';
+import { lightSemantic, darkSemantic } from './tokens';
 import { contrastRatio, hslChannelsToRgb } from './contrast';
 import { describe, expect, it } from 'vitest';
 import {
@@ -125,5 +125,14 @@ it('separates light cards from the page and keeps secondary text legible on both
   expect(contrastRatio(page, card)).toBeGreaterThan(1.12);
   for (const surface of [page, card]) {
     expect(contrastRatio(surface, hslChannelsToRgb(lightSemantic.mutedForeground))).toBeGreaterThanOrEqual(4.5);
+  }
+});
+
+it('keeps foreground-only marks legible on page, card, muted and saved-word surfaces', () => {
+  for (const palette of [lightSemantic, darkSemantic]) {
+    for (const surface of [palette.background, palette.card, palette.muted, palette.savedWord]) {
+      expect(contrastRatio(hslChannelsToRgb(surface), hslChannelsToRgb(palette.highlightForeground))).toBeGreaterThanOrEqual(4.5);
+    }
+    expect(contrastRatio(hslChannelsToRgb(palette.savedWord), hslChannelsToRgb(palette.foreground))).toBeGreaterThanOrEqual(4.5);
   }
 });

@@ -12,7 +12,7 @@ import { HIGHLIGHT_CLASS } from '@/lib/highlight';
  * and `code`; anything else passes through untouched.
  *
  * With `markBold`, the bolded term renders as the shared highlight
- * (`bg-highlight text-highlight-foreground` — SPEC-046 §1.4), the same
+ * (`text-highlight-foreground` — SPEC-046 §1.4), the same
  * emphasis as subs-search translations, instead of plain <strong>.
  */
 export function renderInlineMarkdown(text: string, opts?: { markBold?: boolean }): ReactNode {
@@ -30,7 +30,7 @@ export function renderInlineMarkdown(text: string, opts?: { markBold?: boolean }
         opts?.markBold ? (
           <mark
             key={key}
-            className={`rounded px-0.5 font-semibold ${HIGHLIGHT_CLASS}`}
+            className={`font-semibold ${HIGHLIGHT_CLASS}`}
           >
             {inner}
           </mark>

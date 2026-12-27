@@ -3,6 +3,8 @@ import { useTranslationAccess } from '@/hooks/use-translation-access';
 import { makeMobileVideoSource } from '@/lib/saved-source-navigation';
 import React, { useMemo } from 'react';
 import { View, Text, FlatList, ScrollView } from 'react-native';
+import { vars } from 'nativewind';
+import { darkSemantic } from '@langplayer/shared';
 import { Pressable } from '@/components/ui/pressable';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useSettingsContext } from '@/contexts/SettingsContext';
@@ -227,7 +229,8 @@ export const SubtitleDisplay = React.memo(function SubtitleDisplay({ watch, show
 
     const scrollSingleLine = singleLineScroll && !overlay;
     return (
-      <View className={overlay ? 'min-h-0' : scrollSingleLine ? 'h-32 w-full' : 'min-h-32 w-full'}>
+      <View className={overlay ? 'min-h-0' : scrollSingleLine ? 'h-32 w-full' : 'min-h-32 w-full'}
+        style={overlay ? vars({ '--highlight-foreground': darkSemantic.highlightForeground }) : undefined}>
         {/* Active line */}
         {overlay ? (
           <Pressable

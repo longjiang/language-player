@@ -992,10 +992,18 @@ test pages are unaffected.
    task.
 2. **Threshold.** WCAG 2.1 AA is the pass/fail bar: 4.5:1 for normal text, 3:1 for
    large text (≥24px, or ≥18.66px bold) and for non-text UI. AAA is not a target.
-3. **One highlight look stays.** SPEC-046 §1.4 is not amended. The Workbench observes
-   the current rendering; it does not split the highlight family. Saved-word yellow
-   remains a separate existing state, and the one-look rule for term marks/search
-   hits/highlighted runs is intentional.
+3. **One foreground-only highlight look (owner-approved 2026-12-27).** SPEC-046
+   §1.4 supersedes the earlier paired-background rule: use the same purple
+   foreground for lexical and translation marks without a background. Saved-word
+   yellow is a separate softened semantic background, and actual selection remains
+   distinct from lexical marks and sentence-level playback. The Workbench audits
+   the displayed foreground against the underlying page/card surfaces, not the
+   obsolete lexical highlight tint. The Text states section additionally shows
+   both theme palettes in scoped specimen containers (normal, saved, matched,
+   saved+matched, selected, translation, playback), using real production token
+   components. These read-only palette previews do not toggle or synchronize
+   the owner's actual theme; the existing overall Workbench theme controls are
+   unchanged.
 4. **Typography scope.** Both UI chrome and user-content reader text are normalized.
    Reader line-height scales with the user's font-size setting.
 5. **Level-badge palette migration.** Raw palette classes and hex values become

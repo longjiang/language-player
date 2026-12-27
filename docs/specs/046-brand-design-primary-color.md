@@ -96,37 +96,35 @@ brand: {
 
 ### 1.4 Highlight tokens (highlighted text)
 
-Highlighted text — the purple mark on a matched term in a translation, a reader or
-subs-search hit, or a highlighted run inside tokenized text — uses a dedicated token
-pair rather than borrowing `primary`. Matched terms use the same background
-and foreground on both apps. The paired reader translation sentence is an
-exception: it uses only the theme's `highlightForeground`, with no background
-tint (SPEC-087).
+Highlighted text — the purple mark on a matched term in tokenized text, a
+translation, a reader or subtitle-search hit — uses the **same foreground-only**
+semantic color in web and mobile. No purple background or box padding is added
+to a term mark, including native ruby runs and translated markdown. Preserve
+existing bold emphasis where appropriate. The paired reader translation and
+the currently spoken sentence retain their existing foreground-only behavior
+(SPEC-087 and SPEC-150).
 
-| Mode | Token | HSL | Hex | Contrast (fg on bg) |
-|---|---|---|---|---|
-| **Light** | `highlight` | `274 45% 88%` | `#e2d3ee` | — |
-| **Light** | `highlightForeground` | `274 60% 38%` | `#69279c` | 6.25:1 |
-| **Dark** | `highlight` | `274 45% 26%` | `#462460` | — |
-| **Dark** | `highlightForeground` | `274 60% 72%` | `#bd8de2` | 4.80:1 |
+| Mode | Token | HSL | Purpose |
+|---|---|---|---|
+| Light | `highlightForeground` | `274 60% 38%` | Dark brand-purple text |
+| Dark | `highlightForeground` | `274 60% 72%` | Bright brand-purple text |
+| Light | `savedWord` | `48 55% 92%` | Soft, desaturated yellow background |
+| Dark | `savedWord` | `48 13% 19%` | Dim, subtle yellow background |
 
-- **Light mode keeps its text color.** `highlightForeground` is the light brand purple
-  (`#69279c`) — the color highlighted text already used. The background is the single
-  highlight tint (≈ `primary` at 25% over white, resolved to a solid value so both
-  platforms paint the identical color).
-- **Dark mode uses a bright version of the brand purple.** `text-primary` on the purple
-  tint measured ≈1.6:1 and was illegible; keeping hue 274 / saturation 60% and raising
-  lightness to 72% (`#bd8de2`) gives 4.80:1, clearing the 4.5:1 normal-text AA bar.
-  SPEC-142 Task 4 raised this from the original 66% (`#af74dc`, 3.78:1).
-- **One class recipe, both apps.** Highlighted surfaces use
-  `bg-highlight text-highlight-foreground` — web in `apps/web/src/lib/highlight.ts`,
-  mobile mirror in `apps/mobile/lib/highlight.ts`. Surfaces append only box-model and
-  weight utilities (`rounded-sm px-0.5 font-semibold`); they never reintroduce
-  `bg-primary/…`, `dark:bg-primary/…`, or `text-primary` for a highlight, and the
-  background is never boosted per context.
-- **Native ruby runs.** The mobile paragraph renderer takes colors as hex, so
-  `TokenizedText` passes `highlight` with `backgroundAlpha: 1` and
-  `highlightForeground` from `semanticColorsForMobile()` — the same two tokens.
+Use `text-highlight-foreground` on both clients, with explicit transparency
+for default HTML mark paint; native ruby uses the hex foreground. On the
+always-dark on-video subtitle band use the dark semantic foreground for both
+original and translated marks, regardless of the app chrome theme. The previous
+`highlight` purple tint remains available for pressed/selected UI states
+(e.g. inflection and dictionary entry selectors), **not lexical marks**. Genuine
+token/range selection keeps its separate selected treatment and raster OCR
+selection/underlines remain independent; active playback continues to mark
+the current sentence plus its paired translation, rather than a lexical match.
+Saved-word yellow remains independent of purple, keeps the normal text color,
+and has identical solid values per theme on web and mobile. Ensure WCAG AA
+normal-text contrast on page/card surfaces and preserve clickable/tokenized
+text, search offsets, and speech behavior. The Design Workbench shows and audits
+these real components and semantic states (SPEC-142).
 
 ## 2. Play Button Logo
 

@@ -87,7 +87,7 @@ export const VISUAL_STATES: readonly VisualStateDefinition[] = [
   {
     id: 'translation-highlight',
     label: 'Translation highlight',
-    description: 'The matched term (or hovered sentence) in a translation, using the same highlight look.',
+    description: 'The matched term (or hovered sentence) in a translation, using the same foreground-only purple.',
   },
   {
     id: 'muted-translation',
@@ -310,7 +310,7 @@ function highlightPair(
     platform,
     textSize: 'normal',
     foreground: token('highlightForeground', 'text-highlight-foreground'),
-    background: token('highlight', 'bg-highlight'),
+    background: token('background'),
     surface: token('background'),
     sources:
       state === 'key-term'

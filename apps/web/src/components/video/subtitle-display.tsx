@@ -2,7 +2,7 @@
 import { webVideoContext } from '@/lib/saved-source-navigation';
 
 import styles from './transcript.module.css';
-import { useEffect, useState, useMemo, useRef, useCallback } from 'react';
+import { useEffect, useState, useMemo, useRef, useCallback, type CSSProperties } from 'react';
 import ReactMarkdown from 'react-markdown';
 import { useLanguage } from '@/providers/language-provider';
 import { useSettingsContext } from '@/providers/settings-provider';
@@ -24,7 +24,7 @@ import { useTextScale } from '@/hooks/use-text-scale';
 import { useSubscriptionContext } from '@/providers/subscription-provider';
 import type { SubtitleLine, VideoNote } from '@langplayer/shared';
 import type { TokenCache } from '@langplayer/shared';
-import { findActiveLineIndex } from '@langplayer/shared';
+import { darkSemantic, findActiveLineIndex } from '@langplayer/shared';
 import { baseCode } from '@/lib/language-data';
 import {
   syncLines,
@@ -445,7 +445,8 @@ export function SubtitleDisplay({ watch, showLimit, youtubeId, currentTime, vide
               ...(bandTop === null ? { bottom: '3.5rem' } : { top: `${bandTop}px` }),
               touchAction: 'none',
               userSelect: 'none',
-            }
+              '--highlight-foreground': darkSemantic.highlightForeground,
+            } as CSSProperties & {'--highlight-foreground': string}
           : undefined}
         onPointerDown={overlay ? handleBandPointerDown : undefined}
         onPointerMove={overlay ? handleBandPointerMove : undefined}
@@ -555,6 +556,7 @@ export function SubtitleDisplay({ watch, showLimit, youtubeId, currentTime, vide
               <div className={cn('text-center', textClass)}>
                 <TokenizedText
                   text={bandActiveText}
+                  highlightForms={highlightTerms}
                   l2Code={l2.code}
                   textScale={SINGLELINE_TEXT_SCALE}
                   textColor={textClass}
@@ -634,7 +636,7 @@ export function SubtitleDisplay({ watch, showLimit, youtubeId, currentTime, vide
                   components={{
                     p: ({ children }) => <span>{children}</span>,
                     strong: ({ children }) => (
-                      <mark className={`rounded px-0.5 font-semibold ${HIGHLIGHT_CLASS}`}>
+                      <mark className={`font-semibold ${HIGHLIGHT_CLASS}`}>
                         {children}
                       </mark>
                     ),
@@ -740,7 +742,7 @@ export function SubtitleDisplay({ watch, showLimit, youtubeId, currentTime, vide
                       components={{
                         p: ({ children }) => <span>{children}</span>,
                         strong: ({ children }) => (
-                          <mark className={`rounded px-0.5 font-semibold ${HIGHLIGHT_CLASS}`}>
+                          <mark className={`font-semibold ${HIGHLIGHT_CLASS}`}>
                             {children}
                           </mark>
                         ),

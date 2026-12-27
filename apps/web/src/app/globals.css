@@ -52,7 +52,7 @@
     --pro-foreground: 30 70% 10%;
     --highlight: 274 45% 88%;
     --highlight-foreground: 274 60% 38%;
-    --saved-word: 48 100% 94%;
+    --saved-word: 48 55% 92%;
     --level1: 38 92% 33%;
     --level2: 191 59% 32%;
     --level3: 21 91% 41%;
@@ -95,7 +95,7 @@
     --pro-foreground: 30 70% 10%;
     --highlight: 274 45% 26%;
     --highlight-foreground: 274 60% 72%;
-    --saved-word: 48 15% 25%;
+    --saved-word: 48 13% 19%;
     --level1: 38 92% 33%;
     --level2: 191 59% 32%;
     --level3: 21 91% 41%;
@@ -343,3 +343,6 @@ select:not([multiple]):not([size]):not([aria-hidden="true"]):not(.appearance-non
     padding-inline-end: 0.75rem;
   }
 }
+
+/* HTML mark defaults to yellow fill; lexical/search marks are foreground-only. */
+mark.text-highlight-foreground { background-color: transparent; }

@@ -1239,7 +1239,7 @@ export const TokenizedText: React.FC<TokenizedTextProps> = ({
           if (fmt === 'italic') return withCjkBreak(<em>{tokenSpan}</em>);
           if (fmt === 'highlight') {
             return withCjkBreak(
-              <mark className={`rounded-sm px-0.5 ${HIGHLIGHT_CLASS}`}>
+              <mark className={`${HIGHLIGHT_CLASS}`}>
                 {tokenSpan}
               </mark>
             );

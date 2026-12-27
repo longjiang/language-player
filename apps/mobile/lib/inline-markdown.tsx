@@ -47,7 +47,7 @@ export function parseInlineMarkdownRanges(text: string): {
  * and `code`; anything else passes through untouched.
  *
  * With `markBold`, the bolded term renders as the shared highlight
- * (`bg-highlight text-highlight-foreground` — SPEC-046 §1.4) instead of plain
+ * (`text-highlight-foreground` — SPEC-046 §1.4) instead of plain
  * bold — matching web's renderInlineMarkdown({ markBold: true }).
  */
 export function renderInlineMarkdown(
@@ -62,7 +62,7 @@ export function renderInlineMarkdown(
     } else if (part.type === 'bold') {
       parts.push(
         opts?.markBold ? (
-          <Text key={key} className={`rounded px-0.5 font-semibold ${HIGHLIGHT_CLASS}`}>
+          <Text key={key} className={`font-semibold ${HIGHLIGHT_CLASS}`}>
             {part.value}
           </Text>
         ) : (

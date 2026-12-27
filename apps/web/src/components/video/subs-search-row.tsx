@@ -164,7 +164,7 @@ export function SubsSearchRow({
                         components={{
                           p: ({ children }) => <span>{children}</span>,
                           strong: ({ children }) => (
-                            <mark className={`rounded px-0.5 font-semibold ${HIGHLIGHT_CLASS}`}>
+                            <mark className={`font-semibold ${HIGHLIGHT_CLASS}`}>
                               {children}
                             </mark>
                           ),
