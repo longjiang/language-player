@@ -751,7 +751,11 @@ session. OCR is lazy per image and cached server-side by `/vision`.
 
 Clicking the **current** image thumbnail opens a full-size **preview dialog**:
 click/pinch (mobile) or Ctrl+wheel (web) toggles/zooms, and dragging pans while
-zoomed; clicking a different thumbnail selects it. The gallery
+zoomed. Web’s shared `ZoomableImage` also consumes ordinary wheel events while
+zoomed (including laptop trackpads), applies both axis deltas to the same
+clamped image transform, and leaves fit-scale scrolling alone. This applies to
+PDF and illustrated EPUB Page View and Image View as well as the preview
+dialog. Native touch gestures remain unchanged. Clicking a different thumbnail selects it. The gallery
 **persists across navigation/refresh on web only** — an IndexedDB store
 (`apps/web/src/lib/image-reader-store.ts`, store `lp-image-reader`); images with
 no stored OCR result are re-OCR'd lazily on restore (server-cached). Mobile has

@@ -408,7 +408,10 @@ The reader pane (the area beside the sidebar) shows one of:
 Clicking the current image thumbnail opens a **full-size preview**:
 
 - **Web**: Radix `Dialog` + a `ZoomableImage` — click toggles zoom (1× ↔ 2×),
-  Ctrl+wheel / trackpad pinch zooms continuously, drag pans while zoomed.
+  Ctrl+wheel / trackpad pinch zooms continuously; drag or two-finger trackpad
+  scrolling pans while zoomed. Clamp movement and consume the wheel gesture
+  at the bounds so the surrounding page does not scroll. At fit scale, normal
+  wheel behavior is unchanged.
 - **Mobile** (built 2026-12-10): an RN `Modal` over a dimmed backdrop holding the
   **same `ZoomableImage` the PDF page preview uses**
   (`apps/mobile/components/reader/ZoomableImage.tsx`) — tap toggles 1× ↔ 2×,
@@ -1152,7 +1155,10 @@ Keep the existing image shelf preview independent.
 ### Original navigation (2026-12-16)
 
 Fit the source inside the available viewport. Pinch to zoom and pan while
-zoomed. At fit scale, swipe horizontally to move one source at a time.
+zoomed. On web, the shared original-view component also consumes two-finger
+trackpad scrolling while zoomed, panning within the image bounds instead of
+scrolling the surrounding page, as in the preview dialog above. Native touch
+behavior is unchanged. At fit scale, swipe horizontally to move one source at a time.
 A tap toggles toolbars. Show the source number, previous/next and jump
 controls. PDFs show the thumbnail strip with the toolbars and retain Contents.
 Omit translation and the OCR

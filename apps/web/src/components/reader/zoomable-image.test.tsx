@@ -49,3 +49,71 @@ it('reveals the neighbor during a drag, then commits only after settling', () =>
   expect(lane.style.transform).toBe('');
   expect(swipe).not.toHaveBeenCalled();
 });
+
+it.each([true, false])('consumes trackpad pan only while zoomed (fitFrame=%s)', (fitFrame) => {
+  const outerWheel = vi.fn();
+  const swipe = vi.fn();
+  const clearSelection = vi.fn();
+  render(<div onWheel={outerWheel}><ZoomableImage src="/current.png" alt="Original"
+    fitFrame={fitFrame} onSwipe={swipe} clearImageSelection={clearSelection} /></div>);
+  const image = screen.getByRole('img', { name: 'Original' });
+  const frame = image.parentElement!.parentElement!;
+  Object.defineProperties(frame, {
+    clientWidth: { value: 320 }, clientHeight: { value: 240 },
+  });
+  Object.defineProperties(image, {
+    clientWidth: { value: 320 }, clientHeight: { value: 240 },
+    naturalWidth: { value: 640 }, naturalHeight: { value: 480 },
+  });
+  const wheel = (init: WheelEventInit) => {
+    const event = new WheelEvent('wheel', { bubbles: true, cancelable: true, ...init });
+    fireEvent(image, event);
+    return event;
+  };
+
+  // Fit scale preserves ordinary scrolling and doesn't alter the page.
+  expect(wheel({ deltaX: 30, deltaY: 50 }).defaultPrevented).toBe(false);
+  expect(outerWheel).toHaveBeenCalledTimes(1);
+  expect(image.style.transform).toBe('translate(0px, 0px) scale(1)');
+  outerWheel.mockClear();
+
+  // Ctrl+wheel still zooms; a plain wheel pans the raster in both axes.
+  expect(wheel({ ctrlKey: true, deltaY: -100 }).defaultPrevented).toBe(true);
+  expect(image.style.transform).toBe('translate(0px, 0px) scale(2)');
+  expect(wheel({ deltaX: 20, deltaY: 35 }).defaultPrevented).toBe(true);
+  expect(image.style.transform).toBe('translate(-20px, -35px) scale(2)');
+  expect(wheel({ deltaX: -5, deltaY: -10 }).defaultPrevented).toBe(true);
+  expect(image.style.transform).toBe('translate(-15px, -25px) scale(2)');
+
+  // Even at a bound the wheel gesture must not leak to the surrounding page.
+  expect(wheel({ deltaX: 999, deltaY: 999 }).defaultPrevented).toBe(true);
+  expect(image.style.transform).toBe('translate(-160px, -120px) scale(2)');
+  expect(wheel({ deltaX: 999, deltaY: 999 }).defaultPrevented).toBe(true);
+  expect(image.style.transform).toBe('translate(-160px, -120px) scale(2)');
+  expect(outerWheel).not.toHaveBeenCalled();
+  expect(swipe).not.toHaveBeenCalled();
+  expect(clearSelection).toHaveBeenCalled();
+
+  // Pinching back to fit releases the wheel again.
+  wheel({ ctrlKey: true, deltaY: 100 });
+  expect(image.style.transform).toBe('translate(0px, 0px) scale(1)');
+  expect(wheel({ deltaY: 50 }).defaultPrevented).toBe(false);
+  expect(outerWheel).toHaveBeenCalledTimes(1);
+});
+
+it('pans only inside the actual fitted portrait page and normalizes line-wheel input', () => {
+  render(<ZoomableImage src="/portrait.png" alt="Portrait page" fitFrame />);
+  const image = screen.getByRole('img', { name: 'Portrait page' });
+  const frame = image.parentElement!.parentElement!;
+  Object.defineProperties(frame, {
+    clientWidth: { value: 320 }, clientHeight: { value: 240 },
+  });
+  Object.defineProperties(image, {
+    clientWidth: { value: 320 }, clientHeight: { value: 240 },
+    naturalWidth: { value: 200 }, naturalHeight: { value: 300 },
+  });
+  fireEvent.wheel(image, { ctrlKey: true, deltaY: -100 });
+  fireEvent.wheel(image, { deltaX: 10, deltaY: 2, deltaMode: WheelEvent.DOM_DELTA_LINE });
+  // 160×240 fitted, 320×480 zoomed: only vertical movement is possible.
+  expect(image.style.transform).toBe('translate(0px, -32px) scale(2)');
+});

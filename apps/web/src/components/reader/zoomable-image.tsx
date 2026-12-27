@@ -64,6 +64,10 @@ export function ZoomableImage({ src, alt, onSwipe, pagePreview, resolveImageTap,
   const [aspect, setAspect] = useState(1);
   useEffect(() => () => clearTimeout(pendingTap.current), []);
   const [view, setView] = useState({ scale: 1, offset: center });
+  // The non-passive wheel handler must decide whether to consume the event
+  // synchronously; read the latest committed scale without re-binding it.
+  const viewScale = useRef(view.scale);
+  viewScale.current = view.scale;
 
   const sharpSrc = usePdfZoomRaster(view.scale, renderZoomRaster);
   const usesContain = !!pagePreview || fitFrame;
@@ -88,9 +92,13 @@ export function ZoomableImage({ src, alt, onSwipe, pagePreview, resolveImageTap,
   useEffect(() => {
     const box = frame.current!;
     const wheel = (event: WheelEvent) => {
-      if (!event.ctrlKey) return;
+      // Browsers report trackpad pinch as Ctrl+wheel, and two-finger pan
+      // as ordinary wheel deltas. Only claim ordinary wheel while zoomed.
+      if (!event.ctrlKey && viewScale.current <= 1) return;
       event.preventDefault();
+      event.stopPropagation();
       if (slide.current.committing) return;
+      clearTimeout(pendingTap.current);
       selectionDrag.current?.cancel();
       selectionDrag.current = undefined;
       clearSelectionRef.current?.();
@@ -98,7 +106,21 @@ export function ZoomableImage({ src, alt, onSwipe, pagePreview, resolveImageTap,
       slide.current.animation = null;
       slide.current.offset = 0;
       if (lane.current) lane.current.style.transform = '';
-      setView(v => bounded(Math.max(1, Math.min(4, v.scale - event.deltaY * 0.01)), v.offset));
+      if (event.ctrlKey) {
+        // Preserve the existing pinch zoom behavior.
+        setView(v => bounded(Math.max(1, Math.min(4, v.scale - event.deltaY * 0.01)), v.offset));
+      } else {
+        // Wheel deltas express the scrolling direction, so the source moves
+        // in the opposite direction. Trackpads normally report pixel deltas;
+        // support line/page units too, and reuse the pointer-drag bounds.
+        const xUnit = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16
+          : event.deltaMode === WheelEvent.DOM_DELTA_PAGE ? box.clientWidth : 1;
+        const yUnit = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16
+          : event.deltaMode === WheelEvent.DOM_DELTA_PAGE ? box.clientHeight : 1;
+        const dx = event.deltaX * xUnit;
+        const dy = event.deltaY * yUnit;
+        setView(v => bounded(v.scale, { x: v.offset.x - dx, y: v.offset.y - dy }));
+      }
     };
     box.addEventListener('wheel', wheel, { passive: false });
     return () => {

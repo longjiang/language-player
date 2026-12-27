@@ -489,7 +489,12 @@ returning to Dashboard. The iPad Air TestFlight build 65 was left intact.
 ### Original navigation (2026-12-16)
 
 Fit the source inside the available viewport. Pinch to zoom and pan while
-zoomed. At fit scale, swipe horizontally to move one source at a time.
+zoomed. On web, two-finger trackpad scrolling (ordinary wheel events) while
+zoomed pans the source along both axes, clamped to its fitted image bounds;
+consume the gesture even at a pan limit so the surrounding browser page cannot
+scroll or navigate. Ctrl+wheel/trackpad pinch retains its existing zoom behavior.
+At fit scale, ordinary wheel scrolling remains unchanged; swipe horizontally to
+move one source at a time. Mobile retains its native pinch and one-finger pan.
 A tap toggles toolbars except on a recognized word in the web-only Page View lookup prototype below. Show the source number, previous/next and jump
 controls. PDFs show the thumbnail strip with the toolbars and retain Contents.
 Omit translation and the OCR
