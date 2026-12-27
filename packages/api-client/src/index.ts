@@ -6,6 +6,7 @@ export { useDictionary } from './dictionary';
 export { useSavedWordApi } from './saved-words';
 export type { SavedWordsResponse, SavedWordUpsertResponse } from './saved-words';
 export { useUserLibrary } from './user-library';
+export { useUserLibraryCounts, type UserLibraryCounts } from './use-user-library-counts';
 export {
   getProgress,
   syncLevelTestHistory,

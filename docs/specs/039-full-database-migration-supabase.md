@@ -328,7 +328,9 @@ Targets:
   genuine channel-id references need no transformation either.)
 
 Flask endpoints: `/watch-history` GET/POST/DELETE, `/likes` PUT/DELETE/GET,
-`/playlists` CRUD.
+`/playlists` CRUD. The authenticated read-only `/user-library-counts?l2=...`
+summary returns unique history and subscribed-channel totals without
+serializing the collections (added 2026-12-27; SPEC-040).
 
 **Progress (2026-08-04):**
 

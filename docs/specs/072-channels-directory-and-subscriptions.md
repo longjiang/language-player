@@ -177,3 +177,13 @@ history, playlists, liked videos, and saved words.
 - Channel preferences sync beyond the existing `channel-preferences` API
 - Classic `/youtube/channels` and `/youtube/subscriptions` redirect behavior
   stays in place until these pages are live
+
+
+### Account-menu count (2026-12-27)
+
+The My Channels account-menu count is the number of subscribed preferences
+for the current owner and base L2; not-interested and neutral preferences
+do not contribute. It is aggregated with the Watch History total by the
+read-only account-menu summary API (SPEC-040), not by downloading channel
+cards or video feeds. Unknown/unavailable counts are omitted, known zero
+is shown. The existing My Channels page and mutations are unchanged.

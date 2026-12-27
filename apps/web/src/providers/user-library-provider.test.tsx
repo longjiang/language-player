@@ -23,6 +23,7 @@ function Harness() {
   return (
     <>
       <div>{library.loaded ? 'loaded' : 'pending'}</div>
+      <output aria-label="counts">{JSON.stringify(library.collectionCounts)}</output>
       <output>{library.getLikedVideos('es').map(item => item.title).join(',')}</output>
       <output>{library.getPlaylists('es').map(item => item.title).join(',')}</output>
       <button type="button" onClick={() => { void library.createPlaylist('es', 'An earlier session draft'); }}>Create</button>
@@ -49,15 +50,24 @@ describe('dashboard reuses the user library provider', () => {
     state.api.getLikes.mockResolvedValue({ likes: [{ id: 1, l2: 'es', title: 'New liked video' }] });
     render(page());
     expect(state.api.getLikes).not.toHaveBeenCalled();
+    expect(screen.getByLabelText('counts').textContent).toBe('{"playlists":null,"likedVideos":null}');
     expect(state.api.getPlaylists).not.toHaveBeenCalled();
     act(() => {
       connection.mockReturnValue(true);
       window.dispatchEvent(new Event('online'));
     });
     expect(await screen.findByText('New liked video')).toBeTruthy();
+    expect(screen.getByLabelText('counts').textContent).toBe('{"playlists":0,"likedVideos":1}');
     expect(state.api.getLikes).toHaveBeenCalledTimes(1);
     expect(state.api.getPlaylists).toHaveBeenCalledTimes(1);
     expect(state.api.getPlaylists).toHaveBeenCalledWith('es');
+  });
+
+  it('distinguishes a failed collection read from a successful empty list', async () => {
+    state.api.getLikes.mockRejectedValue(new Error('unavailable'));
+    render(page());
+    await screen.findByText('loaded');
+    expect(screen.getByLabelText('counts').textContent).toBe('{"playlists":0,"likedVideos":null}');
   });
 
   it('rejects an old owner’s delayed library read and mutation', async () => {
@@ -72,6 +82,7 @@ describe('dashboard reuses the user library provider', () => {
     state.owner = 'second-owner';
     state.api.getLikes.mockResolvedValue({ likes: [{ id: 2, l2: 'es', title: 'Current liked video' }] });
     view.rerender(page());
+    expect(screen.getByLabelText('counts').textContent).toBe('{"playlists":null,"likedVideos":null}');
     expect(await screen.findByText('Current liked video')).toBeTruthy();
     await act(async () => {
       finishOldList({ likes: [{ id: 1, l2: 'es', title: 'Previous owner’s like' }] });

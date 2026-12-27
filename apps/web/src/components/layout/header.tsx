@@ -6,6 +6,8 @@ import { usePathname } from 'next/navigation';
 import { useT } from '@/hooks/use-t';
 import { useLanguage } from '@/providers/language-provider';
 import { useReaderChrome } from '@/providers/reader-chrome-provider';
+import { useUserLibraryContext } from '@/providers/user-library-provider';
+import { useSavedWordsContext } from '@/providers/saved-words-provider';
 import { LanguageSwitcher } from './language-switcher';
 import { SavedWordsButton } from './saved-words-button';
 import { UserMenu } from './user-menu';
@@ -110,6 +112,9 @@ function NavDropdown({ group, l1Code, l2Code, onNavItemClick }: { group: NavGrou
 
 export function Header() {
   const { l1, l2 } = useLanguage();
+  const { collectionCounts } = useUserLibraryContext();
+  const { savedWords, collectionCountReady } = useSavedWordsContext();
+  const savedWordsCount = collectionCountReady ? (savedWords[l2.code]?.length ?? 0) : null;
   const t = useT();
   const { immersed, requestCloseReader } = useReaderChrome();
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -187,7 +192,7 @@ export function Header() {
         <LanguageSwitcher />
 
         {/* User menu */}
-        <UserMenu l1Code={l1.code} l2Code={l2.code} />
+        <UserMenu l1Code={l1.code} l2Code={l2.code} collectionCounts={{ ...collectionCounts, savedWords: savedWordsCount }} />
 
         {/* Mobile hamburger */}
         <button

@@ -9,6 +9,9 @@ const state = vi.hoisted(() => ({
   push: vi.fn(), openSettings: vi.fn(),
   sync: { effectiveOffline: false, syncing: false, pendingCount: 0, errorCount: 0 },
   os: 'ios',
+  collectionCounts: {playlists:null as number|null,likedVideos:null as number|null},
+  remoteCounts: {watchHistory:null as number|null,myChannels:null as number|null},
+  words: {} as Record<string,Array<{id:string}>>, ready:false, refreshCounts:vi.fn(),
 }));
 vi.mock('react-native', () => ({
   Text: ({children}: any) => React.createElement('span', null, children),
@@ -24,12 +27,17 @@ vi.mock('@/components/ui/pressable',()=>({
   Pressable: ({children,accessibilityLabel}:any)=>React.createElement('button',{'aria-label':accessibilityLabel},children),
 }));
 vi.mock('@/components/ui/menu-view',()=>({
-  MenuView: ({children,actions,onPressAction}:any)=>React.createElement('div',null,children,
+  MenuView: ({children,actions,onPressAction,onOpenMenu}:any)=>React.createElement('div',null,children,
+    React.createElement('button',{onClick:onOpenMenu},'open-test-menu'),
     ...actions.map((a:any)=>React.createElement('button',{key:a.id,onClick:()=>onPressAction({nativeEvent:{event:a.id}})},a.title,a.subtitle && ' '+a.subtitle))),
 }));
 vi.mock('@/hooks/use-t',()=>({useT:()=> (key:string,values?:{count:number})=>values?`${key}:${values.count}`:key}));
 vi.mock('@/hooks/use-review-counts',()=>({useReviewCounts:()=>({totalDue:state.totalDue,loaded:state.loaded})}));
-vi.mock('@/contexts/AuthContext',()=>({useAuth:()=>({user:{email:'j@example.test'}, logout:vi.fn()})}));
+vi.mock('@/contexts/AuthContext',()=>({useAuth:()=>({user:{id:'fixture',email:'j@example.test'}, logout:vi.fn()})}));
+vi.mock('@/contexts/LanguageContext',()=>({useLanguage:()=>({l1Lang:{code:'en'},l2Lang:{code:'es'}})}));
+vi.mock('@/contexts/UserLibraryContext',()=>({useUserLibraryContext:()=>({collectionCounts:state.collectionCounts})}));
+vi.mock('@/contexts/SavedWordsContext',()=>({useSavedWordsContext:()=>({savedWords:state.words,collectionCountReady:state.ready})}));
+vi.mock('@langplayer/api-client',()=>({useUserLibraryCounts:()=>({counts:state.remoteCounts,refresh:state.refreshCounts})}));
 vi.mock('@/contexts/SyncStatusContext',()=>({useSyncStatus:()=>({status:state.sync})}));
 vi.mock('@/contexts/SettingsDialogContext',()=>({useSettingsDialog:()=>({openSettings:state.openSettings})}));
 vi.mock('@/components/about/AboutDialog',()=>({AboutDialog:()=>null}));
@@ -45,6 +53,8 @@ afterEach(() => {
   state.totalDue=0; state.loaded=true; state.pathname='/review';
   state.sync={effectiveOffline:false,syncing:false,pendingCount:0,errorCount:0};
   state.os='ios';
+  state.collectionCounts={playlists:null,likedVideos:null}; state.remoteCounts={watchHistory:null,myChannels:null};
+  state.words={}; state.ready=false; state.refreshCounts.mockClear();
   state.push.mockClear(); state.openSettings.mockClear();
 });
 
@@ -94,6 +104,27 @@ describe('native header Saved Words & Sync Status (SPEC-066 / SPEC-053)', () => 
     rerender(React.createElement(UserMenu));
     expect(screen.getByRole('button',{name:/^title.sync_status.*msg.synced/})).toBeTruthy();
     expect(screen.getByRole('button',{name:/j@example.test.*title.sync_status/}).textContent).toBe('J');
+  });
+  it('shows true library counts, preserves zero, and opens remote refresh only with native menu', () => {
+    state.collectionCounts={playlists:0,likedVideos:42};
+    state.remoteCounts={watchHistory:104,myChannels:9};
+    state.words={es:Array.from({length:516},(_,i)=>({id:String(i)})),ja:[{id:'other'}]};
+    state.ready=true;
+    const {rerender}=render(React.createElement(UserMenu));
+    for (const [label,count] of [['watch_history',104],['playlists',0],['liked_videos',42],['my_channels',9],['saved_words',516]]) {
+      expect(screen.getByRole('button',{name:`title.${label} · ${count}`})).toBeTruthy();
+    }
+    expect(state.refreshCounts).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button',{name:'open-test-menu'}));
+    expect(state.refreshCounts).toHaveBeenCalledOnce();
+    fireEvent.click(screen.getByRole('button',{name:'title.saved_words · 516'}));
+    expect(state.push).toHaveBeenCalledWith('/(tabs)/(vocab)/saved-words');
+    state.collectionCounts={playlists:null,likedVideos:null};
+    state.remoteCounts={watchHistory:null,myChannels:null}; state.ready=false;
+    rerender(React.createElement(UserMenu));
+    for (const label of ['watch_history','playlists','liked_videos','my_channels','saved_words']) {
+      expect(screen.getByRole('button',{name:`title.${label}`})).toBeTruthy();
+    }
   });
   it('places both controls outside the breakpoint-dependent nav and has no standalone cloud', () => {
     const source=readFileSync('apps/mobile/components/layout/Header.tsx','utf8');

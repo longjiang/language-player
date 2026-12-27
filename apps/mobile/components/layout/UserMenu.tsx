@@ -4,8 +4,13 @@ import { MenuView } from '@/components/ui/menu-view';
 import { Pressable } from '@/components/ui/pressable';
 import { router } from 'expo-router';
 import { useAuth } from '@/contexts/AuthContext';
+import { useLanguage } from '@/contexts/LanguageContext';
+import { useUserLibraryContext } from '@/contexts/UserLibraryContext';
+import { useSavedWordsContext } from '@/contexts/SavedWordsContext';
 import { useSyncStatus } from '@/contexts/SyncStatusContext';
 import { useT } from '@/hooks/use-t';
+import { baseCode } from '@langplayer/utils';
+import { useUserLibraryCounts } from '@langplayer/api-client';
 import { confirmLogoutIfOffline } from '@/lib/logout-guard';
 import { ICON_MUTED } from '@/lib/theme-colors';
 import { e2e } from '@/lib/e2e';
@@ -13,8 +18,16 @@ import { AboutDialog } from '@/components/about/AboutDialog';
 import { useSettingsDialog } from '@/contexts/SettingsDialogContext';
 
 export function UserMenu() {
-  const { user, logout } = useAuth();
+  const { user, logout, loading } = useAuth();
+  const { l1Lang, l2Lang } = useLanguage();
+  const { collectionCounts } = useUserLibraryContext();
+  const { savedWords, collectionCountReady } = useSavedWordsContext();
+  const savedWordsCount = collectionCountReady ? (savedWords[l2Lang.code]?.length ?? 0) : null;
   const { status } = useSyncStatus();
+  const { counts: remoteCounts, refresh: refreshCounts } = useUserLibraryCounts({
+    ownerId: loading ? null : user?.id ?? null, l2: baseCode(l2Lang.code),
+    enabled: !status.effectiveOffline,
+  });
   const t = useT();
   const { openSettings } = useSettingsDialog();
   const [aboutOpen, setAboutOpen] = useState(false);
@@ -113,15 +126,18 @@ export function UserMenu() {
     ...(Platform.OS === 'ios' ? { subtitle: syncSummary } : {}),
   };
 
+  const countLabel = (title: string, count: number | null | undefined) =>
+    count != null ? `${title} · ${count.toLocaleString(l1Lang.code)}` : title;
+
   const loggedInItems = [
     item('profile', displayName ?? t('title.profile'), 'person.crop.circle'),
     item('settings', t('title.settings'), 'gearshape'),
     syncItem,
-    item('history', t('title.watch_history'), 'clock'),
-    item('playlists', t('title.playlists'), 'list.bullet'),
-    item('liked', t('title.liked_videos'), 'heart'),
-    item('channels', t('title.my_channels'), 'tv'),
-    item('saved-words', t('title.saved_words'), 'bookmark'),
+    item('history', countLabel(t('title.watch_history'), remoteCounts.watchHistory), 'clock'),
+    item('playlists', countLabel(t('title.playlists'), collectionCounts.playlists), 'list.bullet'),
+    item('liked', countLabel(t('title.liked_videos'), collectionCounts.likedVideos), 'heart'),
+    item('channels', countLabel(t('title.my_channels'), remoteCounts.myChannels), 'tv'),
+    item('saved-words', countLabel(t('title.saved_words'), savedWordsCount), 'bookmark'),
     item('support', t('title.support'), 'lifepreserver'),
     item('about', t('title.about'), 'info.circle'),
     item('logout', t('action.log_out'), 'arrow.right.square', true),
@@ -141,6 +157,7 @@ export function UserMenu() {
   return (
     <>
       <MenuView
+        onOpenMenu={refreshCounts}
         onPressAction={({ nativeEvent }) => handleAction(nativeEvent.event)}
         actions={user ? loggedInItems : loggedOutItems}
       >

@@ -28,6 +28,8 @@ interface UserLibraryContextValue {
   /** True once the current L2's likes/playlists have been fetched (or failed). */
   loaded: boolean;
   isSignedIn: boolean;
+  /** Current L2, owner-verified collection totals (no sorting/no extra fetch). */
+  collectionCounts: { playlists: number | null; likedVideos: number | null };
   /** Per-section read errors. A failed read is never presented as an empty list. */
   likesError: string | null;
   playlistsError: string | null;
@@ -371,6 +373,10 @@ export function UserLibraryProvider({ children }: { children: ReactNode }) {
   const value = useMemo<UserLibraryContextValue>(() => ({
     loaded: loadedForScope || status === 'unauthenticated',
     isSignedIn,
+    collectionCounts: {
+      playlists: loadedForScope && !playlistsError ? (playlistsByL2[l2Code]?.length ?? 0) : null,
+      likedVideos: loadedForScope && !likesError ? (likesByL2[l2Code]?.length ?? 0) : null,
+    },
     likesError: loadedForScope ? likesError : null,
     playlistsError: loadedForScope ? playlistsError : null,
     refresh,
@@ -389,6 +395,7 @@ export function UserLibraryProvider({ children }: { children: ReactNode }) {
     isVideoInPlaylist,
   }), [
     loadedForScope,
+    likesByL2, playlistsByL2, l2Code,
     status,
     isSignedIn,
     likesError,

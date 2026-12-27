@@ -95,6 +95,8 @@ interface SavedWordsContextValue {
   loaded: boolean;
   /** True once the authenticated row-API hydration completed (or failed). */
   cloudHydrated: boolean;
+  /** Only an owner-confirmed hydration yields a reliable collection total. */
+  collectionCountReady: boolean;
   saveWord: (l2Code: string, meta: SavedWordMeta) => Promise<void>;
   rememberEntrySnapshot: (l2: string, id: string, snapshot: SavedEntrySnapshot) => void;
   removeWord: (l2Code: string, wordId: string) => Promise<void>;
@@ -120,6 +122,7 @@ export function SavedWordsProvider({ children }: { children: ReactNode }) {
   const [loaded, setLoaded] = useState(false);
   const [cloudHydrated, setCloudHydrated] = useState(false);
   const hydratedUserId = useRef<string | null>(null);
+  const collectionCountOwner = useRef<string | null>(null);
   const prevUserIdRef = useRef<string | null | undefined>(undefined);
   const lastQueuedSnapshot = useRef<SavedWordsStore>(savedWords);
 
@@ -226,6 +229,7 @@ export function SavedWordsProvider({ children }: { children: ReactNode }) {
     if (prev === undefined) return; // initial boot — keep locally loaded state
     if (prev !== next) {
       hydratedUserId.current = null;
+      collectionCountOwner.current = null;
       setCloudHydrated(false);
       liveWordsRef.current = {};
       setSavedWords({});
@@ -243,6 +247,7 @@ export function SavedWordsProvider({ children }: { children: ReactNode }) {
         const res = await fetchSavedWordRows();
         if (cancelled) return;
         const local = storeToLocal(res.words ?? {});
+        collectionCountOwner.current = user.id;
         setSavedWords(local);
       } catch (err) {
         syncLogger.logwarn('[SavedWordsContext] Hydration failed:', err);
@@ -598,8 +603,10 @@ export function SavedWordsProvider({ children }: { children: ReactNode }) {
     applyEntry(null, true);
   }, [savedWords, rememberEntrySnapshot]);
 
+  const collectionCountReady = Boolean(loaded && !loading && user?.id && prevUserIdRef.current === user.id && collectionCountOwner.current === user.id);
+
   return (
-    <SavedWordsContext.Provider value={{ savedWords, loaded, cloudHydrated, saveWord, rememberEntrySnapshot, removeWord, hasWord, clearAll, refreshEntry, getPendingPutWordIds }}>
+    <SavedWordsContext.Provider value={{ savedWords, loaded, cloudHydrated, collectionCountReady, saveWord, rememberEntrySnapshot, removeWord, hasWord, clearAll, refreshEntry, getPendingPutWordIds }}>
       {children}
     </SavedWordsContext.Provider>
   );

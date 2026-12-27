@@ -390,10 +390,15 @@ export function useSavedWords() {
       .map((op) => op.wordId);
   }, []);
 
+  const countOwner = session?.user?.id;
+  const collectionCountReady = Boolean(loaded && cloudHydrated && status === 'authenticated' && countOwner &&
+    prevUserIdRef.current === countOwner && hydratedUserId.current === countOwner);
+
   return {
     savedWords,
     loaded,
     cloudHydrated,
+    collectionCountReady,
     saveWord,
     rememberEntrySnapshot,
     removeSavedWord,

@@ -75,3 +75,48 @@ duplicated on the profile page.
 ## Open Questions
 
 None.
+
+## Account menu collection counts (2026-12-27)
+
+On both web and mobile, the current-language app header account menu shows a
+muted count alongside Watch History, Playlists, Liked Videos, My Channels,
+and Saved Words. The existing action labels and routes remain unchanged.
+Counts represent collection sizes, not due-review cards: the separate global
+bookmark shows due cards per SPEC-066. My Channels counts subscribed channels
+only (SPEC-072); Watch History counts unique YouTube IDs for the same L2 as
+the history page. Saved Words counts the current language's saved-word records.
+Likes and playlists count items from their existing current-language
+UserLibraryProvider, not video entries inside each playlist. Show a known
+zero as 0; do not render a placeholder 0 when data is unloaded, unauthenticated,
+invalid, failed, or belongs to another owner/language. The native menu uses
+its ordinary action title with a compact count suffix; web right-aligns the
+count and preserves one accessible link target. The public web header outside
+the language shell keeps its existing simple account navigation.
+
+The app shell already hydrates Saved Words and User Library state; do not
+request these collections again or on every header render. For Watch History
+and My Channels, both platforms lazily perform one authenticated summary GET
+when the account menu opens. Do not request a full history or
+channel/video-list or persist the summary. Scope requests and rendered data to the current
+owner and L2; ignore late responses across language/account changes.
+Refresh on each menu opening, coalescing an already-active request; native
+may capture actions at presentation, so the first opening can omit these
+two unknown counts; the next opening displays the confirmed current-scope
+snapshot, and refreshes it. Hide unavailable numbers on
+errors/older backends, and never block navigation. Mobile may omit the remote summary
+while effectively offline. Native MenuView tap/dismissal protections and
+Sync Status behavior remain unchanged (SPEC-016, SPEC-053).
+
+### Read-only summary API
+
+`GET /user-library-counts?l2=<base code>` (existing JWT authorization;
+no caller-supplied owner ID) returns
+`{ "watchHistory": number, "myChannels": number }`.
+Both values are exact nonnegative integer SQL aggregate counts:
+distinct history YouTube IDs matching the history query's video L2 and
+subscribed channel preference rows for the same L2. Scope the SQL by
+authenticated owner and language; existing owner/video indexes and aggregate
+result avoid returning or serializing individual rows or adding N+1 queries.
+The L2 parameter is required. A request failure or response with missing/invalid
+counts never masquerades as zero. Existing collection endpoints and storage
+contracts remain untouched (SPEC-039 WS-3).

@@ -4,6 +4,8 @@ import { useState } from 'react';
 import { useSession, signOut } from 'next-auth/react';
 import Link from 'next/link';
 import { useT } from '@/hooks/use-t';
+import { baseCode } from '@langplayer/utils';
+import { useUserLibraryCounts } from '@langplayer/api-client';
 import {
   User,
   LogOut,
@@ -22,18 +24,32 @@ import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover
 import { AboutDialog } from '@/components/about/about-dialog';
 import { SettingsDialog } from '@/components/settings/settings-dialog';
 
+type CollectionCounts = { playlists: number | null; likedVideos: number | null; savedWords: number | null; };
+
 interface UserMenuProps {
   l1Code?: string;
   l2Code?: string;
+  collectionCounts?: CollectionCounts;
 }
 
-export function UserMenu({ l1Code = 'en', l2Code = 'zh' }: UserMenuProps = {}) {
+export function UserMenu({ l1Code = 'en', l2Code = 'zh', collectionCounts }: UserMenuProps = {}) {
   const { data: session, status } = useSession();
   const t = useT();
   const [open, setOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const { counts: remoteCounts, refresh: refreshCounts } = useUserLibraryCounts({
+    ownerId: status === 'authenticated' ? session?.user?.id ?? null : null,
+    l2: baseCode(l2Code), enabled: Boolean(collectionCounts),
+  });
+  const handleOpenChange = (next: boolean) => {
+    setOpen(next);
+    if (next) refreshCounts();
+  };
   const close = () => setOpen(false);
+  const countLabel = (count: number | null | undefined) => count != null ? (
+    <span className="ms-auto shrink-0 tabular-nums text-xs text-muted-foreground">{count.toLocaleString(l1Code)}</span>
+  ) : null;
 
   if (status === 'loading') {
     return <div className="h-8 w-8 animate-pulse rounded-full bg-muted" />;
@@ -42,7 +58,7 @@ export function UserMenu({ l1Code = 'en', l2Code = 'zh' }: UserMenuProps = {}) {
   if (!session?.user) {
     return (
       <>
-        <Popover open={open} onOpenChange={setOpen}>
+        <Popover open={open} onOpenChange={handleOpenChange}>
           <PopoverTrigger className="flex h-8 w-8 items-center justify-center rounded-full bg-muted text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary" aria-label={t('action.log_in')}>
             <User className="h-4 w-4" />
           </PopoverTrigger>
@@ -112,7 +128,7 @@ export function UserMenu({ l1Code = 'en', l2Code = 'zh' }: UserMenuProps = {}) {
 
   return (
     <>
-      <Popover open={open} onOpenChange={setOpen}>
+      <Popover open={open} onOpenChange={handleOpenChange}>
         <PopoverTrigger className="flex h-8 w-8 items-center justify-center rounded-full bg-primary/10 text-sm font-medium text-primary transition-colors hover:bg-primary/20">
           {session.user.name?.charAt(0)?.toUpperCase() ?? session.user.email?.charAt(0)?.toUpperCase() ?? '?'}
         </PopoverTrigger>
@@ -137,35 +153,35 @@ export function UserMenu({ l1Code = 'en', l2Code = 'zh' }: UserMenuProps = {}) {
             onClick={close}
             className="flex items-center gap-2 rounded-md px-3 py-2 text-sm transition-colors hover:bg-muted"
           >
-            <History className="h-4 w-4" /> {t('title.watch_history')}
+            <History className="h-4 w-4" /> {t('title.watch_history')} {countLabel(remoteCounts.watchHistory)}
           </Link>
           <Link
             href={`/${l1Code}/${l2Code}/playlists`}
             onClick={close}
             className="flex items-center gap-2 rounded-md px-3 py-2 text-sm transition-colors hover:bg-muted"
           >
-            <ListVideo className="h-4 w-4" /> {t('title.playlists')}
+            <ListVideo className="h-4 w-4" /> {t('title.playlists')} {countLabel(collectionCounts?.playlists)}
           </Link>
           <Link
             href={`/${l1Code}/${l2Code}/liked-videos`}
             onClick={close}
             className="flex items-center gap-2 rounded-md px-3 py-2 text-sm transition-colors hover:bg-muted"
           >
-            <Heart className="h-4 w-4" /> {t('title.liked_videos')}
+            <Heart className="h-4 w-4" /> {t('title.liked_videos')} {countLabel(collectionCounts?.likedVideos)}
           </Link>
           <Link
             href={`/${l1Code}/${l2Code}/my-channels`}
             onClick={close}
             className="flex items-center gap-2 rounded-md px-3 py-2 text-sm transition-colors hover:bg-muted"
           >
-            <Youtube className="h-4 w-4" /> {t('title.my_channels')}
+            <Youtube className="h-4 w-4" /> {t('title.my_channels')} {countLabel(remoteCounts.myChannels)}
           </Link>
           <Link
             href={`/${l1Code}/${l2Code}/saved-words`}
             onClick={close}
             className="flex items-center gap-2 rounded-md px-3 py-2 text-sm transition-colors hover:bg-muted"
           >
-            <Bookmark className="h-4 w-4" /> {t('title.saved_words')}
+            <Bookmark className="h-4 w-4" /> {t('title.saved_words')} {countLabel(collectionCounts?.savedWords)}
           </Link>
           <Link
             href={`/support?l1=${encodeURIComponent(l1Code)}`}

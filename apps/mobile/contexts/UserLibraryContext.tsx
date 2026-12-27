@@ -26,6 +26,8 @@ interface UserLibraryContextValue {
   /** True once the current L2's likes/playlists have been fetched (or failed). */
   loaded: boolean;
   isSignedIn: boolean;
+  /** Current L2, owner-verified collection totals (no sorting/no extra fetch). */
+  collectionCounts: { playlists: number | null; likedVideos: number | null };
   /** Per-section read errors. A failed read is never presented as an empty list. */
   likesError: string | null;
   playlistsError: string | null;
@@ -391,9 +393,15 @@ export function UserLibraryProvider({ children }: { children: ReactNode }) {
 
   const likedPreview = isSignedIn && dashboardRead?.scope === readScope ? dashboardRead.likedPreview : PREVIEW_LOADING;
   const playlistPreview = isSignedIn && dashboardRead?.scope === readScope ? dashboardRead.playlistPreview : PREVIEW_LOADING;
+  // Hide stale counts even on the render before auth/L2 cleanup effect runs.
+  const countsReady = Boolean(userId && !authLoading && loaded && loadedUserRef.current === userId && loadedL2Ref.current === l2Code);
   const value = useMemo<UserLibraryContextValue>(() => ({
     loaded,
     isSignedIn,
+    collectionCounts: {
+      playlists: countsReady && !playlistsError ? (playlistsByL2[l2Code]?.length ?? 0) : null,
+      likedVideos: countsReady && !likesError ? (likesByL2[l2Code]?.length ?? 0) : null,
+    },
     likesError,
     playlistsError,
     refresh,
@@ -413,6 +421,7 @@ export function UserLibraryProvider({ children }: { children: ReactNode }) {
     removeVideoFromPlaylist,
     isVideoInPlaylist,
   }), [
+    countsReady, likesByL2, playlistsByL2, l2Code,
     loaded,
     isSignedIn,
     likesError,
