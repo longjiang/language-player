@@ -17,7 +17,7 @@ import { ReaderSpeechPlaybackBar } from '@/components/reader/ReaderSpeechPlaybac
 import { useReaderImageAction, type ReaderImageTarget } from '@/contexts/ReaderImageActionContext';
 import { useT } from '@/hooks/use-t';
 import { useSpeech } from '@/hooks/use-speech';
-import { useReaderPlayback, readerSpeechScrollTarget, readerSpeechSentences, readerSpeechHighlightRange, type ReaderPlayback } from '@langplayer/utils';
+import { useReaderPlayback, readerSpeechViewport, readerSpeechLineBounds, readerSpeechScrollTarget, readerSpeechSentences, readerSpeechHighlightRange, type ReaderPlayback } from '@langplayer/utils';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { baseCode, isPhoneticsEligible, translationSizeFactor, buildSentenceMap } from '@langplayer/utils';
@@ -312,6 +312,9 @@ export function PaginatedReader({
   const scrollRef = useRef<ScrollView>(null);
   const scrollYRef = useRef(0);
   const viewportHeightRef = useRef(0);
+  const [speechViewportHeight, setSpeechViewportHeight] = useState(0);
+  const [speechColumnHeight, setSpeechColumnHeight] = useState(0);
+  const speechColumnTopRef = useRef(0);
   const contentHeightRef = useRef(0);
   /** Long-page affordance: whether the current page overflows the viewport
    *  and whether the user has scrolled to its bottom. */
@@ -394,22 +397,29 @@ export function PaginatedReader({
   // translation column then places every line on the L2 line grid. Keyed by
   // global block index; stale entries are harmless (overwritten or unused).
   const [lineGrids, setLineGrids] = useState<Record<number, GridLine[]>>({});
-  const lineGridHandlersRef = useRef<Map<number, (lines: GridLine[]) => void>>(new Map());
+  const lineGridHandlersRef = useRef(new WeakMap<ContentBlock, { index: number; handler: (lines: GridLine[]) => void }>());
+  const sourceLineGridsRef = useRef(new WeakMap<ContentBlock, GridLine[]>());
+  const sideBySideRef = useRef(translationSideBySide);
+  sideBySideRef.current = translationSideBySide;
   /** Full-geometry signature: a re-wrap can change later lines while the
    *  first line's metrics stay identical, so compare every line's top/height/
    *  baseline — not just the first. */
   const gridSignature = useCallback((lines: GridLine[]): string =>
     lines
-      .slice(0, 60)
       .map((l) => `${Math.round(l.y)}:${Math.round(l.height)}:${Math.round(lineBaselineOffset(l))}`)
       .join('|'),
   []);
   const lineGridSigsRef = useRef<Record<number, string>>({});
-  const getLineGridHandler = useCallback((globalIdx: number) => {
-    let handler = lineGridHandlersRef.current.get(globalIdx);
+  const getLineGridHandler = useCallback((globalIdx: number, block: ContentBlock) => {
+    const existing = lineGridHandlersRef.current.get(block);
+    let handler = existing?.index === globalIdx ? existing.handler : undefined;
     if (!handler) {
       handler = (lines) => {
         if (!lines || lines.length === 0) return;
+        // Stacked/mobile source geometry is a ref-only update; lazy reflow
+        // must never schedule a scroll or a reader render.
+        sourceLineGridsRef.current.set(block, lines);
+        if (!sideBySideRef.current) return;
         // TEMP DIAG (keep while furigana baseline alignment is in progress):
         // prints the stored L2 line grid (native ruby-correct baselines).
         if (__DEV__) {
@@ -425,7 +435,7 @@ export function PaginatedReader({
         lineGridSigsRef.current[globalIdx] = sig;
         setLineGrids((prev) => ({ ...prev, [globalIdx]: lines }));
       };
-      lineGridHandlersRef.current.set(globalIdx, handler);
+      lineGridHandlersRef.current.set(block, { index: globalIdx, handler });
     }
     return handler;
   }, [gridSignature]);
@@ -486,6 +496,7 @@ export function PaginatedReader({
     const { width, height: h } = e.nativeEvent.layout;
     if (h > 0 && h !== viewportHeightRef.current) {
       viewportHeightRef.current = h;
+      setSpeechViewportHeight(h);
       reportVisible();
     }
     // Real page-display area (width/height) — the pagination hook uses this
@@ -575,10 +586,20 @@ export function PaginatedReader({
   const [readerChromeHeight, setReaderChromeHeight] = useState(0);
   const speechBarBottom = bottomPanel && (!immersive || chromeVisible)
     ? Math.max(72, readerChromeHeight + 16) : 72;
+  const [speechBarHeight, setSpeechBarHeight] = useState(54);
   const speech = useSpeech(l2Code,true);
   const localPlayback = useReaderPlayback(speech.speak, speech.stop, l2Code);
   const playback = externalPlayback ?? localPlayback;
   const { updatePage: updateSpeechPage, detach: detachSpeechPage } = playback;
+  const reservedBottom = immersive ? (immersiveReserve?.bottom ?? 0) : readerChromeHeight;
+  const speechGeometry = readerSpeechViewport(
+    speechViewportHeight, reservedBottom,
+    Math.max(!immersive || chromeVisible ? readerChromeHeight : 0, speechBarBottom + speechBarHeight + 8),
+    speechColumnHeight,
+  );
+  const speechTail = playback.state ? speechGeometry.tail : 0;
+  const speechGeometryRef = useRef(speechGeometry);
+  speechGeometryRef.current = speechGeometry;
   const speechPageBlocks = useMemo(() => (visibleBlocks ?? []).flatMap((block, index) => block.kind === 'text' && block.text.trim()
     ? readerSpeechSentences(String(index), block.text) : []), [visibleBlocks]);
   const textPending = pendingContent != null;
@@ -612,34 +633,45 @@ export function PaginatedReader({
   const activeSpeechIndex = activeSpeechRange ? Number(playback.state?.blockId) : -1;
   const activeSpeechGlobalIndex = blocks && visibleBlocks && activeSpeechIndex >= 0
     ? blocks.indexOf(visibleBlocks[activeSpeechIndex]!) : -1;
+  const lastSpeechFollowRef = useRef<string | null>(null);
   useEffect(() => {
-    if (!playback.state?.playing || activeSpeechGlobalIndex < 0 || !pageOverflow) return;
-    const raf = requestAnimationFrame(() => {
+    if (!playback.state) { lastSpeechFollowRef.current = null; return; }
+    if (!playback.state?.playing || activeSpeechGlobalIndex < 0 || !activeSpeechRange) return;
+    const key = `${page}:${playback.state.id}`;
+    if (lastSpeechFollowRef.current === key) return;
+    let raf = 0, frames = 0;
+    const follow = () => {
       const rect = blockLayoutsRef.current[activeSpeechGlobalIndex];
-      if (!rect) return;
-      // Native layout reports block geometry; use the measured line grid when
-      // available to estimate the sentence's vertical range within a long block.
       const block = blocks?.[activeSpeechGlobalIndex];
-      const grid = lineGrids[activeSpeechGlobalIndex];
+      const grid = block ? sourceLineGridsRef.current.get(block) : undefined;
       const length = block?.kind === 'text' ? block.text.length : 0;
-      let top = rect.top, height = rect.height;
-      if (grid?.length && activeSpeechRange && length > 0) {
-        const first = grid[Math.min(grid.length - 1, Math.floor(activeSpeechRange.start / length * grid.length))]!;
-        const last = grid[Math.min(grid.length - 1, Math.floor(Math.max(activeSpeechRange.start, activeSpeechRange.end - 1) / length * grid.length))]!;
-        top += first.y;
-        height = last.y + last.height - first.y;
+      const geometry = speechGeometryRef.current;
+      // A new page or initial playback may still be mounting; allow this
+      // sentence's one pending follow to wait briefly for native layout.
+      // Layout updates on their own never trigger a second scroll.
+      if ((!rect || !grid?.length || geometry.visible <= 0) && frames++ < 6) {
+        raf = requestAnimationFrame(follow);
+        return;
       }
-      const target = readerSpeechScrollTarget(top, height, scrollYRef.current, viewportHeightRef.current, Math.max(0, contentHeightRef.current - viewportHeightRef.current));
+      lastSpeechFollowRef.current = key;
+      if (!rect) return;
+      const lineBounds = grid && readerSpeechLineBounds(grid, activeSpeechRange, length);
+      const top = speechColumnTopRef.current + rect.top + (lineBounds?.top ?? 0);
+      const height = lineBounds?.height ?? rect.height;
+      const target = readerSpeechScrollTarget(top, height, scrollYRef.current, geometry.visible, Math.max(0, contentHeightRef.current - viewportHeightRef.current));
+      if (__DEV__) appLog(`[Reader] speech-follow ${key} top=${Math.round(top)} height=${Math.round(height)} visible=${Math.round(geometry.visible)} target=${target === null ? 'none' : Math.round(target)} grid=${grid?.length ?? 0}`);
       if (target !== null) scrollRef.current?.scrollTo({ y: target, animated: true });
-    });
+    };
+    raf = requestAnimationFrame(follow);
     return () => cancelAnimationFrame(raf);
-  }, [playback.state?.playing, activeSpeechGlobalIndex, activeSpeechRange?.start, activeSpeechRange?.end, pageOverflow, page]);
+    // Measurements stay in refs; a translation/layout event is not a trigger.
+  }, [playback.state?.playing, playback.state?.id, activeSpeechGlobalIndex, activeSpeechRange?.start, activeSpeechRange?.end, page]);
 
   // The overlay is rendered after, and as a sibling of, TapSurfaceView.
   // Keeping it outside the blank-tap Pressable's responder ancestry prevents
   // native controls/pill gaps from toggling chrome. Only the pill is hit-testable.
   const speechControls = playback.state ? (
-    <View pointerEvents="box-none" className="absolute inset-x-0 items-center" style={{ bottom: speechBarBottom, zIndex: 30 }}>
+    <View pointerEvents="box-none" className="absolute inset-x-0 items-center" onLayout={e => setSpeechBarHeight(e.nativeEvent.layout.height)} style={{ bottom: speechBarBottom, zIndex: 30 }}>
       <ReaderSpeechPlaybackBar language={l2Code} playback={playback} mediaMetadata={mediaMetadata} onInteract={suppressReaderTap}/>
     </View>
   ) : null;
@@ -1042,11 +1074,12 @@ export function PaginatedReader({
                     {/* The page column is clamped to the book measure and
                         centered (matching the pagination hook's clamped
                         contentWidth + the hidden measuring mirror). */}
-                    <View style={{ width: contentWidth, alignSelf: 'center' }}>
+                    <View style={{ width: contentWidth, alignSelf: 'center' }} onLayout={e => { speechColumnTopRef.current = e.nativeEvent.layout.y; setSpeechColumnHeight(e.nativeEvent.layout.height); }}>
                       {visibleBlocks.map((block, bi) =>
                         renderBlock(block, bi, blocks, visibleBlocks, tokenCache, blockTranslations, isTranslating, showTranslation, l2Code, l1Code, contentWidth, showTextActions, onOpenLink, highlight, textScale, zoomRem, translationSideBySide, handleBlockLayout, true, translationFactor, appliedSplit, onSplitChange, onSplitCommit, activeSentence, sentenceMapFor, getTokenPressHandler, lineGrids, getLineGridHandler, firstLineIndent, flipping, lazyPagination ? upgradedBlocks : undefined, hideSplitHandle, selectionDictionary, translationLeading, phonetics.show, debugFontFamily, debugRubyFontFamily, debugRubyMetrics, maxImageHeight, ctxForBlock?.(blocks.indexOf(block)) ?? ctx, showTextActions ? (offset?: number) => playback.startBlock(String(bi), offset) : undefined, bi === activeSpeechIndex ? activeSpeechRange : undefined),
                       )}
                     </View>
+                    {speechTail > 0 && <View pointerEvents="none" style={{ height: speechTail }} />}
                   </ScrollView>
                 </GestureDetector>
               </Animated.View>
@@ -1535,7 +1568,7 @@ function renderBlock(
   sentenceMapFor?: (globalIdx: number, text: string, translation: string) => SentenceMap | null,
   getTokenPressHandler?: (globalIdx: number) => (range: { start: number; end: number } | null) => void,
   lineGrids?: Record<number, GridLine[]>,
-  getLineGridHandler?: (globalIdx: number) => (lines: GridLine[]) => void,
+  getLineGridHandler?: (globalIdx: number, block: ContentBlock) => (lines: GridLine[]) => void,
   firstLineIndent = false,
   plainText = false,
   upgradedBlocks?: ReadonlySet<number>,
@@ -1701,12 +1734,9 @@ function renderBlock(
             onOpenLink={onOpenLink}
             onTokenPress={getTokenPressHandler?.(globalIdx)}
             clearTokenHighlightOnDismiss
-            // Only wire the line-grid reporter when the side-by-side
-            // translation column consumes it. Otherwise every block's native
-            // paragraph still reports its grid and each land triggers a
-            // wasted setLineGrids → full reader re-render, even though the
-            // stacked render never reads it (perf + fewer settle flashes).
-            onLineGrid={translationSideBySide ? getLineGridHandler?.(globalIdx) : undefined}
+            // Reports source geometry even with translation stacked below it.
+            // In the stacked case the handler only writes a ref.
+            onLineGrid={getLineGridHandler?.(globalIdx, block)}
             textAlign={block.align}
             leadingIndent={firstLineIndent && !block.align && block.type === 'paragraph'}
             textScale={scale * headingFactor}

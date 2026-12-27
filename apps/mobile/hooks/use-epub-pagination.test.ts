@@ -107,6 +107,30 @@ it('offers the measured next-page sentence without navigation or progress writes
   } finally { vi.unstubAllGlobals(); }
 });
 
+it('keeps fixed source-page geometry mounted across translation and split changes', async () => {
+  const send = vi.fn(async (url: string) => url.endsWith('/translate_array')
+    ? Response.json({ translated_texts: ['one', 'two'] }) : Response.json({ results: [] }));
+  vi.stubGlobal('fetch', send);
+  try {
+    const fixture = [paragraph('uno.'), paragraph('dos.')];
+    const { result, rerender, unmount } = renderHook(({ showTranslation, translationSplit }) => useEpubPagination({
+      text: '', resetKey: 'fixed-page-geometry', preParsedBlocks: fixture, singlePage: true, l1Code: 'en', l2Code: 'es', showTranslation, translationSplit,
+    }), { initialProps: { showTranslation: false, translationSplit: 0.6 } });
+    await waitFor(() => expect(result.current.visibleBlocks).toHaveLength(2));
+    const nonce = result.current.measureNonce;
+    const blocks = result.current.visibleBlocks;
+    rerender({ showTranslation: true, translationSplit: 0.7 });
+    expect(result.current.hasMeasured).toBe(true);
+    expect(result.current.measureNonce).toBe(nonce);
+    expect(result.current.visibleBlocks).toBe(blocks);
+    rerender({ showTranslation: false, translationSplit: 0.6 });
+    expect(result.current.hasMeasured).toBe(true);
+    expect(result.current.measureNonce).toBe(nonce);
+    expect(result.current.visibleBlocks).toBe(blocks);
+    unmount();
+  } finally { vi.unstubAllGlobals(); }
+});
+
 it('keeps the current reader page original-only as a guest, resumes on login and clears on logout',async()=>{
   const send=vi.fn(async(url:string)=>url.endsWith('/translate_array')
     ? Response.json({translated_texts:['one']}) : Response.json({results:[[]]}));

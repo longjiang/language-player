@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { readerSpeechScrollTarget, readerSpeechSentences, readerSpeechFirstSentences, readerSpeechHighlightRange, useReaderPlayback, type ReaderSpeechCallbacks, type ReaderSpeechPage, type ReaderSpeechSession } from './reader-playback';
+import { readerSpeechViewport, readerSpeechLineBounds, readerSpeechScrollTarget, readerSpeechSentences, readerSpeechFirstSentences, readerSpeechHighlightRange, useReaderPlayback, type ReaderSpeechCallbacks, type ReaderSpeechPage, type ReaderSpeechSession } from './reader-playback';
 
 function setup(session?: ReaderSpeechSession) {
   const speak = vi.fn((_text: string, _code: string, _rate?: number, _callbacks?: ReaderSpeechCallbacks) => session);
@@ -281,6 +281,21 @@ describe('quiet read-aloud scrolling', () => {
   it('centers at the upper and lower edges', () => {
     expect(readerSpeechScrollTarget(1050, 100, 1000, 1000)).toBe(600);
     expect(readerSpeechScrollTarget(1900, 50, 1000, 1000)).toBe(1425);
+  });
+  it('computes the comfort zone above the controls and leaves room for the last line', () => {
+    const { visible, tail } = readerSpeechViewport(640, 130, 240, 1300);
+    expect(visible).toBe(530);
+    expect(tail).toBe(375);
+    const target = readerSpeechScrollTarget(1270, 30, 660, visible, 1300 + tail - 640);
+    expect(target).toBe(1020);
+    expect(1270 + 30 - target!).toBeLessThan(visible);
+    expect(readerSpeechViewport(640, 240, 240, 300)).toEqual({ visible: 640, tail: 0 });
+  });
+  it('uses actual source line offsets rather than translation height or uniform character widths', () => {
+    const lines = [{ y: 0, height: 24, start: 0, end: 9 }, { y: 24, height: 24, start: 9, end: 40 }, { y: 48, height: 24, start: 40, end: 49 }];
+    expect(readerSpeechLineBounds(lines, { start: 8, end: 10 }, 49)).toEqual({ top: 0, height: 48 });
+    expect(readerSpeechLineBounds(lines, { start: 35, end: 39 }, 49)).toEqual({ top: 24, height: 24 });
+    expect(readerSpeechLineBounds([], { start: 35, end: 39 }, 49)).toBeNull();
   });
   it('does not repeatedly center oversized text', () => {
     expect(readerSpeechScrollTarget(200, 900, 0, 1000)).toBeNull();

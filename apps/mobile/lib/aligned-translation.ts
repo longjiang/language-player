@@ -29,6 +29,9 @@ export type TextLayoutLine = TextLayoutEvent['nativeEvent']['lines'][number];
  * reports the per-line ascent on both platforms).
  */
 export interface GridLine {
+  /** Optional UTF-16 source range supplied by the plain text renderer. */
+  start?: number;
+  end?: number;
   y: number;
   height: number;
   ascender: number;

@@ -7,6 +7,11 @@ it('keeps the current source/translation speech range on pause and gates auto-sc
  expect(range).not.toContain('playback.state?.playing');
  const scroll=source.slice(source.indexOf('const activeSpeechGlobalIndex'),source.indexOf('const speechControls'));
  expect(scroll).toContain('if (!playback.state?.playing || activeSpeechGlobalIndex < 0');
+ expect(scroll).toContain('sourceLineGridsRef.current.get(block)');
+ expect(scroll).toContain('speechGeometryRef.current');
+ expect(scroll).not.toMatch(/}, \[.*(?:pageOverflow|lineGrids|speechTail|speechColumnHeight|speechViewportHeight).*\]\)/);
+ expect(source).toContain('onLineGrid={getLineGridHandler?.(globalIdx, block)}');
+ expect(source).toContain('if (!sideBySideRef.current) return');
  expect(source).toContain("...(speechRange ? [{ ...speechRange, type: 'speech' as const }] : [])");
  expect(source).toContain('[speechRange?.start,lookupOffset]');
  expect(source).toContain('highlights={trHighlightRanges}');

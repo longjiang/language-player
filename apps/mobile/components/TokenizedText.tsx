@@ -1,3 +1,4 @@
+import type { TextLayoutEventData, NativeSyntheticEvent as ReaderLayoutEvent } from 'react-native';
 import { anchorMobileReaderContext } from '@/lib/saved-source-navigation';
 import React, { memo, useEffect, useState, useRef, useMemo, useCallback } from 'react';
 import { View, Text, Animated, Alert } from 'react-native';
@@ -43,7 +44,7 @@ import { computeRubyLayout, typeFaceFontFamily, useMobileRubyColors } from '@/li
 import { isSavedQuizBlank } from '@/lib/quiz-blanking';
 import { getWordDifficulty, type WordDifficulty } from '@/lib/word-difficulty';
 import { PlainTokenSpan, RubyTextParagraphBlock, RubyTokenFlat, RubyTokenSpan, type ParagraphRun, type ParagraphTapAction, type PressWordHandler } from '@/components/tokenized-text-spans';
-import type { GridLine } from '@/lib/aligned-translation';
+import { lineOffsets, type GridLine } from '@/lib/aligned-translation';
 import { logPhoneticsSummary, logRubyRenderPath, logRenderedTokens, scheduleTreeLog } from '@/lib/tokenized-text-log';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useSettingsContext } from '@/contexts/SettingsContext';
@@ -297,6 +298,12 @@ function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTe
   );
   const blankMarkers = inlineContext.blankMarkers;
   const text = inlineContext.cleanText;
+  const reportPlainLineGrid = useCallback((event: ReaderLayoutEvent<TextLayoutEventData>) => {
+    if (!onLineGrid) return;
+    const lines = event.nativeEvent.lines;
+    const offsets = lineOffsets(rawText, lines);
+    onLineGrid(lines.map((l, i) => ({ y: l.y, height: l.height, ascender: l.ascender, ...offsets[i] })));
+  }, [onLineGrid, rawText]);
   const [selectedNote, setSelectedNote] = useState<SubtitleNoteMarker | null>(null);
   const [rawTokens, setTokens] = useState<LemmatizedToken[]>(preloadedTokens ?? []);
   const tokens = useMemo(() => splitFootnotes(rawTokens), [rawTokens]);
@@ -1951,7 +1958,7 @@ function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTe
         ) : (
           /* Word-replace or no-phonetics mode: plain inline Text.
              Line-height is controlled by the `leading` prop (default: relaxed). */
-          <Text lang={glyphLang} testID={testID} style={[textStyle, leadingRatio ? { lineHeight: Math.round(textStyle.fontSize! * leadingRatio) } : undefined]} className={textColor} onTextLayout={onLineGrid ? (e) => onLineGrid(e.nativeEvent.lines.map((l) => ({ y: l.y, height: l.height, ascender: l.ascender }))) : undefined}>
+          <Text lang={glyphLang} testID={testID} style={[textStyle, leadingRatio ? { lineHeight: Math.round(textStyle.fontSize! * leadingRatio) } : undefined]} className={textColor} onTextLayout={onLineGrid ? reportPlainLineGrid : undefined}>
             {(() => {
               let wordIndexSoFar = 0;
               // SPEC-082 Task 5: first-line indent (U+3000 = 1 em).
@@ -2127,6 +2134,7 @@ function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTe
         testID={testID}
         className={textColor}
         style={[textStyle, fallbackStyle, { opacity: pulseAnim }]}
+        onTextLayout={onLineGrid ? reportPlainLineGrid : undefined}
       >
         {plainSpeechText(text)}
       </Animated.Text>
@@ -2177,12 +2185,13 @@ function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTe
         popupEnabled={false}
         onPressWord={() => {}}
         onReveal={() => {}}
+        onLineGrid={onLineGrid}
       />
     );
     const spacing = alignWithActionMenu && transcriptSpacing(plainRubyLayout, plainRuns);
     return spacing ? <View style={spacing}>{paragraph}</View> : paragraph;
   }
-  return <Text lang={glyphLang} testID={testID} className={textColor} style={[textStyle, fallbackStyle]}>{plainSpeechText(plainText, leadingIndent ? 1 : 0)}</Text>;
+  return <Text lang={glyphLang} testID={testID} className={textColor} style={[textStyle, fallbackStyle]} onTextLayout={onLineGrid ? reportPlainLineGrid : undefined}>{plainSpeechText(plainText, leadingIndent ? 1 : 0)}</Text>;
 }
 
 // Memoized export: the reader re-renders its whole page on every scroll-window

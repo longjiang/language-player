@@ -83,6 +83,28 @@ type Pending = { from: number; direction: -1 | 1; playing: boolean; preparing: b
 export const MAX_AUTOMATIC_READER_PAGES = 10;
 type Speak = (text: string, code: string, rate?: number, callbacks?: ReaderSpeechCallbacks) => ReaderSpeechSession | void;
 
+/** Reader chrome may already have an in-flow/reserved strip. Count only the
+ * part overlapping the actual scroll viewport. A temporary tail on long
+ * speech pages gives the final line room to reach the comfort zone. */
+export function readerSpeechViewport(viewport: number, reservedBottom: number, overlayTopFromBottom: number, contentHeight: number) {
+  const obstruction = Math.max(0, overlayTopFromBottom - reservedBottom);
+  const visible = Math.max(0, viewport - obstruction);
+  const tail = visible > 0 && contentHeight > visible
+    ? Math.ceil(Math.max(0, viewport - contentHeight) + obstruction + visible / 2)
+    : 0;
+  return { visible, tail };
+}
+
+/** Natural Reading source lines: prefer exact offsets when the renderer
+ * supplies them; otherwise use the measured line grid (native ruby). */
+export function readerSpeechLineBounds(lines: readonly { y: number; height: number; start?: number; end?: number }[], range: { start: number; end: number }, length: number) {
+  if (!lines.length || length <= 0) return null;
+  const exact = lines.filter(line => line.start !== undefined && line.end !== undefined && line.start < range.end && line.end > range.start);
+  const first = exact[0] ?? lines[Math.min(lines.length - 1, Math.floor(range.start / length * lines.length))]!;
+  const last = exact[exact.length - 1] ?? lines[Math.min(lines.length - 1, Math.floor(Math.max(range.start, range.end - 1) / length * lines.length))]!;
+  return { top: first.y, height: last.y + last.height - first.y };
+}
+
 /** Center only on crossing the comfort zone; return null for no scroll. */
 export function readerSpeechScrollTarget(top: number, height: number, scroll: number, viewport: number, maxScroll = Infinity): number | null {
   if (viewport <= 0 || height <= 0) return null;

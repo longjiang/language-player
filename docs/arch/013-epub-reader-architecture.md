@@ -841,6 +841,18 @@ unmounts). This preserves the same bottom offset and thumbnail rail clearance
 for regular EPUB and fixed-layout EPUB/PDF Text View. The web group already
 stops outgoing click propagation. See SPEC-085 §5 and SPEC-150.
 
+### Speech auto-follow geometry (2026-12-26)
+Native paginated Text View records current block positions through `onLayout`
+and source line grids independently of stacked/side-by-side translations.
+Web reads the highlighted source DOM rectangles at sentence advancement. Both
+calculate the comfort zone from the scroll viewport minus overlapping reader
+controls; a speech-session-only trailing spacer permits the last sentence to
+clear the overlay without affecting pagination. Geometry callbacks/resize
+observers update measurements only, never initiate an additional scroll.
+The native single-source-page paginator bypasses normal translation/split
+page-break invalidation so toggling translation does not unmount its reader.
+See SPEC-150.
+
 ### Mobile file handling — UNIMPLEMENTED (removed)
 > **Status: unimplemented / removed.** The OS file-open feature was implemented
 > in `6ec2de25` but **discarded** because a Release (TestFlight) build

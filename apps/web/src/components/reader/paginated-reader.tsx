@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, 
 import { OCR_RERECOGNIZE_LIMIT, type LemmatizedToken, type SavedWordContext } from '@langplayer/shared';
 import { useT } from '@/hooks/use-t';
 import { useSpeech } from '@/hooks/use-speech';
-import { useReaderPlayback, readerSpeechScrollTarget, readerSpeechSentences, readerSpeechHighlightRange, type ReaderPlayback } from '@langplayer/utils';
+import { useReaderPlayback, readerSpeechViewport, readerSpeechScrollTarget, readerSpeechSentences, readerSpeechHighlightRange, type ReaderPlayback } from '@langplayer/utils';
 import { ReaderPlaybackBlockContext } from './reader-playback-context';
 import { useGlyphLang } from '@/hooks/use-glyph-lang';
 import { useSettingsContext } from '@/providers/settings-provider';
@@ -294,6 +294,9 @@ export function PaginatedReader({
   } : internal;
 
   const readerChromeRef = useRef<HTMLDivElement>(null);
+  const speechBarRef = useRef<HTMLDivElement>(null);
+  const [speechTail, setSpeechTail] = useState(0);
+  const lastSpeechFollowRef = useRef<string | null>(null);
   const [readerChromeHeight, setReaderChromeHeight] = useState(0);
   useEffect(() => {
     const element = readerChromeRef.current;
@@ -338,7 +341,10 @@ export function PaginatedReader({
   }, [updateSpeechPage, pager.page, speechPageBlocks, speechPageReady, textPending, nextPageFirstSentences, pager.hasPrev, pager.hasNext, pager.prevPage, pager.nextPage, prepareSpeechPage]);
   useEffect(() => () => detachSpeechPage(), [detachSpeechPage]);
   useEffect(() => {
+    if (!playback.state) { lastSpeechFollowRef.current = null; return; }
     if (playback.waiting || !playback.state?.playing || playback.state.page !== pager.page) return;
+    const key = `${pager.page}:${playback.state.id}`;
+    if (lastSpeechFollowRef.current === key) return;
     const raf = requestAnimationFrame(() => {
       const viewport = pager.viewportRef.current;
       const active = viewport?.querySelector<HTMLElement>('[data-reader-speech-active]');
@@ -350,7 +356,12 @@ export function PaginatedReader({
         height: Math.max(...rects.map(rect => rect.bottom)) - Math.min(...rects.map(rect => rect.top)),
       } : active.getBoundingClientRect();
       const bounds = viewport.getBoundingClientRect();
-      const target = readerSpeechScrollTarget(rect.top - bounds.top + viewport.scrollTop, rect.height, viewport.scrollTop, viewport.clientHeight, viewport.scrollHeight - viewport.clientHeight);
+      const bar = speechBarRef.current?.getBoundingClientRect();
+      const chrome = chromeVisible ? readerChromeRef.current?.getBoundingClientRect() : undefined;
+      const overlap = Math.max(0, bar ? bounds.bottom - bar.top + 8 : 0, chrome ? bounds.bottom - chrome.top : 0);
+      const visible = Math.max(0, viewport.clientHeight - overlap);
+      lastSpeechFollowRef.current = key;
+      const target = readerSpeechScrollTarget(rect.top - bounds.top + viewport.scrollTop, rect.height, viewport.scrollTop, visible, viewport.scrollHeight - viewport.clientHeight);
       if (target !== null) viewport.scrollTo({ top: target, behavior: 'smooth' });
     });
     return () => cancelAnimationFrame(raf);
@@ -460,6 +471,36 @@ export function PaginatedReader({
   // offset), and a click that follows a drag is suppressed so flicking
   // across a link never navigates.
   const dragRef = useRef<HTMLDivElement>(null);
+  const speechActive = !!playback.state;
+  // Read real rectangles after any lazy translation, resize, font or image
+  // reflow. These observers only update clearance; follow remains sentence-
+  // driven, and live DOM range positions are read at that time.
+  useEffect(() => {
+    if (!speechActive) { setSpeechTail(0); return; }
+    const viewport = pager.viewportRef.current;
+    const column = dragRef.current;
+    const bar = speechBarRef.current;
+    if (!viewport || !column || !bar) return;
+    const measure = () => {
+      const bounds = viewport.getBoundingClientRect();
+      const chrome = chromeVisible ? readerChromeRef.current?.getBoundingClientRect() : undefined;
+      const overlap = Math.max(0, bounds.bottom - bar.getBoundingClientRect().top + 8, chrome ? bounds.bottom - chrome.top : 0);
+      // The centered column has min-height:100%; use its children's actual
+      // extent for short pages instead of counting blank centered space.
+      const children = Array.from(column.children).map(child => child.getBoundingClientRect()).filter(rect => rect.height > 0);
+      const height = children.length ? Math.max(...children.map(r => r.bottom)) - Math.min(...children.map(r => r.top)) : 0;
+      const geometry = readerSpeechViewport(viewport.clientHeight, 0, overlap, Math.max(height, column.scrollHeight > viewport.clientHeight ? column.scrollHeight : 0));
+      setSpeechTail(geometry.tail);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(viewport);
+    observer.observe(column);
+    observer.observe(bar);
+    if (readerChromeRef.current) observer.observe(readerChromeRef.current);
+    for (const child of Array.from(column.children)) observer.observe(child);
+    return () => observer.disconnect();
+  }, [speechActive, pager.viewportRef, pager.page, chromeVisible, speechBarBottom, showTranslation]);
   const pagerActionsRef = useRef({ hasPrev: pager.hasPrev, hasNext: pager.hasNext, prevPage, nextPage });
   pagerActionsRef.current = { hasPrev: pager.hasPrev, hasNext: pager.hasNext, prevPage, nextPage };
 
@@ -807,10 +848,11 @@ export function PaginatedReader({
             })
           )}
         </div>
+        {speechActive && speechTail > 0 && <div aria-hidden="true" style={{ height: speechTail }} />}
       </div>
 
       {playback.state && (
-        <div className="absolute inset-x-0 z-30 flex justify-center pointer-events-none" style={{ bottom: speechBarBottom }}>
+        <div ref={speechBarRef} className="absolute inset-x-0 z-30 flex justify-center pointer-events-none" style={{ bottom: speechBarBottom }}>
           <ReaderSpeechPlaybackBar mediaControlsEnabled={!speechSettingsOpen} language={l2.code} playback={playback} onSettings={() => changeSpeechSettingsOpen(true)} />
         </div>
       )}

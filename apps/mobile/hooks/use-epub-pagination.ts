@@ -1153,7 +1153,10 @@ export function useEpubPagination({
   // ── Non-lazy readers: invalidate measurements when translation is toggled
   // or the committed side-by-side split changes (SPEC-082 Task 3) ──
   useEffect(() => {
-    if (estimate || !blocks) return;
+    // A fixed PDF/illustrated EPUB source page has no calculated page breaks.
+    // Its live layout reports new geometry; remounting its ScrollView on a
+    // translation toggle would discard the user's scroll position (SPEC-150).
+    if (estimate || singlePage || !blocks) return;
     const key = `${showTranslation ? 1 : 0}:${translationSplit}`;
     if (layoutKeyRef.current === key) return;
     layoutKeyRef.current = key;
@@ -1169,7 +1172,7 @@ export function useEpubPagination({
     // the hidden measuring window must remount to report them again — a reused
     // measuring view only re-fires onLayout for blocks whose layout changed.
     setMeasureNonce(n => n + 1);
-  }, [estimate, blocks, showTranslation, translationSplit]);
+  }, [estimate, singlePage, blocks, showTranslation, translationSplit]);
 
   // Cancel a pending measurement rAF on unmount.
   useEffect(() => {

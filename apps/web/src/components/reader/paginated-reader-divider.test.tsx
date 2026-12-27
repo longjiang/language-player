@@ -134,6 +134,45 @@ it('shows a busy ring around the still-clickable Pause button and clears it on p
   expect(screen.getByTestId('speech-range').textContent).toBe('none');
 });
 
+it('centers the active line above the speech overlay and never follows layout-only reflow', () => {
+  const observers: Array<() => void> = [];
+  vi.stubGlobal('ResizeObserver', class {
+    constructor(callback: () => void) { observers.push(callback); }
+    observe() {}
+    disconnect() {}
+  });
+  mocks.speak.mockImplementation(() => ({ pause: () => true, resume: () => true, cancel: vi.fn() }));
+  function ActiveText() {
+    const block = useContext(ReaderPlaybackBlockContext);
+    return <div data-reader-speech-active={block?.active || undefined}>
+      <button onClick={() => block?.start()}>Start follow test</button>
+      <span data-testid="follow-mark" data-reader-speech-range={block?.active || undefined}>Hola mundo.</span>
+    </div>;
+  }
+  const { container } = render(<PaginatedReader blocks={[]} onLemmatize={async () => []}
+    onPageTranslate={async () => ({})} l1={{ code: 'en' }} l2={{ code: 'es' }} ctx={{}}
+    immersive chromeVisible={false} renderBlock={() => <ActiveText />} renderMeasureBlock={() => null} />);
+  const mark = screen.getByTestId('follow-mark');
+  const viewport = mark.parentElement!.parentElement!.parentElement!;
+  const rect = (top: number, height: number) => ({ top, bottom: top + height, height, left: 0, right: 375, width: 375 } as DOMRect);
+  Object.defineProperty(viewport, 'clientHeight', { value: 640 });
+  Object.defineProperty(viewport, 'scrollHeight', { value: 1400 });
+  viewport.getBoundingClientRect = () => rect(0, 640);
+  viewport.scrollTo = vi.fn();
+  let top = 500;
+  mark.getClientRects = () => [rect(top, 50)] as unknown as DOMRectList;
+  fireEvent.click(screen.getByRole('button', { name: 'Start follow test' }));
+  const bar = container.querySelector<HTMLElement>('.absolute.inset-x-0.z-30')!;
+  bar.getBoundingClientRect = () => rect(450, 50);
+  act(() => vi.advanceTimersByTime(40));
+  expect(viewport.scrollTo).toHaveBeenCalledTimes(1);
+  expect(viewport.scrollTo).toHaveBeenCalledWith({ top: 304, behavior: 'smooth' });
+  top = 700;
+  act(() => { observers.forEach(callback => callback()); vi.advanceTimersByTime(40); });
+  expect(viewport.scrollTo).toHaveBeenCalledTimes(1);
+  fireEvent.click(screen.getByRole('button', { name: 'action.close' }));
+});
+
 it('starts the first sentence from the bottom-bar Play shortcut and restores the shortcut after Close', () => {
   const session = {pause:vi.fn(()=>true),resume:vi.fn(()=>true),cancel:vi.fn()};
   mocks.speak.mockImplementation(()=>session);
