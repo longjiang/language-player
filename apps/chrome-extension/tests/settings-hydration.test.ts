@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createSettingsV2, normalizeSettingsV2, type SettingsV2 } from '@langplayer/shared';
+import { createSettingsV2, normalizeSettingsV2, overlaySettings, type SettingsChange, type SettingsV2 } from '@langplayer/shared';
 
 const api = vi.hoisted(() => ({ fetch: vi.fn() }));
 vi.mock('../src/auth', () => ({ authorizedFetch: api.fetch }));
@@ -23,7 +23,15 @@ function richSettings() {
   for (const code of ['en', 'ja', 'zh', 'fr', 'ko', 'it']) s.l2[code] = clone(s.l2.es!);
   return s;
 }
-const writes = () => api.fetch.mock.calls.filter(c => c[1]?.method === 'PUT');
+function applyPatch(owner: string, body: string) {
+  const changes: SettingsChange[] = JSON.parse(body).changes;
+  const settings_v2 = overlaySettings(remote[owner] ?? createSettingsV2(), changes);
+  remote[owner] = settings_v2;
+  return { ok: true, json: async () => ({
+    settings_v2, outcomes: changes.map(c => ({ ...c, status: 'applied' })),
+  }) };
+}
+const writes = () => api.fetch.mock.calls.filter(c => c[1]?.method === 'PATCH');
 const pending = (owner = 'a') => storage[`lp_settings_pending:${owner}`] ?? [];
 async function changeAuth(id: string | null) {
   const previous = storage.lpv_auth;
@@ -58,9 +66,8 @@ beforeEach(() => {
   vi.stubGlobal('crypto', { randomUUID: (() => { let n = 0; return () => `edit-${++n}`; })() });
   api.fetch.mockImplementation(async (_url, init, owner, onDispatch) => {
     if (storage.lpv_auth?.userId !== owner || (onDispatch && !onDispatch())) return null;
-    if (init?.method === 'PUT') {
-      remote[owner] = JSON.parse(init.body).settings_v2;
-      return { ok: true };
+    if (init?.method === 'PATCH') {
+      return applyPatch(owner, init.body);
     }
     return response(remote[owner] ?? null);
   });
@@ -115,8 +122,8 @@ describe('extension settings hydration safety (SPEC-135)', () => {
       expect(Object.keys(merged.l2)).toHaveLength(7);
       expect(merged.l2.es?.speech.readerVoiceId).toBe(voiceId);
       const sent = JSON.parse(writes()[0]![1].body);
-      expect(sent.updatedAt).toBe(Date.parse(sent.settings_v2.ts));
-      expect(sent.deviceId).toMatch(/^d_/);
+      expect(sent.settings_v2).toBeUndefined();
+      expect(sent.changes).toEqual([expect.objectContaining({ path: ['playback', 'smoothScroll'], value: true })]);
       expect(writes()[0]![2]).toBe('a');
     },
   );
@@ -147,7 +154,7 @@ describe('extension settings hydration safety (SPEC-135)', () => {
     expect(Object.keys(remote.a!.l2)).toHaveLength(7);
   });
 
-  it('keeps failed PUT and automatically retries with a fresh cloud base', async () => {
+  it('keeps failed PATCH and automatically retries with a fresh cloud base', async () => {
     const { mutateSettings, hydrateSettings } = await import('../src/settings-v2');
     await mutateSettings({ playback: { smoothScroll: true } });
     api.fetch.mockImplementationOnce(async () => response(remote.a)).mockResolvedValueOnce(failed);
@@ -162,7 +169,7 @@ describe('extension settings hydration safety (SPEC-135)', () => {
     expect(remote.a?.playback.smoothScroll).toBe(true);
   });
 
-  it('retains an intent when a legacy PUT returns 200 but LWW did not apply it', async () => {
+  it('retains an intent when PATCH returns 200 without acknowledging the edit', async () => {
     const { mutateSettings, hydrateSettings } = await import('../src/settings-v2');
     await mutateSettings({ playback: { smoothScroll: true } });
     api.fetch.mockImplementationOnce(async () => response(remote.a)).mockResolvedValueOnce({ ok: true });
@@ -219,7 +226,7 @@ describe('extension settings hydration safety (SPEC-135)', () => {
     let finish!: () => void;
     api.fetch.mockImplementationOnce(async () => response(remote.a)).mockImplementationOnce(
       (_url, init) => new Promise(resolve => {
-        finish = () => { remote.a = JSON.parse(init.body).settings_v2; resolve({ ok: true }); };
+        finish = () => { resolve(applyPatch('a', init.body)); };
       }),
     );
     const flushing = hydrateSettings();

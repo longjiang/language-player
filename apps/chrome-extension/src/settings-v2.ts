@@ -4,7 +4,7 @@
  * The extension used to keep its own flat keys (`extensionDisplaySettings`,
  * `showPhonetics`, `textSizePx`, …) with no account sync. It now stores the same
  * `SettingsV2` blob web/mobile use, under the same `lp_settings` key, and syncs
- * it through `GET/PUT /user-settings`. Migration/hydration are read-only on
+ * it through `GET/PATCH /user-settings`. Migration/hydration are read-only on
  * the server; account-scoped explicit leaf edits are reconciled against a
  * confirmed cloud read before any write (SPEC-135, 2026-12-27).
  *
@@ -17,13 +17,14 @@
  */
 
 import {
+  settingsChanges, settingsEditTime, type SettingsChange,
   createSettingsV2,
   normalizeSettingsV2,
   L2_DEFAULTS,
   type SettingsV2,
   type L2Settings,
 } from '@langplayer/shared';
-import { fetchSettingsBlob, putSettingsBlob } from './user-settings';
+import { fetchSettingsBlob, patchSettingsFields } from './user-settings';
 import { log, logwarn } from './i18n';
 
 const STORAGE_KEY = 'lp_settings';
@@ -35,7 +36,7 @@ const SYNC_RETRY_MS = 30_000;
 // L2 keys are resolved against the actual base when applied.
 type DeepPartial<T> = T extends object ? { [K in keyof T]?: DeepPartial<T[K]> } : T;
 export type SettingsPatch = DeepPartial<Omit<SettingsV2, 'v' | 'ts'>>;
-type PendingEdit = { id: string; patch: SettingsPatch };
+type PendingEdit = { at?: number; id: string; patch: SettingsPatch };
 type Owner = string | null;
 type Session = { owner: Owner; generation: number };
 const pendingKey = (owner: string) => `lp_settings_pending:${owner}`;
@@ -389,24 +390,27 @@ async function syncAccount(session: Session): Promise<void> {
         // Stamp the reconciled *explicit* edit, not defaults or restoration.
         next.ts = new Date().toISOString();
         if (!await persistLocal(session, next, l2)) return null;
-        return { pending, next };
+        const changes: SettingsChange[] = [];
+        const sent: PendingEdit[] = [];
+        // Upgrade pre-PATCH pending IDs once, before their first dispatch.
+        if (pending.some(edit => !edit.at)) {
+          for (const edit of pending) edit.at ??= settingsEditTime();
+          await chrome.storage.local.set({ [pendingKey(owner)]: pending });
+        }
+        for (const edit of pending) {
+          const batch = settingsChanges(edit.patch, undefined, edit.at, edit.id);
+          if (changes.length + batch.length > 256) break;
+          changes.push(...batch);
+          sent.push(edit);
+        }
+        return { pending: sent, changes };
       });
       if (!work || !await ownsSession(session)) return;
-      const ok = await putSettingsBlob(owner, work.next as unknown as Record<string, unknown>,
-        () => currentSession(session));
+      const actual = normalized(await patchSettingsFields(owner, work.changes,
+        () => currentSession(session)));
       if (!await ownsSession(session)) return;
-      log('[LP Extension] settings: PUT explicit pending edits', { ok, count: work.pending.length });
-      if (!ok) {
-        scheduleSync(owner, SYNC_RETRY_MS);
-        return;
-      }
-      // The legacy endpoint returns HTTP 200 even when LWW rejects an older
-      // write. Verify the actual explicit intent, never discard a queue on
-      // transport success alone. This also retains work if the read fails.
-      const confirmed = await fetchSettingsBlob(owner);
-      if (!await ownsSession(session)) return;
-      const actual = confirmed.status === 'existing' ? normalized(confirmed.blob) : null;
-      if (!actual || JSON.stringify(applyEdits(actual, work.pending)) !== JSON.stringify(actual)) {
+      log('[LP Extension] settings: PATCH pending edits', { ok: !!actual, count: work.changes.length });
+      if (!actual) {
         scheduleSync(owner, SYNC_RETRY_MS);
         return;
       }
@@ -451,7 +455,7 @@ export async function mutateSettings(
     if (!await ownsSession(session)) return createSettingsV2(await readActiveL2());
     try {
       const base = await readLocal(session);
-      const edit = { id: crypto.randomUUID(), patch };
+      const edit = { id: crypto.randomUUID(), at: settingsEditTime(), patch };
       const next = applyEdits(base, [edit]);
       const pending = session.owner ? [...await readPending(session.owner), edit] : undefined;
       if (await persistLocal(session, next, l2Code ?? await readActiveL2(), pending) && session.owner) {

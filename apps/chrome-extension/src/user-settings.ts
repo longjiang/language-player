@@ -1,10 +1,10 @@
 /**
  * Authenticated settings transport (SPEC-135 EXT-30). Only the settings module
- * may reconcile/write the full row until the atomic leaf-patch API lands.
+ * may dispatch explicit field edits.
  */
 import { authorizedFetch } from './auth';
 import { API_BASE } from './api-config';
-import { getOrCreateDeviceId } from '@langplayer/utils';
+import { acknowledgesSettings, type SettingsChange, type SettingsV2 } from '@langplayer/shared';
 
 export type SettingsBlobRead =
   | { status: 'existing'; blob: Record<string, unknown> }
@@ -31,26 +31,20 @@ export async function fetchSettingsBlob(owner: string): Promise<SettingsBlobRead
 
 /** Only a settings reconciliation based on a confirmed GET may call this.
  * The transport checks owner again on both original and refreshed dispatch. */
-export async function putSettingsBlob(
-  owner: string, blob: Record<string, unknown>, isCurrent: () => boolean,
-): Promise<boolean> {
+export async function patchSettingsFields(
+  owner: string, changes: SettingsChange[], isCurrent: () => boolean,
+): Promise<SettingsV2 | null> {
   try {
-    const updatedAt = Date.parse(String(blob.ts ?? ''));
-    if (!Number.isFinite(updatedAt) || updatedAt <= 0 || !isCurrent()) return false;
-    const deviceId = await getOrCreateDeviceId({
-      async getItem(key) {
-        const stored = await chrome.storage.local.get(key);
-        return typeof stored[key] === 'string' ? stored[key] : null;
-      },
-      async setItem(key, value) { await chrome.storage.local.set({ [key]: value }); },
-    });
+    if (!changes.length || !isCurrent()) return null;
     const res = await authorizedFetch(`${API_BASE}/user-settings`, {
-      method: 'PUT',
+      method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ settings_v2: blob, updatedAt, deviceId }),
+      body: JSON.stringify({ owner, changes }),
     }, owner, isCurrent);
-    return !!res?.ok;
+    if (!res?.ok) return null;
+    const body = await res.json();
+    return acknowledgesSettings(body, changes) ? body.settings_v2 : null;
   } catch {
-    return false;
+    return null;
   }
 }
