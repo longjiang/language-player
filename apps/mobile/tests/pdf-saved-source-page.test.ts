@@ -24,3 +24,17 @@ it('keeps a valid source page independent of the persisted resume and does not c
  expect(screen).toContain('sourceTarget.routeToken===savedSource');
  expect(screen).toContain('sourcePageHint={sourceForOpenPdf?.destination.pageHint}');
 });
+
+it('mounts ordinary illustrated EPUBs in original Page View, preserving explicit Clean Text and source-intent paths',()=>{
+ const source=readFileSync(new URL('../components/reader/PdfReaderPanel.tsx',import.meta.url),'utf8');
+ // Embedded text is a recognition fast path, not the default view.
+ expect(source).toContain('const [original, setOriginal] = useState(true);');
+ expect(source).toContain('const [currentPage, setCurrentPage] = useState(initialPage);');
+ expect(source).toContain('const previewPage = original ? currentPage : null;');
+ expect(source).toContain('if(!sourceQuote||sourceStarted.current)return;');
+ expect(source).toContain('setCurrentPage(sourcePageHint);setOriginal(false);void loadCleanText(sourcePageHint);');
+ expect(source).toContain('setOriginal(!original);');
+ const screen=readFileSync(new URL('../app/(tabs)/(reading)/epub.tsx',import.meta.url),'utf8');
+ expect(screen).toContain('key={JSON.stringify([epub.pdfDoc.id,sourceForOpenPdf?.routeToken])}');
+ expect(screen).toContain('sourceQuote={sourceForOpenPdf?.context.text}');
+});

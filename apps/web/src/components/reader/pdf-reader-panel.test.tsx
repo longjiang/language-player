@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { PdfReaderPanel } from './pdf-reader-panel';
+import type { FixedLayoutEpub } from '@/lib/fixed-layout-epub';
 
 const mocks = vi.hoisted(() => ({
   lookup: vi.fn(),
@@ -54,8 +55,9 @@ vi.mock('@/lib/pdf-book', () => ({
 vi.mock('@/lib/logger', () => ({ log: mocks.info, logerr: mocks.error }));
 vi.mock('@/lib/auth-tokens', () => ({ getAuthTokens: () => ({}) }));
 
-function panel(digest: string, chromeVisible: boolean) {
-  return <PdfReaderPanel data={new ArrayBuffer(0)} pageCount={3} outline={[]}
+function panel(digest: string, chromeVisible: boolean, options?: { fixedLayout?: FixedLayoutEpub; savedSourceQuote?: string }) {
+  return <PdfReaderPanel key={digest} data={new ArrayBuffer(0)} pageCount={3} outline={[]}
+    fixedLayout={options?.fixedLayout} savedSourceQuote={options?.savedSourceQuote}
     fileName="Test book" sourceId={digest} initialPage={2} l1={{ code: 'en', name: 'English' }}
     l2={{ code: 'es', name: 'Spanish' }} ctx={{}} onLemmatize={async () => []}
     onPageTranslate={async () => ({})} chromeVisible={chromeVisible} chromeInset={96} onOriginalChange={() => {}} overlayShown revealOverlay={() => {}} immersiveReserve={{ top: 0, bottom: 0 }} />;
@@ -118,6 +120,55 @@ it('ties the thumbnails to the toolbar in Page View and Text View', async () => 
   view.rerender(panel('9'.repeat(64), true));
   expect(current()?.getAttribute('aria-current')).toBe('page');
   expect(screen.queryByRole('button', { name: 'action.show_pages' })).toBeNull();
+});
+
+describe('illustrated EPUB ordinary opening and saved-source exception', () => {
+  function illustratedBook(): FixedLayoutEpub {
+    return {
+      pages: Array.from({ length: 3 }, (_, i) => ({
+        href: `page-${i + 1}.xhtml`,
+        width: 1200, height: 800,
+        layers: [{ path: `page-${i + 1}.jpg`, x: 0, y: 0 }],
+        embeddedText: `Texto ilustrado ${i + 1}. La lectora está atenta.`,
+      })),
+      renderPage: vi.fn(async () => 'data:image/png;base64,QQ=='),
+    };
+  }
+
+  it('opens the saved original spread even when embedded text is available and only toggles on request', async () => {
+    const fixedLayout = illustratedBook();
+    const view = render(panel('c'.repeat(64), true, { fixedLayout }));
+    await act(async () => {});
+    expect(screen.getByRole('button', { name: 'action.show_text' })).toBeTruthy();
+    expect(screen.queryByTestId('pdf-clean-text')).toBeNull();
+    expect(fixedLayout.renderPage).toHaveBeenCalledWith(2, expect.any(Number));
+    expect(mocks.lookup).not.toHaveBeenCalled();
+    expect(mocks.recognize).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'action.show_text' }));
+    await screen.findByText('Texto ilustrado 2. La lectora está atenta.');
+    fireEvent.click(screen.getByRole('button', { name: '2 / 3' }));
+    await screen.findByText('Texto ilustrado 3. La lectora está atenta.');
+    expect(screen.getByRole('button', { name: 'action.show_page' })).toBeTruthy();
+    expect(mocks.recognize).not.toHaveBeenCalled();
+
+    // A new book's keyed reader session starts in original view, not the
+    // previous book's explicitly selected Clean Text.
+    view.rerender(panel('d'.repeat(64), true, { fixedLayout: illustratedBook() }));
+    await act(async () => {});
+    expect(screen.getByRole('button', { name: 'action.show_text' })).toBeTruthy();
+    expect(screen.queryByTestId('pdf-clean-text')).toBeNull();
+  });
+
+  it('still uses embedded Clean Text for an explicit saved-word source quote', async () => {
+    render(panel('e'.repeat(64), true, {
+      fixedLayout: illustratedBook(),
+      savedSourceQuote: 'Texto ilustrado 2. La lectora está atenta.',
+    }));
+    await screen.findByText('Texto ilustrado 2. La lectora está atenta.');
+    expect(screen.getByRole('button', { name: 'action.show_page' })).toBeTruthy();
+    expect(mocks.recognize).not.toHaveBeenCalled();
+  });
 });
 
 describe('web PDF Show Text failure states', () => {
