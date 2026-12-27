@@ -914,9 +914,6 @@ export default function EpubReaderScreen() {
     }
     return (
       <View className="flex-1 bg-background">
-        <View className="px-4 py-5">
-          <Text className="text-xl font-bold text-foreground">{t('title.epub_reader')}</Text>
-        </View>
         {/* First enable (SPEC-130 § First enable): asks once per account whether
             the books already on this device are uploaded or removed. It renders
             nothing when there is nothing to decide, and records that answer. */}

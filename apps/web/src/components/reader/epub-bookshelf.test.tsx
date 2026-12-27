@@ -9,7 +9,7 @@ import type { ShelfItem } from '@langplayer/shared';
 
 vi.mock('next-auth/react', () => ({ useSession: () => ({ status: 'authenticated', data: { user: { id: 'fixture-owner' } } }) }));
 vi.mock('@/lib/shelf-sync', () => ({ bookCoverUrl: vi.fn(async () => '/preview.jpg') }));
-vi.mock('@/hooks/use-t', () => ({ useT: () => (key: string) => key }));
+vi.mock('@/hooks/use-t', () => ({ useT: () => (key: string, values?: { count?: number; limit?: number }) => key === 'msg.epub_shelf_quota_count' ? `${values?.count} / ${values?.limit}` : key }));
 vi.mock('next-intl', () => ({ useLocale: () => 'en' }));
 vi.mock('@/lib/language-data', () => ({
   displayLanguageName: () => 'Français',
@@ -122,6 +122,38 @@ describe('EpubBookshelf — online-only items', () => {
     renderShelf({ books: [localBook()], remoteBooks: [shelfItem()] });
     expect(screen.getAllByText('local-book').length).toBeGreaterThan(0);
     expect(screen.getAllByText('online-only-book').length).toBeGreaterThan(0);
+  });
+});
+
+describe('EpubBookshelf — empty-only heading and compact cloud quota', () => {
+  it('retains the populated filter and sort controls plus the loaded quota, but no redundant title', () => {
+    renderShelf({ books: [localBook()], cloudCapacity: { count: 12, limit: 200 } });
+    expect(screen.queryByRole('heading', { name: 'title.epub_reader' })).toBeNull();
+    const filter = screen.getByLabelText('placeholder.filter_books_metadata');
+    expect(screen.getByRole('combobox')).toBeTruthy();
+    expect(screen.getByTestId('ebook-cloud-quota').textContent).toBe('12 / 200');
+    fireEvent.change(filter, { target: { value: 'no such book' } });
+    expect(screen.getByText('msg.no_results')).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'title.epub_reader' })).toBeNull();
+    expect(screen.getByTestId('ebook-cloud-quota').textContent).toBe('12 / 200');
+  });
+
+  it('keeps the heading and quota only when this language has no actual shelf content', () => {
+    renderShelf({ books: [localBook({ language: 'ja' })], remoteBooks: [shelfItem({ l2: 'ja' })], cloudCapacity: { count: 0, limit: 200 } });
+    const title = screen.getByRole('heading', { name: 'title.epub_reader' });
+    expect(screen.queryByLabelText('placeholder.filter_books_metadata')).toBeNull();
+    expect(title.parentElement?.contains(screen.getByTestId('ebook-cloud-quota'))).toBe(true);
+    expect(screen.getByTestId('ebook-cloud-quota').textContent).toBe('0 / 200');
+  });
+
+  it('does not bring back the heading on an online-only device or while imports prepare', () => {
+    const onlineOnly = renderShelf({ remoteBooks: [shelfItem()] });
+    expect(screen.queryByRole('heading', { name: 'title.epub_reader' })).toBeNull();
+    expect(screen.queryByTestId('ebook-cloud-quota')).toBeNull();
+    onlineOnly.unmount();
+    renderShelf({ importing: [{ id: 1, fileName: 'pending.epub' }] });
+    expect(screen.queryByRole('heading', { name: 'title.epub_reader' })).toBeNull();
+    expect(screen.getByLabelText('placeholder.filter_books_metadata')).toBeTruthy();
   });
 });
 

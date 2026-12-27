@@ -51,11 +51,11 @@ const remoteBooks = [
   { sha256: 'foreign', title: 'Diego Rivera', kind: 'ebook', l2: 'fr' },
   { sha256: 'image', title: 'Diego Rivera', kind: 'image', l2: 'es' },
 ] as Props['remoteBooks'];
-function open() {
+function open(overrides: Partial<Props> = {}) {
   render(React.createElement(EpubBookshelf, {
     books: localBooks, remoteBooks, l2Code: 'es', l2Name: 'Spanish',
     loading: false, openingId: null, onOpenBook: vi.fn(),
-    onRemoveBook: vi.fn(), onRemoveBooks: vi.fn(), onAddBook: vi.fn(),
+    onRemoveBook: vi.fn(), onRemoveBooks: vi.fn(), onAddBook: vi.fn(), ...overrides,
   }));
   return screen.getByLabelText('placeholder.filter_books_metadata');
 }
@@ -117,4 +117,40 @@ it('sorts one combined native shelf by title, author and year through the menu',
   expect(cards().slice(0, 2)).toEqual(['local-a', 'remote-uno']);
   fireEvent.click(screen.getByRole('button', { name: 'sort.year' }));
   expect(cards().slice(0, 2)).toEqual(['remote-uno', 'local-a']); // newest publication first
+});
+
+describe('native ebook shelf heading', () => {
+  function renderState(overrides: Partial<Props>) {
+    return render(React.createElement(EpubBookshelf, {
+      books: [], remoteBooks: [], l2Code: 'es', l2Name: 'Spanish',
+      loading: false, openingId: null, onOpenBook: vi.fn(),
+      onRemoveBook: vi.fn(), onRemoveBooks: vi.fn(), onAddBook: vi.fn(), ...overrides,
+    }));
+  }
+  it('omits the heading for populated shelves, even when a filter matches nothing', () => {
+    const input = open();
+    expect(screen.queryByText('title.epub_reader')).toBeNull();
+    expect(screen.getByRole('button', { name: 'sort.title' })).toBeTruthy();
+    fireEvent.change(input, { target: { value: 'no result' } });
+    expect(screen.getByText('msg.no_results')).toBeTruthy();
+    expect(screen.queryByText('title.epub_reader')).toBeNull();
+  });
+  it('keeps the heading for an empty library or a library empty in this language', () => {
+    const empty = renderState({});
+    expect(screen.getByText('title.epub_reader')).toBeTruthy();
+    expect(screen.getByText('msg.epub_library_empty')).toBeTruthy();
+    empty.unmount();
+    renderState({ books: [localBooks[2]!] });
+    expect(screen.getByText('title.epub_reader')).toBeTruthy();
+    expect(screen.getByText('msg.epub_no_books_in_language')).toBeTruthy();
+  });
+  it('does not treat an online-only item or in-flight import as an empty shelf', () => {
+    const onlineOnly = renderState({ remoteBooks: [remoteBooks![0]!] });
+    expect(screen.queryByText('title.epub_reader')).toBeNull();
+    expect(screen.getByLabelText('placeholder.filter_books_metadata')).toBeTruthy();
+    onlineOnly.unmount();
+    renderState({ importing: [{ id: 1, fileName: 'pending.epub' }] });
+    expect(screen.queryByText('title.epub_reader')).toBeNull();
+    expect(screen.getByLabelText('placeholder.filter_books_metadata')).toBeTruthy();
+  });
 });

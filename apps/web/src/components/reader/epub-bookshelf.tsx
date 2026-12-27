@@ -74,6 +74,8 @@ interface EpubBookshelfProps {
   books: (EpubSummary & { coverFileId?: string | null })[];
   /** Current target-language code — the shelf only shows books in it. */
   l2Code: string;
+  /** Loaded authoritative current-language count, independent of filtering. */
+  cloudCapacity?: { count: number; limit: number } | null;
   /** Open a stored book at its saved chapter/page. */
   onOpenBook: (id: string) => void;
   /** Open a selected book before cloud upload completes. */
@@ -255,6 +257,7 @@ function BookActionsMenu({
 export function EpubBookshelf({
   books,
   l2Code,
+  cloudCapacity,
   onOpenBook,
   onOpenImport,
   onRemoveBook,
@@ -326,6 +329,14 @@ export function EpubBookshelf({
     (item) => bookBibliographicMatches(item, q),
   );
   const shelfIsEmpty = visibleBooks.length === 0 && remoteVisible.length === 0;
+  // A filter with no matches is not an empty shelf; pending imports are
+  // visible shelf content even before their local/cloud records exist.
+  const showShelfTitle = !importing.length && shelfIsEmpty;
+  const quota = cloudCapacity && (
+    <span className="shrink-0 whitespace-nowrap text-xs tabular-nums text-muted-foreground" data-testid="ebook-cloud-quota">
+      {t('msg.epub_shelf_quota_count', { count: cloudCapacity.count, limit: cloudCapacity.limit })}
+    </span>
+  );
 
   // Books on screen whose record cannot be read. The bulk action only appears
   // for two or more: a single broken book has its own Remove on the card.
@@ -334,6 +345,14 @@ export function EpubBookshelf({
     .map((b) => b.id);
 
   return (
+    <>
+    {showShelfTitle && (
+      <div className="mb-4 flex shrink-0 flex-wrap items-baseline gap-x-3 gap-y-1">
+        <BookOpen className="h-6 w-6 shrink-0 self-center text-primary" />
+        <h1 className="min-w-0 text-xl font-bold">{t('title.epub_reader')}</h1>
+        {quota}
+      </div>
+    )}
     <div ref={scroll} className="flex min-h-0 flex-1 flex-col gap-6 overflow-auto">
       {!importing.length && books.length === 0 && remoteVisible.length === 0 ? (
         <>
@@ -373,7 +392,7 @@ export function EpubBookshelf({
           <SearchField
             onClear={() => setFilter('')}
             clearLabel={t('action.clear')}
-            wrapperClassName="min-w-0 flex-1"
+            wrapperClassName="min-w-0 flex-1 basis-40"
             type="text"
             name="book-filter"
             autoComplete="off"
@@ -401,6 +420,7 @@ export function EpubBookshelf({
             {BOOK_SHELF_SORT_OPTIONS.map(option => <option key={option} value={option}>{t('sort.' + option)}</option>)}
           </select>
           </div>
+          {quota}
           </div>
 
           {!importing.length && q && filteredBooks.length === 0 && filteredRemoteBooks.length === 0 ? (
@@ -700,5 +720,6 @@ export function EpubBookshelf({
         </section>
       )}
     </div>
+    </>
   );
 }

@@ -375,7 +375,13 @@ preflight is deliberately conservative. If quota data has not yet loaded, do
 not speculate; the definitive server quota check still applies. Re-evaluate
 available slots at confirmation and retain post-transfer quota refusals for
 cross-device races. Show a discreet localized current-language cloud count
-next to the bookshelf heading (live count / plan limit, not filtered by search).
+(live count / plan limit, not filtered by search). **Owner-approved layout amendment
+(2026-12-27):** on a populated bookshelf, omit the redundant EBook Reader
+heading on web and mobile; retain the web cloud count in the filter/sort controls,
+wrapping only as needed at narrow widths. On a genuinely empty current-language
+shelf, retain the localized EBook Reader heading and the existing web count next
+to it. A local book, an online-only book, or an in-flight import is shelf
+content; a filter with zero matches is not an empty shelf.
 Hide it until the authenticated shelf count has loaded; do not display a
 placeholder zero or count provisional reservations as synced books. No change to upload limits or rollback policy.
 

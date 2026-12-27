@@ -552,6 +552,9 @@ export function EpubBookshelf({
 
   const header = (
     <>
+      {(showEmptyState || showNoLanguage) && (
+        <Text accessibilityRole="header" className="mb-4 text-xl font-bold text-foreground">{t('title.epub_reader')}</Text>
+      )}
       {error ? (
         <View className="mb-4 rounded-lg border border-destructive/30 bg-destructive/10 p-3">
           <Text className="text-sm text-destructive">{error}</Text>

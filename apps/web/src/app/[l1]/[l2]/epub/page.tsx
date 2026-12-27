@@ -55,7 +55,7 @@ import { CONTENT_CONTAINER_WIDTH, READER_DEFAULT_LEADING, readerLeadingPx } from
 import { Header } from '@/components/layout/header';
 import { ReaderChromeProvider, useReaderChrome } from '@/providers/reader-chrome-provider';
 import {
-  ArrowLeft, BookOpen, ChevronLeft, ChevronRight, Loader2, PanelTopOpen, Trash2, TriangleAlert, X } from 'lucide-react';
+  ArrowLeft, ChevronLeft, ChevronRight, Loader2, PanelTopOpen, Trash2, TriangleAlert, X } from 'lucide-react';
 import { epubLog, epubStorageErr } from '@/lib/epub-log';
 import { isReaderTapSuppressed, suppressReaderTap } from '@/lib/reader-tap-guard';
 
@@ -1221,10 +1221,11 @@ export default function EpubPage() {
       ) : (
         /* ── Bookshelf / cover / error (regular app chrome) ── */
         <>
-          {/* Title row — bookshelf header (the book reader itself has no
-              title bar; its metadata lives in the reader overlays). */}
-          <div className="mb-4 flex items-center gap-3 flex-shrink-0">
-            {epub.openBookId ? (
+          {/* Only the opened-book non-immersive loading/cover states need
+              this title row. The shelf owns its empty-state heading and
+              populated filter/sort row, including the quota. */}
+          {epub.openBookId && (
+            <div className="mb-4 flex items-center gap-3 flex-shrink-0">
               <button
                 onClick={handleBack}
                 aria-label={t('action.back')}
@@ -1233,20 +1234,11 @@ export default function EpubPage() {
               >
                 <ArrowLeft className="h-5 w-5" />
               </button>
-            ) : (
-              <BookOpen className="h-6 w-6 flex-shrink-0 text-primary" />
-            )}
-            <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3 gap-y-1">
-              <h1 className="min-w-0 text-xl font-bold truncate">
+              <h1 className="min-w-0 flex-1 text-xl font-bold truncate">
                 {chapterLabel || epub.fileName || t('title.epub_reader')}
               </h1>
-              {!epub.openBookId && cloudCapacity && (
-                <span className="shrink-0 whitespace-nowrap text-xs tabular-nums text-muted-foreground" data-testid="ebook-cloud-quota">
-                  {t('msg.epub_shelf_quota_count', { count: cloudCapacity.count, limit: cloudCapacity.limit })}
-                </span>
-              )}
             </div>
-          </div>
+          )}
 
           <div className="flex min-h-0 flex-1 flex-col">
             {/* Recovery notice: a stored book could not be read (its binary
@@ -1304,6 +1296,7 @@ export default function EpubPage() {
               />
               <EpubBookshelf
                 books={localBooks}
+                cloudCapacity={cloudCapacity}
                 importing={importing}
                 l2Code={l2.code}
                 onOpenBook={handleOpenBook}
