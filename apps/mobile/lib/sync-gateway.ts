@@ -69,6 +69,16 @@ export async function pushBatchIsolatingGateway<T extends { idempotency_key: str
   const { batch } = args;
   if (batch.length === 0) return;
 
+  // Immutable settings edits can fill a long offline queue. Flask rejects
+  // more than MAX_PUSH_OPS before evaluating any individual operation.
+  const limit = 200;
+  if (batch.length > limit) {
+    for (let i = 0; i < batch.length; i += limit) {
+      await pushBatchIsolatingGateway({ ...args, batch: batch.slice(i, i + limit) });
+    }
+    return;
+  }
+
   const reply = await args.send(batch);
   if (reply.kind === 'results') {
     await args.applyResults(batch, reply.results);

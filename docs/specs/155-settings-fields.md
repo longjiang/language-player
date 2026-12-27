@@ -23,3 +23,26 @@ adoption. Merge supplied leaves only, guard stale and shrinking language
 snapshots. Legacy intention cannot be inferred reliably even with those checks.
 Monitor conflicts and legacy usage before separately approving retirement.
 No deployment or personal data recovery is part of this change.
+
+## Delivery and compatibility
+
+Use the verified account subject as owner. Flask rejects a supplied mismatched
+owner. Send 1–256 leaves, each with a stable ID and original UTC milliseconds.
+Bounded paths follow the shared SettingsV2 sections and dynamic map keys.
+Reject timestamps over five minutes in the future. Retry transient failures
+with unchanged edits. A conflict acknowledges a superseded edit and returns
+the winner. Explicit single-control choices can match a cached default.
+Creating a language entry or mirroring a cache is never an edit.
+
+Web persists individual batches under account-prefixed keys. Mobile stores
+immutable operations in SQLite, separate from the authoritative cache.
+The extension upgrades queued pre-PATCH IDs before sending. The prepared
+backend migration is `settings_fields.sql`. Run it only during an approved
+rollout. Guard a stale version, a shrinking full language map, or the paired
+Quick Gloss and review-limit reset on legacy writes. A deliberate individual
+reset remains allowed. Inspect `guarded` on legacy responses. Old clients
+ignoring it can display a local change until their next refresh.
+
+Keep sync pushes within Flask's 200-operation cap even after long offline
+periods. Recheck the active account before dispatch and before applying
+delayed responses. Never send a queued field operation under another owner.

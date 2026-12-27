@@ -148,3 +148,11 @@ describe('pushBatchIsolatingGateway', () => {
     expect(send).not.toHaveBeenCalled();
   });
 });
+
+it('keeps a long offline queue ordered within Flask’s operation cap', async () => {
+  const { run, sent } = harness(ok);
+  const batch = Array.from({ length: 401 }, (_, i) => op(String(i)));
+  await run(batch);
+  expect(sent.map(chunk => chunk.length)).toEqual([200, 200, 1]);
+  expect(sent.flat()).toEqual(batch.map(entry => entry.idempotency_key));
+});

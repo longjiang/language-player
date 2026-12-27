@@ -71,15 +71,8 @@ export function useSettings() {
   const [loaded, setLoaded] = useState(false);
   const [cloudHydrated, setCloudHydrated] = useState(false);
   const syncTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  /**
-   * True once the in-memory settings came from a real source (a saved local
-   * blob, a legacy migration, or a successful cloud hydrate). While false the
-   * state is the pristine `createSettingsV2()` defaults and persisting it —
-   * with a fresh `ts` — would overwrite the user's saved copy locally and,
-   * via the queued PATCH, destroy it server-side (the exact failure mode
-   * fixed in 32154e91, still reachable through persist-before-hydration
-   * vectors like `ensureL2`). The guard in `persist` drops those writes.
-   */
+  // Never persist an implicit language seed over unhydrated local data.
+  // Explicit controls remain writable while the network is unavailable.
   const hydratedFromSource = useRef(false);
 
   /** Pre-V2 legacy values that are now per-L2, waiting for the first language
@@ -105,9 +98,13 @@ export function useSettings() {
     let active = true;
     try {
       for (const key of Object.keys(localStorage)) {
-        if (key.startsWith(prefix)) queue.set(key, JSON.parse(localStorage.getItem(key)!));
+        if (key.startsWith(prefix)) {
+          const entries = JSON.parse(localStorage.getItem(key)!);
+          if (Array.isArray(entries) && entries.length && entries.length <= 256) queue.set(key, entries);
+        }
       }
     } catch { log('[LP Web] settings queue unavailable'); }
+    const outstanding = () => [...queue.values()].flat().sort((a, b) => a.at - b.at);
     flushRef.current = async () => {
       if (!active || !queue.size) return;
       const keys: string[] = [];
@@ -128,7 +125,7 @@ export function useSettings() {
         const cloud = result.settings_v2;
         if (cloud.ts >= confirmed.current) {
           confirmed.current = cloud.ts;
-          const merged = overlaySettings(cloud, [...queue.values()].flat());
+          const merged = overlaySettings(cloud, outstanding());
           setSettings(merged);
           try { localStorage.setItem(STORAGE_KEY, JSON.stringify(merged)); } catch { /* quota */ }
         }
@@ -146,8 +143,8 @@ export function useSettings() {
     };
   }, [owner, patchUserSettings, schedule]);
 
-  const persist = useCallback((s: SettingsV2, prev?: SettingsV2) => {
-    const changes = prev ? settingsChanges(s, prev) : [];
+  const persist = useCallback((s: SettingsV2, prev?: SettingsV2, intent?: object) => {
+    const changes = intent ? settingsChanges(intent) : prev ? settingsChanges(s, prev) : [];
     if (owner && changes.length) {
       const key = 'lp_settings_edit:' + owner + ':' + changes[0]!.id;
       pending.current.set(key, changes);
@@ -338,7 +335,7 @@ export function useSettings() {
           const merged = overlaySettings({
             ...cloud,
             dashboard: mergeDashboardSettings(prev.dashboard, normalizeSettingsV2(cloud).dashboard),
-          }, [...pending.current.values()].flat());
+          }, [...pending.current.values()].flat().sort((a, b) => a.at - b.at));
           log('[settings] hydrate APPLY cloud', {
             cloudTs: cloud.ts,
             localTs: prev.ts,
@@ -373,7 +370,7 @@ export function useSettings() {
         ts: new Date().toISOString(),
         tokenizedText: { ...prev.tokenizedText, ...patch },
       };
-      persist(next, prev);
+      persist(next, prev, { tokenizedText: patch });
       return next;
     });
   }, [persist]);
@@ -385,7 +382,7 @@ export function useSettings() {
         ts: new Date().toISOString(),
         display: { ...prev.display, ...patch },
       };
-      persist(next, prev);
+      persist(next, prev, { display: patch });
       return next;
     });
   }, [persist]);
@@ -397,7 +394,7 @@ export function useSettings() {
         ts: new Date().toISOString(),
         playback: { ...prev.playback, ...patch },
       };
-      persist(next, prev);
+      persist(next, prev, { playback: patch });
       return next;
     });
   }, [persist]);
@@ -409,7 +406,7 @@ export function useSettings() {
         ts: new Date().toISOString(),
         review: { ...prev.review, ...patch },
       };
-      persist(next, prev);
+      persist(next, prev, { review: patch });
       return next;
     });
   }, [persist]);
@@ -434,7 +431,7 @@ export function useSettings() {
         ts: new Date().toISOString(),
         search: { ...prev.search, ...patch },
       };
-      persist(next, prev);
+      persist(next, prev, { search: patch });
       return next;
     });
   }, [persist]);
@@ -507,7 +504,7 @@ export function useSettings() {
    *  after login (on any device) they land back on it instead of a fresh
    *  /language-select. Last-write-wins by the stamped ts. Pushed immediately
    *  (not debounced) because a language change navigates away and the debounced
-   *  PUT would be dropped by the page unload. */
+   *  timer would be dropped by the page unload. */
   const setLanguagePair = useCallback((l1: string, l2: string) => {
     setSettings((prev) => {
       const next: SettingsV2 = {

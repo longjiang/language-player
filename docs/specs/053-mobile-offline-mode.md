@@ -536,7 +536,7 @@ about to be pushed back.
 
 | Domain | Resolution |
 |---|---|
-| Settings | Whole-object last-write-wins by existing `ts`; `offlineMode` stays excluded |
+| Settings | Immutable field ops under SPEC-155, with pending changes overlaid on pull. Exclude `offlineMode` |
 | Progress | Row last-write-wins by `updated_at`; elapsed time uses the max |
 | SRS cards | Per-card last-write-wins by `lastReview`/`updated_at`; daily limit LWW |
 | Saved words | Per-word last-write-wins by saved date/`updated_at`; delete tombstone wins |

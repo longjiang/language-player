@@ -7,7 +7,7 @@ import { createSettingsV2, type SettingsV2, type SettingsChange } from '@langpla
 const mockApi = vi.hoisted(() => ({
   signedIn: false,
   getUserSettings: vi.fn(async () => ({ settings_v2: null as SettingsV2 | null })),
-  patchUserSettings: vi.fn(async (_body: { changes: SettingsChange[] }) => ({})),
+  patchUserSettings: vi.fn(async (body: { changes: SettingsChange[] }) => ({ received: body.changes.length } as object)),
 }));
 
 vi.mock('next-auth/react', () => ({
@@ -160,7 +160,7 @@ describe('authenticated settings restore and save', () => {
     mockApi.patchUserSettings.mockImplementationOnce(() =>
       new Promise(resolve => { finish = () => resolve({}); }),
     );
-    act(() => result.current.updateDisplay({ theme: 'light' }));
+    act(() => result.current.updateDisplay({ theme: 'dark' }));
     await vi.advanceTimersByTimeAsync(3000);
     act(() => result.current.updateReview({ dailyNewLimit: 7 }));
     await vi.advanceTimersByTimeAsync(3000);

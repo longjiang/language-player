@@ -52,7 +52,7 @@ unchanged pairs. Both apps retain the remote timestamp on restore, including
 mobile sync pulls. Web promo dismissals use the existing settings provider
 so a separate snapshot cannot overwrite newer edits in the same tab. Web
 sends each debounced edit even if a previous request is still pending.
-Whole-row last-write-wins still applies to concurrent edits across devices.
+This describes legacy behavior before ADR-0068.
 
 **Reset incident (2026-12-27, 07:06:45 UTC).** Production sync history
 confirmed a whole-row `PUT /user-settings` immediately after a GET in
@@ -81,8 +81,7 @@ per-language speech settings. Logged-out edits stay local. Pending work and
 delayed responses must never cross account boundaries. An authenticated
 write sends its freshly reconciled blob timestamp and a stable install
 identifier. This interim GET/PUT path narrows the race but is still whole-row
-LWW with concurrent web/mobile writes; phase 2 will replace the settings
-writers with an atomic leaf-patch API.
+LWW with concurrent web/mobile writes; phase 2 replaces it locally under ADR-0068 pending rollout.
 
 **Diagnostics shipped (2026-08-24):**
 - `ab8efbb9` — durable `lp_settings_diag` ring buffer
@@ -509,10 +508,10 @@ is actually in the tree.
 |---|---|---|
 | Local store | `localStorage` key `lp_settings` | SecureStore key `lp_settings` |
 | Hook | `apps/web/src/hooks/use-settings.ts` (context: `providers/settings-provider.tsx`) | `apps/mobile/hooks/use-settings.ts` (context: `contexts/SettingsContext.tsx`) |
-| Cloud hydrate | `GET /user-settings` → `settings_v2`, ts-based LWW (`cloud.ts > local.ts` applies) | same, plus a pull-merge bridge from the sync engine (`subscribeEntity('settings')`) |
-| Cloud write | Debounced 3s `PUT /user-settings` with `settings_v2` + `updatedAt` | Debounced 3s `enqueueSyncOp` (`settings`/`v2` outbox op) → `/sync/push` |
+| Cloud hydrate | `GET /user-settings` → `settings_v2`, overlay pending account edits on the server snapshot | same, plus a pull-merge bridge from the sync engine (`subscribeEntity('settings')`) |
+| Cloud write | Durable account edits, debounced `PATCH /user-settings` | Immediate immutable `enqueueSyncOp` (`settings`/`v2` outbox op) → `/sync/push` |
 | Server | `routes/user_data_columns.py` `settings_put` | `utils_sync.py` `_h_settings` |
-| DB | `user_settings.settings_v2` (jsonb), `updated_at` bigint — server-side LWW: `where excluded.updated_at >= public.user_settings.updated_at` | same |
+| DB | `user_settings.settings_v2` (jsonb), `field_clocks` jsonb and monotonic snapshot `updated_at` under a row lock | same |
 
 **Canonical types/factory:** `packages/shared/src/types.ts` — `SettingsV2`,
 section defaults (`*_DEFAULTS`), `createSettingsV2()` (stamps an **epoch ts** so
@@ -792,53 +791,17 @@ const { toggleGlobalDisplay, toggleL2Display } = useSettings();
 
 ### Sync Strategy
 
-```
-┌────────────────────────────────────────────────────────────┐
-│                     useSettings() hook                       │
-│                                                             │
-│  Mount:                                                     │
-│    1. Try lp_settings (v2) from localStorage                │
-│    2. If missing, migrate from old keys (lp_*, zth*, etc.)  │
-│    3. Set React state → components re-render                │
-│    4. If logged in, fetch cloud copy via GET /user-settings  │
-│    5. Merge: latest ts wins per top-level key               │
-│    6. Persist merged result to localStorage                 │
-│                                                             │
-│  On change (updateGlobal / updateL2):                        │
-│    1. Update React state (immediate UI response)            │
-│    2. Write to localStorage (immediate, survives reload)    │
-│    3. Schedule cloud sync (debounced 3s)                    │
-│       → PUT /user-settings { settings_v2: JSON.stringify() } │
-│                                                             │
-│  On cross-tab change (StorageEvent):                        │
-│    1. Listen for 'lp_settings' key change                   │
-│    2. Parse and merge into React state                      │
-│    3. Components re-render automatically                    │
-│                                                             │
-│  Conflict resolution:                                       │
-│    - global and l2 sections have independent timestamps      │
-│      via the top-level SettingsV2.ts                         │
-│    - On cloud merge: per-section last-write-wins            │
-│    - This prevents a theme change on device A from wiping   │
-│      a phonetics change on device B                         │
-└────────────────────────────────────────────────────────────┘
-```
+The server stores a complete logical snapshot, which can omit defaults, and
+keeps per-leaf clocks outside it. The root timestamp orders server snapshots.
+An edit's original time and stable ID decide same-path conflicts. Retrying a
+request preserves both. A shared account-row lock covers merge, snapshot
+update and log append. A stale edit to a different field remains eligible.
 
-### Conflict Resolution: Per-Section Timestamps
-
-A single `ts` field on the root object is simple but coarse — changing the theme on your phone would overwrite a phonetics change made on your laptop seconds earlier. Instead, each section can carry its own `ts`:
-
-```typescript
-// Refined: per-section timestamps for granular conflict resolution
-export interface SettingsV2 {
-  v: 2;
-  ts: string;                    // fallback / overall timestamp
-  global: GlobalSettings & { ts: string };
-  l2: Record<string, L2Settings & { ts: string }>;
-}
-```
-
-However, this adds complexity. **Start simple with a single `ts`.** If merge conflicts become a real problem in practice, per-section `ts` can be added later as a non-breaking schema change (additive — old clients ignore unknown fields).
+Hydration overlays account-specific pending changes. Web queues batches in
+localStorage, the extension uses chrome.storage.local, and mobile inserts an
+immutable SQLite outbox operation immediately. All three validate the outcome
+for each sent path before dropping pending work. See SPEC-155 for legacy
+guard limits and rollout order.
 
 ### Storage Layout Summary
 
@@ -848,7 +811,7 @@ However, this adds complexity. **Start simple with a single `ts`.** If merge con
 | What | Where | Key / Field |
 |---|---|---|
 | **Settings (v2)** | web: `localStorage` / mobile: SecureStore | `lp_settings` |
-| **Settings (v2)** | Supabase `user_settings` | `settings_v2` (jsonb) + `updated_at` (ms, server LWW) |
+| **Settings (v2)** | Supabase `user_settings` | `settings_v2` (jsonb) + `updated_at` (ms) + `field_clocks` (jsonb) |
 | **Settings (Classic)** | Supabase `user_settings` | `settings_classic` (jsonb — unchanged, Classic-only) |
 | **SRS Cards** | web: `localStorage` / mobile: SecureStore | `zthSrsProgress` |
 | **SRS Cards** | Supabase | `srs_progress` (unchanged) |
@@ -884,7 +847,7 @@ blob ensures future migrations are safe without another column rename.
 |---|---|
 | 1 | `public.user_settings` row per user holding `settings_v2` (jsonb), not a new `user_data` column |
 | 2 | `GET /user-settings` returns the stored row (`routes/user_data_columns.py`) |
-| 3 | `PUT /user-settings` upserts it with server-side LWW |
+| 3 | `PATCH /user-settings` and sync push share the field merger |
 | 4 | Classic's `settings` field is untouched — it continues to work as before |
 
 ### File Layout
@@ -904,7 +867,7 @@ packages/utils/src/
 │                              (commit ab8efbb9 / ae5fa87e)
 
 packages/api-client/src/
-├── user-data-columns.ts     ← getUserSettings / putUserSettings (settings_v2 row API)
+├── user-data-columns.ts     ← getUserSettings / patchUserSettings (settings_v2 row API)
 
 apps/web/src/
 ├── hooks/
@@ -935,7 +898,7 @@ apps/mobile/
 ## Future Considerations
 
 - **Settings import/export** — Allow users to export settings as JSON for backup or transfer
-- **Per-setting sync granularity** — Instead of syncing the entire blob, sync individual settings to reduce conflict surface
+- **Per-setting sync granularity** — implemented locally under ADR-0068, rollout pending
 - **Setting validation** — Classic validates against default keys; this pattern should be preserved
 - **Setting migration** — When settings schema changes, provide migration functions (like the SRS store's `createSrsStore()`)
 - **Cross-tab sync** — The `onSettingChange` utility in Web exists but is unused; wire it up for multi-tab consistency

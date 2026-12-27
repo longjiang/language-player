@@ -62,7 +62,8 @@ export function overlaySettings(base: SettingsV2, pending: SettingsChange[]) {
 }
 
 export function acknowledgesSettings(result: Partial<SettingsAck> | null, sent: SettingsChange[]): result is SettingsAck {
-  return result?.settings_v2?.v === 2 && Array.isArray(result.outcomes) &&
+  return result?.settings_v2?.v === 2 && Number.isFinite(Date.parse(result.settings_v2.ts)) &&
+    Array.isArray(result.outcomes) &&
     result.outcomes.length === sent.length && sent.every(({ id, path }, i) => {
       const outcome = result.outcomes?.[i];
       return outcome?.id === id && JSON.stringify(outcome.path) === JSON.stringify(path) &&

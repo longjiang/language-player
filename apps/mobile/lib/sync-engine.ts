@@ -255,6 +255,8 @@ async function pullChanges(userId: string): Promise<void> {
     let applied = 0;
     let skipped = 0;
     for (const change of data.changes) {
+      if (authProvider().userId !== userId) return;
+      if (change.entity === 'settings') change.payload = { ...change.payload, owner: userId };
       const outcome = await mergeChange(change);
       if (outcome === 'applied') applied++;
       else skipped++;
@@ -379,7 +381,7 @@ async function mergeChange(change: {
   return 'applied';
 }
 
-async function pushOutbox(): Promise<number> {
+async function pushOutbox(userId: string): Promise<number> {
   const rows = await listPendingOutbox();
   if (rows.length === 0) {
     log('[sync] push skip — outbox empty');
@@ -413,6 +415,7 @@ async function pushOutbox(): Promise<number> {
   }> = [];
   for (const r of usable) {
     let payload = r.parsedPayload;
+    if (r.entity === 'settings' && payload.owner && payload.owner !== userId) continue;
     // Self-heal legacy partial payloads (queued before the whole-row contract)
     // so strict server validation can't strand them forever.
     if (r.op === 'upsert' && r.entity !== 'settings') {
@@ -461,6 +464,7 @@ async function pushOutbox(): Promise<number> {
      * retrying the same blocked batch forever (2026-12-17).
      */
     const sendBatch = async (batch: typeof prepared): Promise<SyncPushBatchReply> => {
+      if (authProvider().userId !== userId) throw new Error('Sync account changed');
       const res = await fetchWithTimeout(
         `${PYTHON_API_URL}/sync/push`,
         {
@@ -480,6 +484,7 @@ async function pushOutbox(): Promise<number> {
     };
 
     const applyResults = async (batch: typeof prepared, results: SyncPushResult[]): Promise<void> => {
+      if (authProvider().userId !== userId) throw new Error('Sync account changed');
       const batchKeys = new Set(batch.map((p) => p.idempotency_key));
       for (const result of results) {
         const row = byKey.get(result.idempotency_key);
@@ -496,7 +501,7 @@ async function pushOutbox(): Promise<number> {
               const cached = await getEntityCacheRow('settings', 'v2');
               if (Number.isFinite(version) && (!cached || version >= cached.updated_at)) {
                 await upsertEntityCache('settings', 'v2', JSON.stringify({
-                  settings_v2: reply.settings_v2, owner: sent.owner,
+                  settings_v2: reply.settings_v2, owner: userId,
                 }), version);
               }
             }
@@ -623,7 +628,8 @@ export async function runSyncNow(): Promise<void> {
   log(`[sync] ▶ cycle start user=${userId} pending=${status.pendingCount}`);
   try {
     await pullChanges(userId);
-    const pushed = await pushOutbox();
+    if (authProvider().userId !== userId) return;
+    const pushed = await pushOutbox(userId);
     if (pushed > 0) await refreshPendingCount();
     status.lastSyncAt = Date.now();
     status.lastError = null;

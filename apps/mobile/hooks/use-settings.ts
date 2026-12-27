@@ -61,16 +61,8 @@ export function useSettings() {
   const [restoredUserId, setRestoredUserId] = useState<string | null>(null);
   const userId = user?.id;
   const prevUserIdRef = useRef<string | null | undefined>(undefined);
-  /**
-   * True once the in-memory settings came from a real source (a saved
-   * SecureStore blob or a successful cloud hydrate). While false the state is
-   * the pristine `createSettingsV2()` defaults (e.g. after the user-change
-   * reset or a fresh install) and persisting it — with a fresh ts — would
-   * overwrite the saved copy locally and, via the outbox, destroy it
-   * server-side (the same failure mode 32154e91 fixed on web, still reachable
-   * through persist-before-hydration vectors like `ensureL2`). The guard in
-   * `persist` drops those writes and logs them.
-   */
+  // Never persist an implicit language seed over unhydrated local data.
+  // Explicit controls remain writable while the network is unavailable.
   const hydratedFromSource = useRef(false);
 
   // Local-only network kill switch: stored separately from SettingsV2 and
@@ -203,7 +195,7 @@ export function useSettings() {
       });
       setSettings(createSettingsV2());
       writing.current.clear();
-      confirmed.current = "";
+      confirmed.current = '';
       if (next === null) {
         // Logged out: reflect the wipe's Offline Mode reset in the UI state.
         setOfflineModeState(false);
@@ -212,8 +204,8 @@ export function useSettings() {
   }, [user?.id, loading]);
 
   // Enqueue each edit immediately. SQLite owns network retry and replay.
-  const persist = useCallback((s: SettingsV2, prev: SettingsV2) => {
-    const changes = settingsChanges(s, prev);
+  const persist = useCallback((s: SettingsV2, prev: SettingsV2, intent?: object) => {
+    const changes = intent ? settingsChanges(intent) : settingsChanges(s, prev);
     if (!changes.length && !hydratedFromSource.current && userId) return;
     SecureStore.setItemAsync(STORAGE_KEY, JSON.stringify(s)).catch(() => {});
     if (!userId || !changes.length) return;
@@ -252,14 +244,14 @@ export function useSettings() {
   // `prev`, so section setters never build their patch from a stale render
   // closure (two rapid updates to the same section used to lose the first).
   const update = useCallback(
-    (patch: Partial<SettingsV2> | ((prev: SettingsV2) => Partial<SettingsV2>)) => {
+    (patch: Partial<SettingsV2> | ((prev: SettingsV2) => Partial<SettingsV2>), intent?: object) => {
       setSettings((prev) => {
         const applied = typeof patch === 'function' ? patch(prev) : patch;
         // No-op patch (e.g. ensureL2 when the section already exists) — do
         // not bump ts or re-persist, which would re-rank LWW for nothing.
         if (Object.keys(applied).length === 0) return prev;
         const next = { ...prev, ...applied, ts: new Date().toISOString() };
-        persist(next, prev);
+        persist(next, prev, intent);
         return next;
       });
     },
@@ -268,31 +260,31 @@ export function useSettings() {
 
   const updateTokenizedText = useCallback(
     (patch: Partial<TokenizedTextSettings>) =>
-      update((prev) => ({ tokenizedText: { ...prev.tokenizedText, ...patch } })),
+      update((prev) => ({ tokenizedText: { ...prev.tokenizedText, ...patch } }), { tokenizedText: patch }),
     [update],
   );
 
   const updateDisplay = useCallback(
     (patch: Partial<DisplaySettings>) =>
-      update((prev) => ({ display: { ...prev.display, ...patch } })),
+      update((prev) => ({ display: { ...prev.display, ...patch } }), { display: patch }),
     [update],
   );
 
   const updatePlayback = useCallback(
     (patch: Partial<PlaybackSettings>) =>
-      update((prev) => ({ playback: { ...prev.playback, ...patch } })),
+      update((prev) => ({ playback: { ...prev.playback, ...patch } }), { playback: patch }),
     [update],
   );
 
   const updateReview = useCallback(
     (patch: Partial<ReviewSettings>) =>
-      update((prev) => ({ review: { ...prev.review, ...patch } })),
+      update((prev) => ({ review: { ...prev.review, ...patch } }), { review: patch }),
     [update],
   );
 
   const updateSearch = useCallback(
     (patch: Partial<SearchSettings>) =>
-      update((prev) => ({ search: { ...prev.search, ...patch } })),
+      update((prev) => ({ search: { ...prev.search, ...patch } }), { search: patch }),
     [update],
   );
 
