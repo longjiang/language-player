@@ -9,7 +9,7 @@ import { useSrs } from '@/contexts/SrsContext';
 
 /**
  * Mobile counterpart of web's `useReviewCounts` (SPEC-066 / SPEC-146): one
- * implementation of the header Review button's due-today counts, shared by the
+ * implementation of the header Saved Words badge's due-today counts, shared by the
  * header and the dashboard Review widget so the two can never drift.
  */
 export function useReviewCounts() {

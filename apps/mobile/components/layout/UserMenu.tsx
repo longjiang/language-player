@@ -1,5 +1,5 @@
 import React, { useState, useCallback } from 'react';
-import { Text, Platform } from 'react-native';
+import { Text, View, Platform } from 'react-native';
 import { MenuView } from '@/components/ui/menu-view';
 import { Pressable } from '@/components/ui/pressable';
 import { router } from 'expo-router';
@@ -40,6 +40,9 @@ export function UserMenu() {
           // Settings is a modal (ADR-0042) — open it in place, no navigation.
           openSettings();
           break;
+        case 'sync':
+          openSettings('sync');
+          break;
         case 'history':
           router.push('/(tabs)/(media)/watch-history' as any);
           break;
@@ -69,7 +72,7 @@ export function UserMenu() {
           break;
       }
     },
-    [handleLogout],
+    [handleLogout, openSettings],
   );
 
   // Native UIMenu/PopupMenu. `imageColor` must be set or New-Arch iOS 26 tints
@@ -88,9 +91,32 @@ export function UserMenu() {
     ...(destructive ? { attributes: { destructive: true } } : {}),
   });
 
+  // SPEC-053: preserve native sync state in the account menu without a
+  // dedicated header control. Include counts and state text, not color alone.
+  const { effectiveOffline, syncing, pendingCount, errorCount } = status;
+  const badgeCount = pendingCount + errorCount;
+  const statusParts = [
+    errorCount > 0 ? `${t('msg.needs_attention')}: ${errorCount}` : null,
+    effectiveOffline ? t('label.offline') : syncing ? t('msg.syncing') : null,
+    pendingCount > 0 ? t('msg.pending_changes', { count: pendingCount }) : null,
+    !effectiveOffline && !syncing && badgeCount === 0 ? t('msg.synced') : null,
+  ].filter(Boolean);
+  const syncSummary = statusParts.join(' · ');
+  const syncLabel = `${t('title.sync_status')} — ${syncSummary}`;
+  const syncItem = {
+    ...item(
+      'sync',
+      Platform.OS === 'ios' ? t('title.sync_status') : syncLabel,
+      errorCount > 0 ? 'exclamationmark.icloud' : effectiveOffline ? 'icloud.slash' : syncing ? 'icloud.and.arrow.up' : 'icloud',
+    ),
+    // Native menu subtitles are iOS-only; Android has the same text in title.
+    ...(Platform.OS === 'ios' ? { subtitle: syncSummary } : {}),
+  };
+
   const loggedInItems = [
     item('profile', displayName ?? t('title.profile'), 'person.crop.circle'),
     item('settings', t('title.settings'), 'gearshape'),
+    syncItem,
     item('history', t('title.watch_history'), 'clock'),
     item('playlists', t('title.playlists'), 'list.bullet'),
     item('liked', t('title.liked_videos'), 'heart'),
@@ -102,6 +128,7 @@ export function UserMenu() {
   ];
   const loggedOutItems = [
     item('login', t('action.log_in'), 'person.crop.circle.badge.check'),
+    syncItem,
     item('support', t('title.support'), 'lifepreserver'),
     item('history', t('title.watch_history'), 'clock'),
     item('playlists', t('title.playlists'), 'list.bullet'),
@@ -118,11 +145,28 @@ export function UserMenu() {
         actions={user ? loggedInItems : loggedOutItems}
       >
         <Pressable
-          className="h-8 w-8 items-center justify-center rounded-full bg-primary/10"
+          className="relative h-8 w-8 items-center justify-center rounded-full bg-primary/10"
           accessibilityRole="button"
+          accessibilityLabel={`${displayName ?? t('a11y.menu')} · ${syncLabel}`}
           {...e2e('header-user-menu')}
         >
           <Text className="text-sm font-bold text-primary">{initial}</Text>
+          {(badgeCount > 0 || effectiveOffline || syncing) && (
+            <View
+              pointerEvents="none"
+              accessibilityElementsHidden
+              importantForAccessibility="no-hide-descendants"
+              className={badgeCount > 0
+                ? 'absolute -right-0.5 -top-0.5 h-4 min-w-4 items-center justify-center rounded-full border border-background bg-destructive px-1'
+                : 'absolute right-0 top-0 h-2.5 w-2.5 rounded-full border border-background bg-muted-foreground'}
+            >
+              {badgeCount > 0 && (
+                <Text className="text-[10px] font-bold leading-3 text-destructive-foreground">
+                  {badgeCount > 99 ? '99+' : badgeCount}
+                </Text>
+              )}
+            </View>
+          )}
         </Pressable>
       </MenuView>
       <AboutDialog open={aboutOpen} onOpenChange={setAboutOpen} />

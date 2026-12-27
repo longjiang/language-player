@@ -1,0 +1,105 @@
+// @vitest-environment jsdom
+import React from 'react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
+
+const state = vi.hoisted(() => ({
+  totalDue: 0, loaded: true, pathname: '/review',
+  push: vi.fn(), openSettings: vi.fn(),
+  sync: { effectiveOffline: false, syncing: false, pendingCount: 0, errorCount: 0 },
+  os: 'ios',
+}));
+vi.mock('react-native', () => ({
+  Text: ({children}: any) => React.createElement('span', null, children),
+  View: ({children}: any) => React.createElement('div', null, children),
+  Platform: {get OS(){return state.os;}},
+}));
+vi.mock('expo-router',()=>({router: {push: state.push}, usePathname: ()=>state.pathname}));
+vi.mock('lucide-react-native',()=>({Bookmark:'span'}));
+vi.mock('@/components/ui/button',()=>({
+  Button: ({children,onPress,accessibilityLabel,accessibilityState,disabled}:any)=>React.createElement('button',{disabled,onClick:onPress,'aria-label':accessibilityLabel,'aria-current':accessibilityState?.selected},children),
+}));
+vi.mock('@/components/ui/pressable',()=>({
+  Pressable: ({children,accessibilityLabel}:any)=>React.createElement('button',{'aria-label':accessibilityLabel},children),
+}));
+vi.mock('@/components/ui/menu-view',()=>({
+  MenuView: ({children,actions,onPressAction}:any)=>React.createElement('div',null,children,
+    ...actions.map((a:any)=>React.createElement('button',{key:a.id,onClick:()=>onPressAction({nativeEvent:{event:a.id}})},a.title,a.subtitle && ' '+a.subtitle))),
+}));
+vi.mock('@/hooks/use-t',()=>({useT:()=> (key:string,values?:{count:number})=>values?`${key}:${values.count}`:key}));
+vi.mock('@/hooks/use-review-counts',()=>({useReviewCounts:()=>({totalDue:state.totalDue,loaded:state.loaded})}));
+vi.mock('@/contexts/AuthContext',()=>({useAuth:()=>({user:{email:'j@example.test'}, logout:vi.fn()})}));
+vi.mock('@/contexts/SyncStatusContext',()=>({useSyncStatus:()=>({status:state.sync})}));
+vi.mock('@/contexts/SettingsDialogContext',()=>({useSettingsDialog:()=>({openSettings:state.openSettings})}));
+vi.mock('@/components/about/AboutDialog',()=>({AboutDialog:()=>null}));
+vi.mock('@/lib/logout-guard',()=>({confirmLogoutIfOffline:vi.fn()}));
+vi.mock('@/lib/e2e',()=>({e2e:()=>({})}));
+vi.mock('@/lib/theme-colors',()=>({ICON_MUTED:'muted'}));
+
+import { SavedWordsButton } from '../components/layout/SavedWordsButton';
+import { UserMenu } from '../components/layout/UserMenu';
+
+afterEach(() => {
+  cleanup();
+  state.totalDue=0; state.loaded=true; state.pathname='/review';
+  state.sync={effectiveOffline:false,syncing:false,pendingCount:0,errorCount:0};
+  state.os='ios';
+  state.push.mockClear(); state.openSettings.mockClear();
+});
+
+describe('native header Saved Words & Sync Status (SPEC-066 / SPEC-053)', () => {
+  it('always navigates to Saved Words, including before hydration and at zero', () => {
+    state.loaded=false;
+    const {rerender}=render(React.createElement(SavedWordsButton));
+    const control=screen.getByRole('button',{name:'title.saved_words'});
+    fireEvent.click(control);
+    expect(state.push).toHaveBeenCalledWith('/(tabs)/(vocab)/saved-words');
+    state.loaded=true;
+    state.pathname='/saved-words';
+    rerender(React.createElement(SavedWordsButton));
+    expect(screen.getByRole('button',{name:'title.saved_words · dashboard.review_total:0'}).textContent).toBe('');
+    fireEvent.click(control);
+    expect(state.push).toHaveBeenCalledTimes(2);
+  });
+  it('renders live total; caps badge only; returns to empty after rating', () => {
+    state.totalDue=104;
+    const {rerender}=render(React.createElement(SavedWordsButton));
+    expect(screen.getByRole('button',{name:'title.saved_words · dashboard.review_total:104'}).textContent).toBe('99+');
+    state.totalDue=99;
+    rerender(React.createElement(SavedWordsButton));
+    expect(screen.getByRole('button').textContent).toBe('99');
+    state.totalDue=0;
+    rerender(React.createElement(SavedWordsButton));
+    expect(screen.getByRole('button').textContent).toBe('');
+  });
+  it('opens native Sync Status in place and preserves pending/error counts on the avatar and menu', () => {
+    state.sync={effectiveOffline:true,syncing:false,pendingCount:105,errorCount:2};
+    render(React.createElement(UserMenu));
+    const avatar=screen.getByRole('button',{name:/j@example.test.*title.sync_status/});
+    expect(avatar.textContent).toBe('J99+');
+    const action=screen.getByRole('button',{name:/^title.sync_status.*msg.needs_attention: 2.*label.offline.*msg.pending_changes:105/});
+    fireEvent.click(action);
+    expect(state.openSettings).toHaveBeenCalledWith('sync');
+    expect(state.push).not.toHaveBeenCalled();
+    expect(avatar.getAttribute('aria-label')).toContain('msg.pending_changes:105');
+  });
+  it('shows the same pending detail in Android title and removes attention badge once synced', () => {
+    state.os='android';
+    state.sync={effectiveOffline:false,syncing:true,pendingCount:4,errorCount:0};
+    const {rerender}=render(React.createElement(UserMenu));
+    expect(screen.getByRole('button',{name:/^title.sync_status.*msg.syncing.*msg.pending_changes:4/})).toBeTruthy();
+    expect(screen.getByRole('button',{name:/j@example.test.*title.sync_status/}).textContent).toBe('J4');
+    state.sync={effectiveOffline:false,syncing:false,pendingCount:0,errorCount:0};
+    rerender(React.createElement(UserMenu));
+    expect(screen.getByRole('button',{name:/^title.sync_status.*msg.synced/})).toBeTruthy();
+    expect(screen.getByRole('button',{name:/j@example.test.*title.sync_status/}).textContent).toBe('J');
+  });
+  it('places both controls outside the breakpoint-dependent nav and has no standalone cloud', () => {
+    const source=readFileSync('apps/mobile/components/layout/Header.tsx','utf8');
+    expect(source).toContain('<SavedWordsButton />');
+    expect(source).toContain('<UserMenu />');
+    expect(source).not.toContain('SyncStatusIcon');
+    expect(source).not.toMatch(/isMd\s*&&\s*<SavedWordsButton/);
+  });
+});

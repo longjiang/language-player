@@ -10,7 +10,7 @@ import { useSubscriptionContext } from '@/providers/subscription-provider';
 import { useSrs } from '@/providers/srs-provider';
 
 /**
- * One implementation of the header Review button's due-today counts (SPEC-066),
+ * One implementation of the header Saved Words badge's due-today counts (SPEC-066),
  * shared by the header and the dashboard Review widget (SPEC-146).
  */
 export function useReviewCounts() {

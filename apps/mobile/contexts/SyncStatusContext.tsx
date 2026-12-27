@@ -38,7 +38,7 @@ const SyncStatusContext = createContext<SyncStatusContextValue | null>(null);
  * `effectiveOffline` must reflect what we actually know: the manual Offline
  * Mode override (already loaded from SecureStore before the providers mount)
  * or an already-detected disconnection. It used to be hardcoded `true`, so the
- * header cloud icon claimed "offline" from the very first frame on a perfectly
+ * global sync status UI claimed "offline" from the very first frame on a perfectly
  * good connection.
  */
 function initialStatus(): SyncStatusSnapshot {

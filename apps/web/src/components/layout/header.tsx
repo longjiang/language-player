@@ -7,7 +7,7 @@ import { useT } from '@/hooks/use-t';
 import { useLanguage } from '@/providers/language-provider';
 import { useReaderChrome } from '@/providers/reader-chrome-provider';
 import { LanguageSwitcher } from './language-switcher';
-import { ReviewButton } from './review-button';
+import { SavedWordsButton } from './saved-words-button';
 import { UserMenu } from './user-menu';
 import { Logo } from '@/components/ui/logo';
 import { hasTextbookForL2 } from '@langplayer/textbooks';
@@ -148,7 +148,7 @@ export function Header() {
 
   return (
     <header className="sticky top-0 z-50 border-b border-border bg-background/80 backdrop-blur-sm">
-      <div className="mx-auto flex h-14 max-w-7xl items-center gap-4 px-4">
+      <div className="mx-auto flex h-14 max-w-7xl items-center gap-1.5 px-2 sm:gap-3 sm:px-4 md:gap-4">
         <Logo
           linkHref={logoHref}
           showText
@@ -171,8 +171,8 @@ export function Header() {
 
         <div className="flex-1" />
 
-        {/* Review quick access — dots mirror the current pair's due counts (SPEC-066) */}
-        <ReviewButton />
+        {/* Saved Words quick access — numeric badge mirrors the shared due count (SPEC-066) */}
+        <SavedWordsButton />
 
         {/* Search icon — use Link for automatic prefetch */}
         <Link

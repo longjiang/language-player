@@ -3,7 +3,7 @@
 **Date**: 2026-12-16
 **Status**: accepted
 **See also**: [ADR-0040 — Harden the web SRS sync outbox](0040-srs-sync-outbox-hardening.md), [SPEC-066 — SRS Review Page](../specs/066-srs-review-page.md)
-**Source**: `apps/web/src/providers/srs-provider.tsx`, `apps/mobile/contexts/SrsContext.tsx`, `apps/web/src/components/layout/review-button.tsx`, `apps/mobile/components/layout/ReviewButton.tsx`
+**Source**: `apps/web/src/providers/srs-provider.tsx`, `apps/mobile/contexts/SrsContext.tsx`, `apps/web/src/components/layout/saved-words-button.tsx`, `apps/mobile/components/layout/SavedWordsButton.tsx`
 
 ## Context
 
@@ -14,13 +14,14 @@ status-dot fallback each saw a different copy of the deck. That was
 acceptable while the review data was only displayed by the page that owned
 it.
 
-The app-header Review button (SPEC-066) needs the current language's
-due-card colors on every screen. Calling `useSrs()` inside the header would:
+The app-header Saved Words bookmark (formerly the Review button, SPEC-066)
+needs the current language's due-card count on every screen. Calling
+`useSrs()` inside the header would:
 
 1. add another `GET /srs` to every page load (against ADR-0040's one-time
    hydration rule);
 2. never observe a rating submitted by the review page's separate instance,
-   so the dots and the all-done dimming would be stale; and
+   so the badge count would be stale; and
 3. let the saved-words status dots diverge from the review page's counts.
 
 Sharing only the header's snapshot through storage events would require a
@@ -39,11 +40,12 @@ second store implementation on each platform.
 2. **`useSrs()` becomes the provider's context consumer.** The review page,
    the saved-words page and `DictionaryEntryCard`'s status-dot fallback use
    this shared hook. There is no per-header fetch or per-card fetch.
-3. **The header Review button reads global state, not a private deck.** It
+3. **The header Saved Words bookmark reads global state, not a private deck.** It
    combines the shared SRS store with the existing saved-words, review
-   settings and subscription contexts, and derives its dots/dimmed state with
-   `countDeckStates` (due-today semantics) and the shared
-   `getReviewIndicatorState` helper.
+   settings and subscription contexts, and derives the total due count with
+   the existing `useReviewCounts` hook and `countDeckStates` (due-today
+   semantics). The bookmark remains actionable when the total is zero;
+   its destination is Saved Words (revised 2026-12-27, SPEC-066).
 
 ## Consequences
 

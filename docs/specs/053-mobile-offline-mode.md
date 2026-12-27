@@ -623,11 +623,11 @@ subject to `updated_at` timestamp ties.
   `effectiveOffline = offlineMode || connectivity === offline`.
 - `contexts/SyncStatusContext.tsx` — global sync status provider
   (connectivity, syncing, pending/error counts, last sync time).
-- UI: header cloud icon immediately left of Search (cloud / cloud-off /
-  cloud-upload / cloud-alert + pending badge, tap opens Sync Status), and the
-  Sync Status / Outbox screen with an Offline Mode toggle, per-op status,
-  errors, and manual retry. (The initial always-on top banner was removed in
-  favor of the icon + Sync Status screen.)
+- UI: the account menu contains a Sync Status entry with a localized status
+  and pending/error count; the account avatar carries attention feedback.
+  Its action opens the same Sync Status / Outbox screen with an Offline Mode
+  toggle, per-op status, errors, and manual retry. The original header cloud
+  control is retired (2026-12-27); there is no always-on banner.
 - Wiring: settings, progress, SRS cards/settings, saved words, notes, and
   watch history write through the durable outbox. The old notes/saved-words
   queues were replaced by the engine (their public APIs were kept for call-site
@@ -790,54 +790,36 @@ so already-pending settings can pass. See ARCH-011.
 - Per item: `synced`, `pending`, `syncing`, `error`
 - Global: pending count, `lastSyncAt`, `lastError`
 
-### Header cloud status icon
+### Account menu sync status (2026-12-27)
 
-Add a global status icon in `components/layout/Header.tsx`, immediately to the
-**left of the Search icon**, visible on all signed-in screens:
+The former standalone cloud icon in the global header is replaced with an
+entry in the existing native account menu at every width. Display a localized
+**Sync Status** title, state (synced, syncing, offline, pending, or needs
+attention) and counts; selecting it calls the existing settings dialog's
+`openSettings('sync')` in-place. Pending/error operations remain discoverable
+at a glance with a compact count badge on the account avatar; offline or
+syncing without queued operations receives a small attention dot. The
+accessible account control announces status and full counts, including when
+the badge is capped visually. Error states take priority over syncing and
+offline status; the effective Offline Mode status remains accessible. Do not
+add another sync request or modify any connectivity, outbox, retry,
+reconciliation, or Offline Mode toggle semantics.
 
-- **Synced** — cloud with a check (or plain muted cloud), no badge.
-- **Syncing** — cloud with an up arrow (or animated cloud) while a sync cycle
-  is actively pushing/pulling. Any CRUD operation that enqueues a row and
-  starts flushing it shows this state until the server acknowledges it.
-- **Offline** — cloud with a slash (cloud-off) when `effectiveOffline` is
-  true, with a small pending-count badge when the outbox is non-empty.
+Settings → Mobile → Sync Status and the existing deep link remain available.
+This is a mobile-only control; the web app has no equivalent native outbox
+status or device-local Offline Mode setting (ADR-0042). No duplicate
+standalone sync control should be placed in the global header.
 
-Recommended additions so the icon is never ambiguous:
-
-- A small numeric badge (`3`) whenever the outbox has pending ops but the app
-  is not actively syncing (offline, backoff, or waiting for the next trigger).
-- An error state (cloud with alert) when any op has exhausted retries and
-  needs attention.
-- Tapping the icon opens the central Sync Status / Outbox screen.
-
-State transition rule: a local write sets the icon to `syncing` only when a
-sync attempt can actually run; while `effectiveOffline` is true, the icon
-shows `offline` + pending count instead. The icon returns to `synced` only
-after the outbox is empty and the last pull succeeded. Use semantic tokens and
-an accessible label; never rely on color alone.
-
-**Alternatives considered.**
-
-- **Icon-only cloud (chosen)** — compact and always visible, but needs the
-  pending badge and tap-through to the outbox screen to explain itself.
-- **Status pill with text** ("Synced" / "3 pending" / "Offline") — clearer,
-  but too wide on phone headers; use as the detail-screen variant.
-- **Per-item status chips only** — good detail on notes/saved words/review
-  cards, but no global reassurance; keep them in addition to the icon.
-- **Transient toast after every save** ("Saved locally" / "Synced") — noisy
-  and gives no persistent state; not sufficient on its own.
-- **Always-visible banner** — too intrusive once everything is synced; keep
-  the banner for offline/pending/error states only.
+The 2026-08-08 recorded test results describe the earlier standalone cloud
+UI; the account-menu placement supersedes it without changing the sync
+state model.
 
 **Indicators.**
 
-- **Header icon + Sync Status screen** (chosen over an always-on banner):
-  the cloud icon shows offline/syncing/pending/error states, and the Sync
-  Status screen (opened by tapping the icon) shows the Offline Mode toggle,
-  pending count, per-op status, and "Sync now". The initial top banner was
-  removed — it duplicated the icon and took vertical space on every screen.
-- **Global pending badge** in the header / Me tab: `Offline · 3 pending` or
-  `3 pending` when online but unsynced.
+- **Account menu + Sync Status screen**: the menu entry describes
+  offline/syncing/pending/error states; the avatar signals attention; the
+  Sync Status screen exposes the Offline Mode toggle, pending count,
+  per-op status, and "Sync now".
 - **Per-item badges** on notes, saved words, SRS cards, and reading progress:
   "Saved locally", "Waiting to sync", "Syncing…", "Needs attention" — the
   notes list already has `_syncStatus`; this extends it everywhere.
@@ -875,10 +857,11 @@ an accessible label; never rely on color alone.
 - ✅ Replaying the same outbox op (retry, crash, duplicate network response)
   cannot create a duplicate row (server-side idempotency keys).
 - ✅ The sync status UI covers online / offline / offline mode / pending /
-  syncing / error (header icon + Sync Status screen, including an Offline
+  syncing / error (account menu + Sync Status screen, including an Offline
   Mode toggle).
-- ✅ The header cloud icon reflects synced / syncing / offline (plus
-  pending/error badges) and opens the Sync Status screen on tap.
+- The account menu entry reflects synced / syncing / offline / pending / error
+  with pending/error counts and opens the Sync Status screen in place;
+  attention feedback remains on the account avatar (2026-12-27).
 - ⚠️ Existing local stores remain in place (SecureStore/AsyncStorage caches
   still render); `sync.db` is the durable write path. Full migration of the
   render caches into `entity_cache` is not yet done. The Phase 1 Offline Mode

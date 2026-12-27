@@ -31,9 +31,8 @@ still use exact lookup and cannot be silently mapped to another sense.
   instead of newest-saved-first (2026-11-08); the next-review label is localized
   on every runtime and its sentence is composed inside the message so zh/ja
   punctuation and spacing stay correct (2026-12-10); the app header gains a
-  global Review button whose deck icon shows a dot for
-  each due-card color present and dims when all due counts are zero
-  (2026-12-16)
+  global Review button (2026-12-16), replaced by the always-available Saved
+  Words bookmark with a numeric due-card badge (2026-12-27)
 - **Created**: 2026-08-11
 - **ROADMAP Phase**: Phase 6: User Features
 
@@ -550,51 +549,49 @@ app.~~ The local-day budget helpers (`remainingNewCardsToday()`,
 `countNewCardsToday()`) drive the blue count and the "no more new cards
 today" message.
 
-### App-header review button (2026-12-16)
+### App-header Saved Words bookmark (2026-12-27)
 
-Both platforms add a Review quick-access control to the app header, positioned
-between the primary navigation and the search control (on mobile it is the
-control immediately left of the sync-status icon). It is available at every
-width and, while at least one due count is non-zero, links to the current
-pair's Review page.
+Both platforms show a bookmark icon immediately left of Search in the app
+header at every width (replacing the 2026-12-16 Review deck with colored dots).
+It opens the current language's Saved Words page, including when there are
+no cards due; Review remains directly accessible through Study and the
+dashboard widget. No separate sync cloud icon occupies the header
+(SPEC-053). The bookmark uses the existing header icon treatment, never a
+disabled placeholder.
 
-The button icon is a deck of two cards. Up to three dots sit inside the front
-card, centered as a group horizontally and vertically. Each dot is shown only
-when the corresponding due-today count is non-zero, using the review page's
-own blue/red/green semantics and the same computation (`countDeckStates` with
-`effectiveDailyNewLimit`):
+The badge in the lower/right vicinity of the bookmark is the sum of the
+same due-today counts used by Review and the dashboard:
 
-| Dot | Shown when | Meaning |
-|---|---|---|
-| blue | `newCount > 0` | unrated cards in today's new-card budget |
-| red | `againCount > 0` | learning/relearning cards due now |
-| green | `reviewCount > 0` | review cards due now (including overdue) |
+| Count | Meaning |
+|---|---|
+| `newCount` | unrated cards in today's new-card budget |
+| `againCount` | learning/relearning cards due now |
+| `reviewCount` | review cards due now (including overdue) |
 
-Only present dots are rendered, in blue → red → green order; the group is
-centered in the front card. When all three counts are zero the deck icon is
-dimmed and the button is disabled: it does not navigate (web renders a
-disabled button; mobile disables the button and exposes its disabled
-accessibility state). The mobile dot row uses smaller dots with a tighter gap
-so all three dots fit inside the front card's inner bounds. The accessible
-name is `title.review` ("Review").
+Hide the badge at zero or before the stores are hydrated. Display the exact
+count for 1–99 and **99+** for larger counts. Announce the localized Saved
+Words name and the full due count in its accessible name (not capped);
+badge text is decorative to assistive technology. Navigation remains enabled
+before hydration; current-route state is exposed where the platform supports
+it. The badge and icon form one navigation target, not two overlapping
+controls. Use semantic tokens and a compact fixed-width hit area that does
+not consume another header slot.
 
-**A save updates the blue dot immediately (2026-12-16).** Saving a word only
-adds it to the saved-words store — the review page's auto-init mints its SRS
-card later. So the header's blue count includes an unrated saved word that has
-no card yet as a pending new card, capped by today's remaining new-card budget
-(`countDeckStates(..., { includePendingNew: true, dayStartHour })`). That is
-the word the review page's auto-init would create when it opens. Un-saving
-already updates the dots immediately because the removed card is no longer
-counted. The pending check is folded into the same O(saved-words) pass as the
-normal count: the header does not mint cards, resolve dictionary levels, sort
-the deck, or fetch anything. A word saved after today's budget is exhausted
-does not add a blue dot until the next local day.
+**A save updates the badge immediately.** Saving a word only adds it to
+the saved-words store — the review page's auto-init mints its SRS card later.
+The count includes pending unrated saved words with no card, capped by the
+remaining new-card budget (`countDeckStates(..., { includePendingNew: true,
+dayStartHour })` and `effectiveDailyNewLimit`). Un-saving stops counting
+the word immediately. The header does not mint cards, resolve dictionary
+levels, sort the deck, or fetch anything. A save after today's budget
+is exhausted does not increment the badge until the next local day.
 
 **Live data.** The header consumes the same app-wide SRS store, saved words,
-review settings and subscription state as the Review page — not a separate
-deck fetch. Rating the last due card dims and disables the control immediately.
-The shared store is owned by one SrsProvider in the per-language shell on web
-and the root layout on mobile, above the navigator and portal host (ADR-0064).
+review settings and subscription state as the Review page through
+`useReviewCounts`, not a separate deck fetch. Rating the last due card hides
+the badge while retaining Saved Words navigation. The shared store is owned
+by one SrsProvider in the per-language shell on web and the root layout on
+mobile, above the navigator and portal host (ADR-0064).
 Tapping a saved word in tokenized text opens its dictionary card with the
 same review status as the saved-words page. Opening the popup does not
 trigger another `GET /srs` (ADR-0040).

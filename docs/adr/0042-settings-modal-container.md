@@ -84,7 +84,8 @@ URL targets.**
   mobile: `SettingsRoute` + `SettingsDialogProvider` in the root layout),
 - closing the modal leaves the route (web replaces to Explore, mirroring
   SPEC-073's About dialog; mobile `router.back()` when it can, else the Me tab),
-- opening settings from the user menu / Me tab / sync badge happens **in place**
+- opening settings from the user menu / Me tab (including the mobile account menu
+  Sync Status entry, SPEC-053) happens **in place**
   with no navigation at all.
 
 This keeps every documented URL working: `/en/ja/settings/display` bookmarks,
