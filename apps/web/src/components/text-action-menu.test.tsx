@@ -103,3 +103,18 @@ it('keeps reader column geometry and split handle unchanged before, during and a
   expect(layout.querySelector('[data-reader-translation-column]')).toBe(translation);
   expect([layout.className, sourceColumn.style.cssText, translation.style.flexGrow, translation.style.flexBasis, divider.className]).toEqual(geometry);
 });
+
+it('sets RTL direction on the actual source block while LTR translation stays independent',()=>{
+  render(<TextActionMenu text="وصل القطار إلى المحطة" l2Code="ar" l1Code="de" translation="Der Zug ist am Bahnhof angekommen." translationBelow>
+    <span dir="rtl">Arabic source fixture</span>
+  </TextActionMenu>);
+  const source=screen.getByText('Arabic source fixture').parentElement!;
+  const translation=screen.getByText('Der Zug ist am Bahnhof angekommen.');
+  expect(source.tagName).toBe('DIV');
+  expect(source.getAttribute('dir')).toBe('rtl');
+  expect(source.parentElement!.parentElement!.getAttribute('dir')).toBe('rtl');
+  expect(source.classList.contains('text-start')).toBe(true);
+  const tr=translation.closest('[dir]')!;
+  expect(tr.getAttribute('dir')).toBe('ltr');
+  expect(tr.classList.contains('text-start')).toBe(true);
+});

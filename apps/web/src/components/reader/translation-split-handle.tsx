@@ -10,10 +10,9 @@ import { useRef, useState, type PointerEvent, type MouseEvent } from 'react';
  * (`display.translationSplit`). Because every block shares the same setting,
  * dragging one handle resizes every block's columns at once.
  *
- * The split is derived DIRECTLY from the pointer's x-position within the row
- * on each pointermove — `ratio = (cursorX - rowLeft) / rowWidth`. There is no
- * delta accumulation, so the handle tracks the cursor 1:1 and can never race
- * ahead regardless of render timing or how fast the user drags.
+ * The split uses displacement from the initial grab and measured column widths.
+ * Its sign follows the L2 direction, so grabbing the gutter does not jump and
+ * subsequent movement tracks the pointer without accumulated deltas.
  *
  * The handle is deliberately slim and neutral — a faint highlight on hover /
  * drag plus a col-resize cursor — so per-block rows stay visually quiet until
@@ -22,64 +21,65 @@ import { useRef, useState, type PointerEvent, type MouseEvent } from 'react';
  */
 export function TranslationSplitHandle({
   ratio,
+  direction = 'ltr',
   onChange,
   onCommit,
   min = 0.3,
   max = 0.7,
   className = '',
 }: {
-  /** Current left-column (L2) fraction, 0–1. */
+  direction?: 'ltr' | 'rtl';
+  /** Current L2 fraction, 0–1. */
   ratio: number;
-  /** Called with a new left-column fraction on each pointer move. */
+  /** Called with a new L2 fraction on each pointer move. */
   onChange: (ratio: number) => void;
   /** Called ONCE with the final fraction when the drag ends. */
   onCommit?: (ratio: number) => void;
-  /** Clamp bounds for the left-column fraction. */
+  /** Clamp bounds for the L2 fraction. */
   min?: number;
   max?: number;
   className?: string;
 }) {
   const [active, setActive] = useState(false);
-  const draggingRef = useRef(false);
+  const dragRef = useRef<{ id: number; x: number; start: number; width: number; latest: number } | null>(null);
 
   const clamp = (r: number) => Math.min(max, Math.max(min, r));
 
   const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
-    if (e.pointerType === 'mouse' && e.button !== 0) return;
-    draggingRef.current = true;
+    if (dragRef.current || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    const handle = e.currentTarget;
+    const row = handle.parentElement;
+    if (!row) return;
+    // Both flex columns share this width; exclude the gutter and flex gaps.
+    const width = (handle.previousElementSibling?.getBoundingClientRect().width ?? 0)
+      + (handle.nextElementSibling?.getBoundingClientRect().width ?? 0)
+      || row.getBoundingClientRect().width;
+    if (width <= 0) return;
+    dragRef.current = { id: e.pointerId, x: e.clientX, start: ratio, width, latest: ratio };
     setActive(true);
-    e.currentTarget.setPointerCapture(e.pointerId);
+    handle.setPointerCapture(e.pointerId);
     e.preventDefault();
-    // Apply the split immediately at the grab point so the handle "picks up"
-    // the boundary where the user clicked.
-    const row = e.currentTarget.parentElement;
-    if (row) {
-      const rect = row.getBoundingClientRect();
-      if (rect.width > 0) {
-        const next = clamp((e.clientX - rect.left) / rect.width);
-        if (next !== ratio) onChange(next);
-      }
-    }
   };
 
   const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
-    if (!draggingRef.current) return;
-    const row = e.currentTarget.parentElement;
-    if (!row) return;
-    const rect = row.getBoundingClientRect();
-    if (rect.width <= 0) return;
-    const next = clamp((e.clientX - rect.left) / rect.width);
-    if (next !== ratio) onChange(next);
+    const drag = dragRef.current;
+    if (!drag || drag.id !== e.pointerId) return;
+    const next = clamp(drag.start + (direction === 'rtl' ? -1 : 1) * (e.clientX - drag.x) / drag.width);
+    if (next !== drag.latest) {
+      drag.latest = next;
+      onChange(next);
+    }
   };
 
   const stop = (e: PointerEvent<HTMLDivElement>) => {
-    draggingRef.current = false;
+    const drag = dragRef.current;
+    if (!drag || drag.id !== e.pointerId) return;
+    dragRef.current = null;
     setActive(false);
     if (e.currentTarget.hasPointerCapture(e.pointerId)) {
       e.currentTarget.releasePointerCapture(e.pointerId);
     }
-    // Commit the latest rendered ratio once, on release / cancel.
-    onCommit?.(ratio);
+    onCommit?.(drag.latest);
   };
 
   const onPointerUp = (e: PointerEvent<HTMLDivElement>) => stop(e);
@@ -92,7 +92,7 @@ export function TranslationSplitHandle({
       data-reader-translation-divider
       role="separator"
       aria-label="Language text and translation divider"
-      className={`group/divider relative hidden md:block self-stretch w-4 -mx-1 flex-none cursor-col-resize select-none touch-none transition-colors ${active ? 'bg-primary/40' : ''} ${className}`}
+      className={`group/divider relative hidden md:block self-stretch w-4 -mx-1 flex-none cursor-col-resize select-none touch-none transition-colors  ${className}`}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
@@ -101,7 +101,7 @@ export function TranslationSplitHandle({
       onContextMenu={preventClickDefault}
     >
       <span
-        className="pointer-events-none absolute inset-y-0 left-1 right-1 rounded-sm transition-colors group-hover/divider:bg-primary/20 group-active/divider:bg-primary/40"
+        className={`pointer-events-none absolute inset-y-0 left-1 right-1 rounded-sm transition-colors ${active ? 'bg-primary/40' : 'group-hover/divider:bg-primary/20'}`}
         aria-hidden="true"
       />
     </div>

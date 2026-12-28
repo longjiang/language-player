@@ -41,18 +41,18 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllGlobals(); });
 
-function Row() {
+function Row({direction = 'ltr'}: {direction?: 'ltr' | 'rtl'}) {
   const [ratio, setRatio] = useState(0.6);
   return <div><span>Reader text</span>
-    <TranslationSplitHandle ratio={ratio} onChange={setRatio} onCommit={mocks.commit} />
+    <TranslationSplitHandle direction={direction} ratio={ratio} onChange={setRatio} onCommit={mocks.commit} />
     <span data-testid="ratio">{ratio}</span>
   </div>;
 }
-function setup() {
+function setup(direction: 'ltr' | 'rtl' = 'ltr') {
   render(<PaginatedReader blocks={[]} onLemmatize={async () => []}
     onPageTranslate={async () => ({})} l1={{ code: 'en' }} l2={{ code: 'es' }} ctx={{}}
     immersive onToggleChrome={mocks.chrome}
-    renderBlock={() => <Row />} renderMeasureBlock={() => null} />);
+    renderBlock={() => <Row direction={direction} />} renderMeasureBlock={() => null} />);
   const divider = screen.getByRole('separator', { name: 'Language text and translation divider' });
   const row = divider.parentElement!;
   const content = row.parentElement!;
@@ -75,13 +75,13 @@ it('resizes with a touch drag without moving the page or toggling the chrome', (
   const { divider, content, viewport } = setup();
   pointer(divider.firstElementChild!, 'pointerdown', 600);
   pointer(divider, 'pointermove', 400);
-  expect(screen.getByTestId('ratio').textContent).toBe('0.4');
+  expect(Number(screen.getByTestId('ratio').textContent)).toBeCloseTo(0.4);
   expect(content.style.transform).toBe('');
   pointer(divider, 'pointerup', 400);
   fireEvent.click(divider);
   act(() => vi.runAllTimers());
   expect(divider.setPointerCapture).toHaveBeenCalledWith(1);
-  expect(mocks.commit).toHaveBeenCalledWith(0.4);
+  expect(mocks.commit).toHaveBeenCalledWith(expect.closeTo(0.4));
   expect(viewport.setPointerCapture).not.toHaveBeenCalled();
   expect(mocks.prev).not.toHaveBeenCalled();
   expect(mocks.next).not.toHaveBeenCalled();
@@ -211,4 +211,18 @@ it('keeps the pending source navigation active and disables text actions', () =>
   expect((screen.getByRole('button', {name: 'action.more'}) as HTMLButtonElement).disabled).toBe(true);
   fireEvent.keyDown(window, {key: 'ArrowRight'});
   expect(select).toHaveBeenCalledWith(3);
+});
+
+it('RTL drag preserves the grab point and moves toward the pointer, committing the latest ratio', () => {
+  const { divider } = setup('rtl');
+  pointer(divider, 'pointerdown', 410);
+  expect(Number(screen.getByTestId('ratio').textContent)).toBeCloseTo(0.6);
+  pointer(divider, 'pointermove', 310);
+  expect(Number(screen.getByTestId('ratio').textContent)).toBeCloseTo(0.7);
+  pointer(divider, 'pointercancel', 100, 2);
+  expect(mocks.commit).not.toHaveBeenCalled();
+  pointer(divider, 'pointermove', 510);
+  expect(Number(screen.getByTestId('ratio').textContent)).toBeCloseTo(0.5);
+  pointer(divider, 'pointerup', 510);
+  expect(mocks.commit).toHaveBeenCalledWith(expect.closeTo(0.5));
 });

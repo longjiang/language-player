@@ -11,6 +11,8 @@ import {
   RUBY_READING_GAP,
   computeRubyLineMetrics,
   isPhoneticsEligible,
+  baseCode,
+  isRTL,
 } from '@langplayer/utils';
 import { semanticColorsForMobile } from '@langplayer/shared';
 import { isNativeRubyActive, isNativeRubyParagraphActive } from '@/components/RubyText';
@@ -67,6 +69,14 @@ export function typeFaceFontFamily(
 /** RTL-script languages: the View-based ruby layout must reverse its flex
  *  row, otherwise words and their readings render in mirrored (LTR) order. */
 export const RTL_L2S = new Set(['ar', 'fa', 'he', 'ur', 'sd', 'ps', 'dv']);
+
+export function isRtlTokenLanguage(code: string): boolean { return RTL_L2S.has(baseCode(code)) || isRTL(code); }
+export function resolveTokenTextAlignment(code: string, explicit?: 'left' | 'center' | 'right') {
+  return explicit ?? (isRtlTokenLanguage(code) ? 'right' : 'left');
+}
+export function tokenFlexAlignment(isRtl: boolean, alignment: 'left' | 'center' | 'right'): 'flex-start' | 'flex-end' | 'center' {
+  return alignment === 'center' ? 'center' : (alignment === 'right') === isRtl ? 'flex-start' : 'flex-end';
+}
 
 /** Target gap (px) between furigana glyphs and the base text. Web's native
  *  <ruby> annotation sits ~0–2px above the base, so mobile matches that
@@ -136,7 +146,7 @@ export function computeRubyLayout(
   l2Code: string,
   input: RubyLayoutInput,
 ): RubyLayout {
-  const isRtl = RTL_L2S.has(l2Code);
+  const isRtl = isRtlTokenLanguage(l2Code);
   const tokenFontSize = input.fontSize;
   const baseLeading = input.lineHeight ?? tokenFontSize;
   const halfLeading = Math.round((baseLeading - tokenFontSize) / 2);

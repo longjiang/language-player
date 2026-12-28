@@ -12,17 +12,14 @@ import { ICON_MUTED, ICON_PRIMARY } from '@/lib/theme-colors';
  * (`display.translationSplit`). Because every block shares the same setting,
  * dragging one handle resizes every block's columns at once.
  *
- * The split is derived DIRECTLY from the pointer's x-position within the row
- * on each move — `ratio = (cursorX - rowLeft) / rowWidth` — with no delta
- * accumulation, so the handle tracks the cursor 1:1. The row's window x is
- * derived at drag start from the handle's own window rect and the current
- * ratio: `rowLeft = handleCenterX - rowWidth * ratio`.
- *
+ * The split uses displacement from the initial grab with a direction-aware
+ * sign and the available L2 + translation column width. No accumulated deltas.
  * `onChange` fires on every move (live re-split, no persistence); `onCommit`
  * fires ONCE on release so the caller can persist + re-measure page breaks.
  */
 export function TranslationSplitHandle({
   ratio,
+  direction = 'ltr',
   rowWidth,
   onChange,
   onCommit,
@@ -30,15 +27,16 @@ export function TranslationSplitHandle({
   max = 0.7,
   hidden = false,
 }: {
-  /** Current left-column (L2) fraction, 0–1. */
+  direction?: 'ltr' | 'rtl';
+  /** Current L2 fraction, 0–1. */
   ratio: number;
-  /** Width of the row the handle sits in (content width). */
+  /** Distributable column width, excluding the gutter and row actions. */
   rowWidth: number;
-  /** Called with a new left-column fraction on each move. */
+  /** Called with a new L2 fraction on each move. */
   onChange: (ratio: number) => void;
   /** Called ONCE with the final fraction when the drag ends. */
   onCommit?: (ratio: number) => void;
-  /** Clamp bounds for the left-column fraction. */
+  /** Clamp bounds for the L2 fraction. */
   min?: number;
   max?: number;
   /** Hide the visible grip but keep the draggable touch target (EPUB). */
@@ -46,34 +44,32 @@ export function TranslationSplitHandle({
 }) {
   const [active, setActive] = useState(false);
   const handleRef = useRef<View>(null);
-  const dragStateRef = useRef<{ rowLeft: number; rowWidth: number } | null>(null);
+  const dragStateRef = useRef<{ start: number; latest: number; width: number } | null>(null);
 
   const clamp = (r: number) => Math.min(max, Math.max(min, r));
 
   const pan = Gesture.Pan()
     .runOnJS(true)
     .activeOffsetX([-3, 3])
-    .onStart((e) => {
+    .onStart(() => {
+      if (rowWidth <= 0) return;
+      dragStateRef.current = { start: ratio, latest: ratio, width: rowWidth };
       setActive(true);
-      handleRef.current?.measureInWindow((hx, _hy, hw) => {
-        if (rowWidth <= 0) return;
-        // The handle center sits at rowLeft + rowWidth*ratio — derive rowLeft.
-        const rowLeft = hx + hw / 2 - rowWidth * ratio;
-        dragStateRef.current = { rowLeft, rowWidth };
-        const next = clamp((e.absoluteX - rowLeft) / rowWidth);
-        if (next !== ratio) onChange(next);
-      });
     })
     .onUpdate((e) => {
       const s = dragStateRef.current;
-      if (!s || s.rowWidth <= 0) return;
-      const next = clamp((e.absoluteX - s.rowLeft) / s.rowWidth);
-      if (next !== ratio) onChange(next);
+      if (!s) return;
+      const next = clamp(s.start + (direction === 'rtl' ? -1 : 1) * e.translationX / s.width);
+      if (next !== s.latest) {
+        s.latest = next;
+        onChange(next);
+      }
     })
     .onEnd(() => {
+      const s = dragStateRef.current;
       dragStateRef.current = null;
       setActive(false);
-      onCommit?.(ratio);
+      if (s) onCommit?.(s.latest);
     })
     .onFinalize(() => {
       dragStateRef.current = null;

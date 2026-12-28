@@ -195,6 +195,7 @@ export function TextActionMenu({
   // browser/device language, which can make Chinese glyphs render as Japanese.
   const effectiveL1Code = l1Code ?? l1.code;
   const translationGlyphLang = useGlyphLang(effectiveL1Code);
+  const sourceDir = isRTL(l2Code) ? 'rtl' : 'ltr';
   const translationDir = isRTL(effectiveL1Code) ? 'rtl' : 'ltr';
   // Translation:tokenized ratio from settings (0.5–1); the caller's
   // `translationFactor` carries the L2 text size (rem) it should scale against
@@ -289,7 +290,7 @@ export function TextActionMenu({
   ];
 
   return (
-    <div ref={rowRef} className={`group relative ${centered ? 'grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-start' : 'flex items-start gap-3'} ${noMargin ? '' : 'mb-4'}`}>
+    <div ref={rowRef} dir={sourceDir} className={`group relative ${centered ? 'grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-start' : 'flex items-start gap-3'} ${noMargin ? '' : 'mb-4'}`}>
       {/* Content + inline translation */}
       <div
         ref={wrapperRef}
@@ -299,7 +300,8 @@ export function TextActionMenu({
         style={sideBySideGapStyle}
       >
         <div
-          className={centered ? 'w-max max-w-full min-w-0' : 'min-w-0'}
+          className={centered ? 'w-max max-w-full min-w-0 text-center' : 'min-w-0 text-start'}
+          dir={sourceDir}
           style={centered ? undefined : { flexBasis: 0, flexGrow: l2Grow, flexShrink: 1 }}
           ref={l2Ref}
           data-reader-speech-active={readerPlayback?.active || undefined}
@@ -309,6 +311,7 @@ export function TextActionMenu({
         {resizable && hasSideColumn && !translationBelow && (
           <TranslationSplitHandle
             ratio={translationSplit!}
+            direction={sourceDir}
             onChange={onTranslationSplitChange!}
             onCommit={onTranslationSplitCommit}
           />
@@ -318,7 +321,7 @@ export function TextActionMenu({
             data-reader-translation-column={reserveTranslationColumn || undefined}
             className={centered
               ? `w-full whitespace-pre-line text-center text-muted-foreground ${translationClass}`
-              : `min-w-0 whitespace-pre-line ${translationBelow ? '' : `${sideBySideBreakpoint}:pt-0`} text-muted-foreground ${translationClass}`}
+              : `min-w-0 whitespace-pre-line text-start ${translationBelow ? '' : `${sideBySideBreakpoint}:pt-0`} text-muted-foreground ${translationClass}`}
             lang={translationGlyphLang}
             dir={translationDir}
             style={
@@ -362,7 +365,7 @@ export function TextActionMenu({
         >
           <MoreVertical style={{ width: triggerIconPx, height: triggerIconPx }} />
         </PopoverTrigger>
-        <PopoverContent side="bottom" align="end" sideOffset={4} className="min-w-[180px] p-1">
+        <PopoverContent dir={translationDir} side="bottom" align="end" sideOffset={4} className="min-w-[180px] p-1">
           {menuItems.map((item) => (
             <button
               key={item.kind}

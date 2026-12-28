@@ -230,6 +230,8 @@ ruby {
      centering, identical to before. */
   ruby-overhang: auto;
 }
+/* RTL guide text must fit within the source column, not borrow its gutter. */
+ruby:dir(rtl) { ruby-overhang: none; }
 rt {
   font-size: 0.55em;
   opacity: 0.7;
