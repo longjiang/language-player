@@ -8,10 +8,12 @@ vi.mock('./study-time',()=>({acceptStudyResetMetadata:mock.accept}));
 vi.mock('./api-url',()=>({PYTHON_API_URL:'https://example.invalid'}));
 import { useStudyReset } from '../hooks/use-study-reset';
 
-const summary={
-  resetCapabilities:{measured:true,legacy:false},resetEpochs:{es:2},
-  lifetime:{legacyEstimatedMs:1000},
-} as StudySummary;
+const summary:StudySummary={
+  asOfMs:Date.parse('2026-12-28T00:00:00Z'),timeZone:'UTC',collectionStartMs:Date.parse('2026-12-21T00:00:00Z'),
+  resetCapabilities:{measured:true,legacy:false},resetEpochs:{es:2},lastResetMs:0,
+  range:{from:'2026-12-21',to:'2026-12-28',totalMs:0,byLanguage:{},byActivity:{},bySource:{},byLevel:{},days:[]},
+  lifetime:{measuredMs:0,legacyEstimatedMs:1000,byLanguage:{},byLevel:{}},
+};
 const props={owner:'a',l2:'es',summary,cached:false,offline:false,sync:{ready:true},retry:vi.fn()};
 afterEach(()=>{cleanup();mock.send.mockReset();mock.accept.mockReset();});
 describe('native measured reset is an explicit bound action',()=>{
