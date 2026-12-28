@@ -37,6 +37,52 @@ function Capture({ src, label, wide = false }: { src: string; label: string; wid
   );
 }
 
+
+const readingSamples = [
+  {
+    lang: 'es', title: 'Un paseo por Kioto',
+    blocks: [
+      ['Al amanecer, las calles de Kioto se llenan de luz. Desde los pequeños callejones se ven las pagodas y los tejados tradicionales.', 'At dawn, Kyoto’s streets fill with light. From the narrow lanes you can see pagodas and traditional rooftops.'],
+      ['Un camino con historia', 'A path steeped in history'],
+      ['Recorre el barrio de Higashiyama a pie. Las tiendas, los templos y los jardines cuentan historias de la antigua capital.', 'Explore the Higashiyama district on foot. Shops, temples and gardens tell stories of the former capital.'],
+      ['Tres paradas para explorar: Higashiyama · Pagoda · Jardín', 'Three stops to explore: Higashiyama · Pagoda · Garden'],
+      ['La mejor manera de descubrir la ciudad es caminar sin prisa y observar los detalles.', 'The best way to discover the city is to walk unhurriedly and notice the details.'],
+    ],
+  },
+  {
+    lang: 'ja', title: '京都を歩く',
+    blocks: [
+      ['朝になると、京都の街はやわらかな光に包まれます。細い路地から、五重塔や伝統的な屋根が見えます。', '清晨，京都的街道沐浴在柔和的光线中。从狭窄的小巷里可以看到五重塔和传统屋顶。', '清晨，京都的街道沐浴在柔和的光線中。從狹窄的小巷裡可以看到五重塔和傳統屋頂。'],
+      ['歴史を感じる道', '感受历史的道路', '感受歷史的道路'],
+      ['東山の町を歩いてみましょう。店やお寺、庭園には、かつての都の歴史が残っています。', '不妨在东山街区走一走。店铺、寺庙和庭园中保留着昔日都城的历史。', '不妨在東山街區走一走。店鋪、寺廟和庭園中保留著昔日都城的歷史。'],
+      ['散策の三つの見どころ：東山・五重塔・庭園', '散步的三个看点：东山、五重塔、庭园', '散步的三個看點：東山、五重塔、庭園'],
+      ['ゆっくり歩いて、小さな発見を楽しむのが、京都の魅力を知る一番の方法です。', '慢慢走，享受小小的发现，是了解京都魅力的最好方式。', '慢慢走，享受小小的發現，是了解京都魅力的最好方式。'],
+    ],
+  },
+] as const;
+
+function ReadingExample({ captures, traditional }: { captures: number; traditional: boolean }) {
+  const t = useT();
+  const sample = readingSamples[captures]!;
+  return (
+    <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2">
+      <Capture src={`/img/landing/reading-illustrated-${captures}.webp`} label={t('landing.original_layout')} wide />
+      <div className="min-w-0">
+        <div className="max-h-[30rem] overflow-y-auto rounded-lg border-4 border-muted-foreground/40 bg-background px-3 py-4 shadow-xl sm:px-4">
+          <h3 lang={sample.lang} dir="ltr" className="mb-3 text-lg font-semibold">{sample.title}</h3>
+          {sample.blocks.map(([source, translation, traditionalTranslation]) => (
+            <div key={source} className="mb-3 border-b border-border pb-3 last:mb-0 last:border-0 last:pb-0">
+              <p lang={sample.lang} dir="ltr" className="text-sm leading-relaxed text-foreground">{source}</p>
+              <p dir="ltr" className="mt-1 text-xs leading-relaxed text-muted-foreground">{traditional && traditionalTranslation ? traditionalTranslation : translation}</p>
+            </div>
+          ))}
+        </div>
+        <p className="mt-2 text-center text-xs font-medium text-muted-foreground">{t('landing.clean_text')}</p>
+      </div>
+    </div>
+  );
+}
+
 /** All interactions are illustrative and page-local; never write library data. */
 export function LaunchWalkthrough({ onJump }: { onJump: (chapter: LaunchChapter) => void }) {
   const t = useT();
@@ -109,10 +155,7 @@ export function LaunchWalkthrough({ onJump }: { onJump: (chapter: LaunchChapter)
                 </div>}
               </div>
             ) : mode === 'reading' ? (
-              <div className="grid grid-cols-2 items-start gap-2 sm:gap-4">
-                <Capture src={`/img/landing/reading-original-${captures}.webp`} label={t('landing.original_layout')} wide />
-                <Capture src={`/img/landing/screen-${captures}-2.webp`} label={t('landing.clean_text')} wide />
-              </div>
+              <ReadingExample captures={captures} traditional={locale === 'zh-Hant'} />
             ) : (
               <div className="grid min-h-64 items-center gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,0.8fr)]">
                 <div className="min-w-0 space-y-3">

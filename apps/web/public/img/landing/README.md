@@ -21,4 +21,6 @@ PDF sample. difficulty-N is iPhone 04, the actual Explore screenshot. All show c
 must include a rights check for any third-party content in the store captures.
 Use only original sample/cleared media if a capture is not cleared.
 
+reading-illustrated-N.webp is an original typeset Spanish/Japanese demonstration PDF page using the previously documented Kyoto photo by Ash Edmonds (Unsplash), original article copy and original route diagram. The companion clean-text view uses those exact passages, not an unrelated screenshot. The source PDF is preserved in the marketing project.
+
 [Unsplash license](https://unsplash.com/license) · [Pexels license](https://www.pexels.com/license/)
