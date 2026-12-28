@@ -67,6 +67,7 @@
 ## Phase 4: Dictionary ✅
 
 - 🔄 [SPEC-153](docs/specs/153-saved-word-context-sources.md) — Unified context cards and navigable saved source references across web, mobile and extension (implemented locally; release QA pending).
+- ⬜ [SPEC-158](docs/specs/158-saved-words-filtering-performance.md) — Exact filtering correctness implemented locally; performance audit complete and proposed metadata-first indexing pending design approval.
 - ⬜ [SPEC-154](docs/specs/154-llm-cost-optimization.md) — Cross-platform LLM cost attribution, cache reuse, in-flight deduplication, demand-driven translation and paid provider evaluation (draft).
 
 - [SPEC-148](docs/specs/148-tabbed-popup-dictionary.md) — Tabbed dictionary popup with context, entry tools and in-place search on web and mobile.
