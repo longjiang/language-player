@@ -1,5 +1,5 @@
-import {describe,it,expect} from 'vitest';
-import {StudyTracker,type StudyInterval,type StudyContext,studyWeekRange,canonicalStudyL2} from './study-time';
+import {describe,it,expect,vi} from 'vitest';
+import {StudyTracker,StudyTimeCoordinator,StudyTimeDisabledError,StudySurfaceRuntime,type StudyQueueRecord,type StudyStatus,type StudyInterval,type StudyContext,studyWeekRange,canonicalStudyL2} from './study-time';
 const START=1_800_000_000_000;
 const reading:StudyContext={l2:'es',activity:'reading',source:'web'};
 const video:StudyContext={l2:'es',activity:'video',source:'ios'};
@@ -45,8 +45,63 @@ describe('SPEC-157 crash-safe tracker',()=>{
   const done=final();expect(done[0]!.attentionOffsetsMs).toEqual([0,16000]);
   for(const row of rows)expect(row.attentionOffsetsMs.every(m=>m<row.endMs-row.startMs)).toBe(true);
  });
+ it('splits on selected level change and clear, without modifying prior level',()=>{
+  const {observe,final}=setup();const l7={...reading,level:7},l2={...reading,level:2};
+  observe(0,l7,true);observe(2,l7);observe(3,l2,true);observe(5,l2);observe(6,{...reading,level:null},true);observe(7,reading);
+  expect(final().map(r=>r.level)).toEqual([7,2,null]);
+ });
  it('maps Chinese script variants and calendar week',()=>{
   expect(canonicalStudyL2('zh-Hant')).toBe('zh');expect(canonicalStudyL2('ES')).toBe('es');
   expect(studyWeekRange(new Date(2026,11,27)).from).toBe('2026-12-21');
+ });
+});
+
+
+describe('owner-bound durable checkpoints',()=>{
+ it('recovers offline local interval, retries same id, and never uploads another owner',async()=>{
+  vi.useFakeTimers();
+  try{
+   let wall=START,owner='a',online=false,id=0;
+   const records=new Map<string,StudyQueueRecord>(),status=new Map<string,StudyStatus>([['a',{collectionStartMs:START,serverNowMs:START}]]);
+   const sent:{owner:string;rows:StudyInterval[]}[]=[];
+   const queue={
+    async list(who:string){return [...records.values()].filter(r=>r.owner===who);},
+    async put(r:StudyQueueRecord){const k=r.owner+':'+r.interval.sessionId,prev=records.get(k);if(!prev||prev.interval.revision<=r.interval.revision)records.set(k,r);},
+    async remove(who:string,key:string,rev:number){const k=who+':'+key;if((records.get(k)?.interval.revision??Infinity)<=rev)records.delete(k);},
+    async clear(who:string){for(const [k,r] of records)if(r.owner===who)records.delete(k);status.delete(who);},
+    async loadStatus(who:string){return status.get(who);},
+    async saveStatus(who:string,s:StudyStatus){status.set(who,s);},
+    async clearStatus(who:string){status.delete(who);}
+   };
+   const transport={async status(){return {collectionStartMs:START,serverNowMs:wall};},
+    async send(who:string,rows:StudyInterval[]){sent.push({owner:who,rows});return rows.map((r,index)=>({index,sessionId:r.sessionId,status:'applied' as const,revision:r.revision,endMs:r.endMs,closed:r.closed}));}};
+   const coordinator=new StudyTimeCoordinator(queue,transport,()=>({wallMs:wall,monoMs:wall-START}),()=>String(++id),()=>owner,()=>online,()=>{});
+   await coordinator.setOwner(owner);
+   expect(coordinator.isReady).toBe(true);
+   coordinator.observe({context:reading,direct:true});
+   for(let i=1;i<=12;i++){wall=START+i*1000;coordinator.observe({context:reading});}
+   coordinator.stopActivity();await vi.runAllTimersAsync();
+   expect(records.size).toBe(1);expect(sent).toHaveLength(0);
+   online=true;await coordinator.flush();
+   expect(sent[0]?.rows[0]?.sessionId).toBe('1');expect(sent[0]?.rows[0]?.endMs).toBe(START+12000);expect(records.size).toBe(0);
+   online=false;wall+=1000;coordinator.observe({context:reading,direct:true});wall+=1000;coordinator.observe({context:reading});coordinator.stopActivity();await vi.runAllTimersAsync();
+   expect(records.size).toBe(1);
+   owner='b';await coordinator.setOwner(owner);expect(records.size).toBe(0);expect(coordinator.isReady).toBe(false);
+   online=true;await coordinator.flush();expect(sent.every(s=>s.owner==='a')).toBe(true);
+  }finally{vi.useRealTimers();}
+ });
+ it('never activates from stale cached status when explicitly disabled',async()=>{
+   const c=new StudyTimeCoordinator({async list(){return[];},async put(){},async remove(){},async clear(){},async loadStatus(){return {collectionStartMs:START,serverNowMs:START};},async clearStatus(){}},
+   {async status(){throw new StudyTimeDisabledError();},async send(){return[];}},()=>({wallMs:START,monoMs:0}),()=> 'one',()=> 'a',()=>true,()=>{});
+   await c.setOwner('a');expect(c.isReady).toBe(false);
+ });
+ it('only accepts advancing media proof and preserves selected level matching',()=>{
+   const calls:any[]=[];let t=0;
+   const fake={isReady:true,stopActivity(){},observe(o:unknown){calls.push(o);}} as unknown as StudyTimeCoordinator;
+   const runtime=new StudySurfaceRuntime(fake,()=>({wallMs:START+t,monoMs:t}));
+   const key={};runtime.enter(key,{...video,level:7},false);runtime.media(key,1,true);t=1000;runtime.media(key,2,true);runtime.tick();
+   expect(calls.at(-1)?.mediaThroughMonoMs).toBe(1000);expect(calls.at(-1)?.context.level).toBe(7);
+   t=2000;runtime.media(key,800,true);runtime.tick();expect(calls.at(-1)?.mediaThroughMonoMs).toBe(1000);
+   runtime.setLevel('es',null);runtime.tick();expect(calls.at(-1)?.context.level).toBeNull();
  });
 });

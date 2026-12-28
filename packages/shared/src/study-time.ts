@@ -2,20 +2,25 @@
 export const STUDY_ACTIVITIES=['video','listening','reading','review','lesson','conversation','dictionary'] as const;
 export type StudyActivity=typeof STUDY_ACTIVITIES[number];
 export type StudySource='web'|'ios'|'android'|'extension';
-export interface StudyContext {l2:string;activity:StudyActivity;source:StudySource}
-export interface StudyInterval extends StudyContext {sessionId:string;startMs:number;endMs:number;revision:number;closed:boolean;attentionOffsetsMs:number[]}
+export interface StudyContext {l2:string;activity:StudyActivity;source:StudySource;level?:number|null}
+export interface StudyInterval extends StudyContext {level:number|null;sessionId:string;startMs:number;endMs:number;revision:number;closed:boolean;attentionOffsetsMs:number[]}
 export interface StudyClock {wallMs:number;monoMs:number}
 export interface StudyObservation {context:StudyContext|null;direct?:boolean;/** Actual progression sample, not expected duration. */ mediaThroughMonoMs?:number}
 export interface StudySummary {
   asOfMs:number;timeZone:string;collectionStartMs:number;
-  range:{from:string;to:string;totalMs:number;byLanguage:Record<string,number>;byActivity:Partial<Record<StudyActivity,number>>;bySource:Partial<Record<StudySource,number>>;days:{date:string;totalMs:number;byActivity:Partial<Record<StudyActivity,number>>}[]};
-  lifetime:{measuredMs:number;legacyEstimatedMs:number|null;byLanguage:Record<string,number>};
+  range:{from:string;to:string;totalMs:number;byLanguage:Record<string,number>;byActivity:Partial<Record<StudyActivity,number>>;bySource:Partial<Record<StudySource,number>>;byLevel:Record<string,number>;days:{date:string;totalMs:number;byActivity:Partial<Record<StudyActivity,number>>;byLevel:Record<string,number>}[]};
+  lifetime:{measuredMs:number;legacyEstimatedMs:number|null;byLanguage:Record<string,number>;byLevel:Record<string,number>};
 }
+export class StudyTimeDisabledError extends Error {}
 export interface StudyStatus {collectionStartMs:number;serverNowMs:number}
 export interface StudyOutcome {index:number;sessionId?:string;status:'applied'|'duplicate'|'stale'|'conflict'|'invalid';revision?:number;endMs?:number;closed?:boolean;retryable?:boolean;reason?:string}
 export const STUDY_CHECKPOINT_MS=10_000,STUDY_SYNC_MS=60_000,STUDY_MARKER_MS=15_000,STUDY_MAX_SPAN_MS=14_400_000,STUDY_MAX_GAP_MS=15_000;
 const lease=(activity:StudyActivity)=>activity==='video'?60_000:120_000;
-const same=(a:StudyContext|null,b:StudyContext|null)=>a?.l2===b?.l2&&a?.activity===b?.activity&&a?.source===b?.source;
+const same=(a:StudyContext|null,b:StudyContext|null)=>a?.l2===b?.l2&&a?.activity===b?.activity&&a?.source===b?.source&&(a?.level??null)===(b?.level??null);
+export function canonicalStudyLevel(value:unknown):number|null{
+ const n=typeof value==='string'&&value.trim()?Number(value):value;
+ return typeof n==='number'&&Number.isInteger(n)&&n>=1&&n<=7?n:null;
+}
 export function canonicalStudyL2(code:string):string|null{
   const lower=code.trim().toLowerCase();
   const l2=['zh-hans','zh-hant','zh-cn','zh-tw'].includes(lower)?'zh':lower;
@@ -34,7 +39,7 @@ export class StudyTracker{
   private markers:number[]=[];
   constructor(private emit:(row:StudyInterval)=>void,private uuid:()=>string){}
   private start(c:StudyContext,at:number,mono:number){
-    this.row={...c,sessionId:this.uuid(),startMs:at,endMs:at,revision:0,closed:false,attentionOffsetsMs:[]};
+    this.row={...c,level:canonicalStudyLevel(c.level),sessionId:this.uuid(),startMs:at,endMs:at,revision:0,closed:false,attentionOffsetsMs:[]};
     this.markers=[];
     this.save(mono,false);
   }
@@ -58,7 +63,7 @@ export class StudyTracker{
     this.utc=prev&&!gap?Math.max(this.utc,Math.floor(this.utc+elapsed)):wall;
     const now=this.utc;
     let c=obs.context;
-    if(c){const l2=canonicalStudyL2(c.l2);c=l2?{...c,l2}:null;}
+    if(c){const l2=canonicalStudyL2(c.l2);c=l2?{...c,l2,level:canonicalStudyLevel(c.level)}:null;}
     const changed=!same(c,this.context);
     if(changed||!c){this.close(mono);this.leaseUntil=0;this.context=c;}
     const proof=!changed&&!gap&&c&&prev&&typeof obs.mediaThroughMonoMs==='number'&&obs.mediaThroughMonoMs>prev.monoMs&&obs.mediaThroughMonoMs<=mono
@@ -94,6 +99,9 @@ export interface StudyQueueStorage {
   put(record:StudyQueueRecord):Promise<void>;
   remove(owner:string,sessionId:string,revision:number):Promise<void>;
   clear(owner:string):Promise<void>;
+  loadStatus?(owner:string):Promise<StudyStatus|undefined>;
+  saveStatus?(owner:string,status:StudyStatus):Promise<void>;
+  clearStatus?(owner:string):Promise<void>;
 }
 export interface StudyTransport {status(owner:string):Promise<StudyStatus>;send(owner:string,intervals:StudyInterval[]):Promise<StudyOutcome[]>;}
 export interface StudySyncState {ready:boolean;pending:number;error:boolean;changedAt:number}
@@ -116,19 +124,22 @@ export class StudyTimeCoordinator{
   private retryAt=0;
   private backoff=1000;
   private capPaused=false;
+  private queueSizes=new Map<string,number>();
+  private queueBytes=0;
   private statusRetryAt=0;
   private pollTimer:ReturnType<typeof setTimeout>|undefined;
   constructor(private storage:StudyQueueStorage,private transport:StudyTransport,private clock:()=>StudyClock,
     private uuid:()=>string,private currentOwner:()=>string|null,private networkAllowed:()=>boolean,private onState:(s:StudySyncState)=>void){}
   private state(){this.onState({ready:this.ready,pending:this.pending,error:this.error,changedAt:this.changedAt});}
   get owner(){return this.activeOwner;}
+  get isReady(){return this.ready;}
   private matches(owner:string,g:number){return this.activeOwner===owner&&this.currentOwner()===owner&&this.generation===g;}
   async setOwner(owner:string|null){
     if(owner===this.activeOwner){if(owner&&!this.ready)void this.ensureReady();return;}
     const old=this.activeOwner;
     this.tracker?.stop();this.generation++;
     this.activeOwner=owner;this.tracker=null;this.ready=false;this.activation=0;this.offset=0;
-    this.pending=0;this.error=false;this.lastSent.clear();this.blocked.clear();this.capPaused=false;
+    this.pending=0;this.error=false;this.lastSent.clear();this.blocked.clear();this.capPaused=false;this.queueSizes.clear();this.queueBytes=0;
     this.retryAt=0;this.statusRetryAt=0;this.backoff=1000;
     if(this.pollTimer){clearTimeout(this.pollTimer);this.pollTimer=undefined;}
     this.state();
@@ -140,18 +151,28 @@ export class StudyTimeCoordinator{
   }
   private async ensureReady(){
     const owner=this.activeOwner,g=this.generation,wall=this.clock().wallMs;
-    if(!owner||this.ready||this.probing||this.currentOwner()!==owner||!this.networkAllowed()||wall<this.statusRetryAt)return;
+    if(!owner||this.ready||this.probing||this.currentOwner()!==owner||wall<this.statusRetryAt)return;
     this.probing=true;
     try{
-      const before=this.clock().wallMs,status=await this.transport.status(owner),after=this.clock().wallMs;
+      const before=this.clock().wallMs;
+      const network=this.networkAllowed();
+      let status:StudyStatus|undefined;let verified=false;
+      if(network){try{status=await this.transport.status(owner);verified=true;}
+        catch(e){if(e instanceof StudyTimeDisabledError){await this.storage.clearStatus?.(owner);throw e;}}}
+      if(!status)status=await this.storage.loadStatus?.(owner);
+      const after=this.clock().wallMs;
+      if(!status)throw Error('status');
       if(!this.matches(owner,g))return;
       if(!Number.isSafeInteger(status.collectionStartMs)||!Number.isSafeInteger(status.serverNowMs))throw Error('status');
       this.activation=status.collectionStartMs;
-      const offset=status.serverNowMs-Math.floor((before+after)/2);
+      if(verified)await this.storage.saveStatus?.(owner,status);
+      const offset=verified?status.serverNowMs-Math.floor((before+after)/2):0;
       this.offset=after-before>=0&&after-before<=5_000&&Math.abs(offset)<=300_000?offset:0;
       const records=await this.storage.list(owner);
       if(!this.matches(owner,g))return;
+      this.queueSizes.clear();this.queueBytes=0;
       for(const r of records){
+        const size=JSON.stringify(r).length;this.queueSizes.set(r.interval.sessionId,size);this.queueBytes+=size;
         if(!this.matches(owner,g))return;
         if(r.blocked)this.blocked.add(r.interval.sessionId);
         if(after-r.updatedAtMs>120_000&&!r.interval.closed&&!r.blocked){
@@ -161,8 +182,9 @@ export class StudyTimeCoordinator{
         }
       }
       if(!this.matches(owner,g))return;
+      this.capPaused=this.queueSizes.size>=10_000||this.queueBytes>=32*1024*1024;
       this.ready=true;this.pending=records.filter(r=>r.interval.endMs>r.interval.startMs).length;
-      this.error=this.blocked.size>0;
+      this.error=this.capPaused||this.blocked.size>0;
       this.tracker=new StudyTracker(row=>this.persist(owner,g,row),this.uuid);
       this.state();void this.flush();
     }catch{if(this.matches(owner,g)){this.statusRetryAt=wall+60_000;this.state();}}
@@ -171,8 +193,16 @@ export class StudyTimeCoordinator{
   private persist(owner:string,g:number,row:StudyInterval){
     this.persistTail=this.persistTail.catch(()=>undefined).then(async()=>{
       if(this.generation===g&&row.startMs<this.activation)return;
-      if(row.closed&&row.endMs<=row.startMs){await this.storage.remove(owner,row.sessionId,row.revision);return;}
-      await this.storage.put({owner,interval:row,updatedAtMs:this.clock().wallMs});
+      if(row.closed&&row.endMs<=row.startMs){await this.storage.remove(owner,row.sessionId,row.revision);if(this.matches(owner,g)){this.queueBytes-=this.queueSizes.get(row.sessionId)??0;this.queueSizes.delete(row.sessionId);}return;}
+      const record={owner,interval:row,updatedAtMs:this.clock().wallMs},size=JSON.stringify(record).length;
+      if(this.matches(owner,g)){
+        const oldSize=this.queueSizes.get(row.sessionId);
+        if(oldSize===undefined&&(this.queueSizes.size>=10_000||this.queueBytes+size>=32*1024*1024)){
+          this.error=true;this.capPaused=true;this.tracker?.stop();this.state();return;
+        }
+        this.queueBytes+=size-(oldSize??0);this.queueSizes.set(row.sessionId,size);
+      }
+      await this.storage.put(record);
       if(!this.matches(owner,g))return;
       this.pending=Math.max(1,this.pending);this.state();
     }).catch(()=>{if(this.matches(owner,g)){this.error=true;this.capPaused=true;this.state();}});
@@ -183,7 +213,7 @@ export class StudyTimeCoordinator{
     this.pollTimer=setTimeout(()=>{this.pollTimer=undefined;void this.flush();},delay);
   }
   observe(obs:StudyObservation){
-    if(!this.ready){if(this.networkAllowed())void this.ensureReady();return;}
+    if(!this.ready){void this.ensureReady();return;}
     if(!this.activeOwner||this.activeOwner!==this.currentOwner()||this.capPaused||!this.tracker)return;
     const clock=this.clock();
     if(clock.wallMs+this.offset<this.activation)return;
@@ -218,7 +248,7 @@ export class StudyTimeCoordinator{
           if(!o){retry=true;continue;}
           if(['applied','duplicate','stale'].includes(o.status)&&o.sessionId===row.sessionId&&typeof o.revision==='number'&&o.revision>=row.revision){
             this.lastSent.set(row.sessionId,o.revision);
-            if(row.closed&&o.closed)await this.storage.remove(owner,row.sessionId,row.revision);
+            if(row.closed&&o.closed){await this.storage.remove(owner,row.sessionId,row.revision);this.lastSent.delete(row.sessionId);}
             progressed=true;
           }else if(o.retryable){retry=true;}
           else{this.blocked.add(row.sessionId);await this.storage.put({...r,blocked:true});this.error=true;}
@@ -227,12 +257,14 @@ export class StudyTimeCoordinator{
       }
       if(!this.matches(owner,g))return;
       const remaining=await this.storage.list(owner);if(!this.matches(owner,g))return;
+      this.queueSizes.clear();this.queueBytes=0;for(const r of remaining){const size=JSON.stringify(r).length;this.queueSizes.set(r.interval.sessionId,size);this.queueBytes+=size;}
       this.pending=remaining.filter(r=>r.interval.endMs>r.interval.startMs&&(this.lastSent.get(r.interval.sessionId)??0)<r.interval.revision).length;
-      if(this.capPaused&&remaining.length<10_000&&bytes<32*1024*1024)this.capPaused=false;
+      if(this.capPaused&&remaining.length<10_000&&this.queueBytes<32*1024*1024)this.capPaused=false;
       this.error=this.capPaused||this.blocked.size>0;this.retryAt=0;this.backoff=1000;
       if(progressed)this.changedAt=this.clock().wallMs;
       this.state();
-    }catch{if(this.matches(owner,g)){this.retryAt=this.clock().wallMs+this.backoff;this.backoff=Math.min(60_000,this.backoff*2);this.error=true;this.state();}}
+    }catch(e){if(this.matches(owner,g)){if(e instanceof StudyTimeDisabledError){this.tracker?.stop();this.ready=false;this.statusRetryAt=this.clock().wallMs+60_000;await this.storage.clearStatus?.(owner).catch(()=>undefined);}
+      this.retryAt=this.clock().wallMs+this.backoff;this.backoff=Math.min(60_000,this.backoff*2);this.error=true;this.state();}}
     finally{this.sending=false;}
   }
 }
@@ -245,4 +277,76 @@ export function studyWeekRange(now=new Date()):{from:string;to:string;today:stri
 export function studySummaryQuery(l2:string,now=new Date()){
   const r=studyWeekRange(now);
   return `/study-time/summary?from=${r.from}&to=${r.to}&tz=${encodeURIComponent(r.tz)}&l2=${encodeURIComponent(canonicalStudyL2(l2)||l2)}`;
+}
+
+/** Device-side primary study surface and evidence adapter. The platform owns
+ * eligibility (route/content, active document/focus and current account). */
+export class StudySurfaceRuntime {
+  private surface:{key:object;context:StudyContext;entry:boolean}|null=null;
+  private lastMedia:{key:object;position:number;mono:number;playing:boolean}|null=null;
+  private mediaThrough=0;
+  private listening:{key:object;l2:string;active:boolean}|null=null;
+  private audio:{key:object;position:number;mono:number;playing:boolean;through:number}|null=null;
+  private visible=true;
+  constructor(private coordinator:StudyTimeCoordinator,private clock:()=>StudyClock){}
+  setVisible(visible:boolean){
+    if(this.visible===visible)return;
+    this.visible=visible;
+    this.mediaThrough=0;this.lastMedia=null;this.audio=null;
+    if(!visible)this.coordinator.stopActivity();
+    // Focus alone after a non-study gap must not restart a lease.
+    if(this.surface)this.surface.entry=false;
+  }
+  enter(key:object,context:StudyContext,entry=true){
+    if(this.surface?.key===key&&same(this.surface.context,context))return;
+    this.coordinator.stopActivity();
+    this.surface={key,context,entry};this.lastMedia=null;this.audio=null;this.mediaThrough=0;
+    this.tick();
+  }
+  leave(key:object){
+    if(this.surface?.key!==key)return;
+    this.surface=null;this.lastMedia=null;this.audio=null;this.mediaThrough=0;this.coordinator.stopActivity();
+  }
+  /** A sampled media playhead can never convert a seek or stall into time.
+   * Use seconds, not media duration. Clock is monotonic and app-local. */
+  media(key:object,position:number,playing:boolean){
+    if(this.surface?.key!==key||!this.visible||!Number.isFinite(position))return;
+    const mono=this.clock().monoMs,prev=this.lastMedia;
+    if(playing&&prev?.key===key&&prev.playing&&mono>prev.mono&&mono-prev.mono<=STUDY_MAX_GAP_MS){
+      const increment=position-prev.position;
+      if(increment>0&&increment<=(mono-prev.mono)/1000*4+0.6)this.mediaThrough=mono;
+    }else if(!playing)this.mediaThrough=0;
+    this.lastMedia={key,position,mono,playing};
+  }
+  /** Only connect this to the real continuous-reading controller, not the
+   * presence of an audio bar or a dictionary pronunciation preview. */
+  listen(key:object,l2:string,active:boolean){
+    if(active)this.listening={key,l2,active};
+    else if(this.listening?.key===key)this.listening=null;
+  }
+  audioSample(key:object,position:number,playing:boolean){
+    if(!playing){if(this.audio?.key===key)this.audio=null;return;}
+    if(!this.visible||!this.surface||!Number.isFinite(position))return;
+    const mono=this.clock().monoMs,prev=this.audio;
+    const advance=prev?.key===key&&prev.playing&&mono>prev.mono&&mono-prev.mono<=STUDY_MAX_GAP_MS&&position>prev.position&&position-prev.position<=(mono-prev.mono)/1000*4+0.6;
+    this.audio={key,position,mono,playing,through:advance?mono:prev?.key===key?prev.through:0};
+  }
+  get activeL2(){return this.surface?.context.l2??null;}
+  setLevel(l2:string,level:unknown){if(this.surface?.context.l2===l2)this.surface.context={...this.surface.context,level:canonicalStudyLevel(level)};}
+  direct(){this.tick(true);}
+  tick(direct=false){
+    const s=this.surface;if(!s||!this.visible)return;
+    let context=s.context,proof=this.mediaThrough;
+    if(this.listening?.active&&canonicalStudyL2(this.listening.l2)===canonicalStudyL2(s.context.l2)){
+      context={...context,activity:'listening'};proof=this.clock().monoMs;
+    }else if(this.audio?.through&&this.clock().monoMs-this.audio.through<2500){
+      context={...context,activity:'listening'};proof=this.audio.through;
+    }
+    // Repeated ticks never renew the direct lease. The one deliberate entry
+    // can be consumed once recording is actually enabled.
+    const entry=s.entry;
+    if(this.coordinator.isReady)s.entry=false;
+    this.coordinator.observe({context,direct:direct||entry,mediaThroughMonoMs:proof||undefined});
+  }
+  stop(){this.surface=null;this.listening=null;this.audio=null;this.lastMedia=null;this.mediaThrough=0;this.coordinator.stopActivity();}
 }
