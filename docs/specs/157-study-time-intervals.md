@@ -882,7 +882,10 @@ fences, legacy-row preservation, cascade and exact cross-language overlap
 reattribution tests. Migration 003 is prepared, **not applied to production**;
 `STUDY_TIME_RESET_ENABLED` remains disabled. No learner data was reset.
 
-Client verification: shared coordinator fixtures exercise durable
+Client commit  passed 32 focused regressions (shared 20, web
+6, native confirmation hook 3, native auth transport 3), 78 extension tests,
+all seven workspace typechecks and changed-web lint. Shared coordinator
+fixtures exercise durable
 owner/language epochs, offline stale/crossing checkpoint rejection, preservation
 of other-language pending rows and fresh UUID creation after reset. Web
 confirmation fixtures and the native confirmation hook fixtures exercise
