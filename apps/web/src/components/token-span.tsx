@@ -6,7 +6,7 @@ import { firstGloss, readerGloss } from '@langplayer/shared';
 import { buildRuby, katakanaToHiragana, pickSavedEntry, resolveByeonggi, rubyReading } from '@langplayer/utils';
 import type { RubySegment } from '@langplayer/utils';
 import { getCachedEntries, getCachedEntryById, getL1CachedEntry } from '@/lib/dictionary-cache';
-import { useSettingsContext } from '@/providers/settings-provider';
+import { useOptionalSettingsContext } from '@/providers/settings-provider';
 import { RareGlyphText } from '@/components/rare-glyph-text';
 import { baseCode } from '@/lib/language-data';
 import { HIGHLIGHT_CLASS } from '@/lib/highlight';
@@ -143,6 +143,8 @@ export interface TokenSpanProps {
    *  t→cn can't re-simplify the ambiguous 乾 → 干 in already-simplified text.
    *  Defaults to false (convert, the pre-detection behaviour). */
   skipScriptConversion?: boolean;
+  /** Isolated demo specifies a script preference and never hydrates account settings. */
+  localScriptPreference?: boolean;
 }
 
 /**
@@ -178,6 +180,7 @@ export const TokenSpan: React.FC<TokenSpanProps> = ({
   blankHighlighted = false,
   quickGlossOnBlank = false,
   skipScriptConversion = false,
+  localScriptPreference,
 }) => {
   // ── Quiz mode: toggle blank reveal per-word ──
   const [quizRevealed, setQuizRevealed] = useState(false);
@@ -269,12 +272,12 @@ export const TokenSpan: React.FC<TokenSpanProps> = ({
   const base = l2Code.split('-')[0]!;
 
   // ── Chinese script conversion: simplified ↔ traditional (ADR-0019) ──
-  const { getL2 } = useSettingsContext();
-  const l2Settings = getL2(l2Code);
+  const settings = useOptionalSettingsContext();
+  if (!settings && localScriptPreference === undefined) throw new Error('TokenSpan requires SettingsProvider or an isolated script preference');
   const l2Base = baseCode(l2Code);
   const isChinese = l2Base === 'zh';
   const cjkFamily = l2Base === 'zh' || l2Base === 'yue';
-  const useTraditional = isChinese && l2Settings.display.traditional;
+  const useTraditional = isChinese && (localScriptPreference ?? settings?.getL2(l2Code).display.traditional ?? false);
 
   // Per-token OpenCC conversion (lazy-loaded once at module level).
   // Bidirectional per ADR-0019: cn→twp for traditional preference, twp→cn

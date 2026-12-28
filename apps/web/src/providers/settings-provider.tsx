@@ -35,6 +35,8 @@ interface SettingsContextValue extends Pick<ReturnType<typeof useSettings>, 'pro
 
 const SettingsContext = createContext<SettingsContextValue | null>(null);
 
+export function useOptionalSettingsContext(): SettingsContextValue | null { return useContext(SettingsContext); }
+
 export function useSettingsContext(): SettingsContextValue {
   const ctx = useContext(SettingsContext);
   if (!ctx) {

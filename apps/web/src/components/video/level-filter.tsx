@@ -13,9 +13,11 @@ interface LevelFilterProps {
   onChange: (selection: ExplorePillSelection) => void;
   /** ISO 639-1 language code for language-specific level labels (HSK, JLPT, etc.) */
   l2Code?: string;
+  compact?: boolean;
+  showKids?: boolean;
 }
 
-export function LevelFilter({ selection, onChange, l2Code }: LevelFilterProps) {
+export function LevelFilter({ selection, onChange, l2Code, compact = false, showKids = true }: LevelFilterProps) {
   const t = useT();
   const scale = l2Code ? primaryScale(l2Code) : 'cefr';
 
@@ -36,7 +38,7 @@ export function LevelFilter({ selection, onChange, l2Code }: LevelFilterProps) {
   );
 
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className={`flex flex-wrap items-center ${compact ? "gap-1" : "gap-2"}`}>
       {levels.map(({ value, label, colorClass }) => {
         const isSelected = selection === value;
 
@@ -45,7 +47,7 @@ export function LevelFilter({ selection, onChange, l2Code }: LevelFilterProps) {
             key={label}
             onClick={() => onChange(value)}
             data-state={isSelected ? 'on' : 'off'}
-            className={`rounded-full px-3.5 py-1.5 text-sm font-medium transition-all ${
+            className={`rounded-full ${compact ? "px-2 py-1 text-xs" : "px-3.5 py-1.5 text-sm"} font-medium transition-all ${
               isSelected
                 ? `${colorClass} shadow-sm`
                 : 'bg-muted text-muted-foreground hover:bg-muted/80 hover:text-foreground'
@@ -55,17 +57,17 @@ export function LevelFilter({ selection, onChange, l2Code }: LevelFilterProps) {
           </button>
         );
       })}
-      <button
+      {showKids && <button
         onClick={() => onChange('kids')}
         data-state={selection === 'kids' ? 'on' : 'off'}
-        className={`rounded-full px-3.5 py-1.5 text-sm font-medium transition-all ${
+        className={`rounded-full ${compact ? "px-2 py-1 text-xs" : "px-3.5 py-1.5 text-sm"} font-medium transition-all ${
           selection === 'kids'
             ? levelBgClass(1) + ' text-primary-foreground shadow-sm'
             : 'bg-muted text-muted-foreground hover:bg-muted/80 hover:text-foreground'
         }`}
       >
         {t('filter.kids')}
-      </button>
+      </button>}
     </div>
   );
 }

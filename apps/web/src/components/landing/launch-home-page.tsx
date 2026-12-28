@@ -43,7 +43,7 @@ export function LaunchHomePage() {
                 <span className="h-1 w-1 shrink-0 rounded-full bg-current opacity-75" aria-hidden="true" />
                 <span>{t('landing.library_language_count', { count: CONTENT_L2_COUNT })}</span>
               </div>
-              <h1 className="text-[2.5rem] font-extrabold leading-[1.22] tracking-tight sm:text-5xl xl:text-[3.65rem]">
+              <h1 className="text-[2.5rem]/[1.22] font-extrabold tracking-tight sm:text-5xl/[1.22] xl:text-[3.65rem]/[1.22]">
                 {t('landing.hero_title_1')}{locale.startsWith('zh') || locale === 'ja' ? '' : ' '}<span className="text-brand-700 dark:text-brand-300">{t('landing.hero_title_2')}</span>
               </h1>
               <p className="mt-5 max-w-[48ch] text-base leading-relaxed text-muted-foreground sm:text-lg">{t('landing.hero_desc')}</p>
