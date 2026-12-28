@@ -37,7 +37,7 @@ export function TVShowBadge({ tvShowId }: { tvShowId: string }) {
   return (
     <Pressable
       onPress={() => router.push(`/(tabs)/(media)/tv-shows/${tvShowId}` as any)}
-      className="flex-row items-center gap-1 rounded-full bg-muted px-3 py-1 active:bg-accent"
+      className="flex-row items-center gap-1 rounded-full bg-muted px-3 py-1 active:bg-muted"
       accessibilityRole="button"
       accessibilityLabel={t('title.tv_show')}
     >

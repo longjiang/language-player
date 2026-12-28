@@ -101,7 +101,7 @@ export function Item({ children, className, ...props }: ItemProps) {
   return (
     <SelectPrimitive.Item
       className={cn(
-        'active:bg-accent relative flex w-full flex-row items-center gap-2 rounded-sm py-2 pl-2 pr-8',
+        'active:bg-muted relative flex w-full flex-row items-center gap-2 rounded-sm py-2 pl-2 pr-8',
         props.disabled && 'opacity-50',
         className,
       )}

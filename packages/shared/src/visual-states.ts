@@ -64,7 +64,8 @@ export type VisualStateId =
   | 'muted-translation'
   | 'level-badge'
   | 'selected-token'
-  | 'note-badge';
+  | 'note-badge'
+  | 'control-interaction';
 
 export interface VisualStateDefinition {
   id: VisualStateId;
@@ -109,6 +110,11 @@ export const VISUAL_STATES: readonly VisualStateDefinition[] = [
     label: 'Note badge',
     description: 'Inline note number badge, normal and muted.',
   },
+  {
+    id: 'control-interaction',
+    label: 'Control and linked-card interaction',
+    description: 'Neutral hover/press text pairs and content-card surface pairs, in both themes.',
+  },
 ];
 
 /** Translation key for each state heading in the Design Workbench (web + mobile). */
@@ -120,6 +126,7 @@ export const VISUAL_STATE_LABEL_KEYS = {
   'level-badge': 'label.level_badge',
   'selected-token': 'label.selected_token',
   'note-badge': 'label.note_badge',
+  'control-interaction': 'label.controls',
 } as const satisfies Record<VisualStateId, string>;
 
 /** A semantic token (theme-resolved) or a raw color literal from the current classes. */
@@ -493,6 +500,28 @@ function mobileLevelPairs(): VisualStatePair[] {
   return [...solid, ...subtle, grammar];
 }
 
+function interactionPairs(platform: VisualStatePlatform): VisualStatePair[] {
+  const controls = platform === 'web' ? 'apps/web/src/components/ui/button.tsx' : 'apps/mobile/components/ui/button.tsx';
+  const cards = platform === 'web' ? 'apps/web/src/components/design/controls-section.tsx' : 'apps/mobile/components/design/controls-section.tsx';
+  const variants = [
+    ['control-text', 'Control · main text', 'foreground', 'muted', controls],
+    ['control-highlight', 'Control · highlighted text', 'highlightForeground', 'muted', cards],
+    ['card-text', 'Card · main text', 'foreground', 'card', cards],
+    ['card-muted', 'Card · supporting text', 'mutedForeground', 'card', cards],
+  ] as const;
+  return variants.map(([id, label, fg, bg, source]) => ({
+    id: `interaction-${id}-${platform}`,
+    state: 'control-interaction',
+    label: `${label} (${platform})`,
+    platform,
+    textSize: 'normal',
+    foreground: token(fg, fg === 'highlightForeground' ? 'text-highlight-foreground' : fg === 'mutedForeground' ? 'text-muted-foreground' : 'text-foreground'),
+    background: token(bg, bg === 'muted' ? 'bg-muted' : 'bg-card'),
+    sources: [source],
+    renderedFontSizePx: 14,
+  }));
+}
+
 export const VISUAL_STATE_PAIRS: readonly VisualStatePair[] = [
   savedWordPair('web'),
   savedWordPair('mobile'),
@@ -510,6 +539,8 @@ export const VISUAL_STATE_PAIRS: readonly VisualStatePair[] = [
   noteBadgePair('web', 'muted'),
   noteBadgePair('mobile', 'solid'),
   noteBadgePair('mobile', 'muted'),
+  ...interactionPairs('web'),
+  ...interactionPairs('mobile'),
 ];
 
 // ── Resolution ─────────────────────────────────────────────────

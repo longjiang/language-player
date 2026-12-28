@@ -54,6 +54,16 @@ export function ControlsSection() {
           </div>
         </div>
 
+        <div className="grid gap-3 sm:grid-cols-2">
+          <button type="button" className="rounded-xl border border-border bg-card p-4 text-start transition-all hover:border-primary/30 hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            <span className="block font-semibold text-foreground">{t('label.sample')}</span>
+            <span className="block text-sm text-muted-foreground">{t('label.controls')}</span>
+          </button>
+          <button type="button" className="min-h-11 rounded-lg border border-border px-4 text-sm font-semibold text-highlight-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            {sample}
+          </button>
+        </div>
+
         <div>
           <h3 className="text-sm font-semibold">{t('label.inputs')}</h3>
           <div className="mt-2 flex flex-wrap items-center gap-2">

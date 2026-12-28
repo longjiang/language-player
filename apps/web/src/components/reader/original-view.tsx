@@ -20,7 +20,7 @@ export function ViewSwitch({ original, pdf, toggle, chromeInset, chromeVisible, 
   const Icon = original ? AlignLeft : pdf ? File : ImageIcon;
   return (
     <Button variant="outline" size="sm" onClick={toggle} onFocus={revealOverlay} aria-label={label}
-      className={`absolute top-[10.5px] z-40 transition-[transform,opacity] duration-300 motion-reduce:transition-none ${original ? 'border-input/30 bg-background/30 text-foreground hover:bg-accent/30 hover:text-foreground' : ''} ${overlayShown ? 'opacity-100' : 'pointer-events-none opacity-0 focus-visible:pointer-events-auto focus-visible:opacity-100'}`} style={{ left: chromeInset, transform: chromeVisible ? 'translateY(57px)' : undefined, maxWidth: "calc(100% - " + (chromeInset * 2 + 96) + "px)" }}>
+      className={`absolute top-[10.5px] z-40 transition-[transform,opacity] duration-300 motion-reduce:transition-none ${original ? 'border-input/30 bg-background/30 text-foreground hover:bg-muted/30 hover:text-foreground' : ''} ${overlayShown ? 'opacity-100' : 'pointer-events-none opacity-0 focus-visible:pointer-events-auto focus-visible:opacity-100'}`} style={{ left: chromeInset, transform: chromeVisible ? 'translateY(57px)' : undefined, maxWidth: "calc(100% - " + (chromeInset * 2 + 96) + "px)" }}>
       <Icon className="h-3.5 w-3.5" />
       <span className="min-w-0 whitespace-normal text-start leading-tight">{label}</span>
     </Button>

@@ -18,7 +18,7 @@ import { Logo } from '@/components/ui/logo';
 
 const wrap = 'mx-auto w-full max-w-7xl px-5 sm:px-8';
 const primary = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-primary px-5 py-3 text-center font-semibold text-primary-foreground shadow-lg transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
-const secondary = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-border bg-background px-4 py-3 text-center font-semibold hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
+const secondary = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-border bg-background px-4 py-3 text-center font-semibold hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 
 export function LaunchHomePage() {
   const t = useT();
@@ -90,7 +90,7 @@ export function LaunchHomePage() {
         </div>
         <p className="mt-2 max-w-3xl text-muted-foreground">{t('msg.landing_platforms_desc')}</p>
         <div className="mt-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          <Link prefetch={false} href="/login" className="flex flex-col rounded-xl border border-border bg-card p-5 hover:bg-accent/40">
+          <Link prefetch={false} href="/login" className="flex flex-col rounded-xl border border-border bg-card p-5 transition-all hover:border-primary/30 hover:shadow-lg">
             <Monitor className="mb-3 h-8 w-8 text-brand-700 dark:text-brand-300" aria-hidden="true" />
             <h3 className="font-bold">{t('platform.web_title')}</h3>
             <p className="mb-4 mt-2 flex-1 text-sm text-muted-foreground">{t('get_apps.web_note')}</p>
@@ -101,7 +101,7 @@ export function LaunchHomePage() {
             { key: 'android', logo: 'android.svg', Badge: GooglePlayBadge, href: PLATFORM_LINKS.android, title: 'platform.android_title', desc: 'platform.android_desc' },
             { key: 'chrome', logo: 'chrome-logo.svg', Badge: ChromeWebStoreBadge, href: PLATFORM_LINKS.chrome, title: 'platform.chrome_title', desc: 'get_apps.extension_note' },
           ].map(({ key, logo, Badge, href, title, desc }) => (
-            <a key={key} href={href} target="_blank" rel="noopener noreferrer" className="flex min-w-0 flex-col rounded-xl border border-border bg-card p-5 hover:bg-accent/40 focus-visible:ring-2 focus-visible:ring-ring">
+            <a key={key} href={href} target="_blank" rel="noopener noreferrer" className="flex min-w-0 flex-col rounded-xl border border-border bg-card p-5 transition-all hover:border-primary/30 hover:shadow-lg focus-visible:ring-2 focus-visible:ring-ring">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={`/img/platforms/${logo}`} alt="" className="mb-3 h-8 w-8 object-contain" />
               <h3 className="font-bold">{t(title)}</h3>

@@ -76,7 +76,7 @@ export function PublicHeader() {
         {landing && (
           <>
             <button type="button" aria-label={t('label.theme')} title={t('label.theme')} onClick={() => setTheme(document.documentElement.classList.contains('dark') ? 'light' : 'dark')}
-              className="grid min-h-11 min-w-11 place-items-center rounded-lg text-muted-foreground hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring">
+              className="grid min-h-11 min-w-11 place-items-center rounded-lg text-muted-foreground hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring">
               <Sun className="hidden h-5 w-5 dark:block" aria-hidden="true" /><Moon className="h-5 w-5 dark:hidden" aria-hidden="true" />
             </button>
             <label className="relative inline-flex min-h-11 min-w-0 max-w-[9.5rem] cursor-pointer items-center gap-1.5 rounded-md px-1 text-sm text-foreground focus-within:ring-2 focus-within:ring-ring">

@@ -205,7 +205,7 @@ export default function SavedWordsPage() {
           </p>
         </div>
         {allWords.length > 0 && <Link href={reviewHref}
-          className="flex min-h-12 items-center gap-3 rounded-xl border bg-card px-3 py-2 hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="flex min-h-12 items-center gap-3 rounded-xl border bg-card px-3 py-2 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           aria-label={reviewLoaded ? [t('title.review'), t('dashboard.review_total', { count: totalDue }), t('dashboard.review_new') + ' ' + counts.newCount, t('dashboard.review_learning') + ' ' + counts.againCount, t('dashboard.review_review') + ' ' + counts.reviewCount].join(', ') : t('title.review')}>
           <Layers className="h-5 w-5 text-muted-foreground" />
           <div>

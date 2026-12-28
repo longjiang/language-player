@@ -26,7 +26,7 @@ export function ViewSwitch({ original, pdf, toggle, chromeInset, chromeShift, ov
   const Icon = original ? AlignLeft : pdf ? File : ImageIcon;
   return (
     <Animated.View className="absolute z-40" pointerEvents={overlayShown ? 'auto' : 'none'} style={{ opacity: overlayOpacity, top: insets.top + 10.5, left: chromeInset, transform: [{ translateY: chromeShift }], maxWidth: Math.max(0, width - chromeInset * 2 - 96) }}>
-      <Button variant="outline" size="sm" className={original ? 'border-input/30 bg-background/30 active:bg-accent/30' : undefined} onPress={toggle} accessibilityRole="button" accessibilityLabel={label}>
+      <Button variant="outline" size="sm" className={original ? 'border-input/30 bg-background/30 active:bg-muted/30' : undefined} onPress={toggle} accessibilityRole="button" accessibilityLabel={label}>
         <Icon size={14} color={original ? overlayForeground : ICON_MUTED} />
         <Text numberOfLines={2} className={buttonTextClass('outline') + ' shrink leading-tight'}>{label}</Text>
       </Button>

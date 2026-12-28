@@ -1215,7 +1215,7 @@ export default function EpubReaderScreen() {
           <Button
             onPress={handleJumpBack}
             variant="outline"
-              className={transientActions ? 'border-input/30 bg-background/30 active:bg-accent/30' : undefined}
+              className={transientActions ? 'border-input/30 bg-background/30 active:bg-muted/30' : undefined}
             size="sm"
             accessibilityRole="button"
             accessibilityLabel={t('action.back_to_page', { n: currentPage })}
@@ -1227,7 +1227,7 @@ export default function EpubReaderScreen() {
         <Button
           onPress={toggleChrome}
           variant="outline"
-              className={transientActions ? 'border-input/30 bg-background/30 active:bg-accent/30' : undefined}
+              className={transientActions ? 'border-input/30 bg-background/30 active:bg-muted/30' : undefined}
           size="sm"
           accessibilityRole="button"
           accessibilityState={{ expanded: chromeVisible }}
@@ -1239,7 +1239,7 @@ export default function EpubReaderScreen() {
         <Button
           onPress={handleCloseReader}
           variant="outline"
-              className={transientActions ? 'border-input/30 bg-background/30 active:bg-accent/30' : undefined}
+              className={transientActions ? 'border-input/30 bg-background/30 active:bg-muted/30' : undefined}
           size="sm"
           accessibilityRole="button"
           accessibilityLabel={t('action.close')}

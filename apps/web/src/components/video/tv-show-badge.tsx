@@ -39,7 +39,7 @@ export function TVShowBadge({ tvShowId }: { tvShowId: string }) {
   return (
     <Link
       href={`/${l1.code}/${l2.code}/tv-shows/${tvShowId}`}
-      className="inline-flex items-center gap-1 rounded-full bg-muted px-3 py-1 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
+      className="inline-flex items-center gap-1 rounded-full bg-muted px-3 py-1 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
       title={t('title.tv_show')}
     >
       <Tv className="h-3 w-3" />

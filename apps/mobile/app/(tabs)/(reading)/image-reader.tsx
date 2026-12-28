@@ -2380,7 +2380,7 @@ export default function ImageReaderScreen() {
             <Button
               onPress={toggleChrome}
               variant="outline"
-              className={original ? 'border-input/30 bg-background/30 active:bg-accent/30' : undefined}
+              className={original ? 'border-input/30 bg-background/30 active:bg-muted/30' : undefined}
               size="sm"
               accessibilityRole="button"
               accessibilityState={{ expanded: chromeVisible }}
@@ -2392,7 +2392,7 @@ export default function ImageReaderScreen() {
             <Button
               onPress={closeReader}
               variant="outline"
-              className={original ? 'border-input/30 bg-background/30 active:bg-accent/30' : undefined}
+              className={original ? 'border-input/30 bg-background/30 active:bg-muted/30' : undefined}
               size="sm"
               accessibilityRole="button"
               accessibilityLabel={t('action.close')}

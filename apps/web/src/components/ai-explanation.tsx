@@ -1205,7 +1205,7 @@ export function AiExplanation({ initialExplanation, onContextLemma, word, contex
                       {!isExamplesMessage && message.prompt && (
                         <button
                           type="button"
-                          className="inline-flex h-5 w-5 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50"
+                          className="inline-flex h-5 w-5 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50"
                           aria-label={t('action.regenerate')}
                           title={t('action.regenerate')}
                           disabled={loading}
@@ -1216,7 +1216,7 @@ export function AiExplanation({ initialExplanation, onContextLemma, word, contex
                       )}
                       <button
                         type="button"
-                        className="inline-flex h-5 w-5 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50"
+                        className="inline-flex h-5 w-5 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50"
                         aria-label={t('action.copy')}
                         title={t('action.copy')}
                         disabled={loading || examplesLoading}

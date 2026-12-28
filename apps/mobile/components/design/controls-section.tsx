@@ -4,6 +4,7 @@ import { Plus } from 'lucide-react-native';
 import { useT } from '@/hooks/use-t';
 import { Button, buttonTextClass } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Pressable } from '@/components/ui/pressable';
 import { SearchBar } from '@/components/ui/search-bar';
 import * as Switch from '@/components/ui/switch';
 import { TabbedPanel } from '@/components/TabbedPanel';
@@ -59,6 +60,16 @@ export function ControlsSection() {
               ),
             )}
           </View>
+        </View>
+
+        <View className="gap-3">
+          <Pressable accessibilityRole="button" className="rounded-xl border border-border bg-card p-4 active:border-primary/30">
+            <Text className="font-semibold text-foreground">{sample}</Text>
+            <Text className="text-sm text-muted-foreground">{t('label.controls')}</Text>
+          </Pressable>
+          <Pressable accessibilityRole="button" className="min-h-11 items-center justify-center rounded-lg border border-border px-4 active:bg-muted">
+            <Text className="text-sm font-semibold text-highlight-foreground">{sample}</Text>
+          </Pressable>
         </View>
 
         <View>

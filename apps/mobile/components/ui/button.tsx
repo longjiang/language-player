@@ -21,9 +21,9 @@ import { cn } from '@/lib/utils';
 const buttonVariants = {
   default: 'bg-primary active:bg-primary/90 shadow-sm shadow-black/5',
   destructive: 'bg-destructive active:bg-destructive/90 shadow-sm shadow-black/5',
-  outline: 'border border-input bg-background active:bg-accent shadow-sm shadow-black/5',
+  outline: 'border border-input bg-background active:bg-muted shadow-sm shadow-black/5',
   secondary: 'bg-secondary active:bg-secondary/80 shadow-sm shadow-black/5',
-  ghost: 'active:bg-accent',
+  ghost: 'active:bg-muted',
   link: '',
 } as const;
 

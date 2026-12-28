@@ -1073,3 +1073,7 @@ Only the selected live widget mounts. Language and theme follow the app.
 Light cards stay white over a cool neutral page. The level 2 subtle label and
 muted foreground use darker tokens to preserve contrast on the new background.
 Run `node scripts/audit-visual-states.mjs` when adjusting these surfaces.
+
+### Task — Interactive card and control feedback (2026-12-28)
+
+Content cards (including homepage app tiles) retain their card surface and readable text on hover; use the existing video/channel-card border and elevation treatment, not a saturated button fill. A neutral row surface may use muted feedback, as in the existing dashboard. Outline/ghost controls and select option focus use the neutral muted surface, keeping foreground or semantic highlight text readable; native equivalents use muted press feedback. Reserve orange accent for explicitly filled accent actions, not general hover or focus. Keep keyboard focus rings and selected states independent. The Controls specimens and shared visual-state matrix must demonstrate these interactions on both platforms and pass WCAG AA contrast in light and dark modes.

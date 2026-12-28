@@ -73,7 +73,7 @@ export function LaunchWalkthrough({ onJump }: { onJump: (chapter: LaunchChapter)
         <div className="flex flex-col gap-3">
           {modes.map(({ title, desc, icon: Icon }, index) => (
             <button key={title} type="button" aria-pressed={mode === index} onClick={() => changeMode(index)}
-              className={'flex w-full items-start gap-3 rounded-xl border p-4 text-start focus-visible:ring-2 focus-visible:ring-ring ' + (mode === index ? 'border-primary bg-card shadow-md' : 'border-border bg-background hover:bg-accent/40')}>
+              className={'flex w-full items-start gap-3 rounded-xl border p-4 text-start focus-visible:ring-2 focus-visible:ring-ring ' + (mode === index ? 'border-primary bg-card shadow-md' : 'border-border bg-background hover:bg-muted')}>
               <Icon className="mt-0.5 h-5 w-5 shrink-0 text-brand-700 dark:text-brand-300" aria-hidden="true" />
               <span className="min-w-0">
                 <span className="block font-semibold">{t(title)}</span>

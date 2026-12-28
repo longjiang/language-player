@@ -227,7 +227,7 @@ const FilmSession = forwardRef<LaunchFilmHandle, { entry: LaunchVideoEntry }>(
         <div id="launch-film-transcript" hidden={!transcriptOpen} lang={entry.locale} dir={entry.locale === 'ar' ? 'rtl' : 'ltr'} className="mt-2 max-h-56 overflow-y-auto rounded-lg border border-border bg-card p-2">
           {entry.transcript.map((cue, index) => (
             <button key={cue.startMs + ':' + index} type="button" aria-current={active === index ? 'true' : undefined} onClick={() => start(cue.startMs / 1000, started ? qualityRef.current : initialLaunchQuality())}
-              className={'flex min-h-11 w-full gap-3 rounded px-2 py-2 text-start text-sm hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring ' + (active === index ? 'bg-primary/15 text-brand-700 dark:text-brand-300' : '')}>
+              className={'flex min-h-11 w-full gap-3 rounded px-2 py-2 text-start text-sm hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring ' + (active === index ? 'bg-primary/15 text-brand-700 dark:text-brand-300' : '')}>
               <span className="shrink-0 tabular-nums text-muted-foreground">{launchClock(cue.startMs)}</span><span>{cue.text}</span>
             </button>
           ))}
