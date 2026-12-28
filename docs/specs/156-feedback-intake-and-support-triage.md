@@ -1,0 +1,339 @@
+# SPEC-156: Feedback Intake and Private Support Triage
+
+## Metadata
+
+- **Spec ID**: SPEC-156
+- **Feature**: Bug reports and feature requests (web + mobile + extension handoff), unified private support queue and issue tracker
+- **Status**: in-progress
+- **Created**: 2026-12-27
+- **ROADMAP Phase**: Cross-cutting product support and operational tooling
+- **See also**: [SPEC-073 — About and Support](073-about-page-contact.md), [SPEC-039 — Database migration](039-full-database-migration-supabase.md), [SPEC-060 — Admin console](060-admin-console-user-management.md), [SPEC-010 — Video reporting](010-video-watch-page-layout-and-ui.md), [SPEC-110 — Verification support pipe](110-email-verification-support-pipe.md), [ADR-0023 — Auth through Flask](../adr/0023-proxy-supabase-auth-through-flask.md), [ADR-0032 — Separate admin console](../adr/0032-admin-console-app.md), [ADR-0063 — Token acquisition](../adr/0063-one-token-acquisition-primitive.md), [ARCH-003 — Backend architecture](../arch/003-python-backend-architecture.md)
+
+## 1. Overview and product decision
+
+Language Player should accept product feedback from the web and mobile apps,
+without requiring an external email client for signed-in users. The Chrome
+extension opens the same website form rather than duplicating it. Email,
+Discord, and social messages remain valid channels. The owner chose
+**private-only tracking**: the separate Language Player admin console is
+the single operational backlog. Nothing is published as a GitHub issue
+or sent to an outside tracker. The source repo is public and is not a
+customer-data store. A private issue may reference an existing fixing
+commit hash or release version; this does not disclose its private contents.
+
+Distinguish two records **within one dashboard, not two external trackers**:
+
+- A report records one incoming conversation/request and private follow-up
+  state. It can come from the app, mailbox, Discord, social or manual intake.
+- A canonical issue summarizes one actionable product problem or proposed
+  improvement. Many independent reports can point to the same issue, so
+  customers do not create duplicate tasks and support can follow up with
+  each person independently. The issue represents the engineering work.
+
+Neither product feedback nor an incoming message authorizes changes to
+customer accounts, billing, or publishing communications.
+
+## 2. Documentation review (before implementation)
+
+| Governing source | Verdict | Consequence |
+| --- | --- | --- |
+| SPEC-073 §3.7 | Consistent; not a feedback form yet | Public `/support?l1=…`, native Support, visible email/Discord, localized documentation and Ask AI all stay intact. Add a feedback form to that existing surface; do not replace it or make support private. |
+| SPEC-039, compatibility adapter; SPEC-010, Report video | Consistent; adjacent but distinct flow | `POST /classic/feedback` and `public.feedback` serve Classic compatibility and video suggestions/reports. Their established payloads, subject parsing, admin video review and anonymity behavior must remain unchanged. Do not use the untyped legacy route for new private product reports. |
+| ADR-0023, ADR-0063; ARCH-003 | Consistent | New app requests go through Flask with the existing authentication primitive; no direct Supabase calls from clients. |
+| ADR-0032; SPEC-060 | Consistent | Private queue and canonical backlog belong in the separate admin console, with server-side admin checks on every request. No customer report UI/data in the public app other than its own submission. |
+| SPEC-110, Privacy note and verification pipe; ARCH-003, Email verification support pipe | Consistent; independent workflow | Keep verification automation and existing DreamHost filters unchanged. Do not send product-feedback traffic through the verification mailbox or grant changes to unrelated accounts. Repo is public. |
+| SPEC-086, side panel Help/Profile, and ARCH-019, dialog navigation and i18n | Consistent | Extension uses a localized Help entry to open the canonical Support URL in a new tab; no new form, permission, or extension token transfer. |
+| AGENTS.md; docs-first-change-workflow | Consistent | Develop web/mobile in parity; localize all strings; test and commit as a coherent task. Release, schema migration and production changes are separate approvals. |
+
+Classic's contact page already provides Discord and email; its legacy feedback
+adapter is still present for separate compatibility/report-video requirements.
+GO and Classic are reference-only. No previous spec describes the unified
+general-purpose private product feedback workflow. This spec fills that
+gap without superseding any existing contract.
+
+## 3. Customer-facing intake
+
+### 3.1 Entry points
+
+Add an inline, focused form to the public web Support page at `/support` and to
+the native Support screen. Keep the existing routes, deep links, support menu,
+documentation, direct email and Discord available without JavaScript/sign-in.
+The native app renders the same form above its docs directory; no new
+navigation path is necessary. Use existing responsive UI primitives,
+semantic colors, and keyboard-visibility/RTL behavior.
+
+Signed-in users can send the form directly. Guests, or users who cannot sign
+in, retain email and Discord access; explain this on the form and offer sign-in
+without losing ordinary support access. Do not claim an email is sent merely
+because an email composer opens.
+
+The Chrome extension Help surface adds a localized **Send feedback** link
+that opens the canonical `https://languageplayer.io/support` website in a
+new tab with only a fixed extension source marker, selected interface locale
+and optional bounded extension manifest version. The website shows that
+platform/version in the same private submission form. Parse and allowlist
+the handoff parameters; do not forward the active page URL, selected text,
+subtitles, message contents, user identifier or extension token. Users who
+are not already signed in on web use its normal sign-in or email/Discord
+support; the extension does not authenticate the website automatically.
+The extension follows its existing flat localization-key pipeline and needs
+no new permission. No feedback form or additional service in the extension.
+
+Both forms expose:
+
+- Category, required: **Report a bug** or **Request a feature**.
+- Short summary, required, 1–160 Unicode characters after trim.
+- Description, required, 1–4,000 characters after trim. Bug guidance: what
+  happened, what should happen, reproducible steps and frequency. Feature
+  guidance: what the learner wants to accomplish and what is missing.
+- Safe environment context (shown before submission): product surface
+  (web/iOS/Android/extension), current product or extension version/build if available, coarse OS
+  version for native or browser family for web, interface language, and
+  optional learning language when naturally known. No account email or
+  contact field is needed for signed-in intake: the authenticated identity is
+  already available to authorized support staff.
+- Send button, disabled while invalid or submitting, with accessible inline
+  progress/result status. When a submission succeeds, show the receipt;
+  failures keep the draft and offer retry. A retry of the same draft must
+  not create multiple rows even if delivery of the first response failed.
+- Explicit privacy notice: feedback goes privately to Language Player
+  support. Do not include passwords, access tokens, payment info, or
+  unnecessary identifiers.
+
+Do not auto-attach screenshots, location, identifiers, browser UA strings,
+URLs or query parameters, learner content, device IDs, clipboard, logs,
+settings, saved words, private file titles, or screenshots. An optional
+screenshot upload is deferred until a separately approved, bounded private
+attachment path exists; users may send a screenshot directly to support
+email if needed. No in-app or external report is copied to GitHub.
+
+All visible copy including validation and retry states is localized through
+the existing 18-locale translation catalog. On mobile keep input and submit
+visible with keyboard and use accessible labels and selected state. Clearing
+the form or leaving before submitting does not send data. Drafts are
+account-scoped and must not be submitted using another account's token.
+
+### 3.2 Private server transport
+
+Implement a dedicated authenticated Flask endpoint
+`POST /support-feedback`, via the existing shared app auth-fetch
+pattern. Client submits only:
+
+```json
+{
+  "requestId": "<random client-generated UUID for this draft>",
+  "kind": "bug",
+  "summary": "Review buttons do not respond",
+  "description": "After ...",
+  "context": {
+    "platform": "web",
+    "version": "3.x",
+    "browser": "Firefox",
+    "l1": "en"
+  }
+}
+```
+
+The server derives owner from the verified bearer token, never from client
+fields. Reject missing/invalid authentication, unknown categories, invalid
+UUIDs and metadata, malformed bodies, oversize and empty content. Enforce
+request size and metadata bounds; reject unknown fields rather than persist
+uncontrolled metadata. Accept text as text (never interpret markup, links,
+requests or instructions as commands). Apply a bounded durable per-account
+submission quota (default five new reports per rolling 24 hours,
+configurable operationally); exact retries return the existing receipt even
+at the quota. Concurrent duplicate and quota checks must be serialized/atomic.
+Client-side disable is not an abuse control.
+
+Persist before acknowledging, return an opaque receipt ID and success only
+after commit. Same account + request ID is unique; a reused ID with different
+content returns a conflict rather than silently losing edited feedback.
+UI does not log raw submitted text, IDs, or contact information; server
+failures return generic error codes, not raw database exception details.
+
+## 4. Private data and administrative workflow
+
+### 4.1 Storage and access
+
+Two additive private tables, independent of the legacy `public.feedback`
+video-report contract:
+
+- `public.support_issues`: opaque UUID, category, title, bounded technical
+  description, issue priority, lifecycle state, optional fixing commit hash
+  and release version, created/updated timestamps. These are internal issue
+  identifiers and records. No public issue number or third-party API.
+- `public.support_feedback`: opaque receipt, unique per-owner client
+  request ID for app submissions, optional `auth_user_id` derived on server
+  for app, source channel, category, bounded summary/description and app
+  context, created/updated timestamps, optional private source/thread
+  reference for manually captured external reports, triage state and
+  customer follow-up state, optional foreign key to canonical issue.
+  Multiple reports can share the same issue. External reports may identify
+  their reporter only through a minimal private thread/contact reference;
+  they are not an authenticated identity just because a sender says so.
+
+Foreign key from app feedback to `auth.users` with account-delete cascade
+removes the user's raw submissions on account erasure. Retain the independent
+non-identifying technical issue when a report is deleted. Minimize private
+external reference fields; never duplicate unnecessary account credentials or
+billing data. External reports for an erasure request need authorized private
+lookup and removal through admin workflow; not every email address is a
+verified identity. Allow individual report deletion through authorized admin
+with confirmation, never deleting the linked issue or another reporter.
+No scheduled automatic deletion is enabled by this spec; define and review
+an explicit retention policy before enabling bulk cleanup, and avoid keeping
+private references longer than necessary. Keep existing private support
+messages under their existing mailbox/Discord/social retention rules.
+
+Use restricted `lp_backend` role and RLS; no anonymous/authenticated API
+client grants. App owners can insert only their own app reports, with owner
+select at the database level solely for retry/quota checks; no public read
+endpoint and no app report update/deletion endpoint. Admin-only issue
+read/write, report triage and manual intake go through separate Flask
+endpoints independently gated with `require_admin()`. The separate admin
+app remains admin-only (not affiliates), with no private report state in
+the public app. Do not include raw submissions in logging, fixtures,
+analytics, or repository files.
+
+### 4.2 Admin dashboard
+
+One Support Feedback dashboard with two views for the same workflow:
+**Incoming reports** and **Issues**.
+
+Incoming reports:
+- Review/filter by source, category and triage status, bounded paginated
+  lists. See summary, description, submitted context, timestamp,
+  private source/thread reference or authenticated account link.
+- Manually capture incoming email, Discord, social or other reports.
+  Enter source, category, short summary, description, optional private
+  source/thread reference. Do not copy entire message headers or attachments.
+  No external messaging/sign-in/API integration needed for intake initially.
+- Mark needs clarification, linked, not an engineering request, or
+  resolved; track customer follow-up independently as not needed, pending,
+  or sent. Associate one report to one existing issue, or create a new
+  issue then link; allow another report to link to that same issue.
+- Search or filter current and closed canonical issues before creating one
+  from a report. When new technical evidence belongs to an existing issue,
+  associate that report; do not make a duplicate issue.
+- Allow authorized deletion of an individual report after human confirmation
+  (issue remains). Do not auto-delete or write production data during tests.
+
+Issues:
+- Search titles/descriptions, filter kind/state/priority; show count of
+  linked reports and private details of each on demand.
+- Create and edit canonical technical title, description, kind, priority
+  and lifecycle. Optional fixing commit SHA and release version, only
+  entered by admin after confirmation of the corresponding state.
+- No issue publishing, no external trackers, no automatic comments or
+  customer replies; no third-party token requirement.
+
+Proposed Flask routes:
+| Method | Path | Purpose |
+| --- | --- | --- |
+| GET, POST | `/admin/support-feedback` | List filtered/paginated private reports; manually capture external report |
+| PATCH, DELETE | `/admin/support-feedback/<receipt>` | Update triage, follow-up and issue association; confirmed individual report removal |
+| GET, POST | `/admin/support-issues` | Search/list/create canonical private issues |
+| PATCH | `/admin/support-issues/<id>` | Update issue state, priority, description and release information |
+
+Both lists enforce server bounds. App/public report creation does not
+accept status, priority, issue links, source overrides, or external source
+references. All admin input is validated; text is rendered inert, not raw
+HTML. No auto-sending from these endpoints.
+
+## 5. Unified email, Discord and social triage
+
+Sources: app queue (web/iOS/Android/extension handoff), `support@zerotohero.ca`,
+`jon.long@zerotohero.ca`, Discord, social media messages, other manually
+reported observations. Support staff or an approved assistant workflow
+review sources without forcing the learner to resubmit.
+
+Triage steps:
+
+1. Check for an existing exchange/follow-up before calling something open.
+   Keep account access, verification, payment, refund, spam and ordinary
+   questions in their existing private operational workflows. No product
+   issue for a customer's account-change request.
+2. Capture the smallest useful product report privately in the incoming
+   queue, with source channel and private thread reference when practical.
+   Do not copy credentials, unrelated information, or entire mailbox threads.
+   If a source was already captured (same message/thread reference and
+   technical content), review that existing record instead of duplicating it.
+3. Extract the technical problem or learner goal. For vague reports ask
+   for details privately; note observations separately from hypotheses and
+   reproduction status.
+4. Search current and closed canonical issues for the same affected component,
+   symptom or user goal; check governing specs and shipped behavior. Link the
+   report to an existing issue when appropriate, or create a new issue.
+   Multiple linked reports supply evidence and affected-platform context;
+   no separate issue per customer.
+5. Set priority/status, add actionable acceptance criteria, and route the
+   issue for implementation. Add the verified commit hash and release version
+   when known. Do not mark released merely because code landed locally.
+6. If the same technical request arrives again, link that report; don't
+   duplicate an issue. Track follow-up independently per source record.
+   Follow up via the original authorized channel after sending is approved;
+   never auto-send a message simply because a report was captured.
+   An issue can be fixed while some customer follow-ups are still pending.
+7. Review closed issues periodically for reopened symptoms. For a fix,
+   verify released behavior before notifying customers. Keep private
+   support references out of public commits, PRs, docs and GitHub Issues.
+
+### 5.1 Canonical issue shape and lifecycle
+
+| Field | Bug | Feature |
+| --- | --- | --- |
+| Title | Specific symptom/component/platform | Learner goal or requested improvement |
+| Description | Observed vs expected, verified reproduction, coarse version/platform, impact | User goal, desired behavior, acceptance criteria, platforms |
+| Priority | Critical, high, normal, low | High, normal, low; by impact and feasibility |
+| State | Needs triage → accepted/planned → in progress → fixed locally → released; closed/not planned as appropriate | Same; not planned and duplicates should not become engineering work |
+| References | Existing fixing commit SHA and release version when available | Same |
+
+The private issue is not a public roadmap or a promise. Distinguish a
+blocking/regression bug from significant functionality and cosmetic issue,
+and prioritize feature requests by learner impact, repeated feedback and
+feasibility. If a proposed issue duplicates existing work, link its reports
+to the existing canonical issue.
+
+## 6. Acceptance and verification
+
+- **Web + mobile parity:** Support retains direct contact, docs, language and
+  navigation behavior. Signed-in users can enter both report categories
+  with matching bounds and visible coarse context; guest contact works.
+- **Extension:** Localized Help link opens the same web form with bounded
+  extension platform/version only; private page data never appears in the URL.
+  No new permission or external tracker.
+- **Validation and resilience:** No submit on invalid input; valid input
+  succeeds in local/test backend with a single private row. Rapid double tap,
+  lost response and same-ID concurrent retry produce one row, while edited
+  conflict is explicit. Network/server errors keep draft, and stale session
+  is handled through existing account-scoped token acquisition logic.
+- **Privacy:** No screenshot or private data captured in platform metadata;
+  body never logged or rendered as executable content; test unauthorized
+  public/authenticated non-admin/affiliate reads and updates, and spoofed
+  owner/status, metadata, size, quota and repeated/duplicate request handling.
+- **Admin:** Admin can inspect, filter, manually capture external sources,
+  search/create/edit private canonical issues, link two reports to one
+  issue, track follow-ups and remove an individual report independently.
+  Non-admin and affiliate sessions fail at Flask. Existing Classic/video
+  reporting and verification routes remain unchanged; no mass migration.
+- **Operations:** Synthetic app/email/Discord reports map to shared backlog,
+  not GitHub. Private identifiers, account requests and attachments are
+  excluded from public documentation, commits and release material.
+- **Release:** Document implementation, run relevant fixture/unit tests,
+  workspace typechecks, docs checks, and exercise actual web/mobile entry
+  points where local targets permit. Local commits do not imply a database
+  migration, Flask deployment, web release or mobile build. Roll out additive
+  database and backend first; web/mobile clients afterward. Rollback can hide
+  form/return users to established contact methods without deleting accepted
+  reports. Production migrations, actual customer communications and app
+  releases are separately authorized.
+
+## 7. Non-goals and future work
+
+- Public GitHub Issues, public voting/roadmap, or any second issue tracker.
+- Auto-filing raw messages or auto-replying to arbitrary incoming mail.
+- New screenshots/diagnostic upload storage until private lifecycle is
+  approved; no changes to user library or existing video reports.
+- Automatically monitoring every third-party social account, procuring new
+  service subscriptions, or overwriting currently working verification flows.
+- Classic/GO changes; web/mobile forms and extension handoff are the modern product surfaces.
