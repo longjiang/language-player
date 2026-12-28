@@ -158,7 +158,7 @@ export function PricingSection({ refreshed = false }: { refreshed?: boolean }) {
                 const onSale = isLifetime && coupon;
                 const regular = onSale ? `US$${formatPriceAmount(onSale.regularCents / 100)}` : plan.price;
                 return (
-                  <div key={plan.nameKey} className="min-w-0 rounded-xl border border-border p-3">
+                  <div key={plan.nameKey} className="min-w-0 py-2">
                     <span className="block text-sm font-semibold">{t(plan.nameKey)}</span>
                     <div className="mt-2 text-xl font-bold tabular-nums" dir="ltr">
                       {onSale ? <><span className="block text-sm text-muted-foreground line-through">{regular}</span><span className="text-destructive">US${formatPriceAmount(onSale.finalCents / 100)}</span></> : regular}
