@@ -1,4 +1,5 @@
 'use client';
+import { useStudySurface } from '@/lib/study-time';
 
 import { useEffect, useState, useMemo, useCallback, useRef } from 'react';
 import Link from 'next/link';
@@ -1478,6 +1479,7 @@ export default function ReviewPage() {
   }, [cardCounts, dailyLimit, newCardLimit, isPro, dayStartHour, l2Code, l2SavedWords, langCardsForCounts]);
 
   const currentCard = cards[currentIndex];
+  useStudySurface('review',l2Code,!!currentCard);
   const currentCardState = currentCard ? fsrs.getCardState(currentCard.srs) : null;
 
   // The behavior mode for the CURRENT card: 'mixed' resolves to choose for new

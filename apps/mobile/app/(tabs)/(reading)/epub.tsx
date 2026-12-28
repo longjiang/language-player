@@ -1,3 +1,4 @@
+import { useStudySurface } from '@/lib/study-time';
 import { listShelf } from '@/lib/shelf-sync';
 import { getBookCover } from '@/lib/book-cover-cache';
 import { loadSavedSourceCandidates } from '@/lib/saved-source-candidates';
@@ -852,6 +853,7 @@ export default function EpubReaderScreen() {
   // back-swipes. While a PDF is open, these gestures belong to the document,
   // including its loading/error states instead of popping to Dashboard.
   const pdfReaderActive = readerActive && !!epub.pdfDoc;
+  useStudySurface('reading',l2Lang.code,readerActive&&!epub.loading);
   useFocusEffect(useCallback(() => {
     if (!pdfReaderActive) return;
     const parent = navigation.getParent();

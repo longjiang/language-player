@@ -76,6 +76,7 @@ const toastConfig = {
 };
 
 import { LanguageProvider } from '@/contexts/LanguageContext';
+import { StudyTimeRoot } from '@/lib/study-time';
 import { IntlProviderWrapper } from '@/contexts/IntlProvider';
 import { AuthProvider } from '@/contexts/AuthContext';
 import { UserDataProvider } from '@/contexts/UserDataContext';
@@ -194,6 +195,7 @@ export default function RootLayout() {
     <LanguageProvider>
       <IntlProviderWrapper>
         <AuthProvider>
+          <StudyTimeRoot>
           <UserDataProvider>
             <SettingsProvider>
               <RareGlyphProvider>
@@ -235,6 +237,7 @@ export default function RootLayout() {
               </RareGlyphProvider>
             </SettingsProvider>
           </UserDataProvider>
+        </StudyTimeRoot>
         </AuthProvider>
       </IntlProviderWrapper>
     </LanguageProvider>

@@ -1,3 +1,4 @@
+import { useStudySurface } from '@/lib/study-time';
 import { makeMobileSource, findSavedQuote, peekSavedSourceIntent, finishSavedSourceIntent, type SourceIntent } from '@/lib/saved-source-navigation';
 import { useAuth } from '@/contexts/AuthContext';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
@@ -62,6 +63,7 @@ export default function ReaderScreen() {
 
   const [text, setText] = useState('');
   const [activeTab, setActiveTab] = useState<'edit' | 'read'>('edit');
+  useStudySurface('reading',l2Lang.code,!!text&&activeTab==='read');
   const [sourceTarget,setSourceTarget]=useState<SourceIntent|null>(null);
   const sourceHandled=useRef<string|null>(null);
   const sourceStarted=useRef<string|null>(null);

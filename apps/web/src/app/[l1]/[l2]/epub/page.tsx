@@ -1,4 +1,5 @@
 'use client';
+import { useStudySurface } from '@/lib/study-time';
 import { useTranslationOwner } from '@/hooks/use-translation-owner';
 import { useSession } from 'next-auth/react';
 import { webBookContext,sourceOwner,consumeSourceIntent,type SavedSourceIntent,resolveWebInternal,verifiedQuoteMatches,savedSourcePdfPage } from '@/lib/saved-source-navigation';
@@ -1086,6 +1087,7 @@ export default function EpubPage() {
   // reader's immersive chrome (centered muted title, Show toolbars + Close).
   const pdfActive = !!epub.pdfDoc && (!sourceLanding || epub.pdfDoc.pageCountReady);
   const readerActive = bookReaderActive || pdfActive;
+  useStudySurface('reading',l2.code,readerActive);
 
   // Immerse while the book reader is open — the global app header hides so the
   // book fills the screen; the reader renders its own chrome as overlays.

@@ -526,7 +526,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
     if (request.action === "openSavedSourceVideo") {
         openSavedSourceVideo(request, sender).then(sendResponse).catch(() => sendResponse({ opened: false }));
         return true;
-    } else if (request.action === "panelState" || request.action === "pageModeState" || request.action === "pageLookup" || request.action === "pageModalEvent" || request.action === "playbackTime") {
+    } else if (request.action === "panelState" || request.action === "pageModeState" || request.action === "pageLookup" || request.action === "pageModalEvent" || request.action === "playbackTime" || request.action === "studyInteraction") {
         // Content script → side panel relay (tagged with the sender tab).
         if (sidePanelPort && sender.tab?.id) {
             try {

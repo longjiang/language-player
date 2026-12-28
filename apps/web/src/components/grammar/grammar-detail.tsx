@@ -1,4 +1,5 @@
 'use client';
+import { useStudySurface } from '@/lib/study-time';
 
 import { useMemo } from 'react';
 import Link from 'next/link';
@@ -77,6 +78,7 @@ export function GrammarDetail({ l1, l2, id, result }: GrammarDetailProps) {
   );
 
   const prev = index > 0 ? ordered[index - 1]! : null;
+  useStudySurface('lesson',l2,!!row);
   const next = index >= 0 && index < ordered.length - 1 ? ordered[index + 1]! : null;
 
   const listHref = backHref(l1, l2, returnQuery);

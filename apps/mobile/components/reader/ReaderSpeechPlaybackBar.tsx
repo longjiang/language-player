@@ -1,3 +1,4 @@
+import { useStudyListening } from '@/lib/study-time';
 import {useReaderMediaSession} from '@/hooks/use-reader-media-session';
 import type {ReaderMediaMetadata} from '@/lib/reader-media-coordinator';
 import React,{useEffect,useRef,useState} from 'react';
@@ -29,6 +30,7 @@ export function ReaderSpeechPlaybackBar({language,playback,onClose,onInteract,me
   const avatar=enhanced&&availability.cloudAvailable?voice:null;
   const speech=useSpeech(language);
   const [settingsOpen,setSettingsOpen]=useState(false);
+  useStudyListening(language,!!playback.state?.playing&&!playback.audioLoading&&!playback.waiting&&!settingsOpen);
   useReaderMediaSession(playback,{enabled:!settingsOpen,metadata:mediaMetadata});
   const expected=useRef<typeof playback.state>(null);
   const change=(open:boolean)=>{if(open)playback.pause();else speech.stop();setSettingsOpen(open);};

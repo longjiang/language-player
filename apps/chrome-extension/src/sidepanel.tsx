@@ -12,6 +12,7 @@
 
 import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { createRoot } from 'react-dom/client';
+import {useExtensionStudy,extensionStudyDirect,extensionStudyMedia} from './study-time';
 import type { AuthState } from './auth';
 import { SavedWordsProvider } from './components/SavedWordsProvider';
 import { TranscriptAppInner, type DictionaryModalRequest, type LineExplanationRequest, type PageLookupDetail } from './transcript-app';
@@ -461,9 +462,12 @@ function SidePanelApp() {
         setPanelError(null);
         if (msg.state?.lookup) setLookup(msg.state.lookup);
       } else if (msg.action === 'playbackTime') {
-        if (typeof msg.time === 'number') setCurrentTime(msg.time);
+        if (typeof msg.time === 'number') {setCurrentTime(msg.time);extensionStudyMedia(msg.time,msg.playing===true);}
       } else if (msg.action === 'pageLookup') {
         setLookup(msg.payload);
+        extensionStudyDirect();
+      } else if (msg.action === 'studyInteraction') {
+        extensionStudyDirect();
       } else if (msg.action === 'pageModalEvent') {
         pageModalEventRef.current(msg.event);
       } else if (msg.action === 'sidePanelOpenState') {
@@ -857,6 +861,10 @@ function SidePanelApp() {
   // non-crash blank (mode=page + page-translation tab with no ready content) is
   // diagnosable from the console rather than reading as an unlabeled void.
   const currentL2Code = mode === 'video' ? videoState?.l2Code ?? l2Code : mode === 'page' ? pageState?.l2Code ?? l2Code : l2Code;
+  useExtensionStudy(panelOpen&&languageReady&&!panelLoading&&!panelError
+    ? mode==='video'&&activeTab==='subtitles'&&subtitleStatus==='ready'?'video'
+      : mode==='page'&&activeTab==='page-translation'&&pageState?.pageTranslationStatus==='ready'?'reading':null
+    :null,currentL2Code,tabId);
   if (mode === 'page' || panelError || (mode !== null && panelLoading)) {
     log('[SIDEPANEL] page/loading state', {
       mode, activeTab, panelLoading, panelError,

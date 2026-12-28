@@ -1,3 +1,4 @@
+import { useStudySurface } from '@/lib/study-time';
 import {useTranslationViewport,useMeasuredTranslationRows} from '@/components/TranslationDemandViewport';
 import { useLayoutEffect } from 'react';
 import { useTranslationAccess } from '@/hooks/use-translation-access';
@@ -180,6 +181,7 @@ export default function WebReaderScreen() {
 
   const requestSeq = useRef(0);
   const readerActive = Boolean(text) || loading;
+  useStudySurface('reading',l2Lang.code,!!text&&!loading);
   const [results, setResults] = useState<ReaderResult[] | null>(null);
   const [availability, setAvailability] = useState<ReadonlyMap<string, ReaderAvailability>>(() => new Map());
   const [resultChecks] = useState(() => new ReaderResultChecks(PYTHON_API_URL, setAvailability));

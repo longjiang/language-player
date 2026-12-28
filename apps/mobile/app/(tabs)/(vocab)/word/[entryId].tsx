@@ -1,3 +1,4 @@
+import { useStudySurface } from '@/lib/study-time';
 import { DemandKeyboardScrollView as KeyboardAwareScrollView } from '@/components/TranslationDemandViewport';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { View, Text, ActivityIndicator } from 'react-native';
@@ -199,6 +200,7 @@ export default function WordDetailScreen() {
   }, [contextEntry, entryId, l2Code, sidebarSource]);
 
   const entry = contextEntry ?? apiEntry;
+  useStudySurface('dictionary',l2Code,!!entry&&!apiLoading);
   const loading = ctxLoading || apiLoading;
   const error = ctxError ?? apiError;
 

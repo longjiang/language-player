@@ -1,3 +1,5 @@
+import { useLanguage } from '@/contexts/LanguageContext';
+import { useStudySurface } from '@/lib/study-time';
 import React, { useState, useCallback, useRef, useEffect } from 'react';
 import { View, Text, ScrollView, ActivityIndicator } from 'react-native';
 import { Pressable } from '@/components/ui/pressable';
@@ -14,6 +16,7 @@ import { Play, Pause, SkipBack, SkipForward, Upload, FileText, X, FileVideo, Fil
 
 export default function LocalMediaScreen() {
   const t = useT();
+  const {l2Lang}=useLanguage();
   const localMedia = useLocalMedia();
   const { width: screenWidth, isLg } = useResponsive();
   const hasSubtitles = localMedia.subtitleLines.length > 0;
@@ -27,6 +30,7 @@ export default function LocalMediaScreen() {
   const [duration, setDuration] = useState(0);
   const [paused, setPaused] = useState(false);
   const [buffering, setBuffering] = useState(true);
+  useStudySurface(localMedia.isAudio?'listening':'video',l2Lang.code,!!localMedia.mediaUri,true,{position:currentTime,playing:!paused&&!buffering});
 
   const player = useVideoPlayer(
     localMedia.mediaUri ? { uri: localMedia.mediaUri } : null,

@@ -1,3 +1,4 @@
+import { useStudyAudioProgress } from '@/lib/study-time';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { useVideoPlayer } from 'expo-video';
 import { audioTracksIn, createAssetResolver, type Task } from '@langplayer/textbooks';
@@ -81,6 +82,7 @@ export function TaskAudioProvider({
   const player = useVideoPlayer(source, (p) => {
     p.loop = false;
   });
+  useStudyAudioProgress(position.currentTime,!!activeKey&&player.playing);
 
   useEffect(() => {
     if (activeKey === null) {

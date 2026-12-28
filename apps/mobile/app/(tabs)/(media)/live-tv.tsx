@@ -1,3 +1,4 @@
+import { useStudySurface,studyMediaSample } from '@/lib/study-time';
 import React, { useState, useEffect, useMemo } from 'react';
 import { View, Text, FlatList, ActivityIndicator, Image } from 'react-native';
 import { MenuView } from '@/components/ui/menu-view';
@@ -78,6 +79,7 @@ export default function LiveTvScreen() {
   const [search, setSearch] = useState('');
   const [logoErrors, setLogoErrors] = useState<Set<number>>(new Set());
   const [playerError, setPlayerError] = useState<string | null>(null);
+  const studyToken=useStudySurface('video',l2Lang.code,!!selectedChannel&&!loading);
 
   useEffect(() => {
     let cancelled = false;
@@ -197,7 +199,7 @@ export default function LiveTvScreen() {
     <View className="min-w-0">
       {selectedChannel && (
         <>
-          <LiveTVPlayer channel={selectedChannel} onError={setPlayerError} />
+          <LiveTVPlayer channel={selectedChannel} onError={setPlayerError} onStudySample={(position,playing)=>studyMediaSample(studyToken,position,playing)} />
           <View className="mt-2 flex-row items-center gap-2">
             <Text className="shrink text-sm font-medium text-foreground" numberOfLines={1}>{selectedChannel.name}</Text>
             {channelStatus(selectedChannel)}

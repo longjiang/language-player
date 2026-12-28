@@ -1,3 +1,4 @@
+import { StudyTimeRuntimeBridge } from '@/lib/study-time';
 import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
 import { getMessages, getTimeZone, setRequestLocale } from 'next-intl/server';
@@ -109,6 +110,7 @@ export default async function LanguageLayout(
                           boundary — this one only catches the rest.
                         */}
                         <main className="flex-1">
+                          <StudyTimeRuntimeBridge />
                           <Suspense fallback={<div className="min-h-[60vh]" />}>
                             {children}
                           </Suspense>

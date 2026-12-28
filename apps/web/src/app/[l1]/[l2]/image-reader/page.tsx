@@ -1,4 +1,5 @@
 'use client';
+import { useStudySurface } from '@/lib/study-time';
 import { useTranslationOwner } from '@/hooks/use-translation-owner';
 import { useSession } from 'next-auth/react';
 import { webFileContext,sourceOwner,consumeSourceIntent,type SavedSourceIntent,resolveWebInternal } from '@/lib/saved-source-navigation';
@@ -376,6 +377,7 @@ export default function ImageReaderPage() {
   );
   /** The image reader becomes the immersive reader while an image is open. */
   const readerActive = !!current;
+  useStudySurface('reading',l2.code,readerActive);
 
   // Hide the global app header while an image is open; the reader renders its
   // own chrome as overlays, exactly like the EPUB/PDF reader.

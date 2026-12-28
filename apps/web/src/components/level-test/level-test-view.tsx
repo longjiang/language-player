@@ -1,4 +1,5 @@
 'use client';
+import { useStudySurface } from '@/lib/study-time';
 
 /**
  * Study → Level Test (SPEC-127).
@@ -55,6 +56,7 @@ function LevelTestAccountView({ userId }: { userId?: string }) {
   const [selectedResult, setSelectedResult] = useState<StoredLevelTestResult | null>(null);
   const [canImport, setCanImport] = useState(false);
   const historyOpen = history !== null;
+  useStudySurface('lesson',l2Code,!!controller.item&&!historyOpen&&controller.phase!=='finished'&&controller.phase!=='paused'&&controller.phase!=='error');
   useEffect(() => {
     if (!userId) return;
     const retry = () => { void refreshLevelTestHistory(l2Code, userId).then(results => setHistory(previous => previous === null ? null : results)); };

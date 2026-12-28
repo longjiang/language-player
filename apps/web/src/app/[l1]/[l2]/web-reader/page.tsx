@@ -1,4 +1,5 @@
 'use client';
+import { useStudySurface } from '@/lib/study-time';
 import {useDocumentVisible} from '@/hooks/use-document-visible';
 import { useTranslationOwner } from '@/hooks/use-translation-owner';
 import { getTranslationOwner } from '@/lib/auth-tokens';
@@ -171,6 +172,7 @@ export default function WebReaderPage() {
   // Enter the reading interface as soon as a page load starts (not only when
   // text has arrived), so its Close button can cancel a slow fetch.
   const readerActive = Boolean(text) || loading;
+  useStudySurface('reading',l2.code,!!text&&!loading);
   const translationOwner=useTranslationOwner();
   const documentVisible=useDocumentVisible();
   const showTranslation = !!translationOwner&&getL2(l2.code).display.translation;

@@ -1,3 +1,4 @@
+import { useStudySurface } from '@/lib/study-time';
 import { KeyboardAwareScrollView } from '@/components/ui/keyboard-aware-scroll-view';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Platform, Share, View, Text, ActivityIndicator, FlatList, PanResponder, ScrollView, useWindowDimensions } from 'react-native';
@@ -113,6 +114,7 @@ export default function WatchScreen() {
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [paused, setPaused] = useState(true);
+  useStudySurface('video',l2Code,!!video&&!loading,true,{position:currentTime,playing:!paused});
   const [playerContainerWidth, setPlayerContainerWidth] = useState(0);
   // Visible height of the player column (SPEC-010 wide layout) — the player
   // contain-fits against this so a non-16:9 video renders larger.

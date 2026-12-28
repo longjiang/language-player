@@ -1,4 +1,5 @@
 'use client';
+import { useStudySurface } from '@/lib/study-time';
 import { useTranslationOwner } from '@/hooks/use-translation-owner';
 
 import { useState, useEffect, useCallback, useRef, type DragEvent } from 'react';
@@ -63,6 +64,7 @@ export default function ReaderPage() {
   const [error, setError] = useState<string | null>(null);
   const [blockedUrl, setBlockedUrl] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<'edit' | 'read'>('read');
+  useStudySurface('reading',l2.code,!!text&&!loading&&activeTab==='read');
   const [isEditingTitle, setIsEditingTitle] = useState(false);
 
   const [blocks, setBlocks] = useState<ReaderBlock[] | null>(null);

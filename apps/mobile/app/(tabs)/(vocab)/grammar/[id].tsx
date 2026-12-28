@@ -1,3 +1,4 @@
+import { useStudySurface } from '@/lib/study-time';
 import { DemandKeyboardScrollView as KeyboardAwareScrollView } from '@/components/TranslationDemandViewport';
 import type { KeyboardAwareScrollViewRef } from 'react-native-keyboard-controller';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -92,6 +93,7 @@ export default function GrammarDetailScreen() {
     () => rows.find((candidate) => rowKey(scale, candidate) === id) ?? null,
     [rows, scale, id],
   );
+  useStudySurface('lesson',l2Lang.code,!!row);
 
   // Neighbours follow the list the reader came from; a direct visit walks the scale's full order
   // (SPEC-119 § Detail page).

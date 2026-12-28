@@ -1,4 +1,5 @@
 'use client';
+import { useStudySurface } from '@/lib/study-time';
 
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useLanguage } from '@/providers/language-provider';
@@ -23,6 +24,7 @@ export default function CustomMediaPage() {
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [paused, setPaused] = useState(false);
+  useStudySurface(customMedia.isAudio?'listening':'video',l2.code,customMedia.hasMedia,true,{position:currentTime,playing:!paused});
   const [subtitleStartTimes, setSubtitleStartTimes] = useState<number[]>([]);
   const playerRef = useRef<YouTubePlayerHandle>(null);
   const transcriptScrollRef = useRef<HTMLDivElement>(null);

@@ -1,3 +1,4 @@
+import { useStudySurface } from '@/lib/study-time';
 import { useMobileLocalHandle } from '@/lib/saved-source-local';
 import { bookSource, findSavedQuote, peekSavedSourceIntent, finishSavedSourceIntent, type SourceIntent } from '@/lib/saved-source-navigation';
 import { useAuth } from '@/contexts/AuthContext';
@@ -427,6 +428,7 @@ export default function ImageReaderScreen() {
   const localSource=useMobileLocalHandle(user?.id,'image',current?.id,current?.addedAt,current?.sha256);
   /** The image reader becomes the immersive reader while an image is open. */
   const readerActive = !!current;
+  useStudySurface('reading',l2Lang.code,readerActive);
 
   useFocusEffect(
     useCallback(() => {

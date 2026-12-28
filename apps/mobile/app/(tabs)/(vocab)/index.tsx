@@ -1,3 +1,4 @@
+import { useStudySurface } from '@/lib/study-time';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { View, Text, FlatList, ActivityIndicator, ScrollView } from 'react-native';
 import { Pressable } from '@/components/ui/pressable';
@@ -22,6 +23,7 @@ import { OfflineFeatureNotice } from '@/components/OfflineFeatureNotice';
 
 export default function DictionaryScreen() {
   const { l1Lang, l2Lang, setL2Lang } = useLanguage();
+  useStudySurface('dictionary',l2Lang.code,true,false);
   const t = useT();
   const router = useRouter();
   const { query: queryParam, l2: l2Param } = useLocalSearchParams<{

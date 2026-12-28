@@ -1,5 +1,6 @@
 'use client';
 
+import { useStudyAudioProgress } from '@/lib/study-time';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { AudioTrack, Task } from '@langplayer/textbooks';
 import { audioTracksIn, createAssetResolver } from '@langplayer/textbooks';
@@ -75,6 +76,7 @@ export function TaskAudioProvider({
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [failed, setFailed] = useState<Set<string>>(new Set());
+  useStudyAudioProgress(currentTime,!!activeKey&&!!audioRef.current&&!audioRef.current.paused&&!audioRef.current.seeking&&audioRef.current.readyState>=2);
 
   const urls = useMemo(() => {
     const map = new Map<string, string>();

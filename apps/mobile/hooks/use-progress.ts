@@ -64,8 +64,6 @@ export function useProgress(l2Code: string) {
             l2: l2Code,
             level: entry.level === null ? null : parseLevel(entry.level),
             ...(entry.level === null ? { clearLevel: true } : {}),
-            time: entry.time,
-            hours: entry.hours,
             weeklyHours: entry.weeklyHours,
           },
           updatedAt: Date.now(),

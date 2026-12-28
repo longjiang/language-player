@@ -1,3 +1,4 @@
+import { useStudySurface } from '@/lib/study-time';
 /**
  * One AI Chat conversation: load it, stream the opener, send/act/retry, auto-scroll.
  *
@@ -80,6 +81,7 @@ export function ChatConversationView({
   const [conversation, setConversation] = useState<AiChatConversation | null>(null);
   const [messages, setMessages] = useState<AiChatMessage[]>([]);
   const [loading, setLoading] = useState(true);
+  useStudySurface('conversation',l2Lang.code,!!conversation&&!loading&&!embedded);
   const [notFound, setNotFound] = useState(false);
   const [loadError, setLoadError] = useState(false);
   const [sendError, setSendError] = useState<string | null>(null);

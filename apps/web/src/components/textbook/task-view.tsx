@@ -1,4 +1,5 @@
 'use client';
+import { useStudySurface } from '@/lib/study-time';
 
 import React, { useEffect, useState } from 'react';
 import { Loader2 } from 'lucide-react';
@@ -45,6 +46,7 @@ export function TaskView({
   const t = useT();
   const [resolved, setResolved] = useState<{ book: BookMeta; task: Task } | null>(null);
   const [failed, setFailed] = useState(false);
+  useStudySurface('lesson',l2.code,!!resolved&&!failed);
 
   const fullTaskId = `${bookId}.${unitId}.${lessonId}.${taskId}`;
 

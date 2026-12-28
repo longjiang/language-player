@@ -1,3 +1,4 @@
+import { useStudySurface } from '@/lib/study-time';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, ScrollView, Text, View } from 'react-native';
 import {
@@ -71,6 +72,8 @@ export function TaskView({
         ?.tasks.find((x) => x.id === fullTaskId) ?? null,
     [book, unitId, lessonId, fullTaskId],
   );
+
+  useStudySurface('lesson',l2Lang.code,!!task&&!loading);
 
   if (loading) {
     return (

@@ -1,4 +1,5 @@
 'use client';
+import { useStudySurface } from '@/lib/study-time';
 import { snippetContext } from '@/lib/saved-source-navigation';
 
 import { useEffect, useState, useCallback } from 'react';
@@ -51,6 +52,7 @@ export default function DictionaryEntryPage() {
   const [entry, setEntry] = useState<DictionaryEntry | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  useStudySurface('dictionary',l2.code,!!entry&&!loading);
 
   const [activeTab, setActiveTabState] = useState<string>('examples');
 

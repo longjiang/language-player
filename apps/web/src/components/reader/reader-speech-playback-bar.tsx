@@ -1,4 +1,5 @@
 'use client';
+import { useStudyListening } from '@/lib/study-time';
 
 import { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Pause, Play, Speech, X } from 'lucide-react';
@@ -22,6 +23,7 @@ export function ReaderSpeechPlaybackBar({ playback, onSettings, onClose, languag
   mediaControlsEnabled?: boolean;
 }) {
   const t = useT();
+  useStudyListening(language,!!playback.state?.playing&&!playback.audioLoading&&!playback.waiting&&mediaControlsEnabled);
   useReaderMediaSession(playback, {enabled: mediaControlsEnabled, onClose});
   const pressed = useRef<typeof playback.state>(null);
   const enhanced = useNetworkOnline() && giggyReaderPilot(language);

@@ -1391,7 +1391,8 @@ function onTimeUpdate() {
       if (panelOpen && Date.now() - lastPlaybackTimePushAt > 200) {
         lastPlaybackTimePushAt = Date.now();
         try {
-          chrome.runtime.sendMessage({ action: 'playbackTime', time: timeSec }).catch(() => {});
+          const el=getVideoElement();
+          chrome.runtime.sendMessage({ action: 'playbackTime', time: timeSec, playing: !!el && !el.paused && !el.seeking && el.readyState>=2 && document.visibilityState==='visible' }).catch(() => {});
         } catch {}
       }
     }

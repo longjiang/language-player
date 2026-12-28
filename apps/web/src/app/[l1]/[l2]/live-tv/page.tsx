@@ -1,4 +1,5 @@
 'use client';
+import { useStudySurface,studyMediaSample } from '@/lib/study-time';
 
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
@@ -38,6 +39,14 @@ export default function LiveTVPage() {
   const [country, setCountry] = useState<string | null>(null);
   const [category, setCategory] = useState<string | null>(null);
   const [logoErrors, setLogoErrors] = useState<Set<number>>(new Set());
+  const studyToken=useStudySurface('video',l2.code,!!currentChannel&&!loading,true);
+  useEffect(()=>{
+    const el=videoRef.current;
+    if(!el||!currentChannel)return;
+    const sample=()=>studyMediaSample(studyToken,el.currentTime,!el.paused&&!el.seeking&&el.readyState>=2);
+    el.addEventListener('timeupdate',sample);el.addEventListener('pause',sample);el.addEventListener('seeking',sample);
+    return()=>{el.removeEventListener('timeupdate',sample);el.removeEventListener('pause',sample);el.removeEventListener('seeking',sample);};
+  },[studyToken,currentChannel,loading]);
 
   // Load channels from Python API
   useEffect(() => {

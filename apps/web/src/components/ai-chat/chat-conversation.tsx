@@ -1,4 +1,5 @@
 'use client';
+import { useStudySurface } from '@/lib/study-time';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
@@ -74,6 +75,7 @@ export function ChatConversation({
   const [loadError, setLoadError] = useState(false);
   const [sendError, setSendError] = useState<string | null>(null);
   const [detailsOpen, setDetailsOpen] = useState(false);
+  useStudySurface('conversation',l2.code,!!conversation&&!loading&&!embedded);
 
   const live = useAiChatStream({ fetchImpl: authenticatedFetch });
   const liveRef = useRef(live);

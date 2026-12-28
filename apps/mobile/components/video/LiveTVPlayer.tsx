@@ -12,6 +12,7 @@ import type { LiveTVChannel } from '@langplayer/shared';
 interface LiveTVPlayerProps {
   channel: LiveTVChannel;
   onError?: (error: string) => void;
+  onStudySample?: (position: number, playing: boolean) => void;
 }
 
 export interface LiveTVPlayerHandle {
@@ -21,7 +22,7 @@ export interface LiveTVPlayerHandle {
 }
 
 export const LiveTVPlayer = forwardRef<LiveTVPlayerHandle, LiveTVPlayerProps>(
-  function LiveTVPlayer({ channel, onError }, ref) {
+  function LiveTVPlayer({ channel, onError, onStudySample }, ref) {
     const t = useT();
     const isFocused = useIsFocused();
     const [muted, setMuted] = useState(false);
@@ -33,6 +34,13 @@ export const LiveTVPlayer = forwardRef<LiveTVPlayerHandle, LiveTVPlayerProps>(
       player.muted = false;
       player.play();
     });
+
+    const studySampleRef=useRef(onStudySample);studySampleRef.current=onStudySample;
+    useEffect(()=>{
+      if(!isFocused||!onStudySample)return;
+      const timer=setInterval(()=>studySampleRef.current?.(player.currentTime,isPlaying&&!buffering),750);
+      return()=>clearInterval(timer);
+    },[player,isFocused,isPlaying,buffering,!!onStudySample]);
 
     // Update source when channel changes
     useEffect(() => {

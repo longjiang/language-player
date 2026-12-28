@@ -1,4 +1,5 @@
 'use client';
+import { useStudySurface } from '@/lib/study-time';
 import { snippetContext } from '@/lib/saved-source-navigation';
 
 import { useCallback, useEffect, useRef } from 'react';
@@ -39,6 +40,7 @@ export default function DictionaryPage() {
   };
 
   const hasResults = results && results.length > 0;
+  useStudySurface('dictionary',l2.code,true,false);
 
   const handleResultClick = useCallback(
     (entry: DictionaryEntry) => {

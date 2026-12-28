@@ -1,3 +1,4 @@
+import { useStudySurface } from '@/lib/study-time';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { View, Text, ScrollView, ActivityIndicator } from 'react-native';
 import { Redirect, useRouter } from 'expo-router';
@@ -58,6 +59,7 @@ function LevelTestAccountScreen({ userId }: { userId?: string }) {
   const [confirmQuit, setConfirmQuit] = useState(false);
   const [history, setHistory] = useState<StoredLevelTestResult[] | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
+  useStudySurface('lesson',l2Code,!!controller.item&&!historyOpen&&controller.phase!=='finished'&&controller.phase!=='paused'&&controller.phase!=='error');
   const [selectedResult, setSelectedResult] = useState<StoredLevelTestResult | null>(null);
   const [canImport, setCanImport] = useState(false);
   useEffect(() => {

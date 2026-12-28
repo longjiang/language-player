@@ -47,6 +47,7 @@ const diagStorage: KeyValueStorage = {
 };
 
 export function clearUserData(): void {
+  void import('./study-time').then(m=>m.purgeStudyTime()).catch(()=>undefined);
   const wipedAt = new Date().toISOString();
   clearDashboardPreviews();
   for (const key of USER_LOCAL_KEYS) {

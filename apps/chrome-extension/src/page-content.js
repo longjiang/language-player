@@ -46,6 +46,17 @@ let initialized = false;
 let enabled = false;
 let panelOpen = false;
 let pageTranslationTabOpen = false;
+let lastStudyInteraction=0;
+function reportStudyInteraction(event){
+ if(!enabled||!panelOpen||!pageTranslationTabOpen||document.visibilityState!=='visible'||!event.isTrusted)return;
+ const node=event.target instanceof Element?event.target:null;
+ const isStudy=node?.closest('.lpv-page-token')||
+   ((event.type==='wheel'||event.type==='keydown')&&document.querySelector('.lpv-page-token'));
+ if(!isStudy||Date.now()-lastStudyInteraction<1000)return;
+ lastStudyInteraction=Date.now();
+ chrome.runtime.sendMessage({action:'studyInteraction'}).catch(()=>{});
+}
+for(const type of ['pointerdown','keydown','wheel'])document.addEventListener(type,reportStudyInteraction,{capture:true,passive:true});
 let lifecycleGeneration = 0;
 let l1Code = 'en';
 let l2Code = 'en';

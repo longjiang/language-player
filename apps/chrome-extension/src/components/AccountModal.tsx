@@ -4,6 +4,7 @@ import { Input } from './ui/input';
 import { Select } from './ui/select';
 import { Button } from './ui/button';
 import { AuthState, authorizedFetch, logout } from '../auth';
+import {extensionStudySetLevel} from '../study-time';
 import { API_BASE } from '../api-config';
 import { languageName } from '../language-names';
 import { languagePlayerPath } from '../web-links';
@@ -57,8 +58,9 @@ export function AccountModal({ open, auth, l1Code, l2Code, onOpenChange, onLogge
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ l2: l2Code, progress: { level: Number(next) } }),
-    });
+    },auth.userId);
     if (!response?.ok) throw new Error(t('levelSaveFailed'));
+    extensionStudySetLevel(auth.userId,l2Code,Number(next));
   };
 
   const expiresOn = subscription?.expires_on ? new Date(subscription.expires_on.replace(' ', 'T')) : null;

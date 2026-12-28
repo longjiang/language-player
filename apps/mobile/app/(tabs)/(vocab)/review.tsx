@@ -1,3 +1,4 @@
+import { useStudySurface } from '@/lib/study-time';
 import {useTranslationDemandActive} from '@/hooks/use-translation-demand-active';
 import { DemandScrollView } from '@/components/TranslationDemandViewport';
 import { useLayoutEffect } from 'react';
@@ -984,6 +985,7 @@ export default function ReviewScreen() {
   // cards, scrabble for a card reviewed exactly once, and spell for a card
   // reviewed more than once (SPEC-066 mixed mode).
   const currentCardForMode = cards[currentIndex];
+  useStudySurface('review',l2Code,!!currentCardForMode);
   let effectiveMode = resolveReviewMode(
     reviewMode,
     currentCardForMode ? fsrs.getCardState(currentCardForMode.srs) : null,
