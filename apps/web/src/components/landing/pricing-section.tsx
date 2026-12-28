@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { useLocale } from 'next-intl';
-import { Check, Minus } from 'lucide-react';
+import { Check, ChevronDown, Minus } from 'lucide-react';
 import { useT } from '@/hooks/use-t';
 import {
   couponTitle,
@@ -129,8 +129,9 @@ export function PricingSection({ refreshed = false }: { refreshed?: boolean }) {
 
   if (refreshed) return (
     <section id="pricing" className="scroll-mt-28 border-t border-border bg-muted/25 px-5 py-12 sm:py-16">
-      <div className="mx-auto max-w-7xl sm:px-3">
-        <h2 className="text-2xl font-bold sm:text-3xl">{t('pricing.title')}</h2>
+      <div className="mx-auto max-w-[940px]">
+        <h2 className="text-center text-2xl font-bold sm:text-3xl">{t('pricing.title')}</h2>
+        <p className="mt-3 text-center text-muted-foreground">{t('landing.pricing_intro')}</p>
         {coupon && offerTitle && (
           <div className="mt-6 rounded-xl bg-destructive p-4 text-center text-destructive-foreground">
             <p className="font-bold">{t('msg.sale_banner', { title: offerTitle, pct: salePct ?? 0 })}</p>
@@ -177,11 +178,13 @@ export function PricingSection({ refreshed = false }: { refreshed?: boolean }) {
             </p>
           </article>
         </div>
-        <details className="mt-5 rounded-xl border border-border bg-card">
-          <summary className="min-h-11 cursor-pointer rounded-xl px-4 py-4 font-semibold text-brand-700 dark:text-brand-300 focus-visible:ring-2 focus-visible:ring-ring">{t('pricing.free_vs_pro')}</summary>
-          <div className="overflow-x-auto">
+        <details className="group mt-5">
+          <summary className="mx-auto flex min-h-11 w-fit cursor-pointer list-none items-center justify-center gap-2 rounded-md px-4 py-2 text-center font-semibold text-highlight-foreground hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+            {t('pricing.free_vs_pro')}<ChevronDown className="h-4 w-4 shrink-0 group-open:rotate-180" aria-hidden="true" />
+          </summary>
+          <div className="mt-3 overflow-x-auto">
             <table className="w-full text-sm">
-              <thead><tr className="border-b border-border bg-muted/40">
+              <thead><tr className="border-b border-border">
                 <th scope="col" className="px-3 py-3 text-start">{t('pricing.feature')}</th>
                 <th scope="col" className="px-2 py-3">{t('label.free_user')}</th>
                 <th scope="col" className="px-2 py-3">{t('label.pro')}</th>

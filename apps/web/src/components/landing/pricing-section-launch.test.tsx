@@ -21,6 +21,10 @@ afterEach(() => { cleanup(); mocks.pair = null; mocks.coupon = null; });
 it('explains eligible trial and all-language membership and retains the existing signup/upgrade routes', () => {
   render(<PricingSection refreshed />);
   expect(screen.getByText('landing.trial_included')).toBeTruthy();
+  expect(screen.getByText('landing.pricing_intro')).toBeTruthy();
+  const disclosure = screen.getByText('pricing.free_vs_pro').closest('details');
+  expect(disclosure?.hasAttribute('open')).toBe(false);
+  expect(disclosure?.querySelector('table')).toBeTruthy();
   expect(screen.getByText('landing.pro_all_languages')).toBeTruthy();
   expect(screen.getByText('landing.money_back_guarantee')).toBeTruthy();
   expect(screen.queryByRole('link', { name: 'action.contact_us' })).toBeNull();
