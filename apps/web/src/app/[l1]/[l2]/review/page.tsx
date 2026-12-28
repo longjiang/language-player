@@ -730,80 +730,82 @@ export default function ReviewPage() {
   const handleRate = useCallback((quality: Rating) => {
     if (rated) return;
     setRated(true);
-    testRequestVersionRef.current += 1;
-    setShowDefinition(false); // hide answer immediately for next card
-    setTestSlots([]);
-    setTestAnswers([]);
-    setTestStartedAt(null);
-    testSessionStartRef.current = 0;
-    setTestQuestionIndex(0);
-    setTestSelectedAnswer(null);
-    setTestAnswerCorrect(null);
-    setTestScores([]);
-    setSuggestedRating(null);
-    setRegeneratingKind(null);
-    setSpellText('');
-    setSpellArrange(0);
-    setSpellSubmitted(false);
-    setSpellResult(null);
+    let applied = false;
+    try {
+      const card = cards[currentIndex];
+      if (!card || !savedIdsRef.current.has(card.word.id)) return;
 
-    const card = cards[currentIndex];
-    if (!card || !savedIdsRef.current.has(card.word.id)) {
-      setRated(false);
-      return;
+      const wasLastCard = currentIndex >= cards.length - 1;
+      const updated = fsrs.rate(card.srs, quality);
+      updated.ratingId = newRatingId(session?.user?.id, card.word.id);
+      updated.rating = quality;
+      const nextReviewLabel = nextReviewLabelFor(updated);
+
+      // Keep the revealed card and previous Undo until the local write completes.
+      updateCard(l2Code, card.word.id, updated, srsCardMeta);
+      applied = true;
+      undoRef.current = { wordId: card.word.id, prevSrs: { ...card.srs }, wasLastCard, ratingId: updated.ratingId };
+
+      testRequestVersionRef.current += 1;
+      setShowDefinition(false); // hide answer immediately for next card
+      setTestSlots([]);
+      setTestAnswers([]);
+      setTestStartedAt(null);
+      testSessionStartRef.current = 0;
+      setTestQuestionIndex(0);
+      setTestSelectedAnswer(null);
+      setTestAnswerCorrect(null);
+      setTestScores([]);
+      setSuggestedRating(null);
+      setRegeneratingKind(null);
+      setSpellText('');
+      setSpellArrange(0);
+      setSpellSubmitted(false);
+      setSpellResult(null);
+
+      // The learner advanced: re-derive the session deck from the live store so
+      // the rated card leaves the deck and anything background syncing brought in
+      // (newly minted new cards, a card whose learning step came due) takes over.
+      // This — with undo, an unsave of the current card, and a language change —
+      // is the ONLY path that may change the card on screen (SPEC-066 sync
+      // isolation).
+      advanceDeck();
+
+      if (wasLastCard) {
+        setJustCompleted(true);
+      }
+
+      // Visual feedback via toast — matches button color, includes Undo
+      const label = RATING_LABELS.find((r) => r.key === quality);
+      if (label) {
+        ratingToastIdRef.current = toast(
+          <div className="flex items-center justify-between gap-4 w-full">
+            <div className="flex-1 min-w-0">
+              <p className="text-sm font-semibold text-white">{label.label}</p>
+              <p className="text-xs text-white/80 truncate">{nextReviewLabel}</p>
+            </div>
+            <button
+              onClick={() => handleUndo()}
+              className="shrink-0 rounded-lg border border-white/60 px-4 py-1.5 text-sm font-medium text-white hover:bg-white/10 active:opacity-60 transition-colors"
+            >
+              {t('action.undo')}
+            </button>
+          </div>,
+          {
+            duration: 3000,
+            className: `${RATING_TOAST_COLORS[quality]} !text-white !border`,
+          },
+        );
+      }
+    } catch (error) {
+      logwarn('[SRS Review] Rating transition failed', error); // non-info-level: unexpected rating exception needs a stack
+      if (!applied) toast.error(t('error.something_went_wrong'));
+    } finally {
+      // Even a failed local write or feedback error must release the UI lock.
+      setTimeout(() => {
+        setRated(false);
+      }, 400);
     }
-
-    // Save state for undo
-    const wasLastCard = currentIndex >= cards.length - 1;
-    undoRef.current = { wordId: card.word.id, prevSrs: { ...card.srs }, wasLastCard };
-
-    const updated = fsrs.rate(card.srs, quality);
-    updated.ratingId = newRatingId(session?.user?.id, card.word.id);
-    updated.rating = quality;
-    undoRef.current.ratingId = updated.ratingId;
-
-    const nextReviewLabel = nextReviewLabelFor(updated);
-
-    // Visual feedback via toast — matches button color, includes Undo
-    const label = RATING_LABELS.find((r) => r.key === quality);
-    if (label) {
-      ratingToastIdRef.current = toast(
-        <div className="flex items-center justify-between gap-4 w-full">
-          <div className="flex-1 min-w-0">
-            <p className="text-sm font-semibold text-white">{label.label}</p>
-            <p className="text-xs text-white/80 truncate">{nextReviewLabel}</p>
-          </div>
-          <button
-            onClick={() => handleUndo()}
-            className="shrink-0 rounded-lg border border-white/60 px-4 py-1.5 text-sm font-medium text-white hover:bg-white/10 active:opacity-60 transition-colors"
-          >
-            {t('action.undo')}
-          </button>
-        </div>,
-        {
-          duration: 3000,
-          className: `${RATING_TOAST_COLORS[quality]} !text-white !border`,
-        },
-      );
-    }
-
-    updateCard(l2Code, card.word.id, updated, srsCardMeta);
-
-    // The learner advanced: re-derive the session deck from the live store so
-    // the rated card leaves the deck and anything background syncing brought in
-    // (newly minted new cards, a card whose learning step came due) takes over.
-    // This — with undo, an unsave of the current card, and a language change —
-    // is the ONLY path that may change the card on screen (SPEC-066 sync
-    // isolation).
-    advanceDeck();
-
-    if (wasLastCard) {
-      setJustCompleted(true);
-    }
-
-    setTimeout(() => {
-      setRated(false);
-    }, 400);
   }, [cards, currentIndex, rated, updateCard, l2Code, t, nextReviewLabelFor, advanceDeck]);
 
   // SPEC-066: dimmed ratings are still available after explicit confirmation.
@@ -2510,6 +2512,9 @@ export default function ReviewPage() {
               <button
                 key={key}
                 onClick={() => requestRating(key)}
+                type="button"
+                // Gecko can otherwise restore a runtime-disabled button on reload (SPEC-066).
+                {...{ autoComplete: 'off' }}
                 disabled={rated}
                 className={`${color} ${suggestedRating && key !== suggestedRating ? 'opacity-50' : ''} text-white rounded-lg py-3 px-2 text-sm font-medium transition-all
                   hover:scale-105 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed

@@ -1603,6 +1603,27 @@ all key off the resolved mode rather than the raw selector value.
   Space/Enter still rate the recommendation. Recall (no suggestion) keeps
   all four ratings immediately available and Space/Enter rates Good.
   During a rating transition, the existing rated guard still applies.
+  **Web Firefox resilience (2026-12-27, owner-approved):** a temporary
+  rating guard must always release even when schedule preparation or the
+  synchronous local rating write fails; keep the revealed card and avoid a
+  success toast/advance when the write did not complete. Do not automatically
+  retry a potentially partial write. Log a failure and show the existing
+  localized generic error; preserve the normal 400 ms successful-transition
+  guard, existing Undo and recommendation/override semantics. Apply
+  `autocomplete="off"` to all four web rating buttons so Firefox does not
+  restore stale dynamic disabled attributes. A fault-injection regression
+  must verify release after an exception and successful advancement only
+  after the write; verify the actual button attribute. This addresses a
+  genuine exception path and a documented Gecko behavior, not a confirmed
+  reproduction on the reported Samsung Firefox tablet. Native is unchanged
+  for the owner-requested web-only scope; its analogous guard should be
+  hardened in a separately authorized native change.
+  Verification: actual handler fault-injection and rendered button regressions
+  passed, including scheduler/write failures, stale card, post-write feedback
+  failure and 400 ms unlock; related review/FSRS/outbox suite 206 tests.
+  Gecko Android reload and the reporter's device have not been reproduced.
+  Release verification remains pending.
+
   **Verification (2026-12-27):** Brave local Choose-mode test: alternative
   click/cancel kept the same card; keyboard override confirmed the requested
   rating and undo restored the original history. iPad Air M4 (retained debug
