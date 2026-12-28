@@ -186,7 +186,20 @@ private references longer than necessary. Keep existing private support
 messages under their existing mailbox/Discord/social retention rules.
 
 Use restricted `lp_backend` role and RLS; no anonymous/authenticated API
-client grants. App owners can insert only their own app reports, with owner
+client grants. Each feedback transaction explicitly sets the transaction-local
+role to `lp_backend` and enables row security before querying either table,
+even when the existing general Flask connection uses a privileged fallback.
+Read back the effective role, both verified-claim subject GUCs used by
+`auth.uid()`, active row security on both tables, and
+`security.backend_is_admin()` after the switch. Match the DB identity and
+admin flag to the independently verified bearer, and require admin on every
+admin operation. The production role has EXECUTE for `auth.uid()` but no
+USAGE on the private auth schema; the stored policies resolve and inline the
+verified claim expression. Check both of those existing verified-claim GUCs
+rather than broadening auth schema access merely to name the function. Fail closed without touching feedback rows on mismatch or
+role-switch failure. Use only Flask’s existing verified auth context, never
+client-provided identity/role headers; transaction exit resets the local role.
+This scoped boundary does not modify the general Flask credential or service roles. App owners can insert only their own app reports, with owner
 select at the database level solely for retry/quota checks; no public read
 endpoint and no app report update/deletion endpoint. Admin-only issue
 read/write, report triage and manual intake go through separate Flask
