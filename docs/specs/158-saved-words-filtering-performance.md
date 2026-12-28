@@ -78,6 +78,9 @@ report them separately in the audit and acceptance tests.
 
 Current strict bounded scan is the correctness baseline. Existing rich
 card hydration, SRS badge/count and context-source behavior remain separate.
+The account-menu Saved Words count is independent of filtering/pagination and
+counts the first-saved-today records in the hydrated roster (SPEC-040); it
+never requires metadata or definition hydration.
 
 ## 3. Performance audit: metadata before card hydration (2026-12-27)
 

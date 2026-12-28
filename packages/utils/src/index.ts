@@ -534,3 +534,4 @@ export { canonicalParagraphGroups, type CanonicalParagraph, type CanonicalParagr
 export {coalescedPopupRequest,popupDemandKey,uniquePopupPhrases,resolvePopupPhraseEntries} from './popup-demand';
 
 export * from './saved-word-filter-metadata';
+export * from './saved-word-today-count';

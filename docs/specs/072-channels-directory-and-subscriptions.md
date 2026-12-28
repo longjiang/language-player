@@ -185,5 +185,5 @@ The My Channels account-menu count is the number of subscribed preferences
 for the current owner and base L2; not-interested and neutral preferences
 do not contribute. It is aggregated with the Watch History total by the
 read-only account-menu summary API (SPEC-040), not by downloading channel
-cards or video feeds. Unknown/unavailable counts are omitted, known zero
-is shown. The existing My Channels page and mutations are unchanged.
+cards or video feeds. Unknown/unavailable and zero counts are omitted; positive counts
+are shown. The existing My Channels page and mutations are unchanged.

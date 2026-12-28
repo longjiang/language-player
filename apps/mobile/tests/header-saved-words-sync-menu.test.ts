@@ -11,12 +11,13 @@ const state = vi.hoisted(() => ({
   os: 'ios',
   collectionCounts: {playlists:null as number|null,likedVideos:null as number|null},
   remoteCounts: {watchHistory:null as number|null,myChannels:null as number|null},
-  words: {} as Record<string,Array<{id:string}>>, ready:false, refreshCounts:vi.fn(),
+  words: {} as Record<string,Array<{id:string;date?:number;savedAt?:string;instances?:{timestamp:number}[]}>>, l2:'es', ready:false, refreshCounts:vi.fn(),
 }));
 vi.mock('react-native', () => ({
   Text: ({children}: any) => React.createElement('span', null, children),
   View: ({children}: any) => React.createElement('div', null, children),
   Platform: {get OS(){return state.os;}},
+  AppState: {addEventListener:()=>({remove:()=>{}})},
 }));
 vi.mock('expo-router',()=>({router: {push: state.push}, usePathname: ()=>state.pathname}));
 vi.mock('lucide-react-native',()=>({Bookmark:'span'}));
@@ -34,7 +35,7 @@ vi.mock('@/components/ui/menu-view',()=>({
 vi.mock('@/hooks/use-t',()=>({useT:()=> (key:string,values?:{count:number})=>values?`${key}:${values.count}`:key}));
 vi.mock('@/hooks/use-review-counts',()=>({useReviewCounts:()=>({totalDue:state.totalDue,loaded:state.loaded})}));
 vi.mock('@/contexts/AuthContext',()=>({useAuth:()=>({user:{id:'fixture',email:'j@example.test'}, logout:vi.fn()})}));
-vi.mock('@/contexts/LanguageContext',()=>({useLanguage:()=>({l1Lang:{code:'en'},l2Lang:{code:'es'}})}));
+vi.mock('@/contexts/LanguageContext',()=>({useLanguage:()=>({l1Lang:{code:'en'},l2Lang:{code:state.l2}})}));
 vi.mock('@/contexts/UserLibraryContext',()=>({useUserLibraryContext:()=>({collectionCounts:state.collectionCounts})}));
 vi.mock('@/contexts/SavedWordsContext',()=>({useSavedWordsContext:()=>({savedWords:state.words,collectionCountReady:state.ready})}));
 vi.mock('@langplayer/api-client',()=>({useUserLibraryCounts:()=>({counts:state.remoteCounts,refresh:state.refreshCounts})}));
@@ -54,7 +55,7 @@ afterEach(() => {
   state.sync={effectiveOffline:false,syncing:false,pendingCount:0,errorCount:0};
   state.os='ios';
   state.collectionCounts={playlists:null,likedVideos:null}; state.remoteCounts={watchHistory:null,myChannels:null};
-  state.words={}; state.ready=false; state.refreshCounts.mockClear();
+  state.words={}; state.l2='es'; state.ready=false; state.refreshCounts.mockClear();
   state.push.mockClear(); state.openSettings.mockClear();
 });
 
@@ -105,20 +106,30 @@ describe('native header Saved Words & Sync Status (SPEC-066 / SPEC-053)', () => 
     expect(screen.getByRole('button',{name:/^title.sync_status.*msg.synced/})).toBeTruthy();
     expect(screen.getByRole('button',{name:/j@example.test.*title.sync_status/}).textContent).toBe('J');
   });
-  it('shows true library counts, preserves zero, and opens remote refresh only with native menu', () => {
+  it('shows positive counts and newly saved words today, scoped to L2; refreshes remote only with native menu', () => {
     state.collectionCounts={playlists:0,likedVideos:42};
     state.remoteCounts={watchHistory:104,myChannels:9};
-    state.words={es:Array.from({length:516},(_,i)=>({id:String(i)})),ja:[{id:'other'}]};
+    const today=new Date(); today.setHours(0,0,0,0);
+    const start=today.getTime();
+    state.words={es:[{id:'new',date:start},{id:'legacy',savedAt:new Date(start+123).toISOString()},
+      {id:'old',date:start-1},{id:'older-resaved',date:start+50,instances:[{timestamp:start-1000}]},{id:'missing'}],
+      ja:[{id:'other',date:start}]};
     state.ready=true;
     const {rerender}=render(React.createElement(UserMenu));
-    for (const [label,count] of [['watch_history',104],['playlists',0],['liked_videos',42],['my_channels',9],['saved_words',516]]) {
+    for (const [label,count] of [['watch_history',104],['liked_videos',42],['my_channels',9],['saved_words',2]]) {
       expect(screen.getByRole('button',{name:`title.${label} · ${count}`})).toBeTruthy();
     }
+    expect(screen.getByRole('button',{name:'title.playlists'})).toBeTruthy();
+    expect(screen.queryByRole('button',{name:'title.playlists · 0'})).toBeNull();
     expect(state.refreshCounts).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button',{name:'open-test-menu'}));
     expect(state.refreshCounts).toHaveBeenCalledOnce();
-    fireEvent.click(screen.getByRole('button',{name:'title.saved_words · 516'}));
+    fireEvent.click(screen.getByRole('button',{name:'title.saved_words · 2'}));
     expect(state.push).toHaveBeenCalledWith('/(tabs)/(vocab)/saved-words');
+    state.l2='ja'; rerender(React.createElement(UserMenu));
+    expect(screen.getByRole('button',{name:'title.saved_words · 1'})).toBeTruthy();
+    state.words={ja:[{id:'old-only',date:start-10}]}; rerender(React.createElement(UserMenu));
+    expect(screen.getByRole('button',{name:'title.saved_words'})).toBeTruthy();
     state.collectionCounts={playlists:null,likedVideos:null};
     state.remoteCounts={watchHistory:null,myChannels:null}; state.ready=false;
     rerender(React.createElement(UserMenu));

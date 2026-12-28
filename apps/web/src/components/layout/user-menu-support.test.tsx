@@ -29,16 +29,18 @@ it.each([false, true])('has a public localized Support item in place of Docs (si
   expect(screen.getByRole('button', { name: 'title.about' })).toBeTruthy();
 });
 
-it('shows all available counts as text alongside links; zero is not unknown; opens refresh only on menu open',()=>{
+it('shows positive counts only and opens refresh only on menu open',()=>{
   mocks.session={user:{id:'fixture',name:'Example',email:'example@example.com'}};
   mocks.remoteCounts={watchHistory:104,myChannels:9};
   const {rerender}=render(<UserMenu l1Code="en" l2Code="es" collectionCounts={{playlists:0,likedVideos:42,savedWords:516}} />);
   for (const [label,count,href] of [
-    ['watch_history',104,'watch-history'],['playlists',0,'playlists'],['liked_videos',42,'liked-videos'],
+    ['watch_history',104,'watch-history'],['liked_videos',42,'liked-videos'],
     ['my_channels',9,'my-channels'],['saved_words',516,'saved-words'],
   ]) {
     expect(screen.getByRole('link',{name:`title.${label} ${count}`}).getAttribute('href')).toBe(`/en/es/${href}`);
   }
+  expect(screen.getByRole('link',{name:'title.playlists'}).getAttribute('href')).toBe('/en/es/playlists');
+  expect(screen.queryByRole('link',{name:'title.playlists 0'})).toBeNull();
   expect(mocks.refresh).not.toHaveBeenCalled();
   fireEvent.click(screen.getByText('open-test-menu'));
   expect(mocks.refresh).toHaveBeenCalledTimes(1);
@@ -48,4 +50,15 @@ it('shows all available counts as text alongside links; zero is not unknown; ope
   expect(screen.getByRole('link',{name:'title.playlists'})).toBeTruthy();
   expect(screen.getByRole('link',{name:'title.saved_words'})).toBeTruthy();
   expect(screen.getByRole('link',{name:'title.liked_videos 42'})).toBeTruthy();
+});
+
+
+it('omits zero and invalid counts for every row but keeps navigation',()=>{
+  mocks.session={user:{id:'fixture',name:'Example',email:'example@example.com'}};
+  mocks.remoteCounts={watchHistory:0,myChannels:0};
+  render(<UserMenu l1Code="en" l2Code="es" collectionCounts={{playlists:0,likedVideos:NaN,savedWords:0}} />);
+  for(const label of ['watch_history','playlists','liked_videos','my_channels','saved_words']) {
+    expect(screen.getByRole('link',{name:`title.${label}`})).toBeTruthy();
+    expect(screen.queryByRole('link',{name:`title.${label} 0`})).toBeNull();
+  }
 });

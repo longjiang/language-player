@@ -30,9 +30,10 @@ interface UserMenuProps {
   l1Code?: string;
   l2Code?: string;
   collectionCounts?: CollectionCounts;
+  onOpen?: () => void;
 }
 
-export function UserMenu({ l1Code = 'en', l2Code = 'zh', collectionCounts }: UserMenuProps = {}) {
+export function UserMenu({ l1Code = 'en', l2Code = 'zh', collectionCounts, onOpen }: UserMenuProps = {}) {
   const { data: session, status } = useSession();
   const t = useT();
   const [open, setOpen] = useState(false);
@@ -44,10 +45,10 @@ export function UserMenu({ l1Code = 'en', l2Code = 'zh', collectionCounts }: Use
   });
   const handleOpenChange = (next: boolean) => {
     setOpen(next);
-    if (next) refreshCounts();
+    if (next) { onOpen?.(); refreshCounts(); }
   };
   const close = () => setOpen(false);
-  const countLabel = (count: number | null | undefined) => count != null ? (
+  const countLabel = (count: number | null | undefined) => typeof count === 'number' && Number.isFinite(count) && count > 0 ? (
     <span className="ms-auto shrink-0 tabular-nums text-xs text-muted-foreground">{count.toLocaleString(l1Code)}</span>
   ) : null;
 

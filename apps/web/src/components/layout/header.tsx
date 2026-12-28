@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useRef, useEffect, useCallback } from 'react';
+import { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useT } from '@/hooks/use-t';
@@ -12,6 +12,7 @@ import { LanguageSwitcher } from './language-switcher';
 import { SavedWordsButton } from './saved-words-button';
 import { UserMenu } from './user-menu';
 import { Logo } from '@/components/ui/logo';
+import { countSavedWordsToday, useLocalDayWindow } from '@langplayer/utils';
 import { hasTextbookForL2 } from '@langplayer/textbooks';
 import { navGroupsFor, webNavHref, type NavGroupResolved, type NavRouteId } from '@langplayer/shared';
 import { Clock, BookMarked, BookOpen, BookText, ChevronDown, Gauge, Grid2X2, Clapperboard, ClipboardCheck, Compass, FileText, Globe, ImageIcon, Languages, LayoutDashboard, Menu, Route, MessageCircle, RotateCcw, Search, Tv, Upload, X, Youtube } from 'lucide-react';
@@ -111,11 +112,23 @@ function NavDropdown({ group, l1Code, l2Code, onNavItemClick }: { group: NavGrou
   );
 }
 
+function subscribeDayResume(refresh: () => void) {
+  const visibility = () => { if (document.visibilityState === 'visible') refresh(); };
+  window.addEventListener('focus', refresh);
+  document.addEventListener('visibilitychange', visibility);
+  return () => {
+    window.removeEventListener('focus', refresh);
+    document.removeEventListener('visibilitychange', visibility);
+  };
+}
+
 export function Header() {
   const { l1, l2 } = useLanguage();
   const { collectionCounts } = useUserLibraryContext();
   const { savedWords, collectionCountReady } = useSavedWordsContext();
-  const savedWordsCount = collectionCountReady ? (savedWords[l2.code]?.length ?? 0) : null;
+  const { day, refresh: refreshLocalDay } = useLocalDayWindow(subscribeDayResume);
+  const roster = savedWords[l2.code];
+  const savedWordsCount = useMemo(() => collectionCountReady ? countSavedWordsToday(roster ?? [], day) : null, [collectionCountReady, roster, day]);
   const t = useT();
   const { immersed, requestCloseReader } = useReaderChrome();
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -193,7 +206,7 @@ export function Header() {
         <LanguageSwitcher />
 
         {/* User menu */}
-        <UserMenu l1Code={l1.code} l2Code={l2.code} collectionCounts={{ ...collectionCounts, savedWords: savedWordsCount }} />
+        <UserMenu l1Code={l1.code} l2Code={l2.code} collectionCounts={{ ...collectionCounts, savedWords: savedWordsCount }} onOpen={refreshLocalDay} />
 
         {/* Mobile hamburger */}
         <button

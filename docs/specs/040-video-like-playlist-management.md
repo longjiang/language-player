@@ -81,20 +81,31 @@ None.
 On both web and mobile, the current-language app header account menu shows a
 muted count alongside Watch History, Playlists, Liked Videos, My Channels,
 and Saved Words. The existing action labels and routes remain unchanged.
-Counts represent collection sizes, not due-review cards: the separate global
-bookmark shows due cards per SPEC-066. My Channels counts subscribed channels
+Counts represent collection sizes except Saved Words (today only), not
+due-review cards: the separate global bookmark shows due cards per SPEC-066. My Channels counts subscribed channels
 only (SPEC-072); Watch History counts unique YouTube IDs for the same L2 as
-the history page. Saved Words counts the current language's saved-word records.
+the history page. Saved Words counts only unique current-language saved-word records first
+saved **today**, using the learner device’s local calendar day (midnight
+inclusive, following midnight exclusive, including DST transitions). Use the
+existing owner-confirmed hydrated roster and its first-save evidence
+(`date`/legacy `savedAt`, and the earliest valid occurrence timestamp where
+needed to preserve the first save across local merges); a later occurrence,
+edit, review or sync timestamp does not count an older word as newly saved.
+Exclude unavailable/invalid dates, and do not invent dates or modify rows.
+Refresh the local day boundary at midnight, on foreground/focus and menu
+opening; recalculate when the roster or selected L2 changes.
 Likes and playlists count items from their existing current-language
-UserLibraryProvider, not video entries inside each playlist. Show a known
-zero as 0; do not render a placeholder 0 when data is unloaded, unauthenticated,
-invalid, failed, or belongs to another owner/language. The native menu uses
+UserLibraryProvider, not video entries inside each playlist. Hide all
+nonpositive or unavailable numeric count labels; no placeholder 0 when
+data is unloaded, unauthenticated, invalid, failed, or belongs to another
+owner/language. The action remains available even when no number is shown. The native menu uses
 its ordinary action title with a compact count suffix; web right-aligns the
 count and preserves one accessible link target. The public web header outside
 the language shell keeps its existing simple account navigation.
 
 The app shell already hydrates Saved Words and User Library state; do not
-request these collections again or on every header render. For Watch History
+request these collections again or on every header render. The local day
+projection requires no added endpoint, database migration or dictionary fetch. For Watch History
 and My Channels, both platforms lazily perform one authenticated summary GET
 when the account menu opens. Do not request a full history or
 channel/video-list or persist the summary. Scope requests and rendered data to the current

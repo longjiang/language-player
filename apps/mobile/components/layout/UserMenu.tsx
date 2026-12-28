@@ -1,5 +1,5 @@
-import React, { useState, useCallback } from 'react';
-import { Text, View, Platform } from 'react-native';
+import React, { useState, useCallback, useMemo } from 'react';
+import { Text, View, Platform, AppState } from 'react-native';
 import { MenuView } from '@/components/ui/menu-view';
 import { Pressable } from '@/components/ui/pressable';
 import { router } from 'expo-router';
@@ -9,7 +9,7 @@ import { useUserLibraryContext } from '@/contexts/UserLibraryContext';
 import { useSavedWordsContext } from '@/contexts/SavedWordsContext';
 import { useSyncStatus } from '@/contexts/SyncStatusContext';
 import { useT } from '@/hooks/use-t';
-import { baseCode } from '@langplayer/utils';
+import { baseCode, countSavedWordsToday, useLocalDayWindow } from '@langplayer/utils';
 import { useUserLibraryCounts } from '@langplayer/api-client';
 import { confirmLogoutIfOffline } from '@/lib/logout-guard';
 import { ICON_MUTED } from '@/lib/theme-colors';
@@ -17,12 +17,21 @@ import { e2e } from '@/lib/e2e';
 import { AboutDialog } from '@/components/about/AboutDialog';
 import { useSettingsDialog } from '@/contexts/SettingsDialogContext';
 
+function subscribeDayResume(refresh: () => void) {
+  const subscription = AppState.addEventListener('change', state => {
+    if (state === 'active') refresh();
+  });
+  return () => subscription.remove();
+}
+
 export function UserMenu() {
   const { user, logout, loading } = useAuth();
   const { l1Lang, l2Lang } = useLanguage();
   const { collectionCounts } = useUserLibraryContext();
   const { savedWords, collectionCountReady } = useSavedWordsContext();
-  const savedWordsCount = collectionCountReady ? (savedWords[l2Lang.code]?.length ?? 0) : null;
+  const { day, refresh: refreshLocalDay } = useLocalDayWindow(subscribeDayResume);
+  const roster = savedWords[l2Lang.code];
+  const savedWordsCount = useMemo(() => collectionCountReady ? countSavedWordsToday(roster ?? [], day) : null, [collectionCountReady, roster, day]);
   const { status } = useSyncStatus();
   const { counts: remoteCounts, refresh: refreshCounts } = useUserLibraryCounts({
     ownerId: loading ? null : user?.id ?? null, l2: baseCode(l2Lang.code),
@@ -127,7 +136,7 @@ export function UserMenu() {
   };
 
   const countLabel = (title: string, count: number | null | undefined) =>
-    count != null ? `${title} · ${count.toLocaleString(l1Lang.code)}` : title;
+    typeof count === 'number' && Number.isFinite(count) && count > 0 ? `${title} · ${count.toLocaleString(l1Lang.code)}` : title;
 
   const loggedInItems = [
     item('profile', displayName ?? t('title.profile'), 'person.crop.circle'),
@@ -157,7 +166,7 @@ export function UserMenu() {
   return (
     <>
       <MenuView
-        onOpenMenu={refreshCounts}
+        onOpenMenu={() => { refreshLocalDay(); refreshCounts(); }}
         onPressAction={({ nativeEvent }) => handleAction(nativeEvent.event)}
         actions={user ? loggedInItems : loggedOutItems}
       >
