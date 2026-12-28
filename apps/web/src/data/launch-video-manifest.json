@@ -104,8 +104,10 @@
         }
       ],
       "chapters": {
+        "difficulty": 8136,
         "subtitles": 12296,
         "word": 15296,
+        "ai": 17676,
         "reading": 22156,
         "review": 32616
       }
@@ -183,8 +185,10 @@
         }
       ],
       "chapters": {
+        "difficulty": 5737,
         "subtitles": 12297,
         "word": 14307,
+        "ai": 16777,
         "reading": 22377,
         "review": 32457
       }
@@ -292,8 +296,10 @@
         }
       ],
       "chapters": {
+        "difficulty": 11034,
         "subtitles": 12714,
         "word": 15054,
+        "ai": 16494,
         "reading": 22334,
         "review": 32514
       }
@@ -401,8 +407,10 @@
         }
       ],
       "chapters": {
+        "difficulty": 9427,
         "subtitles": 12807,
         "word": 15387,
+        "ai": 17887,
         "reading": 22587,
         "review": 32867
       }
@@ -505,8 +513,10 @@
         }
       ],
       "chapters": {
+        "difficulty": 8783,
         "subtitles": 12483,
         "word": 15163,
+        "ai": 19143,
         "reading": 22443,
         "review": 32583
       }
@@ -584,8 +594,10 @@
         }
       ],
       "chapters": {
+        "difficulty": 6185,
         "subtitles": 12535,
         "word": 15085,
+        "ai": 17925,
         "reading": 22225,
         "review": 32435
       }
@@ -688,8 +700,10 @@
         }
       ],
       "chapters": {
+        "difficulty": 10632,
         "subtitles": 12492,
         "word": 15232,
+        "ai": 17692,
         "reading": 22252,
         "review": 32452
       }
@@ -822,8 +836,10 @@
         }
       ],
       "chapters": {
+        "difficulty": 10902,
         "subtitles": 12972,
         "word": 15292,
+        "ai": 19302,
         "reading": 22402,
         "review": 32662
       }
@@ -946,8 +962,10 @@
         }
       ],
       "chapters": {
+        "difficulty": 8450,
         "subtitles": 12440,
         "word": 14990,
+        "ai": 17430,
         "reading": 22080,
         "review": 32420
       }
@@ -1040,8 +1058,10 @@
         }
       ],
       "chapters": {
+        "difficulty": 8005,
         "subtitles": 12685,
         "word": 15525,
+        "ai": 17485,
         "reading": 22245,
         "review": 32605
       }
@@ -1139,8 +1159,10 @@
         }
       ],
       "chapters": {
+        "difficulty": 10732,
         "subtitles": 12832,
         "word": 15252,
+        "ai": 17772,
         "reading": 22432,
         "review": 32652
       }
@@ -1238,8 +1260,10 @@
         }
       ],
       "chapters": {
+        "difficulty": 11018,
         "subtitles": 12738,
         "word": 15478,
+        "ai": 17778,
         "reading": 22458,
         "review": 32618
       }
@@ -1332,8 +1356,10 @@
         }
       ],
       "chapters": {
+        "difficulty": 8861,
         "subtitles": 12541,
         "word": 14881,
+        "ai": 17721,
         "reading": 22261,
         "review": 32481
       }
@@ -1406,8 +1432,10 @@
         }
       ],
       "chapters": {
+        "difficulty": 9049,
         "subtitles": 12429,
         "word": 14859,
+        "ai": 17649,
         "reading": 22309,
         "review": 32499
       }
@@ -1510,8 +1538,10 @@
         }
       ],
       "chapters": {
+        "difficulty": 8495,
         "subtitles": 12675,
         "word": 15495,
+        "ai": 17935,
         "reading": 22395,
         "review": 32715
       }
@@ -1604,8 +1634,10 @@
         }
       ],
       "chapters": {
+        "difficulty": 9694,
         "subtitles": 13024,
         "word": 15064,
+        "ai": 18134,
         "reading": 22294,
         "review": 32804
       }
@@ -1728,8 +1760,10 @@
         }
       ],
       "chapters": {
+        "difficulty": 9436,
         "subtitles": 11897,
         "word": 14663,
+        "ai": 18945,
         "reading": 21672,
         "review": 31960
       }
@@ -1852,8 +1886,10 @@
         }
       ],
       "chapters": {
+        "difficulty": 9436,
         "subtitles": 11896,
         "word": 14657,
+        "ai": 18945,
         "reading": 21596,
         "review": 33222
       }

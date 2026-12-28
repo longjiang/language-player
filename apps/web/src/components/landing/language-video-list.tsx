@@ -157,7 +157,7 @@ export function LanguageVideoList({ compact = false }: { compact?: boolean }) {
       <div className="flex justify-center">
         <button type="button" ref={openButton} aria-expanded={expanded} aria-controls="landing-language-directory"
           onClick={() => expanded ? closeDirectory() : setExpanded(true)}
-          className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border px-3 text-sm font-semibold text-highlight-foreground hover:bg-muted focus-visible:ring-ring">
+          className="inline-flex min-h-11 items-center gap-2 rounded-md px-4 py-2 font-semibold text-highlight-foreground hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring">
           {t('msg.all_languages_count', { count: CONTENT_L2_COUNT })}<ChevronDown className={'h-4 w-4 ' + (expanded ? 'rotate-180' : '')} aria-hidden="true" />
         </button>
       </div>

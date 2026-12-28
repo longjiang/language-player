@@ -1,7 +1,7 @@
 import bundled from '@/data/launch-video-manifest.json';
 import { SUPPORTED_L1S } from '@langplayer/shared';
 
-export type LaunchChapter = 'subtitles' | 'word' | 'reading' | 'review';
+export type LaunchChapter = 'difficulty' | 'subtitles' | 'word' | 'ai' | 'reading' | 'review';
 export type LaunchQuality = 'normal' | 'low';
 
 export interface LaunchVideoEntry {
@@ -66,7 +66,7 @@ export function validLaunchEntry(entry: LaunchVideoEntry): boolean {
   if (!SUPPORTED_L1S.includes(entry.locale as (typeof SUPPORTED_L1S)[number])) return false;
   if (!Number.isInteger(entry.durationMs) || entry.durationMs <= 0) return false;
   if (entry.sources.normal !== entry.locale + '-720.mp4' || entry.sources.low !== entry.locale + '-540.mp4' || entry.captions !== entry.locale + '.vtt') return false;
-  const chapters = [entry.chapters.subtitles, entry.chapters.word, entry.chapters.reading, entry.chapters.review];
+  const chapters = [entry.chapters.difficulty, entry.chapters.subtitles, entry.chapters.word, entry.chapters.ai, entry.chapters.reading, entry.chapters.review];
   return chapters.every((ms, i) => Number.isInteger(ms) && ms >= 0 && ms < entry.durationMs && (!i || ms > chapters[i - 1]!)) &&
     entry.transcript.length > 0 && entry.transcript.every((cue, i) =>
       Number.isInteger(cue.startMs) && Number.isInteger(cue.endMs) && cue.startMs >= 0 && cue.endMs > cue.startMs &&

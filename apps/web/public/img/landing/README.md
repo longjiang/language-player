@@ -17,7 +17,7 @@ No AI-generated imagery and no externally hosted images.
 Actual store screenshots in apps/mobile/store-assets/screenshots/ios, en-US (0)
 and zh-Hans (1), source manifest 2026-12-23. screen-N-0/1/3 are iPhone 02/03/08;
 screen-N-2 is iPad 06; reading-original-N is iPad 05, the corresponding original
-PDF sample. All show captures as-is, not fake interfaces. The public rollout
+PDF sample. difficulty-N is iPhone 04, the actual Explore screenshot. All show captures as-is, not fake interfaces. The public rollout
 must include a rights check for any third-party content in the store captures.
 Use only original sample/cleared media if a capture is not cleared.
 

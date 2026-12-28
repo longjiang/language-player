@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useLocale } from 'next-intl';
 import { useSession } from 'next-auth/react';
-import { ArrowRight, ArrowUp, AudioLines, BookOpen, ChevronRight, Mail, MessageCircle, Monitor, Play, RotateCcw, Smartphone, Sparkles } from 'lucide-react';
+import { ArrowRight, ArrowUp, AudioLines, ChevronRight, Mail, MessageCircle, Monitor, Play, Smartphone } from 'lucide-react';
 import { CONTENT_L2_COUNT, PLATFORM_LINKS } from '@langplayer/shared';
 import { useT } from '@/hooks/use-t';
 import { getLastLanguagePair } from '@/lib/last-language-pair';
@@ -66,21 +66,7 @@ export function LaunchHomePage() {
       <section id="how" className="scroll-mt-28 border-y border-border bg-muted/25 py-12 sm:py-16">
         <div className={wrap}>
           <LaunchWalkthrough onJump={(chapter) => film.current?.jump(chapter)} />
-          <div className="mt-7 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            {[
-              ['feature.smart_difficulty', 'feature.smart_difficulty_desc', Sparkles],
-              ['feature.tap_to_dictionary', 'feature.tap_to_dictionary_desc', BookOpen],
-              ['pro.feature_ai', 'feature.ai_explain_desc', AudioLines],
-              ['title.review', 'feature.review_desc', RotateCcw],
-            ].map(([title, desc, Icon]) => {
-              const FeatureIcon = Icon as typeof Sparkles;
-              return <article key={title as string} className="rounded-xl border border-border bg-card p-4">
-                <FeatureIcon className="mb-3 h-5 w-5 text-brand-700 dark:text-brand-300" aria-hidden="true" />
-                <h3 className="font-semibold">{t(title as string)}</h3>
-                <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{t(desc as string)}</p>
-              </article>;
-            })}
-          </div>
+
         </div>
       </section>
 
