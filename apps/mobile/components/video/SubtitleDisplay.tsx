@@ -19,7 +19,7 @@ import { renderInlineMarkdown } from '@/lib/inline-markdown';
 import { ICON_MUTED } from '@/lib/theme-colors';
 import { ZOOM_TO_REM } from '@/lib/text-scale';
 import { stackedTranslationHeight } from '@/lib/stacked-translation';
-import { baseCode, isRTL, translationSizeFactor } from '@langplayer/utils';
+import { baseCode, translationSizeFactor } from '@langplayer/utils';
 import { useTranscriptAutoScroll } from '@/hooks/use-transcript-auto-scroll';
 import type { SubtitleLine, SubtitleSyncedLine, TokenCache, VideoNote } from '@langplayer/shared';
 
@@ -397,8 +397,8 @@ const TranscriptRow = React.memo(function TranscriptRow({
               : { marginTop: Math.ceil(8 * zoomRem) }}
             >
               <Text
-                className="text-sm text-muted-foreground"
-                style={{ fontSize: translationFactor * 16 * zoomRem, lineHeight: translationHeight, textAlign: isRTL(l1Code) ? 'right' : 'left', writingDirection: isRTL(l1Code) ? 'rtl' : 'ltr' }}
+                className="text-left text-sm text-muted-foreground"
+                style={{ fontSize: translationFactor * 16 * zoomRem, lineHeight: translationHeight }}
               >
                 {item.l1Line && renderInlineMarkdown(item.l1Line, { markBold: true })}
               </Text>
