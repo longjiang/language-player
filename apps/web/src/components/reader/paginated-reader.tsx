@@ -80,6 +80,8 @@ function stripMarkdown(md: string): string {
 export interface PaginatedReaderProps {
   playback?: ReaderPlayback;
   prepareSpeechPage?: (page: number) => Promise<boolean>;
+  /** Exact locally available embedded-text hint for a source-indexed EPUB. */
+  sourceNextPageFirstSentences?: readonly string[];
   source?: { page: number; totalPages: number; select: (page: number) => void };
   /** Markdown stream (notes / web reader). Mutually exclusive with `book`. */
   blocks?: ReaderBlock[] | null;
@@ -194,6 +196,7 @@ export interface PaginatedReaderProps {
 export function PaginatedReader({
   playback: externalPlayback,
   prepareSpeechPage,
+  sourceNextPageFirstSentences,
   blocks,
   book,
   location,
@@ -329,8 +332,9 @@ export function PaginatedReader({
   const textPending = pendingContent != null;
   const navigationReady = !!source || !pager.measuring;
   const speechPageReady = !textPending && !pager.measuring && pager.pageBlocks.length > 0 && (!source || !blocks || pager.pageBlocks.every(item => blocks.includes(item.block)));
-  // A source-indexed PDF/image page has no adjacent reliable text here.
-  const nextPageFirstSentences = source ? undefined : pager.nextPageFirstSentences;
+  // Source-indexed PDF/image remains excluded unless its owner explicitly
+  // supplies the exact embedded archive text of the adjacent EPUB spread.
+  const nextPageFirstSentences = source ? sourceNextPageFirstSentences : pager.nextPageFirstSentences;
   useEffect(() => {
     updateSpeechPage({
       page: pager.page, ready: speechPageReady,

@@ -23,7 +23,7 @@ import { DictionaryPopup } from '@/components/dictionary-popup';
 import { SelectionTooltip } from '@/components/selection-tooltip';
 import { createPortal } from 'react-dom';
 import { useSpeech } from '@/hooks/use-speech';
-import { useReaderPlayback } from '@langplayer/utils';
+import { useReaderPlayback, readerSpeechEmbeddedNextPage } from '@langplayer/utils';
 import { copyText } from '@/lib/clipboard';
 import { pdfSavedGlossTargets, pdfSavedMatches, pdfSavedPhraseForWord, pdfSelectionEnd, pdfWordAt, pdfWordRange, type PdfGlossLabel, type PdfPageWord, type PdfPageWordMap, type PdfWordBounds } from '@/lib/pdf-page-words';
 import { pdfPageTranslations, pdfTranslatedSentence, pdfTextViewSentence } from '@/lib/pdf-page-translation';
@@ -68,6 +68,11 @@ import remarkGfm from 'remark-gfm';
  */
 /** Height of the page-thumbnails carousel above the bottom bar. */
 const CAROUSEL_HEIGHT = 112;
+
+/** Preserve known archive text exactly as foreground Clean Text paragraphs. */
+function embeddedEpubCleanTextBlocks(text: string): ReaderBlock[] {
+  return text.split(/\n\n+/).filter(Boolean).map(value => ({ kind: 'text', type: 'paragraph', text: value, formats: [] }));
+}
 
 export function PdfReaderPanel({
   data,
@@ -206,6 +211,10 @@ export function PdfReaderPanel({
   const { speak, stop, isSpeaking } = useSpeech();
   const playback = useReaderPlayback(speak, stop, l2.code);
   const closePlayback = playback.close;
+  const sourceNextPageFirstSentences = useMemo(() => original || converting || converted?.page !== currentPage
+    ? undefined
+    : readerSpeechEmbeddedNextPage(fixedLayout?.pages, currentPage, embeddedEpubCleanTextBlocks),
+    [original, converting, converted, currentPage, fixedLayout]);
   useEffect(() => { if (original || ocrFailure) closePlayback(); }, [original, ocrFailure, closePlayback]);
   useEffect(() => () => closePlayback(), [sourceId, closePlayback]);
   const clearRange = useCallback(() => setRangeSelection(null), []);
@@ -422,11 +431,10 @@ export function PdfReaderPanel({
           try{const hit=await(await caches.open('lp-pdf-ocr')).match('/pdf-ocr-v1-'+sourceId+'-'+page);const cached=hit&&await hit.json();if(cached?.expires>Date.now()&&typeof cached.md==='string')md=cached.md;}catch{}
           if(!md&&page===initialPage&&navigator.onLine!==false) try{md=await lookupPage({pdf_sha256:sourceId,pdf_page:page})??'';}catch{}
         }
-        const plainBlocks=(value:string):ReaderBlock[]=>value.split(/\n\n+/).filter(Boolean).map(text=>({kind:'text',type:'paragraph',text,formats:[]}));
-        let blocks=isPlain?plainBlocks(md):parseMarkdown(md);
+        let blocks=isPlain?embeddedEpubCleanTextBlocks(md):parseMarkdown(md);
         let match=findVerifiedBlockQuote(blocks,savedSourceQuote);
         if(!match&&!fixedLayout){
-          try {const map=await readPdfPageWords(data,page,locale);if(map?.text){md=map.text;blocks=plainBlocks(md);match=findVerifiedBlockQuote(blocks,savedSourceQuote);}}catch{}
+          try {const map=await readPdfPageWords(data,page,locale);if(map?.text){md=map.text;blocks=embeddedEpubCleanTextBlocks(md);match=findVerifiedBlockQuote(blocks,savedSourceQuote);}}catch{}
         }
         if(match&&active()){
           textPage.current=page;setCurrentPage(page);setConverted({page,md,blocks});setSourceMatch({page,...match});setOriginal(false);onPageChange?.(page);setSourceSearch(false);return;
@@ -504,7 +512,7 @@ export function PdfReaderPanel({
       const md = await loadPage(page, opts?.fresh);
       if (!md.trim()) throw new Error('Empty OCR response');
       const blocks: ReaderBlock[] = embedded
-        ? embedded.split(/\n\n+/).filter(Boolean).map(text => ({kind:'text', type:'paragraph', text, formats:[]}))
+        ? embeddedEpubCleanTextBlocks(embedded)
         : parseMarkdown(md);
       if (request === conversion.current) setConverted({ page, md, blocks });
     } catch (err) {
@@ -798,6 +806,7 @@ export function PdfReaderPanel({
           onSourceRender={sourceMatch ? onSourceRender : undefined}
               playback={playback}
               prepareSpeechPage={async page => !!(await loadPage(page, false)).trim()}
+              sourceNextPageFirstSentences={sourceNextPageFirstSentences}
               source={{ page: currentPage, totalPages: pageCount, select: openPage }}
               blocks={converted?.blocks ?? []}
               location={sourceMatch?.page===currentPage?{blockIndex:sourceMatch.blockIndex,offset:sourceMatch.start}:undefined}

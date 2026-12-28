@@ -1,4 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
+import { readerSpeechEmbeddedNextPage, readerSpeechSentences } from '@langplayer/utils';
+import { parsePdfCleanText } from './pdf-clean-text-state';
 const mock=vi.hoisted(()=>({
  fetch:vi.fn(),token:vi.fn(async()=> 'test-owner-token'),stored:new Map<string,string>(),
  players:[] as Array<{play:ReturnType<typeof vi.fn>;pause:ReturnType<typeof vi.fn>;remove:ReturnType<typeof vi.fn>;status?: (x:Record<string,unknown>)=>void}>,
@@ -62,6 +64,24 @@ it('holds a pending cloud utterance when paused, resumes, prefetches a short nex
  const next=startGiggyReaderSpeech('owner','zh','你好',voice,1,{onDone:vi.fn(),onInterrupted:vi.fn()},vi.fn());await settle();
  expect(mock.fetch).toHaveBeenCalledTimes(4);
  next.cancel();
+});
+it('warms an exact embedded EPUB adjacent spread and reuses its first foreground sentence without a new request', async () => {
+ mock.token.mockResolvedValue('rich-epub-fixture');mock.fetch.mockResolvedValue(mp3());
+ const pages=[{embeddedText:'Última frase de la página.'},{embeddedText:'La primera empieza aquí. La segunda continúa.\n\nTercera frase.'}];
+ const parse=(text:string)=>parsePdfCleanText('fixture',2,text).blocks;
+ const hint=readerSpeechEmbeddedNextPage(pages,1,parse);
+ const foreground=parse(pages[1]!.embeddedText!).flatMap((block,index)=>block.kind==='text'?readerSpeechSentences(String(index),block.text):[]);
+ const first=startGiggyReaderSpeech('owner','es',pages[0]!.embeddedText!,voice,1,{onDone:vi.fn(),onInterrupted:vi.fn(),nextTexts:hint},vi.fn());
+ await settle();
+ mock.players[0]!.status?.({playing:true});
+ for(let i=0;i<6;i++)await settle();
+ expect(mock.fetch.mock.calls.map(call=>JSON.parse(call[1].body).text)).toEqual([pages[0]!.embeddedText,...foreground.map(sentence=>sentence.text)]);
+ mock.players[0]!.status?.({playing:false,didJustFinish:true});
+ const next=startGiggyReaderSpeech('owner','es',foreground[0]!.text,voice,1,{onDone:vi.fn(),onInterrupted:vi.fn()},vi.fn());
+ await settle();
+ expect(mock.fetch).toHaveBeenCalledTimes(4);
+ expect(mock.players).toHaveLength(2);
+ next.cancel();first.cancel();
 });
 it('cancels pending generation without playing a stale result',async()=>{
  mock.token.mockResolvedValue('audio-session-b');

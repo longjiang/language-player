@@ -18,7 +18,7 @@ import { BookOpen, Copy, Square, Volume2, X } from 'lucide-react-native';
 import * as Clipboard from 'expo-clipboard';
 import { usePdfSavedWordMarks } from '@/hooks/use-pdf-saved-word-marks';
 import { useSpeech } from '@/hooks/use-speech';
-import { useReaderPlayback } from '@langplayer/utils';
+import { useReaderPlayback, readerSpeechEmbeddedNextPage } from '@langplayer/utils';
 import { PDF_BASE_LONG_EDGE, PDF_SHARP_LONG_EDGE } from '@/lib/pdf-zoom-raster';
 import type { PdfTouchSelection } from './ZoomableImage';
 import { Pressable } from '@/components/ui/pressable';
@@ -34,6 +34,7 @@ import { useFixedLayoutRaster } from '@/hooks/use-fixed-layout-raster';
 import { fixedRailVisiblePages, type FixedRasterPurpose } from '@/lib/fixed-raster-priority';
 import type { PdfRenderOptions } from '../../modules/pdf-render/src';
 import { usePdfCleanText } from '@/hooks/use-pdf-clean-text';
+import { parsePdfCleanText } from '@/lib/pdf-clean-text-state';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { useSettingsContext } from '@/contexts/SettingsContext';
 import { useLanguage } from '@/contexts/LanguageContext';
@@ -229,6 +230,12 @@ export function PdfReaderPanel({
     preParsedBlocks: cleanText?.blocks ?? null,
     singlePage: true,
   });
+
+  const nextPageFirstSentences = useMemo(() => original || !cleanText || converting
+    ? undefined
+    : readerSpeechEmbeddedNextPage(fixedLayout?.pages, currentPage,
+        text => parsePdfCleanText(documentKey, currentPage + 1, text).blocks),
+    [original, cleanText, converting, fixedLayout, currentPage, documentKey]);
 
   // ── Thumbnails ──
   const renderThumb = useCallback(async (page: number) => {
@@ -635,6 +642,7 @@ export function PdfReaderPanel({
           playback={playback}
           pendingContent={pendingContent}
           prepareSpeechPage={async index => !!(await recognizePage(index + 1, false)).trim()}
+          nextPageFirstSentences={nextPageFirstSentences}
           blocks={pagination.blocks}
           visibleBlocks={pagination.visibleBlocks}
           page={sourceIndex}

@@ -51,12 +51,29 @@ export function readerSpeechFirstSentences(blocks: readonly { kind: string; text
   return texts.length ? texts : undefined;
 }
 
+/** A source-indexed illustrated EPUB has no pagination window, but its
+ * immediate next spread may already carry the exact Clean Text in the
+ * opened archive. The caller supplies the same synchronous block parser
+ * used for foreground display; never advance over a missing/image-only page. */
+export function readerSpeechEmbeddedNextPage(
+  pages: readonly { embeddedText?: string | null }[] | undefined,
+  currentPage: number,
+  parseBlocks: (embeddedText: string) => readonly { kind: string; text?: string }[],
+): string[] | undefined {
+  if (!pages || !Number.isInteger(currentPage) || currentPage < 1 || currentPage >= pages.length) return undefined;
+  const text = pages[currentPage]?.embeddedText;
+  if (!text?.trim()) return undefined;
+  try { return readerSpeechFirstSentences(parseBlocks(text)); }
+  catch { return undefined; }
+}
+
 export interface ReaderSpeechPage {
   page: number;
   ready: boolean;
   blocks: ReaderSpeechBlock[];
-  /** First speakable sentences of the immediate, already measured next
-   * page, if known without more retrieval, OCR or measurement. */
+  /** First speakable sentences of the immediate next page if its measured
+   * pagination or exact embedded source text is known without retrieval, OCR
+   * or measurement. */
   nextPageFirstSentences?: readonly string[];
   previous?: () => void;
   next?: () => void;

@@ -1,4 +1,4 @@
-import { parseMarkdownBlocks, type ContentBlock } from '@/lib/parse-markdown';
+import { parseMarkdownBlocks, type ContentBlock } from './parse-markdown';
 
 export interface PdfCleanTextPage {
   document: string;

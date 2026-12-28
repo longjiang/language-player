@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { readerSpeechViewport, readerSpeechLineBounds, readerSpeechScrollTarget, readerSpeechSentences, readerSpeechFirstSentences, readerSpeechHighlightRange, useReaderPlayback, type ReaderSpeechCallbacks, type ReaderSpeechPage, type ReaderSpeechSession } from './reader-playback';
+import { readerSpeechViewport, readerSpeechLineBounds, readerSpeechScrollTarget, readerSpeechSentences, readerSpeechFirstSentences, readerSpeechEmbeddedNextPage, readerSpeechHighlightRange, useReaderPlayback, type ReaderSpeechCallbacks, type ReaderSpeechPage, type ReaderSpeechSession } from './reader-playback';
 
 function setup(session?: ReaderSpeechSession) {
   const speak = vi.fn((_text: string, _code: string, _rate?: number, _callbacks?: ReaderSpeechCallbacks) => session);
@@ -409,6 +409,21 @@ it('does not offer adjacent text for no navigation, unready or mismatched pages'
   act(() => view.result.current.updatePage({ ...page(1, ['last']), ...hint, next }));
   act(() => view.result.current.play(last, 2, true));
   expect(speak.mock.calls.at(-1)?.[3]?.nextTexts).toBeUndefined();
+});
+
+it('offers only the immediate known embedded source spread with foreground parsing', () => {
+  const pages = [{embeddedText:'Current.'}, {embeddedText:'  First next. Second next.\n\nThird next. Fourth next.'}, {}, {embeddedText:'Later.'}];
+  const parse = vi.fn((text:string) => text.split(/\n\n+/).map(value=>({kind:'text',text:value})));
+  const hint=readerSpeechEmbeddedNextPage(pages,1,parse);
+  expect(hint).toEqual(parse(pages[1]!.embeddedText!).flatMap((block,index)=>readerSpeechSentences(String(index),block.text)).slice(0,3).map(x=>x.text));
+  expect(hint).toEqual(['First next.','Second next.','Third next.']);
+  parse.mockClear();
+  expect(readerSpeechEmbeddedNextPage(pages,2,parse)).toBeUndefined();
+  expect(readerSpeechEmbeddedNextPage(pages,4,parse)).toBeUndefined();
+  expect(readerSpeechEmbeddedNextPage(undefined,1,parse)).toBeUndefined();
+  expect(readerSpeechEmbeddedNextPage(pages,0,parse)).toBeUndefined();
+  expect(parse).not.toHaveBeenCalled();
+  expect(readerSpeechEmbeddedNextPage(pages,1,()=>{throw Error('bad embedded text');})).toBeUndefined();
 });
 
 it('extracts the first speakable sentences of a known page without looking beyond it', () => {

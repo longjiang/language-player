@@ -25,8 +25,8 @@ vi.mock('@/providers/settings-provider', () => {
   return { useSettingsContext: () => settings };
 });
 vi.mock('@/components/reader/paginated-reader', () => ({
-  PaginatedReader: ({ text, onReRecognize, bottomPanel, immersiveReserve, pendingContent, source }: { text: string; onReRecognize: () => void; bottomPanel?: React.ReactNode; immersiveReserve?: { bottom: number }; pendingContent?: React.ReactNode; source?: { page: number; totalPages: number; select: (n: number) => void } }) => (
-    <><div data-testid="pdf-clean-text" data-reserve-bottom={immersiveReserve?.bottom}>{pendingContent ?? text}</div>{bottomPanel}<button onClick={onReRecognize}>Re-recognize</button>{source && <button onClick={() => source.select(source.page + 1)}>{source.page} / {source.totalPages}</button>}</>
+  PaginatedReader: ({ text, onReRecognize, bottomPanel, immersiveReserve, pendingContent, source, sourceNextPageFirstSentences }: { sourceNextPageFirstSentences?: readonly string[]; text: string; onReRecognize: () => void; bottomPanel?: React.ReactNode; immersiveReserve?: { bottom: number }; pendingContent?: React.ReactNode; source?: { page: number; totalPages: number; select: (n: number) => void } }) => (
+    <><div data-testid="pdf-clean-text" data-reserve-bottom={immersiveReserve?.bottom} data-speech-next={sourceNextPageFirstSentences?.join("|")}>{pendingContent ?? text}</div>{bottomPanel}<button onClick={onReRecognize}>Re-recognize</button>{source && <button onClick={() => source.select(source.page + 1)}>{source.page} / {source.totalPages}</button>}</>
   ),
 }));
 vi.mock('@/components/reader/reader-block', () => ({ ReaderTextBlock: () => null, ReaderMarkdownBlock: () => null }));
@@ -147,8 +147,10 @@ describe('illustrated EPUB ordinary opening and saved-source exception', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'action.show_text' }));
     await screen.findByText('Texto ilustrado 2. La lectora está atenta.');
+    expect(screen.getByTestId('pdf-clean-text').getAttribute('data-speech-next')).toBe('Texto ilustrado 3.|La lectora está atenta.');
     fireEvent.click(screen.getByRole('button', { name: '2 / 3' }));
     await screen.findByText('Texto ilustrado 3. La lectora está atenta.');
+    expect(screen.getByTestId('pdf-clean-text').getAttribute('data-speech-next')).toBeNull();
     expect(screen.getByRole('button', { name: 'action.show_page' })).toBeTruthy();
     expect(mocks.recognize).not.toHaveBeenCalled();
 
@@ -158,6 +160,17 @@ describe('illustrated EPUB ordinary opening and saved-source exception', () => {
     await act(async () => {});
     expect(screen.getByRole('button', { name: 'action.show_text' })).toBeTruthy();
     expect(screen.queryByTestId('pdf-clean-text')).toBeNull();
+  });
+
+  it('does not prefetch an image-only next spread or initiate retrieval/OCR', async () => {
+    const fixedLayout = illustratedBook();
+    delete fixedLayout.pages[2]!.embeddedText;
+    render(panel('a'.repeat(64), true, { fixedLayout }));
+    fireEvent.click(screen.getByRole('button', { name: 'action.show_text' }));
+    await screen.findByText('Texto ilustrado 2. La lectora está atenta.');
+    expect(screen.getByTestId('pdf-clean-text').getAttribute('data-speech-next')).toBeNull();
+    expect(mocks.lookup).not.toHaveBeenCalled();
+    expect(mocks.recognize).not.toHaveBeenCalled();
   });
 
   it('still uses embedded Clean Text for an explicit saved-word source quote', async () => {

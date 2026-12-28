@@ -57,6 +57,8 @@ describe('native reader speech pill touch ownership',()=>{
     expect(source).toContain('Math.max(72, readerChromeHeight + 16)');
     const fixedLayout=readFileSync('apps/mobile/components/reader/PdfReaderPanel.tsx','utf8');
     expect(fixedLayout).toContain('<PaginatedReader');
+    expect(fixedLayout).toContain('nextPageFirstSentences={nextPageFirstSentences}');
+    expect(fixedLayout).toContain('readerSpeechEmbeddedNextPage(fixedLayout?.pages, currentPage');
     expect(fixedLayout).toContain('bottomPanel={chromeVisible ? pageCarousel : null}');
   });
   it('claims the pill including disabled controls and suppresses touch start/end/cancel without blocking later blank taps',()=>{
