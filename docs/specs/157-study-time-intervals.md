@@ -557,3 +557,29 @@ without separate approval.
 No remaining product-design blocker. The owner approved the recording model and
 §8 learner presentation and asked for implementation after SPEC-156. Confirm
 rollout and any required privacy-notice changes separately before activation.
+
+
+## 11. Local implementation verification
+
+- SPEC-156 finished locally before implementation. SPEC-157 schema is prepared
+  but **not applied**; Flask collection is disabled until explicit activation
+  and a real collection-start timestamp. V2 rows are untouched.
+- Backend synthetic fixtures (20 passing) exercise checkpoint identity,
+  validation, selected-level immutability, overlap attribution (including
+  unknown), DST, randomized union, projection, and owner authorization. Shared
+  tests (10 passing) cover stable intervals, paused study lease, inactivity,
+  media sampling, selected-level split, offline durable outbox, account-switch
+  purge and explicit-disabled handshake. No real production data are used.
+- Web/mobile learner views (82 focused UI tests), web textbook audio/word-bank
+  (7 tests), extension suite (78 tests), and all seven workspace typechecks
+  passed; changed extension entrypoints bundle in memory without bumping
+  manifest or publishing. The unchanged transcript-dialog fixture has 12
+  existing missing-SessionProvider failures reproduced with the original
+  audio provider; separate from this change.
+- Platform recording is conservative: foreground and actual media evidence,
+  not a speculative timer while the device/browser is suspended. Intentional
+  background playback not verifiable by the current JS client is not counted.
+  Real-device pause/resume, extension supported sites, background behavior,
+  production migration/RLS/account-deletion, and authenticated end-to-end
+  checks remain to be verified before release. Public notice review and
+  explicit deployment authorization are separate gates.

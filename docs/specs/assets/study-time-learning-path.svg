@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="880" height="640" viewBox="0 0 880 640" role="img" aria-labelledby="title desc">
 <title id="title">Language learning path — measured effort and estimated plan</title>
-<desc id="desc">Illustrative Learning Path for Spanish. Actual measured study time and distinct Classic estimate appear above the language-specific estimated plan. The existing proficiency marker remains tied to selected level.</desc>
+<desc id="desc">Illustrative Learning Path for Spanish. Actual measured study time and distinct Classic estimate appear above the language-specific estimated plan. The existing proficiency marker remains tied to selected level; historical selected level groups are shown separately.</desc>
 <rect width="880" height="640" rx="18" fill="#e9eef2"/>
 <g font-family="system-ui, -apple-system, BlinkMacSystemFont, sans-serif" fill="#17242b">
 <text x="32" y="44" font-size="25" font-weight="700">Learning Path · Spanish</text><text x="32" y="68" font-size="14" fill="#50616d">Illustrative sample figures · keep the existing language-specific estimate model</text>
@@ -14,5 +14,12 @@
 <g font-size="17" font-weight="700"><text x="103" y="324">Beginner I — A1</text><text x="103" y="397">Beginner II — A2</text><text x="103" y="470">Intermediate I — B1</text><text x="103" y="543">Intermediate II — B2</text></g>
 <g font-size="13" fill="#50616d"><text x="103" y="346">Estimated investment and activities</text><text x="103" y="419">Estimated investment and activities</text><text x="103" y="492">Estimated investment and activities</text><text x="103" y="565">Further plan stops continue below…</text></g>
 <rect x="306" y="377" width="154" height="26" rx="13" fill="#e5f4f0"/><text x="383" y="394" font-size="12" fill="#0a5f57" text-anchor="middle" font-weight="600">You are here · level</text>
-<rect x="515" y="316" width="308" height="148" rx="12" fill="#f7f8f9" stroke="#d6dee2"/><text x="532" y="341" font-size="14" font-weight="700">Keep effort distinct from proficiency</text><text x="532" y="369" font-size="13">✓ Language-wide measured time</text><text x="532" y="394" font-size="13">✓ Existing estimated plan preserved</text><text x="532" y="419" font-size="13">× No percent fluent or time remaining</text><text x="532" y="444" font-size="13">× No automatic level advancement</text>
+<rect x="515" y="316" width="308" height="250" rx="12" fill="#f7f8f9" stroke="#d6dee2"/>
+<text x="532" y="341" font-size="14" font-weight="700">Recorded at selected level · lifetime</text>
+<g font-size="13"><text x="532" y="369">A1</text><text x="803" y="369" text-anchor="end">4h</text><rect x="532" y="377" width="270" height="7" rx="3" fill="#d6dee2"/><rect x="532" y="377" width="85" height="7" rx="3" fill="#16877d"/>
+<text x="532" y="409">A2</text><text x="803" y="409" text-anchor="end">8h</text><rect x="532" y="417" width="270" height="7" rx="3" fill="#d6dee2"/><rect x="532" y="417" width="171" height="7" rx="3" fill="#16877d"/>
+<text x="532" y="449">Unknown level</text><text x="803" y="449" text-anchor="end">40m</text><rect x="532" y="457" width="270" height="7" rx="3" fill="#d6dee2"/><rect x="532" y="457" width="14" height="7" rx="3" fill="#91a0a7"/></g>
+<text x="532" y="489" font-size="12" fill="#50616d">Selected when studying, not level attained.</text>
+<text x="532" y="513" font-size="12" fill="#50616d">Classic time has no level breakdown.</text>
+<text x="532" y="537" font-size="12" fill="#50616d">No automatic level advancement.</text>
 </g></svg>
