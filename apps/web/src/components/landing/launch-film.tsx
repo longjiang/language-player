@@ -2,10 +2,10 @@
 
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { useLocale } from 'next-intl';
-import { CirclePlay, FileText, Headphones, Pause, Play } from 'lucide-react';
+import { CirclePlay, FileText, Pause, Play } from 'lucide-react';
 import { useT } from '@/hooks/use-t';
 import {
-  initialLaunchQuality, launchClock, launchManifest, launchVideoURL, launchVtt,
+  initialLaunchQuality, launchClock, launchVideoURL, launchVtt,
   resolveLaunchVideo, type LaunchChapter, type LaunchQuality, type LaunchVideoEntry,
 } from '@/lib/launch-video';
 
@@ -17,16 +17,15 @@ const control = 'inline-flex min-h-11 max-w-full items-center gap-1.5 rounded-md
 
 export const LaunchFilm = forwardRef<LaunchFilmHandle>(function LaunchFilm(_, ref) {
   const locale = useLocale();
-  const [manual, setManual] = useState<string | null>(null);
-  const entry = resolveLaunchVideo(locale, manual);
+  const entry = resolveLaunchVideo(locale);
   const session = useRef<LaunchFilmHandle>(null);
   useImperativeHandle(ref, () => ({ jump: (chapter) => session.current?.jump(chapter) }), []);
   if (!entry) return null;
-  return <FilmSession key={entry.locale} ref={session} entry={entry} onSelect={setManual} />;
+  return <FilmSession key={entry.locale} ref={session} entry={entry} />;
 });
 
-const FilmSession = forwardRef<LaunchFilmHandle, { entry: LaunchVideoEntry; onSelect: (locale: string) => void }>(
-  function FilmSession({ entry, onSelect }, ref) {
+const FilmSession = forwardRef<LaunchFilmHandle, { entry: LaunchVideoEntry }>(
+  function FilmSession({ entry }, ref) {
     const t = useT();
     const locale = useLocale();
     const video = useRef<HTMLVideoElement>(null);
@@ -221,13 +220,7 @@ const FilmSession = forwardRef<LaunchFilmHandle, { entry: LaunchVideoEntry; onSe
             {playing ? <Pause className="h-4 w-4 shrink-0" aria-hidden="true" /> : <CirclePlay className="h-4 w-4 shrink-0" aria-hidden="true" />}
             {t(playing ? 'action.pause' : ended ? 'action.replay' : started ? 'action.play' : 'landing.watch_intro')}
           </button>
-          <label className={control + ' min-w-0'}>
-            <Headphones aria-hidden="true" className="h-4 w-4 shrink-0" />
-            <span className="sr-only">{t('landing.narration')}</span>
-            <select aria-label={t('landing.narration')} className="max-w-36 rounded bg-background py-2 pe-1 text-foreground focus-visible:ring-ring" value={entry.locale} onChange={(event) => onSelect(event.target.value)}>
-              {launchManifest.entries.map((item) => <option key={item.locale} lang={item.locale} value={item.locale}>{item.label}</option>)}
-            </select>
-          </label>
+          {entry.locale !== locale && <span className="text-sm text-muted-foreground">{entry.label}</span>}
           <button type="button" ref={transcriptButton} className={control} aria-controls="launch-film-transcript" aria-expanded={transcriptOpen} onClick={toggleTranscript}><FileText className="h-4 w-4 shrink-0" aria-hidden="true" />{t('title.transcript')}</button>
         </div>
         {ccError && <p role="status" className="text-sm text-muted-foreground">{t('landing.captions_unavailable')}</p>}

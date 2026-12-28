@@ -18,12 +18,10 @@ describe('SPEC-159 launch movie manifest', () => {
   });
 
   it('uses exact, explicit shared script fallback, then English, without inventing an unavailable dub', () => {
-    expect(resolveLaunchVideo('zh-Hant', null, [en, zh])).toBe(zh);
-    expect(resolveLaunchVideo('de', null, [en, zh])).toBe(en);
-    expect(resolveLaunchVideo('de', null, [])).toBeUndefined();
-    expect(resolveLaunchVideo('zh-Hans', 'en', [en, zh])).toBe(en);
-    expect(resolveLaunchVideo('en', 'ru', [en, zh])).toBe(en);
-    for (const entry of launchManifest.entries) expect(resolveLaunchVideo(entry.locale, null)).toBe(entry);
+    expect(resolveLaunchVideo('zh-Hant', [en, zh])).toBe(zh);
+    expect(resolveLaunchVideo('de', [en, zh])).toBe(en);
+    expect(resolveLaunchVideo('de', [])).toBeUndefined();
+    for (const entry of launchManifest.entries) expect(resolveLaunchVideo(entry.locale)).toBe(entry);
   });
 
   it('formats chapter and caption clocks', () => {

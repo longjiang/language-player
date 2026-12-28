@@ -22,14 +22,12 @@ export const launchMediaBase =
   `https://server.chinesezerotohero.com/data/launch-video/${launchManifest.version}/`;
 export const launchMediaFallback = process.env.NEXT_PUBLIC_LAUNCH_MEDIA_FALLBACK_BASE_URL;
 
-/** Explicit choices survive a UI-locale change. Only published entries appear. */
+/** Follow the page interface locale; fall back only to a published entry. */
 export function resolveLaunchVideo(
   locale: string,
-  manual: string | null,
   entries = launchManifest.entries,
 ): LaunchVideoEntry | undefined {
   return (
-    (manual ? entries.find((entry) => entry.locale === manual) : undefined) ??
     entries.find((entry) => entry.locale === locale) ??
     (locale === 'zh-Hant' ? entries.find((entry) => entry.locale === 'zh-Hans') : undefined) ??
     entries.find((entry) => entry.locale === 'en')

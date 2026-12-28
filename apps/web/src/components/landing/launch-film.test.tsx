@@ -49,17 +49,17 @@ describe('SPEC-159 launch movie controls', () => {
     expect(el.querySelectorAll('track')).toHaveLength(1);
     expect(HTMLMediaElement.prototype.play).toHaveBeenCalledOnce();
   });
-  it('switches automatically to UI locale, clearing previous playback; manual narration survives UI changes', () => {
+  it('switches automatically to UI locale, clears previous playback and has no separate narration control', () => {
     const { container, rerender } = render(<LaunchFilm />);
     fireEvent.click(screen.getByRole('button', { name: /landing.watch_intro · English ·/ }));
     mocks.locale = 'zh-Hans';
     rerender(<LaunchFilm />);
-    expect((screen.getByLabelText('landing.narration') as HTMLSelectElement).value).toBe(zh.locale);
+    expect(screen.queryByLabelText('landing.narration')).toBeNull();
+    expect(video(container).getAttribute('aria-label')).toContain(zh.label);
     expect(video(container).getAttribute('src')).toBeNull();
-    fireEvent.change(screen.getByLabelText('landing.narration'), { target: { value: en.locale } });
     mocks.locale = 'zh-Hant';
     rerender(<LaunchFilm />);
-    expect((screen.getByLabelText('landing.narration') as HTMLSelectElement).value).toBe(en.locale);
+    expect(video(container).getAttribute('aria-label')).toContain(launchManifest.entries.find((e) => e.locale === 'zh-Hant')!.label);
     expect(video(container).getAttribute('src')).toBeNull();
   });
   it('manual low-bandwidth retry follows a media error and leaves transcript available', () => {
