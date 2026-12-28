@@ -140,14 +140,7 @@ export function LanguageVideoList({ compact = false }: { compact?: boolean }) {
   if (!compact) return directory;
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-2xl font-bold sm:text-3xl">{t('landing.choose_learning_language')}</h2>
-        <button type="button" ref={openButton} aria-expanded={expanded} aria-controls="landing-language-directory"
-          onClick={() => expanded ? closeDirectory() : setExpanded(true)}
-          className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border px-3 text-sm font-semibold text-brand-700 dark:text-brand-300 hover:bg-accent focus-visible:ring-ring">
-          {t('msg.all_languages_count', { count: CONTENT_L2_COUNT })}<ChevronDown className={'h-4 w-4 ' + (expanded ? 'rotate-180' : '')} aria-hidden="true" />
-        </button>
-      </div>
+      <h2 className="sr-only">{t('landing.choose_learning_language')}</h2>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
         {POPULAR_L2S.slice(0, 6).map((code) => (
           <Link key={code} href={`/${linkL1}/${code}`} prefetch={false} className="group relative min-h-32 overflow-hidden rounded-xl bg-muted text-white shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
@@ -160,6 +153,13 @@ export function LanguageVideoList({ compact = false }: { compact?: boolean }) {
             </span>
           </Link>
         ))}
+      </div>
+      <div className="flex justify-center">
+        <button type="button" ref={openButton} aria-expanded={expanded} aria-controls="landing-language-directory"
+          onClick={() => expanded ? closeDirectory() : setExpanded(true)}
+          className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border px-3 text-sm font-semibold text-brand-700 dark:text-brand-300 hover:bg-accent focus-visible:ring-ring">
+          {t('msg.all_languages_count', { count: CONTENT_L2_COUNT })}<ChevronDown className={'h-4 w-4 ' + (expanded ? 'rotate-180' : '')} aria-hidden="true" />
+        </button>
       </div>
       {expanded && (
         <div id="landing-language-directory" onKeyDown={(event) => { if (event.key === 'Escape') { event.stopPropagation(); closeDirectory(); } }} className="rounded-xl border border-border p-3 sm:p-5">
