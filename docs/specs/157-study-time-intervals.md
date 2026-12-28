@@ -591,3 +591,58 @@ rollout and any required privacy-notice changes separately before activation.
   production migration/RLS/account-deletion, and authenticated end-to-end
   checks remain to be verified before release. Public notice review and
   explicit deployment authorization are separate gates.
+
+### 11.1 Real Brave and iPad 10 fixture verification (2026-12-28 UTC)
+
+The owner requested local visual and recording verification on both surfaces.
+The actual Study Time components, detail and Learning Path routes were
+rendered in a real Brave session and the existing iPad (10th generation)
+development binary. Separate temporary source stages, synthetic
+authentication, isolated local checkpoint/cache storage and in-memory
+fixture APIs using the real Python interval/sweep logic ensured no real
+learner records or production database writes. The fixtures replace the
+surrounding account/context and normal content feeds, not the measured
+summary or recorder implementation.
+
+- **Brave:** the actual widget/detail/effort views showed 25 minutes today
+  and this week, 55 minutes measured lifetime, and the separate 2-hour
+  Classic estimate. Seeded overlapping device rows were deduplicated; the
+  displayed activity and selected-level groups summed to the measured
+  period. The Learning Path retained the current-level marker and its
+  independently estimated Spanish study plan. Actual browser interaction
+  and IndexedDB checkpoints produced three distinct closed reading
+  intervals at selected levels 3, 5 and unknown; the fixture API accepted
+  all and the live summary increased by the accepted 30.731 seconds. A
+  silent local video played and paused at 6 seconds; direct lookup renewed
+  the study lease, the same UUID checkpointed at 53.012 seconds and closed
+  at 68.877 seconds after inactivity without continuing to accumulate.
+- **Physical iPad 10:** the actual dashboard widget displayed 15 minutes
+  today, 40 measured this week/lifetime and separate Classic 18 hours.
+  The detail chart showed Fri/Sat/Sun 5/20/15 minutes; activity groups
+  Video 20, Reading 10, Review 5 and Dictionary 5 minutes; historical
+  selected-level A2 10, B1 25 and Unknown 5 minutes. Learning Path displayed
+  recorded 40 minutes and the existing 1000–3000-hour estimate separately,
+  preserving the selected A2 route marker. The physical run revealed that
+  asynchronous native level hydration could consume the initial reading
+  lease. The governing spec was amended first and the fix verified with
+  two distinct closed native intervals at levels 3 (13.878 seconds) and
+  4 (11.594 seconds), continuing without a new interaction after the
+  observed level-only change. A real native player decoded an original
+  silent local test clip; its playhead reached 12.2 seconds and remained
+  there after pause/lookup. The same level-7 video UUID checkpointed and
+  finalized at 74.235 seconds after the finite paused-study lease; leaving
+  the route did not change the confirmed duration. Unknown-level entry
+  also produced a distinct closed 7.466-second row. The detail view
+  refreshed to 41 measured minutes, showed C2 and Unknown, and preserved
+  the 18-hour Classic estimate. The isolated fixture data and temporary
+  services were cleared; Appium ended and the original Metro host restored.
+
+All 11 focused shared tracker tests, 563 mobile tests (108 suites after
+isolating two DOM-only fixtures from native service imports), seven workspace
+typechecks and the docs check passed. Actual media pause/lease and route
+lifecycle were verified on both surfaces; complete device crash/offline
+recovery, suspended background playback, full real-account source-route
+coverage, extension-site hardware, authenticated production API and real
+PostgreSQL migration/RLS verification remain separate release checks. No
+production study data or settings were altered, and no migration, deployment,
+native build, or store release was performed.
