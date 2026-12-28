@@ -2015,3 +2015,48 @@ The admin site now has base `apps/admin` and automatic builds enabled. Do **not*
 1. Extract the exact reviewed Git commit to a private temporary physical directory (git archive, not a symlink); clone the installed root node_modules using APFS `cp -cR` on the same volume. Keep the repository itself unchanged. In the temporary root package.json only, remove the workspaces field so Netlify does not prompt for or prefix a workspace. Link the root stage to the exact admin site ID. Stage-only admin netlify.toml uses `command = "../../node_modules/.bin/next build"`, `publish = ".next"`, and the Next runtime plugin. No npm install is necessary; it can otherwise prune extraneous local test dependencies and rewrite the lockfile.
 2. Run the Netlify CLI directly using Node 22, with the production build context and no workspace filter. The runtime plugin generates `apps/admin/.netlify/static`, `functions` (manifest and ZIP with root handler and `apps/admin/.netlify/dist/run/handlers/request-context.cjs`), and `edge-functions-dist`. The CLI's first upload may miss these generated assets because it looks at the stage root. Copy the three generated directories to the stage root `.netlify/` (replace only the temporary generated copies for a new build). Then `netlify deploy --no-build --site 5b05fa26-63d1-4105-a9a6-1bab15408fb8 --dir .netlify/static`. This draft should upload static files, one server function and the edge function. Never publish a draft with missing assets or a 502.
 3. Check the exact draft's /login HTTP 200, /transactions and /analytics unauthenticated 302 to /login, /api/auth/providers returns only credentials. Publish the verified ready deploy with `netlify api restoreSiteDeploy --data '{"site_id":"5b05fa26-63d1-4105-a9a6-1bab15408fb8","deploy_id":"<verified-draft-id>"}'`; confirm getSite published_deploy ID, then repeat the same HTTP checks on production. This publishes the same verified artifact, rather than rebuilding. Dec 25 production admin deployment `6b2e0eb16f2aa1a14cd0088b` (source `c260a33c0`) passed all four checks. Public web and mobile untouched; no Git push required.
+
+### 11.8 Verified isolated SPEC-156 web and admin release (2026-12-28 UTC)
+
+This release intentionally excluded study-time collection (SPEC-157) and other
+unpublished master changes. The backend renamed the old video-feedback table
+and introduced private feedback reports/issues first; the verified hardened
+Flask revision was `2a31dce71808c031ecd9865f73d07451141eeacd` before either
+frontend was published.
+
+| Surface | Exact isolated source revision | Published Netlify deploy ID | Prior published deploy / rollback ID |
+|---|---|---|---|
+| Admin | `4bc95abcb8c0520d8dc0a667fcead643a9718022` | `6b31c8018ba7de70ae577919` | `6b2e1c8872f341212b392f78` (`87cf52a43bb10b555c59498b12bb6d1656373cd7`) |
+| Web | `e10ae51a680daea96d21e46daa3ac6a7daa4b562` | `6b31c787e8ef8a3a94598ce8` | `6b31af37053852fb2a2d4176` (`6374409dc1c9b69478a9fa593dd53f4845385ce1`) |
+
+Each release was based on the **live** published source, not the newest main
+checkout, with only the matching SPEC-156 frontend, shared feedback module,
+and locale keys from the feature commit. Both exact source archives passed
+their own typecheck and nine focused tests. The admin build/draft was verified
+and promoted first, followed by the web draft; no Git push, native or extension
+release occurred.
+
+**Additional isolation lessons:** stage in a physical directory outside any
+parent monorepo/lockfile. Clone the exact installed dependency tree including
+nested workspace dependencies required by the lockfile (e.g.
+`packages/utils/node_modules` for the locked xmldom version), and verify archive
+source hashes. An initial upload can have zero server functions even when
+Next and runtime plugin builds succeeded; discard such a draft. The CLI's
+prebuilt function manifest has a two-minute cache lifetime. Copy the three
+admin artifact directories promptly; if the cache expired, a stage-only
+manifest timestamp may be refreshed *only* after checking the exact already
+built ZIP bytes/hash and paths. Never modify the function ZIP to make a draft
+pass. The no-build admin upload can accidentally read the root web
+`netlify.toml`; stage-only root config must instead retain the generated
+admin image redirects and static cache header (three redirects, one header).
+The web deploy retained eight redirects and one header. Each final draft
+contained one server and one edge function and passed real HTTP checks before
+publishing the same artifact via `restoreSiteDeploy`.
+
+Public production checks: admin `/login` and credentials-only auth provider
+200; unauthed `/transactions`, `/analytics`, and `/support-feedback` redirect
+302 to login. Web landing, `/support`, Explore, auth provider, Flask proxy
+root, and extension-to-web handoff 200; guest feedback sign-in guidance
+present; unauthenticated submission denied 401; Classic-only route preserved
+307 to V2. Published deploy IDs checked after promotion. Rollback: restore the
+prior exact deploy above, after confirming it is the intended live predecessor.
