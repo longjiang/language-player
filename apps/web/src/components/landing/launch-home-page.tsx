@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useLocale } from 'next-intl';
 import { useSession } from 'next-auth/react';
-import { ArrowRight, ArrowUp, AudioLines, BookOpen, ChevronRight, Monitor, Play, RotateCcw, Smartphone, Sparkles } from 'lucide-react';
+import { ArrowRight, ArrowUp, AudioLines, BookOpen, ChevronRight, Mail, MessageCircle, Monitor, Play, RotateCcw, Smartphone, Sparkles } from 'lucide-react';
 import { CONTENT_L2_COUNT, PLATFORM_LINKS } from '@langplayer/shared';
 import { useT } from '@/hooks/use-t';
 import { getLastLanguagePair } from '@/lib/last-language-pair';
@@ -15,6 +15,7 @@ import { PricingSection } from './pricing-section';
 import { LaunchWalkthrough } from './launch-walkthrough';
 import { AppStoreBadge, GooglePlayBadge, ChromeWebStoreBadge } from '@/components/get-apps/get-apps-content';
 import { Logo } from '@/components/ui/logo';
+import { SUPPORT_EMAIL, SUPPORT_DISCORD } from '@/lib/support-contact';
 
 const wrap = 'mx-auto w-full max-w-7xl px-5 sm:px-8';
 const primary = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-primary px-5 py-3 text-center font-semibold text-primary-foreground shadow-lg transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
@@ -112,6 +113,17 @@ export function LaunchHomePage() {
         </div>
       </section>
       <PricingSection refreshed />
+      <section id="contact" className="border-t border-border py-12 sm:py-16">
+        <div className={wrap + ' text-center'}>
+          <h2 className="text-2xl font-bold sm:text-3xl">{t('action.contact_us')}</h2>
+          <p className="mt-3 text-muted-foreground">{t('landing.contact_desc')}</p>
+          <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+            <a href={`mailto:${SUPPORT_EMAIL}`} className={secondary}><Mail className="h-4 w-4" aria-hidden="true" /><span dir="ltr">{SUPPORT_EMAIL}</span></a>
+            <a href={SUPPORT_DISCORD} target="_blank" rel="noopener noreferrer" className={secondary}><MessageCircle className="h-4 w-4" aria-hidden="true" />{t('label.discord_server')}</a>
+            <Link href={`/support?l1=${encodeURIComponent(locale)}`} prefetch={false} className={secondary}>{t('title.support')} <ArrowRight className="h-4 w-4 rtl:rotate-180" aria-hidden="true" /></Link>
+          </div>
+        </div>
+      </section>
       <footer className={wrap + ' flex flex-wrap items-center gap-x-6 gap-y-3 border-t border-border py-6 text-sm text-muted-foreground'}>
         <Logo linkHref="#home" l1={locale} showText size={30} />
         <div className="flex-1" />

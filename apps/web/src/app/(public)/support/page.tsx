@@ -9,8 +9,7 @@ import { SupportFeedbackForm } from '@/components/support/support-feedback-form'
 import { supportExtensionVersion } from '@langplayer/shared';
 import { AskAiButton } from '@/components/docs/ask-ai-dialog';
 
-const EMAIL = 'support@zerotohero.ca';
-const DISCORD = 'https://discord.gg/D7vKcuKXuA';
+import { SUPPORT_EMAIL as EMAIL, SUPPORT_DISCORD as DISCORD } from '@/lib/support-contact';
 
 export const metadata: Metadata = {
   title: 'Language Player Support',

@@ -148,7 +148,7 @@ export function PricingSection({ refreshed = false }: { refreshed?: boolean }) {
             <p className="text-sm text-muted-foreground">{t('pricing.feature_transcripts')}: {t('pricing.free_transcripts')}<br />{t('pricing.feature_word_examples')}: {t('pricing.free_word_examples')}</p>
             </div>
             <Link href="/register" prefetch={false} className="mt-6 inline-flex min-h-11 items-center justify-center rounded-lg bg-primary px-4 py-3 text-center font-semibold text-primary-foreground hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-ring md:mt-0">{t('landing.get_started')}</Link>
-            <p className="mt-3 text-sm leading-relaxed text-muted-foreground md:mt-0">{t('landing.trial_included')}</p>
+            <p className="mt-3 flex items-start gap-2 text-base font-semibold leading-relaxed text-foreground md:mt-0"><Check className="mt-1 h-4 w-4 shrink-0 text-highlight-foreground" aria-hidden="true" /><span>{t('landing.trial_included')}</span></p>
           </article>
           <article className="flex min-w-0 flex-col rounded-2xl border border-primary/45 bg-card p-5 shadow-lg sm:p-7 md:row-span-3 md:grid md:[grid-template-rows:subgrid]">
             <div>
@@ -172,9 +172,8 @@ export function PricingSection({ refreshed = false }: { refreshed?: boolean }) {
             </div>
             </div>
             <Link href={upgradeHref} prefetch={false} className="mt-6 inline-flex min-h-11 items-center justify-center rounded-lg bg-warm-500 px-4 py-3 text-center font-bold text-black hover:bg-warm-400 focus-visible:ring-2 focus-visible:ring-ring md:mt-0">{t('action.go_pro')}</Link>
-            <p className="mt-3 text-sm leading-relaxed text-muted-foreground md:mt-0">
-              {t('msg.money_back_guarantee')}{' '}
-              <Link href="/support" prefetch={false} className="font-medium text-primary underline underline-offset-2">{t('action.contact_us')}</Link>
+            <p className="mt-3 flex items-start gap-2 text-base font-semibold leading-relaxed text-foreground md:mt-0">
+              <Check className="mt-1 h-4 w-4 shrink-0 text-highlight-foreground" aria-hidden="true" /><span>{t('landing.money_back_guarantee')}</span>
             </p>
           </article>
         </div>

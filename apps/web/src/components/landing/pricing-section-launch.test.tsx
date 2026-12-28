@@ -22,7 +22,8 @@ it('explains eligible trial and all-language membership and retains the existing
   render(<PricingSection refreshed />);
   expect(screen.getByText('landing.trial_included')).toBeTruthy();
   expect(screen.getByText('landing.pro_all_languages')).toBeTruthy();
-  expect(screen.getByText('msg.money_back_guarantee')).toBeTruthy();
+  expect(screen.getByText('landing.money_back_guarantee')).toBeTruthy();
+  expect(screen.queryByRole('link', { name: 'action.contact_us' })).toBeNull();
   expect(screen.getByRole('link', { name: 'landing.get_started' }).getAttribute('href')).toBe('/register');
   expect(screen.getByRole('link', { name: 'action.go_pro' }).getAttribute('href')).toBe('/language-select');
 });
