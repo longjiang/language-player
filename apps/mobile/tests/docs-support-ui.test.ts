@@ -38,6 +38,9 @@ vi.mock('@/components/ui/pressable', () => ({
 }));
 vi.mock('@/components/ui/search-bar', () => ({SearchBar: () => null}));
 vi.mock('@/components/docs/AskAiButton', () => ({AskAiButton: () => h('button',{},'action.ask_ai')}));
+// Support-form behavior has its own fixtures; the article/TOC harness has no
+// native Auth, Expo constants or token transport.
+vi.mock('@/components/support/SupportFeedbackForm', () => ({SupportFeedbackForm: () => h('section',{},'support feedback fixture')}));
 vi.mock('@/components/MarkdownText', () => ({
   MarkdownText: ({children}: {children: string}) =>
     h('article',{},...children.split('\n').map((line,i) =>

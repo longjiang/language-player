@@ -24,6 +24,9 @@ vi.mock('@/components/ui/dialog',()=>({Root:()=>null,Portal:()=>null,Content:()=
 vi.mock('@/components/VoicePicker',()=>({VoicePicker:()=>null}));
 vi.mock('@/components/reader/VoiceAvatar',()=>({VoiceAvatar:()=>null}));
 vi.mock('@/hooks/use-reader-media-session',()=>({useReaderMediaSession:()=>{}}));
+// The recorder itself has independent state-machine and device coverage;
+// this jsdom fixture owns only speech-pill touch behavior.
+vi.mock('@/lib/study-time',()=>({useStudyListening:()=>{}}));
 vi.mock('@/hooks/use-t',()=>({useT:()=> (key:string)=>key}));
 vi.mock('@/hooks/use-speech',()=>({useSpeech:()=>({stop:vi.fn()})}));
 vi.mock('@/contexts/SyncStatusContext',()=>({useEffectiveOffline:()=>true}));
