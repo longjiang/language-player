@@ -444,8 +444,8 @@ growth with typical and adversarial long-lived sessions.
 
 The recording/aggregation decisions above are independent of layout. Owner-approved
 web + mobile parity: current-L2 Dashboard **Study Time** card (Today,
-This week, Total), measured V3 values prominent and lifetime legacy estimate
-explicitly separate; tap/link to a detailed study-time view with daily bars
+This week, Lifetime), larger readable labels and prominent duration values;
+show only measured time on the dashboard, without version suffixes or a Classic line; tap/link to a detailed study-time view with daily bars
 and activity breakdown. If a combined lifetime estimate is useful, show its
 components and caveat as in §7. An all-language view must use the same global
 partition; selected-L2 view is its projection. Detail chart's day label, week
@@ -474,19 +474,25 @@ same calculation. No public or externally accessible reports.
 
 ### 8.1 Learning Path: effort versus plan
 
-Add a current-L2 study-time summary to Study → Learning Path on web and mobile,
-next to the existing language-specific estimated total time investment from
-SPEC-129. Present measured V3 time as actual recorded effort with the separate
-legacy estimate/optional explicitly qualified combined lifetime estimate. Use
-the existing FSI-derived estimate, not a new arbitrary goal. The existing
-train-route stops, milestone, syllabus toggle, level marker and time estimates
-stay unchanged. Learning Path shows the learner's total effort in that L2,
-**not** completion, a percentage fluent, predicted time to proficiency or
-inferred per-level curriculum completion. Present actual V3 time grouped by selected level at study time, including an unknown group, only after global overlap attribution. Legacy V2 time has no trustworthy level-at-study snapshot and is excluded from that breakdown. Do not
-subtract measured time from a proficiency target, promote a level automatically,
-or move the "You are here" marker based on recorded hours. The current selected
-level continues to drive the marker. A text link can open study-time details;
-do not add resource or affiliate cards.
+Show actual lifetime time recorded at each known selected-level snapshot on a separate line directly below the existing stop's estimated time investment.
+Show “Time logged: {time}” only for a positive acknowledged duration for that
+numeric stop, never for missing, zero or unknown level. Do not add top summary
+cards, a second total estimate, or legacy time to Learning Path. Preserve the
+existing estimated ranges, train-route stops, milestones, syllabus toggle and
+current selected-level marker. Measured effort is not proficiency, completion,
+or a guarantee of estimated time remaining; never promote automatically. Unknown
+level and legacy totals remain available solely in Study Time detail. Cached
+measurements retain their existing as-of/pending cues.
+
+Detail uses a localized natural-order current-language title (e.g. “Spanish
+Study Time”) with no middle dot or standalone measured-effort subtitle. An
+accessible top-right ellipsis opens the Refresh action. Show This week and
+Lifetime selected-level groups side by side when their available width permits,
+stacking on narrow screens. A separate bottom card, “Legacy Study Time from
+Language Player 2”, contains only the large legacy duration and a short note
+that Language Player V2 (Classic) time is an undated estimate separate from
+measured time; hide the card when no legacy estimate exists. Do not repeat the
+measured lifetime total there. All strings must be localized in all 18 locales.
 
 ### 8.2 Design diagrams (illustrative sample data)
 

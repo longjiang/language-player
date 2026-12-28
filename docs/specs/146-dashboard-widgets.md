@@ -155,8 +155,9 @@ amendment supersedes the older wording wherever the two differ.
 [SPEC-157](157-study-time-intervals.md) adds one current-L2 **Study Time**
 2×1 widget after Review in the shared catalogue, with a default-on
 signed-in preference and localized toggle. Today, This week and measured
-lifetime use authoritative overlap-deduplicated V3 intervals; show legacy
-time separately labeled as an estimate. A title/chevron opens the same
+lifetime use authoritative overlap-deduplicated V3 intervals, with larger labels
+and duration text. Show no version suffix or legacy line in the widget; the
+separate legacy estimate appears only in Study Time detail. A title/chevron opens the same
 current-language detail page on web and mobile. Follow existing auto-packing,
 priority order, semantic styling, offline/empty states and field-safe widget
 settings; no manual resizing. This is the scoped exception to the earlier

@@ -18,6 +18,7 @@ import {
 import {
   LEVEL_TEXT_HEX_COLORS,
   learningPathExamForStop,
+  studyTimeDuration,
   type LearningPathExam,
   type LearningPathScale,
   type LearningPathStop,
@@ -30,6 +31,8 @@ const DOT = 32;
 const RAIL = 4;
 
 interface RouteMapProps {
+  logged?: Record<string, number>;
+  locale?: string;
   l2: string;
   scale: LearningPathScale;
   stops: LearningPathStop[];
@@ -37,13 +40,15 @@ interface RouteMapProps {
 }
 
 /** The vertical "train route" (SPEC-129), mobile port of the web map. */
-export function LearningPathRouteMap({ l2, scale, stops, level }: RouteMapProps) {
+export function LearningPathRouteMap({ l2, scale, stops, level, logged, locale = 'en' }: RouteMapProps) {
   return (
     <View>
       {stops.map((stop, index) => (
         <StopRow
           key={stop.numeric}
           stop={stop}
+          loggedMs={logged?.[String(stop.numeric)] ?? 0}
+          locale={locale}
           level={level}
           exam={learningPathExamForStop(l2, stop.numeric, scale)}
           isLast={index === stops.length - 1}
@@ -58,7 +63,11 @@ function StopRow({
   level,
   exam,
   isLast,
+  loggedMs,
+  locale,
 }: {
+  loggedMs: number;
+  locale: string;
   stop: LearningPathStop;
   level: number | undefined;
   exam: LearningPathExam | null;
@@ -140,10 +149,13 @@ function StopRow({
           )}
         </View>
 
-        <Text className="mt-2 text-sm text-foreground">
-          <Text className="font-medium">{t('path.time_investment')}: </Text>
-          {t('path.hours_range', { low: stop.range.low, high: stop.range.high })}
-        </Text>
+        <View className="mt-2 flex-row flex-wrap items-baseline gap-x-4 gap-y-1">
+          <Text className="text-sm text-foreground">
+            <Text className="font-medium">{t('path.time_investment')}: </Text>
+            {t('path.hours_range', { low: stop.range.low, high: stop.range.high })}
+          </Text>
+        </View>
+        {loggedMs > 0 && <Text className="mt-1 text-sm font-medium text-primary">{t('study_time.time_logged', { time: studyTimeDuration(loggedMs, locale, t) })}</Text>}
 
         <ActivityRow
           icon={SpellCheck}

@@ -1,10 +1,13 @@
 import React from 'react';
-import { ScrollView, Text, View, Pressable } from 'react-native';
+import { Platform, ScrollView, Text, View } from 'react-native';
 import { useLanguage } from '@/contexts/LanguageContext';
+import { Ellipsis } from 'lucide-react-native';
+import { ICON_MUTED } from '@/lib/theme-colors';
+import { MenuView } from '@/components/ui/menu-view';
 import { useT } from '@/hooks/use-t';
 import { useStudySummary } from '@/hooks/use-study-summary';
 import { PageContainer } from '@/components/layout/PageContainer';
-import { StudyHeadlineMetrics, StudyLegacyLine, StudySummaryCue, StudySummaryGate } from '@/components/study-time/summary-content';
+import { StudyHeadlineMetrics, StudySummaryCue, StudySummaryGate } from '@/components/study-time/summary-content';
 import { STUDY_ACTIVITY_LABEL_KEYS, studyActivityBreakdown, studyDateLabel, studyDatePlus, studyTimeDuration, studyWeekBars, studyLevelBreakdown, switcherLevelLabel } from '@langplayer/shared';
 
 export default function StudyTimeScreen() {
@@ -16,12 +19,15 @@ export default function StudyTimeScreen() {
   const breakdown = summary ? studyActivityBreakdown(summary) : [];
   return <PageContainer maxWidth="3xl">
     <ScrollView className="flex-1" contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: 40, gap: 16 }}>
-      <View className="gap-2">
-        <Text accessibilityRole="header" className="text-2xl font-bold text-foreground">{t('study_time.detail_title', { language: l2Lang.name })}</Text>
-        <Text className="text-sm text-muted-foreground">{t('study_time.measured_note')}</Text>
-        {state.signedIn && !state.offline && <Pressable accessibilityRole="button" onPress={state.retry} className="min-h-11 self-start justify-center">
-          <Text className="font-medium text-primary underline">{t('action.refresh')}</Text>
-        </Pressable>}
+      <View className="flex-row items-center justify-between gap-2">
+        <Text accessibilityRole="header" className="flex-1 text-2xl font-bold text-foreground">{t('study_time.detail_title', { language: l2Lang.name })}</Text>
+        {state.signedIn && !state.offline && <MenuView
+          actions={[{id:'refresh',title:t('action.refresh'),image:Platform.select({ios:'arrow.clockwise',android:'ic_menu_rotate'})}]}
+          onPressAction={() => state.retry()}>
+          <View accessible accessibilityRole="button" accessibilityLabel={t('action.more')} className="min-h-11 min-w-11 items-center justify-center">
+            <Ellipsis size={24} color={ICON_MUTED} />
+          </View>
+        </MenuView>}
       </View>
       {!summary ? <StudySummaryGate state={state} /> : <>
         <StudyHeadlineMetrics state={state} locale={locale} />
@@ -60,8 +66,9 @@ export default function StudyTimeScreen() {
         <View className="gap-3 rounded-xl border border-border bg-card p-4">
           <Text accessibilityRole="header" className="text-lg font-semibold text-foreground">{t('study_time.by_selected_level')}</Text>
           <Text className="text-sm text-muted-foreground">{t('study_time.selected_level_note')}</Text>
+          <View className="flex-row flex-wrap gap-4">
           {([['study_time.saved_period', summary.range.byLevel], ['study_time.measured_lifetime', summary.lifetime.byLevel]] as const).map(([key,values]) =>
-            <View key={key} className="gap-2">
+            <View key={key} className="min-w-[220px] flex-1 gap-2">
               <Text accessibilityRole="header" className="text-sm font-semibold text-foreground">{t(key === 'study_time.saved_period' && state.metrics.comparable ? 'study_time.this_week' : key)}</Text>
               {studyLevelBreakdown(values).length ? studyLevelBreakdown(values).map(group =>
                 <View key={group.level} className="flex-row justify-between gap-2">
@@ -69,13 +76,13 @@ export default function StudyTimeScreen() {
                   <Text className="text-sm font-medium text-foreground">{studyTimeDuration(group.totalMs,locale,t)}</Text>
                 </View>) : <Text className="text-sm text-muted-foreground">{t('study_time.no_activity')}</Text>}
             </View>)}
+          </View>
         </View>
-        <View className="gap-2 rounded-xl border border-border bg-card p-4">
-          <Text accessibilityRole="header" className="font-semibold text-foreground">{t('study_time.measured_lifetime')}</Text>
-          <Text className="text-xl font-semibold text-foreground">{studyTimeDuration(summary.lifetime.measuredMs,locale,t)}</Text>
-          <StudyLegacyLine summary={summary} locale={locale} />
-          {summary.lifetime.legacyEstimatedMs !== null && <Text className="text-sm text-muted-foreground">{t('study_time.legacy_note')}</Text>}
-        </View>
+        {summary.lifetime.legacyEstimatedMs !== null && <View className="gap-2 rounded-xl border border-border bg-card p-4">
+          <Text accessibilityRole="header" className="font-semibold text-foreground">{t('study_time.legacy_title')}</Text>
+          <Text className="text-xl font-semibold text-foreground">{studyTimeDuration(summary.lifetime.legacyEstimatedMs,locale,t)}</Text>
+          <Text className="text-sm text-muted-foreground">{t('study_time.legacy_note')}</Text>
+        </View>}
       </>}
     </ScrollView>
   </PageContainer>;

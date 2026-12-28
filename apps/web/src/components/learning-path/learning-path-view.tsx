@@ -7,7 +7,6 @@ import { ChevronRight } from 'lucide-react';
 import { baseCode } from '@langplayer/utils';
 import {
   learningPathStops,
-  learningPathTotalRange,
   supportsHskScale,
 } from '@langplayer/shared';
 import { useT } from '@/hooks/use-t';
@@ -17,7 +16,8 @@ import { flagEmoji, languageName } from '@/lib/language-data';
 import { scaleFromSearchParams } from '@/lib/learning-path';
 import { HskScalePills } from './hsk-scale-pills';
 import { MethodologyNote } from './methodology-note';
-import { LearningPathEffort } from '@/components/study-time/learning-path-effort';
+import { useStudySummary } from '@/hooks/use-study-summary';
+import { StudySummaryCue } from '@/components/study-time/summary-content';
 import { LearningPathRouteMap } from './route-map';
 
 interface LearningPathViewProps {
@@ -42,7 +42,7 @@ export function LearningPathView({ l1, l2 }: LearningPathViewProps) {
   const { level, loaded } = useProgress(l2Code);
 
   const stops = useMemo(() => learningPathStops(l2, scale), [l2, scale]);
-  const total = learningPathTotalRange(l2);
+  const study = useStudySummary(l2);
   const l2Name = languageName(l2Meta.code, l1Meta.code);
   const showScale = supportsHskScale(l2);
 
@@ -70,8 +70,8 @@ export function LearningPathView({ l1, l2 }: LearningPathViewProps) {
         )}
       </header>
 
-      <LearningPathEffort l1={l1} l2={l2} language={l2Name} total={total} />
-      <LearningPathRouteMap l2={l2} scale={scale} stops={stops} level={level} />
+      {study.summary && <StudySummaryCue state={study} locale={l1} compact />}
+      <LearningPathRouteMap l2={l2} scale={scale} stops={stops} level={level} logged={study.summary?.lifetime.byLevel} locale={l1} />
 
       <footer className="mt-6 border-t border-border pt-6">
         {showScale && (

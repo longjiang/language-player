@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import {
   learningPathExamForStop,
+  studyTimeDuration,
   type LearningPathExam,
   type LearningPathScale,
   type LearningPathStop,
@@ -18,6 +19,8 @@ import { useT } from '@/hooks/use-t';
 import { levelTextStyle } from '@/lib/level-colors';
 
 interface RouteMapProps {
+  logged?: Record<string, number>;
+  locale?: string;
   l2: string;
   scale: LearningPathScale;
   stops: LearningPathStop[];
@@ -31,13 +34,15 @@ interface RouteMapProps {
  * Only the rail and dots use the level palette — text and icons use the
  * semantic tokens.
  */
-export function LearningPathRouteMap({ l2, scale, stops, level }: RouteMapProps) {
+export function LearningPathRouteMap({ l2, scale, stops, level, logged, locale = 'en' }: RouteMapProps) {
   return (
     <ol className="relative m-0 list-none p-0">
       {stops.map((stop, index) => (
         <RouteStop
           key={stop.numeric}
           stop={stop}
+          loggedMs={logged?.[String(stop.numeric)] ?? 0}
+          locale={locale}
           exam={learningPathExamForStop(l2, stop.numeric, scale)}
           level={level}
           isLast={index === stops.length - 1}
@@ -52,7 +57,11 @@ function RouteStop({
   level,
   exam,
   isLast,
+  loggedMs,
+  locale,
 }: {
+  loggedMs: number;
+  locale: string;
   stop: LearningPathStop;
   level: number | undefined;
   exam: LearningPathExam | null;
@@ -115,10 +124,10 @@ function RouteStop({
           )}
         </div>
 
-        <p className="mt-2 flex items-baseline gap-2 text-sm text-foreground">
-          <span className="font-medium">{t('path.time_investment')}:</span>
-          <span>{t('path.hours_range', { low: stop.range.low, high: stop.range.high })}</span>
+        <p className="mt-2 flex flex-wrap items-baseline gap-x-4 gap-y-1 text-sm text-foreground">
+          <span><span className="font-medium">{t('path.time_investment')}:</span>{' '}{t('path.hours_range', { low: stop.range.low, high: stop.range.high })}</span>
         </p>
+        {loggedMs > 0 && <p className="mt-1 text-sm font-medium text-primary">{t('study_time.time_logged', { time: studyTimeDuration(loggedMs, locale, t) })}</p>}
 
         <Activity
           icon={SpellCheck}

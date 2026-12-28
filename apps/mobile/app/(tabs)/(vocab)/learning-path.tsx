@@ -7,7 +7,6 @@ import { baseCode } from '@langplayer/utils';
 import {
   LEARNING_PATH_SCALES,
   learningPathStops,
-  learningPathTotalRange,
   supportsHskScale,
   type LearningPathScale,
 } from '@langplayer/shared';
@@ -17,7 +16,8 @@ import { useProgress } from '@/hooks/use-progress';
 import { Pressable } from '@/components/ui/pressable';
 import { PageContainer } from '@/components/layout/PageContainer';
 import { LearningPathRouteMap } from '@/components/learning-path/LearningPathRouteMap';
-import { LearningPathEffort } from '@/components/study-time/learning-path-effort';
+import { useStudySummary } from '@/hooks/use-study-summary';
+import { StudySummaryCue } from '@/components/study-time/summary-content';
 import { MethodologyNote } from '@/components/learning-path/MethodologyNote';
 
 /**
@@ -28,7 +28,7 @@ import { MethodologyNote } from '@/components/learning-path/MethodologyNote';
  * string) and the Animated pulse with a reduced-motion fallback.
  */
 export default function LearningPathScreen() {
-  const { l2Lang } = useLanguage();
+  const { l1Lang, l2Lang } = useLanguage();
   const t = useT();
   const router = useRouter();
   const l2 = baseCode(l2Lang.code);
@@ -37,7 +37,7 @@ export default function LearningPathScreen() {
   const showScale = supportsHskScale(l2);
 
   const stops = useMemo(() => learningPathStops(l2, scale), [l2, scale]);
-  const total = learningPathTotalRange(l2);
+  const study = useStudySummary(l2Lang.code);
 
   return (
     <PageContainer maxWidth="3xl">
@@ -68,8 +68,8 @@ export default function LearningPathScreen() {
           )}
         </View>
 
-        <LearningPathEffort total={total} />
-        <LearningPathRouteMap l2={l2} scale={scale} stops={stops} level={level} />
+        {study.summary && <StudySummaryCue state={study} locale={l1Lang.code} compact />}
+        <LearningPathRouteMap l2={l2} scale={scale} stops={stops} level={level} logged={study.summary?.lifetime.byLevel} locale={l1Lang.code} />
 
         <View className="mt-4 border-t border-border pt-6">
           {showScale && (

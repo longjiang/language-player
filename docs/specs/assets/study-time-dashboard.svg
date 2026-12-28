@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1120" height="682" viewBox="0 0 1120 682" role="img" aria-labelledby="title desc">
 <title id="title">Study Time dashboard card and detail — illustrative only</title>
-<desc id="desc">A compact Spanish Study Time dashboard card with Today 25 minutes, This week 2 hours 20 minutes, measured lifetime 12 hours 40 minutes and a separate legacy estimate. The detail view shows daily bars and activity and selected-level breakdowns.</desc>
+<desc id="desc">A compact Spanish Study Time dashboard card with Today 25 minutes, This week 2 hours 20 minutes, measured lifetime 12 hours 40 minutes and no legacy line. The detail view shows daily bars and activity and selected-level breakdowns.</desc>
 <rect width="1120" height="682" fill="#e9eef2" rx="18"/>
 <g font-family="system-ui, -apple-system, BlinkMacSystemFont, sans-serif" fill="#17242b">
 <text x="34" y="44" font-size="25" font-weight="700">Study Time · current language</text><text x="34" y="68" font-size="14" fill="#50616d">Illustrative sample data · not a screenshot or personal history</text>
@@ -10,15 +10,15 @@
 <circle cx="72" cy="184" r="10" fill="none" stroke="#16877d" stroke-width="2"/><path d="M72 178v6h5" stroke="#16877d" stroke-width="2" fill="none" stroke-linecap="round"/>
 <text x="89" y="189" font-size="17" font-weight="700">Study Time</text>
 <path d="M399 178l5 6-5 6" stroke="#16877d" stroke-width="2.5" fill="none" stroke-linecap="round"/>
-<g font-size="12" fill="#50616d"><text x="68" y="218">Today</text><text x="182" y="218">This week</text><text x="299" y="218">Lifetime (V3)</text></g>
-<g font-size="22" font-weight="700"><text x="68" y="248">25m</text><text x="182" y="248">2h 20m</text><text x="299" y="248">12h 40m</text></g>
-<path d="M166 210v49M283 210v49 M68 269h335" stroke="#cadbdc"/>
-<text x="68" y="293" font-size="13">Classic (legacy estimate): 5h</text><text x="68" y="316" font-size="12" fill="#50616d">V3 measured; older estimate shown separately.</text><text x="68" y="338" font-size="12" fill="#16877d" font-weight="600">View study-time detail</text>
+<g font-size="15" fill="#50616d"><text x="68" y="218">Today</text><text x="182" y="218">This week</text><text x="299" y="218">Lifetime</text></g>
+<g font-size="24" font-weight="700"><text x="68" y="248">25m</text><text x="182" y="248">2h 20m</text><text x="299" y="248">12h 40m</text></g>
+<path d="M166 210v49M283 210v49" stroke="#cadbdc"/>
+<text x="68" y="338" font-size="12" fill="#16877d" font-weight="600">View study-time detail</text>
 <rect x="52" y="372" width="370" height="86" rx="12" fill="#f4f6f7"/><text x="68" y="398" font-size="16" font-weight="600" fill="#60707a">Other dashboard widgets</text><rect x="68" y="411" width="170" height="11" fill="#dbe2e6" rx="5"/><rect x="68" y="432" width="122" height="11" fill="#dbe2e6" rx="5"/>
 <path d="M446 245h24" stroke="#16877d" stroke-width="2"/><path d="M464 239l6 6-6 6" stroke="#16877d" stroke-width="2" fill="none"/>
 <rect x="478" y="90" width="610" height="562" rx="16" fill="#ffffff" stroke="#c9d5de"/>
-<text x="500" y="126" font-size="21" font-weight="700">Spanish · Study Time</text><text x="500" y="148" font-size="13" fill="#50616d">This week · Mon–Sun · Local time</text>
-<text x="500" y="181" font-size="26" font-weight="700">2h 20m</text><text x="615" y="180" font-size="14" fill="#50616d">V3 measured</text>
+<text x="500" y="126" font-size="21" font-weight="700">Spanish Study Time</text><text x="500" y="148" font-size="13" fill="#50616d">This week · Mon–Sun · Local time</text>
+<text x="500" y="181" font-size="26" font-weight="700">2h 20m</text><text x="1040" y="126" font-size="22" font-weight="700">…</text>
 <g stroke="#d6dee2" stroke-width="1"><path d="M522 215h520M522 265h520M522 315h520"/></g>
 <g font-size="11" fill="#50616d" text-anchor="end"><text x="514" y="219">40m</text><text x="514" y="269">20m</text><text x="514" y="319">0m</text></g>
 <g fill="#16877d"><rect x="543" y="277.5" width="42" height="37.5" rx="4"/><rect x="613" y="267.5" width="42" height="47.5" rx="4"/><rect x="753" y="247.5" width="42" height="67.5" rx="4"/><rect x="823" y="235" width="42" height="80" rx="4"/><rect x="893" y="260" width="42" height="55" rx="4"/></g><rect x="963" y="252.5" width="42" height="62.5" rx="4" fill="#0a5f57"/>
@@ -26,10 +26,13 @@
 <text x="500" y="366" font-size="15" font-weight="700">Activity breakdown · this week</text>
 <g transform="translate(500 383)"><rect width="314.3" height="13" fill="#16877d" rx="4"/><rect x="314.3" width="117.9" height="13" fill="#416fa5"/><rect x="432.2" width="58.9" height="13" fill="#a26726"/><rect x="491.1" width="58.9" height="13" fill="#6b59a0" rx="4"/></g>
 <g font-size="13"><rect x="500" y="416" width="12" height="12" fill="#16877d" rx="2"/><text x="519" y="426">Video 1h 20m</text><rect x="775" y="416" width="12" height="12" fill="#416fa5" rx="2"/><text x="795" y="426">Reading 30m</text><rect x="500" y="446" width="12" height="12" fill="#a26726" rx="2"/><text x="519" y="456">Review 15m</text><rect x="775" y="446" width="12" height="12" fill="#6b59a0" rx="2"/><text x="795" y="456">Lessons 15m</text></g>
-<path d="M500 474h550" stroke="#d6dee2"/><text x="500" y="497" font-size="14" font-weight="600">Lifetime measured (V3): 12h 40m</text><text x="500" y="518" font-size="12" fill="#50616d">Classic: 5h approximate · no dated history for legacy time</text>
-<path d="M500 537h550" stroke="#d6dee2"/>
-<text x="500" y="562" font-size="15" font-weight="700">Selected level at study time · this week</text>
-<g font-size="13"><text x="500" y="588">A1</text><text x="655" y="588" text-anchor="end">15m</text><text x="698" y="588">A2</text><text x="853" y="588" text-anchor="end">1h 55m</text><text x="896" y="588">Unknown</text><text x="1050" y="588" text-anchor="end">10m</text></g>
-<rect x="500" y="600" width="550" height="10" rx="4" fill="#d6dee2"/><rect x="500" y="600" width="59" height="10" rx="4" fill="#416fa5"/><rect x="559" y="600" width="452" height="10" fill="#16877d"/><rect x="1011" y="600" width="39" height="10" rx="4" fill="#91a0a7"/>
-<text x="500" y="632" font-size="12" fill="#50616d">Selected proficiency snapshot; not content difficulty or attainment.</text>
+<path d="M500 474h550" stroke="#d6dee2"/>
+<text x="500" y="496" font-size="15" font-weight="700">Selected level at study time</text>
+<g font-size="13"><text x="500" y="516" font-weight="600">This week</text><text x="790" y="516" font-weight="600">Lifetime</text>
+<text x="500" y="537">A2 · 1h 55m</text><text x="790" y="537">A2 · 12h</text>
+<text x="500" y="555">Unknown · 25m</text><text x="790" y="555">Unknown · 40m</text></g>
+<path d="M500 572h550" stroke="#d6dee2"/>
+<text x="500" y="591" font-size="15" font-weight="700">Legacy Study Time from Language Player 2</text>
+<text x="500" y="614" font-size="20" font-weight="700">5h</text>
+<text x="500" y="634" font-size="11" fill="#50616d">Language Player V2 (Classic) time is an undated estimate, separate from measured time.</text>
 </g></svg>

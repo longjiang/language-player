@@ -1,10 +1,9 @@
 // @vitest-environment jsdom
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, fireEvent } from '@testing-library/react';
 import { StudyTimeView } from './study-time-view';
 import { StudyTimeWidget } from '@/components/dashboard/study-time-widget';
-import { LearningPathEffort } from './learning-path-effort';
 import { studyTimeMetrics, type StudySummary } from '@langplayer/shared';
 const MIN=60_000;
 const calendar={today:'2026-12-23',from:'2026-12-21',to:'2026-12-24',tz:'UTC'};
@@ -33,8 +32,9 @@ describe('learner study time',()=>{
   it('distinguishes actual effort from separate Classic estimate and unknown levels',()=>{
     mock.state=state();
     render(<StudyTimeView l1="en" l2="es" />);
-    expect(screen.getAllByText('2h').length).toBeGreaterThan(0);
-    expect(screen.getByText('Classic estimate: 10h')).toBeTruthy();
+    expect(screen.getAllByText('2h')).toHaveLength(1);
+    expect(screen.getByText('study_time.legacy_title')).toBeTruthy();
+    expect(screen.getByText('10h')).toBeTruthy();
     expect(screen.getByText('study_time.selected_level_note')).toBeTruthy();
     expect(screen.getAllByText('label.unknown')).toHaveLength(2);
     expect(screen.getByText(/Last server-confirmed summary:/)).toBeTruthy();
@@ -52,17 +52,18 @@ describe('learner study time',()=>{
     expect(screen.getByText('0m')).toBeTruthy();
     expect(screen.getByText('1h 30m')).toBeTruthy();
     expect(screen.getByText('2h')).toBeTruthy();
-    expect(screen.getByText('Classic estimate: 10h')).toBeTruthy();
+    expect(screen.queryByText('10h')).toBeNull();
+    expect(screen.queryByText('study_time.legacy_title')).toBeNull();
     expect(screen.getByText(/study_time.pending/)).toBeTruthy();
     expect(screen.getByRole('link',{name:'study_time.details'}).getAttribute('href')).toBe('/en/es/study-time');
   });
-  it('Learning Path separates measured 2h and legacy 10h from estimated plan',()=>{
+  it('moves Refresh into the accessible actions menu and removes the old subtitle',()=> {
     mock.state=state();
-    render(<LearningPathEffort l1="en" l2="es" language="Spanish" total={{low:600,high:750}} />);
-    expect(screen.getByText('2h')).toBeTruthy();
-    expect(screen.getByText('Classic estimate: 10h')).toBeTruthy();
-    expect(screen.getByText('Estimated 600–750 hours')).toBeTruthy();
-    expect(screen.getByText('study_time.effort_not_proficiency')).toBeTruthy();
-    expect(screen.getByRole('link',{name:'study_time.details'}).getAttribute('href')).toBe('/en/es/study-time');
+    render(<StudyTimeView l1="en" l2="es" />);
+    expect(screen.queryByText('study_time.measured_note')).toBeNull();
+    expect(screen.queryByText('action.refresh')).toBeNull();
+    fireEvent.click(screen.getByRole('button', {name:'action.more'}));
+    fireEvent.click(screen.getByRole('button', {name:'action.refresh'}));
+    expect((mock.state as ReturnType<typeof state>).retry).toHaveBeenCalledOnce();
   });
 });

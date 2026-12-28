@@ -1,14 +1,16 @@
 'use client';
-import { Clock, RefreshCw } from 'lucide-react';
+import { useState } from 'react';
+import { Clock, Ellipsis, RefreshCw } from 'lucide-react';
 import { useT } from '@/hooks/use-t';
 import { useStudySummary } from '@/hooks/use-study-summary';
 import { languageName } from '@/lib/language-data';
 import { Button } from '@/components/ui/button';
+import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
 import {
   STUDY_ACTIVITY_LABEL_KEYS, studyActivityBreakdown, studyDateLabel, studyDatePlus, studyTimeDuration, studyWeekBars, studyLevelBreakdown, switcherLevelLabel,
 } from '@langplayer/shared';
 import { StudySummaryScope } from './summary-scope';
-import { StudyHeadlineMetrics, StudyLegacyLine, StudySummaryCue, StudySummaryGate } from './summary-content';
+import { StudyHeadlineMetrics, StudySummaryCue, StudySummaryGate } from './summary-content';
 
 export function StudyTimeView({ l1, l2 }: { l1: string; l2: string }) {
   return <StudySummaryScope l1={l1} l2={l2}><Detail l1={l1} l2={l2} /></StudySummaryScope>;
@@ -18,6 +20,7 @@ function Detail({ l1, l2 }: { l1: string; l2: string }) {
   const t = useT();
   const state = useStudySummary(l2);
   const summary = state.summary;
+  const [menuOpen, setMenuOpen] = useState(false);
   const bars = summary ? studyWeekBars(summary) : [];
   const breakdown = summary ? studyActivityBreakdown(summary) : [];
   const path = `/${l1}/${l2}/study-time`;
@@ -28,11 +31,18 @@ function Detail({ l1, l2 }: { l1: string; l2: string }) {
           <Clock aria-hidden="true" className="size-6 text-primary" />
           {t('study_time.detail_title', { language: languageName(l2,l1) })}
         </h1>
-        <p className="mt-1 text-sm text-muted-foreground">{t('study_time.measured_note')}</p>
       </div>
-      {state.signedIn && !state.offline && <Button variant="outline" size="sm" onClick={state.retry}>
-        <RefreshCw className="size-4" aria-hidden="true" /> {t('action.refresh')}
-      </Button>}
+      {state.signedIn && !state.offline && <Popover open={menuOpen} onOpenChange={setMenuOpen}>
+        <PopoverTrigger asChild><Button variant="outline" size="icon" aria-label={t('action.more')}>
+          <Ellipsis className="size-5" aria-hidden="true" />
+        </Button></PopoverTrigger>
+        <PopoverContent align="end" className="w-40 p-1">
+          <button type="button" className="flex w-full items-center gap-2 rounded px-3 py-2 text-start hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
+            onClick={() => { setMenuOpen(false); state.retry(); }}>
+            <RefreshCw className="size-4" aria-hidden="true" /> {t('action.refresh')}
+          </button>
+        </PopoverContent>
+      </Popover>}
     </header>
     {!summary ? <StudySummaryGate state={state} signInHref={`/login?callbackUrl=${encodeURIComponent(path)}`} /> : <>
       <StudyHeadlineMetrics state={state} locale={l1} />
@@ -90,12 +100,11 @@ function Detail({ l1, l2 }: { l1: string; l2: string }) {
             </div>)}
         </div>
       </section>
-      <section className="rounded-xl border border-border bg-card p-4 space-y-2">
-        <h2 className="font-semibold">{t('study_time.measured_lifetime')}</h2>
-        <p className="text-xl font-semibold tabular-nums">{studyTimeDuration(summary.lifetime.measuredMs,l1,t)}</p>
-        <StudyLegacyLine summary={summary} locale={l1} />
-        {summary.lifetime.legacyEstimatedMs !== null && <p className="text-sm text-muted-foreground">{t('study_time.legacy_note')}</p>}
-      </section>
+      {summary.lifetime.legacyEstimatedMs !== null && <section className="rounded-xl border border-border bg-card p-4 space-y-2">
+        <h2 className="font-semibold">{t('study_time.legacy_title')}</h2>
+        <p className="text-xl font-semibold tabular-nums">{studyTimeDuration(summary.lifetime.legacyEstimatedMs,l1,t)}</p>
+        <p className="text-sm text-muted-foreground">{t('study_time.legacy_note')}</p>
+      </section>}
     </>}
   </main>;
 }

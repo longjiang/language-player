@@ -7,7 +7,7 @@ import { useLanguage } from '@/contexts/LanguageContext';
 import { useStudySummary } from '@/hooks/use-study-summary';
 import { DashboardWidgetShell } from './widget-shell';
 import { WidgetSkeleton, WidgetMessage, WidgetSignInState } from './widget-state';
-import { StudyHeadlineMetrics, StudyLegacyLine, StudySummaryCue } from '@/components/study-time/summary-content';
+import { StudyHeadlineMetrics, StudySummaryCue } from '@/components/study-time/summary-content';
 
 export function StudyTimeWidget({ refreshToken }: { refreshToken: number }) {
   const t = useT();
@@ -18,7 +18,6 @@ export function StudyTimeWidget({ refreshToken }: { refreshToken: number }) {
     onTitlePress={() => router.push('/(tabs)/(vocab)/study-time' as never)}>
     {state.summary ? <View className="flex-1 justify-center gap-2 px-3 pb-2">
       <StudyHeadlineMetrics state={state} locale={l1Lang.code} compact />
-      <StudyLegacyLine summary={state.summary} locale={l1Lang.code} />
       <StudySummaryCue state={state} locale={l1Lang.code} compact />
     </View> : state.loading ? <WidgetSkeleton /> : !state.signedIn ?
       <WidgetSignInState compact message={t('study_time.sign_in')} onSignIn={() => router.push('/login')} /> :

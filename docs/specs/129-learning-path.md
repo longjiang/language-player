@@ -94,17 +94,14 @@ dictionary, grammar browser, word list and explore page already exist for browsi
 
 ## Follow-up amendment — recorded study effort (2026-12-27)
 
-[SPEC-157](157-study-time-intervals.md) adds a small, separate current-L2
-summary next to the existing language-specific estimated total investment.
-Show measured V3 learning time, labeled legacy estimate where available, and
-access to the measured-time detail. This is historical effort, not a
-proficiency measure. Keep the plan's estimate, syllabus-specific labels,
-seven stops and selected-level marker as defined below. Do not subtract
-actual hours from the estimated time to mastery, display percent fluent,
-allocate actual time to a level without evidence, or promote the learner
-automatically. This scoped amendment allows the new internal detail link;
-the non-goals against resource cards, affiliate placements and stop
-completion tracking remain in force. See [the illustrative SVG](assets/study-time-learning-path.svg).
+[SPEC-157](157-study-time-intervals.md) adds actual lifetime time logged on a separate line directly below a stop's existing time-investment estimate only when positive measured
+time was recorded with that numeric selected level. No top summary cards;
+unknown-level and legacy estimates are confined to Study Time detail. Keep
+the original language-specific estimates, syllabus labels, stops and marker.
+Do not subtract measured hours from estimated mastery, claim percent fluent,
+allocate time without a snapshot, or automatically promote. Non-goals against
+resource cards, affiliate placements and stop completion tracking remain in force.
+See [the illustrative SVG](assets/study-time-learning-path.svg).
 
 ## Non-goals
 

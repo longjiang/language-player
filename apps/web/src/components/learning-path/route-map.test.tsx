@@ -6,6 +6,8 @@ import { learningPathStops } from '@langplayer/shared';
 
 vi.mock('@/hooks/use-t', () => ({
   useT: () => (key: string, values?: Record<string, unknown>) => {
+    if (key === 'study_time.minutes') return `${values?.minutes}m`;
+    if (key === 'study_time.time_logged') return `Time logged: ${values?.time}`;
     if (key === 'level.name') return `Level ${values?.level}`;
     if (key === 'path.level_title') return `${values?.category} — ${values?.level}`;
     if (key === 'path.hours_range') return `${values?.low}–${values?.high} hours`;
@@ -78,5 +80,14 @@ describe('learning path route map', () => {
       />,
     );
     expect(screen.queryByText('path.you_are_here')).toBeNull();
+  });
+  it('shows positive saved level time only on the matching stop below investment', () => {
+    const {container}=render(<LearningPathRouteMap l2="zh" scale="2025" stops={learningPathStops('zh','2025')} level={5}
+      logged={{'3':120000,'4':0,unknown:300000}} />);
+    expect(screen.getAllByText(/Time logged:/)).toHaveLength(1);
+    const stop=container.querySelector('[data-level="3"]');
+    expect(stop?.textContent).toContain('Time logged: 2m');
+    expect(stop?.querySelector('p + p')?.textContent).toBe('Time logged: 2m');
+    expect(container.querySelector('[data-level="5"] [aria-current="step"]')).not.toBeNull();
   });
 });

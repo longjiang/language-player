@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useT } from '@/hooks/use-t';
-import { studyTimeDuration, studyAsOfLabel, type StudySummary } from '@langplayer/shared';
+import { studyTimeDuration, studyAsOfLabel } from '@langplayer/shared';
 import type { useStudySummary } from '@/hooks/use-study-summary';
 
 type SummaryState = ReturnType<typeof useStudySummary>;
@@ -21,21 +21,13 @@ export function StudyHeadlineMetrics({ state, locale, compact = false }: {
     : 'grid grid-cols-[repeat(auto-fit,minmax(7rem,1fr))] gap-3'}>
     {metrics.map(([key,val]) => (
       <div key={key} className={compact ? 'min-w-0 flex-1 basis-[4.25rem]' : 'rounded-lg border border-border bg-card p-3'}>
-        <dt className={compact ? 'text-xs leading-tight text-muted-foreground' : 'text-sm text-muted-foreground'}>{t(key)}</dt>
-        <dd className={compact ? 'mt-1 break-words text-base font-semibold leading-tight tabular-nums' : 'mt-1 break-words text-xl font-semibold tabular-nums'}>
+        <dt className={compact ? 'text-sm leading-tight text-muted-foreground' : 'text-sm text-muted-foreground'}>{t(key)}</dt>
+        <dd className={compact ? 'mt-1 break-words text-xl font-semibold leading-tight tabular-nums' : 'mt-1 break-words text-xl font-semibold tabular-nums'}>
           {studyTimeDuration(val, locale, t)}
         </dd>
       </div>
     ))}
   </dl>;
-}
-
-export function StudyLegacyLine({ summary, locale }: { summary: StudySummary; locale: string }) {
-  const t = useT();
-  return summary.lifetime.legacyEstimatedMs === null ? null
-    : <p className="text-xs leading-snug text-muted-foreground">
-        {t('study_time.legacy_estimate', { time: studyTimeDuration(summary.lifetime.legacyEstimatedMs, locale, t) })}
-      </p>;
 }
 
 export function StudySummaryCue({ state, locale, compact = false }: {

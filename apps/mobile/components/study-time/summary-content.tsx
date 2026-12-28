@@ -2,7 +2,7 @@ import React from 'react';
 import { View, Text, Pressable } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useT } from '@/hooks/use-t';
-import { studyTimeDuration, studyAsOfLabel, type StudySummary } from '@langplayer/shared';
+import { studyTimeDuration, studyAsOfLabel } from '@langplayer/shared';
 import type { useStudySummary } from '@/hooks/use-study-summary';
 type SummaryState = ReturnType<typeof useStudySummary>;
 
@@ -19,19 +19,11 @@ export function StudyHeadlineMetrics({ state, locale, compact = false }: {
     {metrics.map(([key, val]) => <View key={key} className={compact
       ? 'min-w-[72px] flex-1 items-center'
       : 'min-w-[88px] flex-1 rounded-lg border border-border bg-card p-2'}>
-      <Text className="text-xs text-muted-foreground" adjustsFontSizeToFit minimumFontScale={0.85} numberOfLines={2}>{t(key)}</Text>
-      <Text className={compact ? 'mt-1 text-base font-semibold text-foreground' : 'mt-1 text-xl font-semibold text-foreground'}
-        adjustsFontSizeToFit minimumFontScale={0.8} numberOfLines={1}>{studyTimeDuration(val, locale, t)}</Text>
+      <Text className="text-sm text-muted-foreground">{t(key)}</Text>
+      <Text className={compact ? 'mt-1 text-xl font-semibold text-foreground' : 'mt-1 text-xl font-semibold text-foreground'}
+        >{studyTimeDuration(val, locale, t)}</Text>
     </View>)}
   </View>;
-}
-
-export function StudyLegacyLine({ summary, locale }: { summary: StudySummary; locale: string }) {
-  const t = useT();
-  return summary.lifetime.legacyEstimatedMs === null ? null :
-    <Text className="text-xs text-muted-foreground">{t('study_time.legacy_estimate', {
-      time: studyTimeDuration(summary.lifetime.legacyEstimatedMs, locale, t),
-    })}</Text>;
 }
 
 export function StudySummaryCue({ state, locale, compact = false }: {
