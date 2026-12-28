@@ -31,10 +31,12 @@ create table if not exists public.user_study_days (
 );
 alter table public.user_study_intervals enable row level security;
 alter table public.user_study_days enable row level security;
-revoke all on public.user_study_intervals, public.user_study_days from public, anon, authenticated;
+-- Supabase can grant service_role (BYPASSRLS) on new public tables by default.
+revoke all on public.user_study_intervals, public.user_study_days from public, anon, authenticated, service_role, lp_backend;
 grant select, insert on public.user_study_intervals to lp_backend;
 grant update (confirmed_end_ms, revision, closed, attention_ms, received_at) on public.user_study_intervals to lp_backend;
-grant select, insert, update on public.user_study_days to lp_backend;
+grant select, insert on public.user_study_days to lp_backend;
+grant update (segments, level_ms, language_ms, updated_at) on public.user_study_days to lp_backend;
 do $$
 declare
   t text;
