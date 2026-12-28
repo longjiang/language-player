@@ -867,6 +867,8 @@
         "how": "วิธีใช้งาน",
         "interactive_example": "ตัวอย่างแบบโต้ตอบ",
         "interface_language": "ภาษาของอินเทอร์เฟซ",
+        "library_language_count": "{count} ภาษา",
+        "library_video_count": "วิดีโอมากกว่า 600,000 รายการ",
         "narration": "ภาษาบรรยาย",
         "open_dashboard": "เปิดแดชบอร์ด",
         "original_layout": "เค้าโครงต้นฉบับ",

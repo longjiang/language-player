@@ -855,6 +855,8 @@
         "how": "使用方法",
         "interactive_example": "互动示例",
         "interface_language": "界面语言",
+        "library_language_count": "{count} 种语言",
+        "library_video_count": "60 万多部视频",
         "narration": "解说语言",
         "open_dashboard": "打开学习面板",
         "original_layout": "原始排版",

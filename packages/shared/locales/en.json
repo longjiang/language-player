@@ -900,6 +900,8 @@
         "how": "How it works",
         "interactive_example": "Interactive example",
         "interface_language": "Interface language",
+        "library_language_count": "{count} languages",
+        "library_video_count": "600,000+ videos",
         "narration": "Narration",
         "open_dashboard": "Open dashboard",
         "original_layout": "Original layout",

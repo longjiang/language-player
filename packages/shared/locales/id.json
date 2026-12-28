@@ -867,6 +867,8 @@
         "how": "Cara kerja",
         "interactive_example": "Contoh interaktif",
         "interface_language": "Bahasa antarmuka",
+        "library_language_count": "{count} bahasa",
+        "library_video_count": "600.000+ video",
         "narration": "Bahasa narasi",
         "open_dashboard": "Buka dasbor",
         "original_layout": "Tata letak asli",

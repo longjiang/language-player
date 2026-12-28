@@ -867,6 +867,8 @@
         "how": "使い方",
         "interactive_example": "インタラクティブな例",
         "interface_language": "表示言語",
+        "library_language_count": "{count}言語",
+        "library_video_count": "60万本以上の動画",
         "narration": "ナレーション言語",
         "open_dashboard": "ダッシュボードを開く",
         "original_layout": "元のレイアウト",

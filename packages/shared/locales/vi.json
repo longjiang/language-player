@@ -867,6 +867,8 @@
         "how": "Cách hoạt động",
         "interactive_example": "Ví dụ tương tác",
         "interface_language": "Ngôn ngữ giao diện",
+        "library_language_count": "{count} ngôn ngữ",
+        "library_video_count": "Hơn 600.000 video",
         "narration": "Ngôn ngữ thuyết minh",
         "open_dashboard": "Mở bảng điều khiển",
         "original_layout": "Bố cục gốc",

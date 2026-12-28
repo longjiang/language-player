@@ -867,6 +867,8 @@
         "how": "كيف يعمل",
         "interactive_example": "مثال تفاعلي",
         "interface_language": "لغة الواجهة",
+        "library_language_count": "{count} لغة",
+        "library_video_count": "أكثر من 600,000 فيديو",
         "narration": "لغة السرد",
         "open_dashboard": "افتح لوحة التحكم",
         "original_layout": "التخطيط الأصلي",

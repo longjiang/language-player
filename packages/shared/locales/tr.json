@@ -867,6 +867,8 @@
         "how": "Nasıl çalışır",
         "interactive_example": "Etkileşimli örnek",
         "interface_language": "Arayüz dili",
+        "library_language_count": "{count} dil",
+        "library_video_count": "600.000+ video",
         "narration": "Anlatım dili",
         "open_dashboard": "Panoyu aç",
         "original_layout": "Özgün düzen",

@@ -867,6 +867,8 @@
         "how": "Hoe het werkt",
         "interactive_example": "Interactief voorbeeld",
         "interface_language": "Interfacetaal",
+        "library_language_count": "{count} talen",
+        "library_video_count": "600.000+ video's",
         "narration": "Verteltaal",
         "open_dashboard": "Dashboard openen",
         "original_layout": "Oorspronkelijke indeling",

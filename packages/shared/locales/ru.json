@@ -867,6 +867,8 @@
         "how": "Как это работает",
         "interactive_example": "Интерактивный пример",
         "interface_language": "Язык интерфейса",
+        "library_language_count": "{count} языков",
+        "library_video_count": "600 000+ видео",
         "narration": "Язык озвучки",
         "open_dashboard": "Открыть панель",
         "original_layout": "Исходная вёрстка",

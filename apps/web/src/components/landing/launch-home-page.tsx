@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useLocale } from 'next-intl';
 import { useSession } from 'next-auth/react';
 import { ArrowRight, ArrowUp, AudioLines, BookOpen, ChevronRight, Monitor, Play, RotateCcw, Smartphone, Sparkles } from 'lucide-react';
-import { PLATFORM_LINKS } from '@langplayer/shared';
+import { CONTENT_L2_COUNT, PLATFORM_LINKS } from '@langplayer/shared';
 import { useT } from '@/hooks/use-t';
 import { getLastLanguagePair } from '@/lib/last-language-pair';
 import { LanguageVideoList } from './language-video-list';
@@ -36,11 +36,13 @@ export function LaunchHomePage() {
         <div className={wrap + ' relative'}>
           <div className="grid items-center gap-8 lg:grid-cols-[43fr_57fr] lg:gap-12">
             <div className="min-w-0">
-              <div className="mb-5 inline-flex max-w-full items-center gap-2 rounded-full border border-border bg-card px-3 py-2 text-xs font-semibold text-primary sm:text-sm">
-                <AudioLines className="h-4 w-4 shrink-0" aria-hidden="true" />
-                {t('pricing.feature_library')}
+              <div className="mb-5 inline-flex max-w-full flex-wrap items-center gap-2.5 text-[13px] font-semibold text-highlight-foreground sm:text-sm">
+                <AudioLines className="h-5 w-5 shrink-0 sm:h-6 sm:w-6" aria-hidden="true" />
+                <span>{t('landing.library_video_count')}</span>
+                <span className="h-1 w-1 shrink-0 rounded-full bg-current opacity-75" aria-hidden="true" />
+                <span>{t('landing.library_language_count', { count: CONTENT_L2_COUNT })}</span>
               </div>
-              <h1 className="text-[2.5rem] font-extrabold leading-[1.1] tracking-tight sm:text-5xl xl:text-[3.65rem]">
+              <h1 className="text-[2.5rem] font-extrabold leading-[1.22] tracking-tight sm:text-5xl xl:text-[3.65rem]">
                 {t('landing.hero_title_1')}{locale.startsWith('zh') || locale === 'ja' ? '' : ' '}<span className="text-brand-700 dark:text-brand-300">{t('landing.hero_title_2')}</span>
               </h1>
               <p className="mt-5 max-w-[48ch] text-base leading-relaxed text-muted-foreground sm:text-lg">{t('landing.hero_desc')}</p>

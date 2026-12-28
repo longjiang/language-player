@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useSession } from 'next-auth/react';
-import { Globe, LogIn, Moon, Sun } from 'lucide-react';
+import { ChevronDown, Globe, LogIn, Moon, Sun } from 'lucide-react';
 import { useLocale } from 'next-intl';
 import { useTheme } from 'next-themes';
 import { useLocaleSwitcher } from '@/providers/locale-provider';
@@ -79,8 +79,10 @@ export function PublicHeader() {
               className="grid min-h-11 min-w-11 place-items-center rounded-lg text-muted-foreground hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring">
               <Sun className="hidden h-5 w-5 dark:block" aria-hidden="true" /><Moon className="h-5 w-5 dark:hidden" aria-hidden="true" />
             </button>
-            <label className="flex min-w-0 items-center gap-1 rounded-lg border border-border px-2 text-sm">
+            <label className="relative inline-flex min-h-11 min-w-0 max-w-[9.5rem] cursor-pointer items-center gap-1.5 rounded-md px-1 text-sm text-foreground focus-within:ring-2 focus-within:ring-ring">
               <Globe className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+              <span aria-hidden="true" className="min-w-0 truncate">{nativeLanguageName(locale)}</span>
+              <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
               <span className="sr-only">{t('landing.interface_language')}</span>
               <select aria-label={t('landing.interface_language')} value={locale} onChange={(e) => {
                   const code = e.target.value;
@@ -88,7 +90,7 @@ export function PublicHeader() {
                   document.cookie = LANDING_LOCALE_COOKIE + '=' + encodeURIComponent(code) + '; path=/; max-age=31536000; SameSite=Lax';
                   void switchLocale(code);
                 }}
-                className="min-h-11 w-[7.25rem] min-w-0 rounded bg-background text-foreground focus-visible:ring-ring sm:w-auto sm:max-w-36">
+                className="absolute inset-0 h-full w-full cursor-pointer opacity-0">
                 {SUPPORTED_L1S.map((code) => <option key={code} value={code} lang={code}>{nativeLanguageName(code)}</option>)}
               </select>
             </label>

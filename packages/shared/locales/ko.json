@@ -867,6 +867,8 @@
         "how": "이용 방법",
         "interactive_example": "인터랙티브 예시",
         "interface_language": "인터페이스 언어",
+        "library_language_count": "{count}개 언어",
+        "library_video_count": "60만 개 이상의 동영상",
         "narration": "내레이션 언어",
         "open_dashboard": "대시보드 열기",
         "original_layout": "원본 레이아웃",

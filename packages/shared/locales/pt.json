@@ -867,6 +867,8 @@
         "how": "Como funciona",
         "interactive_example": "Exemplo interativo",
         "interface_language": "Idioma da interface",
+        "library_language_count": "{count} idiomas",
+        "library_video_count": "Mais de 600.000 vídeos",
         "narration": "Idioma da narração",
         "open_dashboard": "Abrir painel",
         "original_layout": "Layout original",
