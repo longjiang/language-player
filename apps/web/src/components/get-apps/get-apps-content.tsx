@@ -72,8 +72,7 @@ function PlatformCard({
         <div className="mb-3 flex items-center gap-2.5">
           <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-muted">
             {logoSrc ? (
-              /* eslint-disable-next-line @next/next/no-img-element */
-              <img src={logoSrc} alt="" className="h-5 w-5 object-contain" />
+              <PlatformMark src={logoSrc} className="h-5 w-5" />
             ) : Icon ? (
               <Icon className="h-5 w-5" />
             ) : null}
@@ -92,6 +91,15 @@ function PlatformCard({
         </span>
       )}
     </a>
+  );
+}
+
+/** The bundled platform marks are white monochrome SVGs. Standalone marks
+ * must invert on light surfaces; fixed black store badges retain white. */
+export function PlatformMark({ src, className = 'h-8 w-8' }: { src: string; className?: string }) {
+  return (
+    /* eslint-disable-next-line @next/next/no-img-element */
+    <img src={src} alt="" className={`${className} object-contain invert dark:invert-0`} />
   );
 }
 

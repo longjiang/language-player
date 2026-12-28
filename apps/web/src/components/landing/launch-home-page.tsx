@@ -13,7 +13,7 @@ import { LaunchFilm, type LaunchFilmHandle } from './launch-film';
 import { ClassicNotice } from './classic-notice';
 import { PricingSection } from './pricing-section';
 import { LaunchWalkthrough } from './launch-walkthrough';
-import { AppStoreBadge, GooglePlayBadge, ChromeWebStoreBadge } from '@/components/get-apps/get-apps-content';
+import { AppStoreBadge, GooglePlayBadge, ChromeWebStoreBadge, PlatformMark } from '@/components/get-apps/get-apps-content';
 import { Logo } from '@/components/ui/logo';
 import { SUPPORT_EMAIL, SUPPORT_DISCORD } from '@/lib/support-contact';
 
@@ -89,8 +89,7 @@ export function LaunchHomePage() {
             { key: 'chrome', logo: 'chrome-logo.svg', Badge: ChromeWebStoreBadge, href: PLATFORM_LINKS.chrome, title: 'platform.chrome_title', desc: 'get_apps.extension_note' },
           ].map(({ key, logo, Badge, href, title, desc }) => (
             <a key={key} href={href} target="_blank" rel="noopener noreferrer" className="flex min-w-0 flex-col rounded-xl border border-border bg-card p-5 transition-all hover:border-primary/30 hover:shadow-lg focus-visible:ring-2 focus-visible:ring-ring">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={`/img/platforms/${logo}`} alt="" className="mb-3 h-8 w-8 object-contain" />
+              <PlatformMark src={`/img/platforms/${logo}`} className="mb-3 h-8 w-8" />
               <h3 className="font-bold">{t(title)}</h3>
               <p className="mb-4 mt-2 flex-1 text-sm text-muted-foreground">{t(desc)}</p>
               <div className="flex min-h-11 items-center"><Badge /></div>

@@ -534,7 +534,7 @@ construction — see "why this is not a docs page"):
 **Real store marks, not text links.** The CTAs are the official badges:
 `app-store-badge.svg` (Apple's US-UK white variant) and `google-play-badge.svg`
 (English) from Wikimedia Commons; the Apple, Android and Chrome marks are Simple
-Icons SVGs recoloured white for the dark card header. Google publishes no stable
+Icons SVGs recoloured white for dark card headers. Reuse the shared PlatformMark treatment on the Get Apps cards and landing page: invert these monochrome SVGs against light surfaces and preserve white against dark surfaces; never invert the fixed black Chrome Web Store badge. Google publishes no stable
 SVG for the Chrome Web Store badge that this repo can vendor, so that one is
 **composed in JSX** in the same badge style (black pill, Chrome mark, two-line
 white label).
