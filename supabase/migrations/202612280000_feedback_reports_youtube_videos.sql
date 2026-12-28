@@ -28,8 +28,8 @@ begin
     cross join lateral aclexplode(coalesce(c.relacl, acldefault('r', c.relowner))) a
     where c.oid = 'public.feedback'::regclass
       and a.grantee <> c.relowner
-      and (a.grantee <> 'lp_backend'::regrole or a.is_grantable
-        or a.privilege_type not in ('SELECT','INSERT','UPDATE','DELETE'))
+      and (a.is_grantable or (a.grantee <> 'service_role'::regrole and
+        (a.grantee <> 'lp_backend'::regrole or a.privilege_type not in ('SELECT','INSERT','UPDATE','DELETE'))))
   ) then
     raise exception 'unexpected feedback table grant; review before rename';
   end if;
@@ -41,6 +41,14 @@ begin
   ) then
     raise exception 'feedback backend privileges have changed';
   end if;
+  if not (
+    has_table_privilege('service_role', 'public.feedback', 'SELECT') and
+    has_table_privilege('service_role', 'public.feedback', 'INSERT') and
+    has_table_privilege('service_role', 'public.feedback', 'UPDATE') and
+    has_table_privilege('service_role', 'public.feedback', 'DELETE')
+  ) then
+    raise exception 'feedback deployed service-role privileges have changed';
+  end if;
 end $$;
 
 alter table public.feedback rename to feedback_reports_youtube_videos;
@@ -50,7 +58,7 @@ create view public.feedback
   as select * from public.feedback_reports_youtube_videos;
 
 -- Supabase may install default ACLs on a new view. Revoke every non-owner
--- default grant, then restore only the verified existing backend CRUD grants.
+-- default grant, then restore only the verified existing backend and privileged service-role CRUD grants.
 do $$
 declare
   grantee_name text;
@@ -68,7 +76,7 @@ begin
 end $$;
 
 revoke all on public.feedback from public, anon, authenticated, service_role;
-grant select, insert, update, delete on public.feedback to lp_backend;
+grant select, insert, update, delete on public.feedback to lp_backend, service_role;
 
 -- The renamed base table retains all original RLS policies, FK dependencies,
 -- ACLs, constraints, triggers, identity and sequence defaults. The old view

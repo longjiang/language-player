@@ -221,9 +221,11 @@ deleted. It leaves historical constraint/index/policy names intact deliberately,
 since they are bound to the same table, not a second store. A temporary plain,
 automatically updatable `public.feedback` compatibility view uses
 `security_invoker = true` so callers keep base-table permissions and RLS; remove
-default grants and grant only the pre-existing `lp_backend` relation
-privileges. No public/anon/authenticated client access or privileged view-owner
-bypass. Verify relation OID and count before/after, row-level security, ACLs,
+default grants and grant only the pre-existing CRUD privileges to `lp_backend` and the
+privileged Supabase `service_role` (whose existing base-table ACL remains
+unchanged). No public/anon/authenticated client access or privileged view-owner
+bypass. The service role retains its pre-existing administrative bypass, not
+a new privilege or an end-user credential. Verify relation OID and count before/after, row-level security, ACLs,
 FKs/indexes and both old/new SQL paths in a transaction using synthetic
 fixtures in an isolated database. Before production rollout, confirm live
 inventory without copying private report contents into repository records.

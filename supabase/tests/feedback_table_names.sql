@@ -14,7 +14,7 @@ end $$;
 create role lp_backend nologin;
 create role anon nologin;
 create role authenticated nologin;
-create role service_role nologin;
+create role service_role nologin bypassrls;
 create schema auth;
 create schema security;
 create table auth.users(id uuid primary key);
@@ -35,6 +35,7 @@ create table public.feedback (
 create index feedback_subject_idx on public.feedback(subject);
 alter table public.feedback enable row level security;
 grant select, insert, update, delete on public.feedback to lp_backend;
+grant all on public.feedback to service_role;
 grant usage, select on sequence public.feedback_id_seq to lp_backend;
 create policy backend_feedback_read on public.feedback
   for select to lp_backend using ((select security.backend_can_manage()));
@@ -75,7 +76,11 @@ begin
     or (select count(*) from pg_policies where schemaname='public' and tablename='feedback_reports_youtube_videos') <> 3
     or has_table_privilege('anon','public.feedback','SELECT')
     or has_table_privilege('authenticated','public.feedback','INSERT')
-    or has_table_privilege('service_role','public.feedback','SELECT')
+    or not has_table_privilege('service_role','public.feedback','SELECT')
+    or not has_table_privilege('service_role','public.feedback','INSERT')
+    or not has_table_privilege('service_role','public.feedback','UPDATE')
+    or not has_table_privilege('service_role','public.feedback','DELETE')
+    or has_table_privilege('service_role','public.feedback','TRUNCATE')
     or has_table_privilege('anon','public.feedback_reports','SELECT')
     or has_table_privilege('authenticated','public.feedback_issues','SELECT')
   then raise exception 'feedback relation identity, data, ACL, FK, index or RLS changed'; end if;
