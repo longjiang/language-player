@@ -45,6 +45,7 @@ export const NAV_GROUPS: NavGroup[] = [
     labelKey: 'label.users',
     items: [
       { href: '/users', labelKey: 'title.user_management', icon: Search },
+      { href: '/support-feedback', labelKey: 'title.support_feedback', icon: Inbox },
       { href: '/affiliates', labelKey: 'label.affiliates', icon: UsersRound },
       { href: '/coupons', labelKey: 'label.coupons', icon: TicketPercent },
     ],
