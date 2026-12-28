@@ -5,7 +5,7 @@ import { useSession } from 'next-auth/react';
 import { useDashboardRemoteFeed } from '@/components/dashboard/offline-preview';
 import { PYTHON_API_URL } from '@/lib/api-url';
 import { authenticatedFetch } from '@/lib/authenticated-fetch';
-import { subscribeStudyTimeSync, getStudyTimeSyncState } from '@/lib/study-time';
+import { subscribeStudyTimeSync, getStudyTimeSyncState, acceptStudyResetMetadata } from '@/lib/study-time';
 import {
   parseStudySummary, studyTimeMetrics, studySummaryQuery, studyWeekRange,
   type StudySyncState, type StudySummary,
@@ -51,16 +51,20 @@ export function useStudySummary(l2: string, refreshToken = 0) {
     if (!response.ok) throw new Error('study_summary_unavailable');
     const summary = parseStudySummary(await response.json(), l2);
     if (!summary) throw new Error('study_summary_invalid');
+    await acceptStudyResetMetadata(owner,summary);
     return [summary];
   }, [owner, path, l2]);
   const feed = useDashboardRemoteFeed<StudySummary>({
-    widget: 'study-time', feed: 'study-summary-v2', load, limit: 1,
+    widget: 'study-time', feed: sync.lastResetMs ? 'study-summary-v2:'+sync.lastResetMs : 'study-summary-v2', load, limit: 1,
     enabled: !!owner, refreshToken: refreshToken + sync.changedAt,
   });
-  const summary = owner ? parseStudySummary(feed.items[0], l2) : null;
+  const candidate = owner ? parseStudySummary(feed.items[0], l2) : null;
+  // A reset anywhere in the account can reattribute overlapping time for any L2.
+  const summary = candidate && (candidate.lastResetMs??0)>=(sync.lastResetMs??0) ? candidate : null;
   const metrics = studyTimeMetrics(summary, calendar);
   return {
     signedIn: !!owner,
+    owner,
     loading: status === 'loading' || (!!owner && feed.loading && !summary),
     summary,
     metrics,

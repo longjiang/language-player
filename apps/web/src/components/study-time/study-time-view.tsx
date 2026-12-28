@@ -1,13 +1,15 @@
 'use client';
 import { useState } from 'react';
-import { Clock, Ellipsis, RefreshCw } from 'lucide-react';
+import { Clock, Ellipsis, RefreshCw, Trash2, ExternalLink } from 'lucide-react';
 import { useT } from '@/hooks/use-t';
 import { useStudySummary } from '@/hooks/use-study-summary';
+import { useStudyReset } from '@/hooks/use-study-reset';
+import { Dialog, DialogContent, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { languageName } from '@/lib/language-data';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
 import {
-  STUDY_ACTIVITY_LABEL_KEYS, studyActivityBreakdown, studyDateLabel, studyDatePlus, studyTimeDuration, studyWeekBars, studyLevelBreakdown, switcherLevelLabel,
+  classicStudyTimeManageUrl, STUDY_ACTIVITY_LABEL_KEYS, studyActivityBreakdown, studyDateLabel, studyDatePlus, studyTimeDuration, studyWeekBars, studyLevelBreakdown, switcherLevelLabel,
 } from '@langplayer/shared';
 import { StudySummaryScope } from './summary-scope';
 import { StudyHeadlineMetrics, StudySummaryCue, StudySummaryGate } from './summary-content';
@@ -20,6 +22,7 @@ function Detail({ l1, l2 }: { l1: string; l2: string }) {
   const t = useT();
   const state = useStudySummary(l2);
   const summary = state.summary;
+  const reset = useStudyReset({ ...state, l2 });
   const [menuOpen, setMenuOpen] = useState(false);
   const bars = summary ? studyWeekBars(summary) : [];
   const breakdown = summary ? studyActivityBreakdown(summary) : [];
@@ -41,6 +44,10 @@ function Detail({ l1, l2 }: { l1: string; l2: string }) {
             onClick={() => { setMenuOpen(false); state.retry(); }}>
             <RefreshCw className="size-4" aria-hidden="true" /> {t('action.refresh')}
           </button>
+          {reset.canReset('measured') && <button type="button" className="flex w-full items-center gap-2 rounded px-3 py-2 text-start text-destructive hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
+            onClick={() => { setMenuOpen(false); reset.open('measured'); }}>
+            <Trash2 className="size-4" aria-hidden="true" /> {t('action.delete')}
+          </button>}
         </PopoverContent>
       </Popover>}
     </header>
@@ -104,7 +111,24 @@ function Detail({ l1, l2 }: { l1: string; l2: string }) {
         <h2 className="font-semibold">{t('study_time.legacy_title')}</h2>
         <p className="text-xl font-semibold tabular-nums">{studyTimeDuration(summary.lifetime.legacyEstimatedMs,l1,t)}</p>
         <p className="text-sm text-muted-foreground">{t('study_time.legacy_note')}</p>
+        <p className="text-xs text-muted-foreground">{t('study_time.manage_classic_note')}</p>
+        <a href={classicStudyTimeManageUrl(l1,l2)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-sm font-medium text-primary underline">
+          {t('study_time.manage_classic')} <ExternalLink className="size-3.5" aria-hidden="true" />
+        </a>
       </section>}
     </>}
+    <Dialog open={!!reset.intent} onOpenChange={open => { if(!open) reset.close(); }}>
+      <DialogContent showCloseButton={!reset.pending}>
+        <DialogTitle>{t('study_time.delete_title')}</DialogTitle>
+        <DialogDescription>{t('study_time.delete_confirm',{language:languageName(l2,l1)})}</DialogDescription>
+        {reset.error && <p role="alert" className="text-sm text-destructive">{t(reset.error==='conflict'?'study_time.delete_conflict':'study_time.delete_failed')}</p>}
+        <DialogFooter>
+          <Button variant="outline" disabled={reset.pending} onClick={reset.close}>{t('action.cancel')}</Button>
+          <Button variant="destructive" disabled={reset.pending||state.offline||reset.error==='conflict'} onClick={() => void reset.confirm()}>
+            {t(reset.pending?'msg.loading':'action.delete')}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   </main>;
 }

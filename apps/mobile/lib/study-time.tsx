@@ -2,7 +2,7 @@ import React,{useCallback,useEffect,useRef} from 'react';
 import {AppState,Platform,View} from 'react-native';
 import * as SQLite from 'expo-sqlite';
 import {useFocusEffect} from 'expo-router';
-import {StudyTimeCoordinator,StudySurfaceRuntime,StudyTimeDisabledError,canonicalStudyLevel,makeSupportRequestId,type StudyActivity,type StudyQueueRecord,type StudyQueueStorage,type StudyStatus,type StudyOutcome,type StudySyncState} from '@langplayer/shared';
+import {StudyTimeCoordinator,StudySurfaceRuntime,StudyTimeDisabledError,canonicalStudyLevel,makeSupportRequestId,type StudyActivity,type StudyQueueRecord,type StudyQueueStorage,type StudyStatus,type StudyOutcome,type StudyResetMetadata,type StudySyncState} from '@langplayer/shared';
 import {useAuth} from '@/contexts/AuthContext';
 import {supportFeedbackFetch} from '@/lib/support-feedback-fetch';
 import {PYTHON_API_URL} from '@/lib/api-url';
@@ -16,7 +16,7 @@ const listeners=new Set<()=>void>();
 export function getStudyTimeSyncState(){return state;}
 export function subscribeStudyTimeSync(callback:()=>void){listeners.add(callback);return()=>{listeners.delete(callback);};}
 function publish(next:StudySyncState){
- if(next.ready===state.ready&&next.pending===state.pending&&next.error===state.error&&next.changedAt===state.changedAt)return;
+ if(next.ready===state.ready&&next.pending===state.pending&&next.error===state.error&&next.changedAt===state.changedAt&&next.lastResetMs===state.lastResetMs)return;
  state=next;for(const cb of listeners)cb();
 }
 let dbPromise:Promise<SQLite.SQLiteDatabase>|undefined;
@@ -52,6 +52,7 @@ async function refreshLevel(){
 export async function purgeStudyTime(){
  ownerId=null;runtime.stop();await coordinator.setOwner(null);
 }
+export function acceptStudyResetMetadata(owner:string,meta:StudyResetMetadata){return coordinator.acceptResetMetadata(owner,meta);}
 export function studyDirectInteraction(){runtime.direct();}
 export function useStudySurface(activity:StudyActivity,l2:string,enabled=true,entry=true,media?:{position:number;playing:boolean}){
  const token=useRef<object>({});

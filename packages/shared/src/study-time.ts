@@ -2,21 +2,25 @@
 export const STUDY_ACTIVITIES=['video','listening','reading','review','lesson','conversation','dictionary'] as const;
 export type StudyActivity=typeof STUDY_ACTIVITIES[number];
 export type StudySource='web'|'ios'|'android'|'extension';
-export interface StudyContext {l2:string;activity:StudyActivity;source:StudySource;level?:number|null}
+export interface StudyContext {l2:string;activity:StudyActivity;source:StudySource;level?:number|null;epoch?:number}
 export interface StudyInterval extends StudyContext {level:number|null;sessionId:string;startMs:number;endMs:number;revision:number;closed:boolean;attentionOffsetsMs:number[]}
 export interface StudyClock {wallMs:number;monoMs:number}
 export interface StudyObservation {context:StudyContext|null;direct?:boolean;/** Actual progression sample, not expected duration. */ mediaThroughMonoMs?:number}
-export interface StudySummary {
+export type StudyResetKind='measured';
+export interface StudyResetMetadata {resetEpochs?:Record<string,number>;resetCapabilities?:{measured:boolean;legacy:boolean};lastResetMs?:number}
+export interface StudyResetRequest {l2:string;kind:StudyResetKind;expectedEpoch:number;requestId:string}
+export interface StudyResetResponse {l2:string;kind:StudyResetKind;epoch:number;resetAtMs:number;requestId:string}
+export interface StudySummary extends StudyResetMetadata {
   asOfMs:number;timeZone:string;collectionStartMs:number;
   range:{from:string;to:string;totalMs:number;byLanguage:Record<string,number>;byActivity:Partial<Record<StudyActivity,number>>;bySource:Partial<Record<StudySource,number>>;byLevel:Record<string,number>;days:{date:string;totalMs:number;byActivity:Partial<Record<StudyActivity,number>>;byLevel:Record<string,number>}[]};
   lifetime:{measuredMs:number;legacyEstimatedMs:number|null;byLanguage:Record<string,number>;byLevel:Record<string,number>};
 }
 export class StudyTimeDisabledError extends Error {}
-export interface StudyStatus {collectionStartMs:number;serverNowMs:number}
-export interface StudyOutcome {index:number;sessionId?:string;status:'applied'|'duplicate'|'stale'|'conflict'|'invalid';revision?:number;endMs?:number;closed?:boolean;retryable?:boolean;reason?:string}
+export interface StudyStatus extends StudyResetMetadata {collectionStartMs:number;serverNowMs:number}
+export interface StudyOutcome {index:number;sessionId?:string;status:'applied'|'duplicate'|'stale'|'conflict'|'invalid';revision?:number;endMs?:number;closed?:boolean;retryable?:boolean;reason?:string;epoch?:number;resetAtMs?:number}
 export const STUDY_CHECKPOINT_MS=10_000,STUDY_SYNC_MS=60_000,STUDY_MARKER_MS=15_000,STUDY_MAX_SPAN_MS=14_400_000,STUDY_MAX_GAP_MS=15_000;
 const lease=(activity:StudyActivity)=>activity==='video'?60_000:120_000;
-const same=(a:StudyContext|null,b:StudyContext|null)=>a?.l2===b?.l2&&a?.activity===b?.activity&&a?.source===b?.source&&(a?.level??null)===(b?.level??null);
+const same=(a:StudyContext|null,b:StudyContext|null)=>a?.l2===b?.l2&&a?.activity===b?.activity&&a?.source===b?.source&&(a?.level??null)===(b?.level??null)&&(a?.epoch??0)===(b?.epoch??0);
 export function canonicalStudyLevel(value:unknown):number|null{
  const n=typeof value==='string'&&value.trim()?Number(value):value;
  return typeof n==='number'&&Number.isInteger(n)&&n>=1&&n<=7?n:null;
@@ -65,7 +69,7 @@ export class StudyTracker{
     let c=obs.context;
     if(c){const l2=canonicalStudyL2(c.l2);c=l2?{...c,l2,level:canonicalStudyLevel(c.level)}:null;}
     const changed=!same(c,this.context);
-    const levelOnly=changed&&!gap&&!!c&&!!this.context&&c.l2===this.context.l2&&c.activity===this.context.activity&&c.source===this.context.source;
+    const levelOnly=changed&&!gap&&!!c&&!!this.context&&c.l2===this.context.l2&&c.activity===this.context.activity&&c.source===this.context.source&&(c.epoch??0)===(this.context.epoch??0);
     if(changed||!c){
       // A level snapshot changes attribution, not the underlying learning
       // activity. Finish the prior label up to the observed boundary using
@@ -116,7 +120,7 @@ export interface StudyQueueStorage {
   clearStatus?(owner:string):Promise<void>;
 }
 export interface StudyTransport {status(owner:string):Promise<StudyStatus>;send(owner:string,intervals:StudyInterval[]):Promise<StudyOutcome[]>;}
-export interface StudySyncState {ready:boolean;pending:number;error:boolean;changedAt:number}
+export interface StudySyncState {ready:boolean;pending:number;error:boolean;changedAt:number;lastResetMs?:number}
 export function studyBatchSize(rows:StudyInterval[]):number{return JSON.stringify({intervals:rows}).length+128;}
 export class StudyTimeCoordinator{
   private tracker:StudyTracker|null=null;
@@ -125,6 +129,10 @@ export class StudyTimeCoordinator{
   private ready=false;
   private offset=0;
   private activation=0;
+  private resetEpochs:Record<string,number>=Object.create(null);
+  private lastResetMs=0;
+  private resetMetadataDirty=false;
+  private status:StudyStatus|undefined;
   private pending=0;
   private error=false;
   private changedAt=0;
@@ -142,7 +150,7 @@ export class StudyTimeCoordinator{
   private pollTimer:ReturnType<typeof setTimeout>|undefined;
   constructor(private storage:StudyQueueStorage,private transport:StudyTransport,private clock:()=>StudyClock,
     private uuid:()=>string,private currentOwner:()=>string|null,private networkAllowed:()=>boolean,private onState:(s:StudySyncState)=>void){}
-  private state(){this.onState({ready:this.ready,pending:this.pending,error:this.error,changedAt:this.changedAt});}
+  private state(){this.onState({ready:this.ready,pending:this.pending,error:this.error,changedAt:this.changedAt,lastResetMs:this.lastResetMs});}
   get owner(){return this.activeOwner;}
   get isReady(){return this.ready;}
   private matches(owner:string,g:number){return this.activeOwner===owner&&this.currentOwner()===owner&&this.generation===g;}
@@ -150,7 +158,7 @@ export class StudyTimeCoordinator{
     if(owner===this.activeOwner){if(owner&&!this.ready)void this.ensureReady();return;}
     const old=this.activeOwner;
     this.tracker?.stop();this.generation++;
-    this.activeOwner=owner;this.tracker=null;this.ready=false;this.activation=0;this.offset=0;
+    this.activeOwner=owner;this.tracker=null;this.ready=false;this.activation=0;this.offset=0;this.resetEpochs=Object.create(null);this.lastResetMs=0;this.resetMetadataDirty=false;this.status=undefined;
     this.pending=0;this.error=false;this.lastSent.clear();this.blocked.clear();this.capPaused=false;this.queueSizes.clear();this.queueBytes=0;
     this.retryAt=0;this.statusRetryAt=0;this.backoff=1000;
     if(this.pollTimer){clearTimeout(this.pollTimer);this.pollTimer=undefined;}
@@ -177,13 +185,19 @@ export class StudyTimeCoordinator{
       if(!this.matches(owner,g))return;
       if(!Number.isSafeInteger(status.collectionStartMs)||!Number.isSafeInteger(status.serverNowMs))throw Error('status');
       this.activation=status.collectionStartMs;
-      if(verified)await this.storage.saveStatus?.(owner,status);
+      this.status=status;
+      this.mergeResetMetadata(status);
+      if(verified)await this.storage.saveStatus?.(owner,{...status,resetEpochs:this.resetEpochs,lastResetMs:this.lastResetMs});
       const offset=verified?status.serverNowMs-Math.floor((before+after)/2):0;
       this.offset=after-before>=0&&after-before<=5_000&&Math.abs(offset)<=300_000?offset:0;
       const records=await this.storage.list(owner);
       if(!this.matches(owner,g))return;
       this.queueSizes.clear();this.queueBytes=0;
       for(const r of records){
+        if((r.interval.epoch??0)<this.epoch(r.interval.l2)){
+          await this.storage.remove(owner,r.interval.sessionId,Number.MAX_SAFE_INTEGER);
+          continue;
+        }
         const size=JSON.stringify(r).length;this.queueSizes.set(r.interval.sessionId,size);this.queueBytes+=size;
         if(!this.matches(owner,g))return;
         if(r.blocked)this.blocked.add(r.interval.sessionId);
@@ -195,7 +209,7 @@ export class StudyTimeCoordinator{
       }
       if(!this.matches(owner,g))return;
       this.capPaused=this.queueSizes.size>=10_000||this.queueBytes>=32*1024*1024;
-      this.ready=true;this.pending=records.filter(r=>r.interval.endMs>r.interval.startMs).length;
+      this.ready=true;this.pending=records.filter(r=>r.interval.endMs>r.interval.startMs&&(r.interval.epoch??0)>=this.epoch(r.interval.l2)).length;
       this.error=this.capPaused||this.blocked.size>0;
       this.tracker=new StudyTracker(row=>this.persist(owner,g,row),this.uuid);
       this.state();void this.flush();
@@ -204,7 +218,7 @@ export class StudyTimeCoordinator{
   }
   private persist(owner:string,g:number,row:StudyInterval){
     this.persistTail=this.persistTail.catch(()=>undefined).then(async()=>{
-      if(this.generation===g&&row.startMs<this.activation)return;
+      if(this.generation===g&&(row.startMs<this.activation||(row.epoch??0)<this.epoch(row.l2)))return;
       if(row.closed&&row.endMs<=row.startMs){await this.storage.remove(owner,row.sessionId,row.revision);if(this.matches(owner,g)){this.queueBytes-=this.queueSizes.get(row.sessionId)??0;this.queueSizes.delete(row.sessionId);}return;}
       const record={owner,interval:row,updatedAtMs:this.clock().wallMs},size=JSON.stringify(record).length;
       if(this.matches(owner,g)){
@@ -220,6 +234,58 @@ export class StudyTimeCoordinator{
     }).catch(()=>{if(this.matches(owner,g)){this.error=true;this.capPaused=true;this.state();}});
     if(row.closed)this.scheduleFlush(3000);
   }
+  private epoch(l2:string){const key=canonicalStudyL2(l2)??l2;return Object.prototype.hasOwnProperty.call(this.resetEpochs,key)?this.resetEpochs[key]!:0;}
+  private mergeResetMetadata(meta:StudyResetMetadata){
+    let changed=false;
+    for(const [l2,epoch] of Object.entries(meta.resetEpochs??{})){
+      if(canonicalStudyL2(l2)===l2&&Number.isSafeInteger(epoch)&&epoch>this.epoch(l2)){
+        this.resetEpochs={...this.resetEpochs,[l2]:epoch};changed=true;
+      }
+    }
+    if(Number.isSafeInteger(meta.lastResetMs)&&meta.lastResetMs!>this.lastResetMs){this.lastResetMs=meta.lastResetMs!;changed=true;}
+    return changed;
+  }
+  /** Never relabel a queued UUID. Authoritative epoch changes fence old local
+   * writes immediately, then remove only obsolete rows of this owner. */
+  async acceptResetMetadata(owner:string,meta:StudyResetMetadata){
+    const g=this.generation;
+    if(!this.matches(owner,g))return;
+    const changed=this.mergeResetMetadata(meta);
+    if(!changed&&!this.resetMetadataDirty)return;
+    if(changed){this.changedAt=Math.max(this.changedAt+1,this.clock().wallMs);this.state();}
+    this.resetMetadataDirty=true;
+    // Order local tombstone persistence and old-row cleanup against checkpoint
+    // writes, including a reset discovered while a network batch is in flight.
+    const task=this.persistTail.catch(()=>undefined).then(async()=>{
+      if(!this.matches(owner,g))return;
+      this.resetMetadataDirty=true;
+      if(this.status){
+        this.status={...this.status,resetEpochs:this.resetEpochs,lastResetMs:this.lastResetMs};
+        await this.storage.saveStatus?.(owner,this.status);
+      }
+      if(!this.matches(owner,g))return;
+      const rows=await this.pruneResetQueue(owner,g);
+      if(!this.matches(owner,g))return;
+      this.pending=rows.filter(r=>r.interval.endMs>r.interval.startMs&&(this.lastSent.get(r.interval.sessionId)??0)<r.interval.revision).length;
+      this.error=this.capPaused||this.blocked.size>0;
+      this.resetMetadataDirty=false;this.state();
+    });
+    this.persistTail=task;
+    await task;
+  }
+  private async pruneResetQueue(owner:string,g:number){
+    const rows=await this.storage.list(owner),keep:StudyQueueRecord[]=[];
+    for(const record of rows){
+      if(!this.matches(owner,g))return [];
+      const row=record.interval;
+      if((row.epoch??0)<this.epoch(row.l2)){
+        await this.storage.remove(owner,row.sessionId,Number.MAX_SAFE_INTEGER);
+        this.lastSent.delete(row.sessionId);this.blocked.delete(row.sessionId);
+        this.queueBytes-=this.queueSizes.get(row.sessionId)??0;this.queueSizes.delete(row.sessionId);
+      }else keep.push(record);
+    }
+    return keep;
+  }
   private scheduleFlush(delay:number){
     if(this.pollTimer)return;
     this.pollTimer=setTimeout(()=>{this.pollTimer=undefined;void this.flush();},delay);
@@ -229,7 +295,9 @@ export class StudyTimeCoordinator{
     if(!this.activeOwner||this.activeOwner!==this.currentOwner()||this.capPaused||!this.tracker)return;
     const clock=this.clock();
     if(clock.wallMs+this.offset<this.activation)return;
-    this.tracker.observe({...clock,wallMs:clock.wallMs+this.offset},obs);
+    const context=obs.context;
+    const epoch=context?this.epoch(context.l2):0;
+    this.tracker.observe({...clock,wallMs:clock.wallMs+this.offset},context?{...obs,context:{...context,...(epoch?{epoch}:{})}}:obs);
   }
   checkpoint(){this.tracker?.checkpoint();this.scheduleFlush(1000);}
   stopActivity(){this.tracker?.stop();this.scheduleFlush(1000);}
@@ -240,10 +308,10 @@ export class StudyTimeCoordinator{
     this.sending=true;
     try{
       await this.persistTail;if(!this.matches(owner,g))return;
-      const rows=await this.storage.list(owner);if(!this.matches(owner,g))return;
+      const rows=await this.pruneResetQueue(owner,g);if(!this.matches(owner,g))return;
       let bytes=0;for(const r of rows)bytes+=JSON.stringify(r).length;
       if(rows.length>=10_000||bytes>=32*1024*1024){this.capPaused=true;this.error=true;this.tracker?.stop();}
-      const dirty=rows.filter(r=>!r.blocked&&!this.blocked.has(r.interval.sessionId)&&r.interval.endMs>r.interval.startMs&&(this.lastSent.get(r.interval.sessionId)??0)<r.interval.revision);
+      const dirty=rows.filter(r=>(r.interval.epoch??0)>=this.epoch(r.interval.l2)&&!r.blocked&&!this.blocked.has(r.interval.sessionId)&&r.interval.endMs>r.interval.startMs&&(this.lastSent.get(r.interval.sessionId)??0)<r.interval.revision);
       let progressed=false;
       for(let index=0;index<dirty.length;){
         if(!this.matches(owner,g)||!this.networkAllowed())break;
@@ -258,7 +326,17 @@ export class StudyTimeCoordinator{
         for(let i=0;i<group.length;i++){
           const r=group[i]!,row=r.interval,o=byIndex.get(i);
           if(!o){retry=true;continue;}
-          if(['applied','duplicate','stale'].includes(o.status)&&o.sessionId===row.sessionId&&typeof o.revision==='number'&&o.revision>=row.revision){
+          if(o.status==='invalid'&&o.reason==='reset_epoch'&&o.sessionId===row.sessionId&&Number.isSafeInteger(o.epoch)&&o.epoch!>(row.epoch??0)){
+            await this.acceptResetMetadata(owner,{resetEpochs:{[row.l2]:o.epoch!},lastResetMs:o.resetAtMs});
+            if(!this.matches(owner,g))return;
+            await this.storage.remove(owner,row.sessionId,Number.MAX_SAFE_INTEGER);
+            this.lastSent.delete(row.sessionId);this.blocked.delete(row.sessionId);progressed=true;
+          }else if((row.epoch??0)<this.epoch(row.l2)){
+            // An independently confirmed reset may have raced this older
+            // acknowledgement; never re-persist a stale blocked snapshot.
+            await this.storage.remove(owner,row.sessionId,Number.MAX_SAFE_INTEGER);
+            this.lastSent.delete(row.sessionId);this.blocked.delete(row.sessionId);
+          }else if(['applied','duplicate','stale'].includes(o.status)&&o.sessionId===row.sessionId&&typeof o.revision==='number'&&o.revision>=row.revision){
             this.lastSent.set(row.sessionId,o.revision);
             if(row.closed&&o.closed){await this.storage.remove(owner,row.sessionId,row.revision);this.lastSent.delete(row.sessionId);}
             progressed=true;
@@ -268,7 +346,7 @@ export class StudyTimeCoordinator{
         if(retry)throw Error('retryable');
       }
       if(!this.matches(owner,g))return;
-      const remaining=await this.storage.list(owner);if(!this.matches(owner,g))return;
+      const remaining=await this.pruneResetQueue(owner,g);if(!this.matches(owner,g))return;
       this.queueSizes.clear();this.queueBytes=0;for(const r of remaining){const size=JSON.stringify(r).length;this.queueSizes.set(r.interval.sessionId,size);this.queueBytes+=size;}
       this.pending=remaining.filter(r=>r.interval.endMs>r.interval.startMs&&(this.lastSent.get(r.interval.sessionId)??0)<r.interval.revision).length;
       if(this.capPaused&&remaining.length<10_000&&this.queueBytes<32*1024*1024)this.capPaused=false;

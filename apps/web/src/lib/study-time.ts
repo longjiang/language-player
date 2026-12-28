@@ -1,7 +1,7 @@
 'use client';
 import {useEffect,useRef} from 'react';
 import {useSession} from 'next-auth/react';
-import {StudyTimeCoordinator,StudySurfaceRuntime,StudyTimeDisabledError,makeSupportRequestId,type StudyActivity,type StudyQueueRecord,type StudyQueueStorage,type StudyStatus,type StudyOutcome,type StudySyncState} from '@langplayer/shared';
+import {StudyTimeCoordinator,StudySurfaceRuntime,StudyTimeDisabledError,makeSupportRequestId,type StudyActivity,type StudyQueueRecord,type StudyQueueStorage,type StudyStatus,type StudyOutcome,type StudyResetMetadata,type StudySyncState} from '@langplayer/shared';
 import {getTranslationOwner} from '@/lib/auth-tokens';
 import {authenticatedFetch} from '@/lib/authenticated-fetch';
 import {readStoredLevel} from '@/hooks/use-progress';
@@ -14,7 +14,7 @@ const listeners=new Set<()=>void>();
 export function getStudyTimeSyncState(){return state;}
 export function subscribeStudyTimeSync(callback:()=>void){listeners.add(callback);return()=>{listeners.delete(callback);};}
 function publish(next:StudySyncState){
-  if(next.ready===state.ready&&next.pending===state.pending&&next.error===state.error&&next.changedAt===state.changedAt)return;
+  if(next.ready===state.ready&&next.pending===state.pending&&next.error===state.error&&next.changedAt===state.changedAt&&next.lastResetMs===state.lastResetMs)return;
   state=next;for(const cb of listeners)cb();
 }
 type Stored=StudyQueueRecord&{key:string};
@@ -75,6 +75,7 @@ const runtime=new StudySurfaceRuntime(coordinator,clock);
 export async function purgeStudyTime(){
  runtime.stop();await coordinator.setOwner(null);
 }
+export function acceptStudyResetMetadata(owner:string,meta:StudyResetMetadata){return coordinator.acceptResetMetadata(owner,meta);}
 export function studyDirectInteraction(){runtime.direct();}
 export function useStudySurface(activity:StudyActivity,l2:string,enabled=true,entry=true,media?:{position:number;playing:boolean}){
   const token=useRef<object>({});

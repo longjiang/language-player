@@ -113,3 +113,51 @@ describe('owner-bound durable checkpoints',()=>{
    runtime.setLevel('es',null);runtime.tick();expect(calls.at(-1)?.context.level).toBeNull();
  });
 });
+
+describe('SPEC-157 irreversible reset epochs',()=>{
+ it('drops stale offline and crossing rows on authoritative epoch, preserving other language and new activity',async()=>{
+  vi.useFakeTimers();
+  try{
+   let wall=START, owner='a', online=false, id=0, currentEpoch=0;
+   const records=new Map<string,StudyQueueRecord>();
+   let cached:StudyStatus={collectionStartMs:START,serverNowMs:START};
+   const sent:StudyInterval[]=[];
+   const queue={
+    async list(who:string){return [...records.values()].filter(r=>r.owner===who);},
+    async put(r:StudyQueueRecord){const key=r.owner+':'+r.interval.sessionId; const prior=records.get(key);if(!prior||prior.interval.revision<=r.interval.revision)records.set(key,r);},
+    async remove(who:string,key:string,rev:number){const k=who+':'+key;if((records.get(k)?.interval.revision??Infinity)<=rev)records.delete(k);},
+    async clear(who:string){for(const [k,r] of records)if(r.owner===who)records.delete(k);},
+    async loadStatus(){return cached;},
+    async saveStatus(_who:string,status:StudyStatus){cached=status;}
+   };
+   const transport={
+    async status(){return {collectionStartMs:START,serverNowMs:wall,resetEpochs:{es:currentEpoch}};},
+    async send(_who:string,rows:StudyInterval[]){
+     sent.push(...rows);
+     return rows.map((row,index)=>row.l2==='es'&&(row.epoch??0)!==currentEpoch
+      ? {index,sessionId:row.sessionId,status:'invalid' as const,reason:'reset_epoch',epoch:currentEpoch,resetAtMs:START+500}
+      : {index,sessionId:row.sessionId,status:'applied' as const,revision:row.revision,endMs:row.endMs,closed:row.closed});
+    }
+   };
+   const c=new StudyTimeCoordinator(queue,transport,()=>({wallMs:wall,monoMs:wall-START}),()=>String(++id),()=>owner,()=>online,()=>{});
+   await c.setOwner(owner);
+   const ja={...reading,l2:'ja'};
+   c.observe({context:ja,direct:true});wall+=1000;c.observe({context:ja});c.stopActivity();
+   wall+=1000;c.observe({context:reading,direct:true});wall+=1000;c.observe({context:reading});c.checkpoint();
+   await vi.runAllTimersAsync();expect(records.size).toBe(2);
+   currentEpoch=1;online=true;await c.flush();
+   expect(sent.map(r=>r.l2)).toEqual(['ja','es']);expect(records.size).toBe(0);
+   expect(cached.resetEpochs).toMatchObject({es:1});
+   // Old in-flight tracker UUID cannot be reused, including further checkpoints.
+   const old=sent[1]!.sessionId;
+   wall+=1000;c.observe({context:reading,direct:true});wall+=1000;c.observe({context:reading});c.stopActivity();
+   await vi.runAllTimersAsync();
+   const fresh=sent.at(-1)!;expect(fresh.l2).toBe('es');expect(fresh.epoch).toBe(1);expect(fresh.sessionId).not.toBe(old);
+   expect(records.size).toBe(0);
+   await c.acceptResetMetadata('another-owner',{resetEpochs:{es:99}});
+   expect(cached.resetEpochs).toMatchObject({es:1});
+   await c.acceptResetMetadata('a',{resetEpochs:{es:0}});
+   expect(cached.resetEpochs).toMatchObject({es:1});
+  }finally{vi.useRealTimers();}
+ });
+});

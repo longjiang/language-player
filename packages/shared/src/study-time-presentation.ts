@@ -1,4 +1,4 @@
-import { STUDY_ACTIVITIES, canonicalStudyL2, type StudyActivity, type StudySummary } from './study-time';
+import { STUDY_ACTIVITIES, canonicalStudyL2, type StudyActivity, type StudySummary, type StudyResetKind, type StudyResetRequest, type StudyResetResponse, type StudyResetMetadata } from './study-time';
 
 /** The UI consumes the server's already-disjoint totals; it does not add
  * device intervals, extrapolate time, or convert legacy progress to days. */
@@ -35,6 +35,7 @@ export function parseStudySummary(value: unknown, l2: string): StudySummary | nu
         !isMs(day.totalMs) || !msMap(day.byActivity, key => activityKeys.has(key)) || !msMap(day.byLevel, key => levelKeys.has(key)) || dates.has(day.date)) return null;
     dates.add(day.date);
   }
+  if(!validStudyResetMetadata(value)) return null;
   return value as unknown as StudySummary;
 }
 
@@ -112,4 +113,33 @@ export function studyLevelBreakdown(byLevel: Record<string, number>) {
     const ms = byLevel[level];
     return ms && ms > 0 ? [{ level, totalMs: ms }] : [];
   });
+}
+
+/** Reset fields are additive; old servers and caches truthfully advertise no
+ * deletion capability. Never infer capability solely from local configuration. */
+export function validStudyResetMetadata(value: Record<string, unknown>): boolean {
+  const epochs=value.resetEpochs, caps=value.resetCapabilities, watermark=value.lastResetMs;
+  return (epochs===undefined || msMap(epochs, key => canonicalStudyL2(key)===key))
+    && (caps===undefined || (isRecord(caps) && typeof caps.measured==='boolean' && typeof caps.legacy==='boolean'))
+    && (watermark===undefined || isMs(watermark));
+}
+export function studyResetRequest(summary: StudySummary|null, l2:string, kind: StudyResetKind, requestId:string): StudyResetRequest|null {
+  const language=canonicalStudyL2(l2);
+  if(!summary || !language || kind!=='measured' || summary.resetCapabilities?.measured!==true) return null;
+  return {l2:language,kind,requestId,expectedEpoch:summary.resetEpochs?.[language]??0};
+}
+export function parseStudyResetResponse(value:unknown, request:StudyResetRequest):StudyResetResponse|null {
+  if(!isRecord(value)||value.l2!==request.l2||value.kind!==request.kind||value.requestId!==request.requestId||!isMs(value.resetAtMs))return null;
+  if(request.kind!=='measured'||!isMs(value.epoch)||value.epoch!==request.expectedEpoch+1)return null;
+  return value as unknown as StudyResetResponse;
+}
+export function studyResetMetadata(result:StudyResetResponse):StudyResetMetadata {
+  return {lastResetMs:result.resetAtMs,resetEpochs:{[result.l2]:result.epoch}};
+}
+
+/** Classic's static host does not serve every direct L1/L2 profile URL.
+ * Its existing authenticated login route navigates to the profile internally. */
+export function classicStudyTimeManageUrl(l1:string,l2:string):string {
+  const pair='/'+encodeURIComponent(canonicalStudyL2(l1)??l1)+'/'+encodeURIComponent(canonicalStudyL2(l2)??l2)+'/profile';
+  return 'https://v2.languageplayer.io/login/?redirect='+encodeURIComponent(pair);
 }

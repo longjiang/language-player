@@ -4,7 +4,7 @@ import { AppState } from 'react-native';
 import { useAuth, readTranslationSession, refreshAccessToken } from '@/contexts/AuthContext';
 import { useDashboardPreview } from '@/components/dashboard/use-dashboard-preview';
 import { PYTHON_API_URL } from '@/lib/api-url';
-import { getStudyTimeSyncState, subscribeStudyTimeSync } from '@/lib/study-time';
+import { getStudyTimeSyncState, subscribeStudyTimeSync, acceptStudyResetMetadata } from '@/lib/study-time';
 import {
   parseStudySummary, studyTimeMetrics, studySummaryQuery, studyWeekRange,
   type StudySummary, type StudySyncState,
@@ -46,6 +46,7 @@ async function fetchStudySummary(owner: string, path: string, l2: string, signal
   if (signal.aborted || !await readTranslationSession(owner, session.revision) || !res.ok) throw new Error('study_summary_unavailable');
   const summary = parseStudySummary(await res.json(), l2);
   if (!summary || signal.aborted || !await readTranslationSession(owner, session.revision)) throw new Error('study_summary_invalid');
+  await acceptStudyResetMetadata(owner,summary);
   return summary;
 }
 const prepare = (items: StudySummary[]) => ({ items, previews: [] });
@@ -63,12 +64,15 @@ export function useStudySummary(l2: string, refreshToken = 0) {
     return [await fetchStudySummary(owner, path, l2, signal)];
   }, [owner, path, l2]);
   const feed = useDashboardPreview<StudySummary>({
-    feed: 'study-summary-v2', load, prepare, enabled: !!owner && focused, refreshToken: refreshToken + sync.changedAt,
+    feed: sync.lastResetMs ? 'study-summary-v2:'+sync.lastResetMs : 'study-summary-v2', load, prepare, enabled: !!owner && focused, refreshToken: refreshToken + sync.changedAt,
   });
-  const summary = owner ? parseStudySummary(feed.items[0], l2) : null;
+  const candidate = owner ? parseStudySummary(feed.items[0], l2) : null;
+  // A reset anywhere in the account can reattribute overlapping time for any L2.
+  const summary = candidate && (candidate.lastResetMs??0)>=(sync.lastResetMs??0) ? candidate : null;
   const metrics = studyTimeMetrics(summary, calendar);
   return {
     signedIn: !!owner,
+    owner,
     loading: authLoading || (!!owner && feed.loading && !summary),
     summary, metrics, calendar, sync,
     cached: !!summary && (feed.saved || !metrics.comparable || summary.range.to !== calendar.to),

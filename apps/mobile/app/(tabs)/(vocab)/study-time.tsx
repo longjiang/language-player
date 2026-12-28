@@ -1,14 +1,19 @@
 import React from 'react';
-import { Platform, ScrollView, Text, View } from 'react-native';
+import { Platform, ScrollView, Text, View, Linking } from 'react-native';
 import { useLanguage } from '@/contexts/LanguageContext';
-import { Ellipsis } from 'lucide-react-native';
+import { Ellipsis, ExternalLink } from 'lucide-react-native';
 import { ICON_MUTED } from '@/lib/theme-colors';
 import { MenuView } from '@/components/ui/menu-view';
 import { useT } from '@/hooks/use-t';
 import { useStudySummary } from '@/hooks/use-study-summary';
+import { useStudyReset } from '@/hooks/use-study-reset';
+import * as Dialog from '@/components/ui/dialog';
+import { Button, buttonTextClass } from '@/components/ui/button';
+import { Pressable } from '@/components/ui/pressable';
+import { logwarn } from '@/lib/logger';
 import { PageContainer } from '@/components/layout/PageContainer';
 import { StudyHeadlineMetrics, StudySummaryCue, StudySummaryGate } from '@/components/study-time/summary-content';
-import { STUDY_ACTIVITY_LABEL_KEYS, studyActivityBreakdown, studyDateLabel, studyDatePlus, studyTimeDuration, studyWeekBars, studyLevelBreakdown, switcherLevelLabel } from '@langplayer/shared';
+import { classicStudyTimeManageUrl, STUDY_ACTIVITY_LABEL_KEYS, studyActivityBreakdown, studyDateLabel, studyDatePlus, studyTimeDuration, studyWeekBars, studyLevelBreakdown, switcherLevelLabel } from '@langplayer/shared';
 
 export default function StudyTimeScreen() {
   const t = useT();
@@ -16,14 +21,15 @@ export default function StudyTimeScreen() {
   const locale = l1Lang.code;
   const state = useStudySummary(l2Lang.code);
   const summary = state.summary;
+  const reset = useStudyReset({...state,l2:l2Lang.code});
   const breakdown = summary ? studyActivityBreakdown(summary) : [];
   return <PageContainer maxWidth="3xl">
     <ScrollView className="flex-1" contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: 40, gap: 16 }}>
       <View className="flex-row items-center justify-between gap-2">
         <Text accessibilityRole="header" className="flex-1 text-2xl font-bold text-foreground">{t('study_time.detail_title', { language: l2Lang.name })}</Text>
         {state.signedIn && !state.offline && <MenuView
-          actions={[{id:'refresh',title:t('action.refresh'),image:Platform.select({ios:'arrow.clockwise',android:'ic_menu_rotate'})}]}
-          onPressAction={() => state.retry()}>
+          actions={[{id:'refresh',title:t('action.refresh'),image:Platform.select({ios:'arrow.clockwise',android:'ic_menu_rotate'})}, ...(reset.canReset('measured')?[{id:'delete',title:t('action.delete'),image:Platform.select({ios:'trash',android:'ic_menu_delete'}),attributes:{destructive:true}}]:[])]}
+          onPressAction={({nativeEvent}) => nativeEvent.event==='delete'?reset.open('measured'):state.retry()}>
           <View accessible accessibilityRole="button" accessibilityLabel={t('action.more')} className="min-h-11 min-w-11 items-center justify-center">
             <Ellipsis size={24} color={ICON_MUTED} />
           </View>
@@ -82,8 +88,29 @@ export default function StudyTimeScreen() {
           <Text accessibilityRole="header" className="font-semibold text-foreground">{t('study_time.legacy_title')}</Text>
           <Text className="text-xl font-semibold text-foreground">{studyTimeDuration(summary.lifetime.legacyEstimatedMs,locale,t)}</Text>
           <Text className="text-sm text-muted-foreground">{t('study_time.legacy_note')}</Text>
+          <Text className="text-xs text-muted-foreground">{t('study_time.manage_classic_note')}</Text>
+          <Pressable accessibilityRole="link" className="min-h-11 self-start flex-row items-center gap-1" onPress={() => {
+            void Linking.openURL(classicStudyTimeManageUrl(l1Lang.code,l2Lang.code)).catch(error => {
+              logwarn('[LP Mobile] Classic link failed',error); // non-info-level: OS link failure — stack trace needed
+            });
+          }}>
+            <Text className="text-sm font-medium text-primary underline">{t('study_time.manage_classic')}</Text><ExternalLink size={14} color={ICON_MUTED} />
+          </Pressable>
         </View>}
       </>}
     </ScrollView>
+    <Dialog.Root open={!!reset.intent} onOpenChange={open => { if(!open) reset.close(); }}>
+      <Dialog.Portal>
+        <Dialog.Content containerClassName="px-4">
+          <Dialog.Title>{t('study_time.delete_title')}</Dialog.Title>
+          <Dialog.Description>{t('study_time.delete_confirm',{language:l2Lang.name})}</Dialog.Description>
+          {reset.error && <Text accessibilityLiveRegion="polite" className="text-sm text-destructive">{t(reset.error==='conflict'?'study_time.delete_conflict':'study_time.delete_failed')}</Text>}
+          <View className="flex-row flex-wrap justify-end gap-2">
+            <Button variant="outline" disabled={reset.pending} onPress={reset.close}><Text className={buttonTextClass('outline')}>{t('action.cancel')}</Text></Button>
+            <Button variant="destructive" disabled={reset.pending||state.offline||reset.error==='conflict'} onPress={() => void reset.confirm()}><Text className={buttonTextClass('destructive')}>{t(reset.pending?'msg.loading':'action.delete')}</Text></Button>
+          </View>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
   </PageContainer>;
 }

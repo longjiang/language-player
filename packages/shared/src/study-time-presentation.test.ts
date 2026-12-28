@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseStudySummary, studyTimeMetrics, studyWeekBars, studyActivityBreakdown, studyTimeDuration, studyLevelBreakdown } from './study-time-presentation';
+import { parseStudySummary, studyTimeMetrics, studyWeekBars, studyActivityBreakdown, studyTimeDuration, studyLevelBreakdown, studyResetRequest, parseStudyResetResponse, studyResetMetadata, classicStudyTimeManageUrl } from './study-time-presentation';
 const MIN = 60_000;
 const summary = {
   asOfMs: Date.parse('2026-12-23T18:00:00Z'), timeZone: 'UTC', collectionStartMs: Date.parse('2026-12-21T00:00:00Z'),
@@ -49,4 +49,23 @@ describe('study-time presentation uses acknowledged server totals only',()=>{
     expect(studyTimeDuration(59_999,'en',t)).toBe('under one minute');
     expect(studyTimeDuration(90*MIN+59_999,'en',t)).toBe('1h 30m');
   });
+});
+
+describe('reset request contract and Classic management',()=>{
+ it('fails closed without explicit capability and pins exact language and epoch',()=>{
+   const old=parseStudySummary(summary,'es')!;
+   expect(studyResetRequest(old,'es','measured','r')).toBeNull();
+   expect(parseStudySummary({...summary,resetEpochs:{es:-1}},'es')).toBeNull();
+   const ready=parseStudySummary({...summary,resetCapabilities:{measured:true,legacy:false},resetEpochs:{es:4},lastResetMs:100},'es')!;
+   expect(studyResetRequest({...ready,resetCapabilities:{measured:true,legacy:true}},'es','legacy' as 'measured','r')).toBeNull();
+   const request=studyResetRequest(ready,'es','measured','r')!;
+   expect(request).toEqual({kind:'measured',l2:'es',expectedEpoch:4,requestId:'r'});
+   const response={kind:'measured',epoch:5,requestId:'r',l2:'es',resetAtMs:101};
+   expect(parseStudyResetResponse({...response,requestId:'other'},request)).toBeNull();
+   expect(parseStudyResetResponse({...response,epoch:4},request)).toBeNull();
+   expect(studyResetMetadata(parseStudyResetResponse(response,request)!)).toEqual({resetEpochs:{es:5},lastResetMs:101});
+ });
+ it('uses the real Classic login redirect, not the direct static-404 route',()=>{
+   expect(classicStudyTimeManageUrl('en','es')).toBe('https://v2.languageplayer.io/login/?redirect=%2Fen%2Fes%2Fprofile');
+ });
 });
