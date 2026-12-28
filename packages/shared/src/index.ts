@@ -61,3 +61,5 @@ export * from './saved-word-filters';
 export * from './collocation-layout';
 
 export * from './support-feedback';
+
+export * from './study-time';
