@@ -987,6 +987,8 @@ At Zero to Hero we consider privacy to be a very important matter and as such we
 * Usage data: pages and features you visit, including Explore Media, Music & Entertainment, Live TV, TV Shows, Search, Dictionary, Saved Words, Review, Reader, Web Reader, EBook Reader, Local Media, Watch History, Playlists and Liked Videos; videos you watch; interactions; and timestamps.
 * Device and network information: IP address, browser type, operating system, device type and approximate location derived from your IP address.
 
+* **Study time:** When you use supported learning features while signed in, we record study intervals linked to your account: start and confirmed end times, your learning language, selected proficiency level (if known), general activity type, app platform, and relevant interaction times. We use these records to show your private study history and avoid counting overlapping activity across devices twice. In the browser extension, this applies only to learning activity with Language Player enabled; study-time records do not include page URLs, video titles, subtitles, reading or conversation text, or unrelated browsing history. You can delete measured study time for an individual language in Study Time. We retain a minimal reset marker to prevent older offline data from restoring deleted time. Classic study-time estimates are separate and can be managed in Classic.
+
 **Browser extension data:**
 
 The Language Player browser extension for Chrome works on video streaming sites (such as Netflix, YouTube, Prime Video, Disney+, Hulu, and Max) to show interactive subtitles for language learning. In addition to the information above, the extension:
@@ -2505,6 +2507,8 @@ Language Player يبث البرامج المباشرة من القنوات ال�
 * بيانات الاستخدام: الصفحات والميزات التي تزورها، بما في ذلك  و و و و و و و و و و و و و و؛ والفيديوهات التي تشاهدها؛ والتفاعلات؛ والطوابع الزمنية.
 * معلومات الجهاز والشبكة: عنوان IP ونوع المتصفح ونظام التشغيل ونوع الجهاز والموقع التقريبي المستمد من عنوان IP الخاص بك.
 
+* **وقت الدراسة:** عند استخدام ميزات التعلم المدعومة أثناء تسجيل الدخول، نسجل فترات الدراسة المرتبطة بحسابك: وقت البدء والانتهاء المؤكد، ولغة التعلم، ومستوى الكفاءة المحدد (إن كان معروفًا)، والنوع العام للنشاط، ومنصة التطبيق، وأوقات التفاعل ذات الصلة. نستخدم هذه السجلات لعرض سجل دراستك الخاص وتجنب احتساب الأنشطة المتداخلة على أجهزة مختلفة مرتين. وفي إضافة المتصفح، ينطبق ذلك فقط على نشاط التعلم أثناء تفعيل Language Player؛ ولا تتضمن سجلات وقت الدراسة عناوين URL للصفحات أو عناوين الفيديوهات أو الترجمات النصية أو نصوص القراءة والمحادثات أو سجل تصفح غير ذي صلة. يمكنك حذف وقت الدراسة المقاس للغة معينة من قسم وقت الدراسة. نحتفظ بعلامة إعادة ضبط محدودة لمنع البيانات القديمة غير المتصلة بالإنترنت من استعادة الوقت المحذوف. تقديرات وقت الدراسة في Classic منفصلة ويمكن إدارتها في Classic.
+
 **بيانات إضافة المتصفح:**
 
 تعمل إضافة متصفح Language Player لمتصفح Chrome على مواقع بث الفيديو (مثل Netflix وYouTube وPrime Video وDisney+ وHulu وMax) لعرض ترجمات تفاعلية لتعلم اللغة. بالإضافة إلى المعلومات المذكورة أعلاه، تقوم الإضافة بـ:
@@ -3997,6 +4001,8 @@ Bei Zero to Hero betrachten wir die Privatsphäre als sehr wichtiges Anliegen un
 
 * Nutzungsdaten: Seiten und Funktionen, die Sie besuchen, einschließlich , , , , , , , , , , , , ,  und ; Videos, die Sie ansehen; Interaktionen; und Zeitstempel.
 * Geräte- und Netzwerkinformationen: IP-Adresse, Browsertyp, Betriebssystem, Gerätetyp und ungefährer Standort, der aus Ihrer IP-Adresse abgeleitet wird.
+
+* **Lernzeit:** Wenn Sie angemeldet unterstützte Lernfunktionen nutzen, erfassen wir Lernintervalle, die Ihrem Konto zugeordnet sind: Beginn und bestätigtes Ende, Lernsprache, gewähltes Sprachniveau (sofern bekannt), allgemeine Aktivitätsart, App-Plattform und relevante Interaktionszeitpunkte. Diese Daten zeigen Ihren privaten Lernverlauf und verhindern, dass sich überschneidende Aktivitäten auf mehreren Geräten doppelt gezählt werden. In der Browsererweiterung gilt dies nur für Lernaktivitäten bei aktiviertem Language Player; Lernzeitdaten enthalten keine Seiten-URLs, Videotitel, Untertitel, Lese- oder Gesprächstexte oder sonstigen Browserverlauf. Sie können die gemessene Lernzeit einer einzelnen Sprache unter Lernzeit löschen. Wir speichern eine minimale Rücksetzmarkierung, damit ältere Offline-Daten gelöschte Zeit nicht wiederherstellen. Die Lernzeitschätzungen von Classic bleiben getrennt und können in Classic verwaltet werden.
 
 **Daten der Browsererweiterung:**
 
@@ -5619,6 +5625,8 @@ At Zero to Hero we consider privacy to be a very important matter and as such we
 * Usage data: pages and features you visit, including Explore Media, Music & Entertainment, Live TV, TV Shows, Search, Dictionary, Saved Words, Review, Reader, Web Reader, EBook Reader, Local Media, Watch History, Playlists and Liked Videos; videos you watch; interactions; and timestamps.
 * Device and network information: IP address, browser type, operating system, device type and approximate location derived from your IP address.
 
+* **Study time:** When you use supported learning features while signed in, we record study intervals linked to your account: start and confirmed end times, your learning language, selected proficiency level (if known), general activity type, app platform, and relevant interaction times. We use these records to show your private study history and avoid counting overlapping activity across devices twice. In the browser extension, this applies only to learning activity with Language Player enabled; study-time records do not include page URLs, video titles, subtitles, reading or conversation text, or unrelated browsing history. You can delete measured study time for an individual language in Study Time. We retain a minimal reset marker to prevent older offline data from restoring deleted time. Classic study-time estimates are separate and can be managed in Classic.
+
 **Browser extension data:**
 
 The Language Player browser extension for Chrome works on video streaming sites (such as Netflix, YouTube, Prime Video, Disney+, Hulu, and Max) to show interactive subtitles for language learning. In addition to the information above, the extension:
@@ -7127,6 +7135,8 @@ En Zero to Hero consideramos que la privacidad es un asunto muy importante y, co
 * Datos de uso: páginas y funciones que visita, incluyendo , , , , , , , , , , , , ,  y ; videos que ve; interacciones; y marcas de tiempo.
 * Información del dispositivo y red: dirección IP, tipo de navegador, sistema operativo, tipo de dispositivo y ubicación aproximada derivada de su dirección IP.
 
+* **Tiempo de estudio:** Al utilizar las funciones de aprendizaje compatibles con la sesión iniciada, registramos intervalos de estudio asociados a su cuenta: hora de inicio y fin confirmado, idioma de aprendizaje, nivel de competencia seleccionado (si se conoce), tipo general de actividad, plataforma de la aplicación y momentos de interacción pertinentes. Utilizamos estos registros para mostrar su historial privado de estudio y evitar contar dos veces las actividades simultáneas en distintos dispositivos. En la extensión del navegador, esto se aplica únicamente a actividades de aprendizaje con Language Player activado; los registros de tiempo de estudio no incluyen URL de páginas, títulos de vídeos, subtítulos, textos de lectura o conversación ni historial de navegación ajeno al aprendizaje. Puede eliminar el tiempo de estudio medido de un idioma concreto en Tiempo de estudio. Conservamos un marcador de reinicio mínimo para impedir que datos antiguos sin conexión restauren el tiempo eliminado. Las estimaciones de tiempo de estudio de Classic son independientes y se pueden gestionar en Classic.
+
 **Datos de la extensión del navegador:**
 
 La extensión de navegador Language Player para Chrome funciona en sitios de transmisión de video (como Netflix, YouTube, Prime Video, Disney+, Hulu y Max) para mostrar subtítulos interactivos para el aprendizaje de idiomas. Además de la información anterior, la extensión:
@@ -8619,6 +8629,8 @@ Chez Zero to Hero, nous considérons la confidentialité comme une question trè
 
 * Données d'utilisation : pages et fonctionnalités que vous visitez, y compris , , , , , , , , , , , , ,  et  ; vidéos que vous regardez ; interactions ; et horodatages.
 * Informations sur l'appareil et le réseau : adresse IP, type de navigateur, système d'exploitation, type d'appareil et localisation approximative dérivée de votre adresse IP.
+
+* **Temps d'étude :** Lorsque vous utilisez les fonctions d'apprentissage prises en charge en étant connecté, nous enregistrons des intervalles d'étude associés à votre compte : heures de début et de fin confirmée, langue apprise, niveau de compétence sélectionné (si connu), type général d'activité, plateforme de l'application et moments d'interaction pertinents. Ces données servent à afficher votre historique d'étude privé et à éviter de compter deux fois les activités simultanées sur plusieurs appareils. Dans l'extension de navigateur, cela concerne uniquement les activités d'apprentissage lorsque Language Player est activé ; les relevés ne contiennent ni URL de pages, ni titres de vidéos, ni sous-titres, ni textes de lecture ou de conversation, ni historique de navigation sans rapport. Vous pouvez supprimer le temps d'étude mesuré d'une langue dans Temps d'étude. Nous conservons un marqueur de réinitialisation minimal pour empêcher d'anciennes données hors ligne de restaurer le temps supprimé. Les estimations de Classic sont distinctes et peuvent être gérées dans Classic.
 
 **Données de l'extension de navigateur :**
 
@@ -10113,6 +10125,8 @@ Di Zero to Hero, kami menganggap privasi sebagai hal yang sangat penting dan ole
 * Data penggunaan: halaman dan fitur yang Anda kunjungi, termasuk , , , , , , , , , , , , , , dan ; video yang Anda tonton; interaksi; dan stempel waktu.
 * Informasi perangkat dan jaringan: alamat IP, jenis peramban, sistem operasi, jenis perangkat, dan perkiraan lokasi yang berasal dari alamat IP Anda.
 
+* **Waktu belajar:** Saat menggunakan fitur pembelajaran yang didukung setelah masuk, kami mencatat interval belajar yang terkait dengan akun Anda: waktu mulai dan waktu selesai yang terkonfirmasi, bahasa yang dipelajari, tingkat kemahiran yang dipilih (jika diketahui), jenis aktivitas umum, platform aplikasi, dan waktu interaksi yang relevan. Kami menggunakan catatan ini untuk menampilkan riwayat belajar pribadi Anda dan mencegah aktivitas yang tumpang tindih di berbagai perangkat dihitung dua kali. Pada ekstensi peramban, hal ini hanya berlaku untuk aktivitas belajar saat Language Player diaktifkan; catatan waktu belajar tidak memuat URL halaman, judul video, takarir, teks bacaan atau percakapan, maupun riwayat penjelajahan yang tidak terkait. Anda dapat menghapus waktu belajar terukur untuk satu bahasa dalam Waktu Belajar. Kami menyimpan penanda pengaturan ulang minimal agar data luring lama tidak memulihkan waktu yang telah dihapus. Perkiraan waktu Classic terpisah dan dapat dikelola di Classic.
+
 **Data ekstensi peramban:**
 
 Ekstensi peramban Language Player untuk Chrome berfungsi di situs streaming video (seperti Netflix, YouTube, Prime Video, Disney+, Hulu, dan Max) untuk menampilkan subtitle interaktif untuk pembelajaran bahasa. Selain informasi di atas, ekstensi ini:
@@ -11605,6 +11619,8 @@ Presso Zero to Hero consideriamo la privacy una questione molto importante e per
 
 * Dati di utilizzo: pagine e funzionalità che visiti, inclusi , , , , , , , , , , , , ,  e ; video che guardi; interazioni; e timestamp.
 * Informazioni su dispositivo e rete: indirizzo IP, tipo di browser, sistema operativo, tipo di dispositivo e posizione approssimativa derivata dal tuo indirizzo IP.
+
+* **Tempo di studio:** Quando utilizzi le funzioni di apprendimento supportate dopo aver effettuato l'accesso, registriamo intervalli di studio associati al tuo account: orari di inizio e fine confermata, lingua studiata, livello selezionato (se noto), tipo generale di attività, piattaforma dell'app e momenti di interazione pertinenti. Usiamo questi dati per mostrare la tua cronologia di studio privata ed evitare di contare due volte attività sovrapposte su dispositivi diversi. Nell'estensione del browser questo riguarda solo le attività di apprendimento con Language Player attivo; i dati sul tempo di studio non comprendono URL delle pagine, titoli dei video, sottotitoli, testi di lettura o conversazione, né cronologia di navigazione non pertinente. Puoi eliminare il tempo di studio misurato per una singola lingua in Tempo di studio. Conserviamo un indicatore minimo di azzeramento per impedire che vecchi dati offline ripristinino il tempo eliminato. Le stime di Classic restano separate e sono gestibili in Classic.
 
 **Dati dell'estensione del browser:**
 
@@ -13099,6 +13115,8 @@ Zero to Heroでは、プライバシーを非常に重要な事項と考えて�
 * 利用データ：アクセスしたページと機能（、、、、、、、、、、、、、、を含む）、視聴した動画、操作、タイムスタンプ。
 * デバイスおよびネットワーク情報：IPアドレス、ブラウザの種類、オペレーティングシステム、デバイスの種類、およびIPアドレスから導出されるおおよその位置情報。
 
+* **学習時間：** ログインして対応する学習機能を使用すると、アカウントに紐づく学習区間（開始時刻と確認済み終了時刻、学習言語、選択した習熟度レベル（判明している場合）、活動の大まかな種類、アプリのプラットフォーム、関連する操作時刻）を記録します。これらの記録は、あなたの非公開の学習履歴を表示し、複数の端末で重複した活動時間を二重に計上しないために使用します。ブラウザ拡張機能では Language Player が有効な学習活動に限られ、学習時間の記録にはページの URL、動画タイトル、字幕、読書や会話の本文、無関係な閲覧履歴は含まれません。学習時間画面で言語ごとの計測済み学習時間を削除できます。古いオフラインデータで削除済みの時間が復元されないよう、最小限のリセット情報を保持します。Classic の推定学習時間は別管理で、Classic から管理できます。
+
 **ブラウザ拡張機能のデータ：**
 
 Chrome用のLanguage Playerブラウザ拡張機能は、動画ストリーミングサイト（Netflix、YouTube、Prime Video、Disney+、Hulu、Maxなど）で動作し、言語学習用のインタラクティブな字幕を表示します。上記の情報に加えて、この拡張機能は：
@@ -14591,6 +14609,8 @@ Zero to Hero는 개인정보 보호를 매우 중요한 사안으로 간주하�
 
 * 이용 데이터: 귀하가 방문하는 페이지 및 기능(, , , , , , , , , , , , ,  및  포함); 시청하는 동영상; 상호작용; 및 타임스탬프.
 * 기기 및 네트워크 정보: IP 주소, 브라우저 유형, 운영 체제, 기기 유형 및 IP 주소에서 파생된 대략적인 위치.
+
+* **학습 시간:** 로그인 상태에서 지원되는 학습 기능을 사용하면 계정에 연결된 학습 구간을 기록합니다. 시작 시간과 확인된 종료 시간, 학습 언어, 선택한 숙련도 수준(알려진 경우), 일반적인 활동 유형, 앱 플랫폼 및 관련 상호작용 시간이 포함됩니다. 이 기록은 개인 학습 기록을 표시하고 여러 기기의 중복 활동을 두 번 계산하지 않도록 하는 데 사용됩니다. 브라우저 확장 프로그램에서는 Language Player가 활성화된 학습 활동에만 적용됩니다. 학습 시간 기록에는 페이지 URL, 동영상 제목, 자막, 읽기 또는 대화 내용이나 관련 없는 브라우징 기록이 포함되지 않습니다. 학습 시간에서 개별 언어의 측정된 학습 시간을 삭제할 수 있습니다. 이전 오프라인 데이터가 삭제된 시간을 복원하지 못하도록 최소한의 초기화 표시를 보관합니다. Classic의 추정 학습 시간은 별도로 관리되며 Classic에서 관리할 수 있습니다.
 
 **브라우저 확장 프로그램 데이터:**
 
@@ -16085,6 +16105,8 @@ Bij Zero to Hero beschouwen wij privacy als een zeer belangrijke aangelegenheid 
 * Gebruiksgegevens: pagina's en functies die u bezoekt, inclusief , , , , , , , , , , , , ,  en ; video's die u bekijkt; interacties; en tijdstempels.
 * Apparaat- en netwerkinformatie: IP-adres, browsertype, besturingssysteem, apparaattype en bij benadering locatie afgeleid van uw IP-adres.
 
+* **Studietijd:** Wanneer u ingelogd ondersteunde leerfuncties gebruikt, registreren we studie-intervallen die aan uw account zijn gekoppeld: starttijd en bevestigde eindtijd, de taal die u leert, het gekozen taalniveau (indien bekend), het algemene activiteitstype, het app-platform en relevante interactietijden. Hiermee tonen we uw privé-studiegeschiedenis en voorkomen we dat overlappende activiteiten op verschillende apparaten dubbel worden geteld. In de browserextensie geldt dit alleen voor leeractiviteiten wanneer Language Player is ingeschakeld; deze gegevens bevatten geen pagina-URL's, videotitels, ondertitels, lees- of gespreksteksten of niet-gerelateerde browsegeschiedenis. U kunt gemeten studietijd per taal wissen in Studietijd. We bewaren een minimale resetmarkering om te voorkomen dat oudere offlinegegevens gewiste tijd herstellen. Schattingen van Classic blijven apart en kunnen in Classic worden beheerd.
+
 **Browserextensiegegevens:**
 
 De Language Player browserextensie voor Chrome werkt op video-streamingsites (zoals Netflix, YouTube, Prime Video, Disney+, Hulu en Max) om interactieve ondertitels te tonen voor het leren van talen. Naast de bovenstaande informatie:
@@ -17577,6 +17599,8 @@ W Zero to Hero traktujemy prywatność jako bardzo ważną kwestię i dlatego zo
 
 * Dane dotyczące użytkowania: strony i funkcje, które odwiedzasz, w tym , , , , , , , , , , , , ,  i ; filmy, które oglądasz; interakcje; i znaczniki czasu.
 * Dane o urządzeniu i sieci: adres IP, typ przeglądarki, system operacyjny, typ urządzenia i przybliżona lokalizacja ustalona na podstawie adresu IP.
+
+* **Czas nauki:** Gdy korzystasz z obsługiwanych funkcji nauki po zalogowaniu, zapisujemy powiązane z kontem przedziały nauki: czas rozpoczęcia i potwierdzonego zakończenia, język nauki, wybrany poziom biegłości (jeśli jest znany), ogólny rodzaj aktywności, platformę aplikacji i istotne momenty interakcji. Dane te służą do wyświetlania prywatnej historii nauki i zapobiegania podwójnemu liczeniu nakładających się aktywności na różnych urządzeniach. W rozszerzeniu przeglądarki dotyczy to tylko nauki przy włączonym Language Player; zapisy czasu nie zawierają adresów URL stron, tytułów filmów, napisów, tekstów czytanych lub rozmów ani niezwiązanej historii przeglądania. Możesz usunąć zmierzony czas nauki pojedynczego języka w sekcji Czas nauki. Zachowujemy minimalny znacznik resetowania, aby starsze dane offline nie przywróciły usuniętego czasu. Szacunki Classic są odrębne i można nimi zarządzać w Classic.
 
 **Dane rozszerzenia przeglądarki:**
 
@@ -19071,6 +19095,8 @@ Na Zero to Hero, consideramos a privacidade um assunto muito importante e, como 
 * Dados de uso: páginas e recursos que você visita, incluindo , , , , , , , , , , , , ,  e ; vídeos que você assiste; interações; e carimbos de data/hora.
 * Informações de dispositivo e rede: endereço IP, tipo de navegador, sistema operacional, tipo de dispositivo e localização aproximada derivada do seu endereço IP.
 
+* **Tempo de estudo:** Ao usar os recursos de aprendizagem compatíveis com a sessão iniciada, registramos intervalos de estudo vinculados à sua conta: horário de início e término confirmado, idioma estudado, nível de proficiência selecionado (se conhecido), tipo geral de atividade, plataforma do aplicativo e momentos de interação relevantes. Usamos esses registros para mostrar seu histórico privado de estudo e evitar contar duas vezes atividades simultâneas em dispositivos diferentes. Na extensão do navegador, isso se aplica somente às atividades de aprendizagem com o Language Player ativado; os registros não incluem URLs de páginas, títulos de vídeos, legendas, textos de leitura ou conversas, nem histórico de navegação não relacionado. Você pode excluir o tempo de estudo medido de um idioma específico em Tempo de estudo. Mantemos um marcador mínimo de redefinição para impedir que dados offline antigos restaurem o tempo excluído. As estimativas do Classic são separadas e podem ser gerenciadas no Classic.
+
 **Dados da extensão do navegador:**
 
 A extensão do navegador Language Player para Chrome funciona em sites de streaming de vídeo (como Netflix, YouTube, Prime Video, Disney+, Hulu e Max) para exibir legendas interativas para aprendizado de idiomas. Além das informações acima, a extensão:
@@ -20563,6 +20589,8 @@ Language Player бесплатен в использовании с опцион
 
 * Данные об использовании: страницы и функции, которые вы посещаете, включая , , , , , , , , , , , , ,  и ; видео, которые вы смотрите; взаимодействия; и временные метки.
 * Информация об устройстве и сети: IP-адрес, тип браузера, операционная система, тип устройства и приблизительное местоположение, определяемое по вашему IP-адресу.
+
+* **Время обучения:** При использовании поддерживаемых учебных функций после входа в аккаунт мы записываем связанные с ним интервалы обучения: время начала и подтверждённого окончания, изучаемый язык, выбранный уровень владения языком (если известен), общий тип занятия, платформу приложения и соответствующие моменты взаимодействия. Эти данные позволяют показать вашу личную историю обучения и избежать двойного учёта одновременных занятий на разных устройствах. В расширении браузера это касается только учебной активности при включённом Language Player; записи времени не содержат URL страниц, названий видео, субтитров, текстов для чтения или разговоров либо иной истории просмотра. В разделе «Время обучения» можно удалить измеренное время для отдельного языка. Мы сохраняем минимальную отметку сброса, чтобы старые данные офлайн не восстановили удалённое время. Оценки Classic хранятся отдельно и управляются в Classic.
 
 **Данные расширения браузера:**
 
@@ -22057,6 +22085,8 @@ Language Player จะบันทึกประวัติการรับ�
 * ข้อมูลการใช้งาน: หน้าและฟีเจอร์ที่คุณเยี่ยมชม รวมถึง , , , , , , , , , , , , ,  และ ; วิดีโอที่คุณรับชม; การโต้ตอบ; และเวลาที่เกิดเหตุการณ์
 * ข้อมูลอุปกรณ์และเครือข่าย: ที่อยู่ IP ประเภทเบราว์เซอร์ ระบบปฏิบัติการ ประเภทอุปกรณ์ และตำแหน่งโดยประมาณที่ได้จากที่อยู่ IP ของคุณ
 
+* **เวลาเรียน:** เมื่อคุณใช้คุณสมบัติการเรียนที่รองรับขณะลงชื่อเข้าใช้ เราจะบันทึกช่วงเวลาเรียนที่เชื่อมโยงกับบัญชีของคุณ ได้แก่ เวลาเริ่มต้นและเวลาสิ้นสุดที่ยืนยันแล้ว ภาษาที่เรียน ระดับความสามารถที่เลือก (หากทราบ) ประเภทกิจกรรมทั่วไป แพลตฟอร์มแอป และเวลาที่มีการโต้ตอบที่เกี่ยวข้อง เราใช้ข้อมูลนี้เพื่อแสดงประวัติการเรียนส่วนตัวของคุณ และป้องกันการนับกิจกรรมที่ซ้อนทับกันบนอุปกรณ์ต่าง ๆ ซ้ำสองครั้ง สำหรับส่วนขยายเบราว์เซอร์ การบันทึกนี้ใช้เฉพาะกิจกรรมการเรียนเมื่อเปิดใช้งาน Language Player เท่านั้น โดยไม่มี URL ของหน้า ชื่อวิดีโอ คำบรรยาย ข้อความที่อ่านหรือสนทนา หรือประวัติการเรียกดูที่ไม่เกี่ยวข้อง คุณสามารถลบเวลาเรียนที่วัดได้ของแต่ละภาษาในส่วนเวลาเรียน เราจะเก็บเครื่องหมายการรีเซ็ตขั้นต่ำเพื่อป้องกันไม่ให้ข้อมูลออฟไลน์เก่ากู้คืนเวลาที่ลบแล้ว เวลาเรียนโดยประมาณของ Classic แยกต่างหากและจัดการได้ใน Classic
+
 **ข้อมูลส่วนขยายเบราว์เซอร์:**
 
 ส่วนขยายเบราว์เซอร์ Language Player สำหรับ Chrome ทำงานบนเว็บไซต์สตรีมมิ่งวิดีโอ (เช่น Netflix, YouTube, Prime Video, Disney+, Hulu และ Max) เพื่อแสดงคำบรรยายแบบโต้ตอบสำหรับการเรียนรู้ภาษา นอกเหนือจากข้อมูลข้างต้น ส่วนขยาย:
@@ -23549,6 +23579,8 @@ Zero to Hero'da gizliliği çok önemli bir konu olarak görüyoruz ve bu nedenl
 
 * Kullanım verileri: ziyaret ettiğiniz sayfalar ve özellikler, , , , , , , , , , , , , ,  ve  dahil; izlediğiniz videolar; etkileşimler; ve zaman damgaları.
 * Cihaz ve ağ bilgileri: IP adresi, tarayıcı türü, işletim sistemi, cihaz türü ve IP adresinizden türetilen yaklaşık konum.
+
+* **Çalışma süresi:** Oturum açmışken desteklenen öğrenme özelliklerini kullandığınızda hesabınıza bağlı çalışma aralıklarını kaydederiz: başlangıç ve onaylanmış bitiş zamanları, öğrenilen dil, seçilen yeterlilik düzeyi (biliniyorsa), genel etkinlik türü, uygulama platformu ve ilgili etkileşim zamanları. Bu kayıtları özel çalışma geçmişinizi göstermek ve farklı cihazlardaki çakışan etkinliklerin iki kez sayılmasını önlemek için kullanırız. Tarayıcı uzantısında bu yalnızca Language Player etkinleştirildiğinde yapılan öğrenme faaliyetleri için geçerlidir; çalışma süresi kayıtları sayfa URL'lerini, video başlıklarını, altyazıları, okuma veya konuşma metinlerini ya da ilgisiz tarama geçmişini içermez. Çalışma Süresi bölümünden belirli bir dilin ölçülen süresini silebilirsiniz. Eski çevrimdışı verilerin silinen süreyi geri yüklemesini engellemek için asgari bir sıfırlama işareti saklarız. Classic süre tahminleri ayrıdır ve Classic üzerinden yönetilebilir.
 
 **Tarayıcı uzantısı verileri:**
 
@@ -25043,6 +25075,8 @@ Tại Zero to Hero, chúng tôi coi quyền riêng tư là một vấn đề r�
 * Dữ liệu sử dụng: các trang và tính năng bạn truy cập, bao gồm , , , , , , , , , , , , ,  và ; video bạn xem; tương tác; và dấu thời gian.
 * Thông tin thiết bị và mạng: địa chỉ IP, loại trình duyệt, hệ điều hành, loại thiết bị và vị trí gần đúng được suy ra từ địa chỉ IP của bạn.
 
+* **Thời gian học:** Khi bạn sử dụng các tính năng học tập được hỗ trợ trong lúc đăng nhập, chúng tôi ghi lại các khoảng thời gian học gắn với tài khoản: thời điểm bắt đầu và kết thúc đã xác nhận, ngôn ngữ học, trình độ đã chọn (nếu biết), loại hoạt động chung, nền tảng ứng dụng và thời điểm tương tác liên quan. Chúng tôi dùng các bản ghi này để hiển thị lịch sử học tập riêng tư của bạn và tránh tính hai lần những hoạt động trùng thời gian trên các thiết bị. Trong tiện ích trình duyệt, việc này chỉ áp dụng cho hoạt động học khi Language Player được bật; bản ghi không chứa URL trang, tiêu đề video, phụ đề, văn bản đọc hoặc hội thoại hay lịch sử duyệt web không liên quan. Bạn có thể xóa thời gian học đã đo của từng ngôn ngữ trong mục Thời gian học. Chúng tôi giữ một dấu mốc đặt lại tối thiểu để ngăn dữ liệu ngoại tuyến cũ khôi phục thời gian đã xóa. Ước tính thời gian của Classic được lưu riêng và có thể quản lý trong Classic.
+
 **Dữ liệu tiện ích mở rộng trình duyệt:**
 
 Tiện ích mở rộng trình duyệt Language Player cho Chrome hoạt động trên các trang web phát video trực tuyến (như Netflix, YouTube, Prime Video, Disney+, Hulu và Max) để hiển thị phụ đề tương tác cho việc học ngôn ngữ. Ngoài thông tin nêu trên, tiện ích mở rộng:
@@ -26536,6 +26570,8 @@ Language Player会自动保存您的观看历史。当您观看视频时，每15
 * 使用数据：您访问的页面和功能，包括、、、、、、、、、、、、、和；您观看的视频；互动；以及时间戳。
 * 设备和网络信息：IP地址、浏览器类型、操作系统、设备类型以及从您的IP地址推断出的大致位置。
 
+* **学习时间：** 当您登录并使用受支持的学习功能时，我们会记录与您的账户关联的学习时间区间，包括开始时间和已确认的结束时间、学习语言、所选语言水平（如已知）、一般活动类型、应用平台以及相关互动时间。我们使用这些记录来展示您的私人学习历史，并避免重复计算不同设备上重叠的学习活动。在浏览器扩展中，仅记录启用 Language Player 时的学习活动；学习时间记录不包含网页 URL、视频标题、字幕、阅读或对话文本，也不包含与学习无关的浏览历史。您可以在学习时间页面删除单一语言的实测学习时间。我们会保留最少的重置标记，防止旧的离线数据恢复已删除的时间。Classic 的估算学习时间独立保存，可在 Classic 中管理。
+
 **浏览器扩展数据：**
 
 用于Chrome的Language Player浏览器扩展在视频流媒体网站（如Netflix、YouTube、Prime Video、Disney+、Hulu和Max）上运行，以显示用于语言学习的交互式字幕。除上述信息外，该扩展：
@@ -28028,6 +28064,8 @@ Language Player會自動儲存您的觀看記錄。當您觀看影片時，系�
 
 * 使用資料：您造訪的頁面和功能，包括 、、、、、、、、、、、、、 及 ；您觀看的影片；互動行為；以及時間戳記。
 * 裝置與網路資訊：IP 位址、瀏覽器類型、作業系統、裝置類型，以及從您的 IP 位址推斷出的概略位置。
+
+* **學習時間：** 當您登入並使用支援的學習功能時，我們會記錄與您的帳戶關聯的學習時間區間，包括開始時間和已確認的結束時間、學習語言、所選語言程度（如已知）、一般活動類型、應用程式平台以及相關互動時間。我們使用這些記錄來顯示您的私人學習歷史，並避免重複計算不同裝置上重疊的學習活動。在瀏覽器擴充功能中，僅記錄啟用 Language Player 時的學習活動；學習時間記錄不包含網頁 URL、影片標題、字幕、閱讀或對話文字，也不包含與學習無關的瀏覽紀錄。您可以在學習時間頁面刪除單一語言的實測學習時間。我們會保留最少的重設標記，避免舊的離線資料恢復已刪除的時間。Classic 的估算學習時間獨立保存，可在 Classic 中管理。
 
 **瀏覽器擴充功能資料：**
 

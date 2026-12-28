@@ -4,7 +4,7 @@
 
 - **Spec ID**: SPEC-158
 - **Feature**: Exact saved-entry metadata filters, pagination, and lightweight metadata-first loading
-- **Status**: local metadata-index implementation and synthetic + physical route verification complete; performance targets partially met; production release pending
+- **Status**: local metadata-index implementation and synthetic + physical route verification complete; performance targets partially met; Flask metadata endpoints live, public client rollout pending
 - **Created**: 2026-12-27
 - **ROADMAP Phase**: Phase 4: Dictionary
 - **Related**: [ARCH-014 — Saved Words data flow](../arch/014-saved-words-data-flow.md), [SPEC-034 — Row-level storage and snapshots](034-saved-words-supabase-migration.md), [SPEC-124 — Vocabulary level bands](124-word-frequency-bands.md), [SPEC-126 — Word List](126-word-list.md), [SPEC-137 — Offline vocabulary levels](137-offline-word-frequency-bands.md), [SPEC-149 — Search and filter fields](149-consistent-search-fields.md), [SPEC-153 — Navigable saved-word contexts](153-saved-word-context-sources.md).
@@ -452,3 +452,14 @@ was retained. These are single local observations, not production p95.
 ## 6. Documentation and release boundary
 
 The December 27 audit is preserved unchanged in substance from ARCH-014 / SPEC-034. This spec is the governing source for any future filtering or metadata-loading change. The implementation and local physical validation are recorded above. Production rollout remains separate and requires release approval.
+
+
+### Backend rollout (2026-12-28 UTC)
+
+The owner authorized the latest Flask revision for TestFlight 3.36.1 (77).
+The isolated production deployment `5437780` includes the exact SQL-only
+metadata endpoint and static normalization optimization. Both metadata
+version and bounded missing-candidate projection returned HTTP 200 on the
+live origin; existing autocomplete and protected feedback/settings routes
+passed smoke tests. No user records were modified and no public client
+release was made.

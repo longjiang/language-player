@@ -4,8 +4,9 @@
 
 - **Spec ID**: SPEC-157
 - **Feature**: Crash-safe, cross-device study intervals (web, mobile, extension)
-- **Status**: implemented; additive database schema migrated, private local owner-only
-  pilot verified; public collection and frontend/store release not enabled
+- **Status**: implemented; collection and reset schema migrated, production Flask
+  and internal TestFlight 3.36.1 (77) live; owner-only production activation
+  verified; general activation authorized, pending privacy-notice publication
 - **Created**: 2026-12-27
 - **ROADMAP Phase**: Cross-cutting learning progress and analytics
 - **See also**: [SPEC-039 — Database migration](039-full-database-migration-supabase.md),
@@ -900,3 +901,46 @@ ellipsis menus showed only Refresh. The previous measured totals and
 Classic estimate stayed unchanged; no actual deletion or external
 management link was invoked. Public Flask and public frontend/store
 releases remain unchanged.
+
+
+## 13. Production rollout and privacy notice (2026-12-28 UTC)
+
+The owner authorized the latest Flask backend for TestFlight and subsequently
+authorized migration 003 and measured reset capability. Production Flask
+`543778058a0b66a5cc95e98e65cb3af1d5083646` was compared with its exact
+predecessor `2a31dce71808c031ecd9865f73d07451141eeacd`: only SPEC-157
+and SPEC-158 differed. All 80 scoped study, metadata and existing feedback
+tests passed after isolating the synthetic fixture from local pilot flags.
+The production backend was restarted, existing private routes denied anonymous
+access, and the new metadata version and projection endpoints responded.
+
+A fresh cutoff and explicit owner-only production gate were set without
+copying the rest of the development environment. Under the restricted database
+role, the owner's read-only summary succeeded and an unrelated owner was
+denied. A post-activation iOS interval was observed, confirming real client
+collection. Migration 003 (SHA-256
+`e637abe9b0d66b76bcc64c2a7079faacc758ee55ccc98796b07629ef22385f1e`)
+was applied in one guarded transaction: three raw rows, one day projection
+and the legacy count/aggregate were unchanged; epoch zero was preserved, the
+reset table empty, RLS and least-privilege grants/trigger verified.
+Measured reset was then enabled for the restricted pilot, Classic reset
+remained false. No learner reset was performed. Never roll back to a
+pre-epoch interval writer after this migration; disable collection/reset
+flags first if an incident requires containment.
+
+The owner authorized general activation conditional on updating the privacy
+notice. The published notice must describe the account-linked confirmed
+study intervals, language, selected level, coarse activity/source and
+interaction timing, purpose (private history and overlap deduplication),
+limited extension scope, exclusions of content/URLs or unrelated browsing,
+measured per-language deletion, minimal retained reset marker and separate
+Classic estimates. The Markdown source, all 18 localized rendered policy
+entries and regenerated native documentation are amended together. Publish
+the policy-only web change from the exact live revision before removing the
+production owner allowlist. Keep the existing prospective cutoff, no backfill,
+and owner-scoped authorization/RLS. No other web, extension, Android or
+public App Store changes are implied. The public notice describes the actual
+data handling, not a guarantee of legal compliance; review any future new
+purpose or disclosure separately and give users clear notice of significant
+changes. The already-available internal TestFlight client uses the live
+privacy-policy URL; new native releases include the updated bundled text.
