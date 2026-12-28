@@ -65,7 +65,19 @@ export class StudyTracker{
     let c=obs.context;
     if(c){const l2=canonicalStudyL2(c.l2);c=l2?{...c,l2,level:canonicalStudyLevel(c.level)}:null;}
     const changed=!same(c,this.context);
-    if(changed||!c){this.close(mono);this.leaseUntil=0;this.context=c;}
+    const levelOnly=changed&&!gap&&!!c&&!!this.context&&c.l2===this.context.l2&&c.activity===this.context.activity&&c.source===this.context.source;
+    if(changed||!c){
+      // A level snapshot changes attribution, not the underlying learning
+      // activity. Finish the prior label up to the observed boundary using
+      // the existing earned lease, and preserve its original expiry.
+      const carry=levelOnly&&this.row&&this.leaseUntil>now?this.leaseUntil:0;
+      if(levelOnly&&this.row){
+        const end=Math.min(now,this.leaseUntil,this.row.startMs+STUDY_MAX_SPAN_MS);
+        this.row.endMs=Math.max(this.row.endMs,end);
+      }
+      this.close(mono);this.leaseUntil=carry;this.context=c;
+      if(c&&carry>now)this.start(c,now,mono);
+    }
     const proof=!changed&&!gap&&c&&prev&&typeof obs.mediaThroughMonoMs==='number'&&obs.mediaThroughMonoMs>prev.monoMs&&obs.mediaThroughMonoMs<=mono
       ?Math.min(now,Math.floor(priorUtc+obs.mediaThroughMonoMs-prev.monoMs)):0;
     if(c&&!changed&&!gap&&prev&&this.row){

@@ -50,6 +50,14 @@ describe('SPEC-157 crash-safe tracker',()=>{
   observe(0,l7,true);observe(2,l7);observe(3,l2,true);observe(5,l2);observe(6,{...reading,level:null},true);observe(7,reading);
   expect(final().map(r=>r.level)).toEqual([7,2,null]);
  });
+ it('carries earned study lease across level-only change and clearing without renewal',()=>{
+  const {observe,final}=setup();const old={...reading,level:3},next={...reading,level:4};
+  observe(0,old,true);observe(10,old);observe(11,next);observe(20,next);
+  observe(21,{...reading,level:null});
+  for(let i=30;i<=130;i+=10)observe(i,{...reading,level:null});
+  const done=final();
+  expect(done.map(r=>[r.level,r.startMs-START,r.endMs-START])).toEqual([[3,0,11000],[4,11000,21000],[null,21000,120000]]);
+ });
  it('maps Chinese script variants and calendar week',()=>{
   expect(canonicalStudyL2('zh-Hant')).toBe('zh');expect(canonicalStudyL2('ES')).toBe('es');
   expect(studyWeekRange(new Date(2026,11,27)).from).toBe('2026-12-21');

@@ -2,7 +2,7 @@ import React,{useCallback,useEffect,useRef} from 'react';
 import {AppState,Platform,View} from 'react-native';
 import * as SQLite from 'expo-sqlite';
 import {useFocusEffect} from 'expo-router';
-import {StudyTimeCoordinator,StudySurfaceRuntime,StudyTimeDisabledError,makeSupportRequestId,type StudyActivity,type StudyQueueRecord,type StudyQueueStorage,type StudyStatus,type StudyOutcome,type StudySyncState} from '@langplayer/shared';
+import {StudyTimeCoordinator,StudySurfaceRuntime,StudyTimeDisabledError,canonicalStudyLevel,makeSupportRequestId,type StudyActivity,type StudyQueueRecord,type StudyQueueStorage,type StudyStatus,type StudyOutcome,type StudySyncState} from '@langplayer/shared';
 import {useAuth} from '@/contexts/AuthContext';
 import {supportFeedbackFetch} from '@/lib/support-feedback-fetch';
 import {PYTHON_API_URL} from '@/lib/api-url';
@@ -55,12 +55,20 @@ export async function purgeStudyTime(){
 export function studyDirectInteraction(){runtime.direct();}
 export function useStudySurface(activity:StudyActivity,l2:string,enabled=true,entry=true,media?:{position:number;playing:boolean}){
  const token=useRef<object>({});
+ const {user,loading}=useAuth();
+ const owner=!loading&&user?.id?String(user.id):null;
  useFocusEffect(useCallback(()=>{
-  const id=token.current;
-  if(enabled)runtime.enter(id,{activity,l2,source:Platform.OS==='android'?'android':'ios'},entry);
-  void refreshLevel();
-  return()=>runtime.leave(id);
- },[activity,l2,enabled,entry]));
+  const id=token.current;let cancelled=false;
+  // Hydration must precede the first eligible observation, otherwise an
+  // unknown-to-known level change consumes the initial study-entry lease.
+  if(enabled&&owner)void (async()=>{
+   let level:unknown=null;
+   try{const raw=await SecureStore.getItemAsync('zthProgress');if(raw)level=JSON.parse(raw)?.[l2]?.level;}catch{/* unavailable remains unknown */}
+   if(cancelled||ownerId!==owner)return;
+   runtime.enter(id,{activity,l2,source:Platform.OS==='android'?'android':'ios',level:canonicalStudyLevel(level)},entry);
+  })();
+  return()=>{cancelled=true;runtime.leave(id);};
+ },[activity,l2,enabled,entry,owner]));
  const position=media?.position,playing=media?.playing;
   useEffect(()=>{if(enabled&&position!==undefined&&playing!==undefined)runtime.media(token.current,position,playing);},[enabled,position,playing]);
  return token.current;
