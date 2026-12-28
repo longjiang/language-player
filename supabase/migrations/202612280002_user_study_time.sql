@@ -5,6 +5,7 @@ create table if not exists public.user_study_intervals (
   session_id uuid not null,
   l2 text not null check (char_length(l2) between 2 and 24),
   activity text not null check (activity in ('video','listening','reading','review','lesson','conversation','dictionary')),
+  level smallint check (level between 1 and 7),
   source text not null check (source in ('web','ios','android','extension')),
   started_at_ms bigint not null check (started_at_ms >= 0),
   confirmed_end_ms bigint not null,
@@ -23,6 +24,7 @@ create table if not exists public.user_study_days (
   auth_user_id uuid not null references auth.users(id) on delete cascade,
   utc_day date not null,
   segments jsonb not null check (jsonb_typeof(segments) = 'array'),
+  level_ms jsonb not null check (jsonb_typeof(level_ms) = 'object'),
   language_ms jsonb not null check (jsonb_typeof(language_ms) = 'object'),
   updated_at timestamptz not null default now(),
   primary key (auth_user_id, utc_day)
