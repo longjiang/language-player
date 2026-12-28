@@ -215,6 +215,22 @@ direct client access/RLS as appropriate to the existing migration pattern.
 A single primary-key row persists for an ordinary continuous interval.
 Duration is derived from endpoints, not independently trustable client input.
 
+**Production privilege preflight:** Supabase default ACLs can grant
+`service_role` full access to new public tables, and a deployed Flask
+connection may use the legacy privileged database URL. Because these are
+private learner histories, explicitly revoke default grants from PUBLIC,
+anon, authenticated, service_role and lp_backend on the two new relations;
+grant lp_backend only SELECT, INSERT and needed mutable checkpoint/projection
+columns, never DELETE/TRUNCATE or immutable identity updates. No existing
+role's global defaults or other relations are modified. Every study-time
+database transaction must independently match the verified bearer subject to
+both verified database claim representations, `SET LOCAL ROLE lp_backend`,
+enable row security, and confirm RLS is active on both relations before any
+query. Fail closed on mismatch; do not grant schema auth USAGE or use a
+privileged connection fallback. Legacy progress is read-only in this path.
+The migration remains separate from collection activation and frontend
+publication; verify empty relations and unchanged legacy rows before any
+local opt-in.
 Flask is the sole gateway. Add signed-in private endpoints. A lightweight
 `GET /study-time/status` handshake returns collectionStartMs and serverNowMs
 only while the explicit activation flag is on; it has no write side effects.
