@@ -207,7 +207,12 @@ direct client access/RLS as appropriate to the existing migration pattern.
 A single primary-key row persists for an ordinary continuous interval.
 Duration is derived from endpoints, not independently trustable client input.
 
-Flask is the sole gateway. Add signed-in private endpoints:
+Flask is the sole gateway. Add signed-in private endpoints. A lightweight
+`GET /study-time/status` handshake returns collectionStartMs and serverNowMs
+only while the explicit activation flag is on; it has no write side effects.
+Until enabled, refuse study-time transport rather than fall back to legacy.
+
+The interval and summary endpoints are:
 
 - `POST /study-time/intervals`: accept a bounded batch of interval snapshots
   (max 100 snapshots and 256 KiB serialized request, whichever comes first),
