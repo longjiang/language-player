@@ -47,6 +47,7 @@ const diagStorage: KeyValueStorage = {
 };
 
 export function clearUserData(): void {
+  void import('./saved-word-metadata-index').then(m=>m.webSavedWordMetadataStore.clear()).catch(()=>undefined);
   void import('./study-time').then(m=>m.purgeStudyTime()).catch(()=>undefined);
   const wipedAt = new Date().toISOString();
   clearDashboardPreviews();

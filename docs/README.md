@@ -171,7 +171,7 @@ docs/
 | 155 | [Settings field sync](specs/155-settings-fields.md) | — | ⬜ Draft |
 | 156 | [Feedback intake and private support triage](specs/156-feedback-intake-and-support-triage.md) | — | 🔄 In progress |
 | 157 | [Measured V3 study time](specs/157-study-time-intervals.md) | — | 🔄 In progress |
-| 158 | [Saved Words filtering and loading performance](specs/158-saved-words-filtering-performance.md) | — | 🔄 Correctness baseline; metadata-index proposal pending |
+| 158 | [Saved Words filtering and loading performance](specs/158-saved-words-filtering-performance.md) | — | 🔄 Metadata index implemented locally; physical QA recorded; release pending |
 
 ## ADRs
 

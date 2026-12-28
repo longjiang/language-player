@@ -535,3 +535,5 @@ export {coalescedPopupRequest,popupDemandKey,uniquePopupPhrases,resolvePopupPhra
 
 export * from './saved-word-filter-metadata';
 export * from './saved-word-today-count';
+export * from './saved-word-metadata-index';
+export * from './use-saved-word-metadata-index';

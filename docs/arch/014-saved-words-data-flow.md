@@ -440,7 +440,7 @@ The page (`apps/web/src/app/[l1]/[l2]/saved-words/page.tsx`) computes three deri
 
 Web and mobile use the same metadata criteria. Export and Clear All live in a trailing overflow menu; Clear All requires confirmation and still affects the current language, not the filtered selection. The compact Review CTA sits beside the title (wraps beneath it if narrow), uses the existing shared `useReviewCounts` hook and app-wide SRS store (ADR-0064), and links to Review. The total is the sum of due-new (blue), learning/relearning (red), and review (green); loading never renders a fabricated zero. No additional SRS hydration or card creation occurs.
 
-The locally implemented correctness path (included in internal build 76 source) uses a bounded, demand-driven exact-ID metadata scan. It retains successful results in page-session state and hydrates only matching visible cards. Full selection behavior and performance evidence are defined in [SPEC-158](../specs/158-saved-words-filtering-performance.md).
+The prior correctness path (included in internal build 76 source) uses a 16-ID bounded, demand-driven scan. The newer locally implemented SPEC-158 path validates an exact metadata dataset version, reconciles an owner/L2-scoped IndexedDB/native SQLite compact index in up to 512-ID batches with at most two requests in flight, and selects matching pages before rich card hydration. Older servers fall back to the original bounded scan. POS/level availability is independent and date remains authoritative in the roster. See [SPEC-158](../specs/158-saved-words-filtering-performance.md) for exact semantics, measured local/physical results and remaining release/performance work.
 
 Filtering uses `normalizeInstances()` to treat legacy single-context and modern multi-instance records uniformly.
 
@@ -453,8 +453,8 @@ The as-built data flow here remains the architecture reference: ordinary
 saved rows contain IDs, forms/date/contexts, but not exact POS or levels.
 Web/native look up entry metadata through the bounded exact cache/offline
 dictionary/SQL-only batch path; visible matching cards retrieve rich display
-definitions separately. The proposed dedicated lightweight index is not
-implemented; see [SPEC-158 §4](../specs/158-saved-words-filtering-performance.md#4-proposed-saved-words-metadata-index-2026-12-27).
+definitions separately. The dedicated lightweight index is implemented locally; release and performance
+verification status is in [SPEC-158 §4](../specs/158-saved-words-filtering-performance.md#4-proposed-saved-words-metadata-index-2026-12-27).
 
 ### 5. Display — Component Hierarchy
 

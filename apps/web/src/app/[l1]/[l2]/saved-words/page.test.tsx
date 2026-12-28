@@ -20,7 +20,7 @@ const fixture = vi.hoisted(() => {
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock('@/providers/language-provider', () => ({ useLanguage: () => ({ l1: { code: 'en' }, l2: { code: 'es' } }) }));
 vi.mock('@/providers/saved-words-provider', () => ({ useSavedWordsContext: () => ({
-  savedWords: fixture.store, getSavedWords: fixture.getSavedWords, clearSavedWords: vi.fn(), loaded: true,
+  savedWords: fixture.store, getSavedWords: fixture.getSavedWords, clearSavedWords: vi.fn(), loaded: true, metadataOwnerScope: 'anonymous',
 }) }));
 vi.mock('@/providers/srs-provider', () => ({ useSrs: () => ({ getCard: fixture.getCard }) }));
 vi.mock('@/hooks/use-t', () => ({ useT: () => (key: string) => key }));
@@ -52,6 +52,8 @@ vi.mock('@langplayer/utils', async importOriginal => ({
   ...await importOriginal<object>(),
   cachedSavedWordFilterEntry: () => undefined,
   fetchSavedWordFilterMetadata: fixture.fetchBatch,
+  fetchSavedWordMetadataVersion: async()=>'fixture-v1',
+  fetchExactSavedWordMetadata: fixture.fetchBatch,
 }));
 
 describe('Saved Words level filter scroll integration', () => {
@@ -78,7 +80,7 @@ describe('Saved Words level filter scroll integration', () => {
     act(() => onIntersection?.([{ isIntersecting: true } as IntersectionObserverEntry], {} as IntersectionObserver));
     await waitFor(() => expect(screen.getAllByTestId('saved-card')).toHaveLength(70));
     expect(screen.getAllByTestId('saved-card').at(-1)?.textContent).toBe('word-149');
-    expect(screen.getByText('msg.saved_words_filter_unavailable')).toBeTruthy();
+    expect(screen.getByText(/msg.saved_words_filter_unavailable/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'action.load_more' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'label.filters' }));
     fireEvent.click(screen.getByRole('button', { name: 'action.reset' }));

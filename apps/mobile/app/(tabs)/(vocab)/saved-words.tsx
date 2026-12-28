@@ -11,15 +11,15 @@ import { useSavedWords } from '@/hooks/use-saved-words';
 import { useT } from '@/hooks/use-t';
 import { useResponsive } from '@/hooks/use-responsive';
 import { gridColumnCount } from '@/lib/constants';
-import { decomposeWordId, resolveSavedEntrySnapshot, WORD_LIST_POS_KEYS, EMPTY_SAVED_WORD_FILTERS, hasSavedWordFilters, savedWordLevelOptions, SAVED_WORD_UNKNOWN_LEVEL, SAVED_WORD_UNKNOWN_POS, isSameEntryId, type SavedWordFilterMetadata, type SavedWordFilters } from '@langplayer/shared';
+import { decomposeWordId, resolveSavedEntrySnapshot, WORD_LIST_POS_KEYS, EMPTY_SAVED_WORD_FILTERS, hasSavedWordFilters, savedWordLevelOptions, SAVED_WORD_UNKNOWN_LEVEL, SAVED_WORD_UNKNOWN_POS, type SavedWordFilterMetadata, type SavedWordFilters } from '@langplayer/shared';
 import { Pressable } from '@/components/ui/pressable';
 import { MenuView } from '@/components/ui/menu-view';
 import * as Dialog from '@/components/ui/dialog';
-import { useSavedWordFilterScan } from '@/hooks/use-saved-word-filter-scan';
-import { getOfflineEntriesById } from '@/lib/dictionary-db';
+import { nativeSavedWordMetadataStore } from '@/lib/saved-word-metadata-index';
+import { getOfflineSavedWordMetadataVersion, getOfflineSavedWordFilterMetadata } from '@/lib/dictionary-db';
 import { isOfflineModeEnabled } from '@/lib/offline-mode';
 import { PYTHON_API_URL } from '@/lib/api-url';
-import { cachedSavedWordFilterEntry, fetchSavedWordFilterMetadata, savedWordFilterMetadata, baseCode } from '@langplayer/utils';
+import { fetchSavedWordFilterMetadata, fetchSavedWordMetadataVersion, fetchExactSavedWordMetadata, savedWordFilterMetadata, baseCode, useSavedWordMetadataIndex, type SavedWordMetadataVersion } from '@langplayer/utils';
 import type { SavedWordMeta } from '@/contexts/SavedWordsContext';
 import { useReviewCounts } from '@/hooks/use-review-counts';
 import { BookOpen, Layers, ChevronRight, ChevronDown, Ellipsis, SlidersHorizontal } from 'lucide-react-native';
@@ -38,7 +38,7 @@ const ENRICH_BUFFER = 20; // enrich visible + this many extra rows below
 export default function SavedWordsScreen() {
   const { l1Lang, l2Lang } = useLanguage();
   const { setDetailHead, setSidebarSource, setCameFromSearch } = useDictionaryContext();
-  const { savedWords, removeWord, clearAll, loaded, refreshEntry } = useSavedWords(l2Lang.code);
+  const { savedWords, removeWord, clearAll, loaded, refreshEntry, metadataOwnerScope } = useSavedWords(l2Lang.code);
   const router = useRouter();
   const t = useT();
   const { width: screenWidth } = useResponsive();
@@ -89,32 +89,38 @@ export default function SavedWordsScreen() {
   const toCandidate = useCallback((w: SavedWordMeta) => ({
     id: w.id, forms: [w.head ?? '', ...(w.forms ?? []), typeof w.context?.form === 'string' ? w.context.form : ''],
   }), []);
-  const getMetadata = useCallback((w: SavedWordMeta) =>
-    (w.canonicalEntry && isSameEntryId(w.id, w.canonicalEntry.id, l2Lang.code) ? w.canonicalEntry : undefined) ??
-    resolveSavedEntrySnapshot(w.id, l2Lang.code, w.entrySnapshot)?.entry ??
-    cachedSavedWordFilterEntry(toCandidate(w), l2Lang.code),
-  [l2Lang.code, toCandidate]);
-  const getDate = useCallback((w: SavedWordMeta) => w.date ?? (w.savedAt ? Date.parse(w.savedAt) : undefined), []);
-  const offline = isOfflineModeEnabled();
-  const resolveBatch = useCallback(async (batch: Parameters<typeof fetchSavedWordFilterMetadata>[0], signal: AbortSignal) => {
-    const l2 = baseCode(l2Lang.code);
-    const out: Record<string, SavedWordFilterMetadata | null> = Object.create(null);
-    const ids = [...new Set(batch.flatMap(w => [w.id, decomposeWordId(w.id, l2)?.id ?? w.id]))];
-    const entries = await getOfflineEntriesById(l2, ids);
-    if (signal.aborted) throw new Error('Cancelled');
-    const pending = batch.filter(w => {
-      const entry = entries.find(e => isSameEntryId(w.id, e.id, l2));
-      if (entry) out[w.id] = savedWordFilterMetadata(entry);
-      return !entry;
-    });
-    if (offline || isOfflineModeEnabled()) {
-      for (const word of pending) out[word.id] = null;
-    } else {
-      Object.assign(out, await fetchSavedWordFilterMetadata(pending, l2, PYTHON_API_URL, signal));
+  const seed=useCallback((w:SavedWordMeta)=>{
+    const exact=resolveSavedEntrySnapshot(w.id,l2Lang.code,w.entrySnapshot)?.entry;
+    return exact?savedWordFilterMetadata(exact):undefined;
+  },[l2Lang.code]);
+  const getDate=useCallback((w:SavedWordMeta)=>w.date??(w.savedAt?Date.parse(w.savedAt):undefined),[]);
+  const offline=isOfflineModeEnabled();
+  const loadVersion=useCallback(async(signal:AbortSignal,force:boolean):Promise<SavedWordMetadataVersion>=>{
+    const local=await getOfflineSavedWordMetadataVersion(baseCode(l2Lang.code));
+    const localMode={key:'offline:'+(local??'missing'),durable:!!local,batchSize:512,offlineVersion:local??undefined};
+    if(offline||isOfflineModeEnabled())return localMode;
+    try{
+      const version=await fetchSavedWordMetadataVersion(l2Lang.code,PYTHON_API_URL,signal,fetch,force);
+      return version?{key:'remote:'+version+'|local:'+(local??'missing'),durable:true,batchSize:512,remoteVersion:version,offlineVersion:local??undefined}:
+        {key:'legacy-session:'+local,durable:false,batchSize:16,fallback:true,offlineVersion:local??undefined};
+    }catch(err){if(local&&!signal.aborted)return localMode;throw err;}
+  },[l2Lang.code,offline]);
+  const resolveBatch=useCallback(async(batch:Parameters<typeof fetchSavedWordFilterMetadata>[0],version:SavedWordMetadataVersion,signal:AbortSignal)=>{
+    const l2=baseCode(l2Lang.code);
+    const out:Record<string,SavedWordFilterMetadata|null>=version.offlineVersion?
+      await getOfflineSavedWordFilterMetadata(l2,batch,version.offlineVersion):Object.create(null);
+    if(signal.aborted)throw new Error('Cancelled');
+    const pending=batch.filter(w=>!out[w.id]||out[w.id]?.posAvailable===false||out[w.id]?.levelAvailable===false);
+    if(pending.length&&!offline&&!isOfflineModeEnabled()&&(version.remoteVersion||version.fallback)){
+      const remote=version.remoteVersion?await fetchExactSavedWordMetadata(pending,l2,PYTHON_API_URL,version.remoteVersion,signal):
+        await fetchSavedWordFilterMetadata(pending,l2,PYTHON_API_URL,signal);
+      for(const w of pending)if(remote[w.id])out[w.id]=remote[w.id];
     }
+    for(const w of batch)if(!(w.id in out))out[w.id]=null;
     return out;
-  }, [l2Lang.code, offline]);
-  const scan = useSavedWordFilterScan(candidates, filters, l2Lang.code, l2Lang.code + ':' + l1Lang.code + ':' + offline, filterText, getMetadata, getDate, toCandidate, resolveBatch);
+  },[l2Lang.code,offline]);
+  const scan=useSavedWordMetadataIndex({roster:allWords,candidates,filters,l2:l2Lang.code,owner:metadataOwnerScope,search:filterText,
+    seed,getDate,toCandidate,loadVersion,resolveBatch,store:nativeSavedWordMetadataStore});
   const { words, unknownCount } = scan;
   const canLoadMore = Boolean((filters.level || filters.pos) && scan.hasMore && !scan.loading && !scan.error);
 
@@ -310,7 +316,7 @@ export default function SavedWordsScreen() {
           </View>
         </MenuView>
       </View>
-      {scan.unavailableCount > 0 && <Text accessibilityLiveRegion="polite" className="px-4 pb-3 text-sm text-muted-foreground">{t('msg.saved_words_filter_unavailable')}</Text>}
+      {scan.unavailableCount > 0 && <Text accessibilityLiveRegion="polite" className="px-4 pb-3 text-sm text-muted-foreground">{t('msg.saved_words_filter_unavailable')} ({scan.unavailableCount.toLocaleString(l1Lang.code)})</Text>}
       {unknownCount > 0 && <Text accessibilityLiveRegion="polite" className="px-4 pb-3 text-sm text-muted-foreground">{t('msg.saved_words_unclassified')}</Text>}
       <Dialog.Root open={filterOpen} onOpenChange={setFilterOpen}>
         <Dialog.Portal>
@@ -352,7 +358,7 @@ export default function SavedWordsScreen() {
         onEndReachedThreshold={0.2}
         ListFooterComponent={
           scan.loading ? <View className="flex-row items-center justify-center gap-2 py-4">
-            <ActivityIndicator size="small" color={ICON_MUTED} /><Text className="text-muted-foreground">{t('msg.loading')}</Text>
+            <ActivityIndicator size="small" color={ICON_MUTED} /><Text className="text-muted-foreground">{t('msg.loading')} {scan.classified.toLocaleString(l1Lang.code)}/{scan.total.toLocaleString(l1Lang.code)}</Text>
           </View> : scan.error ? <View className="items-center gap-2 py-4">
             <Text className="text-muted-foreground">{t('error.something_went_wrong')}</Text>
             <Button variant="outline" onPress={scan.retry}><Text className={buttonTextClass('outline')}>{t('action.retry')}</Text></Button>

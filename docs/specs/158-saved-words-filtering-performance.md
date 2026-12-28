@@ -4,7 +4,7 @@
 
 - **Spec ID**: SPEC-158
 - **Feature**: Exact saved-entry metadata filters, pagination, and lightweight metadata-first loading
-- **Status**: local correctness baseline implemented (included in internal TestFlight build 76 source); performance audit complete; proposed metadata index pending design approval, implementation and release verification
+- **Status**: local metadata-index implementation and synthetic + physical route verification complete; performance targets partially met; production release pending
 - **Created**: 2026-12-27
 - **ROADMAP Phase**: Phase 4: Dictionary
 - **Related**: [ARCH-014 — Saved Words data flow](../arch/014-saved-words-data-flow.md), [SPEC-034 — Row-level storage and snapshots](034-saved-words-supabase-migration.md), [SPEC-124 — Vocabulary level bands](124-word-frequency-bands.md), [SPEC-126 — Word List](126-word-list.md), [SPEC-137 — Offline vocabulary levels](137-offline-word-frequency-bands.md), [SPEC-149 — Search and filter fields](149-consistent-search-fields.md), [SPEC-153 — Navigable saved-word contexts](153-saved-word-context-sources.md).
@@ -21,10 +21,10 @@ offline behavior, and absence-versus-unresolved distinctions.
 
 This spec consolidates the owner-approved filtering correctness baseline and
 the December 27 performance audit originally recorded in ARCH-014 and
-SPEC-034 (commit c0c59f98c). It does not change code, data, migrations or
-deployment status. The proposed metadata index is **not implemented** by
-this documentation move. Define the exact API/storage/version contract and
-obtain owner approval before that architecture is implemented.
+SPEC-034 (commit c0c59f98c). The original documentation move did not change code, data or release state.
+The owner subsequently approved the local-first design on 2026-12-27;
+local implementation now follows the contract in §4. No production release or database
+migration is authorized by this decision.
 
 | Governing document | Verdict / scope |
 | --- | --- |
@@ -43,15 +43,14 @@ Extension-originated saves retain existing roster, metadata and sync semantics.
 
 ### Status and remaining work
 
-| Work item | Status as of this specification move | Remaining work |
+| Work item | Implemented / verified locally | Remaining work |
 | --- | --- | --- |
-| Exact POS/level filters, Unknown vs unavailable, text/date intersection, bounded scanning, and paging/reset/cancellation | **Implemented** in web/native correctness baseline, commit `04f577bce`; internal TestFlight build 76 source includes that commit. | Preserve these behaviors with the new index; no need to reimplement the correctness fix. |
-| Current metadata path audit, separate from rich card hydration | **Complete.** Audit commit `c0c59f98c`; 4,000-row synthetic and local SQL-only payload measurements in §3; 22 focused baseline tests passed. | Record physical-device and end-to-end network baselines, not yet measured. |
-| POS metadata without full definitions | **Not implemented.** Current metadata lookup transports full entries then discards display payload; current native path parses full entry JSON. | Design/implement a bounded exact-entry projection through Flask or local SQLite that yields POS without rich definition hydration. |
-| Level metadata loading independent of POS/full definitions | **Not implemented.** Level enrichment currently follows entry construction on web and offline dictionary lookup on native. | Design/implement a minimal versioned level query/sidecar projection; retain canonical curriculum priority, band/ladder and eligibility logic. Measure its cost separately from POS and card hydration. |
-| Compact metadata index and cold/warm population | **Proposed, not implemented.** | Obtain approval for the API/cache choice and contract (§4), then implement scoped derived index, version invalidation, bounded reconciliation, progress and pagination before card hydration. |
-| New-index performance, correctness and parity acceptance suite | **Pending.** Existing tests prove baseline only, not proposed index. | Execute all §4 acceptance gates: 4,000 and 50,000-word fixtures, sparse/empty searches, multi-filter and legacy/offline edge cases, request and payload budgets, no invisible rich-card or paid enrichment. |
-| Physical web/mobile verification and release | **Pending for the proposed index.** | Measure actual device, network, memory and scroll behavior, verify identical results across platforms, then release only after approval. This document neither demonstrates nor authorizes a production rollout. Internal build 76 ancestry does not establish web/public-store release state. |
+| Exact POS/level filters, Unknown vs unavailable, text/date intersection, paging/reset/cancellation | Correctness baseline `04f577bce` in internal build 76 source; current index preserves this and normalizes actual short Spanish `det` tags. | Public release verification. |
+| Original metadata path audit | Complete, commit `c0c59f98c`, retained in §3. | Do not compare modeled network RTT with measured current UI latency as if identical tests. |
+| POS and level metadata without rich card hydration | Flask exact-ID projection `3ec7641`; native installed dictionary/sidecar projection `e10072646`. Independent field availability; level eligibility and canonical scales preserved. | Local physical offline-installed-dictionary verification deferred if dictionary absent; continue measuring per-path cost. |
+| Compact metadata index and background population | Shared coordinator + IndexedDB/native SQLite, scoped exact-ID/version, bounded 512×2, owner/logout cleanup, no new Supabase schema, progress and first-page-before-full-completion. | Verify production version/rollout and native durable storage with actual installed dataset; no real account data used for local testing. |
+| Performance, completeness and parity acceptance | 4,000-row real local dictionary fixture on Brave and physical iPad 10, warm/exhaustion, 50,000-row warm synthetic stress, targeted tests. | Cold sparse Brave and some device/render measurements above aspirational p95 thresholds. Real deployed network and memory measurements/p95 not established. |
+| Release | Local commits only; no feature deployment or app-store release. | Explicit owner release approval and post-release smoke checks. |
 
 ## 2. Existing owner-approved filter semantics (2026-12-27)
 
@@ -164,12 +163,12 @@ measured in this audit.
 
 ## 4. Proposed Saved Words metadata index (2026-12-27)
 
-**Status: proposed for owner review, not implemented.** The performance audit
+**Status: owner-approved local-first implementation (2026-12-27), locally implemented and tested.** The performance audit
 in §3 confirms that the 16-record sequential correctness scan in build 76 is slow
 for sparse Spanish Determiner and zero-match filters. Preserve its strict
 Unknown semantics and existing row-sync contract while removing full-card
-hydration from metadata selection. No migration, new endpoint, production
-rollout, or persistent store choice is approved by this document.
+hydration from metadata selection. The owner approved the additive metadata endpoint and local derived storage,
+not a migration or production rollout.
 
 ### Recommended architecture
 
@@ -177,9 +176,10 @@ rollout, or persistent store choice is approved by this document.
    saved-word identity, forms, first-save date, text/context, sync/tombstone,
    SRS and sorting logic authoritative. Build a lightweight owner/account
    (including anonymous namespace), exact L2 and saved-ID scoped projection
-   containing only ID, first-save date, normalized POS, proficiency levels
+   containing only ID, normalized POS, proficiency levels
    (scale/value/numeric, curriculum/provisional source), exact resolution
-   state and dataset versions. POS/level state explicitly distinguishes
+   state and dataset versions; first-save date is read directly from the
+   authoritative roster rather than duplicated into the index. POS/level state explicitly distinguishes
    not-yet-loaded, resolved with assigned values, resolved with no applicable
    value, and unavailable/stale/error. If the same exact entry lacks POS or
    level it belongs under the corresponding Unknown filter; unavailable
@@ -235,16 +235,56 @@ rollout, or persistent store choice is approved by this document.
    invisible cards merely to classify candidates. Reuse current exact-ID
    display caches where possible. Do not alter Review or quiz hydration.
 
-**Decision requested before implementation:** agree on a bounded additive
-Flask metadata projection and persistent local derived cache versus a purely
-server-side per-owner index. The local-first option is recommended because
-the entire saved roster is already local, supports anonymous and offline
-sessions, avoids a Supabase schema/backfill, preserves existing CRUD and
-reduces unnecessary work across filters/L1 changes. A server-side per-owner
-materialized index would help extremely large cloud-only rosters but adds
-RLS, privacy, invalidation and synchronization complexity. Decide exact
-contract, storage/retention limits, version source and fallback semantics in
-the next design pass; a new API or data storage choice requires approval.
+### Approved contract and cache boundary
+
+Owner selected the local-first design instead of a server-side per-owner
+materialized index. No Supabase schema/backfill or extra authoritative user
+records. A versioned lightweight projection remains separate from rich-entry
+caches: **POS availability and level availability are independent**. An exact
+entry may have verified POS while an outdated or missing level sidecar cannot
+verify levels; the POS filter can still use it, but a level filter (including
+Unknown) excludes the unresolved level. Missing fields on a confirmed
+available exact metadata projection mean genuinely unassigned, not absent
+query results.
+
+- Flask `GET /dictionary/saved-word-metadata-version?l2=…` returns an opaque
+  current dictionary/band/normalization version. `POST /dictionary/saved-word-metadata`
+  accepts one L2, at most 512 exact saved IDs with up to two bounded head
+  aliases each, optional version; returns `{version,results}` mapping the
+  requested IDs to minimal POS/level metadata or explicit null (unresolved).
+  Include no definitions, translations, context text, user IDs or rich
+  content. Old servers without the route may use the original bounded
+  16-ID SQL-only fallback; never route to AI or per-word retry.
+- Validate remote version when entering the page; coalesce short-lived
+  version checks within a session (60-second token cache; long-lived mounted
+  page rechecks every five minutes). A warm filter against an already
+  validated index requires zero metadata batches. Cache only resolved
+  metadata by owner (or anonymous device namespace), exact L2, version and
+  saved ID, independent of display L1. On native combine installed dictionary
+  and sidecar validation with remote version where available. Offline use
+  matching installed metadata; do not treat an unverified old remote
+  version as current. An absent version endpoint keeps the existing session
+  fallback but does not certify durable entries.
+- Web IndexedDB and native app-local SQLite hold the compact derived index
+  only. Do not persist reportable missing/failed/unresolved lookups; retry
+  them on the next demand/version. Reconcile live roster IDs, prune removed
+  IDs, account-switch/logout/clear-all purge or scope invalidation. Cap
+  web persisted data to the supported 50,000-row stress roster per language;
+  native SQLite rows remain proportional to the current saved roster;
+  unavailable local storage uses session memory safely.
+- Backfill bounded chunks of up to 512 candidates, at most two concurrent
+  requests, low priority unfiltered, prioritize currently selected text/date
+  candidates. Do not block unfiltered card rendering. While selecting
+  metadata, avoid mounting partial out-of-order matching pages: hold the
+  completed prefix or loading state until each requested page is verified.
+  Publish progress/unavailable counts separately, reset page on filter or
+  owner/L2 changes, reconcile roster changes, and never classify unresolved
+  as Unknown. While unfiltered, retain completed chunks in memory/durable
+  storage and publish after background completion, avoiding eight full-list
+  rerenders. A warm selection immediately reads completed chunks.
+  Seed exact saved AI snapshots; ordinary unversioned rich caches are not
+  allowed to certify current metadata across dataset changes. The legacy
+  fallback can reuse its already-exact cache hits as before.
 
 ### Performance and correctness acceptance gates
 
@@ -281,6 +321,52 @@ the next design pass; a new API or data storage choice requires approval.
   the exact same matching IDs, order, unresolved counts and continuation on
   web/native. No personal record modification is needed for QA.
 
-## 5. Documentation and release boundary
+## 5. Local implementation and verification (2026-12-27)
 
-The December 27 audit is preserved unchanged in substance from ARCH-014 / SPEC-034. This spec is the governing source for any future filtering or metadata-loading change. Actual implementation and physical-device validation require a separate docs-first change item and release approval.
+Backend committed `3ec764185b92437ba0f8c0ae2f50b88a8431b689`; native projection
+and SQLite adapter committed `e100726466f81af20ee15460850ba2a56123e578`.
+The shared coordinator and page integrations implement the approved contract
+without a server-side user-data migration. The SQL query plan uses the exact
+dictionary composite primary-key index (language, ID); the opaque version is
+based on current dictionary/band input tokens.
+
+**Local synthetic and physical evidence (no real learner records):**
+
+| Test | Observed result |
+| --- | --- |
+| Backend public Spanish dictionary projection, 4,000 exact entries | Eight calls of up to 512; ~1.84 s sequential local SQL/projection time; 408 KB raw for the public sample. No full definitions returned. |
+| Shared mock-transport coordinator, 4,000, 2% sparse | First 48 and exhaustion to 80 correct; eight requests, maximum two in flight; ~66 ms cold+exhaustion mock and ~56 ms warm reopen, **not** network or physical UI measurement. Warm reopen zero metadata batches, including initial auth hydration. |
+| 50,000-row warm compact projection stress | First 48 sparse plus confirmed-zero exhaustive scan ~11–13 ms p95 across ten local runs; no metadata network or card hydration. |
+| Physical iPad 10, actual native Saved Words screen, public Spanish fixture | Cold initial selected Conjunction: first complete 48 in 1.496 s (2,560 candidates classified); full 4,000 in 2.069 s, eight calls. Warm continuation 48→80 with zero additional requests. Warm Determiner 37 in 329 ms, confirmed-zero Verb in 101 ms, independent CEFR B1 level 6 in 369 ms: zero additional calls. Previous cold unfiltered full background 4.164 s; different UI starting conditions, not a direct speedup measurement. |
+| Real Brave on Mac mini, actual Saved Words route, isolated anonymous fixture | Cold sparse Conjunction displayed first 48 in 3.436 s including interaction/poll; continuation to 80 ~940 ms. Cold confirmed-zero over 4,000: 1.990 s selection→DOM. Eight actual SQL-only metadata requests, 572,878 raw response bytes (29,020 encoded wire bytes). |
+| Brave warm and durable reopen | Settled warm Determiner 37: 35 ms selection→DOM; zero metadata requests, six visible rich calls all matching. Durable reload warm 146 ms; 4,000 IndexedDB rows, zero metadata batches. Interaction/poll timings on earlier warm transition were 316 ms (Determiner), 226 ms (zero Particle), so not all UI paths achieve 100 ms. |
+
+Physical fixtures used actual route/screen with synthetic roster IDs sourced
+from the public local Spanish dictionary; the iPad fixture isolated its
+in-memory index from the actual account's SQLite and made rich-card refresh
+a bounded no-op. The native SQLite version/ownership/pruning and offline
+partial-metadata path were tested with targeted fixtures; do not equate
+those with actual installed-dictionary/device persistence verification.
+Brave used a temporary isolated local profile and allowed local SQL-only
+metadata and exact English card fetches; no actual learner data, paid AI or
+external requests. Initial unfiltered visible-card queues can drain during
+filter changes: those existing requests are not metadata classification,
+and unmounted cards ignore their result. A controlled settled warm filter
+proved no new nonmatching rich retrieval. Any production rollout requires
+separate approval.
+
+The <2 s cold and <100 ms warm gates are aspirational p95 end-to-end targets
+on a defined 80 ms RTT link. Local iPad first page and Brave zero match
+approached/met the single-measurement cold threshold; Brave sparse first
+page and some warm rendered UI measurements did not. Indexed SQL, bounded
+transport and compact metadata remove the earlier 150–250-request cascade,
+but actual card composition, browser dev rendering, the remaining four
+bounded HTTP rounds and persistence incur measurable cost. Warm pure
+selection is fast; full device/network/memory p95 and potential additional
+render/virtualization refinement remain release follow-up. Do not infer
+production latency improvements from different starting conditions or
+modeled RTT alone.
+
+## 6. Documentation and release boundary
+
+The December 27 audit is preserved unchanged in substance from ARCH-014 / SPEC-034. This spec is the governing source for any future filtering or metadata-loading change. The implementation and local physical validation are recorded above. Production rollout remains separate and requires release approval.

@@ -97,6 +97,7 @@ interface SavedWordsContextValue {
   cloudHydrated: boolean;
   /** Only an owner-confirmed hydration yields a reliable collection total. */
   collectionCountReady: boolean;
+  metadataOwnerScope: string | null;
   saveWord: (l2Code: string, meta: SavedWordMeta) => Promise<void>;
   rememberEntrySnapshot: (l2: string, id: string, snapshot: SavedEntrySnapshot) => void;
   removeWord: (l2Code: string, wordId: string) => Promise<void>;
@@ -605,8 +606,10 @@ export function SavedWordsProvider({ children }: { children: ReactNode }) {
 
   const collectionCountReady = Boolean(loaded && !loading && user?.id && prevUserIdRef.current === user.id && collectionCountOwner.current === user.id);
 
+  const metadataOwnerScope = loaded && !loading && prevUserIdRef.current === (user?.id ?? null)
+    ? user?.id ? 'account:' + user.id : 'anonymous' : null;
   return (
-    <SavedWordsContext.Provider value={{ savedWords, loaded, cloudHydrated, collectionCountReady, saveWord, rememberEntrySnapshot, removeWord, hasWord, clearAll, refreshEntry, getPendingPutWordIds }}>
+    <SavedWordsContext.Provider value={{ savedWords, loaded, cloudHydrated, collectionCountReady, metadataOwnerScope, saveWord, rememberEntrySnapshot, removeWord, hasWord, clearAll, refreshEntry, getPendingPutWordIds }}>
       {children}
     </SavedWordsContext.Provider>
   );

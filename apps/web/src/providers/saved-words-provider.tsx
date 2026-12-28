@@ -11,6 +11,7 @@ interface SavedWordsContextValue {
   cloudHydrated: boolean;
   /** Only an owner-confirmed hydration yields a reliable collection total. */
   collectionCountReady: boolean;
+  metadataOwnerScope: string | null;
   saveWord: (l2Code: string, word: SavedLexicalItemRecord) => void;
   rememberEntrySnapshot: (l2: string, id: string, snapshot: SavedEntrySnapshot) => void;
   removeSavedWord: (l2Code: string, wordId: string) => void;

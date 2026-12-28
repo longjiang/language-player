@@ -24,7 +24,8 @@ legacy read/write behavior until migration is applied.
 The filtering/loading performance audit, owner-approved exact filter
 semantics and proposed lightweight metadata-index architecture now live in
 [SPEC-158](158-saved-words-filtering-performance.md), the dedicated governing
-spec. The index remains proposed, not implemented. SPEC-034 continues to
+spec. The metadata index is implemented locally; release status and remaining
+performance gates are recorded there. SPEC-034 continues to
 govern authoritative saved-word row storage, sync/tombstones and the durable
 AI definition snapshot above; neither the proposal nor its documentation
 move changes that contract.

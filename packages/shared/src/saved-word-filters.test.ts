@@ -10,6 +10,11 @@ const filter = (params: Partial<typeof EMPTY_SAVED_WORD_FILTERS>, date = today, 
   matchSavedWordFilters({ ...EMPTY_SAVED_WORD_FILTERS, ...params }, 'es', date, e, now);
 
 describe('saved-word metadata filters', () => {
+  it('maps actual short dictionary POS tags including Spanish det',()=>{
+    expect(filter({pos:'determiner'},today,{...entry,part_of_speech:'det'}).matches).toBe(true);
+    expect(filter({pos:'other'},today,{...entry,part_of_speech:'det'}).matches).toBe(false);
+    expect(filter({pos:'conjunction'},today,{...entry,part_of_speech:'conj'}).matches).toBe(true);
+  });
   it('keeps unfiltered rows and does not count unknown metadata without a filter', () => {
     expect(hasSavedWordFilters(EMPTY_SAVED_WORD_FILTERS)).toBe(false);
     expect(filter({})).toEqual({ matches: true, unknown: false });

@@ -394,11 +394,14 @@ export function useSavedWords() {
   const collectionCountReady = Boolean(loaded && cloudHydrated && status === 'authenticated' && countOwner &&
     prevUserIdRef.current === countOwner && hydratedUserId.current === countOwner);
 
+  const metadataOwnerScope = loaded && status !== 'loading' && prevUserIdRef.current === (countOwner ?? null)
+    ? countOwner ? 'account:' + countOwner : 'anonymous' : null;
   return {
     savedWords,
     loaded,
     cloudHydrated,
     collectionCountReady,
+    metadataOwnerScope,
     saveWord,
     rememberEntrySnapshot,
     removeSavedWord,

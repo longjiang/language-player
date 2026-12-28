@@ -27,12 +27,12 @@ import { SavedWordEntryCard } from '@/components/dictionary/saved-word-entry-car
 import { WordList } from '@/components/dictionary/word-list';
 import { setWordListNav, savedWordToNavItem, buildEntryRouteWithList } from '@/lib/word-list-navigation';
 import { decomposeWordId, resolveSavedEntrySnapshot, WORD_LIST_POS_KEYS, EMPTY_SAVED_WORD_FILTERS, hasSavedWordFilters, savedWordLevelOptions, SAVED_WORD_UNKNOWN_LEVEL, SAVED_WORD_UNKNOWN_POS, type SavedWordFilters } from '@langplayer/shared';
-import type { DictionaryEntry, SavedLexicalItemRecord } from '@langplayer/shared';
+import type { SavedLexicalItemRecord } from '@langplayer/shared';
 import { normalizeInstances } from '@/hooks/use-saved-words';
 import { useSrs } from '@/providers/srs-provider';
-import { useSavedWordFilterScan } from '@/hooks/use-saved-word-filter-scan';
+import { webSavedWordMetadataStore } from '@/lib/saved-word-metadata-index';
 import { PYTHON_API_URL } from '@/lib/api-url';
-import { cachedSavedWordFilterEntry, fetchSavedWordFilterMetadata } from '@langplayer/utils';
+import { fetchSavedWordFilterMetadata, fetchSavedWordMetadataVersion, fetchExactSavedWordMetadata, savedWordFilterMetadata, useSavedWordMetadataIndex } from '@langplayer/utils';
 import { getSrsReviewStatus } from '@langplayer/utils';
 import type { SrsReviewStatus } from '@langplayer/utils';
 import { log } from '@/lib/logger';
@@ -53,7 +53,7 @@ const STORAGE_KEY = 'zthSavedWords';
  */
 export default function SavedWordsPage() {
   const { l1, l2 } = useLanguage();
-  const { savedWords, getSavedWords, clearSavedWords, loaded } = useSavedWordsContext();
+  const { savedWords, getSavedWords, clearSavedWords, loaded, metadataOwnerScope } = useSavedWordsContext();
   const router = useRouter();
   const t = useT();
   // The shared shell SRS store (ADR-0064) supplies every card's status: this
@@ -62,11 +62,6 @@ export default function SavedWordsPage() {
   const { getCard } = useSrs();
 
   const [filterText, setFilterText] = useState('');
-  const [resolvedEntries, setResolvedEntries] = useState<Record<string, DictionaryEntry>>({});
-  const onEntryResolved = useCallback((id: string, entry: DictionaryEntry) => {
-    const key = l2.code + ':' + l1.code + ':' + id;
-    setResolvedEntries(prev => prev[key] === entry ? prev : { ...prev, [key]: entry });
-  }, [l1.code, l2.code]);
   const [filters, setFilters] = useState<SavedWordFilters>(EMPTY_SAVED_WORD_FILTERS);
   const [filterOpen, setFilterOpen] = useState(false);
   const [actionsOpen, setActionsOpen] = useState(false);
@@ -110,15 +105,21 @@ export default function SavedWordsPage() {
   const toCandidate = useCallback((w: SavedLexicalItemRecord) => ({
     id: w.id, forms: [...w.forms, w.context?.form ?? ''],
   }), []);
-  const getMetadata = useCallback((w: SavedLexicalItemRecord) =>
-    resolvedEntries[l2.code + ':' + l1.code + ':' + w.id] ??
-    resolveSavedEntrySnapshot(w.id, l2.code, w.entrySnapshot)?.entry ??
-    cachedSavedWordFilterEntry(toCandidate(w), l2.code),
-  [l1.code, l2.code, resolvedEntries, toCandidate]);
+  const seed = useCallback((w: SavedLexicalItemRecord) => {
+    const entry=resolveSavedEntrySnapshot(w.id,l2.code,w.entrySnapshot)?.entry;
+    return entry?savedWordFilterMetadata(entry):undefined;
+  },[l2.code]);
   const getDate = useCallback((w: SavedLexicalItemRecord) => w.date, []);
-  const resolveBatch = useCallback((batch: Parameters<typeof fetchSavedWordFilterMetadata>[0], signal: AbortSignal) =>
-    fetchSavedWordFilterMetadata(batch, l2.code, PYTHON_API_URL, signal), [l2.code]);
-  const scan = useSavedWordFilterScan(candidates, filters, l2.code, l2.code + ':' + l1.code, filterText, getMetadata, getDate, toCandidate, resolveBatch);
+  const loadVersion=useCallback(async(signal:AbortSignal,force:boolean)=>{
+    const version=await fetchSavedWordMetadataVersion(l2.code,PYTHON_API_URL,signal,fetch,force);
+    return version?{key:version,durable:true,batchSize:512,remoteVersion:version}:
+      {key:'legacy-session',durable:false,batchSize:16,fallback:true};
+  },[l2.code]);
+  const resolveBatch=useCallback((batch:Parameters<typeof fetchSavedWordFilterMetadata>[0],version:import('@langplayer/utils').SavedWordMetadataVersion,signal:AbortSignal)=>
+    version.remoteVersion?fetchExactSavedWordMetadata(batch,l2.code,PYTHON_API_URL,version.remoteVersion,signal):
+      fetchSavedWordFilterMetadata(batch,l2.code,PYTHON_API_URL,signal),[l2.code]);
+  const scan=useSavedWordMetadataIndex({roster:allWords,candidates,filters,l2:l2.code,owner:metadataOwnerScope,search:filterText,
+    seed,getDate,toCandidate,loadVersion,resolveBatch,store:webSavedWordMetadataStore});
   const { words, unknownCount } = scan;
   const moreRef = useRef<HTMLDivElement>(null);
   const loadMoreRef = useRef(scan.loadMore);
@@ -266,7 +267,7 @@ export default function SavedWordsPage() {
               </PopoverContent>
             </Popover>
           </div>
-          {scan.unavailableCount > 0 && <p className="mb-4 text-sm text-muted-foreground" role="status">{t('msg.saved_words_filter_unavailable')}</p>}
+          {scan.unavailableCount > 0 && <p className="mb-4 text-sm text-muted-foreground" role="status">{t('msg.saved_words_filter_unavailable')} ({scan.unavailableCount.toLocaleString(l1.code)})</p>}
           {unknownCount > 0 && <p className="mb-4 text-sm text-muted-foreground" role="status">{t('msg.saved_words_unclassified')}</p>}
           <Dialog open={filterOpen} onOpenChange={setFilterOpen}>
             <DialogContent>
@@ -302,7 +303,6 @@ export default function SavedWordsPage() {
                 l2Code={l2.code}
                 srsStatusByWordId={srsStatusByWordId}
                 onWordClick={handleWordClick}
-                onEntryResolved={onEntryResolved}
               />
             )}
 
@@ -314,7 +314,6 @@ export default function SavedWordsPage() {
                 l2Code={l2.code}
                 srsStatusByWordId={srsStatusByWordId}
                 onWordClick={handleWordClick}
-                onEntryResolved={onEntryResolved}
               />
             )}
 
@@ -324,7 +323,7 @@ export default function SavedWordsPage() {
               </div>
             )}
           </div>
-          {scan.loading && <div className="flex items-center justify-center gap-2 py-4 text-muted-foreground" role="status"><Loader2 className="h-4 w-4 animate-spin" />{t('msg.loading')}</div>}
+          {scan.loading && <div className="flex items-center justify-center gap-2 py-4 text-muted-foreground" role="status"><Loader2 className="h-4 w-4 animate-spin" />{t('msg.loading')} {scan.classified.toLocaleString(l1.code)}/{scan.total.toLocaleString(l1.code)}</div>}
           {scan.error && <div className="flex flex-col items-center gap-2 py-4 text-sm text-muted-foreground" role="status">
             <p>{t('error.something_went_wrong')}</p>
             <Button variant="outline" onClick={scan.retry}>{t('action.retry')}</Button>
@@ -366,7 +365,6 @@ function SavedWordGroup({
   l2Code,
   srsStatusByWordId,
   onWordClick,
-  onEntryResolved,
 }: {
   label: string;
   words: SavedLexicalItemRecord[];
@@ -374,7 +372,6 @@ function SavedWordGroup({
   l2Code: string;
   srsStatusByWordId: Map<string, SrsReviewStatus>;
   onWordClick: (word: SavedLexicalItemRecord) => void;
-  onEntryResolved: (id: string, entry: DictionaryEntry) => void;
 }) {
   return (
     <WordList
@@ -392,7 +389,6 @@ function SavedWordGroup({
           l2Code={l2Code}
           srsStatus={srsStatusByWordId.get(word.id)}
           onClick={() => onWordClick(word)}
-          onEntryResolved={onEntryResolved}
         />
       ))}
     </WordList>
