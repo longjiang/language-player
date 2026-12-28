@@ -39,6 +39,9 @@ function SignedInForm({ owner, l1, extension, extensionVersion }: {
   owner: string; l1: string; extension: boolean; extensionVersion?: string;
 }) {
   const t = useT();
+  // SPEC-156: independently release multipart intake only after its backend migration.
+  const screenshotsEnabled = process.env.NEXT_PUBLIC_SUPPORT_SCREENSHOTS_ENABLED === '1' ||
+    (process.env.NODE_ENV === 'development' && process.env.NEXT_PUBLIC_SUPPORT_SCREENSHOTS_ENABLED !== '0');
   const [draft, setDraft] = useState<SupportFeedbackDraft>(emptyDraft);
   const [result, setResult] = useState<SupportSubmitResult | null>(null);
   const [busy, setBusy] = useState(false);
@@ -71,7 +74,7 @@ function SignedInForm({ owner, l1, extension, extensionVersion }: {
   async function selectScreenshots(event: React.ChangeEvent<HTMLInputElement>) {
     const files = Array.from(event.target.files ?? []);
     event.target.value = '';
-    if (!files.length || preparing.current || flight.current) return;
+    if (!screenshotsEnabled || !files.length || preparing.current || flight.current) return;
     preparing.current = true;
     setLoadingScreenshots(true); setScreenshotFailed(false);
     try {
@@ -103,7 +106,7 @@ function SignedInForm({ owner, l1, extension, extensionVersion }: {
     setBusy(true);
     setResult(null);
     const response = await submitSupportFeedback(
-      (url, init) => authenticatedFetch(url, init, owner), PYTHON_API_URL, id.current, draft, context, controller.signal, shots.current,
+      (url, init) => authenticatedFetch(url, init, owner), PYTHON_API_URL, id.current, draft, context, controller.signal, screenshotsEnabled ? shots.current : [],
     );
     if (!controller.signal.aborted) {
       setBusy(false);
@@ -148,7 +151,7 @@ function SignedInForm({ owner, l1, extension, extensionVersion }: {
           className="min-h-28 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground focus-visible:outline focus-visible:outline-ring"
           value={draft.description} maxLength={SUPPORT_DESCRIPTION_LIMIT}
           onChange={e => setDraft(p => ({ ...p, description: e.target.value }))} required />
-        <div className="space-y-2">
+        {screenshotsEnabled && <div className="space-y-2">
           <label htmlFor="support-screenshots" className="block text-sm font-medium">{t('label.support_screenshots')} ({screenshots.length}/{SUPPORT_SCREENSHOT_MAX_COUNT})</label>
           <p className="text-xs text-muted-foreground">{t('msg.support_screenshot_hint')}</p>
           <div className="flex flex-wrap gap-3">
@@ -162,7 +165,7 @@ function SignedInForm({ owner, l1, extension, extensionVersion }: {
             aria-label={t('action.add_support_screenshots')} disabled={loadingScreenshots || screenshots.length >= SUPPORT_SCREENSHOT_MAX_COUNT} onChange={selectScreenshots} />
           {loadingScreenshots && <p role="status">{t('msg.loading')}</p>}
           {screenshotFailed && <p role="alert" className="text-sm text-destructive">{t('msg.support_screenshot_invalid')}</p>}
-        </div>
+        </div>}
       </fieldset>
       <p className="text-xs text-muted-foreground">{t('label.support_context')}: {Object.values(context).filter(Boolean).join(' · ')}</p>
       {result && !result.ok && <p role="alert" className="text-sm text-destructive">

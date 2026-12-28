@@ -18,7 +18,7 @@ describe('Support feedback web form', () => {
     mocks.session = { status: 'authenticated', data: { user: { id: 'fixture-owner' } } };
     mocks.fetch.mockReset();
   });
-  afterEach(cleanup);
+  afterEach(() => { cleanup(); vi.unstubAllEnvs(); });
   it('keeps anonymous support available and preserves extension parameters after sign-in', () => {
     mocks.session = { status: 'unauthenticated', data: null };
     render(<SupportFeedbackForm l1="en" extension extensionVersion="1.0.110.278" />);
@@ -39,6 +39,12 @@ describe('Support feedback web form', () => {
     expect(JSON.parse(init.body).context).toMatchObject({ platform: 'extension', version: '1.0.110.278' });
     expect(init.body).not.toContain('fixture-owner');
   });
+  it('keeps screenshot selection hidden until the independently approved backend release', () => {
+    vi.stubEnv('NEXT_PUBLIC_SUPPORT_SCREENSHOTS_ENABLED','0');
+    render(<SupportFeedbackForm l1="en" extension={false} />);
+    expect(screen.queryByLabelText('action.add_support_screenshots')).toBeNull();
+    expect(screen.getByRole('button',{name:'action.send'})).toBeTruthy();
+  });
   it('keeps draft on failed send and reuses its ID when retried', async () => {
     mocks.fetch.mockResolvedValueOnce(new Response(null,{status:500}))
       .mockResolvedValueOnce(new Response(JSON.stringify({ receiptId }),{status:200}));
@@ -52,6 +58,7 @@ describe('Support feedback web form', () => {
     expect(mocks.fetch.mock.calls[0]![1].body).toBe(mocks.fetch.mock.calls[1]![1].body);
   });
   it('previews, removes and uploads only selected screenshots, retaining them on failure', async () => {
+    vi.stubEnv('NEXT_PUBLIC_SUPPORT_SCREENSHOTS_ENABLED','1');
     const part = new Blob(['test image'], { type:'image/jpeg' });
     const shot = { part, byteSize:part.size, preview:'blob:private-one' };
     const removed = {...shot,preview:'blob:private-two'};

@@ -547,7 +547,7 @@ database, then deploy the compatible Flask revision with its verified
 patched FFmpeg binary. Existing JSON clients remain compatible. Check the
 production multipart gate with synthetic authorized fixtures only after
 explicit release approval, and check published privacy copy covers optional
-support evidence and account-linked retention. Deploy web/admin and mobile
+support evidence and account-linked retention. Keep screenshot selection disabled by default in production web builds until the backend release is approved and verified. Set NEXT_PUBLIC_SUPPORT_SCREENSHOTS_ENABLED=1 only for that release; normal JSON reports remain available. Deploy web/admin and mobile
 separately; disable attachment intake before rolling back to a backend that
 only supports JSON, and never delete a populated attachment table during rollback.
 
