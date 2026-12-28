@@ -140,16 +140,18 @@ export function PricingSection({ refreshed = false }: { refreshed?: boolean }) {
             </p>
           </div>
         )}
-        <div className="mt-6 grid gap-4 md:grid-cols-[1fr_1.5fr]">
-          <article className="flex min-w-0 flex-col rounded-2xl border border-border bg-card p-5 sm:p-7">
+        <div className="mt-6 grid gap-4 md:grid-cols-[1fr_1.5fr] md:grid-rows-[1fr_auto_auto]">
+          <article className="flex min-w-0 flex-col rounded-2xl border border-border bg-card p-5 sm:p-7 md:row-span-3 md:grid md:[grid-template-rows:subgrid]">
+            <div>
             <h3 className="text-xl font-semibold">{t('label.free_user')}</h3>
             <div className="my-4 text-4xl font-extrabold tabular-nums" dir="ltr">US$0</div>
             <p className="text-sm text-muted-foreground">{t('pricing.feature_transcripts')}: {t('pricing.free_transcripts')}<br />{t('pricing.feature_word_examples')}: {t('pricing.free_word_examples')}</p>
-            <div className="flex-1" />
-            <Link href="/register" prefetch={false} className="mt-6 inline-flex min-h-11 items-center justify-center rounded-lg bg-primary px-4 py-3 text-center font-semibold text-primary-foreground hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-ring">{t('landing.get_started')}</Link>
-            <p className="mt-3 text-sm leading-relaxed text-muted-foreground">{t('landing.trial_included')}</p>
+            </div>
+            <Link href="/register" prefetch={false} className="mt-6 inline-flex min-h-11 items-center justify-center rounded-lg bg-primary px-4 py-3 text-center font-semibold text-primary-foreground hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-ring md:mt-0">{t('landing.get_started')}</Link>
+            <p className="mt-3 text-sm leading-relaxed text-muted-foreground md:mt-0">{t('landing.trial_included')}</p>
           </article>
-          <article className="flex min-w-0 flex-col rounded-2xl border border-primary/45 bg-card p-5 shadow-lg sm:p-7">
+          <article className="flex min-w-0 flex-col rounded-2xl border border-primary/45 bg-card p-5 shadow-lg sm:p-7 md:row-span-3 md:grid md:[grid-template-rows:subgrid]">
+            <div>
             <h3 className="text-xl font-semibold">{t('label.pro')}</h3>
             <p className="mt-2 font-medium text-muted-foreground">{t('landing.pro_all_languages')}</p>
             <div className="mt-4 grid gap-3 sm:grid-cols-3">
@@ -168,9 +170,9 @@ export function PricingSection({ refreshed = false }: { refreshed?: boolean }) {
                 );
               })}
             </div>
-            <div className="flex-1" />
-            <Link href={upgradeHref} prefetch={false} className="mt-6 inline-flex min-h-11 items-center justify-center rounded-lg bg-warm-500 px-4 py-3 text-center font-bold text-black hover:bg-warm-400 focus-visible:ring-2 focus-visible:ring-ring">{t('action.go_pro')}</Link>
-            <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
+            </div>
+            <Link href={upgradeHref} prefetch={false} className="mt-6 inline-flex min-h-11 items-center justify-center rounded-lg bg-warm-500 px-4 py-3 text-center font-bold text-black hover:bg-warm-400 focus-visible:ring-2 focus-visible:ring-ring md:mt-0">{t('action.go_pro')}</Link>
+            <p className="mt-3 text-sm leading-relaxed text-muted-foreground md:mt-0">
               {t('msg.money_back_guarantee')}{' '}
               <Link href="/support" prefetch={false} className="font-medium text-primary underline underline-offset-2">{t('action.contact_us')}</Link>
             </p>
