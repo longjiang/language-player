@@ -5,8 +5,9 @@
 - **Spec ID**: SPEC-157
 - **Feature**: Crash-safe, cross-device study intervals (web, mobile, extension)
 - **Status**: implemented; collection and reset schema migrated, production Flask
-  and internal TestFlight 3.36.1 (77) live; owner-only production activation
-  verified; general activation authorized, pending privacy-notice publication
+  and internal TestFlight 3.36.1 (77) live; privacy notice published and
+  collection/measured reset enabled for all compatible authenticated clients.
+  Public feature-client releases remain separate.
 - **Created**: 2026-12-27
 - **ROADMAP Phase**: Cross-cutting learning progress and analytics
 - **See also**: [SPEC-039 — Database migration](039-full-database-migration-supabase.md),
@@ -942,5 +943,35 @@ and owner-scoped authorization/RLS. No other web, extension, Android or
 public App Store changes are implied. The public notice describes the actual
 data handling, not a guarantee of legal compliance; review any future new
 purpose or disclosure separately and give users clear notice of significant
-changes. The already-available internal TestFlight client uses the live
-privacy-policy URL; new native releases include the updated bundled text.
+changes. The canonical web privacy notice is live; new native releases include the updated bundled text.
+
+
+### 13.1 General activation completed
+
+The main documentation commit `839275162` and policy-only isolated web
+revision `98ae7ef6eb34ef4d176e259eb1313f1c50db0e3d` include the
+same complete 18-locale notice. The staged source differed from the exact live
+web revision only in the Markdown policy, 18 localized policy documents
+and regenerated documentation. The production Next.js build, server and
+edge bundling passed after restoring the installed nested dependency tree.
+All 18 draft policy pages rendered the full disclosure, and landing, Explore,
+support, login, auth providers and Flask proxy returned HTTP 200. The same
+verified draft was promoted: Netlify deploy `6b31fa8dd5c625dbec541e07`,
+prior deploy `6b31c787e8ef8a3a94598ce8`. All 18 official live policy
+pages independently returned 200 and rendered the complete disclosure
+before the owner allowlist was removed. Existing web features were not
+released from master.
+
+The owner allowlist alone was removed from the production environment; the
+existing collection cutoff, enabled flags, least-privilege RLS and reset
+epoch migration remain. Flask root returned 200, unauthenticated study
+status/summary/reset and existing authenticated settings/support routes
+returned 401, Gunicorn active with zero restarts. The read-only summary under
+the restricted database role succeeded independently for the owner and a
+verified test account, with no foreign rows visible; measured reset true
+and Classic reset false. No production test reset or synthetic interval was
+written. Compatible authenticated clients can now collect and perform an
+explicit confirmed per-language reset. Public web study UI, extension and
+store releases remain separate. On incident, disable collection and reset
+or restore the owner restriction without removing migrated schema or
+rolling back to an incompatible pre-epoch writer.

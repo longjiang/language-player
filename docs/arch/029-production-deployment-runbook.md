@@ -2069,3 +2069,28 @@ and the canonical issue showed one report, Normal priority and Needs triage.
 The actual customer correspondence and identifiers are deliberately omitted.
 For the database/Flask sequence and verification scope see
 [SPEC-156 § 9](../specs/156-feedback-intake-and-support-triage.md#9-production-rollout-and-end-to-end-verification-2026-12-28-utc).
+
+
+### 11.9 Study Time backend and privacy-only production release (2026-12-28 UTC)
+
+Flask `543778058a0b66a5cc95e98e65cb3af1d5083646` includes SPEC-157
+and SPEC-158, with the previous feedback and settings behavior preserved.
+Migrations 002 and 003 are present; reset tombstones protect against
+stale offline interval uploads. Collection and measured reset enabled for
+compatible authenticated clients only after the 18-locale notice was
+published. Classic progress and time remain separate.
+
+| Surface | Verified source | Published deploy | Prior deploy |
+|---|---|---|---|
+| Web privacy notice only | `98ae7ef6eb34ef4d176e259eb1313f1c50db0e3d` | `6b31fa8dd5c625dbec541e07` | `6b31c787e8ef8a3a94598ce8` |
+
+Policy-only build used the existing live web source plus the 20-document
+change set, not newer master features. Preserve root and nested installed
+workspace dependencies in an isolated physical stage; use direct Next
+build (avoid npm install or Turbo with the removed workspace selector).
+Keep the generated eight redirects and one header, normalize absolute
+base/publish paths for no-build draft upload. Verify every localized
+rendered policy, current routes and the exact published deploy before
+enabling collection. For detailed schema and authenticated read-only
+verification, see SPEC-157 §13. Do not roll back Flask to its old writer
+after enabling reset; disable collection/reset while retaining schema.
