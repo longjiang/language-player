@@ -124,9 +124,9 @@ native, browser or extension permissions in this change.
 
 ## 4. Session lifecycle, clock, and bounded durable checkpoints
 
-- Beginning an eligible activity creates a cryptographically random UUID for
+- Beginning an eligible activity creates a random UUID (cryptographic randomness where available; identifier, not an authorization token) for
   the session interval and records its L2, primary activity, coarse source
-  (`web`, `ios`, `android`, `extension`) and start UTC millisecond.
+  (`web`, `ios`, `android`, `extension`), selected proficiency level (integer 1–7, or null if unknown/cleared), and start UTC millisecond. The level is the learner’s selected profile level for this L2 at that time, not a content difficulty or inferred proficiency; never rewrite historical levels.
   Persist the current account and session first locally; only count while that
   account is known authenticated. Guest usage does not silently become a later
   account's study time. Offer sign-in where statistics are account-based.
@@ -141,7 +141,7 @@ native, browser or extension permissions in this change.
   not a later timer callback. Both starts and ends are half-open UTC timestamps
   `[start,end)`.
 - Explicit pause without an applicable study lease, idle, focus/eligibility
-  loss, known gap, activity/source/L2 change or account change closes the
+  loss, known gap, activity/source/L2/selected-level change (including clearing) or account change closes the
   record at the last supported boundary. Never include the paused/ineligible
   gap in a longer interval. For a deliberately paused video with active study
   and no gap, continue updating its existing interval; when its study lease
@@ -197,7 +197,7 @@ title or device fingerprint is recorded.
 Add an owner-scoped interval relation (working name
 `public.user_study_intervals`) with a unique composite key
 `(auth_user_id, session_id)`, UUID FK to `auth.users` with ON DELETE CASCADE,
-immutable canonical `l2`, `activity`, `source`, `started_at_ms`, a
+immutable canonical `l2`, `activity`, `source`, nullable `level` (1–7), `started_at_ms`, a
 monotonically increasing `confirmed_end_ms`, `checkpoint_revision`, closed
 flag, bounded attention offsets, and server receive/update time. No caller
 email, IP, content identifier or portable per-device fingerprint; distinct
@@ -216,7 +216,7 @@ The interval and summary endpoints are:
 
 - `POST /study-time/intervals`: accept a bounded batch of interval snapshots
   (max 100 snapshots and 256 KiB serialized request, whichever comes first),
-  each with stable sessionId, L2, activity, source, start/end milliseconds,
+  each with stable sessionId, L2, activity, source, nullable selected `level` (1–7 or null), start/end milliseconds,
   revision, closed and attention offsets. No caller-controlled owner; derive
   from the verified JWT. An optional asserted owner can only narrow to that
   authenticated owner, never select a different one. Validate L2 against
@@ -231,7 +231,7 @@ The interval and summary endpoints are:
   retrying forever. Allow old genuine offline intervals after activation;
   do not fabricate pre-activation rows or silently lose offline time.
 - Upsert in an owner-scoped transaction with row locking. Stable session ID,
-  immutable start/L2/activity/source and monotonic revision/end/marker-prefix
+  immutable start/L2/activity/source/level and monotonic revision/end/marker-prefix
   make retries idempotent. Same exact revision/payload is duplicate;
   a stale revision with matching immutable fields acknowledges the current
   canonical revision, never rolls back. Same revision with conflicting
@@ -243,7 +243,7 @@ The interval and summary endpoints are:
   outcome is per item. Report no private source text. A lost acknowledgement
   is not reason to create a new UUID. Never add durations on POST.
 - `GET /study-time/summary`: return authoritative measured millisecond totals
-  (overall, by L2, activity and optionally source) as well as daily buckets for
+  (overall, by L2, activity, selected level, and optionally source) as well as daily buckets for
   explicit bounded local dates and IANA time zone; max 366 days per range.
   Include all-time measured total and a separately labeled legacy estimate
   where applicable, along with server snapshot/as-of and collection start.
@@ -312,7 +312,7 @@ exactly one winner:
    platform-neutral tie-break. Do not prefer a device solely because it is
    web, mobile or extension. Never use network arrival order or server now.
 
-Each winning segment has the winning interval's L2, activity and source. Merge
+Each winning segment has the winning interval's L2, activity, source and selected level. Merge
 adjacent segments with identical attribution. No time is credited to a loser
 for the same milliseconds, but raw overlapping records remain available for
 recomputation. Attribution is a deterministic estimate at the recorded
@@ -331,7 +331,7 @@ Examples:
 | A 08:00–08:12; B 08:12–08:15 | 15 min total, no duplicated boundary. |
 | Confirmed 14:00–14:15:30; crash then relaunch at 14:40 | 15 min 30 s, not 40 min; new record only after relaunch becomes eligible. |
 
-Identical sum across language/activity/source groupings must equal overall
+Identical sum across language/activity/source/selected-level groupings must equal overall
 measured milliseconds (and never exceed union); don't round each raw device
 interval to seconds or sum rounded UI strings. Format aggregated durations
 after aggregation. At millisecond precision every represented elapsed instant
@@ -353,7 +353,7 @@ Keep initial implementation efficient with owner/range-indexed overlap
 queries, sweep on endpoints/markers rather than enumerating seconds, and
 bounded summaries. For sustained study history, maintain a derived,
 rebuildable per-owner UTC-date projection: disjoint attributed segments for
-that day and totals by L2/activity/source, plus optional rolled-up lifetime
+that day and totals by L2/activity/source/selected level, plus optional rolled-up lifetime
 totals. On new/extended interval or newly appended evidence, invalidate
 every affected UTC day; recompute from **all** raw intersecting intervals
 before publishing authoritative fresh results. The projection cannot be
@@ -453,7 +453,7 @@ the existing FSI-derived estimate, not a new arbitrary goal. The existing
 train-route stops, milestone, syllabus toggle, level marker and time estimates
 stay unchanged. Learning Path shows the learner's total effort in that L2,
 **not** completion, a percentage fluent, predicted time to proficiency or
-per-level hours (the tracker has no evidence of study-level attribution). Do not
+inferred per-level curriculum completion. Present actual V3 time grouped by selected level at study time, including an unknown group, only after global overlap attribution. Legacy V2 time has no trustworthy level-at-study snapshot and is excluded from that breakdown. Do not
 subtract measured time from a proficiency target, promote a level automatically,
 or move the "You are here" marker based on recorded hours. The current selected
 level continues to drive the marker. A text link can open study-time details;
@@ -532,6 +532,7 @@ without separate approval.
   display no duplicate rounded milliseconds. Test a day across DST and
   midnight in multiple zones, week boundaries and arbitrary reporting-zone
   changes; dates are local calendar boundaries, no daily legacy history.
+- Selected level changes split intervals; historical snapshots and null values are immutable. Level 7 is valid; no retroactive level assignment, inference, or automatic promotion. Cross-device overlaps are attributed to the winning interval’s level, with level groups summing to measured time.
 - An updated level/goal/clear-level action cannot overwrite legacy time and
   neither legacy progress writes nor ordinary account-progress sync can
   mutate V3 intervals. Unknown/missing/placeholder legacy estimates never
