@@ -2118,6 +2118,17 @@
         "test_system": "试听系统语音",
         "title": "连续朗读",
         "unavailable": "云端语音暂不可用。",
+        "quota_title": "云端语音用量",
+        "quota_used": "过去24小时已用 {used} / {limit} 积分",
+        "quota_remaining": "剩余 {count} 积分",
+        "quota_next": "{time} 将恢复 {count} 积分",
+        "quota_unavailable": "暂时无法查看用量。",
+        "quota_account_24h": "已达个人24小时云端语音额度。",
+        "quota_service_daily": "已达全站云端语音每日上限。",
+        "quota_service_monthly": "已达全站云端语音月度上限。",
+        "quota_account_rate": "云端语音请求过于频繁，请稍后重试。",
+        "quota_service_rate": "云端语音服务繁忙，请稍后重试。",
+        "quota_provider_limit": "云端语音供应商已达到用量上限。",
         "usage_limit": "云端语音用量已达上限。请稍后再试。"
     },
     "review": {

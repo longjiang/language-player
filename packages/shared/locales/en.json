@@ -2187,6 +2187,17 @@
         "test_system": "Test system voice",
         "title": "Continuous reading",
         "unavailable": "Cloud voices are unavailable.",
+        "quota_title": "Cloud speech usage",
+        "quota_used": "{used} / {limit} credits used in the past 24 hours",
+        "quota_remaining": "{count} credits remaining",
+        "quota_next": "{count} credits become available at {time}",
+        "quota_unavailable": "Usage is temporarily unavailable.",
+        "quota_account_24h": "Your 24-hour cloud speech quota is reached.",
+        "quota_service_daily": "The shared daily cloud speech limit is reached.",
+        "quota_service_monthly": "The shared monthly cloud speech limit is reached.",
+        "quota_account_rate": "Your cloud speech request rate is limited. Try again shortly.",
+        "quota_service_rate": "The cloud speech service is busy. Try again shortly.",
+        "quota_provider_limit": "The cloud speech provider has reached its limit.",
         "usage_limit": "Cloud speech usage limit reached. Try again later."
     },
     "review": {

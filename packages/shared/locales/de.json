@@ -2139,6 +2139,17 @@
         "test_system": "Systemstimme testen",
         "title": "Fortlaufendes Vorlesen",
         "unavailable": "Cloud-Stimmen sind nicht verfügbar.",
+        "quota_title": "Cloud-Sprachnutzung",
+        "quota_used": "{used} / {limit} Credits in den letzten 24 Stunden verbraucht",
+        "quota_remaining": "{count} Credits verbleibend",
+        "quota_next": "{count} Credits werden um {time} verfügbar",
+        "quota_unavailable": "Nutzung vorübergehend nicht verfügbar.",
+        "quota_account_24h": "Dein 24-Stunden-Kontingent für Cloud-Sprache ist erreicht.",
+        "quota_service_daily": "Das gemeinsame tägliche Cloud-Sprachlimit ist erreicht.",
+        "quota_service_monthly": "Das gemeinsame monatliche Cloud-Sprachlimit ist erreicht.",
+        "quota_account_rate": "Zu viele Cloud-Sprachanfragen. Versuche es gleich erneut.",
+        "quota_service_rate": "Der Cloud-Sprachdienst ist ausgelastet. Versuche es gleich erneut.",
+        "quota_provider_limit": "Der Cloud-Sprachanbieter hat sein Limit erreicht.",
         "usage_limit": "Das Nutzungslimit für Cloud-Stimmen ist erreicht. Versuche es später erneut."
     },
     "review": {

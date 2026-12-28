@@ -2139,6 +2139,17 @@
         "test_system": "Testar voz do sistema",
         "title": "Leitura contínua",
         "unavailable": "As vozes na nuvem estão indisponíveis.",
+        "quota_title": "Utilização de voz na nuvem",
+        "quota_used": "{used} / {limit} créditos usados nas últimas 24 horas",
+        "quota_remaining": "{count} créditos restantes",
+        "quota_next": "{count} créditos ficam disponíveis em {time}",
+        "quota_unavailable": "Utilização temporariamente indisponível.",
+        "quota_account_24h": "Você atingiu sua cota de voz na nuvem de 24 horas.",
+        "quota_service_daily": "O limite diário compartilhado de voz na nuvem foi atingido.",
+        "quota_service_monthly": "O limite mensal compartilhado de voz na nuvem foi atingido.",
+        "quota_account_rate": "Muitas solicitações de voz na nuvem. Tente novamente em breve.",
+        "quota_service_rate": "O serviço de voz na nuvem está ocupado. Tente novamente em breve.",
+        "quota_provider_limit": "O provedor de voz na nuvem atingiu seu limite.",
         "usage_limit": "Limite de utilização da voz na nuvem atingido. Tente novamente mais tarde."
     },
     "review": {

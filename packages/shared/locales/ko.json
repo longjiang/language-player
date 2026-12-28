@@ -2139,6 +2139,17 @@
         "test_system": "시스템 음성 테스트",
         "title": "연속 읽기",
         "unavailable": "클라우드 음성을 사용할 수 없습니다.",
+        "quota_title": "클라우드 음성 사용량",
+        "quota_used": "지난 24시간 동안 {used} / {limit} 크레딧 사용",
+        "quota_remaining": "남은 크레딧 {count}",
+        "quota_next": "{time}에 {count} 크레딧 사용 가능",
+        "quota_unavailable": "사용량을 일시적으로 확인할 수 없습니다.",
+        "quota_account_24h": "24시간 클라우드 음성 사용 한도에 도달했습니다.",
+        "quota_service_daily": "공용 클라우드 음성 일일 한도에 도달했습니다.",
+        "quota_service_monthly": "공용 클라우드 음성 월간 한도에 도달했습니다.",
+        "quota_account_rate": "클라우드 음성 요청이 너무 많습니다. 잠시 후 다시 시도하세요.",
+        "quota_service_rate": "클라우드 음성 서비스가 혼잡합니다. 잠시 후 다시 시도하세요.",
+        "quota_provider_limit": "클라우드 음성 제공업체의 한도에 도달했습니다.",
         "usage_limit": "클라우드 음성 사용 한도에 도달했습니다. 나중에 다시 시도하세요."
     },
     "review": {

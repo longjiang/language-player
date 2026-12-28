@@ -1,3 +1,5 @@
+import { ReaderSpeechUsagePanel } from './ReaderSpeechUsagePanel';
+import { readerSpeechLimitMessage } from '@langplayer/utils';
 import {useMeasuredTranslationRows,useTranslationViewport} from '@/components/TranslationDemandViewport';
 import {useTranslationDemandActive} from '@/hooks/use-translation-demand-active';
 import { useTranslationAccess } from '@/hooks/use-translation-access';
@@ -16,7 +18,7 @@ import { useLanguage } from '@/contexts/LanguageContext';
 import { useT } from '@/hooks/use-t';
 import { useSpeech } from '@/hooks/use-speech';
 import { useSettingsContext } from '@/contexts/SettingsContext';
-import { EMPTY_FACETS, EMPTY_FILTERS, GIGGY_SAMPLE, listReaderVoices, getReaderVoice, setReaderVoice, chooseReaderVoice, useReaderVoice, readerUsesCloud, readerCanAttemptCloud, resolveDefaultReaderVoice, useReaderAvailability, markReaderCatalogUnavailable, retryReaderCatalog, type GiggyVoice, type VoiceFilters, type VoiceFacets } from '@/lib/giggy-reader';
+import { EMPTY_FACETS, EMPTY_FILTERS, GIGGY_SAMPLE, listReaderVoices, getReaderVoice, setReaderVoice, chooseReaderVoice, useReaderVoice, readerUsesCloud, readerCanAttemptCloud, resolveDefaultReaderVoice, useReaderAvailability, getReaderLimitError, markReaderCatalogUnavailable, retryReaderCatalog, type GiggyVoice, type VoiceFilters, type VoiceFacets } from '@/lib/giggy-reader';
 import { VoiceAvatar } from './VoiceAvatar';
 import { translateTexts, readerVoiceEnergyLabel, readerVoiceEnergyLevel, READER_VOICE_ENERGY_ARCS, readerVoiceFilterKey, parseReaderVoiceFilters } from '@langplayer/utils';
 import { PYTHON_API_URL } from '@/lib/api-url';
@@ -203,7 +205,8 @@ export function GiggyVoicePicker({language,rate,children}:{language:string;rate:
         {owner&&!loading&&!error&&!voices.length&&<Text className="text-xs text-muted-foreground">{tx('No matching voices.')}</Text>}
       </ScrollView>
     </View>}
-    {availability.catalogAvailable&&!availability.cloudAvailable&&selected&&<Text className="text-xs text-muted-foreground">{availability.usageLimited?t('reader_voice.usage_limit'):tx('Cloud playback is temporarily unavailable.')} {!availability.usageLimited&&<Text onPress={()=>owner&&retryReaderCatalog(owner,language)} className="text-primary">{tx('Retry')}</Text>}</Text>}
+    {availability.catalogAvailable&&!availability.cloudAvailable&&selected&&<Text className="text-xs text-muted-foreground">{availability.usageLimited?t(readerSpeechLimitMessage(getReaderLimitError(owner,language)?.limitReason)):tx('Cloud playback is temporarily unavailable.')} {!availability.usageLimited&&<Text onPress={()=>owner&&retryReaderCatalog(owner,language)} className="text-primary">{tx('Retry')}</Text>}</Text>}
+    <ReaderSpeechUsagePanel refreshKey={previewActive}/>
     {children}
     <Pressable onPress={test} accessibilityRole="button" accessibilityState={{busy:previewLoading}} accessibilityLabel={tx(previewLoading?'Cancel preview':previewActive?'Stop preview':canAttempt?'Test cloud voice':'Test system voice')} className="flex-row items-center justify-center gap-2 border border-border rounded-lg px-3 py-3 bg-card">
       {previewLoading?<ActivityIndicator size="small" color={ICON_MUTED}/>:previewActive||speech.isSpeaking?<Square size={16} color={ICON_MUTED}/>:<Volume2 size={16} color={ICON_MUTED}/>}

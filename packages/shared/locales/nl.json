@@ -2139,6 +2139,17 @@
         "test_system": "Systeemstem testen",
         "title": "Doorlopend voorlezen",
         "unavailable": "Cloudstemmen zijn niet beschikbaar.",
+        "quota_title": "Gebruik cloudspraak",
+        "quota_used": "{used} / {limit} credits gebruikt in de afgelopen 24 uur",
+        "quota_remaining": "{count} credits resterend",
+        "quota_next": "{count} credits komen vrij om {time}",
+        "quota_unavailable": "Gebruik tijdelijk niet beschikbaar.",
+        "quota_account_24h": "Je 24-uursquotum voor cloudspraak is bereikt.",
+        "quota_service_daily": "De gedeelde dagelijkse cloudspraaklimiet is bereikt.",
+        "quota_service_monthly": "De gedeelde maandelijkse cloudspraaklimiet is bereikt.",
+        "quota_account_rate": "Te veel cloudspraakverzoeken. Probeer het zo opnieuw.",
+        "quota_service_rate": "De cloudspraakservice is bezet. Probeer het zo opnieuw.",
+        "quota_provider_limit": "De cloudspraakprovider heeft zijn limiet bereikt.",
         "usage_limit": "Gebruikslimiet voor cloudspraak bereikt. Probeer het later opnieuw."
     },
     "review": {

@@ -2139,6 +2139,17 @@
         "test_system": "Thử giọng hệ thống",
         "title": "Đọc liên tục",
         "unavailable": "Giọng đám mây không khả dụng.",
+        "quota_title": "Mức sử dụng giọng nói đám mây",
+        "quota_used": "Đã dùng {used} / {limit} tín dụng trong 24 giờ qua",
+        "quota_remaining": "Còn {count} tín dụng",
+        "quota_next": "{count} tín dụng sẽ có thể sử dụng lúc {time}",
+        "quota_unavailable": "Tạm thời không có dữ liệu sử dụng.",
+        "quota_account_24h": "Bạn đã đạt hạn mức giọng nói đám mây trong 24 giờ.",
+        "quota_service_daily": "Đã đạt giới hạn chung hằng ngày của giọng nói đám mây.",
+        "quota_service_monthly": "Đã đạt giới hạn chung hằng tháng của giọng nói đám mây.",
+        "quota_account_rate": "Quá nhiều yêu cầu giọng nói đám mây. Hãy thử lại sau ít phút.",
+        "quota_service_rate": "Dịch vụ giọng nói đám mây đang bận. Hãy thử lại sau ít phút.",
+        "quota_provider_limit": "Nhà cung cấp giọng nói đám mây đã đạt giới hạn.",
         "usage_limit": "Đã đạt giới hạn sử dụng giọng nói đám mây. Vui lòng thử lại sau."
     },
     "review": {

@@ -2139,6 +2139,17 @@
         "test_system": "システム音声を試聴",
         "title": "連続読み上げ",
         "unavailable": "クラウド音声を利用できません。",
+        "quota_title": "クラウド音声の使用状況",
+        "quota_used": "過去24時間で {used} / {limit} クレジット使用",
+        "quota_remaining": "残り {count} クレジット",
+        "quota_next": "{time} に {count} クレジット利用可能",
+        "quota_unavailable": "使用状況を一時的に取得できません。",
+        "quota_account_24h": "24時間のクラウド音声利用上限に達しました。",
+        "quota_service_daily": "クラウド音声サービス全体の日次上限に達しました。",
+        "quota_service_monthly": "クラウド音声サービス全体の月次上限に達しました。",
+        "quota_account_rate": "クラウド音声のリクエストが多すぎます。少し待って再試行してください。",
+        "quota_service_rate": "クラウド音声サービスが混雑しています。少し待って再試行してください。",
+        "quota_provider_limit": "クラウド音声プロバイダーの上限に達しました。",
         "usage_limit": "クラウド音声の利用上限に達しました。時間をおいて再試行してください。"
     },
     "review": {

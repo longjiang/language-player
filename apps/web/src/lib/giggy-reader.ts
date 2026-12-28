@@ -48,7 +48,8 @@ export type GiggyReaderSelection = GiggyReaderVoice | null | undefined;
 const fallbackSelection = new Map<string, GiggyReaderSelection>();
 const cooldowns = new Map<string, number>(); // catalog/default failures
 const playbackCooldowns = new Map<string, number>();
-const playbackLimits = new Set<string>(); // paid generation/audio-start failures
+const playbackLimits = new Set<string>();
+const playbackLimitErrors = new Map<string, ReaderSpeechRequestError>(); // paid generation/audio-start failures
 const playbackRecovery = new Map<string, ReturnType<typeof setTimeout>>();
 const availabilityVersions = new Map<string, number>();
 let ownerEpoch = 0;
@@ -128,6 +129,7 @@ export function giggyReaderOnline(): boolean {
 }
 export function giggyReaderPlaybackUnavailable(language: string): boolean { return playbackCooldowns.has(language); }
 export function giggyReaderPlaybackLimited(language: string): boolean { return playbackLimits.has(language); }
+export function getGiggyReaderLimitError(language: string) { return playbackLimitErrors.get(language); }
 export function giggyReaderPlaybackCoolingDown(language: string): boolean {
   return (playbackCooldowns.get(language) ?? 0) > Date.now();
 }
@@ -135,15 +137,16 @@ export function clearGiggyReaderPlaybackCooldown(language: string): void {
   const timer = playbackRecovery.get(language);
   if (timer !== undefined) clearTimeout(timer);
   playbackRecovery.delete(language);
-  playbackLimits.delete(language);
+  playbackLimits.delete(language); playbackLimitErrors.delete(language);
   if (playbackCooldowns.delete(language)) notifyVoiceChange();
 }
-export function markGiggyReaderPlaybackUnavailable(language: string, throttle = false, limited = false): void {
+export function markGiggyReaderPlaybackUnavailable(language: string, throttle = false, limited = false, error?: ReaderSpeechRequestError): void {
   // Do not disable or refetch a healthy catalog for a failed MP3.
   const prior = playbackRecovery.get(language);
   if (prior !== undefined) clearTimeout(prior);
   playbackCooldowns.set(language, throttle ? Date.now() + 60_000 : 0);
   if(limited) playbackLimits.add(language); else playbackLimits.delete(language);
+  if (limited && error) playbackLimitErrors.set(language, error); else playbackLimitErrors.delete(language);
   if (throttle) playbackRecovery.set(language, setTimeout(() => { playbackRecovery.delete(language); notifyVoiceChange(); }, 60_000));
   notifyVoiceChange();
 }
@@ -354,7 +357,7 @@ export function startGiggyReaderSpeech(
   const armDeadline = (ms: number) => { clearDeadline(); timeout = setTimeout(() => finish(false, true), ms); };
   armDeadline(20_000);
 
-  function finish(done: boolean, unavailable = false, throttle = false, limited = false) {
+  function finish(done: boolean, unavailable = false, throttle = false, limited = false, error?: ReaderSpeechRequestError) {
     if (closed) return;
     closed = true;
     playAttempt++;
@@ -370,7 +373,7 @@ export function startGiggyReaderSpeech(
     if (objectUrl) URL.revokeObjectURL(objectUrl);
     speaking(false);
     callbacks.onLoading?.(false);
-    if (unavailable && !paused && current() && availabilityVersion === giggyReaderAvailabilityVersion(language)) markGiggyReaderPlaybackUnavailable(language, throttle, limited);
+    if (unavailable && !paused && current() && availabilityVersion === giggyReaderAvailabilityVersion(language)) markGiggyReaderPlaybackUnavailable(language, throttle, limited, error);
     if (done && current()) callbacks.onDone();
     else if (unavailable && !started && !paused && current() && onUnavailable) {
       try { onUnavailable(); } catch { callbacks.onInterrupted(); }
@@ -425,7 +428,7 @@ export function startGiggyReaderSpeech(
       audio.onerror = () => finish(false, true);
       play();
     } catch (error) {
-      if (!closed) finish(false, true, error instanceof ReaderSpeechRequestError && error.throttle, error instanceof ReaderSpeechRequestError && error.usageLimited);
+      if (!closed) finish(false, true, error instanceof ReaderSpeechRequestError && error.throttle, error instanceof ReaderSpeechRequestError && error.usageLimited, error instanceof ReaderSpeechRequestError ? error : undefined);
     }
   })();
 

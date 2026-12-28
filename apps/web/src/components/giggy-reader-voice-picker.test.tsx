@@ -4,6 +4,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { GiggyReaderVoicePicker, voiceInitials } from './giggy-reader-voice-picker';
 import * as giggy from '@/lib/giggy-reader';
 
+vi.mock('@/components/reader/reader-speech-usage',()=>({ReaderSpeechUsagePanel:()=>null}));
 const settings = vi.hoisted(() => ({ updateL2: vi.fn() }));
 vi.mock('@/hooks/use-translation-owner',()=>({useTranslationOwner:()=> 'fixture-owner'}));
 vi.mock('@/providers/settings-provider', () => ({ useSettingsContext: () => ({ cloudHydrated: true, getL2: () => ({speech:{rate:1,voiceURI:null}}), updateL2: settings.updateL2 }) }));

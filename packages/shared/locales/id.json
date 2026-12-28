@@ -2139,6 +2139,17 @@
         "test_system": "Uji suara sistem",
         "title": "Baca berkelanjutan",
         "unavailable": "Suara cloud tidak tersedia.",
+        "quota_title": "Penggunaan suara cloud",
+        "quota_used": "{used} / {limit} kredit digunakan dalam 24 jam terakhir",
+        "quota_remaining": "Sisa {count} kredit",
+        "quota_next": "{count} kredit tersedia pada {time}",
+        "quota_unavailable": "Penggunaan sementara tidak tersedia.",
+        "quota_account_24h": "Kuota suara cloud 24 jam Anda telah tercapai.",
+        "quota_service_daily": "Batas harian bersama untuk suara cloud telah tercapai.",
+        "quota_service_monthly": "Batas bulanan bersama untuk suara cloud telah tercapai.",
+        "quota_account_rate": "Terlalu banyak permintaan suara cloud. Coba lagi sebentar lagi.",
+        "quota_service_rate": "Layanan suara cloud sedang sibuk. Coba lagi sebentar lagi.",
+        "quota_provider_limit": "Penyedia suara cloud telah mencapai batasnya.",
         "usage_limit": "Batas penggunaan suara cloud tercapai. Coba lagi nanti."
     },
     "review": {

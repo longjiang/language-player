@@ -2139,6 +2139,17 @@
         "test_system": "Tester la voix système",
         "title": "Lecture continue",
         "unavailable": "Les voix cloud sont indisponibles.",
+        "quota_title": "Utilisation de la voix cloud",
+        "quota_used": "{used} / {limit} crédits utilisés au cours des dernières 24 heures",
+        "quota_remaining": "{count} crédits restants",
+        "quota_next": "{count} crédits disponibles à partir de {time}",
+        "quota_unavailable": "Utilisation temporairement indisponible.",
+        "quota_account_24h": "Votre quota de voix cloud sur 24 heures est atteint.",
+        "quota_service_daily": "La limite quotidienne partagée de voix cloud est atteinte.",
+        "quota_service_monthly": "La limite mensuelle partagée de voix cloud est atteinte.",
+        "quota_account_rate": "Votre fréquence de demandes est limitée. Réessayez bientôt.",
+        "quota_service_rate": "Le service de voix cloud est occupé. Réessayez bientôt.",
+        "quota_provider_limit": "Le fournisseur de voix cloud a atteint sa limite.",
         "usage_limit": "Limite d’utilisation des voix cloud atteinte. Réessayez plus tard."
     },
     "review": {

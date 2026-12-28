@@ -2139,6 +2139,17 @@
         "test_system": "Testuj głos systemowy",
         "title": "Ciągłe czytanie",
         "unavailable": "Głosy w chmurze są niedostępne.",
+        "quota_title": "Wykorzystanie mowy w chmurze",
+        "quota_used": "{used} / {limit} kredytów wykorzystanych w ostatnich 24 godzinach",
+        "quota_remaining": "Pozostało kredytów: {count}",
+        "quota_next": "{count} kredytów będzie dostępnych o {time}",
+        "quota_unavailable": "Dane o wykorzystaniu są chwilowo niedostępne.",
+        "quota_account_24h": "Osiągnięto Twój limit mowy w chmurze na 24 godziny.",
+        "quota_service_daily": "Osiągnięto wspólny dzienny limit mowy w chmurze.",
+        "quota_service_monthly": "Osiągnięto wspólny miesięczny limit mowy w chmurze.",
+        "quota_account_rate": "Zbyt wiele żądań mowy w chmurze. Spróbuj ponownie za chwilę.",
+        "quota_service_rate": "Usługa mowy w chmurze jest zajęta. Spróbuj ponownie za chwilę.",
+        "quota_provider_limit": "Dostawca mowy w chmurze osiągnął limit.",
         "usage_limit": "Osiągnięto limit użycia głosu w chmurze. Spróbuj ponownie później."
     },
     "review": {

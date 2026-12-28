@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, render } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
-import { type ReaderPlayback } from '@langplayer/utils';
+import { ReaderSpeechRequestError, type ReaderPlayback } from '@langplayer/utils';
 import { ReaderSpeechPlaybackBar } from './reader-speech-playback-bar';
 import * as giggy from '@/lib/giggy-reader';
 
@@ -74,4 +74,17 @@ it('keeps clicks in the whole speech pill from reaching reader chrome; outside t
   expect(toggleChrome).not.toHaveBeenCalled();
   act(()=>view.getByTestId('blank-page').click());
   expect(toggleChrome).toHaveBeenCalledOnce();
+});
+
+it('shows the personal limit and credit count rather than a generic warning',()=>{
+  vi.spyOn(giggy,'giggyReaderPilot').mockImplementation(code=>code==='es');
+  const playback={state:{id:'one',text:'Hola.',page:1,playing:true},waiting:false,audioLoading:false,toggle:vi.fn(),close:vi.fn(),move:vi.fn()} as unknown as ReaderPlayback;
+  try{
+    notifyLimit.mockClear();
+    giggy.clearGiggyReaderPlaybackCooldown('es');
+    const view=render(<ReaderSpeechPlaybackBar playback={playback} onSettings={vi.fn()} language="es"/>);
+    act(()=>giggy.markGiggyReaderPlaybackUnavailable('es',true,true,new ReaderSpeechRequestError(429,false,'account_24h',{used:19999,limit:20000,remaining:1,next_release_at:null,next_release_credits:0})));
+    expect(notifyLimit).toHaveBeenCalledWith('reader_voice.quota_account_24h',{id:'reader-speech-usage-limit',description:'reader_voice.quota_used'});
+    view.unmount();
+  }finally{giggy.clearGiggyReaderPlaybackCooldown('es');vi.restoreAllMocks();}
 });

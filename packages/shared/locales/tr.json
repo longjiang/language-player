@@ -2139,6 +2139,17 @@
         "test_system": "Sistem sesini dene",
         "title": "Sürekli okuma",
         "unavailable": "Bulut sesleri kullanılamıyor.",
+        "quota_title": "Bulut konuşma kullanımı",
+        "quota_used": "Son 24 saatte {used} / {limit} kredi kullanıldı",
+        "quota_remaining": "{count} kredi kaldı",
+        "quota_next": "{count} kredi {time} tarihinde kullanılabilir olacak",
+        "quota_unavailable": "Kullanım bilgisi geçici olarak kullanılamıyor.",
+        "quota_account_24h": "24 saatlik bulut konuşma kotanıza ulaştınız.",
+        "quota_service_daily": "Ortak günlük bulut konuşma sınırına ulaşıldı.",
+        "quota_service_monthly": "Ortak aylık bulut konuşma sınırına ulaşıldı.",
+        "quota_account_rate": "Çok fazla bulut konuşma isteği. Biraz sonra tekrar deneyin.",
+        "quota_service_rate": "Bulut konuşma hizmeti meşgul. Biraz sonra tekrar deneyin.",
+        "quota_provider_limit": "Bulut konuşma sağlayıcısı sınırına ulaştı.",
         "usage_limit": "Bulut ses kullanım sınırına ulaşıldı. Daha sonra tekrar deneyin."
     },
     "review": {
