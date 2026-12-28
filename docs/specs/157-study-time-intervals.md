@@ -230,7 +230,12 @@ query. Fail closed on mismatch; do not grant schema auth USAGE or use a
 privileged connection fallback. Legacy progress is read-only in this path.
 The migration remains separate from collection activation and frontend
 publication; verify empty relations and unchanged legacy rows before any
-local opt-in.
+local opt-in. A development-server pilot must additionally require an
+explicit verified owner allowlist (single UUID), fail closed for every other
+account, and keep the local activation timestamp and owner value in the
+untracked local environment only. Do not synchronize these pilot variables
+to production or enable public collection without a separately approved
+release.
 Flask is the sole gateway. Add signed-in private endpoints. A lightweight
 `GET /study-time/status` handshake returns collectionStartMs and serverNowMs
 only while the explicit activation flag is on; it has no write side effects.
