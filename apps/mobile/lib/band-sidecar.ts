@@ -17,7 +17,7 @@
 
 import { Directory, File, Paths } from 'expo-file-system';
 import * as SQLite from 'expo-sqlite';
-import type { DictionaryEntry, ProficiencyLevel } from '@langplayer/shared';
+import type { DictionaryEntry, ProficiencyLevel, SavedWordFilterMetadata } from '@langplayer/shared';
 import { SCALES } from '@langplayer/shared';
 import { PYTHON_API_URL } from '@/lib/api-url';
 import { bandSidecarLogger } from '@/lib/logger';
@@ -342,6 +342,56 @@ export async function applyOfflineBands(
   } catch (e) {
     logwarn('[BandSidecar] overlay failed — l2:', l2, (e as Error)?.message ?? e);
     return list;
+  }
+}
+
+/** Strict metadata-only counterpart of the display overlay. A missing or
+ * unreadable sidecar cannot certify an unclassified level. POS remains usable
+ * because it is projected independently from an exact installed entry. */
+export interface OfflineMetadataBandEntry {
+  id: string;
+  head: string;
+  metadata: SavedWordFilterMetadata;
+  levelBasis?: string | null;
+}
+
+export async function applyOfflineMetadataBands(
+  l2: string,
+  entries: OfflineMetadataBandEntry[],
+  expectedBandVersion: string | null,
+): Promise<void> {
+  // Curriculum evidence belongs to the dictionary rather than frequency
+  // sidecar. Missing/invalid dictionary levels were already marked unavailable.
+  const pending = entries.filter(entry => entry.metadata.levelAvailable !== false &&
+    entry.levelBasis !== 'curriculum' &&
+    !(entry.metadata.levels ?? []).some(level => level && level.scale !== 'cefr'));
+  if (!pending.length) return;
+  try {
+    const db = await openBandSidecarDB(l2);
+    const meta = metaCache.get(l2);
+    if (!db || !meta || meta.version !== expectedBandVersion) throw new Error('missing or changed band sidecar');
+    if (!meta.hasBands) return;
+    const ids = [...new Set(pending.map(entry => entry.id))];
+    const heads = [...new Set(pending.map(entry => entry.head.toLowerCase()).filter(Boolean))];
+    const byId = await fetchRows(db, 'band_entry', 'entry_id', ids);
+    const byHead = meta.hasHsk
+      ? await fetchRows(db, 'band_entry', 'head_key', heads)
+      : await fetchRows(db, 'band_word', 'head_key', heads);
+    for (const entry of pending) {
+      const row = byId.get(entry.id) ?? byHead.get(entry.head.toLowerCase());
+      entry.metadata.levels = row ? [{
+        scale: 'cefr',
+        value: SCALES.cefr.labels[row.band] ?? String(row.band),
+        numeric: row.band,
+        basis: 'provisional',
+        source: row.source,
+      }] : [];
+    }
+  } catch {
+    for (const entry of pending) {
+      entry.metadata.levelAvailable = false;
+      delete entry.metadata.levels;
+    }
   }
 }
 

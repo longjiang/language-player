@@ -15,10 +15,13 @@
 
 import * as SQLite from 'expo-sqlite';
 import { Directory, File, Paths } from 'expo-file-system';
-import type { DictionaryEntry, DictMeta } from '@langplayer/shared';
+import { decomposeWordId, isSameEntryId, type DictionaryEntry, type DictMeta, type SavedWordFilterMetadata } from '@langplayer/shared';
 import { dictDbLogger } from '@/lib/logger';
 import {
   applyOfflineBands,
+  applyOfflineMetadataBands,
+  getBandSidecarMeta,
+  type OfflineMetadataBandEntry,
   deleteAllBandSidecars,
   deleteBandSidecar,
   type StoredBandMeta,
@@ -1144,6 +1147,115 @@ export async function getOfflineEntriesById(l2: string, ids: readonly string[]):
     } catch { /* unavailable metadata, not a fabricated Unknown level */ }
   }
   return entries.length ? applyOfflineBands(l2, entries) : entries;
+}
+
+/** Installed data and band version, not an assertion that the installed
+ * data is the latest online catalogue. Missing sidecar has its own version
+ * token; installing one invalidates partial offline metadata. */
+type MetadataDictionarySource = 'file' | 'legacy';
+
+/** A cold metadata lookup must not trigger the rich display DB's definition
+ * column backfill. Reuse an already-open rich handle, otherwise use an
+ * independent short-lived connection to the existing file. */
+async function withMetadataDictionary<T>(
+  l2: string, source: MetadataDictionarySource, run: (db: SQLite.SQLiteDatabase) => Promise<T>,
+): Promise<T | null> {
+  if (source === 'legacy') {
+    const db = await openDictionaryDB();
+    return await hasLegacyDictTable(db, l2) ? run(db) : null;
+  }
+  if (!dictionaryDbFile(l2).exists) return null;
+  const cached = l2DbCache.get(l2);
+  if (cached) return run(cached);
+  const db = await SQLite.openDatabaseAsync(dictionaryDbFileName(l2), { useNewConnection: true }, DICTIONARIES_DIR_PATH);
+  try { return await run(db); }
+  finally { await db.closeAsync().catch(() => undefined); }
+}
+
+async function getOfflineMetadataStamp(l2: string): Promise<{ version: string; band: string | null; source: MetadataDictionarySource } | null> {
+  const readVersion = (db: SQLite.SQLiteDatabase) => db.getFirstAsync<{version:string}>(
+    'SELECT version FROM dict_meta WHERE l2 = ?', [l2]);
+  let source: MetadataDictionarySource = 'file';
+  let dict = await withMetadataDictionary(l2, source, readVersion).catch(() => null);
+  if (!dict?.version) {
+    // If a newer file is present but invalid/unversioned, do not classify
+    // exact misses from a stale legacy store.
+    if (dictionaryDbFile(l2).exists) return null;
+    source = 'legacy';
+    dict = await withMetadataDictionary(l2, source, readVersion).catch(() => null);
+  }
+  if (!dict?.version) return null;
+  const sidecar = await getBandSidecarMeta(l2);
+  const band = sidecar?.version ?? null;
+  return { version: JSON.stringify(['offline-metadata-v1', source, dict.version, band]), band, source };
+}
+
+export async function getOfflineSavedWordMetadataVersion(l2: string): Promise<string | null> {
+  try { return (await getOfflineMetadataStamp(l2))?.version ?? null; } catch { return null; }
+}
+
+interface MetadataCandidate { id: string; forms: readonly string[] }
+
+/** SQLite JSON projection; never transfer or parse full definition JSON into
+ * JS for excluded cards. Exact ID validation is identical to the display path.
+ * A corrupt record is unresolved; absent POS/levels in a valid exact record
+ * are known absent only when their source is trustworthy. */
+export async function getOfflineSavedWordFilterMetadata(
+  l2: string,
+  candidates: readonly MetadataCandidate[],
+  expectedVersion: string,
+): Promise<Record<string, SavedWordFilterMetadata>> {
+  const output: Record<string, SavedWordFilterMetadata> = Object.create(null);
+  const stamp = await getOfflineMetadataStamp(l2).catch(() => null);
+  if (!stamp || stamp.version !== expectedVersion || candidates.length > 512) return output;
+  const remaining = new Set(candidates.flatMap(candidate => [candidate.id, decomposeWordId(candidate.id, l2)?.id ?? candidate.id]));
+  const byId = new Map<string, OfflineMetadataBandEntry>();
+  const table = dictTableName(l2);
+  const collect = async (db: SQLite.SQLiteDatabase) => {
+    const keys = [...remaining];
+    for (let i = 0; i < keys.length; i += 400) {
+      const chunk = keys.slice(i, i + 400);
+      const rows = await db.getAllAsync<{
+        row_id: string; entry_id: string; head: string; dictionary_id: string;
+        pos: unknown; levels_json: string | null; level_basis: string | null;
+      }>(
+        `SELECT id AS row_id,
+                 json_extract(entry_json, '$.id') AS entry_id,
+                 json_extract(entry_json, '$.head') AS head,
+                 json_extract(entry_json, '$.dictionary.id') AS dictionary_id,
+                 json_extract(entry_json, '$.part_of_speech') AS pos,
+                 json_extract(entry_json, '$.levels') AS levels_json,
+                 json_extract(entry_json, '$.levelBasis') AS level_basis
+          FROM ${table}
+          WHERE id IN (${chunk.map(() => '?').join(',')}) AND json_valid(entry_json)`, chunk,
+      );
+      for (const row of rows ?? []) {
+        if (typeof row.entry_id !== 'string' || typeof row.head !== 'string' ||
+            typeof row.dictionary_id !== 'string' || !isSameEntryId(String(row.row_id), row.entry_id, l2)) continue;
+        const metadata: SavedWordFilterMetadata = {};
+        if (row.pos === null || typeof row.pos === 'string') metadata.part_of_speech = row.pos as string | null;
+        else metadata.posAvailable = false;
+        try {
+          const levels: unknown = row.levels_json === null ? [] : JSON.parse(row.levels_json);
+          if (!Array.isArray(levels) || levels.some(level => !level || typeof level !== 'object' ||
+              typeof level.scale !== 'string' || (typeof level.value !== 'string' && typeof level.value !== 'number'))) throw new Error('invalid levels');
+          metadata.levels = levels as DictionaryEntry['levels'];
+        } catch { metadata.levelAvailable = false; }
+        byId.set(String(row.row_id), { id: row.entry_id, head: row.head, metadata, levelBasis: row.level_basis });
+        remaining.delete(String(row.row_id));
+      }
+    }
+  };
+  // Never mix entries from a legacy dictionary with a newer installed file
+  // under one version token; exact misses stay unavailable.
+  try { await withMetadataDictionary(l2, stamp.source, collect); } catch { /* unresolved */ }
+  await applyOfflineMetadataBands(l2, [...byId.values()], stamp.band);
+  if (await getOfflineSavedWordMetadataVersion(l2) !== expectedVersion) return output;
+  for (const candidate of candidates) {
+    const match = byId.get(candidate.id) ?? byId.get(decomposeWordId(candidate.id, l2)?.id ?? candidate.id);
+    if (match && isSameEntryId(candidate.id, match.id, l2)) output[candidate.id] = match.metadata;
+  }
+  return output;
 }
 
 export async function getOfflineEntryById(

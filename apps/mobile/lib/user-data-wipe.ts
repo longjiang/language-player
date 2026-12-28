@@ -71,6 +71,7 @@ const ASYNC_PREFIXES = [
 /** Remove all account-scoped local user data. */
 export async function wipeUserData(): Promise<void> {
   await import('./study-time').then(m=>m.purgeStudyTime()).catch(()=>undefined);
+  await import('./saved-word-metadata-index').then(m => m.clearSavedWordMetadataIndex()).catch(() => undefined);
   const started = Date.now();
   await Promise.all([savedWordBackup.discard(), srsBackup.discard(), clearBookCovers().catch(() => {}), clearGalleryPreviews().catch(() => {}), clearDashboardPreviews().catch((error) => {
     log('[LP Mobile] logout wipe — dashboard preview cleanup failed:', String(error));
