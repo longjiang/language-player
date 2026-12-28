@@ -737,3 +737,27 @@ on the migrated production data plane, not public collection. Production
 Flask, web/mobile/extension releases, privacy-notice review and broader
 real-account/suspended-background/extension-site verification remain
 separate gates.
+
+### 11.3 Owner-requested visual revision (2026-12-28 UTC)
+
+Commit `5b4fb8b2c` simplifies the same measured-time presentation on web
+and native without changing study accounting. Seven workspace typechecks,
+nine focused web rendering regressions, web lint, three SVG XML validations
+and the documentation check passed. All 18 translations were regenerated;
+the CSV validator's 90 unrelated pre-existing errors were unchanged.
+
+The real signed-in local Brave view showed three enlarged measured metric
+values, no dashboard Classic estimate, natural-order localized detail title,
+top-right ellipsis Refresh, two side-by-side level sections, and the
+separate legacy-only estimate. The Learning Path had no top summary cards.
+Its one positive recorded level displayed logged time directly after the
+existing estimate; unrecorded levels and current marker were unchanged.
+The existing physical iPad 10 dev app showed the same layout, including
+the native menu and actual read-only refresh. Both level columns shared
+one row, and the positive level displayed its logged time on a separate
+line beneath the unchanged time-investment estimate. No real learner data
+was changed, no activity was recorded, and Appium was released while
+existing dev services and owner pilot were retained. An anonymous private
+Brave check also confirmed that the Classic profile deep link hydrates the
+real Classic app and prompts for login; the existing manual hours control
+was checked from source, not used against the owner's account.
