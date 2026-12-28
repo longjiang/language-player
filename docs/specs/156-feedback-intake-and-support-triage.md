@@ -438,3 +438,43 @@ customer communication, production deployment, or public/mobile store
 release was performed. Actual RLS behavior and cross-device end-to-end
 submission must be checked in an isolated database/deployment during the
 approved release.
+
+## 9. Production rollout and end-to-end verification (2026-12-28 UTC)
+
+The owner approved the phased rollout of private feedback for web and admin.
+Migration `202612280000` ran first; the existing video-feedback relation
+retained its original OID (3214356), all 19 rows, and an identical full-row
+digest. The old `feedback` name remains a compatibility
+`security_invoker` view with access restricted to the preexisting
+`lp_backend` and `service_role` roles, not public users. Phase 1 Flask
+(`e328777`) moved to the canonical name. Migration `202612280001` then
+created the two new private feedback relations and RLS policies, followed by
+the isolated private-feedback Flask release (`5aabc0c`) and its
+least-privilege/verified-auth-context hardening (`2a31dce`). The final scoped
+backend suite passed all 46 target tests; all ten anonymous private endpoint
+probes returned HTTP 401. The hardened revision was verified before promoting
+either frontend.
+
+The exact isolated admin and web builds were published only after draft
+readiness, function/edge inventory, authentication behavior and HTTP smoke
+checks succeeded. Source/deploy/rollback identifiers and publishing steps are
+recorded in [ARCH-029 § 11.8](../arch/029-production-deployment-runbook.md#118-verified-isolated-spec-156-web-and-admin-release-2026-12-28-utc).
+The existing video-feedback admin screen still showed 15 grouped suggestions
+(16 suggestion rows) and three video reports, matching the preserved 19 rows.
+
+A signed-in administrator opened both the new incoming-report list and
+canonical issue list; both were initially empty. A real owner-approved email
+feature request was then captured in the private workflow, linked to a new
+canonical feature issue, and verified in the interface: one incoming report,
+Normal priority, Needs triage. No customer identity, source correspondence,
+report text or record identifier is copied into this public specification.
+This verifies authenticated manual intake and canonical linkage in production;
+it does not imply that a signed-in end-user form was submitted, nor that native
+or extension store releases were tested or published.
+
+The web guest support page continues to show the established direct contact
+and sign-in guidance; unauthorized private submissions are rejected with 401.
+No study-time migration (`202612280002`), study collection, mobile store
+release, Chrome Web Store release, or unrelated unpublished changes were
+shipped. Production feedback records are retained if a subsequent frontend
+needs rollback.

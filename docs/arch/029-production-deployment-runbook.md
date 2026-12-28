@@ -2060,3 +2060,12 @@ root, and extension-to-web handoff 200; guest feedback sign-in guidance
 present; unauthenticated submission denied 401; Classic-only route preserved
 307 to V2. Published deploy IDs checked after promotion. Rollback: restore the
 prior exact deploy above, after confirming it is the intended live predecessor.
+
+Signed-in admin end-to-end verification also succeeded: legacy video feedback
+still displayed the preserved 19 rows (15 grouped suggestions from 16 rows,
+plus three reports). Both new lists initially showed empty state; an
+owner-approved real external feature request was captured and linked privately,
+and the canonical issue showed one report, Normal priority and Needs triage.
+The actual customer correspondence and identifiers are deliberately omitted.
+For the database/Flask sequence and verification scope see
+[SPEC-156 § 9](../specs/156-feedback-intake-and-support-triage.md#9-production-rollout-and-end-to-end-verification-2026-12-28-utc).
