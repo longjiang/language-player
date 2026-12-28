@@ -12,6 +12,7 @@ import { ICON_MUTED, ICON_PRIMARY } from '@/lib/theme-colors';
 import { MarkdownText } from '@/components/MarkdownText';
 import { ArrowUpRight, BookOpen, List, Mail, MessageCircle, X } from 'lucide-react-native';
 import { PageContainer } from '@/components/layout/PageContainer';
+import { SupportFeedbackForm } from '@/components/support/SupportFeedbackForm';
 import { AskAiButton } from '@/components/docs/AskAiButton';
 
 function stripMarkdown(text: string): string {
@@ -52,7 +53,7 @@ function categoryKey(slug: string): string {
 
 export function DocsScreen({ support = false }: { support?: boolean }) {
   const t = useT();
-  const { l1Lang } = useLanguage();
+  const { l1Lang, l2Lang } = useLanguage();
   const { path: pathParam } = useLocalSearchParams<{ path?: string }>();
   const { isSm, isXl } = useResponsive();
   const [query, setQuery] = useState('');
@@ -349,6 +350,7 @@ export function DocsScreen({ support = false }: { support?: boolean }) {
               <ArrowUpRight size={16} color={ICON_MUTED} />
             </Pressable>
           </View>
+          <View className="mt-5"><SupportFeedbackForm l1={l1Lang.code} l2={l2Lang?.code} /></View>
         </View>
       )}
       <View className="mb-1 flex-row items-center justify-between">

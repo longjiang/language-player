@@ -1121,5 +1121,8 @@
   },
   "sourceOpen": {
     "message": "Apri"
+  },
+  "sendFeedback": {
+    "message": "Invia feedback"
   }
 }

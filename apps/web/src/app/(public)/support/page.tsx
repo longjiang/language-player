@@ -5,6 +5,8 @@ import { NextIntlClientProvider } from 'next-intl';
 import { Mail, MessageCircle, ArrowUpRight } from 'lucide-react';
 import { resolveDocsL1 } from '@/lib/docs-locale';
 import { DocsDirectory } from '../docs/docs-directory';
+import { SupportFeedbackForm } from '@/components/support/support-feedback-form';
+import { supportExtensionVersion } from '@langplayer/shared';
 import { AskAiButton } from '@/components/docs/ask-ai-dialog';
 
 const EMAIL = 'support@zerotohero.ca';
@@ -18,9 +20,9 @@ export const metadata: Metadata = {
 
 /** Public, L2-independent support page. Server-rendered even for guests. */
 export default async function SupportPage({ searchParams }: {
-  searchParams: Promise<{ l1?: string | string[] }>;
+  searchParams: Promise<{ l1?: string | string[]; source?: string | string[]; extensionVersion?: string | string[] }>;
 }) {
-  const [{ l1: query }, requestHeaders] = await Promise.all([searchParams, headers()]);
+  const [{ l1: query, source, extensionVersion }, requestHeaders] = await Promise.all([searchParams, headers()]);
   const l1 = resolveDocsL1(typeof query === 'string' ? query : undefined, requestHeaders.get('accept-language'));
   const [t, messages] = await Promise.all([getTranslations({ locale: l1 }), getMessages({ locale: l1 })]);
   return (
@@ -44,6 +46,9 @@ export default async function SupportPage({ searchParams }: {
           <ArrowUpRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
         </a>
       </section>
+      <NextIntlClientProvider locale={l1} messages={messages} timeZone="UTC">
+        <SupportFeedbackForm l1={l1} extension={source === 'extension'} extensionVersion={supportExtensionVersion(extensionVersion)} />
+      </NextIntlClientProvider>
       <section className="mt-10">
         <NextIntlClientProvider locale={l1} messages={messages} timeZone="UTC">
           <div className="mb-4 flex items-center justify-between gap-3">

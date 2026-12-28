@@ -1121,5 +1121,8 @@
   },
   "sourceOpen": {
     "message": "打开"
+  },
+  "sendFeedback": {
+    "message": "发送反馈"
   }
 }

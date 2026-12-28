@@ -1121,5 +1121,8 @@
   },
   "sourceOpen": {
     "message": "開啟"
+  },
+  "sendFeedback": {
+    "message": "傳送回饋"
   }
 }

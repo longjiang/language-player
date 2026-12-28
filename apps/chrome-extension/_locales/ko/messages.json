@@ -1121,5 +1121,8 @@
   },
   "sourceOpen": {
     "message": "열기"
+  },
+  "sendFeedback": {
+    "message": "의견 보내기"
   }
 }

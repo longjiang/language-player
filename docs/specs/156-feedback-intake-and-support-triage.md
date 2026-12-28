@@ -211,7 +211,8 @@ Incoming reports:
 - Mark needs clarification, linked, not an engineering request, or
   resolved; track customer follow-up independently as not needed, pending,
   or sent. Associate one report to one existing issue, or create a new
-  issue then link; allow another report to link to that same issue.
+  issue then link; never auto-fill canonical issue text from a raw customer
+  report (write a minimal, non-identifying technical summary); allow another report to link to that same issue.
 - Search or filter current and closed canonical issues before creating one
   from a report. When new technical evidence belongs to an existing issue,
   associate that report; do not make a duplicate issue.
@@ -230,9 +231,11 @@ Issues:
 Proposed Flask routes:
 | Method | Path | Purpose |
 | --- | --- | --- |
-| GET, POST | `/admin/support-feedback` | List filtered/paginated private reports; manually capture external report |
+| GET, POST | `/admin/support-feedback` | Bounded current list; manually capture external report (idempotent request ID) |
+| POST | `/admin/support-feedback/search` | Filtered/paginated reports with private search terms in JSON body, not URL |
 | PATCH, DELETE | `/admin/support-feedback/<receipt>` | Update triage, follow-up and issue association; confirmed individual report removal |
-| GET, POST | `/admin/support-issues` | Search/list/create canonical private issues |
+| GET, POST | `/admin/support-issues` | Bounded current list/create canonical private issues (idempotent creation ID) |
+| POST | `/admin/support-issues/search` | Search/filter issues with search terms in JSON body |
 | PATCH | `/admin/support-issues/<id>` | Update issue state, priority, description and release information |
 
 Both lists enforce server bounds. App/public report creation does not
@@ -258,6 +261,8 @@ Triage steps:
    Do not copy credentials, unrelated information, or entire mailbox threads.
    If a source was already captured (same message/thread reference and
    technical content), review that existing record instead of duplicating it.
+   Exact source/reference/category/trimmed-text duplicates return the existing
+   receipt; distinct reports in one thread remain valid.
 3. Extract the technical problem or learner goal. For vague reports ask
    for details privately; note observations separately from hypotheses and
    reproduction status.
@@ -337,3 +342,31 @@ to the existing canonical issue.
 - Automatically monitoring every third-party social account, procuring new
   service subscriptions, or overwriting currently working verification flows.
 - Classic/GO changes; web/mobile forms and extension handoff are the modern product surfaces.
+
+## 8. Local implementation and verification (2026-12-27)
+
+The Flask endpoints, separate RLS-protected migration, private Admin Support
+Feedback views, web/native forms and extension link are implemented locally.
+Admin searches use JSON POST bodies so private query text stays out of
+request URLs; report details and issue searches are opened one at a time.
+The extension's Help link passes only the locale and four-part manifest
+version to the website; its local unpacked dev bundle was rebuilt to
+`1.0.110.279`. All 18 locales include the new strings.
+
+Verification: synthetic Flask HTTP/database-contract tests cover anonymous,
+non-admin and affiliate denial, bounded input, quota, exact retry and
+deduplication, private manual intake, canonical issue linkage, follow-up and
+individual report deletion. Shared/web/mobile/extension and Admin UI
+fixtures cover category/input state, account-bound transport, acknowledgments,
+search and many-to-one triage. Actual local Brave Support page rendered under
+the signed-in session, retained email/Discord/docs, displayed the extension
+handoff context, and switched category with correct disabled/enabled Send
+states. The synthetic browser draft was cleared without sending.
+
+The physical iPad 10 was paired but not connected to an Appium session;
+native on-device submission and live extension UI reload were not performed.
+No real PostgreSQL migration, live authenticated report write, production
+customer communication, production deployment, or public/mobile store
+release was performed. Actual RLS behavior and cross-device end-to-end
+submission must be checked in an isolated database/deployment during the
+approved release.

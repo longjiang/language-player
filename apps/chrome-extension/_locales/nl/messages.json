@@ -1121,5 +1121,8 @@
   },
   "sourceOpen": {
     "message": "Openen"
+  },
+  "sendFeedback": {
+    "message": "Feedback versturen"
   }
 }

@@ -1121,5 +1121,8 @@
   },
   "sourceOpen": {
     "message": "開く"
+  },
+  "sendFeedback": {
+    "message": "フィードバックを送信"
   }
 }

@@ -1121,5 +1121,8 @@
   },
   "sourceOpen": {
     "message": "Abrir"
+  },
+  "sendFeedback": {
+    "message": "Enviar comentarios"
   }
 }

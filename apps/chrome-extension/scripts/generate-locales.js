@@ -49,6 +49,7 @@ const CSV_LOOKUP = {
   'clearSearch': 'msg.clear_search',
   'regenerate': 'action.regenerate',
   'send': 'action.send',
+  sendFeedback: 'action.send_feedback',
   'stop': 'action.stop',
   'readAloud': 'action.read_aloud',
   'lookUp': 'action.look_up',
