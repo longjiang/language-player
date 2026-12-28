@@ -167,7 +167,7 @@ The mode can be toggled via:
 - **Overlay band**: positioned above YouTube's native controls, centered horizontally, and sized to its controls/text content. Two rows:
   - **Subtitle row**: L2 `TokenizedText` + L1 translation, centered. The text block (tokenized text + the ⋮ action-menu trigger) is at least as wide as the control row and may grow wider when the line is long.
   - **Control row**: `[⏮ ← → ⏭ ♥ 🔖 ◧]` as a huddled button group, left-aligned. Thin and compact.
-  - **Karaoke mode**: passes the active line's weighted progress to `TokenizedText`; both spoken and unspoken words use light, readable band colors.
+  - **Karaoke mode**: passes the active line's weighted progress to `TokenizedText`; both spoken and unspoken words use light, readable band colors. The multiline L2 block uses its own language direction and leading-edge alignment; its L1 translation uses its own independent direction and alignment. Wrapped RTL ruby text must preserve logical word order across all widths, so karaoke brightens the starting words at the right edge of each line, not a visually reordered middle. Mobile uses the same language-derived leading edge while the single-line band remains centered.
   - **Positioning**: tap/click and hold an empty area of the band, then drag vertically to place it anywhere within the video frame.
   - No TTS button.
 - `bg-black/70 backdrop-blur-sm rounded-t-xl`, `min-h-[6rem]`

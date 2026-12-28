@@ -79,3 +79,7 @@ Both reader panels (`ReaderPanel` and `EpubReaderPanel`) keep a **local `liveSpl
 ## 7. Open Questions
 
 - Expose the same splitter anywhere else (e.g. the subtitle display in the video player has its own side-by-side `TextActionMenu`)? Kept out of scope here per the "readers only" decision.
+
+## Revision (2026-12-28) — Logical direction and stable drag geometry
+
+The persisted split always represents the **L2** fraction, not the physical left fraction. In RTL, L2 is on the right and translation is on the left. Dragging toward either physical edge must move the divider with the pointer. Use the initial pointer position and L2 fraction, measured distributable column width (excluding the gutter/gaps), and RTL-aware signed displacement. Grabbing anywhere in the hit target or hovering must not change the fraction. Commit the last computed value once on release; unrelated pointer cancellation must not commit. Keep the measuring mirror and native row consistent.

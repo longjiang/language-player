@@ -201,6 +201,8 @@ check. The reader already does this (`dir={l2.direction === 'rtl' ? 'rtl' :
 'ltr'}`); apply the same pairing everywhere `lang` is set on an L2 container.
 Do not drive `dir` off the L1 when the container's content is L2.
 
+For wrapped block-level tokenized paragraphs, set direction on the actual block formatting context, not only an inline span nested in an opposite-direction block. A RTL paragraph aligns to its own start (right), and its sibling LTR translation aligns to its own start (left). Keep phonetic readings LTR, token sequence logical, and karaoke progress applied in logical token order. Explicit centered subtitle bands stay centered.
+
 ### Rule 9 — Non-CJK L2 text gets its own font stack, never the L1 UI family
 
 Rule 6 covers Han and Hangul containers. The same leak happens for every
@@ -358,3 +360,9 @@ tags, not per-leaf changes.
   script-tagged per Rule 3/Rule 5).
 - `apps/web/src/components/dictionary-entry-card.test.tsx` pins Rule 10: the
   compact and full phonetic spans must carry the L2 `lang` and `dir="ltr"`.
+
+RTL learning text owns its block direction, and its shared text-action row puts the menu at the logical trailing edge (left for RTL). The translation retains its own language and direction. RTL ruby annotations must not overhang the column boundary; retain logical token indices for karaoke, selection and dictionary interactions.
+
+### Reinstatement after the long-transcript performance fix (2026-12-28)
+
+Restore the RTL layout fix atop bounded interactive transcript rendering and the shared selection dispatcher. Scope the ruby-overhang override specifically to RTL token rendering rather than a global direction selector; left-to-right token rendering remains unchanged. Do not undo or bypass viewport hydration.

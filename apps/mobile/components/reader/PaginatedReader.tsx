@@ -27,6 +27,7 @@ import { AlignedTranslation, lineBaselineOffset } from '@/components/reader/Alig
 import { TextActionMenu } from '@/components/TextActionMenu';
 import { TranslationSkeleton } from '@/components/reader/TranslationSkeleton';
 import { TranslationSplitHandle } from '@/components/reader/TranslationSplitHandle';
+import { isRtlTokenLanguage } from '@/lib/ruby-layout';
 import { Root as Switch } from '@/components/ui/switch';
 import { useSettingsContext } from '@/contexts/SettingsContext';
 import type { ContentBlock, TextBlock } from '@/lib/parse-markdown';
@@ -1817,14 +1818,15 @@ function renderBlock(
     const splitHandle = sideBySide && onSplitChange ? (
       <TranslationSplitHandle
         ratio={translationSplit}
-        rowWidth={contentWidth}
+        direction={isRtlTokenLanguage(l2Code) ? 'rtl' : 'ltr'}
+        rowWidth={Math.max(1, contentWidth - (showTextActions ? ACTION_TRIGGER_SIZE_PX + 4 : 0) - Math.round(16 * blockScale * headingFactor * translationLeading) - (type === 'blockquote' ? 14 : 0))}
         onChange={onSplitChange}
         onCommit={onSplitCommit}
         hidden={hideSplitHandle}
       />
     ) : null;
     const l2Style = { flex: translationSplit } as const;
-    const trStyle = { flex: 1 - translationSplit } as const;
+    const trStyle = { flex: 1 - translationSplit, direction: isRtlTokenLanguage(l1Code) ? 'rtl' : 'ltr' } as const;
     // Reader layout rule: the side-by-side gap equals this row's text leading
     // (the row's own rendered line-height). With the split handle between the
     // columns (16px bar with −4px margins → 8px net inside the row gaps), the
@@ -1837,7 +1839,7 @@ function renderBlock(
     switch (type) {
       case 'paragraph':
         return sideBySide ? (
-          <View className="flex-row items-start" style={{ gap: sideGap }}>
+          <View className="flex-row items-start" style={{ gap: sideGap, direction: isRtlTokenLanguage(l2Code) ? 'rtl' : 'ltr' }}>
             <View className="min-w-0" style={l2Style}>{tokenEl}</View>
             {splitHandle}
             <View className="min-w-0" style={trStyle}>{transEl}</View>
@@ -1848,7 +1850,7 @@ function renderBlock(
       case 'blockquote':
         return sideBySide ? (
           <View className="border-l-2 border-muted-foreground/30 pl-3">
-            <View className="flex-row items-start" style={{ gap: sideGap }}>
+            <View className="flex-row items-start" style={{ gap: sideGap, direction: isRtlTokenLanguage(l2Code) ? 'rtl' : 'ltr' }}>
               <View className="min-w-0" style={l2Style}>{tokenEl}</View>
               {splitHandle}
               <View className="min-w-0" style={trStyle}>{transEl}</View>
@@ -1873,7 +1875,7 @@ function renderBlock(
       }
       case 'heading':
         return sideBySide ? (
-          <View className="flex-row items-start" style={{ gap: sideGap }}>
+          <View className="flex-row items-start" style={{ gap: sideGap, direction: isRtlTokenLanguage(l2Code) ? 'rtl' : 'ltr' }}>
             <View className="min-w-0" style={l2Style}>{tokenEl}</View>
             {splitHandle}
             <View className="min-w-0" style={trStyle}>{transEl}</View>
@@ -1964,7 +1966,7 @@ function renderMeasuringBlock(
    *  measure text, matching TextActionMenu's trigger box. */
   const withActionSpacer = (content: React.ReactNode) => (
     showTextActions ? (
-      <View className="flex-row items-start gap-1">
+      <View className="flex-row items-start gap-1" style={{ direction: isRtlTokenLanguage(l2Code) ? 'rtl' : 'ltr' }}>
         <View className="flex-1 min-w-0">{content}</View>
         <View
           className="shrink-0"
@@ -2038,7 +2040,7 @@ function renderMeasuringBlock(
       {block.type === 'heading' && <Text className={`mb-2 font-bold text-foreground ${block.depth === 1 ? 'text-xl' : block.depth === 2 ? 'text-lg' : 'text-base'}`}>{block.text}</Text>}
       {block.type === 'paragraph' && withActionSpacer(
         translationSideBySide && showTranslation ? (
-          <View className="flex-row items-start" style={{ gap: measureGap }}>
+          <View className="flex-row items-start" style={{ gap: measureGap, direction: isRtlTokenLanguage(l2Code) ? 'rtl' : 'ltr' }}>
             <View className="min-w-0" style={{ flex: translationSplit }}><Text style={measureTextStyle} className="text-foreground">{firstLineIndent ? '\u3000' : ''}{block.text}</Text></View>
             <View className="min-w-0" style={{ flex: 1 - translationSplit }}><MeasuringSkeleton text={block.text} /></View>
           </View>
@@ -2052,7 +2054,7 @@ function renderMeasuringBlock(
       {block.type === 'blockquote' && withActionSpacer(
         translationSideBySide && showTranslation ? (
           <View className="border-l-2 border-muted-foreground/30 pl-3">
-            <View className="flex-row items-start" style={{ gap: measureGap }}>
+            <View className="flex-row items-start" style={{ gap: measureGap, direction: isRtlTokenLanguage(l2Code) ? 'rtl' : 'ltr' }}>
               <View className="min-w-0" style={{ flex: translationSplit }}><Text style={measureTextStyle} className="text-foreground">{block.text}</Text></View>
               <View className="min-w-0" style={{ flex: 1 - translationSplit }}><MeasuringSkeleton text={block.text} /></View>
             </View>

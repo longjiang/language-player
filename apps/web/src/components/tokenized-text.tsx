@@ -329,6 +329,10 @@ export const TokenizedText: React.FC<TokenizedTextProps> = ({
   // so CJK renders with the correct regional glyph variants.
   const glyphLang = useGlyphLang(l2Code);
   const contentDir = isRTL(l2Code) ? 'rtl' : 'ltr';
+  // An inline RTL run inside an LTR paragraph can be reordered when it wraps.
+  // Own the block formatting context for standalone RTL text; preserve inline
+  // embeddings, where the surrounding paragraph controls the line box.
+  const directionClass = contentDir === 'rtl' ? (inline ? 'rtl-token-text' : 'rtl-token-text block') : '';
   // Each Chinese token is rendered as a sequence of inline ruby bases so its
   // pinyin stays attached to the matching character. Keep `word-break: normal`
   // so the browser's native kinsoku rules still own punctuation boundaries (no
@@ -1040,7 +1044,7 @@ export const TokenizedText: React.FC<TokenizedTextProps> = ({
   // ── Pre-visible: plain text, no tokenization yet ──
   if (!hasBeenVisible && !preloadedTokens) {
     return (
-      <span ref={containerRef} lang={glyphLang} dir={contentDir} className={`${textColor ?? 'text-muted-foreground'} ${fontClass} ${cjkWrapClass}`} style={{ ...textStyle, opacity: 0.8 }}>
+      <span ref={containerRef} lang={glyphLang} dir={contentDir} className={`${textColor ?? 'text-muted-foreground'} ${fontClass} ${cjkWrapClass} ${directionClass}`} style={{ ...textStyle, opacity: 0.8 }}>
         {highlightPlainText(text, formats)}
       </span>
     );
@@ -1048,7 +1052,7 @@ export const TokenizedText: React.FC<TokenizedTextProps> = ({
 
   if (loading) {
     return (
-      <span ref={containerRef} lang={glyphLang} dir={contentDir} className={`${textColor ?? (selectionDictionary ? '' : 'text-muted-foreground')} ${selectionDictionary ? '' : 'animate-pulse'} ${fontClass} ${cjkWrapClass}`} style={textStyle}>
+      <span ref={containerRef} lang={glyphLang} dir={contentDir} className={`${textColor ?? (selectionDictionary ? '' : 'text-muted-foreground')} ${selectionDictionary ? '' : 'animate-pulse'} ${fontClass} ${cjkWrapClass} ${directionClass}`} style={textStyle}>
         {highlightPlainText(text, formats)}
       </span>
     );
@@ -1056,7 +1060,7 @@ export const TokenizedText: React.FC<TokenizedTextProps> = ({
 
   if (error && tokens.length <= 1) {
     return (
-      <span ref={containerRef} lang={glyphLang} dir={contentDir} className={`${textColor ?? 'text-muted-foreground'} ${fontClass} ${cjkWrapClass}`} style={textStyle}>
+      <span ref={containerRef} lang={glyphLang} dir={contentDir} className={`${textColor ?? 'text-muted-foreground'} ${fontClass} ${cjkWrapClass} ${directionClass}`} style={textStyle}>
         {highlightPlainText(text, formats)}
       </span>
     );
@@ -1064,7 +1068,7 @@ export const TokenizedText: React.FC<TokenizedTextProps> = ({
 
   return (
     <>
-      <span ref={containerRef} lang={glyphLang} dir={contentDir} className={`${textColor ?? ''} ${fontClass} ${cjkWrapClass} ${selectionDictionary ? '[-webkit-touch-callout:none]' : ''}`}>
+      <span ref={containerRef} lang={glyphLang} dir={contentDir} className={`${textColor ?? ''} ${fontClass} ${cjkWrapClass} ${directionClass} ${selectionDictionary ? '[-webkit-touch-callout:none]' : ''}`}>
       <span style={textStyle}>
         {/* Precompute karaoke word weights once, outside the per-token loop */}
         {(() => {

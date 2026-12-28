@@ -41,7 +41,7 @@ import { enqueueLemmatize } from '@/lib/lemmatize-queue';
 import { lookupOfflineManyByL2 } from '@/lib/dictionary-db';
 import { isOfflineModeEnabled } from '@/lib/offline-mode';
 import { transcriptSpacing } from '@/lib/transcript-spacing';
-import { computeRubyLayout, typeFaceFontFamily, useMobileRubyColors } from '@/lib/ruby-layout';
+import { computeRubyLayout, isRtlTokenLanguage, resolveTokenTextAlignment, tokenFlexAlignment, typeFaceFontFamily, useMobileRubyColors } from '@/lib/ruby-layout';
 import { isSavedQuizBlank } from '@/lib/quiz-blanking';
 import { getWordDifficulty, type WordDifficulty } from '@/lib/word-difficulty';
 import { PlainTokenSpan, RubyTextParagraphBlock, RubyTokenFlat, RubyTokenSpan, type ParagraphRun, type ParagraphTapAction, type PressWordHandler } from '@/components/tokenized-text-spans';
@@ -267,7 +267,8 @@ export interface TokenizedTextProps {
  *
  * While loading, shows plain undivided text.
  */
-function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTerms, highlightSourceRange, highlightEntryIds, tokens: preloadedTokens, tokenCache, tokenCacheLoaded, deferTokenization = false, blankVariant = 'slot', karaokeProgress, karaokeDimOpacity = 0.4, leading, testID, phoneticsOnHighlight = false, formats, onOpenLink, phonetics: phoneticsOverride, highlightSaved, strictReviewHighlight = false, glossTranslation, readerTranslation, quickGloss: quickGlossOverride, showDefinition: showDefinitionOverride, byeonggi: byeonggiOverride, mode: modeOverride, blankHighlighted = false, quickGlossOnBlank = false, bold, textScale, textAlign = 'left', inline = false, inlineFontSize, textColor = 'text-foreground', onTokenPress, clearTokenHighlightOnDismiss = false, onWordLookup, onSelectionLookup, onReadFromHere, alignWithActionMenu = false, selectionDictionary = false, onSelectionActivity, leadingIndent = false, onLineGrid, debugFontFamily, debugRubyFontFamily, debugRubyMetrics, disablePopup = false, ctx, notes }: TokenizedTextProps) {
+function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTerms, highlightSourceRange, highlightEntryIds, tokens: preloadedTokens, tokenCache, tokenCacheLoaded, deferTokenization = false, blankVariant = 'slot', karaokeProgress, karaokeDimOpacity = 0.4, leading, testID, phoneticsOnHighlight = false, formats, onOpenLink, phonetics: phoneticsOverride, highlightSaved, strictReviewHighlight = false, glossTranslation, readerTranslation, quickGloss: quickGlossOverride, showDefinition: showDefinitionOverride, byeonggi: byeonggiOverride, mode: modeOverride, blankHighlighted = false, quickGlossOnBlank = false, bold, textScale, textAlign: explicitTextAlign, inline = false, inlineFontSize, textColor = 'text-foreground', onTokenPress, clearTokenHighlightOnDismiss = false, onWordLookup, onSelectionLookup, onReadFromHere, alignWithActionMenu = false, selectionDictionary = false, onSelectionActivity, leadingIndent = false, onLineGrid, debugFontFamily, debugRubyFontFamily, debugRubyMetrics, disablePopup = false, ctx, notes }: TokenizedTextProps) {
+  const textAlign = resolveTokenTextAlignment(l2Code, explicitTextAlign);
   const t = useT();
   // SPEC-093 / SPEC-095: strip inline markers from the text *before*
   // tokenization so the lemmatizer never sees marker junk, recording each
@@ -521,7 +522,7 @@ function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTe
     // 1.33 for single-line subtitles). Inline text has no size of its own —
     // it inherits from the parent Text.
     const effectiveScale = (textScale ?? 1) * zoomRem;
-    const style: { fontSize?: number; fontFamily?: string; lineHeight?: number; fontWeight?: 'normal' | 'bold'; textAlign?: 'left' | 'center' | 'right' } = { textAlign };
+    const style: { fontSize?: number; fontFamily?: string; lineHeight?: number; fontWeight?: 'normal' | 'bold'; textAlign?: 'left' | 'center' | 'right'; writingDirection?: 'ltr' | 'rtl' } = { textAlign, writingDirection: isRtlTokenLanguage(l2Code) ? 'rtl' : 'ltr' };
     if (inlineFontSize !== undefined) {
       style.fontSize = inlineFontSize;
     } else if (!inline) {
@@ -546,7 +547,7 @@ function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTe
     }
 
     return style;
-  }, [tokenSettings.zoom, tokenSettings.typeFace, textScale, inline, inlineFontSize, bold, glyphLang, textAlign]);
+  }, [tokenSettings.zoom, tokenSettings.typeFace, textScale, inline, inlineFontSize, bold, glyphLang, textAlign, l2Code]);
 
   // ── Leading ratio from prop (default: relaxed = 1.625) ──
   const effectiveLeading = leading ?? tokenSettings.leading ?? 1.625;
@@ -1536,7 +1537,7 @@ function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTe
             className="flex-row flex-wrap items-end"
             style={[
               isRtl ? { direction: 'rtl' } : undefined,
-              textAlign === 'center' ? { justifyContent: 'center' } : textAlign === 'right' ? { justifyContent: 'flex-end' } : undefined,
+              { justifyContent: tokenFlexAlignment(isRtl, textAlign) },
             ]}
           >
             {(() => {

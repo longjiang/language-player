@@ -1,4 +1,5 @@
 import { router } from 'expo-router';
+import { isRtlTokenLanguage } from '@/lib/ruby-layout';
 import { useLayoutEffect } from 'react';
 import { useTranslationAccess } from '@/hooks/use-translation-access';
 import { AskAiDialog } from '@/components/AskAiDialog';
@@ -71,6 +72,7 @@ type ActionKind = 'explain' | 'translate';
  */
 export function TextActionMenu(props: TextActionMenuProps) {
   const { text, l2Code, l1Code, className, centered = false, fitContent = false, triggerTextScale = 1, hideSpeak = false, children } = props;
+  const sourceDir = isRtlTokenLanguage(l2Code) ? 'rtl' : 'ltr';
   const { l1Lang } = useLanguage();
   const { ownerId, fetcher } = useTranslationAccess('text-action');
   const effectiveL1 = l1Code ?? l1Lang.code;
@@ -229,14 +231,14 @@ export function TextActionMenu(props: TextActionMenuProps) {
   return (
     <>
       {/* Content row with action button */}
-      <View className={`gap-1 ${centered ? 'relative flex-col items-stretch' : 'flex-row items-start'} ${className ?? ''}`}>
-        <View className={centered ? 'w-full pr-8' : fitContent ? 'shrink items-start' : 'flex-1 min-w-0'}>
+      <View style={{ direction: sourceDir }} className={`gap-1 ${centered ? 'relative flex-col items-stretch' : 'flex-row items-start'} ${className ?? ''}`}>
+        <View style={centered ? { paddingEnd: 32 } : undefined} className={centered ? 'w-full' : fitContent ? 'shrink items-start' : 'flex-1 min-w-0'}>
           {/* as any: @types/react ReactNode includes bigint; RN's View expects RN's ReactNode (excludes it).
               This is the standard workaround for the type mismatch in RN projects with @types/react installed. */}
           {children as any}
         </View>
         {centered ? (
-          <View className="absolute right-0 top-0">{menu}</View>
+          <View className="absolute top-0" style={{ end: 0 }}>{menu}</View>
         ) : (
           menu
         )}
