@@ -47,8 +47,8 @@ Extension-originated saves retain existing roster, metadata and sync semantics.
 | --- | --- | --- |
 | Exact POS/level filters, Unknown vs unavailable, text/date intersection, paging/reset/cancellation | Correctness baseline `04f577bce` in internal build 76 source; current index preserves this and normalizes actual short Spanish `det` tags. | Public release verification. |
 | Original metadata path audit | Complete, commit `c0c59f98c`, retained in §3. | Do not compare modeled network RTT with measured current UI latency as if identical tests. |
-| POS and level metadata without rich card hydration | Flask exact-ID projection `3ec7641`; native installed dictionary/sidecar projection `e10072646`. Independent field availability; level eligibility and canonical scales preserved. | Local physical offline-installed-dictionary verification deferred if dictionary absent; continue measuring per-path cost. |
-| Compact metadata index and background population | Shared coordinator + IndexedDB/native SQLite, scoped exact-ID/version, bounded 512×2, owner/logout cleanup, no new Supabase schema, progress and first-page-before-full-completion. | Verify production version/rollout and native durable storage with actual installed dataset; no real account data used for local testing. |
+| POS and level metadata without rich card hydration | Flask exact-ID projection `3ec7641`; native installed dictionary/sidecar projection `e10072646`. Independent field availability; level eligibility and canonical scales preserved. | Physical read-only installed-dictionary projection verified in follow-up; full Offline Mode UI parity and production per-path timings remain separate. |
+| Compact metadata index and background population | Shared coordinator + IndexedDB/native SQLite, scoped exact-ID/version, bounded 512×2, owner/logout cleanup, no new Supabase schema, progress and first-page-before-full-completion. | Verify production version/rollout. Subsequent authorized account-level QA confirmed native durable restore across physical app restart without exposing learner records. |
 | Performance, completeness and parity acceptance | 4,000-row real local dictionary fixture on Brave and physical iPad 10, warm/exhaustion, 50,000-row warm synthetic stress, targeted tests. | Cold sparse Brave and some device/render measurements above aspirational p95 thresholds. Real deployed network and memory measurements/p95 not established. |
 | Release | Local commits only; no feature deployment or app-store release. | Explicit owner release approval and post-release smoke checks. |
 
@@ -366,6 +366,88 @@ selection is fast; full device/network/memory p95 and potential additional
 render/virtualization refinement remain release follow-up. Do not infer
 production latency improvements from different starting conditions or
 modeled RTT alone.
+
+### Follow-up: cold lookup CPU profiling (2026-12-27)
+
+Before altering database structure or batch concurrency, profile the read-only
+4,000-public-ID metadata path. The measured run (Python profiler enabled)
+took 2.91 s; 2.334 s was spent repeatedly scanning the static ISO-639
+catalogue to normalize Wiktionary three-letter language codes to frequency
+dataset codes (7,475 lookups). Indexed SQLite row retrieval accounted for
+0.325 s. This is CPU work shared by the existing rich and minimal level
+paths, not a new SQL-index deficiency or reason to increase load.
+
+The frequency code resolver may memoize successful ISO-639-3 mapping
+results process-locally with a bounded 256-entry LRU. Catalogue data already
+has process-lifetime semantics; no user data, dictionary entries, POS/level
+results, frequency scores or sidecar version are cached by this optimization.
+Keep the existing two-letter and Norwegian alias behavior, and do not
+memoize exceptions from temporary catalogue access. Recheck exact metadata,
+level eligibility and curriculum parity with the focused tests. Compare
+same-process-shape public fixture timing before and after; report live UI
+latency separately.
+
+Implemented bounded mapping cache: identical profiled public fixture changed
+from **2.9109 s to 0.5003 s** (~83% lower elapsed), with 7,474 cache hits and
+one miss. `_enrich_entry` cumulative time dropped from 2.403 s to 0.041 s;
+indexed row retrieval remained about 0.31 s. In a separate same-process
+unprofiled comparison after warming static band and OS data, uncached versus
+cached mapping took **1,786.7 ms versus 48.8 ms** for 4,000 exact IDs, with an
+identical aggregate metadata digest. These are local public dictionary
+benchmark measurements, not live network latency. The optimized metadata-only loopback HTTP service served the same 4,000
+public IDs in **314.1 ms wall** using eight requests with maximum two in
+flight (408,173 raw response bytes). First two cold batches were ~179 ms,
+subsequent batches ~30–52 ms. This service was isolated from the normal
+local Flask pilot; it did not serve account, rich lookup or mutation routes.
+All 44 focused backend regressions passed (including existing ISO mapping cases); no new privileges, database
+writes or deployment. Backend optimization commit `5437780`.
+
+### Follow-up: owner-authorized signed-in verification (local, read-only)
+
+The subsequent check used the actual same signed-in roster on real Brave and
+physical iPad 10. Only derived metadata and aggregate technical timings were
+inspected; no private words, exact personal roster counts, account identifiers
+or content are recorded here. Temporary local safeguards prevented rich-card
+paid retrieval and user-data writes; the normal signed-in account identity
+was retained. These are single local observations, not production p95.
+
+- Brave, isolated local QA origin with read-only actual roster hydration:
+  confirmed exact POS, level, genuine Unknown, and date filtering. Warm
+  selections took 10–41 ms to DOM, with no metadata batches. A normal reload
+  rehydrated the roster and validated the metadata version; IndexedDB
+  restored all classifications with zero metadata batches and the same
+  result (15 ms warmed selection).
+- Same actual roster through a separate temporary in-memory optimized
+  metadata-only endpoint: same exact matches and availability. Two concurrent
+  HTTP requests completed in 104/26 ms in one run, or 135/48 ms on repeat,
+  versus 231/229 ms in the original local baseline. Complete classification
+  was published 182 ms from the first batch start on the optimized repeat.
+  Navigation-to-complete was 2.333 s including account/roster hydration, not
+  solely classification. Do not compare compressed and uncompressed
+  endpoint byte counts as identical transport conditions.
+- Physical iPad 10, actual owner-scoped SQLite index: the warm index restored
+  complete metadata with zero HTTP classification calls; index read 612 ms
+  and whole screen classification ~1.96 s including source/version
+  validation. After normal app relaunch (same signed-in account, no logout),
+  the fresh JS process read the persisted SQLite index in 571 ms; complete
+  classification ~2.089 s with zero metadata calls. The same confirmed
+  positive POS result appeared before and after restart; native committed
+  screen-selection times 348/384 ms reflect UI transaction/rendering, not
+  metadata fetch. Sync status remained Synced.
+- Physical installed dictionary/sidecar read-only projection of the same
+  roster: two bounded local SQLite batches in 2.057 s; all exact dictionary
+  matches independently confirmed both POS and level. No HTTP, cache writes
+  or global Offline Mode setting changes. The direct probe excludes
+  separately persisted AI snapshots, so its POS match count is not a claim
+  of complete offline-route parity with the online result; the actual screen
+  also seeds those snapshots. The online derived cache was left intact.
+- No actual saved-word changes, review ratings, rich AI calls, production
+  migrations or global role/service changes were performed. Temporary web QA
+  source and isolated server, and optimized metadata-only loopback service,
+  were removed/stopped; the existing local pilot and regular Brave tabs
+  remained untouched. The browser's isolated origin was not wholesale
+  cleared because unrelated pre-existing origin storage could not be ruled
+  out. Native verification restored the normal screen and source afterward.
 
 ## 6. Documentation and release boundary
 
