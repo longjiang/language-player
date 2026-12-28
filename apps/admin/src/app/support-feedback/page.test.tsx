@@ -5,12 +5,12 @@ import type { SupportIssue, SupportReport } from '@/lib/support-feedback-api';
 
 const mocks = vi.hoisted(() => ({
   reports: vi.fn(), issues: vi.fn(), createReport: vi.fn(), updateReport: vi.fn(),
-  removeReport: vi.fn(), saveIssue: vi.fn(), ready: true,
+  removeReport: vi.fn(), saveIssue: vi.fn(), attachments:vi.fn(), attachment:vi.fn(), ready: true,
 }));
 vi.mock('@/lib/support-feedback-api', async importOriginal => ({
   ...await importOriginal<object>(),
   listSupportReports: mocks.reports, listSupportIssues: mocks.issues, createSupportReport: mocks.createReport,
-  updateSupportReport: mocks.updateReport, deleteSupportReport: mocks.removeReport, saveSupportIssue: mocks.saveIssue,
+  updateSupportReport: mocks.updateReport, deleteSupportReport: mocks.removeReport, saveSupportIssue: mocks.saveIssue, listSupportAttachments:mocks.attachments, getSupportAttachment:mocks.attachment,
 }));
 vi.mock('@/hooks/use-auth-ready', () => ({ useAuthReady: () => mocks.ready }));
 vi.mock('@/hooks/use-t', () => ({ useT: () => (key: string) => key }));
@@ -70,6 +70,24 @@ describe('private admin support dashboard', () => {
     expect(await screen.findByText(issue.title)).toBeTruthy();
     fireEvent.click(screen.getByRole('button',{name:'support.reports (2)'}));
     await waitFor(() => expect(mocks.reports).toHaveBeenCalledWith(expect.objectContaining({issueId:issue.id}),expect.anything()));
+  });
+  it('loads private screenshot bytes on demand and revokes previews when closed', async () => {
+    const create = vi.fn().mockReturnValue('blob:fixture');
+    const revoke = vi.fn();
+    vi.stubGlobal('URL', Object.assign(class extends URL {}, {createObjectURL:create,revokeObjectURL:revoke}));
+    try {
+      mocks.attachments.mockResolvedValue({items:[{position:1,byte_size:7}]});
+      mocks.attachment.mockResolvedValue(new Blob(['fixture'],{type:'image/jpeg'}));
+      render(<SupportFeedbackPage />);
+      await screen.findByText(report.summary);
+      fireEvent.click(screen.getByRole('button',{name:'action.edit'}));
+      expect(mocks.attachments).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole('button',{name:'label.support_screenshots'}));
+      expect(await screen.findByAltText('label.support_screenshots 1')).toBeTruthy();
+      expect(mocks.attachment).toHaveBeenCalledWith(report.id,1,expect.anything());
+      fireEvent.click(screen.getByRole('button',{name:'label.support_screenshots'}));
+      expect(revoke).toHaveBeenCalledWith('blob:fixture');
+    } finally { cleanup(); vi.unstubAllGlobals(); }
   });
   it('does not load or expose private reports before auth is ready', () => {
     mocks.ready = false;

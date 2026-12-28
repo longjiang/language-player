@@ -37,6 +37,13 @@ The design exists so the second kind is a registry entry plus a client surface â
 second table, endpoint family, retention rule and deletion path. [SPEC-111](111-task-data-sync-and-recordings.md)
 is the first consumer and supplies the `task_recording` kind entry.
 
+Bounded **support-report evidence** is deliberately not library storage:
+[ADR-0069](../adr/0069-feedback-screenshot-evidence.md) and [SPEC-156](156-feedback-intake-and-support-triage.md)
+define a narrow exception for up to three voluntary, sanitized screenshots
+stored transactionally on a private report child table and readable only by
+authorized support staff. The normal owner-only user file store, permissions,
+host tree, upload protocol and user-data access remain unchanged.
+
 ## Non-Goals
 
 - **No sharing.** No public links, no teacher/staff access, no link expiry, no "anyone

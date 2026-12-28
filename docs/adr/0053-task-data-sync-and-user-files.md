@@ -255,6 +255,12 @@ by Flask. Both are general mechanisms, not one-off features.**
     because a shelf is a countable set of items, not a stream of bytes. Bytes, attempts and
     per-file allowances are still never gated.
 
+**Scope clarification (2026-12-28):** [ADR-0069](0069-feedback-screenshot-evidence.md)
+allows strictly bounded, user-selected screenshot evidence on private support
+reports. This narrow case is staff-readable and deleted atomically with its
+report; it is not an owner-only saved file or part of the library. Decisions
+5–8 and all existing user-file permissions otherwise remain unchanged.
+
 ## Consequences
 
 **Gains**

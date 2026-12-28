@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   makeSupportRequestId, canSubmitSupportFeedback, supportExtensionVersion,
-  supportBrowser, supportVersion, supportLanguage, supportOsMajor, supportBuild, submitSupportFeedback,
+  supportBrowser, supportVersion, supportLanguage, supportOsMajor, supportBuild, submitSupportFeedback, supportScreenshotAttempts,
 } from './support-feedback';
 
 const draft = { kind: 'bug' as const, summary: ' Review ', description: ' Broken ' };
@@ -45,6 +45,23 @@ describe('private support report contract', () => {
     const body = JSON.parse(fetcher.mock.calls[0]![1].body);
     expect(body).toEqual({ requestId, kind: 'bug', summary: 'Review', description: 'Broken', context });
     expect(fetcher.mock.calls[1]![1].body).toBe(fetcher.mock.calls[0]![1].body);
+  });
+  it('uses multipart only for explicitly selected bounded JPEGs and never sets its boundary manually', async () => {
+    const fetcher = vi.fn().mockResolvedValue(new Response(JSON.stringify({ receiptId }), { status: 201 }));
+    const part = new Blob(['fixture'], { type: 'image/jpeg' });
+    const shot = { part, byteSize: part.size, preview: 'blob:private' };
+    const requestId = makeSupportRequestId();
+    expect(await submitSupportFeedback(fetcher, '', requestId, draft, context, undefined, [shot])).toEqual({ok:true,receiptId});
+    const init = fetcher.mock.calls[0]![1];
+    expect(init.headers).toEqual({});
+    expect(init.body.getAll('file')).toHaveLength(1);
+    expect(JSON.parse(init.body.get('report'))).toEqual({requestId,kind:'bug',summary:'Review',description:'Broken',context});
+    expect(await submitSupportFeedback(fetcher, '', requestId, draft, context, undefined, [shot,shot,shot,shot])).toEqual({ok:false,reason:'failure'});
+    expect(await submitSupportFeedback(fetcher, '', requestId, draft, context, undefined, [{...shot, byteSize:524289}])).toEqual({ok:false,reason:'failure'});
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(supportScreenshotAttempts(3200, 1600)[0]).toEqual({ width:1600,height:800,quality:.86 });
+    expect(supportScreenshotAttempts(200, 100)[0]).toEqual({width:200,height:100,quality:.86});
+    expect(() => supportScreenshotAttempts(50000, 50000)).toThrow();
   });
   it('never treats a malformed ack or conflict as success', async () => {
     const fetcher = vi.fn().mockResolvedValueOnce(new Response('{}', { status: 200 }))

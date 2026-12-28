@@ -92,6 +92,9 @@ Both forms expose:
   optional learning language when naturally known. No account email or
   contact field is needed for signed-in intake: the authenticated identity is
   already available to authorized support staff.
+- Optional screenshots: explicitly pick up to three still images, resize and
+  encode as JPEG locally, preview and remove before Send. Nothing is uploaded
+  on selection. See §3.3 for limits, disclosure and storage.
 - Send button, disabled while invalid or submitting, with accessible inline
   progress/result status. When a submission succeeds, show the receipt;
   failures keep the draft and offer retry. A retry of the same draft must
@@ -102,10 +105,9 @@ Both forms expose:
 
 Do not auto-attach screenshots, location, identifiers, browser UA strings,
 URLs or query parameters, learner content, device IDs, clipboard, logs,
-settings, saved words, private file titles, or screenshots. An optional
-screenshot upload is deferred until a separately approved, bounded private
-attachment path exists; users may send a screenshot directly to support
-email if needed. No in-app or external report is copied to GitHub.
+settings, saved words or private file titles. The owner separately approved
+explicitly selected screenshot attachments (2026-12-28); never capture a
+screen automatically. No in-app or external report is copied to GitHub.
 
 All visible copy including validation and retry states is localized through
 the existing 18-locale translation catalog. On mobile keep input and submit
@@ -151,11 +153,48 @@ content returns a conflict rather than silently losing edited feedback.
 UI does not log raw submitted text, IDs, or contact information; server
 failures return generic error codes, not raw database exception details.
 
+### 3.3 Explicit screenshot attachments (owner-approved 2026-12-28)
+
+Web and mobile use their native photo/file pickers; the extension uses the same
+web form. A user can add up to three still screenshots, preview the normalized
+images, remove them, or send without attachments. Locally decode, downscale to
+at most 1600 px on either side (preserve aspect ratio, never upscale), and
+re-encode JPEG with adaptive quality/size to at most 512 KiB per image. Reject
+unreadable or oversized results with localized feedback. No original filename,
+EXIF/GPS, automatic capture, clipboard read, diagnostic logs, or background
+upload. Account switch, cancel, or unmount discards previews and pending local
+files; an unsuccessful submit preserves the draft, including screenshots.
+The form explicitly says screenshots are optional and visible only to
+authorized support staff, and asks users not to include sensitive information.
+
+Text-only clients keep the existing JSON POST. For attachments, the same
+`POST /support-feedback` accepts multipart/form-data with exactly one
+`report` text part containing the existing JSON and 1–3 repeated `file`
+JPEG parts. Clients do not set Content-Type manually. The entire request must
+be no more than 2 MiB, including boundaries, below the measured production
+gateway limit (SPEC-113); text is still limited to 48 KiB. Reject missing
+multipart length, extra part names, empty/oversize parts, non-JPEG, invalid
+images, unsafe dimensions and decoding failures, before touching the database.
+The server verifies authentication first, then decodes and re-encodes each
+image via the locally installed, patched FFmpeg MJPEG codec in a bounded
+subprocess: only a single still frame, input and output are pipes, no arbitrary
+format/protocol or network, limited pixels/threads/time, metadata stripped,
+output <=512 KiB. Do not fall back to storing unprocessed bytes if the decoder
+is missing/erroring. Confirm the installed codec and version before rollout.
+
+An ordered digest of the submitted client JPEGs participates in the existing
+request-ID retry comparison, including the empty attachment set. Commit the
+report and every sanitized attachment in the same transaction. No orphan
+upload, public URL, storage host, signed link, AI processing or separate
+attachment upload/deletion endpoint. A failed validation or transaction leaves
+no report/attachment; exact retry returns the original receipt, including at
+quota; changed attachments on an existing ID conflict.
+
 ## 4. Private data and administrative workflow
 
 ### 4.1 Storage and access
 
-Two additive private tables, independent of the existing
+The private reports/issues tables and the additive attachment child table are independent of the existing
 `public.feedback_reports_youtube_videos` video-report contract:
 
 - `public.feedback_issues`: opaque UUID, category, title, bounded technical
@@ -172,6 +211,20 @@ Two additive private tables, independent of the existing
   their reporter only through a minimal private thread/contact reference;
   they are not an authenticated identity just because a sender says so.
 
+- `public.feedback_attachments`: foreign key `report_id` with ON DELETE
+  CASCADE, position 1–3 (unique per report), and bounded sanitized JPEG
+  bytes. No duplicate learner ID or original filename. The report has an
+  ordered attachment-set digest solely for idempotent retries (empty for
+  historical and text-only reports). This is a narrow exception to the
+  owner-only user-file store (ADR-0069; SPEC-113): small, voluntarily
+  submitted support evidence shares the report's transactional lifecycle.
+  RLS permits owner insert on their own app report, admin-only select of
+  the bytes and metadata, no direct client grants or update; the owner's
+  retry reads only the report-level digest. The same scoped transaction
+  verifies active RLS on the child relation too. Direct report/account
+  deletion cascades through child rows and bytes, independent of issues.
+  Backups may retain historical copies under the existing DB backup policy.
+
 Foreign key from app feedback to `auth.users` with account-delete cascade
 removes the user's raw submissions on account erasure. Retain the independent
 non-identifying technical issue when a report is deleted. Minimize private
@@ -187,10 +240,10 @@ messages under their existing mailbox/Discord/social retention rules.
 
 Use restricted `lp_backend` role and RLS; no anonymous/authenticated API
 client grants. Each feedback transaction explicitly sets the transaction-local
-role to `lp_backend` and enables row security before querying either table,
+role to `lp_backend` and enables row security before querying any feedback table,
 even when the existing general Flask connection uses a privileged fallback.
 Read back the effective role, both verified-claim subject GUCs used by
-`auth.uid()`, active row security on both tables, and
+`auth.uid()`, active row security on all three tables, and
 `security.backend_is_admin()` after the switch. Match the DB identity and
 admin flag to the independently verified bearer, and require admin on every
 admin operation. The production role has EXECUTE for `auth.uid()` but no
@@ -271,7 +324,11 @@ One Support Feedback dashboard with two views for the same workflow:
 Incoming reports:
 - Review/filter by source, category and triage status, bounded paginated
   lists. See summary, description, submitted context, timestamp,
-  private source/thread reference or authenticated account link.
+  private source/thread reference or authenticated account link. Open an
+  individual report to fetch screenshot metadata and bounded JPEG bytes
+  through admin-only Flask routes. Use authenticated fetch, non-cacheable
+  responses and ephemeral object URLs (revoke when closed/unmounted); no
+  image bytes in report lists, no externally accessible screenshot URL.
 - Manually capture incoming email, Discord, social or other reports.
   Enter source, category, short summary, description, optional private
   source/thread reference. Do not copy entire message headers or attachments.
@@ -302,6 +359,8 @@ Proposed Flask routes:
 | GET, POST | `/admin/support-feedback` | Bounded current list; manually capture external report (idempotent request ID) |
 | POST | `/admin/support-feedback/search` | Filtered/paginated reports with private search terms in JSON body, not URL |
 | PATCH, DELETE | `/admin/support-feedback/<receipt>` | Update triage, follow-up and issue association; confirmed individual report removal |
+| GET | `/admin/support-feedback/<receipt>/attachments` | Bounded screenshot position/size metadata; admin only |
+| GET | `/admin/support-feedback/<receipt>/attachments/<position>` | Authenticated JPEG bytes; admin only, no-store and nosniff |
 | GET, POST | `/admin/support-issues` | Bounded current list/create canonical private issues (idempotent creation ID) |
 | POST | `/admin/support-issues/search` | Search/filter issues with search terms in JSON body |
 | PATCH | `/admin/support-issues/<id>` | Update issue state, priority, description and release information |
@@ -380,7 +439,8 @@ to the existing canonical issue.
   lost response and same-ID concurrent retry produce one row, while edited
   conflict is explicit. Network/server errors keep draft, and stale session
   is handled through existing account-scoped token acquisition logic.
-- **Privacy:** No screenshot or private data captured in platform metadata;
+- **Privacy:** Screenshot selection is opt-in only; nothing transmitted before
+  Send, no original file metadata, no screenshot or private data captured in platform metadata;
   body never logged or rendered as executable content; test unauthorized
   public/authenticated non-admin/affiliate reads and updates, and spoofed
   owner/status, metadata, size, quota and repeated/duplicate request handling.
@@ -405,8 +465,8 @@ to the existing canonical issue.
 
 - Public GitHub Issues, public voting/roadmap, or any second issue tracker.
 - Auto-filing raw messages or auto-replying to arbitrary incoming mail.
-- New screenshots/diagnostic upload storage until private lifecycle is
-  approved; no changes to user library or existing video reports.
+- Automatic screenshots, diagnostic/log uploads, external report attachment
+  import, unrestricted uploads, or changes to user library or video reports.
 - Automatically monitoring every third-party social account, procuring new
   service subscriptions, or overwriting currently working verification flows.
 - Classic/GO changes; web/mobile forms and extension handoff are the modern product surfaces.
@@ -478,3 +538,24 @@ No study-time migration (`202612280002`), study collection, mobile store
 release, Chrome Web Store release, or unrelated unpublished changes were
 shipped. Production feedback records are retained if a subsequent frontend
 needs rollback.
+
+## 10. Screenshot release gate (2026-12-28)
+
+Apply the additive attachment migration 202612280004 first, validate scoped
+RLS, grants, owner isolation, report and account cascade in an isolated
+database, then deploy the compatible Flask revision with its verified
+patched FFmpeg binary. Existing JSON clients remain compatible. Check the
+production multipart gate with synthetic authorized fixtures only after
+explicit release approval, and check published privacy copy covers optional
+support evidence and account-linked retention. Deploy web/admin and mobile
+separately; disable attachment intake before rolling back to a backend that
+only supports JSON, and never delete a populated attachment table during rollback.
+
+Local synthetic verification: 39 Flask fixtures, 11 shared/web fixtures,
+5 native helper/token fixtures and 5 admin fixtures; seven workspace
+typechecks. Disposable PostgreSQL verified the scoped RLS policies, default
+ACL revocation and report/account cascades. Brave local support rendered
+the anonymous sign-in gate; authenticated screenshot interaction uses
+synthetic UI fixtures. iPad 10 is paired but not connected to Appium;
+physical-device picker and production gateway/codec verification remain
+release checks.

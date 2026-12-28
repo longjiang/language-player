@@ -5,13 +5,14 @@ import Link from 'next/link';
 import { useSession } from 'next-auth/react';
 import { useT } from '@/hooks/use-t';
 import { authenticatedFetch } from '@/lib/authenticated-fetch';
+import { prepareSupportScreenshot, releaseSupportScreenshot } from '@/lib/support-screenshot';
 import { PYTHON_API_URL } from '@/lib/api-url';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
   PRODUCT_VERSION, PRODUCT_BUILD_NUMBER, supportBrowser, supportBuild, supportVersion, supportLanguage,
   canSubmitSupportFeedback, makeSupportRequestId, submitSupportFeedback,
-  SUPPORT_SUMMARY_LIMIT, SUPPORT_DESCRIPTION_LIMIT,
+  SUPPORT_SUMMARY_LIMIT, SUPPORT_DESCRIPTION_LIMIT, SUPPORT_SCREENSHOT_MAX_COUNT, type SupportScreenshotPart,
   type SupportFeedbackContext, type SupportFeedbackDraft, type SupportSubmitResult,
 } from '@langplayer/shared';
 
@@ -43,12 +44,50 @@ function SignedInForm({ owner, l1, extension, extensionVersion }: {
   const [busy, setBusy] = useState(false);
   const [browser, setBrowser] = useState('Other');
   const flight = useRef<AbortController | null>(null);
+  const active = useRef(true);
+  const preparing = useRef(false);
+  const [loadingScreenshots, setLoadingScreenshots] = useState(false);
+  const [screenshotFailed, setScreenshotFailed] = useState(false);
+  const shots = useRef<SupportScreenshotPart[]>([]);
+  const [screenshots, setScreenshots] = useState<SupportScreenshotPart[]>([]);
+  function removeScreenshot(shot: SupportScreenshotPart) {
+    releaseSupportScreenshot(shot);
+    shots.current = shots.current.filter(s => s !== shot);
+    setScreenshots(shots.current);
+  }
+  function clearScreenshots() {
+    shots.current.forEach(shot => releaseSupportScreenshot(shot));
+    shots.current = [];
+    setScreenshots([]);
+    setScreenshotFailed(false);
+  }
   const id = useRef<string | null>(null);
   useEffect(() => {
+    active.current = true;
     setBrowser(supportBrowser(navigator.userAgent));
-    return () => { flight.current?.abort(); };
+    return () => { active.current = false; flight.current?.abort(); shots.current.forEach(shot => releaseSupportScreenshot(shot)); shots.current = []; };
   }, []);
 
+  async function selectScreenshots(event: React.ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(event.target.files ?? []);
+    event.target.value = '';
+    if (!files.length || preparing.current || flight.current) return;
+    preparing.current = true;
+    setLoadingScreenshots(true); setScreenshotFailed(false);
+    try {
+      if (files.length + shots.current.length > SUPPORT_SCREENSHOT_MAX_COUNT) throw new Error('too_many_screenshots');
+      for (const file of files) {
+        const shot = await prepareSupportScreenshot(file);
+        if (!active.current) { releaseSupportScreenshot(shot); return; }
+        shots.current = [...shots.current, shot];
+        setScreenshots(shots.current);
+      }
+    } catch { if (active.current) setScreenshotFailed(true); }
+    finally {
+      preparing.current = false;
+      if (active.current) setLoadingScreenshots(false);
+    }
+  }
   const context: SupportFeedbackContext = {
     platform: extension ? 'extension' : 'web',
     version: extension ? extensionVersion : supportVersion(PRODUCT_VERSION),
@@ -57,24 +96,25 @@ function SignedInForm({ owner, l1, extension, extensionVersion }: {
   };
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (flight.current || !canSubmitSupportFeedback(draft) || (result && !result.ok && result.reason === 'conflict')) return;
+    if (flight.current || preparing.current || !canSubmitSupportFeedback(draft) || (result && !result.ok && result.reason === 'conflict')) return;
     const controller = new AbortController();
     flight.current = controller;
     id.current ??= makeSupportRequestId();
     setBusy(true);
     setResult(null);
     const response = await submitSupportFeedback(
-      (url, init) => authenticatedFetch(url, init, owner), PYTHON_API_URL, id.current, draft, context, controller.signal,
+      (url, init) => authenticatedFetch(url, init, owner), PYTHON_API_URL, id.current, draft, context, controller.signal, shots.current,
     );
     if (!controller.signal.aborted) {
       setBusy(false);
       setResult(response);
-      if (response.ok) setDraft(emptyDraft);
+      if (response.ok) { setDraft(emptyDraft); clearScreenshots(); }
     }
     flight.current = null;
   }
   function startNew() {
     id.current = null;
+    clearScreenshots();
     setDraft(emptyDraft);
     setResult(null);
   }
@@ -108,13 +148,28 @@ function SignedInForm({ owner, l1, extension, extensionVersion }: {
           className="min-h-28 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground focus-visible:outline focus-visible:outline-ring"
           value={draft.description} maxLength={SUPPORT_DESCRIPTION_LIMIT}
           onChange={e => setDraft(p => ({ ...p, description: e.target.value }))} required />
+        <div className="space-y-2">
+          <label htmlFor="support-screenshots" className="block text-sm font-medium">{t('label.support_screenshots')} ({screenshots.length}/{SUPPORT_SCREENSHOT_MAX_COUNT})</label>
+          <p className="text-xs text-muted-foreground">{t('msg.support_screenshot_hint')}</p>
+          <div className="flex flex-wrap gap-3">
+            {screenshots.map((shot, index) => <div key={shot.preview} className="w-28 space-y-1">
+              {/* eslint-disable-next-line @next/next/no-img-element -- private local blob preview */}
+              <img src={shot.preview} alt={`${t('label.support_screenshots')} ${index + 1}`} className="h-28 w-28 rounded bg-muted object-contain" />
+              <Button type="button" variant="outline" size="sm" disabled={loadingScreenshots} onClick={() => removeScreenshot(shot)}>{t('action.remove')}</Button>
+            </div>)}
+          </div>
+          <Input id="support-screenshots" type="file" multiple accept="image/jpeg,image/png,image/webp,image/heic,image/heif,image/gif"
+            aria-label={t('action.add_support_screenshots')} disabled={loadingScreenshots || screenshots.length >= SUPPORT_SCREENSHOT_MAX_COUNT} onChange={selectScreenshots} />
+          {loadingScreenshots && <p role="status">{t('msg.loading')}</p>}
+          {screenshotFailed && <p role="alert" className="text-sm text-destructive">{t('msg.support_screenshot_invalid')}</p>}
+        </div>
       </fieldset>
       <p className="text-xs text-muted-foreground">{t('label.support_context')}: {Object.values(context).filter(Boolean).join(' · ')}</p>
       {result && !result.ok && <p role="alert" className="text-sm text-destructive">
         {t(result.reason === 'conflict' ? 'msg.support_feedback_conflict' : result.reason === 'limit' ? 'msg.support_feedback_limit' : 'msg.support_feedback_retry')}
       </p>}
       {conflict ? <Button type="button" variant="outline" onClick={() => { id.current = null; setResult(null); }}>{t('action.new')}</Button>
-        : <Button type="submit" disabled={busy || !canSubmitSupportFeedback(draft)}>
+        : <Button type="submit" disabled={busy || loadingScreenshots || !canSubmitSupportFeedback(draft)}>
           {t(busy ? 'msg.loading' : 'action.send')}
         </Button>}
     </form>}

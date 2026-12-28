@@ -17,6 +17,23 @@ export interface SupportFeedbackDraft {
 }
 export const SUPPORT_SUMMARY_LIMIT = 160;
 export const SUPPORT_DESCRIPTION_LIMIT = 4000;
+export const SUPPORT_SCREENSHOT_MAX_COUNT = 3;
+export const SUPPORT_SCREENSHOT_MAX_BYTES = 512 * 1024;
+export const SUPPORT_SCREENSHOT_INPUT_MAX_BYTES = 20 * 1024 * 1024;
+export interface SupportScreenshotPart { part: Blob; byteSize: number; preview: string; }
+
+export function supportScreenshotAttempts(width: number, height: number) {
+  if (!Number.isSafeInteger(width) || !Number.isSafeInteger(height) || width < 1 || height < 1 || width * height > 40_000_000) {
+    throw new Error('invalid_screenshot_dimensions');
+  }
+  return [1600, 1200, 900, 600].flatMap(max => {
+    const scale = Math.min(1, max / Math.max(width, height));
+    return [.86, .72, .58].map(quality => ({
+      width: Math.max(1, Math.round(width * scale)),
+      height: Math.max(1, Math.round(height * scale)), quality,
+    }));
+  });
+}
 
 /** Idempotency key, not a secret or authorization token. Hermes and insecure
  * local HTTP do not always expose crypto.randomUUID; the fallback is only a
@@ -78,21 +95,33 @@ export type SupportSubmitResult =
 export async function submitSupportFeedback(
   fetcher: SupportFetch, apiUrl: string, requestId: string,
   draft: SupportFeedbackDraft, context: SupportFeedbackContext, signal?: AbortSignal,
+  screenshots: readonly SupportScreenshotPart[] = [],
 ): Promise<SupportSubmitResult> {
   if (!canSubmitSupportFeedback(draft)) return { ok: false, reason: 'failure' };
+  if (screenshots.length > SUPPORT_SCREENSHOT_MAX_COUNT || screenshots.some(x =>
+    x.part.type !== 'image/jpeg' || !Number.isSafeInteger(x.byteSize) || x.byteSize < 1 || x.byteSize > SUPPORT_SCREENSHOT_MAX_BYTES
+  )) return { ok: false, reason: 'failure' };
   try {
+    const report = JSON.stringify({ requestId, kind: draft.kind, summary: draft.summary.trim(), description: draft.description.trim(), context });
+    let body: string | FormData = report;
+    if (screenshots.length) {
+      const multipart = new FormData();
+      multipart.append('report', report);
+      for (const shot of screenshots) multipart.append('file', shot.part);
+      body = multipart;
+    }
     const res = await fetcher(`${apiUrl}/support-feedback`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ requestId, kind: draft.kind, summary: draft.summary.trim(), description: draft.description.trim(), context }),
+      headers: screenshots.length ? {} : { 'Content-Type': 'application/json' },
+      body,
       signal,
     });
     if (res.status === 409) return { ok: false, reason: 'conflict' };
     if (res.status === 429) return { ok: false, reason: 'limit' };
     if (!res.ok) return { ok: false, reason: 'failure' };
-    const body = await res.json();
-    return typeof body?.receiptId === 'string' && /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(body.receiptId)
-      ? { ok: true, receiptId: body.receiptId }
+    const reply = await res.json();
+    return typeof reply?.receiptId === 'string' && /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(reply.receiptId)
+      ? { ok: true, receiptId: reply.receiptId }
       : { ok: false, reason: 'failure' };
   } catch {
     return { ok: false, reason: 'failure' };

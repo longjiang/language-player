@@ -11,7 +11,7 @@ import { useAuthReady } from '@/hooks/use-auth-ready';
 import { useT } from '@/hooks/use-t';
 import {
   listSupportReports, listSupportIssues, createSupportReport, updateSupportReport,
-  deleteSupportReport, saveSupportIssue, REPORT_SOURCES, REPORT_STATES, FOLLOW_UP_STATES,
+  deleteSupportReport, saveSupportIssue, listSupportAttachments, getSupportAttachment, REPORT_SOURCES, REPORT_STATES, FOLLOW_UP_STATES,
   ISSUE_STATES, ISSUE_PRIORITIES, type SupportReport, type SupportIssue,
   type ReportDraft, type ReportUpdate, type IssueDraft,
 } from '@/lib/support-feedback-api';
@@ -141,6 +141,50 @@ function IssueEditor({ initial, existingId, onSaved, onCancel }: {
   </form>;
 }
 
+function ReportAttachments({ reportId }: { reportId: string }) {
+  const t = useT();
+  const [open, setOpen] = useState(false);
+  const [images, setImages] = useState<string[]>([]);
+  const [failed, setFailed] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [revision, setRevision] = useState(0);
+  useEffect(() => {
+    if (!open) return;
+    const controller = new AbortController();
+    const urls: string[] = [];
+    setBusy(true); setFailed(false); setImages([]);
+    void (async () => {
+      try {
+        const { items } = await listSupportAttachments(reportId, controller.signal);
+        for (const { position } of items.slice(0, 3)) {
+          const blob = await getSupportAttachment(reportId, position, controller.signal);
+          if (controller.signal.aborted) return;
+          urls.push(URL.createObjectURL(blob));
+        }
+        if (!controller.signal.aborted) setImages([...urls]);
+      } catch { if (!controller.signal.aborted) setFailed(true); }
+      finally { if (!controller.signal.aborted) setBusy(false); }
+    })();
+    return () => { controller.abort(); urls.forEach(url => URL.revokeObjectURL(url)); };
+  }, [open, reportId, revision]);
+  return <div className="space-y-2">
+    <Button variant="outline" size="sm" aria-expanded={open} onClick={() => { setOpen(!open); setImages([]); }}>
+      {t('label.support_screenshots')}
+    </Button>
+    {open && <>
+      {busy && <p role="status">{t('msg.loading')}</p>}
+      {failed && <p role="alert" className="text-destructive">{t('error.general')} <Button variant="outline" size="sm" onClick={() => setRevision(x => x + 1)}>{t('action.retry')}</Button></p>}
+      {!busy && !failed && !images.length && <p className="text-sm text-muted-foreground">{t('label.none')}</p>}
+      <div className="grid gap-3">
+        {images.map((url, index) => (
+          // eslint-disable-next-line @next/next/no-img-element -- privately fetched local blob, not a public URL
+          <img key={url} src={url} className="max-h-[75vh] w-full rounded border object-contain" alt={`${t('label.support_screenshots')} ${index + 1}`} />
+        ))}
+      </div>
+    </>}
+  </div>;
+}
+
 function ReportReview({ report, onSaved, onCreateIssue }: {
   report: SupportReport; onSaved: () => void; onCreateIssue: (report: SupportReport) => void;
 }) {
@@ -186,6 +230,7 @@ function ReportReview({ report, onSaved, onCreateIssue }: {
       <span className="font-mono text-xs text-muted-foreground break-all">{report.id}</span>
     </div>
     <p className="whitespace-pre-wrap break-words text-sm">{report.description}</p>
+    <ReportAttachments key={report.id} reportId={report.id} />
     {Object.values(report.context).length > 0 && <p className="text-xs text-muted-foreground break-words">{t('label.support_context')}: {Object.values(report.context).join(' · ')}</p>}
     {report.auth_user_id ? <Link href={`/users/${encodeURIComponent(report.auth_user_id)}`} className="text-sm text-primary underline">{t('title.user_management')}</Link> : report.source_reference && <p className="text-sm break-all">{t('support.source_reference')}: {report.source_reference}</p>}
     <div className="grid gap-3 sm:grid-cols-2">

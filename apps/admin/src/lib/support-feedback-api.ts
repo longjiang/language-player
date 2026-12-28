@@ -64,3 +64,19 @@ export function saveSupportIssue(draft: IssueDraft, id?: string, requestId?: str
   return request<SupportIssue>(id ? `support-issues/${encodeURIComponent(id)}` : 'support-issues',
     json(id ? 'PATCH' : 'POST', id ? draft : { ...draft, requestId }));
 }
+
+export function listSupportAttachments(id: string, signal?: AbortSignal) {
+  return request<{ items: { position: number; byte_size: number }[] }>(
+    `support-feedback/${encodeURIComponent(id)}/attachments`, { signal },
+  );
+}
+export async function getSupportAttachment(id: string, position: number, signal?: AbortSignal) {
+  const res = await authenticatedFetch(
+    `${PYTHON_API_URL}/admin/support-feedback/${encodeURIComponent(id)}/attachments/${position}`,
+    { cache: 'no-store', signal },
+  );
+  if (!res.ok || res.headers.get('Content-Type') !== 'image/jpeg') throw new Error('support_attachment_failed');
+  const blob = await res.blob();
+  if (!blob.size || blob.size > 512 * 1024) throw new Error('support_attachment_failed');
+  return blob;
+}
