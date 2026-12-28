@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="980" height="400" viewBox="0 0 980 400" role="img" aria-labelledby="title desc">
+<title id="title">Overlap union and single attribution, illustrative sessions</title>
+<desc id="desc">Spanish passive video from 14:00 to 14:20 overlaps Chinese active review from 14:10 to 14:15. Reported total is 20 minutes. Overlap is attributed to Chinese review, not counted twice.</desc>
+<rect width="980" height="400" rx="18" fill="#e9eef2"/><rect x="22" y="22" width="936" height="356" rx="16" fill="#ffffff" stroke="#c9d5de"/>
+<g font-family="system-ui, -apple-system, BlinkMacSystemFont, sans-serif" fill="#17242b">
+<text x="44" y="57" font-size="23" font-weight="700">Two overlapping devices: one elapsed clock</text><text x="44" y="81" font-size="14" fill="#50616d">Illustrative confirmed raw intervals and derived attribution</text>
+<g stroke="#cdd7de"><path d="M292 119v190M442 119v190M592 119v190M742 119v190M892 119v190"/></g>
+<g font-size="12" text-anchor="middle" fill="#50616d"><text x="292" y="111">14:00</text><text x="442" y="111">14:05</text><text x="592" y="111">14:10</text><text x="742" y="111">14:15</text><text x="892" y="111">14:20</text></g>
+<g font-size="14" font-weight="600"><text x="44" y="154">iPad · Spanish</text><text x="44" y="174" font-size="12" fill="#50616d">Passive video, 20m</text><text x="44" y="214">Mac · Chinese</text><text x="44" y="234" font-size="12" fill="#50616d">Active review, 5m</text><text x="44" y="276">Counted once</text><text x="44" y="296" font-size="12" fill="#50616d">Disjoint attribution, 20m</text></g>
+<rect x="292" y="140" width="600" height="36" rx="7" fill="#16877d"/><rect x="592" y="200" width="150" height="36" rx="7" fill="#6b59a0"/>
+<rect x="592" y="130" width="150" height="117" fill="none" stroke="#6b59a0" stroke-width="2" stroke-dasharray="6 4" rx="4"/>
+<g font-size="13" font-weight="600" fill="#ffffff" text-anchor="middle"><text x="592" y="162">Spanish video · 20m raw</text><text x="667" y="222">Chinese · 5m raw</text></g>
+<rect x="292" y="261" width="300" height="39" rx="5" fill="#16877d"/><rect x="592" y="261" width="150" height="39" fill="#6b59a0"/><rect x="742" y="261" width="150" height="39" rx="5" fill="#16877d"/>
+<g font-size="13" font-weight="600" fill="#ffffff" text-anchor="middle"><text x="442" y="285">Spanish · 10m</text><text x="667" y="285">Chinese · 5m</text><text x="817" y="285">Spanish · 5m</text></g>
+<text x="44" y="343" font-size="18" font-weight="700">Measured total: 20m, not 25m.</text><text x="380" y="343" font-size="14" fill="#50616d">Spanish 15m + Chinese 5m = 20m · preserve both raw intervals</text>
+</g></svg>

@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="640" viewBox="0 0 880 640" role="img" aria-labelledby="title desc">
+<title id="title">Language learning path — measured effort and estimated plan</title>
+<desc id="desc">Illustrative Learning Path for Spanish. Actual measured study time and distinct Classic estimate appear above the language-specific estimated plan. The existing proficiency marker remains tied to selected level.</desc>
+<rect width="880" height="640" rx="18" fill="#e9eef2"/>
+<g font-family="system-ui, -apple-system, BlinkMacSystemFont, sans-serif" fill="#17242b">
+<text x="32" y="44" font-size="25" font-weight="700">Learning Path · Spanish</text><text x="32" y="68" font-size="14" fill="#50616d">Illustrative sample figures · keep the existing language-specific estimate model</text>
+<rect x="32" y="92" width="816" height="516" rx="16" fill="#ffffff" stroke="#c9d5de"/>
+<text x="56" y="128" font-size="21" font-weight="700">Your Learning Path</text>
+<g><rect x="56" y="151" width="372" height="130" rx="12" fill="#f3f8fa" stroke="#cadbdc"/><text x="75" y="175" font-size="14" font-weight="600" fill="#16877d">ACTUAL RECORDED EFFORT</text><text x="75" y="207" font-size="26" font-weight="700">12h 40m<tspan font-size="14" font-weight="500" fill="#50616d"> · V3 measured</tspan></text><text x="75" y="234" font-size="13">Classic: 5h (legacy estimate)</text><text x="75" y="260" font-size="13" font-weight="600" fill="#16877d">Study-time details →</text>
+<rect x="447" y="151" width="377" height="130" rx="12" fill="#f7f8f9" stroke="#d6dee2"/><text x="466" y="175" font-size="14" font-weight="600" fill="#50616d">ESTIMATED LEARNING PLAN</text><text x="466" y="207" font-size="26" font-weight="700">≈ 600–1,200h</text><text x="466" y="234" font-size="13">Sample range · existing FSI-based model</text><text x="466" y="260" font-size="12" fill="#50616d">Effort spent does not equal proficiency attained.</text></g>
+<path d="M78 305v260" stroke="#b9d1d4" stroke-width="5" stroke-linecap="round"/>
+<g fill="#16877d"><circle cx="78" cy="320" r="8"/><circle cx="78" cy="393" r="8"/></g><circle cx="78" cy="393" r="15" fill="none" stroke="#16877d" stroke-width="2" stroke-dasharray="4 3"/>
+<g fill="#91a0a7"><circle cx="78" cy="466" r="8"/><circle cx="78" cy="539" r="8"/></g>
+<g font-size="17" font-weight="700"><text x="103" y="324">Beginner I — A1</text><text x="103" y="397">Beginner II — A2</text><text x="103" y="470">Intermediate I — B1</text><text x="103" y="543">Intermediate II — B2</text></g>
+<g font-size="13" fill="#50616d"><text x="103" y="346">Estimated investment and activities</text><text x="103" y="419">Estimated investment and activities</text><text x="103" y="492">Estimated investment and activities</text><text x="103" y="565">Further plan stops continue below…</text></g>
+<rect x="306" y="377" width="154" height="26" rx="13" fill="#e5f4f0"/><text x="383" y="394" font-size="12" fill="#0a5f57" text-anchor="middle" font-weight="600">You are here · level</text>
+<rect x="515" y="316" width="308" height="148" rx="12" fill="#f7f8f9" stroke="#d6dee2"/><text x="532" y="341" font-size="14" font-weight="700">Keep effort distinct from proficiency</text><text x="532" y="369" font-size="13">✓ Language-wide measured time</text><text x="532" y="394" font-size="13">✓ Existing estimated plan preserved</text><text x="532" y="419" font-size="13">× No percent fluent or time remaining</text><text x="532" y="444" font-size="13">× No automatic level advancement</text>
+</g></svg>

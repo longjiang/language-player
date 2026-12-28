@@ -170,6 +170,7 @@ docs/
 | 154 | [LLM usage attribution and cost optimization](specs/154-llm-cost-optimization.md) | — | ⬜ Draft |
 | 155 | [Settings field sync](specs/155-settings-fields.md) | — | ⬜ Draft |
 | 156 | [Feedback intake and private support triage](specs/156-feedback-intake-and-support-triage.md) | — | 🔄 In progress |
+| 157 | [Measured V3 study time](specs/157-study-time-intervals.md) | — | 🔄 In progress |
 
 ## ADRs
 

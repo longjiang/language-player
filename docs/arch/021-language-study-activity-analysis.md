@@ -278,6 +278,11 @@ order by words_saved desc;
 
 ## 6. Future Improvements
 
+> **Prospective V3 (2026-12-27):** [SPEC-157](../specs/157-study-time-intervals.md)
+> defines independent timestamped study intervals and overlap union. The
+> historical analysis here is unchanged; do not backfill measured intervals
+> from video duration, watch history or legacy progress.
+
 - Add a real event log (or keep appending to `user_watch_history`) so "study time" can be derived from position deltas instead of full video durations.
 - Backfill `l2` on the 13,965 NULL-language watch rows to eliminate the "(unknown)" bucket.
 - If monthly analytics matter, snapshot these aggregates into a small `analytics_language_activity` table so historical windows don't depend on the full 200k-row scan.

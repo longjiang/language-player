@@ -537,7 +537,7 @@ about to be pushed back.
 | Domain | Resolution |
 |---|---|
 | Settings | Immutable field ops under SPEC-155, with pending changes overlaid on pull. Exclude `offlineMode` |
-| Progress | Row last-write-wins by `updated_at`; elapsed time uses the max |
+| Progress (legacy snapshot) | Row last-write-wins by `updated_at`; legacy elapsed time uses the max. Measured V3 time is a separate, owner-scoped durable interval outbox under [SPEC-157](157-study-time-intervals.md), not this entity. |
 | SRS cards | Per-card last-write-wins by `lastReview`/`updated_at`; daily limit LWW |
 | Saved words | Per-word last-write-wins by saved date/`updated_at`; delete tombstone wins |
 | Notes | Per-note last-write-wins by `updated_at`; delete tombstone wins |

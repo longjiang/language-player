@@ -150,6 +150,18 @@ amendment supersedes the older wording wherever the two differ.
 - The Web Reader page search field has one clear control only: the custom clear
   button remains; the browser's duplicate native search cancel is suppressed.
 
+## Follow-up amendment — Study Time (2026-12-27)
+
+[SPEC-157](157-study-time-intervals.md) adds one current-L2 **Study Time**
+2×1 widget after Review in the shared catalogue, with a default-on
+signed-in preference and localized toggle. Today, This week and measured
+lifetime use authoritative overlap-deduplicated V3 intervals; show legacy
+time separately labeled as an estimate. A title/chevron opens the same
+current-language detail page on web and mobile. Follow existing auto-packing,
+priority order, semantic styling, offline/empty states and field-safe widget
+settings; no manual resizing. This is the scoped exception to the earlier
+defer-new-data-sources decision. See the [illustrative SVG](assets/study-time-dashboard.svg).
+
 ## Overview
 
 Add a dashboard for the current L1/L2 pair. It turns existing media, reading,
