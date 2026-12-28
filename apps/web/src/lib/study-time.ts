@@ -83,17 +83,18 @@ export function useStudySurface(activity:StudyActivity,l2:string,enabled=true,en
     if(enabled)runtime.enter(id,{activity,l2,source:'web',level:readStoredLevel(l2)},entry);
     return()=>runtime.leave(id);
   },[activity,l2,enabled,entry]);
-  useEffect(()=>{if(enabled&&media)runtime.media(token.current,media.position,media.playing);},[enabled,media?.position,media?.playing]);
+  const position=media?.position,playing=media?.playing;
+  useEffect(()=>{if(enabled&&position!==undefined&&playing!==undefined)runtime.media(token.current,position,playing);},[enabled,position,playing]);
   return token.current;
 }
 export function useStudyListening(l2:string,active:boolean){
   const token=useRef<object>({});
-  useEffect(()=>{runtime.listen(token.current,l2,active);return()=>runtime.listen(token.current,l2,false);},[l2,active]);
+  useEffect(()=>{const key=token.current;runtime.listen(key,l2,active);return()=>runtime.listen(key,l2,false);},[l2,active]);
 }
 export function useStudyAudioProgress(position:number,playing:boolean){
  const token=useRef<object>({});
  useEffect(()=>{runtime.audioSample(token.current,position,playing);},[position,playing]);
- useEffect(()=>()=>runtime.audioSample(token.current,0,false),[]);
+ useEffect(()=>{const key=token.current;return()=>runtime.audioSample(key,0,false);},[]);
 }
 export function studyMediaSample(token:object,position:number,playing:boolean){runtime.media(token,position,playing);}
 export function StudyTimeRuntimeBridge(){
