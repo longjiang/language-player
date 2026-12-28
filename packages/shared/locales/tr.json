@@ -851,7 +851,31 @@
         "youtube_ids": "YouTube kimlikleri"
     },
     "landing": {
-        "classic_notice": "Bu, tanıdığınız ve sevdiğiniz Language Player'ın 2026 sürümü olan Language Player 3'tür. Language Player 2 (classic) sürümüne <link>buradaki</link> bağlantıdan erişmeye devam edebilirsiniz."
+        "back_to_top": "Başa dön",
+        "captions_unavailable": "Altyazılar kullanılamıyor. Döküme hâlâ erişilebilir.",
+        "choose_learning_language": "Hangi dili öğrenmek istiyorsun?",
+        "classic_notice": "Bu, tanıdığınız ve sevdiğiniz Language Player'ın 2026 sürümü olan Language Player 3'tür. Language Player 2 (classic) sürümüne <link>buradaki</link> bağlantıdan erişmeye devam edebilirsiniz.",
+        "clean_text": "Etkileşimli metin",
+        "example_arrival": "Sonunda geldin!",
+        "example_meaning": "sonunda",
+        "example_question": "Bu kelime ne anlama geliyor?",
+        "get_apps": "Uygulamaları indir",
+        "get_started": "Ücretsiz başla",
+        "hero_desc": "Çift dilli altyazılarla gerçek konuşmaları takip et. Herhangi bir kelimeye dokunup sesini dinle, anlamını öğren ve tekrar için kaydet.",
+        "hero_title_1": "Dil öğren",
+        "hero_title_2": "videolarla.",
+        "how": "Nasıl çalışır",
+        "interactive_example": "Etkileşimli örnek",
+        "interface_language": "Arayüz dili",
+        "narration": "Anlatım dili",
+        "open_dashboard": "Panoyu aç",
+        "original_layout": "Özgün düzen",
+        "pro_all_languages": "Tek Pro üyeliği tüm dilleri kapsar.",
+        "reading_desc": "EPUB, PDF veya görsel aç. Özgün sayfayı koru ya da etkileşimli metne geçip dinle.",
+        "smaller_video": "Daha küçük videoyu dene",
+        "trial_included": "Uygun yeni hesaplar e-posta doğrulamasından sonra 7 gün ücretsiz Pro kullanabilir. Ödeme yöntemi gerekmez.",
+        "video_failure": "Video yüklenemedi.",
+        "watch_intro": "Tanıtımı izle"
     },
     "lang": {
         "ab": "Abhaz",

@@ -851,7 +851,31 @@
         "youtube_ids": "IDs do YouTube"
     },
     "landing": {
-        "classic_notice": "Este é o Language Player 3, a atualização de 2026 do Language Player que já conhece e adora. Pode continuar a aceder ao Language Player 2 (classic) através da ligação <link>aqui</link>."
+        "back_to_top": "Voltar ao topo",
+        "captions_unavailable": "Legendas indisponíveis. A transcrição continua disponível.",
+        "choose_learning_language": "Que idioma você quer aprender?",
+        "classic_notice": "Este é o Language Player 3, a atualização de 2026 do Language Player que já conhece e adora. Pode continuar a aceder ao Language Player 2 (classic) através da ligação <link>aqui</link>.",
+        "clean_text": "Texto interativo",
+        "example_arrival": "Finalmente você chegou!",
+        "example_meaning": "finalmente",
+        "example_question": "O que significa esta palavra?",
+        "get_apps": "Baixar os aplicativos",
+        "get_started": "Comece grátis",
+        "hero_desc": "Acompanhe conversas reais com legendas bilíngues. Toque em qualquer palavra para ouvi-la, ver seu significado e salvá-la para revisar.",
+        "hero_title_1": "Aprenda idiomas",
+        "hero_title_2": "com vídeos.",
+        "how": "Como funciona",
+        "interactive_example": "Exemplo interativo",
+        "interface_language": "Idioma da interface",
+        "narration": "Idioma da narração",
+        "open_dashboard": "Abrir painel",
+        "original_layout": "Layout original",
+        "pro_all_languages": "Uma assinatura Pro cobre todos os idiomas.",
+        "reading_desc": "Abra seu EPUB, PDF ou imagem. Mantenha a página original ou mude para texto interativo e ouça.",
+        "smaller_video": "Tentar vídeo mais leve",
+        "trial_included": "7 dias de Pro grátis para novas contas elegíveis após verificar o e-mail. Nenhuma forma de pagamento necessária.",
+        "video_failure": "Não foi possível carregar o vídeo.",
+        "watch_intro": "Assista à introdução"
     },
     "lang": {
         "ab": "Abecásia",

@@ -851,7 +851,31 @@
         "youtube_ids": "Daftar ID YouTube"
     },
     "landing": {
-        "classic_notice": "Ini adalah Language Player 3, pembaruan 2026 dari Language Player yang Anda kenal dan sukai. Anda tetap dapat mengakses Language Player 2 (klasik) dari tautan <link>di sini</link>."
+        "back_to_top": "Kembali ke atas",
+        "captions_unavailable": "Takarir tidak tersedia. Transkrip tetap tersedia.",
+        "choose_learning_language": "Bahasa apa yang ingin kamu pelajari?",
+        "classic_notice": "Ini adalah Language Player 3, pembaruan 2026 dari Language Player yang Anda kenal dan sukai. Anda tetap dapat mengakses Language Player 2 (klasik) dari tautan <link>di sini</link>.",
+        "clean_text": "Teks interaktif",
+        "example_arrival": "Akhirnya kamu datang!",
+        "example_meaning": "akhirnya",
+        "example_question": "Apa arti kata ini?",
+        "get_apps": "Dapatkan aplikasi",
+        "get_started": "Mulai gratis",
+        "hero_desc": "Ikuti percakapan nyata dengan takarir dwibahasa. Ketuk kata apa saja untuk mendengarnya, melihat artinya, dan menyimpannya untuk ditinjau.",
+        "hero_title_1": "Belajar bahasa",
+        "hero_title_2": "lewat video.",
+        "how": "Cara kerja",
+        "interactive_example": "Contoh interaktif",
+        "interface_language": "Bahasa antarmuka",
+        "narration": "Bahasa narasi",
+        "open_dashboard": "Buka dasbor",
+        "original_layout": "Tata letak asli",
+        "pro_all_languages": "Satu keanggotaan Pro mencakup semua bahasa.",
+        "reading_desc": "Buka EPUB, PDF, atau gambar. Pertahankan halaman asli atau beralih ke teks interaktif dan dengarkan.",
+        "smaller_video": "Coba video ukuran kecil",
+        "trial_included": "7 hari Pro gratis bagi akun baru yang memenuhi syarat setelah verifikasi email. Tidak perlu metode pembayaran.",
+        "video_failure": "Video tidak dapat dimuat.",
+        "watch_intro": "Tonton pengantar"
     },
     "lang": {
         "ab": "Abkhazia",

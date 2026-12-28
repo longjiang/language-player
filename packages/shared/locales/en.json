@@ -884,7 +884,31 @@
         "youtube_ids": "YouTube IDs"
     },
     "landing": {
-        "classic_notice": "This is Language Player 3, the 2026 upgrade of Language Player you've known and loved. You can still access Language Player 2 (classic) from the link <link>here</link>."
+        "back_to_top": "Back to top",
+        "captions_unavailable": "Captions unavailable. The transcript is still available.",
+        "choose_learning_language": "What do you want to learn?",
+        "classic_notice": "This is Language Player 3, the 2026 upgrade of Language Player you've known and loved. You can still access Language Player 2 (classic) from the link <link>here</link>.",
+        "clean_text": "Interactive text",
+        "example_arrival": "You’re finally here!",
+        "example_meaning": "finally",
+        "example_question": "What does this word mean?",
+        "get_apps": "Get the apps",
+        "get_started": "Get started free",
+        "hero_desc": "Follow real conversations with dual subtitles. Tap any word to hear it, see what it means, and save it for review.",
+        "hero_title_1": "Learn languages",
+        "hero_title_2": "through video.",
+        "how": "How it works",
+        "interactive_example": "Interactive example",
+        "interface_language": "Interface language",
+        "narration": "Narration",
+        "open_dashboard": "Open dashboard",
+        "original_layout": "Original layout",
+        "pro_all_languages": "One Pro membership covers all languages.",
+        "reading_desc": "Open your EPUB, PDF or image. Keep the original page or switch to interactive text and listen along.",
+        "smaller_video": "Try smaller video",
+        "trial_included": "7 days of Pro free for eligible new accounts after email verification. No payment method required.",
+        "video_failure": "The video couldn’t load.",
+        "watch_intro": "Watch the intro"
     },
     "lang": {
         "ab": "Abkhaz",

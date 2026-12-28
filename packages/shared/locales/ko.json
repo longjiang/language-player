@@ -851,7 +851,31 @@
         "youtube_ids": "YouTube ID"
     },
     "landing": {
-        "classic_notice": "Language Player 3는 여러분이 알고 사랑해 온 Language Player의 2026 업그레이드입니다. Language Player 2(클래식)는 <link>여기</link> 링크에서 계속 이용할 수 있습니다."
+        "back_to_top": "맨 위로",
+        "captions_unavailable": "자막을 사용할 수 없습니다. 대본은 계속 이용할 수 있습니다.",
+        "choose_learning_language": "어떤 언어를 배우고 싶나요?",
+        "classic_notice": "Language Player 3는 여러분이 알고 사랑해 온 Language Player의 2026 업그레이드입니다. Language Player 2(클래식)는 <link>여기</link> 링크에서 계속 이용할 수 있습니다.",
+        "clean_text": "인터랙티브 텍스트",
+        "example_arrival": "드디어 왔구나!",
+        "example_meaning": "드디어",
+        "example_question": "이 단어는 무슨 뜻인가요?",
+        "get_apps": "앱 다운로드",
+        "get_started": "무료로 시작하기",
+        "hero_desc": "이중 자막으로 실제 대화를 이해하세요. 단어를 탭해 발음을 듣고 의미를 확인한 뒤 복습용으로 저장하세요.",
+        "hero_title_1": "영상으로",
+        "hero_title_2": "언어를 배우세요.",
+        "how": "이용 방법",
+        "interactive_example": "인터랙티브 예시",
+        "interface_language": "인터페이스 언어",
+        "narration": "내레이션 언어",
+        "open_dashboard": "대시보드 열기",
+        "original_layout": "원본 레이아웃",
+        "pro_all_languages": "Pro 멤버십 하나로 모든 언어를 이용할 수 있습니다.",
+        "reading_desc": "EPUB, PDF 또는 이미지를 열고 원본 페이지를 유지하거나 인터랙티브 텍스트로 전환해 들어 보세요.",
+        "smaller_video": "저용량 영상 시도",
+        "trial_included": "대상 신규 계정은 이메일 인증 후 7일간 Pro를 무료로 이용할 수 있습니다. 결제 수단은 필요하지 않습니다.",
+        "video_failure": "영상 재생에 실패했습니다.",
+        "watch_intro": "소개 영상 보기"
     },
     "lang": {
         "ab": "압하지야어",

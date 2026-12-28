@@ -1,0 +1,1862 @@
+{
+  "version": "2026-12-28-v1",
+  "entries": [
+    {
+      "locale": "en",
+      "label": "English",
+      "audioLocale": "en",
+      "durationMs": 50800,
+      "sources": {
+        "normal": "en-720.mp4",
+        "low": "en-540.mp4"
+      },
+      "captions": "en.vtt",
+      "transcript": [
+        {
+          "startMs": 300,
+          "endMs": 2236,
+          "text": "Ever heard a word in a foreign language\nvideo"
+        },
+        {
+          "startMs": 2236,
+          "endMs": 4036,
+          "text": "and wondered what it really means?"
+        },
+        {
+          "startMs": 4476,
+          "endMs": 8136,
+          "text": "With Language Player, discover hundreds of\nthousands of authentic videos"
+        },
+        {
+          "startMs": 8136,
+          "endMs": 11796,
+          "text": "in over 110 languages at your level."
+        },
+        {
+          "startMs": 12296,
+          "endMs": 14716,
+          "text": "Follow interactive subtitles and\ntranslations,"
+        },
+        {
+          "startMs": 15296,
+          "endMs": 17076,
+          "text": "Tap a word to hear its pronunciation,"
+        },
+        {
+          "startMs": 17676,
+          "endMs": 21456,
+          "text": "explore real video examples, and get AI\nexplanations."
+        },
+        {
+          "startMs": 22156,
+          "endMs": 25216,
+          "text": "Bring your own e-books, PDFs, and images."
+        },
+        {
+          "startMs": 25976,
+          "endMs": 29416,
+          "text": "Read in their original layout, explore\ninteractive text,"
+        },
+        {
+          "startMs": 29876,
+          "endMs": 31696,
+          "text": "or listen along with Natural Reading."
+        },
+        {
+          "startMs": 32616,
+          "endMs": 34256,
+          "text": "Save new words and make them stick"
+        },
+        {
+          "startMs": 34256,
+          "endMs": 36316,
+          "text": "with intelligent spaced repetition."
+        },
+        {
+          "startMs": 37096,
+          "endMs": 38916,
+          "text": "Learn on the web, on your phone,"
+        },
+        {
+          "startMs": 39216,
+          "endMs": 42776,
+          "text": "or on your favorite video platforms with\nour browser extension."
+        },
+        {
+          "startMs": 43536,
+          "endMs": 45496,
+          "text": "Language Player, find the meaning,"
+        },
+        {
+          "startMs": 46016,
+          "endMs": 47136,
+          "text": "hear it in context,"
+        },
+        {
+          "startMs": 47476,
+          "endMs": 48536,
+          "text": "make it stick."
+        },
+        {
+          "startMs": 49076,
+          "endMs": 50096,
+          "text": "Try it today."
+        }
+      ],
+      "chapters": {
+        "subtitles": 12296,
+        "word": 15296,
+        "reading": 22156,
+        "review": 32616
+      }
+    },
+    {
+      "locale": "ar",
+      "label": "العربية",
+      "audioLocale": "ar",
+      "durationMs": 51233,
+      "sources": {
+        "normal": "ar-720.mp4",
+        "low": "ar-540.mp4"
+      },
+      "captions": "ar.vtt",
+      "transcript": [
+        {
+          "startMs": 357,
+          "endMs": 4216,
+          "text": "هل سمعت كلمة بلغة أجنبية في مقطع\nفيديو وتساءلت عن معناها الحقيقي؟"
+        },
+        {
+          "startMs": 4637,
+          "endMs": 5654,
+          "text": "مع \"لانغويج بلاير\"،"
+        },
+        {
+          "startMs": 5737,
+          "endMs": 11857,
+          "text": "اكتشف مئات الآلاف من مقاطع الفيديو\nالأصلية بأكثر من 110 لغات تناسب مستواك."
+        },
+        {
+          "startMs": 12297,
+          "endMs": 16357,
+          "text": "تابع الترجمات التفاعلية،\nوانقر على أي كلمة لتسمع نطقها،"
+        },
+        {
+          "startMs": 16777,
+          "endMs": 21957,
+          "text": "واستكشف أمثلة من فيديوهات حقيقية،\nواحصل على شروحات مدعومة بالذكاء الاصطناعي."
+        },
+        {
+          "startMs": 22377,
+          "endMs": 25777,
+          "text": "أضف كتبك الإلكترونية\nوملفات PDF وصورك الخاصة."
+        },
+        {
+          "startMs": 25997,
+          "endMs": 29437,
+          "text": "اقرأها بتنسيقها الأصلي،\nواستكشف النصوص التفاعلية،"
+        },
+        {
+          "startMs": 29557,
+          "endMs": 32057,
+          "text": "أو استمع إلى قراءة طبيعية للنصوص."
+        },
+        {
+          "startMs": 32457,
+          "endMs": 36877,
+          "text": "احفظ الكلمات الجديدة وثبّتها في ذاكرتك\nبفضل نظام التكرار المتباعد الذكي."
+        },
+        {
+          "startMs": 37157,
+          "endMs": 39077,
+          "text": "تعلم عبر الويب، أو بهاتفك،"
+        },
+        {
+          "startMs": 39357,
+          "endMs": 43297,
+          "text": "أو عبر منصات الفيديو المفضلة\nلديك باستخدام إضافة المتصفح."
+        },
+        {
+          "startMs": 43757,
+          "endMs": 50237,
+          "text": "\"لانغويج بلاير\". اعرف المعنى، اسمعه في\nسياقه، وثبّته في ذاكرتك. جربه اليوم."
+        }
+      ],
+      "chapters": {
+        "subtitles": 12297,
+        "word": 14307,
+        "reading": 22377,
+        "review": 32457
+      }
+    },
+    {
+      "locale": "de",
+      "label": "Deutsch",
+      "audioLocale": "de",
+      "durationMs": 51167,
+      "sources": {
+        "normal": "de-720.mp4",
+        "low": "de-540.mp4"
+      },
+      "captions": "de.vtt",
+      "transcript": [
+        {
+          "startMs": 374,
+          "endMs": 2151,
+          "text": "Hast du schon mal ein\nWort in einem Video in"
+        },
+        {
+          "startMs": 2234,
+          "endMs": 4331,
+          "text": "einer Fremdsprache\ngehört und dich gefragt,"
+        },
+        {
+          "startMs": 4414,
+          "endMs": 5831,
+          "text": "was es wirklich bedeutet?"
+        },
+        {
+          "startMs": 5914,
+          "endMs": 8031,
+          "text": "Mit Language Player\nentdeckst du Hunderttausende"
+        },
+        {
+          "startMs": 8114,
+          "endMs": 10714,
+          "text": "authentische Videos in über 110 Sprachen,"
+        },
+        {
+          "startMs": 11034,
+          "endMs": 12505,
+          "text": "passend zu deinem Niveau."
+        },
+        {
+          "startMs": 12714,
+          "endMs": 16411,
+          "text": "Nutze interaktive Untertitel und\nÜbersetzungen, tippe auf ein Wort,"
+        },
+        {
+          "startMs": 16494,
+          "endMs": 21435,
+          "text": "um die Aussprache zu hören, entdecke echte\nVideobeispiele und erhalte KI-Erklärungen."
+        },
+        {
+          "startMs": 22334,
+          "endMs": 25234,
+          "text": "Lade eigene E-Books, PDFs und Bilder hoch."
+        },
+        {
+          "startMs": 25934,
+          "endMs": 27431,
+          "text": "Lies sie im Originallayout,"
+        },
+        {
+          "startMs": 27514,
+          "endMs": 31867,
+          "text": "nutze den interaktiven Text oder hör\ndir die natürliche Vorlesefunktion an."
+        },
+        {
+          "startMs": 32514,
+          "endMs": 34751,
+          "text": "Speichere neue Wörter\nund präge sie dir mit"
+        },
+        {
+          "startMs": 34834,
+          "endMs": 37211,
+          "text": "intelligentem\nSpaced-Repetition-System ein."
+        },
+        {
+          "startMs": 37294,
+          "endMs": 38127,
+          "text": "Lerne im Web,"
+        },
+        {
+          "startMs": 38214,
+          "endMs": 41031,
+          "text": "auf deinem Handy oder auf deinen\nLieblings-Videoplattformen"
+        },
+        {
+          "startMs": 41114,
+          "endMs": 42996,
+          "text": "mit unserer Browser-Erweiterung."
+        },
+        {
+          "startMs": 43674,
+          "endMs": 48694,
+          "text": "Language Player. Bedeutung finden,\nim Kontext hören, dauerhaft lernen."
+        },
+        {
+          "startMs": 49254,
+          "endMs": 50430,
+          "text": "Probier's heute aus!"
+        }
+      ],
+      "chapters": {
+        "subtitles": 12714,
+        "word": 15054,
+        "reading": 22334,
+        "review": 32514
+      }
+    },
+    {
+      "locale": "es",
+      "label": "Español",
+      "audioLocale": "es",
+      "durationMs": 51567,
+      "sources": {
+        "normal": "es-720.mp4",
+        "low": "es-540.mp4"
+      },
+      "captions": "es.vtt",
+      "transcript": [
+        {
+          "startMs": 547,
+          "endMs": 2624,
+          "text": "¿Alguna vez has oído una\npalabra en un vídeo en otro"
+        },
+        {
+          "startMs": 2707,
+          "endMs": 5544,
+          "text": "idioma y te has preguntado\nqué significa de verdad?"
+        },
+        {
+          "startMs": 5627,
+          "endMs": 6644,
+          "text": "Con Language Player,"
+        },
+        {
+          "startMs": 6727,
+          "endMs": 9344,
+          "text": "descubre cientos de miles\nde vídeos auténticos en"
+        },
+        {
+          "startMs": 9427,
+          "endMs": 12287,
+          "text": "más de ciento diez idiomas\nadaptados a tu nivel."
+        },
+        {
+          "startMs": 12807,
+          "endMs": 15304,
+          "text": "Sigue subtítulos y\ntraducciones interactivas,"
+        },
+        {
+          "startMs": 15387,
+          "endMs": 17804,
+          "text": "toca cualquier palabra para\nescuchar cómo se pronuncia,"
+        },
+        {
+          "startMs": 17887,
+          "endMs": 22504,
+          "text": "explora ejemplos en vídeos reales y obtén\nexplicaciones con inteligencia artificial."
+        },
+        {
+          "startMs": 22587,
+          "endMs": 26175,
+          "text": "Sube tus propios libros electrónicos,\narchivos PDF e imágenes."
+        },
+        {
+          "startMs": 26547,
+          "endMs": 28404,
+          "text": "Lee manteniendo el formato original,"
+        },
+        {
+          "startMs": 28487,
+          "endMs": 32784,
+          "text": "interactúa con el texto o escucha la\nlectura en voz alta con sonido natural."
+        },
+        {
+          "startMs": 32867,
+          "endMs": 35384,
+          "text": "Guarda palabras nuevas y\nmemorízalas para siempre"
+        },
+        {
+          "startMs": 35467,
+          "endMs": 38184,
+          "text": "con el sistema inteligente\nde repetición espaciada."
+        },
+        {
+          "startMs": 38267,
+          "endMs": 39204,
+          "text": "Aprende en la web,"
+        },
+        {
+          "startMs": 39287,
+          "endMs": 41884,
+          "text": "en el móvil o en tus\nplataformas de vídeo favoritas"
+        },
+        {
+          "startMs": 41967,
+          "endMs": 44504,
+          "text": "gracias a nuestra extensión\npara el navegador."
+        },
+        {
+          "startMs": 44587,
+          "endMs": 49411,
+          "text": "Language Player. Descubre el significado,\nescúchalo en contexto y quédate con ello."
+        },
+        {
+          "startMs": 49627,
+          "endMs": 50787,
+          "text": "Pruébalo hoy mismo."
+        }
+      ],
+      "chapters": {
+        "subtitles": 12807,
+        "word": 15387,
+        "reading": 22587,
+        "review": 32867
+      }
+    },
+    {
+      "locale": "fr",
+      "label": "Français",
+      "audioLocale": "fr",
+      "durationMs": 51267,
+      "sources": {
+        "normal": "fr-720.mp4",
+        "low": "fr-540.mp4"
+      },
+      "captions": "fr.vtt",
+      "transcript": [
+        {
+          "startMs": 0,
+          "endMs": 3203,
+          "text": "Vous avez déjà entendu un mot dans une vidéo en langue étrangère"
+        },
+        {
+          "startMs": 3203,
+          "endMs": 5743,
+          "text": "et voulu savoir ce qu'il voulait vraiment dire ?"
+        },
+        {
+          "startMs": 5743,
+          "endMs": 8783,
+          "text": "Avec Language Player, découvrez des centaines de milliers de vidéos"
+        },
+        {
+          "startMs": 8783,
+          "endMs": 11883,
+          "text": "authentiques dans plus de 110 langues adaptées à votre niveau."
+        },
+        {
+          "startMs": 12483,
+          "endMs": 15663,
+          "text": "Suivez les sous-titres et les traductions interactives, touchez un mot"
+        },
+        {
+          "startMs": 15663,
+          "endMs": 19143,
+          "text": "pour entendre sa prononciation, explorez des exemples vidéo réels"
+        },
+        {
+          "startMs": 19143,
+          "endMs": 21943,
+          "text": "et profitez d'explications par IA."
+        },
+        {
+          "startMs": 22443,
+          "endMs": 25843,
+          "text": "Importez vos propres e-books, PDF et images."
+        },
+        {
+          "startMs": 26383,
+          "endMs": 29763,
+          "text": "Lisez-les dans leur mise en page d'origine, explorez le texte"
+        },
+        {
+          "startMs": 29763,
+          "endMs": 32243,
+          "text": "interactif ou écoutez une lecture naturelle."
+        },
+        {
+          "startMs": 32583,
+          "endMs": 35663,
+          "text": "Enregistrez les nouveaux mots et mémorisez-les grâce à la répétition"
+        },
+        {
+          "startMs": 35663,
+          "endMs": 36903,
+          "text": "espacée intelligente."
+        },
+        {
+          "startMs": 37303,
+          "endMs": 40703,
+          "text": "Apprenez sur le web, sur votre téléphone ou sur vos plateformes vidéo"
+        },
+        {
+          "startMs": 40703,
+          "endMs": 43663,
+          "text": "préférées avec notre extension de navigateur."
+        },
+        {
+          "startMs": 44083,
+          "endMs": 47823,
+          "text": "Language Player, trouvez le sens, écoutez-le en contexte,"
+        },
+        {
+          "startMs": 47923,
+          "endMs": 48983,
+          "text": "mémorisez-le."
+        },
+        {
+          "startMs": 49303,
+          "endMs": 50563,
+          "text": "Essayez-le dès aujourd'hui."
+        }
+      ],
+      "chapters": {
+        "subtitles": 12483,
+        "word": 15163,
+        "reading": 22443,
+        "review": 32583
+      }
+    },
+    {
+      "locale": "id",
+      "label": "Bahasa Indonesia",
+      "audioLocale": "id",
+      "durationMs": 51200,
+      "sources": {
+        "normal": "id-720.mp4",
+        "low": "id-540.mp4"
+      },
+      "captions": "id.vtt",
+      "transcript": [
+        {
+          "startMs": 325,
+          "endMs": 4560,
+          "text": "Pernah dengar kata dalam bahasa asing\ndi video dan penasaran apa artinya?"
+        },
+        {
+          "startMs": 4765,
+          "endMs": 6102,
+          "text": "Dengan Language Player,"
+        },
+        {
+          "startMs": 6185,
+          "endMs": 11765,
+          "text": "temukan ratusan ribu video autentik dalam\n110 lebih bahasa yang sesuai levelmu."
+        },
+        {
+          "startMs": 12665,
+          "endMs": 17465,
+          "text": "Ikuti takarir dan terjemahan interaktif,\nketuk kata untuk dengar pengucapannya,"
+        },
+        {
+          "startMs": 17925,
+          "endMs": 21605,
+          "text": "jelajahi contoh video asli,\ndan dapatkan penjelasan AI."
+        },
+        {
+          "startMs": 22385,
+          "endMs": 25305,
+          "text": "Masukkan eBook, PDF, dan gambar milikmu."
+        },
+        {
+          "startMs": 25905,
+          "endMs": 29545,
+          "text": "Baca dengan tata letak aslinya,\njelajahi teks interaktif,"
+        },
+        {
+          "startMs": 30065,
+          "endMs": 32183,
+          "text": "atau dengarkan pembacaan yang alami."
+        },
+        {
+          "startMs": 32565,
+          "endMs": 36545,
+          "text": "Simpan kata baru dan kuasai dengan\npengulangan berjeda yang cerdas."
+        },
+        {
+          "startMs": 37165,
+          "endMs": 38805,
+          "text": "Belajar lewat web, ponsel,"
+        },
+        {
+          "startMs": 39225,
+          "endMs": 42725,
+          "text": "atau platform video favoritmu\ndengan ekstensi peramban kami."
+        },
+        {
+          "startMs": 43805,
+          "endMs": 50245,
+          "text": "Language Player. Temukan artinya, dengar\ndalam konteks, kuasai. Coba sekarang."
+        }
+      ],
+      "chapters": {
+        "subtitles": 12535,
+        "word": 15085,
+        "reading": 22225,
+        "review": 32435
+      }
+    },
+    {
+      "locale": "it",
+      "label": "Italiano",
+      "audioLocale": "it",
+      "durationMs": 51167,
+      "sources": {
+        "normal": "it-720.mp4",
+        "low": "it-540.mp4"
+      },
+      "captions": "it.vtt",
+      "transcript": [
+        {
+          "startMs": 352,
+          "endMs": 2069,
+          "text": "Hai mai sentito una parola\nin un video in un'altra"
+        },
+        {
+          "startMs": 2152,
+          "endMs": 4889,
+          "text": "lingua e ti sei chiesto\ncosa significasse davvero?"
+        },
+        {
+          "startMs": 4972,
+          "endMs": 7569,
+          "text": "Con Language Player scopri\ncentinaia di migliaia"
+        },
+        {
+          "startMs": 7652,
+          "endMs": 10232,
+          "text": "di video autentici in più di 110 lingue,"
+        },
+        {
+          "startMs": 10632,
+          "endMs": 11972,
+          "text": "adatti al tuo livello."
+        },
+        {
+          "startMs": 12492,
+          "endMs": 15149,
+          "text": "Segui i sottotitoli e le\ntraduzioni interattivi,"
+        },
+        {
+          "startMs": 15232,
+          "endMs": 17609,
+          "text": "tocca una parola per\nascoltarne la pronuncia,"
+        },
+        {
+          "startMs": 17692,
+          "endMs": 21292,
+          "text": "esplora esempi video reali e\nottieni spiegazioni dall'IA."
+        },
+        {
+          "startMs": 22252,
+          "endMs": 25412,
+          "text": "Carica i tuoi eBook, PDF e immagini."
+        },
+        {
+          "startMs": 26032,
+          "endMs": 27989,
+          "text": "Leggili nel loro layout originale,"
+        },
+        {
+          "startMs": 28072,
+          "endMs": 31896,
+          "text": "esplora il testo interattivo o\nascoltali con una lettura naturale."
+        },
+        {
+          "startMs": 32452,
+          "endMs": 37169,
+          "text": "Salva le nuove parole e memorizzale grazie\nalla ripetizione dilazionata intelligente."
+        },
+        {
+          "startMs": 37252,
+          "endMs": 38134,
+          "text": "Impara sul web,"
+        },
+        {
+          "startMs": 38352,
+          "endMs": 40349,
+          "text": "sul telefono o sulle tue piattaforme video"
+        },
+        {
+          "startMs": 40432,
+          "endMs": 43152,
+          "text": "preferite con la nostra\nestensione per browser."
+        },
+        {
+          "startMs": 43772,
+          "endMs": 44713,
+          "text": "Language Player."
+        },
+        {
+          "startMs": 44892,
+          "endMs": 50192,
+          "text": "Scopri il significato, ascoltalo nel\ncontesto, memorizzalo. Provalo oggi!"
+        }
+      ],
+      "chapters": {
+        "subtitles": 12492,
+        "word": 15232,
+        "reading": 22252,
+        "review": 32452
+      }
+    },
+    {
+      "locale": "ja",
+      "label": "日本語",
+      "audioLocale": "ja",
+      "durationMs": 51500,
+      "sources": {
+        "normal": "ja-720.mp4",
+        "low": "ja-540.mp4"
+      },
+      "captions": "ja.vtt",
+      "transcript": [
+        {
+          "startMs": 502,
+          "endMs": 2019,
+          "text": "外国語の動画を見ていて、"
+        },
+        {
+          "startMs": 2102,
+          "endMs": 3859,
+          "text": "この単語ってどうい\nう意味なんだろうって"
+        },
+        {
+          "startMs": 3942,
+          "endMs": 5787,
+          "text": "思ったことありません\nか？Language"
+        },
+        {
+          "startMs": 5870,
+          "endMs": 7679,
+          "text": "Playerな\nら、110以上の言語に"
+        },
+        {
+          "startMs": 7762,
+          "endMs": 10819,
+          "text": "対応した数十万本も\nのリアルな動画を、"
+        },
+        {
+          "startMs": 10902,
+          "endMs": 13019,
+          "text": "自分のレベルに合\nわせて楽しめます。"
+        },
+        {
+          "startMs": 13102,
+          "endMs": 15279,
+          "text": "インタラクティブな字幕\nや翻訳を追いかけたり、"
+        },
+        {
+          "startMs": 15362,
+          "endMs": 17459,
+          "text": "単語をタップして\n発音を聞いたり、"
+        },
+        {
+          "startMs": 17542,
+          "endMs": 19219,
+          "text": "実際の動画での使用例を見た"
+        },
+        {
+          "startMs": 19302,
+          "endMs": 22499,
+          "text": "り、AIによる解\n説も確認できます。"
+        },
+        {
+          "startMs": 22582,
+          "endMs": 24559,
+          "text": "お手持ちの電子\n書籍やPDF、"
+        },
+        {
+          "startMs": 24642,
+          "endMs": 26438,
+          "text": "画像も取り込み可能。"
+        },
+        {
+          "startMs": 26521,
+          "endMs": 28079,
+          "text": "元のレイアウト\nのまま読んだり、"
+        },
+        {
+          "startMs": 28162,
+          "endMs": 29839,
+          "text": "インタラクティブな\nテキストを調べたり、"
+        },
+        {
+          "startMs": 29922,
+          "endMs": 32699,
+          "text": "自然な読み上げに合わせて\n聴き進めることもできます。"
+        },
+        {
+          "startMs": 32782,
+          "endMs": 34319,
+          "text": "新しい単語を保存して、"
+        },
+        {
+          "startMs": 34402,
+          "endMs": 38239,
+          "text": "賢い間隔反復学習でしっ\nかり定着させましょう。"
+        },
+        {
+          "startMs": 38322,
+          "endMs": 39599,
+          "text": "ウェブやスマホはもちろん、"
+        },
+        {
+          "startMs": 39682,
+          "endMs": 42419,
+          "text": "ブラウザ拡張機能を\n使えばいつもの動画サ"
+        },
+        {
+          "startMs": 42502,
+          "endMs": 44627,
+          "text": "イトでも学習できま\nす。Language"
+        },
+        {
+          "startMs": 44710,
+          "endMs": 45359,
+          "text": "Player。"
+        },
+        {
+          "startMs": 45442,
+          "endMs": 49359,
+          "text": "意味を知り、文脈で聞き、\n記憶に定着させる。"
+        },
+        {
+          "startMs": 49442,
+          "endMs": 51254,
+          "text": "今すぐお試しください。"
+        }
+      ],
+      "chapters": {
+        "subtitles": 12972,
+        "word": 15292,
+        "reading": 22402,
+        "review": 32662
+      }
+    },
+    {
+      "locale": "ko",
+      "label": "한국어",
+      "audioLocale": "ko",
+      "durationMs": 51233,
+      "sources": {
+        "normal": "ko-720.mp4",
+        "low": "ko-540.mp4"
+      },
+      "captions": "ko.vtt",
+      "transcript": [
+        {
+          "startMs": 430,
+          "endMs": 2690,
+          "text": "외국어 영상을 보다\n모르는 단어가 나와서"
+        },
+        {
+          "startMs": 2810,
+          "endMs": 4590,
+          "text": "정확한 뜻이 궁금했던\n적 있으신가요?"
+        },
+        {
+          "startMs": 5110,
+          "endMs": 6870,
+          "text": "랭귀지 플레이어에서는\n내 실력에"
+        },
+        {
+          "startMs": 7010,
+          "endMs": 8310,
+          "text": "딱 맞는 110개 이상의"
+        },
+        {
+          "startMs": 8450,
+          "endMs": 10190,
+          "text": "언어로 된 수십만 편의 진짜"
+        },
+        {
+          "startMs": 10350,
+          "endMs": 11870,
+          "text": "영상들을 만나보실\n수 있습니다."
+        },
+        {
+          "startMs": 12570,
+          "endMs": 14510,
+          "text": "인터랙티브 자막과\n번역을 보면서,"
+        },
+        {
+          "startMs": 15090,
+          "endMs": 16830,
+          "text": "단어를 탭해 발음을 들어보고,"
+        },
+        {
+          "startMs": 17430,
+          "endMs": 20950,
+          "text": "실제 영상 예문과 AI\n설명까지 바로 확인해 보세요."
+        },
+        {
+          "startMs": 22310,
+          "endMs": 24727,
+          "text": "직접 전자책이나 PDF,\n이미지를 불러올 수도 있어요."
+        },
+        {
+          "startMs": 25110,
+          "endMs": 26510,
+          "text": "원본 레이아웃 그대로 읽거나,"
+        },
+        {
+          "startMs": 27070,
+          "endMs": 28810,
+          "text": "인터랙티브 텍스트로 살펴보며"
+        },
+        {
+          "startMs": 28930,
+          "endMs": 30650,
+          "text": "자연스러운 음성으로\n함께 들어보세요."
+        },
+        {
+          "startMs": 32630,
+          "endMs": 33847,
+          "text": "새 단어는 저장하고\n스마트한 간격 반복"
+        },
+        {
+          "startMs": 33930,
+          "endMs": 36470,
+          "text": "학습으로 완벽하게 내\n것으로 만들어 보세요."
+        },
+        {
+          "startMs": 37230,
+          "endMs": 38510,
+          "text": "웹이나 모바일뿐만 아니라,"
+        },
+        {
+          "startMs": 38810,
+          "endMs": 41010,
+          "text": "브라우저 확장 프로그램으로\n평소 자주 보는"
+        },
+        {
+          "startMs": 41170,
+          "endMs": 43090,
+          "text": "영상 플랫폼에서도\n학습할 수 있습니다."
+        },
+        {
+          "startMs": 43870,
+          "endMs": 44703,
+          "text": "랭귀지 플레이어."
+        },
+        {
+          "startMs": 45290,
+          "endMs": 48730,
+          "text": "뜻을 찾고, 맥락 속에서\n듣고, 완벽히 기억하세요."
+        },
+        {
+          "startMs": 49310,
+          "endMs": 50510,
+          "text": "지금 바로 사용해 보세요."
+        }
+      ],
+      "chapters": {
+        "subtitles": 12440,
+        "word": 14990,
+        "reading": 22080,
+        "review": 32420
+      }
+    },
+    {
+      "locale": "nl",
+      "label": "Nederlands",
+      "audioLocale": "nl",
+      "durationMs": 51233,
+      "sources": {
+        "normal": "nl-720.mp4",
+        "low": "nl-540.mp4"
+      },
+      "captions": "nl.vtt",
+      "transcript": [
+        {
+          "startMs": 345,
+          "endMs": 2522,
+          "text": "Ooit een woord gehoord in\neen video in een vreemde"
+        },
+        {
+          "startMs": 2605,
+          "endMs": 5425,
+          "text": "taal en je afgevraagd wat\nhet nou écht betekent?"
+        },
+        {
+          "startMs": 5665,
+          "endMs": 7922,
+          "text": "Met Language Player\nontdek je honderdduizenden"
+        },
+        {
+          "startMs": 8005,
+          "endMs": 12025,
+          "text": "authentieke video's in meer\ndan 110 talen op jouw niveau."
+        },
+        {
+          "startMs": 12685,
+          "endMs": 15273,
+          "text": "Volg interactieve\nondertitels en vertalingen,"
+        },
+        {
+          "startMs": 15525,
+          "endMs": 17402,
+          "text": "tik op een woord voor de uitspraak,"
+        },
+        {
+          "startMs": 17485,
+          "endMs": 20525,
+          "text": "bekijk echte videofragmenten\nen krijg uitleg van AI."
+        },
+        {
+          "startMs": 22245,
+          "endMs": 24122,
+          "text": "Importeer je eigen e-books,\npdf's en afbeeldingen."
+        },
+        {
+          "startMs": 24205,
+          "endMs": 26029,
+          "text": "Lees ze in de originele opmaak,"
+        },
+        {
+          "startMs": 26185,
+          "endMs": 31645,
+          "text": "verken interactieve teksten of luister mee\nmet een natuurlijk klinkende voorleesstem."
+        },
+        {
+          "startMs": 32605,
+          "endMs": 37045,
+          "text": "Sla nieuwe woorden op en onthoud ze\nécht dankzij slimme gespreide herhaling."
+        },
+        {
+          "startMs": 37405,
+          "endMs": 38346,
+          "text": "Leer op het web,"
+        },
+        {
+          "startMs": 38465,
+          "endMs": 43105,
+          "text": "op je telefoon of op je favoriete\nvideoplatforms met onze browserextensie."
+        },
+        {
+          "startMs": 43705,
+          "endMs": 48725,
+          "text": "Language Player. Vind de betekenis,\nhoor het in context, onthoud het voorgoed."
+        },
+        {
+          "startMs": 49265,
+          "endMs": 50677,
+          "text": "Probeer het vandaag nog."
+        }
+      ],
+      "chapters": {
+        "subtitles": 12685,
+        "word": 15525,
+        "reading": 22245,
+        "review": 32605
+      }
+    },
+    {
+      "locale": "pl",
+      "label": "Polski",
+      "audioLocale": "pl",
+      "durationMs": 51267,
+      "sources": {
+        "normal": "pl-720.mp4",
+        "low": "pl-540.mp4"
+      },
+      "captions": "pl.vtt",
+      "transcript": [
+        {
+          "startMs": 412,
+          "endMs": 4089,
+          "text": "Zdarzyło ci się usłyszeć słowo w\nobcojęzycznym filmiku i zastanawiać,"
+        },
+        {
+          "startMs": 4172,
+          "endMs": 5409,
+          "text": "co tak naprawdę znaczy?"
+        },
+        {
+          "startMs": 5492,
+          "endMs": 7869,
+          "text": "Dzięki Language Player\nodkryjesz setki tysięcy"
+        },
+        {
+          "startMs": 7952,
+          "endMs": 10423,
+          "text": "autentycznych nagrań w ponad 110 językach,"
+        },
+        {
+          "startMs": 10732,
+          "endMs": 12614,
+          "text": "dopasowanych do twojego poziomu."
+        },
+        {
+          "startMs": 12832,
+          "endMs": 17292,
+          "text": "Śledź interaktywne napisy i tłumaczenia,\nkliknij słowo, by usłyszeć wymowę,"
+        },
+        {
+          "startMs": 17772,
+          "endMs": 21772,
+          "text": "sprawdzaj przykłady z prawdziwych\nwideo i korzystaj z wyjaśnień AI."
+        },
+        {
+          "startMs": 22432,
+          "endMs": 25692,
+          "text": "Wgraj własne e-booki, pliki PDF i grafiki."
+        },
+        {
+          "startMs": 26212,
+          "endMs": 27929,
+          "text": "Czytaj w oryginalnym układzie,"
+        },
+        {
+          "startMs": 28012,
+          "endMs": 31836,
+          "text": "korzystaj z interaktywnego tekstu\nlub słuchaj naturalnego lektora."
+        },
+        {
+          "startMs": 32652,
+          "endMs": 34889,
+          "text": "Zapisuj nowe słówka i utrwalaj je dzięki"
+        },
+        {
+          "startMs": 34972,
+          "endMs": 37501,
+          "text": "inteligentnym powtórkom\nrozłożonym w czasie."
+        },
+        {
+          "startMs": 37592,
+          "endMs": 38629,
+          "text": "Ucz się w przeglądarce,"
+        },
+        {
+          "startMs": 38712,
+          "endMs": 43359,
+          "text": "na telefonie lub na ulubionych platformach\nwideo za pomocą naszego rozszerzenia."
+        },
+        {
+          "startMs": 43812,
+          "endMs": 48832,
+          "text": "Language Player. Poznaj znaczenie, usłysz\nje w kontekście, zapamiętaj na dobre."
+        },
+        {
+          "startMs": 49172,
+          "endMs": 50492,
+          "text": "Wypróbuj już dziś."
+        }
+      ],
+      "chapters": {
+        "subtitles": 12832,
+        "word": 15252,
+        "reading": 22432,
+        "review": 32652
+      }
+    },
+    {
+      "locale": "pt",
+      "label": "Português",
+      "audioLocale": "pt",
+      "durationMs": 51233,
+      "sources": {
+        "normal": "pt-720.mp4",
+        "low": "pt-540.mp4"
+      },
+      "captions": "pt.vtt",
+      "transcript": [
+        {
+          "startMs": 398,
+          "endMs": 2575,
+          "text": "Já ouviste uma palavra\nnum vídeo noutra língua"
+        },
+        {
+          "startMs": 2658,
+          "endMs": 5015,
+          "text": "e quiseste saber o que significava mesmo?"
+        },
+        {
+          "startMs": 5098,
+          "endMs": 6135,
+          "text": "Com o Language Player,"
+        },
+        {
+          "startMs": 6218,
+          "endMs": 10558,
+          "text": "descobre centenas de milhares de vídeos\nautênticos em mais de 110 línguas,"
+        },
+        {
+          "startMs": 11018,
+          "endMs": 11878,
+          "text": "ao teu nível."
+        },
+        {
+          "startMs": 12738,
+          "endMs": 15209,
+          "text": "Acompanha legendas e\ntraduções interativas,"
+        },
+        {
+          "startMs": 15478,
+          "endMs": 17695,
+          "text": "toca numa palavra para ouvir a pronúncia,"
+        },
+        {
+          "startMs": 17778,
+          "endMs": 21498,
+          "text": "explora exemplos reais em vídeo\ne obtém explicações de IA."
+        },
+        {
+          "startMs": 22458,
+          "endMs": 25718,
+          "text": "Importa os teus próprios eBooks,\nPDFs e imagens."
+        },
+        {
+          "startMs": 26438,
+          "endMs": 31618,
+          "text": "Lê-os no formato original, explora o texto\ninterativo ou ouve a leitura natural."
+        },
+        {
+          "startMs": 32618,
+          "endMs": 36853,
+          "text": "Guarda palavras novas e memoriza-as\ncom a repetição espaçada inteligente."
+        },
+        {
+          "startMs": 37178,
+          "endMs": 38060,
+          "text": "Aprende na web,"
+        },
+        {
+          "startMs": 38218,
+          "endMs": 40715,
+          "text": "no telemóvel ou nas tuas\nplataformas de vídeo"
+        },
+        {
+          "startMs": 40798,
+          "endMs": 43269,
+          "text": "favoritas com a nossa extensão de browser."
+        },
+        {
+          "startMs": 43658,
+          "endMs": 48738,
+          "text": "Language Player. Descobre o significado,\nouve-o em contexto, memoriza-o."
+        },
+        {
+          "startMs": 49338,
+          "endMs": 50338,
+          "text": "Experimenta hoje."
+        }
+      ],
+      "chapters": {
+        "subtitles": 12738,
+        "word": 15478,
+        "reading": 22458,
+        "review": 32618
+      }
+    },
+    {
+      "locale": "ru",
+      "label": "Русский",
+      "audioLocale": "ru",
+      "durationMs": 51233,
+      "sources": {
+        "normal": "ru-720.mp4",
+        "low": "ru-540.mp4"
+      },
+      "captions": "ru.vtt",
+      "transcript": [
+        {
+          "startMs": 421,
+          "endMs": 4058,
+          "text": "Бывало такое: слышите слово в видео\nна иностранном и не понимаете,"
+        },
+        {
+          "startMs": 4141,
+          "endMs": 5847,
+          "text": "что оно на самом деле значит?"
+        },
+        {
+          "startMs": 6061,
+          "endMs": 8778,
+          "text": "С Language Player вам\nдоступны сотни тысяч живых"
+        },
+        {
+          "startMs": 8861,
+          "endMs": 12241,
+          "text": "видео на более чем ста десяти\nязыках под ваш уровень."
+        },
+        {
+          "startMs": 12541,
+          "endMs": 16038,
+          "text": "Следите за интерактивными субтитрами\nи переводом, нажимайте на слово,"
+        },
+        {
+          "startMs": 16121,
+          "endMs": 17638,
+          "text": "чтобы услышать произношение,"
+        },
+        {
+          "startMs": 17721,
+          "endMs": 21761,
+          "text": "смотрите реальные видеопримеры\nи получайте объяснения от ИИ."
+        },
+        {
+          "startMs": 22261,
+          "endMs": 25781,
+          "text": "Загружайте свои электронные книги,\nPDF-файлы и изображения."
+        },
+        {
+          "startMs": 26101,
+          "endMs": 27898,
+          "text": "Читайте в оригинальной верстке,"
+        },
+        {
+          "startMs": 27981,
+          "endMs": 31961,
+          "text": "работайте с интерактивным текстом\nили слушайте естественную озвучку."
+        },
+        {
+          "startMs": 32481,
+          "endMs": 37246,
+          "text": "Сохраняйте новые слова и закрепляйте их с\nпомощью умного интервального повторения."
+        },
+        {
+          "startMs": 37361,
+          "endMs": 38338,
+          "text": "Учитесь в браузере,"
+        },
+        {
+          "startMs": 38421,
+          "endMs": 42661,
+          "text": "на телефоне или прямо на любимых\nвидеоплатформах с нашим расширением."
+        },
+        {
+          "startMs": 43001,
+          "endMs": 47801,
+          "text": "Language Player: понимайте смысл,\nслышьте в контексте, запоминайте надолго."
+        },
+        {
+          "startMs": 48121,
+          "endMs": 49881,
+          "text": "Попробуйте уже сегодня!"
+        }
+      ],
+      "chapters": {
+        "subtitles": 12541,
+        "word": 14881,
+        "reading": 22261,
+        "review": 32481
+      }
+    },
+    {
+      "locale": "th",
+      "label": "ไทย",
+      "audioLocale": "th",
+      "durationMs": 51267,
+      "sources": {
+        "normal": "th-720.mp4",
+        "low": "th-540.mp4"
+      },
+      "captions": "th.vtt",
+      "transcript": [
+        {
+          "startMs": 349,
+          "endMs": 4643,
+          "text": "เคยได้ยินคำศัพท์ในวิดีโอภาษาต่างประเทศ\nแล้วสงสัยไหมว่ามันแปลว่าอะไรกันแน่?"
+        },
+        {
+          "startMs": 4869,
+          "endMs": 8689,
+          "text": "ด้วย Language Player\nคุณจะได้พบกับวิดีโอจริงนับแสนรายการ"
+        },
+        {
+          "startMs": 9049,
+          "endMs": 12029,
+          "text": "จากกว่า 110 ภาษา ที่เหมาะกับระดับของคุณ"
+        },
+        {
+          "startMs": 12609,
+          "endMs": 17129,
+          "text": "ดูซับไตเติลแบบโต้ตอบพร้อมคำแปล\nแตะคำเพื่อฟังการออกเสียง"
+        },
+        {
+          "startMs": 17649,
+          "endMs": 21469,
+          "text": "ดูตัวอย่างจากวิดีโอจริง\nและรับคำอธิบายจาก AI ได้ทันที"
+        },
+        {
+          "startMs": 22429,
+          "endMs": 23262,
+          "text": "นำเข้าอีบุ๊ก,"
+        },
+        {
+          "startMs": 23389,
+          "endMs": 28789,
+          "text": "PDF และรูปภาพของคุณเอง อ่านในเลย์เอาต์เดิม\nสัมผัสข้อความแบบอินเทอร์แอ็กทีฟ"
+        },
+        {
+          "startMs": 29069,
+          "endMs": 32363,
+          "text": "หรือจะฟังไปพร้อมกับการอ่านออ\nกเสียงอย่างเป็นธรรมชาติก็ได้"
+        },
+        {
+          "startMs": 32629,
+          "endMs": 39029,
+          "text": "บันทึกคำศัพท์ใหม่ๆ และจำให้แม่นด้วยระบบท\nบทวนซ้ำอัจฉริยะ เรียนได้ทั้งบนเว็บ มือถือ"
+        },
+        {
+          "startMs": 39369,
+          "endMs": 44149,
+          "text": "หรือบนแพลตฟอร์มวิดีโอโปรดของคุณ\nผ่านส่วนขยายเบราว์เซอร์ Language"
+        },
+        {
+          "startMs": 44249,
+          "endMs": 50229,
+          "text": "Player รู้ความหมาย ฟังในบริบทจริง\nจำได้ขึ้นใจ ลองเลยวันนี้"
+        }
+      ],
+      "chapters": {
+        "subtitles": 12429,
+        "word": 14859,
+        "reading": 22309,
+        "review": 32499
+      }
+    },
+    {
+      "locale": "tr",
+      "label": "Türkçe",
+      "audioLocale": "tr",
+      "durationMs": 51200,
+      "sources": {
+        "normal": "tr-720.mp4",
+        "low": "tr-540.mp4"
+      },
+      "captions": "tr.vtt",
+      "transcript": [
+        {
+          "startMs": 395,
+          "endMs": 2832,
+          "text": "Yabancı dilde bir video\nizlerken bir kelime duyup"
+        },
+        {
+          "startMs": 2915,
+          "endMs": 5892,
+          "text": "aslında ne anlama geldiğini\nmerak ettiğiniz oldu mu?"
+        },
+        {
+          "startMs": 5975,
+          "endMs": 8328,
+          "text": "Language Player ile 110'dan fazla dilde,"
+        },
+        {
+          "startMs": 8495,
+          "endMs": 12015,
+          "text": "tam seviyenize uygun yüz\nbinlerce özgün videoyu keşfedin."
+        },
+        {
+          "startMs": 12675,
+          "endMs": 15412,
+          "text": "Etkileşimli altyazıları\nve çevirileri takip edin,"
+        },
+        {
+          "startMs": 15495,
+          "endMs": 17852,
+          "text": "telaffuzunu duymak için\nbir kelimeye dokunun,"
+        },
+        {
+          "startMs": 17935,
+          "endMs": 21795,
+          "text": "gerçek video örneklerine göz atın\nve yapay zeka açıklamaları alın."
+        },
+        {
+          "startMs": 22395,
+          "endMs": 26095,
+          "text": "Kendi e-kitaplarınızı,\nPDF'lerinizi ve görsellerinizi ekleyin."
+        },
+        {
+          "startMs": 26234,
+          "endMs": 27940,
+          "text": "Orijinal düzenlerinde okuyun,"
+        },
+        {
+          "startMs": 28135,
+          "endMs": 32632,
+          "text": "etkileşimli metinleri keşfedin ya da doğal\nseslendirmeyle dinleyerek takip edin."
+        },
+        {
+          "startMs": 32715,
+          "endMs": 35192,
+          "text": "Yeni kelimeleri kaydedin\nve akıllı aralıklı"
+        },
+        {
+          "startMs": 35275,
+          "endMs": 37232,
+          "text": "tekrar sistemiyle aklınıza kazıyın."
+        },
+        {
+          "startMs": 37315,
+          "endMs": 38032,
+          "text": "Web'de,"
+        },
+        {
+          "startMs": 38115,
+          "endMs": 40775,
+          "text": "telefonunuzda veya\ntarayıcı eklentimizle en"
+        },
+        {
+          "startMs": 40875,
+          "endMs": 43287,
+          "text": "sevdiğiniz video platformlarında öğrenin."
+        },
+        {
+          "startMs": 43695,
+          "endMs": 44636,
+          "text": "Language Player."
+        },
+        {
+          "startMs": 45035,
+          "endMs": 50255,
+          "text": "Anlamını keşfedin, bağlamında duyun,\naklınızda tutun. Bugün deneyin."
+        }
+      ],
+      "chapters": {
+        "subtitles": 12675,
+        "word": 15495,
+        "reading": 22395,
+        "review": 32715
+      }
+    },
+    {
+      "locale": "vi",
+      "label": "Tiếng Việt",
+      "audioLocale": "vi",
+      "durationMs": 51433,
+      "sources": {
+        "normal": "vi-720.mp4",
+        "low": "vi-540.mp4"
+      },
+      "captions": "vi.vtt",
+      "transcript": [
+        {
+          "startMs": 414,
+          "endMs": 2571,
+          "text": "Đã bao giờ bạn nghe thấy\nmột từ trong video tiếng"
+        },
+        {
+          "startMs": 2654,
+          "endMs": 5713,
+          "text": "nước ngoài rồi tự hỏi nó\nthực sự có nghĩa là gì chưa?"
+        },
+        {
+          "startMs": 5894,
+          "endMs": 7070,
+          "text": "Với Language Player,"
+        },
+        {
+          "startMs": 7174,
+          "endMs": 9611,
+          "text": "hãy khám phá hàng trăm\nngàn video chân thực bằng"
+        },
+        {
+          "startMs": 9694,
+          "endMs": 12394,
+          "text": "hơn 110 ngôn ngữ phù hợp\nvới trình độ của bạn."
+        },
+        {
+          "startMs": 13174,
+          "endMs": 17292,
+          "text": "Theo dõi phụ đề và bản dịch tương tác,\nchạm vào một từ để nghe phát âm,"
+        },
+        {
+          "startMs": 18134,
+          "endMs": 21294,
+          "text": "xem ví dụ từ video thực tế\nvà nhận giải thích từ AI."
+        },
+        {
+          "startMs": 22454,
+          "endMs": 25866,
+          "text": "Tự tải lên sách điện tử,\ntệp PDF và hình ảnh của riêng bạn."
+        },
+        {
+          "startMs": 26234,
+          "endMs": 27410,
+          "text": "Đọc theo bố cục gốc,"
+        },
+        {
+          "startMs": 28034,
+          "endMs": 32374,
+          "text": "khám phá văn bản tương tác hoặc vừa\nnghe vừa đọc theo giọng đọc tự nhiên."
+        },
+        {
+          "startMs": 32934,
+          "endMs": 37311,
+          "text": "Lưu từ mới và ghi nhớ thật lâu nhờ phương\npháp lặp lại ngắt quãng thông minh."
+        },
+        {
+          "startMs": 37394,
+          "endMs": 39111,
+          "text": "Học trên web, trên điện thoại,"
+        },
+        {
+          "startMs": 39194,
+          "endMs": 43665,
+          "text": "hoặc trên các nền tảng video yêu thích\nvới tiện ích mở rộng trên trình duyệt."
+        },
+        {
+          "startMs": 43854,
+          "endMs": 48733,
+          "text": "Language Player. Hiểu đúng nghĩa,\nnghe chuẩn ngữ cảnh, nhớ thật lâu."
+        },
+        {
+          "startMs": 49514,
+          "endMs": 50749,
+          "text": "Hãy thử ngay hôm nay."
+        }
+      ],
+      "chapters": {
+        "subtitles": 13024,
+        "word": 15064,
+        "reading": 22294,
+        "review": 32804
+      }
+    },
+    {
+      "locale": "zh-Hans",
+      "label": "简体中文",
+      "audioLocale": "zh-Hans",
+      "durationMs": 50800,
+      "sources": {
+        "normal": "zh-Hans-720.mp4",
+        "low": "zh-Hans-540.mp4"
+      },
+      "captions": "zh-Hans.vtt",
+      "transcript": [
+        {
+          "startMs": 300,
+          "endMs": 3645,
+          "text": "看视频时，你是不是也遇到过听不懂的词？"
+        },
+        {
+          "startMs": 4074,
+          "endMs": 7556,
+          "text": "Language Player，探索数十万部原声视频。"
+        },
+        {
+          "startMs": 7556,
+          "endMs": 9054,
+          "text": "110 多种语言。"
+        },
+        {
+          "startMs": 9436,
+          "endMs": 11252,
+          "text": "找到适合你水平的内容。"
+        },
+        {
+          "startMs": 11897,
+          "endMs": 14258,
+          "text": "互动字幕，随时查看翻译。"
+        },
+        {
+          "startMs": 14663,
+          "endMs": 16554,
+          "text": "点击词语，听发音。"
+        },
+        {
+          "startMs": 16989,
+          "endMs": 18596,
+          "text": "查看真实视频例句。"
+        },
+        {
+          "startMs": 18945,
+          "endMs": 21154,
+          "text": "还可以用人工智能来解读。"
+        },
+        {
+          "startMs": 21672,
+          "endMs": 25455,
+          "text": "导入自己的电子书、PDF 和图片。"
+        },
+        {
+          "startMs": 26073,
+          "endMs": 29250,
+          "text": "保留原文排版，或切换到互动文本。"
+        },
+        {
+          "startMs": 29727,
+          "endMs": 31156,
+          "text": "还能听自然朗读。"
+        },
+        {
+          "startMs": 31960,
+          "endMs": 32813,
+          "text": "收藏新词。"
+        },
+        {
+          "startMs": 33222,
+          "endMs": 34863,
+          "text": "用智能间隔复习。"
+        },
+        {
+          "startMs": 35140,
+          "endMs": 36045,
+          "text": "牢牢记住。"
+        },
+        {
+          "startMs": 36595,
+          "endMs": 38815,
+          "text": "网页、手机都可以学。"
+        },
+        {
+          "startMs": 39357,
+          "endMs": 43414,
+          "text": "还可以通过浏览器扩展，在喜爱的视频平台上学习。"
+        },
+        {
+          "startMs": 44238,
+          "endMs": 45058,
+          "text": "Language Player。"
+        },
+        {
+          "startMs": 45406,
+          "endMs": 46118,
+          "text": "查词义。"
+        },
+        {
+          "startMs": 46606,
+          "endMs": 47241,
+          "text": "听例句。"
+        },
+        {
+          "startMs": 47744,
+          "endMs": 48341,
+          "text": "记得牢。"
+        },
+        {
+          "startMs": 48926,
+          "endMs": 50142,
+          "text": "现在就试试！"
+        }
+      ],
+      "chapters": {
+        "subtitles": 11897,
+        "word": 14663,
+        "reading": 21672,
+        "review": 31960
+      }
+    },
+    {
+      "locale": "zh-Hant",
+      "label": "繁體中文",
+      "audioLocale": "zh-Hans",
+      "durationMs": 50800,
+      "sources": {
+        "normal": "zh-Hant-720.mp4",
+        "low": "zh-Hant-540.mp4"
+      },
+      "captions": "zh-Hant.vtt",
+      "transcript": [
+        {
+          "startMs": 300,
+          "endMs": 3645,
+          "text": "看視頻時，你是不是也遇到過聽不懂的詞？"
+        },
+        {
+          "startMs": 4074,
+          "endMs": 7556,
+          "text": "Language Player，探索數十萬部原聲視頻。"
+        },
+        {
+          "startMs": 7556,
+          "endMs": 9054,
+          "text": "110 多種語言。"
+        },
+        {
+          "startMs": 9436,
+          "endMs": 11252,
+          "text": "找到適合你水平的內容。"
+        },
+        {
+          "startMs": 11897,
+          "endMs": 14258,
+          "text": "互動字幕，隨時查看翻譯。"
+        },
+        {
+          "startMs": 14663,
+          "endMs": 16554,
+          "text": "點擊詞語，聽發音。"
+        },
+        {
+          "startMs": 16989,
+          "endMs": 18596,
+          "text": "查看真實視頻例句。"
+        },
+        {
+          "startMs": 18945,
+          "endMs": 21154,
+          "text": "還可以用人工智能來解讀。"
+        },
+        {
+          "startMs": 21672,
+          "endMs": 25455,
+          "text": "導入自己的電子書、PDF 和圖片。"
+        },
+        {
+          "startMs": 26073,
+          "endMs": 29250,
+          "text": "保留原文排版，或切換到互動文本。"
+        },
+        {
+          "startMs": 29727,
+          "endMs": 31156,
+          "text": "還能聽自然朗讀。"
+        },
+        {
+          "startMs": 31960,
+          "endMs": 32813,
+          "text": "收藏新詞。"
+        },
+        {
+          "startMs": 33222,
+          "endMs": 34863,
+          "text": "用智能間隔複習。"
+        },
+        {
+          "startMs": 35140,
+          "endMs": 36045,
+          "text": "牢牢記住。"
+        },
+        {
+          "startMs": 36595,
+          "endMs": 38815,
+          "text": "網頁、手機都可以學。"
+        },
+        {
+          "startMs": 39357,
+          "endMs": 43414,
+          "text": "還可以通過瀏覽器擴展，在喜愛的視頻平台上學習。"
+        },
+        {
+          "startMs": 44238,
+          "endMs": 45058,
+          "text": "Language Player。"
+        },
+        {
+          "startMs": 45406,
+          "endMs": 46118,
+          "text": "查詞義。"
+        },
+        {
+          "startMs": 46606,
+          "endMs": 47241,
+          "text": "聽例句。"
+        },
+        {
+          "startMs": 47744,
+          "endMs": 48341,
+          "text": "記得牢。"
+        },
+        {
+          "startMs": 48926,
+          "endMs": 50142,
+          "text": "現在就試試！"
+        }
+      ],
+      "chapters": {
+        "subtitles": 11896,
+        "word": 14657,
+        "reading": 21596,
+        "review": 33222
+      }
+    }
+  ]
+}

@@ -851,7 +851,31 @@
         "youtube_ids": "IDs de YouTube"
     },
     "landing": {
-        "classic_notice": "Este es Language Player 3, la actualización de 2026 de Language Player que ya conoces y te gusta. Puedes seguir accediendo a Language Player 2 (classic) desde el enlace <link>aquí</link>."
+        "back_to_top": "Volver arriba",
+        "captions_unavailable": "Subtítulos no disponibles. La transcripción sigue disponible.",
+        "choose_learning_language": "¿Qué idioma quieres aprender?",
+        "classic_notice": "Este es Language Player 3, la actualización de 2026 de Language Player que ya conoces y te gusta. Puedes seguir accediendo a Language Player 2 (classic) desde el enlace <link>aquí</link>.",
+        "clean_text": "Texto interactivo",
+        "example_arrival": "¡Por fin llegaste!",
+        "example_meaning": "por fin",
+        "example_question": "¿Qué significa esta palabra?",
+        "get_apps": "Descarga las aplicaciones",
+        "get_started": "Empieza gratis",
+        "hero_desc": "Sigue conversaciones reales con subtítulos bilingües. Toca cualquier palabra para oírla, ver su significado y guardarla para repasar.",
+        "hero_title_1": "Aprende idiomas",
+        "hero_title_2": "a través de vídeos.",
+        "how": "Cómo funciona",
+        "interactive_example": "Ejemplo interactivo",
+        "interface_language": "Idioma de la interfaz",
+        "narration": "Idioma de narración",
+        "open_dashboard": "Abrir panel",
+        "original_layout": "Diseño original",
+        "pro_all_languages": "Una suscripción Pro cubre todos los idiomas.",
+        "reading_desc": "Abre archivos EPUB, PDF o imágenes. Conserva la página original o cambia al texto interactivo y escucha.",
+        "smaller_video": "Probar vídeo más ligero",
+        "trial_included": "7 días de Pro gratis para nuevas cuentas elegibles tras verificar el correo. Sin método de pago.",
+        "video_failure": "No se pudo cargar el vídeo.",
+        "watch_intro": "Ver introducción"
     },
     "lang": {
         "ab": "Abjaso",

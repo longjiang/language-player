@@ -851,7 +851,31 @@
         "youtube_ids": "ID YouTube"
     },
     "landing": {
-        "classic_notice": "To Language Player 3 — tegoroczna (2026) aktualizacja znanego i lubianego Language Player. Z Language Player 2 (classic) nadal skorzystasz z linku <link>tutaj</link>."
+        "back_to_top": "Wróć na górę",
+        "captions_unavailable": "Napisy niedostępne. Transkrypcja nadal jest dostępna.",
+        "choose_learning_language": "Jakiego języka chcesz się uczyć?",
+        "classic_notice": "To Language Player 3 — tegoroczna (2026) aktualizacja znanego i lubianego Language Player. Z Language Player 2 (classic) nadal skorzystasz z linku <link>tutaj</link>.",
+        "clean_text": "Interaktywny tekst",
+        "example_arrival": "Nareszcie jesteś!",
+        "example_meaning": "wreszcie",
+        "example_question": "Co oznacza to słowo?",
+        "get_apps": "Pobierz aplikacje",
+        "get_started": "Zacznij za darmo",
+        "hero_desc": "Śledź prawdziwe rozmowy z dwujęzycznymi napisami. Dotknij słowa, by usłyszeć wymowę, poznać znaczenie i zapisać je do powtórki.",
+        "hero_title_1": "Ucz się języków",
+        "hero_title_2": "z filmami.",
+        "how": "Jak to działa",
+        "interactive_example": "Interaktywny przykład",
+        "interface_language": "Język interfejsu",
+        "narration": "Język narracji",
+        "open_dashboard": "Otwórz panel",
+        "original_layout": "Oryginalny układ",
+        "pro_all_languages": "Jedno członkostwo Pro obejmuje wszystkie języki.",
+        "reading_desc": "Otwórz EPUB, PDF lub obraz. Zachowaj oryginalną stronę lub przełącz na interaktywny tekst i słuchaj.",
+        "smaller_video": "Wypróbuj mniejszy plik",
+        "trial_included": "7 dni Pro za darmo dla uprawnionych nowych kont po weryfikacji e-maila. Bez metody płatności.",
+        "video_failure": "Nie udało się wczytać filmu.",
+        "watch_intro": "Obejrzyj wprowadzenie"
     },
     "lang": {
         "ab": "Abchaski",

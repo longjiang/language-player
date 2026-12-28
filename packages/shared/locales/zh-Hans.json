@@ -839,7 +839,31 @@
         "youtube_ids": "YouTube ID 列表"
     },
     "landing": {
-        "classic_notice": "这是 Language Player 3，即你所熟悉并喜爱的 Language Player 的 2026 升级版。你仍可通过<link>此处</link>的链接访问 Language Player 2（经典版）。"
+        "back_to_top": "回到顶部",
+        "captions_unavailable": "暂时无法显示字幕，请阅读解说词。",
+        "choose_learning_language": "你想学哪种语言？",
+        "classic_notice": "这是 Language Player 3，即你所熟悉并喜爱的 Language Player 的 2026 升级版。你仍可通过<link>此处</link>的链接访问 Language Player 2（经典版）。",
+        "clean_text": "互动文本",
+        "example_arrival": "你终于到了！",
+        "example_meaning": "终于",
+        "example_question": "这个词是什么意思？",
+        "get_apps": "获取应用",
+        "get_started": "免费开始学习",
+        "hero_desc": "看原声视频，跟着双语字幕听懂每一句。点一下生词，听发音、查词义，还能收藏起来随时复习。",
+        "hero_title_1": "看视频，",
+        "hero_title_2": "学语言。",
+        "how": "使用方法",
+        "interactive_example": "互动示例",
+        "interface_language": "界面语言",
+        "narration": "解说语言",
+        "open_dashboard": "打开学习面板",
+        "original_layout": "原始排版",
+        "pro_all_languages": "一份 Pro 会员覆盖全部语言。",
+        "reading_desc": "打开 EPUB、PDF 或图片。保留原始页面，也可切换到互动文本并跟读。",
+        "smaller_video": "播放省流版",
+        "trial_included": "符合资格的新用户验证邮箱后可免费使用 Pro 7 天，无需付款方式。",
+        "video_failure": "视频暂时无法播放。",
+        "watch_intro": "观看介绍"
     },
     "lang": {
         "ab": "阿布哈兹语",

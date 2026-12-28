@@ -851,7 +851,31 @@
         "youtube_ids": "YouTube ID"
     },
     "landing": {
-        "classic_notice": "これは、おなじみの Language Player の 2026 年版アップグレード、Language Player 3 です。Language Player 2（クラシック）には<link>こちらの</link>リンクから引き続きアクセスできます。"
+        "back_to_top": "トップへ戻る",
+        "captions_unavailable": "字幕を表示できません。文字起こしは利用できます。",
+        "choose_learning_language": "何語を学びたいですか？",
+        "classic_notice": "これは、おなじみの Language Player の 2026 年版アップグレード、Language Player 3 です。Language Player 2（クラシック）には<link>こちらの</link>リンクから引き続きアクセスできます。",
+        "clean_text": "インタラクティブなテキスト",
+        "example_arrival": "やっと来たね！",
+        "example_meaning": "やっと",
+        "example_question": "この単語の意味は？",
+        "get_apps": "アプリを入手",
+        "get_started": "無料で始める",
+        "hero_desc": "二言語字幕で本物の会話を理解しよう。単語をタップすれば発音と意味を確認でき、復習用に保存できます。",
+        "hero_title_1": "動画で",
+        "hero_title_2": "言語を学ぼう。",
+        "how": "使い方",
+        "interactive_example": "インタラクティブな例",
+        "interface_language": "表示言語",
+        "narration": "ナレーション言語",
+        "open_dashboard": "ダッシュボードを開く",
+        "original_layout": "元のレイアウト",
+        "pro_all_languages": "Proメンバーシップひとつですべての言語を学べます。",
+        "reading_desc": "EPUB、PDF、画像を開き、元のページを表示するか、インタラクティブテキストに切り替えて音声を聞けます。",
+        "smaller_video": "低画質版を試す",
+        "trial_included": "対象となる新規アカウントはメール認証後にProを7日間無料で利用できます。支払い方法の登録は不要です。",
+        "video_failure": "動画を読み込めませんでした。",
+        "watch_intro": "紹介動画を見る"
     },
     "lang": {
         "ab": "アブハジア語",

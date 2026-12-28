@@ -851,7 +851,31 @@
         "youtube_ids": "Danh sách ID YouTube"
     },
     "landing": {
-        "classic_notice": "Đây là Language Player 3, bản nâng cấp năm 2026 của Language Player mà bạn đã biết và yêu thích. Bạn vẫn có thể truy cập Language Player 2 (classic) qua liên kết <link>tại đây</link>."
+        "back_to_top": "Về đầu trang",
+        "captions_unavailable": "Không có phụ đề. Bạn vẫn có thể đọc bản chép lời.",
+        "choose_learning_language": "Bạn muốn học ngôn ngữ nào?",
+        "classic_notice": "Đây là Language Player 3, bản nâng cấp năm 2026 của Language Player mà bạn đã biết và yêu thích. Bạn vẫn có thể truy cập Language Player 2 (classic) qua liên kết <link>tại đây</link>.",
+        "clean_text": "Văn bản tương tác",
+        "example_arrival": "Cuối cùng bạn cũng đến!",
+        "example_meaning": "cuối cùng",
+        "example_question": "Từ này có nghĩa là gì?",
+        "get_apps": "Tải ứng dụng",
+        "get_started": "Bắt đầu miễn phí",
+        "hero_desc": "Theo dõi các cuộc hội thoại thực tế với phụ đề song ngữ. Chạm vào bất kỳ từ nào để nghe phát âm, xem nghĩa và lưu lại để ôn tập.",
+        "hero_title_1": "Học ngôn ngữ",
+        "hero_title_2": "qua video.",
+        "how": "Cách hoạt động",
+        "interactive_example": "Ví dụ tương tác",
+        "interface_language": "Ngôn ngữ giao diện",
+        "narration": "Ngôn ngữ thuyết minh",
+        "open_dashboard": "Mở bảng điều khiển",
+        "original_layout": "Bố cục gốc",
+        "pro_all_languages": "Một gói Pro áp dụng cho tất cả ngôn ngữ.",
+        "reading_desc": "Mở EPUB, PDF hoặc ảnh. Giữ trang gốc hoặc chuyển sang văn bản tương tác và nghe.",
+        "smaller_video": "Thử video dung lượng nhỏ",
+        "trial_included": "Tài khoản mới đủ điều kiện được dùng Pro miễn phí 7 ngày sau khi xác minh email. Không cần phương thức thanh toán.",
+        "video_failure": "Không thể tải video.",
+        "watch_intro": "Xem phần giới thiệu"
     },
     "lang": {
         "ab": "Tiếng Abkhazia",

@@ -851,7 +851,31 @@
         "youtube_ids": "YouTube-IDs"
     },
     "landing": {
-        "classic_notice": "Das ist Language Player 3, die 2026er-Aktualisierung von Language Player, die du kennst und liebst. Language Player 2 (Classic) erreichst du weiterhin über den Link <link>hier</link>."
+        "back_to_top": "Nach oben",
+        "captions_unavailable": "Untertitel nicht verfügbar. Das Transkript ist weiterhin verfügbar.",
+        "choose_learning_language": "Welche Sprache möchtest du lernen?",
+        "classic_notice": "Das ist Language Player 3, die 2026er-Aktualisierung von Language Player, die du kennst und liebst. Language Player 2 (Classic) erreichst du weiterhin über den Link <link>hier</link>.",
+        "clean_text": "Interaktiver Text",
+        "example_arrival": "Endlich bist du da!",
+        "example_meaning": "endlich",
+        "example_question": "Was bedeutet dieses Wort?",
+        "get_apps": "Apps herunterladen",
+        "get_started": "Kostenlos starten",
+        "hero_desc": "Verfolge echte Gespräche mit zweisprachigen Untertiteln. Tippe auf ein Wort, um es zu hören, seine Bedeutung zu erfahren und es zum Wiederholen zu speichern.",
+        "hero_title_1": "Sprachen lernen",
+        "hero_title_2": "mit Videos.",
+        "how": "So funktioniert es",
+        "interactive_example": "Interaktives Beispiel",
+        "interface_language": "Oberflächensprache",
+        "narration": "Sprechersprache",
+        "open_dashboard": "Dashboard öffnen",
+        "original_layout": "Originallayout",
+        "pro_all_languages": "Eine Pro-Mitgliedschaft gilt für alle Sprachen.",
+        "reading_desc": "Öffne EPUB, PDF oder Bilder. Behalte die Originalseite bei oder wechsle zu interaktivem Text und höre mit.",
+        "smaller_video": "Kleineres Video versuchen",
+        "trial_included": "7 Tage Pro kostenlos für berechtigte neue Konten nach E-Mail-Bestätigung. Keine Zahlungsmethode erforderlich.",
+        "video_failure": "Das Video konnte nicht geladen werden.",
+        "watch_intro": "Einführung ansehen"
     },
     "lang": {
         "ab": "Abchasisch",

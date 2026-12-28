@@ -851,7 +851,31 @@
         "youtube_ids": "معرفات يوتيوب"
     },
     "landing": {
-        "classic_notice": "هذا هو Language Player 3، إصدار 2026 المطوّر من Language Player الذي تعرفه وتحبه. لا يزال بإمكانك الوصول إلى Language Player 2 (الكلاسيكي) من الرابط <link>هنا</link>."
+        "back_to_top": "العودة إلى الأعلى",
+        "captions_unavailable": "التسميات التوضيحية غير متاحة. النص لا يزال متاحًا.",
+        "choose_learning_language": "ما اللغة التي تريد تعلمها؟",
+        "classic_notice": "هذا هو Language Player 3، إصدار 2026 المطوّر من Language Player الذي تعرفه وتحبه. لا يزال بإمكانك الوصول إلى Language Player 2 (الكلاسيكي) من الرابط <link>هنا</link>.",
+        "clean_text": "نص تفاعلي",
+        "example_arrival": "لقد وصلت أخيرًا!",
+        "example_meaning": "أخيرًا",
+        "example_question": "ماذا تعني هذه الكلمة؟",
+        "get_apps": "احصل على التطبيقات",
+        "get_started": "ابدأ مجانًا",
+        "hero_desc": "تابع المحادثات الحقيقية مع ترجمة ثنائية اللغة. اضغط على أي كلمة لسماع نطقها ومعرفة معناها وحفظها للمراجعة.",
+        "hero_title_1": "تعلّم اللغات",
+        "hero_title_2": "من خلال الفيديو.",
+        "how": "كيف يعمل",
+        "interactive_example": "مثال تفاعلي",
+        "interface_language": "لغة الواجهة",
+        "narration": "لغة السرد",
+        "open_dashboard": "افتح لوحة التحكم",
+        "original_layout": "التخطيط الأصلي",
+        "pro_all_languages": "اشتراك Pro واحد يشمل جميع اللغات.",
+        "reading_desc": "افتح ملفات EPUB أو PDF أو الصور. احتفظ بالصفحة الأصلية أو انتقل إلى النص التفاعلي واستمع إليه.",
+        "smaller_video": "جرّب فيديو بحجم أصغر",
+        "trial_included": "7 أيام من Pro مجانًا للحسابات الجديدة المؤهلة بعد تأكيد البريد الإلكتروني. لا حاجة لطريقة دفع.",
+        "video_failure": "تعذر تحميل الفيديو.",
+        "watch_intro": "شاهد المقدمة"
     },
     "lang": {
         "ab": "الابخازيه",

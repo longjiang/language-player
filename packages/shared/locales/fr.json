@@ -851,7 +851,31 @@
         "youtube_ids": "IDs YouTube"
     },
     "landing": {
-        "classic_notice": "Voici Language Player 3, la mise à jour 2026 de Language Player que vous connaissez et appréciez. Vous pouvez toujours accéder à Language Player 2 (classique) via le lien <link>ici</link>."
+        "back_to_top": "Retour en haut",
+        "captions_unavailable": "Sous-titres indisponibles. La transcription reste disponible.",
+        "choose_learning_language": "Quelle langue voulez-vous apprendre ?",
+        "classic_notice": "Voici Language Player 3, la mise à jour 2026 de Language Player que vous connaissez et appréciez. Vous pouvez toujours accéder à Language Player 2 (classique) via le lien <link>ici</link>.",
+        "clean_text": "Texte interactif",
+        "example_arrival": "Te voilà enfin !",
+        "example_meaning": "enfin",
+        "example_question": "Que signifie ce mot ?",
+        "get_apps": "Télécharger les applications",
+        "get_started": "Commencer gratuitement",
+        "hero_desc": "Suivez de vraies conversations avec des sous-titres bilingues. Touchez un mot pour l’entendre, en comprendre le sens et le mémoriser pour révision.",
+        "hero_title_1": "Apprenez les langues",
+        "hero_title_2": "grâce aux vidéos.",
+        "how": "Comment ça marche",
+        "interactive_example": "Exemple interactif",
+        "interface_language": "Langue de l’interface",
+        "narration": "Langue de narration",
+        "open_dashboard": "Ouvrir le tableau de bord",
+        "original_layout": "Mise en page originale",
+        "pro_all_languages": "Un abonnement Pro couvre toutes les langues.",
+        "reading_desc": "Ouvrez vos EPUB, PDF ou images. Conservez la page originale ou passez au texte interactif et écoutez.",
+        "smaller_video": "Essayer la vidéo plus légère",
+        "trial_included": "7 jours de Pro gratuits pour les nouveaux comptes éligibles après vérification de l’e-mail. Aucun moyen de paiement requis.",
+        "video_failure": "Impossible de charger la vidéo.",
+        "watch_intro": "Voir la présentation"
     },
     "lang": {
         "ab": "Abkhaze",

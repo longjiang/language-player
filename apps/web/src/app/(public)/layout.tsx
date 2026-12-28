@@ -1,4 +1,5 @@
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
+import { launchHomepageEnabled, LANDING_LOCALE_HEADER } from '@/lib/launch-homepage-enabled';
 import { Suspense } from 'react';
 import { getMessages, getTimeZone, setRequestLocale } from 'next-intl/server';
 import { SUPPORTED_L1S } from '@langplayer/shared';
@@ -18,7 +19,8 @@ import { CookieConsent } from '@/components/consent/cookie-consent';
  * `/[l1]/[l2]/*` be cached (SPEC-108 Phase 2).
  */
 export default async function PublicLayout({ children }: { children: React.ReactNode }) {
-  const raw = (await cookies()).get('NEXT_LOCALE')?.value ?? 'en';
+  const landingLocale = launchHomepageEnabled ? (await headers()).get(LANDING_LOCALE_HEADER) : null;
+  const raw = (landingLocale && SUPPORTED_L1S.includes(landingLocale as any) ? landingLocale : null) ?? (await cookies()).get('NEXT_LOCALE')?.value ?? 'en';
   const locale = SUPPORTED_L1S.includes(raw as any) ? raw : 'en';
   setRequestLocale(locale);
 

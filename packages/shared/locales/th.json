@@ -851,7 +851,31 @@
         "youtube_ids": "รายการรหัส YouTube"
     },
     "landing": {
-        "classic_notice": "นี่คือ Language Player 3 เวอร์ชันอัปเกรดปี 2026 ของ Language Player ที่คุณคุ้นเคยและชื่นชอบ คุณยังเข้าถึง Language Player 2 (classic) ได้จากลิงก์<link>ที่นี่</link>"
+        "back_to_top": "กลับไปด้านบน",
+        "captions_unavailable": "คำบรรยายไม่พร้อมใช้งาน แต่ยังอ่านบทถอดเสียงได้",
+        "choose_learning_language": "คุณอยากเรียนภาษาอะไร",
+        "classic_notice": "นี่คือ Language Player 3 เวอร์ชันอัปเกรดปี 2026 ของ Language Player ที่คุณคุ้นเคยและชื่นชอบ คุณยังเข้าถึง Language Player 2 (classic) ได้จากลิงก์<link>ที่นี่</link>",
+        "clean_text": "ข้อความแบบโต้ตอบ",
+        "example_arrival": "ในที่สุดคุณก็มาถึง!",
+        "example_meaning": "ในที่สุด",
+        "example_question": "คำนี้หมายความว่าอะไร",
+        "get_apps": "ดาวน์โหลดแอป",
+        "get_started": "เริ่มต้นฟรี",
+        "hero_desc": "ติดตามบทสนทนาจริงด้วยคำบรรยายสองภาษา แตะคำใดก็ได้เพื่อฟังเสียง ดูความหมาย และบันทึกไว้ทบทวน",
+        "hero_title_1": "เรียนภาษา",
+        "hero_title_2": "ผ่านวิดีโอ",
+        "how": "วิธีใช้งาน",
+        "interactive_example": "ตัวอย่างแบบโต้ตอบ",
+        "interface_language": "ภาษาของอินเทอร์เฟซ",
+        "narration": "ภาษาบรรยาย",
+        "open_dashboard": "เปิดแดชบอร์ด",
+        "original_layout": "เค้าโครงต้นฉบับ",
+        "pro_all_languages": "สมาชิก Pro เพียงครั้งเดียวครอบคลุมทุกภาษา",
+        "reading_desc": "เปิดไฟล์ EPUB, PDF หรือรูปภาพ คงหน้าต้นฉบับไว้หรือเปลี่ยนเป็นข้อความแบบโต้ตอบแล้วฟังไปด้วย",
+        "smaller_video": "ลองวิดีโอขนาดเล็ก",
+        "trial_included": "บัญชีใหม่ที่เข้าเงื่อนไขรับ Pro ฟรี 7 วันหลังยืนยันอีเมล ไม่ต้องระบุวิธีชำระเงิน",
+        "video_failure": "โหลดวิดีโอไม่ได้",
+        "watch_intro": "ดูวิดีโอแนะนำ"
     },
     "lang": {
         "ab": "อับคาเซียน",

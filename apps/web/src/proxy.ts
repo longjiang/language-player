@@ -8,6 +8,7 @@ import {
 } from '@/lib/classic-route-redirect';
 import { isStaticFileRequest } from '@/lib/static-file-path';
 import { sampleEdgeRequest } from '@/lib/edge-sample';
+import { launchHomepageEnabled, LANDING_LOCALE_COOKIE, LANDING_LOCALE_HEADER } from '@/lib/launch-homepage-enabled';
 
 const AUTH_PATHS = ['/login', '/register', '/forgot-password', '/password-reset'];
 const GUEST_NAV_LIMIT = 3;
@@ -191,10 +192,27 @@ function routeRequest(req: NextRequest) {
     }
 
     const l1Cookie = req.cookies.get('l1');
-    const response = NextResponse.next();
+    // SPEC-159: other public/static requests can overwrite NEXT_LOCALE.
+    // Resolve a deliberate landing preference on this request only, without
+    // changing learning pair precedence or routing on any other page.
+    const landingLocale = req.cookies.get(LANDING_LOCALE_COOKIE)?.value;
+    const preserveLandingLocale = launchHomepageEnabled && pathname === '/' &&
+      SUPPORTED_L1S.includes(landingLocale as (typeof SUPPORTED_L1S)[number]);
+    const requestHeaders = preserveLandingLocale || req.headers.has(LANDING_LOCALE_HEADER)
+      ? new Headers(req.headers)
+      : null;
+    if (requestHeaders) {
+      requestHeaders.delete(LANDING_LOCALE_HEADER);
+      if (preserveLandingLocale && landingLocale) requestHeaders.set(LANDING_LOCALE_HEADER, landingLocale);
+    }
+    const response = requestHeaders
+      ? NextResponse.next({ request: { headers: requestHeaders } })
+      : NextResponse.next();
     if (l1Cookie?.value && DEPRECATED_L1_FALLBACK[l1Cookie.value]) {
       response.cookies.set('l1', 'en', { path: '/', maxAge: 365 * 24 * 60 * 60 });
-      response.cookies.set('NEXT_LOCALE', 'en', { path: '/', maxAge: 365 * 24 * 60 * 60 });
+      if (!preserveLandingLocale) response.cookies.set('NEXT_LOCALE', 'en', { path: '/', maxAge: 365 * 24 * 60 * 60 });
+    } else if (preserveLandingLocale) {
+      return response;
     } else if (l1Cookie?.value && SUPPORTED_L1S.includes(l1Cookie.value as any)) {
       response.cookies.set('NEXT_LOCALE', l1Cookie.value, { path: '/', maxAge: 365 * 24 * 60 * 60 });
     } else {

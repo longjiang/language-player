@@ -97,7 +97,7 @@ function PlatformCard({
 
 /** Official store badges, then a composed one for the Chrome Web Store (Google
  *  publishes no stable SVG asset for it that this repo can vendor). */
-function AppStoreBadge() {
+export function AppStoreBadge() {
   return (
     /* eslint-disable-next-line @next/next/no-img-element */
     <img
@@ -108,7 +108,7 @@ function AppStoreBadge() {
   );
 }
 
-function GooglePlayBadge() {
+export function GooglePlayBadge() {
   return (
     /* eslint-disable-next-line @next/next/no-img-element */
     <img
@@ -119,7 +119,7 @@ function GooglePlayBadge() {
   );
 }
 
-function ChromeWebStoreBadge() {
+export function ChromeWebStoreBadge() {
   return (
     <span className="inline-flex h-10 items-center gap-2 rounded-lg border border-white/70 bg-black px-3 text-white">
       {/* eslint-disable-next-line @next/next/no-img-element */}

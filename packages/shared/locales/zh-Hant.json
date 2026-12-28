@@ -839,7 +839,31 @@
         "youtube_ids": "YouTube ID 清單"
     },
     "landing": {
-        "classic_notice": "這是 Language Player 3，也就是你所熟悉且喜愛的 Language Player 的 2026 升級版。你仍可透過<link>此處</link>的連結存取 Language Player 2（經典版）。"
+        "back_to_top": "回到頂端",
+        "captions_unavailable": "暫時無法顯示字幕，請閱讀旁白稿。",
+        "choose_learning_language": "你想學哪種語言？",
+        "classic_notice": "這是 Language Player 3，也就是你所熟悉且喜愛的 Language Player 的 2026 升級版。你仍可透過<link>此處</link>的連結存取 Language Player 2（經典版）。",
+        "clean_text": "互動文字",
+        "example_arrival": "你終於到了！",
+        "example_meaning": "終於",
+        "example_question": "這個詞是什麼意思？",
+        "get_apps": "取得應用程式",
+        "get_started": "免費開始學習",
+        "hero_desc": "看原聲影片，跟著雙語字幕聽懂每一句。點一下生詞，聽發音、查詞義，還能收藏起來隨時複習。",
+        "hero_title_1": "看影片，",
+        "hero_title_2": "學語言。",
+        "how": "使用方法",
+        "interactive_example": "互動示例",
+        "interface_language": "介面語言",
+        "narration": "旁白語言",
+        "open_dashboard": "開啟學習面板",
+        "original_layout": "原始版面",
+        "pro_all_languages": "一份 Pro 會員涵蓋所有語言。",
+        "reading_desc": "開啟 EPUB、PDF 或圖片。保留原始頁面，或切換至互動文字並跟讀。",
+        "smaller_video": "播放省流版",
+        "trial_included": "符合資格的新帳戶驗證電郵後可免費使用 Pro 7 天，無需付款方式。",
+        "video_failure": "影片暫時無法播放。",
+        "watch_intro": "觀看介紹"
     },
     "lang": {
         "ab": "阿布哈茲語",

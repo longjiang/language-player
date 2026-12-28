@@ -851,7 +851,31 @@
         "youtube_ids": "ID YouTube"
     },
     "landing": {
-        "classic_notice": "Questo è Language Player 3, l'aggiornamento 2026 di Language Player che conosci e ami. Puoi ancora accedere a Language Player 2 (classic) dal link <link>qui</link>."
+        "back_to_top": "Torna in alto",
+        "captions_unavailable": "Sottotitoli non disponibili. La trascrizione è ancora disponibile.",
+        "choose_learning_language": "Quale lingua vuoi imparare?",
+        "classic_notice": "Questo è Language Player 3, l'aggiornamento 2026 di Language Player che conosci e ami. Puoi ancora accedere a Language Player 2 (classic) dal link <link>qui</link>.",
+        "clean_text": "Testo interattivo",
+        "example_arrival": "Finalmente sei qui!",
+        "example_meaning": "finalmente",
+        "example_question": "Che cosa significa questa parola?",
+        "get_apps": "Scarica le app",
+        "get_started": "Inizia gratis",
+        "hero_desc": "Segui conversazioni autentiche con sottotitoli bilingui. Tocca una parola per ascoltarla, scoprirne il significato e salvarla per ripassarla.",
+        "hero_title_1": "Impara le lingue",
+        "hero_title_2": "attraverso i video.",
+        "how": "Come funziona",
+        "interactive_example": "Esempio interattivo",
+        "interface_language": "Lingua dell’interfaccia",
+        "narration": "Lingua della narrazione",
+        "open_dashboard": "Apri la dashboard",
+        "original_layout": "Impaginazione originale",
+        "pro_all_languages": "Un abbonamento Pro copre tutte le lingue.",
+        "reading_desc": "Apri EPUB, PDF o immagini. Mantieni la pagina originale o passa al testo interattivo e ascolta.",
+        "smaller_video": "Prova il video più leggero",
+        "trial_included": "7 giorni di Pro gratis per i nuovi account idonei dopo la verifica dell’e-mail. Nessun metodo di pagamento richiesto.",
+        "video_failure": "Impossibile caricare il video.",
+        "watch_intro": "Guarda l’introduzione"
     },
     "lang": {
         "ab": "Abcaso",
