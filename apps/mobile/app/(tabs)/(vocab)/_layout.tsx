@@ -12,6 +12,7 @@ export default function VocabLayout() {
       <Stack.Screen name="grammar/[id]" />
       {/* Study → Level Test (SPEC-127). */}
       <Stack.Screen name="level-test" />
+      <Stack.Screen name="study-time" />
       <Stack.Screen name="review" />
       <Stack.Screen name="word/[entryId]" />
       {/* AI Chat (SPEC-115). */}

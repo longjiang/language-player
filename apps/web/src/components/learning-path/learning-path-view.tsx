@@ -17,6 +17,7 @@ import { flagEmoji, languageName } from '@/lib/language-data';
 import { scaleFromSearchParams } from '@/lib/learning-path';
 import { HskScalePills } from './hsk-scale-pills';
 import { MethodologyNote } from './methodology-note';
+import { LearningPathEffort } from '@/components/study-time/learning-path-effort';
 import { LearningPathRouteMap } from './route-map';
 
 interface LearningPathViewProps {
@@ -69,12 +70,10 @@ export function LearningPathView({ l1, l2 }: LearningPathViewProps) {
         )}
       </header>
 
+      <LearningPathEffort l1={l1} l2={l2} language={l2Name} total={total} />
       <LearningPathRouteMap l2={l2} scale={scale} stops={stops} level={level} />
 
       <footer className="mt-6 border-t border-border pt-6">
-        <p className="text-base font-medium text-foreground">
-          {t('path.total', { l2: l2Name, low: total.low, high: total.high })}
-        </p>
         {showScale && (
           <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
             {scale === '2010' ? t('path.note_2010') : t('path.note_2025')}{' '}

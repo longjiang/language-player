@@ -1,3 +1,4 @@
+import { Clock } from 'lucide-react-native';
 import React, { useRef, useEffect } from 'react';
 import {
   View, Text, ScrollView, useWindowDimensions,
@@ -38,6 +39,7 @@ const NAV_ICONS: Partial<Record<NavRouteId, React.JSX.Element>> = {
   'word-list': <BookText size={16} color={ICON_COLOR} />,
   'level-test': <Gauge size={16} color={ICON_COLOR} />,
   'learning-path': <Route size={16} color={ICON_COLOR} />,
+  'study-time': <Clock size={16} color={ICON_COLOR} />,
   review: <RotateCcw size={16} color={ICON_COLOR} />,
   tasks: <ClipboardCheck size={16} color={ICON_COLOR} />,
   apps: <Grid2X2 size={16} color={ICON_COLOR} />,

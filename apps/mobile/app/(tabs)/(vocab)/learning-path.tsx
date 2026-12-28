@@ -17,6 +17,7 @@ import { useProgress } from '@/hooks/use-progress';
 import { Pressable } from '@/components/ui/pressable';
 import { PageContainer } from '@/components/layout/PageContainer';
 import { LearningPathRouteMap } from '@/components/learning-path/LearningPathRouteMap';
+import { LearningPathEffort } from '@/components/study-time/learning-path-effort';
 import { MethodologyNote } from '@/components/learning-path/MethodologyNote';
 
 /**
@@ -67,12 +68,10 @@ export default function LearningPathScreen() {
           )}
         </View>
 
+        <LearningPathEffort total={total} />
         <LearningPathRouteMap l2={l2} scale={scale} stops={stops} level={level} />
 
         <View className="mt-4 border-t border-border pt-6">
-          <Text className="text-base font-medium text-foreground">
-            {t('path.total', { l2: l2Lang.name, low: total.low, high: total.high })}
-          </Text>
           {showScale && (
             <Text className="mt-3 text-xs leading-relaxed text-muted-foreground">
               {scale === '2010' ? t('path.note_2010') : t('path.note_2025')}{' '}

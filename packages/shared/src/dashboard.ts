@@ -14,6 +14,7 @@ export type DashboardWidgetId =
   | 'playlists'
   | 'liked-videos'
   | 'review'
+  | 'study-time'
   | 'image-reader'
   | 'books'
   | 'web-reader'
@@ -62,6 +63,7 @@ export const DASHBOARD_WIDGETS: readonly DashboardWidgetMeta[] = [
   { id: 'playlists', titleKey: 'title.playlists', cols: 1, rows: 1, sizes: [{ cols: 1, rows: 1 }, { cols: 2, rows: 1 }] },
   { id: 'liked-videos', titleKey: 'title.liked_videos', cols: 1, rows: 1, sizes: [{ cols: 1, rows: 1 }, { cols: 2, rows: 1 }] },
   { id: 'review', titleKey: 'title.review', cols: 1, rows: 1, sizes: [{ cols: 1, rows: 1 }, { cols: 2, rows: 1 }] },
+  { id: 'study-time', titleKey: 'title.study_time', cols: 2, rows: 1, sizes: [{ cols: 2, rows: 1 }] },
   { id: 'image-reader', titleKey: 'title.image_reader', cols: 1, rows: 1, sizes: [{ cols: 1, rows: 1 }, { cols: 2, rows: 1 }] },
   { id: 'books', titleKey: 'title.books', cols: 2, rows: 1, sizes: [{ cols: 2, rows: 1 }, { cols: 2, rows: 2 }] },
   { id: 'web-reader', titleKey: 'title.web_reader', cols: 2, rows: 1, sizes: [{ cols: 2, rows: 1 }] },

@@ -63,6 +63,7 @@ describe('navGroupsFor', () => {
       'title.word_list',
       'title.level_test',
       'title.learning_path',
+      'title.study_time',
       'title.review',
       'title.ai_chat',
       'title.apps',
@@ -76,6 +77,7 @@ describe('navGroupsFor', () => {
       'title.word_list',
       'title.level_test',
       'title.learning_path',
+      'title.study_time',
       'title.review',
       'title.tasks',
       'title.ai_chat',
@@ -95,6 +97,7 @@ describe('navGroupsFor', () => {
     expect(studyKeys('sw', 'mobile')).toEqual([
       'title.dictionary',
       'title.learning_path',
+      'title.study_time',
       'title.review',
       'title.ai_chat',
       'title.apps',

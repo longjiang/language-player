@@ -63,3 +63,5 @@ export * from './collocation-layout';
 export * from './support-feedback';
 
 export * from './study-time';
+
+export * from './study-time-presentation';

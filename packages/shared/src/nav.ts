@@ -43,6 +43,7 @@ export type NavRouteId =
   | 'word-list'
   | 'level-test'
   | 'learning-path'
+  | 'study-time'
   | 'review'
   | 'tasks'
   | 'ai-chat'
@@ -118,6 +119,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
       { key: 'title.word_list', route: 'word-list', requiresWordList: true },
       { key: 'title.level_test', route: 'level-test', requiresLevelTest: true },
       { key: 'title.learning_path', route: 'learning-path' },
+      { key: 'title.study_time', route: 'study-time' },
       { key: 'title.review', route: 'review' },
       { key: 'title.tasks', route: 'tasks', requiresTextbook: true },
       { key: 'title.ai_chat', route: 'ai-chat' },
@@ -156,6 +158,7 @@ export const NAV_ROUTES: Record<NavPlatform, NavRoutes> = {
     'word-list': 'word-list',
     'level-test': 'level-test',
     'learning-path': 'learning-path',
+    'study-time': 'study-time',
     review: 'review',
     tasks: 'tasks',
     'ai-chat': 'ai-chat',
@@ -177,6 +180,7 @@ export const NAV_ROUTES: Record<NavPlatform, NavRoutes> = {
     'word-list': '/(tabs)/(vocab)/word-list',
     'level-test': '/(tabs)/(vocab)/level-test',
     'learning-path': '/(tabs)/(vocab)/learning-path',
+    'study-time': '/(tabs)/(vocab)/study-time',
     review: '/(tabs)/(vocab)/review',
     tasks: '/(tabs)/(vocab)/tasks',
     'ai-chat': '/(tabs)/(vocab)/ai-chat',

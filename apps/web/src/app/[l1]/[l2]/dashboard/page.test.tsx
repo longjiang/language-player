@@ -13,7 +13,7 @@ const state = vi.hoisted(() => ({
 vi.mock('next-auth/react', () => ({ useSession: () => ({ status: 'unauthenticated' }) }));
 
 const ALL_WIDGET_IDS = [
-  'continue-watching', 'explore-media', 'playlists', 'liked-videos', 'review',
+  'continue-watching', 'explore-media', 'playlists', 'liked-videos', 'review', 'study-time',
   'image-reader', 'books', 'web-reader', 'tv-shows', 'live-tv', 'channels', 'notes',
   'ai-chat', 'saved-words', 'study-tools',
 ] as const;
@@ -30,6 +30,7 @@ vi.mock('@/components/dashboard/playlists-widget', () => ({
 vi.mock('@/components/dashboard/liked-videos-widget', () => ({
   LikedVideosWidget: () => <div data-rendered-widget="liked-videos" />,
 }));
+vi.mock('@/components/dashboard/study-time-widget', () => ({ StudyTimeWidget: () => <div data-rendered-widget="study-time" /> }));
 vi.mock('@/components/dashboard/review-widget', () => ({
   ReviewWidget: () => <div data-rendered-widget="review" />,
 }));
@@ -169,7 +170,7 @@ describe('Dashboard page (SPEC-146)', () => {
     expect(renderedWidgets()).not.toContain('continue-watching');
     expect(renderedWidgets()).toContain('explore-media');
     expect(renderedWidgets()).toContain('playlists');
-    expect(renderedWidgets()).toHaveLength(13);
+    expect(renderedWidgets()).toHaveLength(14);
   });
 
   it('lays out 1280px with 8 columns and priority widgets in the top band', () => {
@@ -183,11 +184,12 @@ describe('Dashboard page (SPEC-146)', () => {
     expect(cw.style.gridRow).toContain('1 / span 1');
     expect(explore.style.gridColumn).toContain('3 / span 2');
     expect(explore.style.gridRow).toContain('1 / span 2');
-    // Auto-fill upgrades Books to 2×2 and packs it beside the two priority
-    // widgets (the 4×2 Explore would need an extra row with all 15 widgets on).
+    // With all 16 widgets, the fixed 2×1 Study Time consumes former
+    // Books expansion space without adding a row.
     const books = grid.querySelector('[data-dashboard-cell="books"]') as HTMLElement;
     expect(books.style.gridColumn).toContain('6 / span 2');
-    expect(books.style.gridRow).toContain('1 / span 2');
+    expect(books.style.gridRow).toContain('1 / span 1');
+    expect(renderedWidgets()).toContain('study-time');
     expect(renderedWidgets()).toContain('live-tv');
 
     // DOM reading order is the packed grid order, starting with the priorities.

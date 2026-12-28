@@ -14,7 +14,7 @@ import { UserMenu } from './user-menu';
 import { Logo } from '@/components/ui/logo';
 import { hasTextbookForL2 } from '@langplayer/textbooks';
 import { navGroupsFor, webNavHref, type NavGroupResolved, type NavRouteId } from '@langplayer/shared';
-import { BookMarked, BookOpen, BookText, ChevronDown, Gauge, Grid2X2, Clapperboard, ClipboardCheck, Compass, FileText, Globe, ImageIcon, Languages, LayoutDashboard, Menu, Route, MessageCircle, RotateCcw, Search, Tv, Upload, X, Youtube } from 'lucide-react';
+import { Clock, BookMarked, BookOpen, BookText, ChevronDown, Gauge, Grid2X2, Clapperboard, ClipboardCheck, Compass, FileText, Globe, ImageIcon, Languages, LayoutDashboard, Menu, Route, MessageCircle, RotateCcw, Search, Tv, Upload, X, Youtube } from 'lucide-react';
 
 // The nav list, its per-L2 gating and the web paths live in
 // `@langplayer/shared` (ADR-0060); only the icons and rendering are web-specific.
@@ -33,6 +33,7 @@ const NAV_ICONS: Record<NavRouteId, React.ReactNode> = {
   'word-list': <BookText className="h-4 w-4" />,
   'level-test': <Gauge className="h-4 w-4" />,
   'learning-path': <Route className="h-4 w-4" />,
+  'study-time': <Clock className="h-4 w-4" />,
   review: <RotateCcw className="h-4 w-4" />,
   tasks: <ClipboardCheck className="h-4 w-4" />,
   apps: <Grid2X2 className="h-4 w-4" />,

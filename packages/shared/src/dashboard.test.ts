@@ -74,7 +74,7 @@ describe('dashboardColumnsForWidth (SPEC-146)', () => {
 
 describe('packDashboard footprints and catalogue', () => {
   it('uses the exact fixed sizes and priority list from the catalogue', () => {
-    expect(DASHBOARD_WIDGET_IDS).toHaveLength(15);
+    expect(DASHBOARD_WIDGET_IDS).toHaveLength(16);
     expect(DASHBOARD_PRIORITY_WIDGETS).toEqual(['continue-watching', 'explore-media']);
     expect(DASHBOARD_AUTO_SIZE_PRIORITY.slice(0, 2)).toEqual(['explore-media', 'books']);
     expect(sizeOf('continue-watching')).toEqual({ cols: 2, rows: 1 });
@@ -86,7 +86,7 @@ describe('packDashboard footprints and catalogue', () => {
     expect(sizeOf('image-reader')).toEqual({ cols: 1, rows: 1 });
     for (const id of [
       'books', 'web-reader', 'tv-shows', 'channels', 'notes',
-      'ai-chat', 'saved-words', 'study-tools',
+      'ai-chat', 'saved-words', 'study-tools', 'study-time',
     ] as const) {
       expect(sizeOf(id)).toEqual({ cols: 2, rows: 1 });
     }
@@ -125,7 +125,7 @@ describe('packDashboard footprints and catalogue', () => {
     const ids: DashboardWidgetId[] = [
       'continue-watching', 'explore-media', 'playlists', 'liked-videos',
       'review', 'image-reader', 'books', 'web-reader', 'tv-shows', 'channels',
-      'notes', 'ai-chat', 'saved-words', 'study-tools',
+      'notes', 'ai-chat', 'saved-words', 'study-tools', 'study-time',
     ];
     for (const columns of [2, 4, 6, 8]) {
       const first = packDashboard({ columns, enabled: ids });
@@ -268,9 +268,9 @@ describe('packDashboard footprints and catalogue', () => {
   });
 
   it('auto-fill grows Explore then Books and fills every last-row cell without adding rows', () => {
-    // Without the new Live TV widget, 8 columns have room for both headline
+    // With optional Live TV and Study Time disabled, 8 columns have room for both headline
     // upgrades — the exact Explore-then-Books priority order.
-    const withoutLive = DASHBOARD_WIDGET_IDS.filter((id) => id !== 'live-tv');
+    const withoutLive = DASHBOARD_WIDGET_IDS.filter((id) => id !== 'live-tv' && id !== 'study-time');
     for (const columns of [4, 6, 8]) {
       const base = packDashboard({ columns, enabled: withoutLive });
       const auto = packDashboardAuto({ columns, enabled: withoutLive });
@@ -310,7 +310,8 @@ describe('packDashboard footprints and catalogue', () => {
     }
     const wide = packDashboardAuto({ columns: 8 });
     expect(layoutStats(wide, 8)).toEqual({ rows: 4, free: 0 });
-    expect(wide.find((p) => p.id === 'books')).toMatchObject({ cols: 2, rows: 2 });
+    expect(wide.find((p) => p.id === 'books')).toMatchObject({ cols: 2, rows: 1 });
+    expect(wide.find((p) => p.id === 'study-time')).toMatchObject({ cols: 2, rows: 1 });
     expect(wide.find((p) => p.id === 'live-tv')).toMatchObject({ cols: 2, rows: 2 });
   });
 

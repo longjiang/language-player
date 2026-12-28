@@ -32,6 +32,7 @@ const SF_SYMBOLS: Partial<Record<NavRouteId, string>> = {
   'word-list': 'list.bullet.rectangle',
   'level-test': 'gauge',
   'learning-path': 'map',
+  'study-time': 'clock',
   review: 'arrow.clockwise',
   tasks: 'checklist',
   'ai-chat': 'bubble.left',

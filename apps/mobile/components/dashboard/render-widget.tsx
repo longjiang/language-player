@@ -3,6 +3,7 @@ import { ContinueWatchingWidget } from '@/components/dashboard/continue-watching
 import { ExploreMediaWidget } from '@/components/dashboard/explore-media-widget';
 import { PlaylistsWidget } from '@/components/dashboard/playlists-widget';
 import { LikedVideosWidget } from '@/components/dashboard/liked-videos-widget';
+import { StudyTimeWidget } from '@/components/dashboard/study-time-widget';
 import { ReviewWidget } from '@/components/dashboard/review-widget';
 import { ImageReaderWidget } from '@/components/dashboard/image-reader-widget';
 import { BooksWidget } from '@/components/dashboard/books-widget';
@@ -28,6 +29,7 @@ export function renderWidget(
     case 'playlists': return <PlaylistsWidget {...shared} />;
     case 'liked-videos': return <LikedVideosWidget {...shared} />;
     case 'review': return <ReviewWidget {...shared} />;
+    case 'study-time': return <StudyTimeWidget refreshToken={refreshToken} />;
     case 'image-reader': return <ImageReaderWidget {...shared} />;
     case 'books': return <BooksWidget {...shared} />;
     case 'web-reader': return <WebReaderWidget {...shared} />;
