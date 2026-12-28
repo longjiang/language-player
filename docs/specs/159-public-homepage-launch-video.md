@@ -42,6 +42,21 @@ Use a centered container up to 1280 px, a 72 px header, roughly 43% copy and 57%
 
 Use only free stock photos with a recorded photographer, source URL, license and approval. No AI-generated imagery. Keep the product's own logo and icons. Treat the poster line as an illustration, never a quote from a named show or an endorsement.
 
+### Review mockup and device artwork
+
+The marketing project's `Intro Video 2026/Animatics/Homepage v1/index.html` is a local review copy. Open it alongside its assets. The globe changes the English or Simplified Chinese page, including the example and device captures. The headphones change only the film and its poster line. The local directory uses the checked-in counts and the pricing section shows a normal day without a coupon. Product links lead to the live site. No review media belongs in the public repository.
+
+Pair each worked example with a genuine device capture from the [iOS store screenshot manifest](../../apps/mobile/store-assets/screenshots/manifest.md). Use `en-US` or `zh-Hans` according to the page language. Keep the demonstration text separate from the screenshot, since the example in the actual app may use a different passage. Localize alt text, fit the full image inside a simple device outline, and allow click or keyboard enlargement in a dismissible dialog with focus return.
+
+| Walkthrough step | Device and capture |
+| --- | --- |
+| Dual subtitles | iPhone 02, video with transcript |
+| Word lookup | iPhone 03, dictionary popup |
+| Reading | iPad 06, extracted text and translation |
+| Spaced review | iPhone 08, contextual review |
+
+The mockup uses a free [lantern market photograph by Vernon Raineil Cenzon](https://unsplash.com/photos/people-gathering-outdoor-during-nighttime-OF8U3MRdFMU). The review folder's README records all seven photo sources. Check screenshot reuse rights and visible account details before public release. If a capture lacks clearance, use the worked example alone.
+
 ## Player contract
 
 The two review inputs are the **English and Chinese Jon Uplifting Pop Corporate Landscape v3 Fixed Mix** exports in the marketing project's `Final Videos`. Each runs **50.800 s**, 1920 × 1080, H.264/AAC, 30 fps. Display **0:51**. Use the corresponding final SRT, converted to UTF-8 WebVTT. Do not retime from a script draft. Keep the masters and rights records outside Git.
