@@ -130,6 +130,14 @@ native, browser or extension permissions in this change.
   Persist the current account and session first locally; only count while that
   account is known authenticated. Guest usage does not silently become a later
   account's study time. Offer sign-in where statistics are account-based.
+- For a native study surface, resolve the current owner-scoped selected level
+  from local storage before its first eligible entry; keep the asynchronous
+  result bound to that focused screen and owner. If the snapshot is unavailable,
+  record unknown. Delayed level hydration must not consume or cancel a deliberate
+  study-entry lease. A level-only change splits the UUID at the observed
+  boundary and may carry forward the remaining already-earned study lease,
+  never extending its deadline or retroactively relabeling prior time. Other
+  context changes, gaps and focus loss still end the lease.
 - Every continuous qualified interval maintains a **confirmed** end, never an
   expected future end. Confirm time using elapsed monotonic ticks plus an UTC
   start anchor, observed state and lease expiration, not a timer callback count.
