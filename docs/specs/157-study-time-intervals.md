@@ -804,8 +804,10 @@ confirmed owner-initiated reset of one canonical language.
   confirmation and request UUID.
 - A separate additive migration grants owner-scoped DELETE on measured rows
   and private reset tombstone permissions, with RLS active. A raw row epoch
-  column defaults to 0 for compatibility; an owner-locking insert trigger
-  checks the tombstone even if an older writer omits epoch. Do not deploy
+  column defaults to 0 for compatibility; an owner-locking INSERT/UPDATE trigger
+  checks the tombstone even if an older writer omits epoch. On UPDATE it also
+  requires transaction-local checkpoint epoch evidence and immutable raw epoch,
+  preventing older writers from changing post-reset rows. Do not deploy
   older Flask code after a reset-capable deployment: it cannot communicate
   the epoch needed to resume fresh study.
   Before schema/endpoint readiness, status and summary omit no required older
@@ -825,7 +827,8 @@ clients can invalidate all stale per-language summary caches, including
 other languages affected by overlap reattribution. Request checkpoint optional integer
 `epoch` (default 0). A mismatch returns an outcome with `index`, `sessionId`,
 `status: 'invalid'`, `reason: 'reset_epoch'`, `retryable: false`, and `epoch`
-containing the authoritative current generation; clients must not remap old
+containing the authoritative current generation plus `resetAtMs` (the
+account-wide latest reset timestamp, 0 if no reset); clients must not remap old
 data. The checkpoint validator rejects negative/non-integer/unsafe epochs.
 
 POST /study-time/reset body:
@@ -871,3 +874,10 @@ legacy rows. Synthetic client fixtures cover cancellation, account switching
 during requests, transport failure, stale outbox recovery, and known/unknown
 capability states. No actual account reset, production migration, public deploy
 or store release is authorized by this specification.
+
+Backend commit `3379bc0` passed 29 scoped fixture tests. Migration and actual
+disposable PostgreSQL rehearsal commit `d27b735ae` passed the ACL,
+owner/language, epoch immutability, stale insert/update and crossing interval
+fences, legacy-row preservation, cascade and exact cross-language overlap
+reattribution tests. Migration 003 is prepared, **not applied to production**;
+`STUDY_TIME_RESET_ENABLED` remains disabled. No learner data was reset.
