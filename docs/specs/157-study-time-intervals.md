@@ -486,13 +486,21 @@ measurements retain their existing as-of/pending cues.
 
 Detail uses a localized natural-order current-language title (e.g. “Spanish
 Study Time”) with no middle dot or standalone measured-effort subtitle. An
-accessible top-right ellipsis opens the Refresh action. Show This week and
+accessible top-right ellipsis opens Refresh and, only when the authenticated
+server reports reset readiness, Delete. Delete confirms permanent removal of
+all measured time for the selected language only; see the separate
+[reset contract](157-study-time-reset-contract.md) for transactional and offline
+safety. Show This week and
 Lifetime selected-level groups side by side when their available width permits,
 stacking on narrow screens. A separate bottom card, “Legacy Study Time from
 Language Player 2”, contains only the large legacy duration and a short note
 that Language Player V2 (Classic) time is an undated estimate separate from
 measured time; hide the card when no legacy estimate exists. Do not repeat the
-measured lifetime total there. All strings must be localized in all 18 locales.
+measured lifetime total there. The small Manage in Classic action directs the
+learner to the existing Classic manual Learning Progress hours editor, explains
+to close stale Classic sessions, set hours to zero, and refresh V3. There is no
+new V2 delete endpoint or mutation; Classic cumulative sync cannot guarantee
+old offline values will not return. All strings must be localized in all 18 locales.
 
 ### 8.2 Design diagrams (illustrative sample data)
 

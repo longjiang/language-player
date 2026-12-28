@@ -33,6 +33,6 @@
 <text x="500" y="555">Unknown · 25m</text><text x="790" y="555">Unknown · 40m</text></g>
 <path d="M500 572h550" stroke="#d6dee2"/>
 <text x="500" y="591" font-size="15" font-weight="700">Legacy Study Time from Language Player 2</text>
-<text x="500" y="614" font-size="20" font-weight="700">5h</text>
+<text x="500" y="614" font-size="20" font-weight="700">5h</text><text x="1048" y="614" text-anchor="end" font-size="12" fill="#16877d" font-weight="600">Manage in Classic</text>
 <text x="500" y="634" font-size="11" fill="#50616d">Language Player V2 (Classic) time is an undated estimate, separate from measured time.</text>
 </g></svg>
