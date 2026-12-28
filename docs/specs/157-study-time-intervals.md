@@ -4,8 +4,8 @@
 
 - **Spec ID**: SPEC-157
 - **Feature**: Crash-safe, cross-device study intervals (web, mobile, extension)
-- **Status**: in-progress — owner-approved tracking and presentation; implementation
-  follows completion of SPEC-156
+- **Status**: implemented; additive database schema migrated, private local owner-only
+  pilot verified; public collection and frontend/store release not enabled
 - **Created**: 2026-12-27
 - **ROADMAP Phase**: Cross-cutting learning progress and analytics
 - **See also**: [SPEC-039 — Database migration](039-full-database-migration-supabase.md),
@@ -590,8 +590,8 @@ rollout and any required privacy-notice changes separately before activation.
 
 ## 11. Local implementation verification
 
-- SPEC-156 finished locally before implementation. SPEC-157 schema is prepared
-  but **not applied**; Flask collection is disabled until explicit activation
+- SPEC-156 finished locally before implementation. At this initial verification,
+  SPEC-157 schema was prepared but **not applied**; Flask collection was disabled until explicit activation
   and a real collection-start timestamp. V2 rows are untouched.
 - Backend synthetic fixtures (20 passing) exercise checkpoint identity,
   validation, selected-level immutability, overlap attribution (including
@@ -667,3 +667,59 @@ coverage, extension-site hardware, authenticated production API and real
 PostgreSQL migration/RLS verification remain separate release checks. No
 production study data or settings were altered, and no migration, deployment,
 native build, or store release was performed.
+
+
+### 11.2 Additive production schema and owner-scoped local pilot (2026-12-28 UTC)
+
+The owner explicitly authorized migration `202612280002_user_study_time.sql`,
+then a real-account pilot using only the local development Flask/web and
+existing iPad 10 dev app. Read-only production preflight found both new
+relations absent and the default PostgreSQL table ACL granting
+`service_role` (BYPASSRLS) full privileges. The spec was amended first, and
+migration commit `3c31350db` explicitly revoked those defaults on the two
+new tables and granted only the required owner-scoped columns to lp_backend.
+The exact migration (SHA-256
+`7406546194923b93ef680d44d29e3e7653367a926277ec0aec04f9393f601425`)
+passed a fresh disposable PostgreSQL rehearsal: private ACLs, owner-only
+RLS, cross-owner denial, immutable identity columns, FK cascade and preserved
+legacy progress. Local Flask role/claim confinement and the local-only
+single-owner gate were implemented at `6d31f9c` and `5166dde`; all 25 scoped
+backend tests passed.
+
+The live database migration committed in a single transaction after asserting
+both new relations empty, three RLS policies per relation, valid index,
+cascading owner FKs, exact allowed column privileges, service/anonymous/
+authenticated-role denial and active lp_backend RLS. The legacy
+`public.user_progress` relation retained OID 3202298, 54,335 rows and 41,024
+non-null time values; its full-row digest and time aggregate were unchanged
+inside the transaction. A fresh post-commit read confirmed both new tables
+existed and remained empty before collection. No legacy rows were converted
+or backfilled.
+
+A prospective local-only activation timestamp and the single verified
+owner restriction were set in the untracked Mac development environment.
+No owner identity or local pilot values are stored in the repository or
+synchronized to production. The local Flask reloader restarted only the dev
+child; anonymous readiness remained 401 and the public Flask route remained
+404 (not deployed). Both local Brave and physical iPad signed-in account
+views showed the measured baseline and separate Classic estimate. They
+opened existing local/offline original-layout PDFs without page turns,
+word saves, ratings or paid AI requests, intentionally overlapping reading
+time. The actual authenticated local clients submitted real intervals; a
+read-only restricted database query confirmed distinct web/iOS B2 reading
+rows for the same owner, exact overlap subtraction, and equality between
+the independently recomputed union and stored daily projection for total,
+language, activity and level. Both Study Time interfaces refreshed to the
+same measured total, while Classic remained unchanged. After a normal
+dashboard reload more than 120 seconds after the stale web checkpoint, the
+same interval finalized at the identical confirmed end and a higher
+revision; no extra elapsed time was recorded. Both intervals were then
+closed. No rows were manually fabricated or edited.
+
+The existing iPad dev session and shared local servers were retained; the
+disposable PostgreSQL rehearsal was stopped and the physical automation
+session released. This is an explicitly authorized local owner-only pilot
+on the migrated production data plane, not public collection. Production
+Flask, web/mobile/extension releases, privacy-notice review and broader
+real-account/suspended-background/extension-site verification remain
+separate gates.
