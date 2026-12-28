@@ -1,18 +1,32 @@
 // @vitest-environment jsdom
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 
+const covers = vi.hoisted(() => ({
+  renderTiles: false,
+  show: (_keys: string[]) => {},
+}));
 vi.mock('react-native', () => {
   const element = ({ children }: { children?: React.ReactNode }) => React.createElement('div', null, children);
   return {
-    View: element, Text: element, Image: element, ActivityIndicator: element,
+    View: element, Text: element,
+    Image: ({ source }: {source?: {uri?: string}}) => React.createElement('img', {src: source?.uri}),
+    ActivityIndicator: ({accessibilityLabel}: {accessibilityLabel?: string}) =>
+      React.createElement('span', {'aria-label': accessibilityLabel || 'spinner'}),
     Platform: { OS: 'ios' }, Alert: { alert: vi.fn() },
     // Render the actual shelf component's computed data and header. We do not
     // emulate native virtualization or trigger signed-cover requests.
-    FlatList: ({ data, ListHeaderComponent }: { data: { key: string }[]; ListHeaderComponent: React.ReactNode }) =>
-      React.createElement('div', null, ListHeaderComponent,
-        data.map(({ key }) => React.createElement('span', { key, 'data-testid': key }, key))),
+    FlatList: ({ data, ListHeaderComponent, renderItem, onViewableItemsChanged }: {
+      data: { key: string; type: string }[]; ListHeaderComponent: React.ReactNode;
+      renderItem: (args: {item: {key: string; type: string}}) => React.ReactNode;
+      onViewableItemsChanged: (args: {viewableItems: {item: {key: string; type: string}}[]}) => void;
+    }) => {
+      covers.show = keys => onViewableItemsChanged({viewableItems: data.filter(item => keys.includes(item.key)).map(item => ({item}))});
+      return React.createElement('div', null, ListHeaderComponent, data.map(item =>
+        React.createElement('div', {key: item.key, 'data-testid': item.key},
+          covers.renderTiles && item.type === 'remote' ? renderItem({item}) : item.key)));
+    },
   };
 });
 vi.mock('@/components/ui/search-bar', () => ({
@@ -28,7 +42,7 @@ vi.mock('@/components/ui/menu-view', () => ({
     React.createElement('div', null, actions.map(action =>
       React.createElement('button', { key: action.id, onClick: () => onPressAction?.({ nativeEvent: { event: action.id } }) }, action.title))),
 }));
-vi.mock('@/components/ui/pressable', () => ({ Pressable: () => null }));
+vi.mock('@/components/ui/pressable', () => ({ Pressable: ({children}: {children?: React.ReactNode}) => covers.renderTiles ? React.createElement('div', null, children) : null }));
 vi.mock('@/components/ui/button', () => ({ Button: () => null, buttonTextClass: () => '' }));
 vi.mock('@/hooks/use-t', () => ({ useT: () => (key: string) => key }));
 vi.mock('@/hooks/use-responsive', () => ({ useResponsive: () => ({ width: 820 }) }));
@@ -38,6 +52,7 @@ vi.mock('@/lib/theme-colors', () => ({ ICON_MUTED: 'gray', ICON_DESTRUCTIVE: 're
 vi.mock('@/lib/book-cover-cache', () => ({ getBookCover: vi.fn(), discardBookCover: vi.fn() }));
 
 import { EpubBookshelf } from '../components/reader/EpubBookshelf';
+import { getBookCover } from '@/lib/book-cover-cache';
 
 type Props = React.ComponentProps<typeof EpubBookshelf>;
 const localBooks = [
@@ -59,7 +74,7 @@ function open(overrides: Partial<Props> = {}) {
   }));
   return screen.getByLabelText('placeholder.filter_books_metadata');
 }
-afterEach(cleanup);
+afterEach(() => {cleanup(); covers.renderTiles = false; vi.mocked(getBookCover).mockReset();});
 
 describe('native ebook shelf filtering', () => {
   it('retains a remote-only match and excludes unrelated, foreign and image rows', () => {
@@ -152,5 +167,41 @@ describe('native ebook shelf heading', () => {
     renderState({ importing: [{ id: 1, fileName: 'pending.epub' }] });
     expect(screen.queryByText('title.epub_reader')).toBeNull();
     expect(screen.getByLabelText('placeholder.filter_books_metadata')).toBeTruthy();
+  });
+});
+
+describe('native shelf visit thumbnail reuse', () => {
+  it('does not look up or show a loading spinner for a resolved cover after scrolling away and back', async () => {
+    covers.renderTiles = true;
+    const uri = 'file:///cache/cover.jpg';
+    let finish!: (value: string) => void;
+    vi.mocked(getBookCover).mockImplementation(() => new Promise(resolve => {finish = resolve;}));
+    open({owner: 'owner-one', books: [], remoteBooks: [{...remoteBooks![0], coverFileId: 'cover-id'}]});
+    expect(vi.mocked(getBookCover)).not.toHaveBeenCalled();
+    act(() => covers.show(['remote-uno']));
+    expect(screen.getByLabelText('msg.loading')).toBeTruthy();
+    await act(async () => finish(uri));
+    expect(screen.getByTestId('remote-uno').querySelector('img')?.getAttribute('src')).toBe(uri);
+    act(() => covers.show([]));
+    expect(screen.getByTestId('remote-uno').querySelector('img')).toBeNull();
+    expect(screen.queryByLabelText('msg.loading')).toBeNull();
+    act(() => covers.show(['remote-uno']));
+    expect(screen.getByTestId('remote-uno').querySelector('img')?.getAttribute('src')).toBe(uri);
+    expect(screen.queryByLabelText('msg.loading')).toBeNull();
+    expect(getBookCover).toHaveBeenCalledTimes(1);
+  });
+
+  it('retains an authorized cover that completes while offscreen', async () => {
+    covers.renderTiles = true;
+    let finish!: (value: string) => void;
+    vi.mocked(getBookCover).mockImplementation(() => new Promise(resolve => {finish = resolve;}));
+    open({owner: 'owner-one', books: [], remoteBooks: [{...remoteBooks![0], coverFileId: 'cover-id'}]});
+    act(() => covers.show(['remote-uno']));
+    act(() => covers.show([]));
+    await act(async () => finish('file:///cache/late.jpg'));
+    act(() => covers.show(['remote-uno']));
+    expect(screen.getByTestId('remote-uno').querySelector('img')?.getAttribute('src')).toBe('file:///cache/late.jpg');
+    expect(getBookCover).toHaveBeenCalledTimes(1);
+    expect(screen.queryByLabelText('msg.loading')).toBeNull();
   });
 });

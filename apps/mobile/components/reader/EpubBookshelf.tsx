@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, Image, FlatList, Alert, ActivityIndicator, Platform, type ViewToken } from 'react-native';
 import { MenuView } from '@/components/ui/menu-view';
 import { Pressable } from '@/components/ui/pressable';
@@ -17,23 +17,38 @@ import type { EpubSummary } from '@/lib/epub-store';
 import { getBookCover, discardBookCover } from '@/lib/book-cover-cache';
 import { GeneratedBookCover } from './GeneratedBookCover';
 
-function CoverPreview({ owner, fileId }: { owner: string | null | undefined; fileId: string }) {
+function CoverPreview({ owner, fileId, resolved }: {
+  owner: string | null | undefined; fileId: string; resolved: Map<string, string>;
+}) {
   const t = useT();
-  const [uri, setUri] = useState<string>();
+  const [uri, setUri] = useState<string | undefined>(() => resolved.get(fileId));
   const [failed, setFailed] = useState(false);
   const [retry, setRetry] = useState(0);
   const retryEpoch = useRef(0);
   useEffect(() => {
     const epoch = ++retryEpoch.current;
     let active = true;
-    setUri(undefined); setFailed(false);
-    void getBookCover(owner, fileId).then(url => {
-      if (active && epoch === retryEpoch.current) { setUri(url ?? undefined); setFailed(!url); }
-    }, () => { if (active) setFailed(true); });
+    const retained = resolved.get(fileId);
+    if (retained) {
+      setUri(retained); setFailed(false);
+    } else {
+      setUri(undefined); setFailed(false);
+      void getBookCover(owner, fileId).then(url => {
+        // A successfully authorized file can finish after its tile scrolls
+        // away. The map is scoped to this visit, owner and language.
+        if (url) {
+          resolved.delete(fileId);
+          resolved.set(fileId, url);
+          while (resolved.size > 256) resolved.delete(resolved.keys().next().value!);
+        }
+        if (active && epoch === retryEpoch.current) { setUri(url ?? undefined); setFailed(!url); }
+      }, () => { if (active) setFailed(true); });
+    }
     return () => { active = false; ++retryEpoch.current; };
-  }, [owner, fileId, retry]);
+  }, [owner, fileId, retry, resolved]);
   return uri ? (
     <Image source={{ uri }} className="absolute inset-0 h-full w-full" resizeMode="cover" resizeMethod="resize" onError={() => {
+      if (resolved.get(fileId) === uri) resolved.delete(fileId);
       setUri(undefined);
       if (owner && retry === 0) {
         const epoch = ++retryEpoch.current;
@@ -156,6 +171,9 @@ export function EpubBookshelf({
   const [filter, setFilter] = useState('');
   const [sort, setSort] = useState<BookShelfSort>('recent');
 
+  // The FlatList may unmount an offscreen tile, but its resolved file path
+  // is tiny. Retain paths, never decoded image objects or signed URLs.
+  const resolvedCovers = useMemo(() => new Map<string, string>(), [owner, l2Code]);
   const [visibleKeys, setVisibleKeys] = useState<ReadonlySet<string>>(new Set());
   const onViewableItemsChanged = useRef(({ viewableItems }: { viewableItems: ViewToken<ShelfGridItem>[] }) => {
     const keys = new Set(viewableItems.map(({ item }) => item.key));
@@ -321,11 +339,11 @@ export function EpubBookshelf({
               <GeneratedBookCover name={bibliography.title} width={cardWidth - 16} />
             ) : (
               <View className="h-full w-full items-center justify-center">
-                {coverFailedIds.has(book.id) && !book.coverFileId ? <TriangleAlert size={28} color={ICON_MUTED} /> : <ActivityIndicator color={ICON_MUTED} />}
+                {coverFailedIds.has(book.id) && !book.coverFileId ? <TriangleAlert size={28} color={ICON_MUTED} /> : null}
               </View>
             )}
             {showCover && !book.unavailable && (!book.coverUrl || coverFailedIds.has(book.id)) && book.coverFileId && (
-              <CoverPreview key={`${owner}:${book.coverFileId}`} owner={owner} fileId={book.coverFileId} />
+              <CoverPreview key={`${owner}:${l2Code}:${book.coverFileId}`} owner={owner} fileId={book.coverFileId} resolved={resolvedCovers} />
             )}
             {openingId === book.id && (
               <View className="absolute inset-0 items-center justify-center bg-background/60">
@@ -464,12 +482,8 @@ export function EpubBookshelf({
             className="relative w-full overflow-hidden rounded-md border border-border bg-muted"
             style={{ aspectRatio: 2 / 3 }}
           >
-            {item.coverFileId ? (
-              <View className="h-full w-full items-center justify-center"><ActivityIndicator color={ICON_MUTED} /></View>
-            ) : (
-              <GeneratedBookCover name={bibliography.title} width={cardWidth - 16} />
-            )}
-            {showCover && item.coverFileId && <CoverPreview key={`${owner}:${item.coverFileId}`} owner={owner} fileId={item.coverFileId} />}
+            {!item.coverFileId && <GeneratedBookCover name={bibliography.title} width={cardWidth - 16} />}
+            {showCover && item.coverFileId && <CoverPreview key={`${owner}:${l2Code}:${item.coverFileId}`} owner={owner} fileId={item.coverFileId} resolved={resolvedCovers} />}
             {isPdfShelfBook(item) && <PdfCoverBadge />}
             {busy && (
               <View className="absolute inset-0 items-center justify-center bg-background/60">

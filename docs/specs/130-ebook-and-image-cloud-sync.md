@@ -126,7 +126,16 @@ for tiles visible in the viewport. The initial design reused each signed URL
 briefly within the shelf instance; the native persistent cover cache below
 now reuses owner-authorized immutable thumbnail bytes instead. Decode to tile
 size on Android. Do
-not mount the entire shelf or increase the native heap to compensate. Preserve
+not mount the entire shelf or increase the native heap to compensate. During a
+single bookshelf visit, retain resolved private thumbnail file references by
+authenticated owner, language and immutable cover ID (bounded to 256 entries).
+A remounted visible tile renders its retained URI immediately without repeating
+the lookup or showing a loading spinner; unseen/off-viewport tiles are neutral
+placeholders until requested. Keep windowing, visible-only decoding, the existing
+persistent-cache authorization, and failed-file retry intact. Discard the visit
+references when the account or language changes. Web already eagerly renders
+all shelf covers and reuses its signed URL session cache; scrolling must not
+restart a successfully resolved cover on either platform. Preserve
 the order of imports, local books, online-only books and the Add tile, as well
 as the existing placeholders and availability controls. Web behaviour and the
 cover API are unchanged.
