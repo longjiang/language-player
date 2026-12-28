@@ -89,3 +89,7 @@ sentence containing the selection's beginning and collapse the selection. The
 one-shot Read aloud action still speaks only the selected text. Non-reader
 selections keep their original three actions. Toolbar icons align at the top
 regardless of label wrapping; use compact spacing with accessible tap targets.
+
+## Revision (2026-12-28) — Shared web selection event routing
+
+Document-level selection events use one listener set and one settle timer, regardless of mounted token surfaces. Dispatch only to selection-containing surfaces and previously active surfaces that need clearing; preserve nested selection-scope behavior, native touch settle delay, explicit clear, selection offsets, and cleanup after the last surface unmounts. In a synthetic 2,000-surface test, one touch release must not schedule 2,000 timers.

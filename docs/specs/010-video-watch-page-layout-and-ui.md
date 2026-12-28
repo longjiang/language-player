@@ -559,3 +559,9 @@ card). The two mobile surfaces differ:
   lines change, so it stays scrollable instead.
 
 The landscape on-video overlay band still grows with its content.
+
+## Revision (2026-12-28) — Bound transcript work on mobile web
+
+The full transcript must remain scrollable and searchable without mounting a full interactive token renderer for every subtitle. For long tracks, render lightweight text shells at their original indexes, hydrate interactive services only near the actual scroll viewport (and the active line), and retain measured row space when leaving the viewport. Use one observer for viewport membership. Do not change ordering, timestamps, seeking, active-line auto-scroll, translation access, dictionary selection, or the ten-line preview entitlement. Native already uses a bounded FlatList; its observable behavior is unchanged. Validate a 2,000-line synthetic long track with mobile-width scrolling, seeking, active-line changes, and touch selection. Never ship a patch merely because a static HTTP smoke succeeds.
+
+Verification: iPhone 17 Pro simulator, iOS 26.5 Safari, Chinese interface and synthetic German track (2,000 lines, local silent video). Browser-driven sequence mounted 7 interactive rows initially, 17 after scrolling to mid-track, then 12 at the playhead; scroll offset 76,136 px, clock advanced from 1.2s through a seek to 2,001.8s, clicking row 1,003 sought to 2,004s and playback advanced to 2,004.9s. The selection toolbar appeared and cleared. No actual personal device or commercial video tested. All synthetic fixtures and temporary provider overrides were removed before release.

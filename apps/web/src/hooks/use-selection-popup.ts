@@ -58,6 +58,89 @@ function selectionStartOffset(container: Node, range: Range): number | null {
   return null;
 }
 
+type SelectionCapture = () => void;
+const scopes = new Map<Element, Set<SelectionCapture>>();
+let activeCaptures = new Set<SelectionCapture>();
+let stopDocumentListeners: (() => void) | null = null;
+
+function dispatchSelection() {
+  const sel = window.getSelection();
+  const next = new Set<SelectionCapture>();
+  if (sel && sel.rangeCount && !sel.isCollapsed) {
+    const common = sel.getRangeAt(0).commonAncestorContainer;
+    for (let el = common instanceof Element ? common : common.parentElement; el; el = el.parentElement) {
+      scopes.get(el)?.forEach(capture => next.add(capture));
+    }
+  }
+  // Clear previously active surfaces, and capture only containing scopes
+  // (including nested token surfaces). No scan of every mounted transcript row.
+  const pending = new Set([...activeCaptures, ...next]);
+  activeCaptures = next;
+  pending.forEach(capture => capture());
+}
+
+function listenForSelections() {
+  const isTouch = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
+  let timer: number | null = null;
+  let activeTouches = 0;
+  const schedule = (delay: number) => {
+    if (timer !== null) window.clearTimeout(timer);
+    timer = window.setTimeout(() => {
+      timer = null;
+      if (isTouch && activeTouches > 0) return;
+      dispatchSelection();
+    }, delay);
+  };
+  const onPointerUp = () => schedule(0);
+  const onKeyUp = (e: KeyboardEvent) => {
+    if (e.key === 'Shift' || e.key.startsWith('Arrow') || e.key === 'Home' || e.key === 'End' || e.key === 'PageUp' || e.key === 'PageDown') schedule(0);
+  };
+  const onTouchStart = (e: TouchEvent) => { activeTouches = e.touches?.length ?? activeTouches + 1; };
+  const onTouchEnd = (e: TouchEvent) => {
+    activeTouches = e.touches?.length ?? Math.max(0, activeTouches - 1);
+    schedule(400);
+  };
+  const onSelectionChange = () => { if (!activeTouches) schedule(400); };
+  if (isTouch) {
+    document.addEventListener('touchstart', onTouchStart, { passive: true });
+    document.addEventListener('touchend', onTouchEnd, { passive: true });
+    document.addEventListener('touchcancel', onTouchEnd, { passive: true });
+    document.addEventListener('selectionchange', onSelectionChange);
+  } else {
+    document.addEventListener('mouseup', onPointerUp);
+    document.addEventListener('keyup', onKeyUp);
+  }
+  return () => {
+    if (timer !== null) window.clearTimeout(timer);
+    if (isTouch) {
+      document.removeEventListener('touchstart', onTouchStart);
+      document.removeEventListener('touchend', onTouchEnd);
+      document.removeEventListener('touchcancel', onTouchEnd);
+      document.removeEventListener('selectionchange', onSelectionChange);
+    } else {
+      document.removeEventListener('mouseup', onPointerUp);
+      document.removeEventListener('keyup', onKeyUp);
+    }
+  };
+}
+
+function registerSelectionScope(container: Element, capture: SelectionCapture) {
+  let captures = scopes.get(container);
+  if (!captures) scopes.set(container, captures = new Set());
+  captures.add(capture);
+  if (!stopDocumentListeners) stopDocumentListeners = listenForSelections();
+  return () => {
+    captures.delete(capture);
+    if (!captures.size) scopes.delete(container);
+    activeCaptures.delete(capture);
+    if (!scopes.size) {
+      stopDocumentListeners?.();
+      stopDocumentListeners = null;
+      activeCaptures.clear();
+    }
+  };
+}
+
 /**
  * Watches the browser's native text selection inside a container and reports
  * non-collapsed selections as `selection` (with the range's viewport rect so a
@@ -136,75 +219,7 @@ export function useSelectionPopup<T extends Element>() {
       );
     };
 
-    // mouseup runs before the selection is fully settled in some browsers, so
-    // defer the read by one task.
-    const onPointerUp = () => window.setTimeout(capture, 0);
-
-    // Keyboard selection (Shift + arrows / Home / End / PgUp / PgDn).
-    const onKeyUp = (e: KeyboardEvent) => {
-      if (e.key === 'Shift' || e.key.startsWith('Arrow') || e.key === 'Home' || e.key === 'End' || e.key === 'PageUp' || e.key === 'PageDown') {
-        window.setTimeout(capture, 0);
-      }
-    };
-
-    const isTouch = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
-
-    let touchTimer: number | null = null;
-    let activeTouches = 0;
-
-    const scheduleTouchCapture = () => {
-      if (touchTimer) clearTimeout(touchTimer);
-      touchTimer = window.setTimeout(() => {
-        touchTimer = null;
-        // Only open once every finger is off the screen — the quiet timer can
-        // expire during a stationary hold on a selection handle, and opening a
-        // modal then would interrupt the gesture.
-        if (activeTouches > 0) return;
-        capture();
-      }, 400);
-    };
-
-    const onTouchStart = () => {
-      activeTouches++;
-    };
-    const onTouchEnd = () => {
-      if (activeTouches > 0) activeTouches--;
-      // Finger is up — start the settle window for the final selection.
-      scheduleTouchCapture();
-    };
-    const onTouchCancel = () => {
-      if (activeTouches > 0) activeTouches--;
-      scheduleTouchCapture();
-    };
-    const onSelectionChange = () => {
-      // Ignore changes while a finger is down (mid-gesture); the touchend
-      // handler starts the settle timer once the finger lifts.
-      if (activeTouches > 0) return;
-      scheduleTouchCapture();
-    };
-
-    if (isTouch) {
-      document.addEventListener('touchstart', onTouchStart);
-      document.addEventListener('touchend', onTouchEnd);
-      document.addEventListener('touchcancel', onTouchCancel);
-      document.addEventListener('selectionchange', onSelectionChange);
-    } else {
-      document.addEventListener('mouseup', onPointerUp);
-      document.addEventListener('keyup', onKeyUp);
-    }
-
-    return () => {
-      if (touchTimer) clearTimeout(touchTimer);
-      if (isTouch) {
-        document.removeEventListener('touchstart', onTouchStart);
-        document.removeEventListener('touchend', onTouchEnd);
-        document.removeEventListener('touchcancel', onTouchCancel);
-        document.removeEventListener('selectionchange', onSelectionChange);
-      } else {
-        document.removeEventListener('mouseup', onPointerUp);
-        document.removeEventListener('keyup', onKeyUp);
-      }
-    };
+    return registerSelectionScope(container, capture);
   }, []);
 
   return { containerRef, selection, clear };

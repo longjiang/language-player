@@ -2,7 +2,7 @@
 import { webVideoContext } from '@/lib/saved-source-navigation';
 
 import styles from './transcript.module.css';
-import { useEffect, useState, useMemo, useRef, useCallback, type CSSProperties } from 'react';
+import { useEffect, useLayoutEffect, useState, useMemo, useRef, useCallback, memo, type ReactNode, type CSSProperties } from 'react';
 import ReactMarkdown from 'react-markdown';
 import { useLanguage } from '@/providers/language-provider';
 import { useSettingsContext } from '@/providers/settings-provider';
@@ -11,6 +11,7 @@ import { useTranslationOwner } from '@/hooks/use-translation-owner';
 import { useSubtitleTranslation, boundedVideoSubtitleLines, isLineInTranslationLookahead } from '@/hooks/use-subtitle-translation';
 import { useCaptionNormalization } from '@/hooks/use-caption-normalization';
 import { useTranscriptAutoScroll } from '@/hooks/use-transcript-auto-scroll';
+import { useTranscriptWindow } from '@/hooks/use-transcript-window';
 import { TokenizedText } from '@/components/tokenized-text';
 import { ProBanner } from '@/components/pro-banner';
 import { TextActionMenu } from '@/components/text-action-menu';
@@ -25,7 +26,7 @@ import { useSubscriptionContext } from '@/providers/subscription-provider';
 import type { SubtitleLine, VideoNote } from '@langplayer/shared';
 import type { TokenCache } from '@langplayer/shared';
 import { darkSemantic, findActiveLineIndex } from '@langplayer/shared';
-import { baseCode } from '@/lib/language-data';
+import { baseCode, isRTL } from '@/lib/language-data';
 import {
   syncLines,
   stripSubtitleDurationPrefix,
@@ -50,6 +51,65 @@ const FREE_TRANSCRIPT_LINES = 10;
 /** Single-line subtitles render at 1.33× the user's zoom; multiline transcript
  *  rows at 1× (SPEC-051 §Target behavior). */
 const SINGLELINE_TEXT_SCALE = 1.33;
+
+/** Measuring only mounted interactive rows preserves their shell's minimum
+ * height after unloading. No per-row hooks exist on off-viewport shells. */
+function MeasuredTranscriptContent({ index, rememberHeight, children }: {
+  index: number;
+  rememberHeight: (index: number, height: number) => void;
+  children: ReactNode;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const row = ref.current?.parentElement;
+    if (!row) return;
+    const measure = () => rememberHeight(index, row.getBoundingClientRect().height);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(row);
+    return () => observer.disconnect();
+  }, [index, rememberHeight]);
+  return <div ref={ref} data-transcript-interactive>{children}</div>;
+}
+
+/** Cheap scroll and search geometry. No token/menu/speech hooks until visible. */
+const TranscriptShell = memo(function TranscriptShell({ source, translation, l2Code, l1Code, sourceSize, showTranslation }: {
+  source: string;
+  translation: string;
+  l2Code: string;
+  l1Code: string;
+  sourceSize: number;
+  showTranslation: boolean;
+}) {
+  return (
+    <div className="flex items-start gap-3" data-transcript-shell>
+      <div className={showTranslation ? styles.columns : 'flex-1 min-w-0'}>
+        <div className="min-w-0 text-foreground/80" lang={l2Code} dir={isRTL(l2Code) ? 'rtl' : 'ltr'}
+          style={{ fontSize: `${sourceSize}rem`, lineHeight: 1.625 }}>{source}</div>
+        {showTranslation && translation && <div lang={l1Code} dir={isRTL(l1Code) ? 'rtl' : 'ltr'}
+          className="text-xs leading-relaxed text-muted-foreground whitespace-pre-line">{translation.replace(/\*\*/g, '')}</div>}
+      </div>
+      <div aria-hidden="true" className="w-6 shrink-0" />
+    </div>
+  );
+});
+
+/** Memoized shell: playback clock updates only active/nearby interactive rows.
+ * The index remains mounted for existing auto-scroll and direct seeking. */
+const TranscriptRow = memo(function TranscriptRow({ index, source, translation, l2Code, l1Code, sourceSize,
+  showTranslation, active, hydrated, previousHeight, starttime, onSeek, children }: {
+  index: number; source: string; translation: string; l2Code: string; l1Code: string;
+  sourceSize: number; showTranslation: boolean; active: boolean; hydrated: boolean;
+  previousHeight?: number; starttime: number; onSeek?: (time: number) => void; children?: ReactNode;
+}) {
+  return <div data-subtitle-index={index}
+    style={hydrated ? undefined : { minHeight: previousHeight }}
+    onClick={event => { if (canSeekTranscriptRow(event.currentTarget)) onSeek?.(starttime); }}
+    className={`cursor-pointer rounded-lg px-3 py-2 transition-colors ${active ? 'bg-primary/10 ring-1 ring-primary/20' : 'hover:bg-muted/50'}`}>
+    {hydrated ? children : <TranscriptShell source={source} translation={translation} l2Code={l2Code}
+      l1Code={l1Code} sourceSize={sourceSize} showTranslation={showTranslation} />}
+  </div>;
+});
 
 interface SubtitleDisplayProps {
   watch?: import('@langplayer/utils').WatchTrack;
@@ -246,15 +306,18 @@ export function SubtitleDisplay({ watch, showLimit, youtubeId, currentTime, vide
     return effectiveL2Lines.map((l) => ({ starttime: l.starttime, duration: l.duration, l1Line: '', l2Line: l.line }));
   }, [effectiveL2Lines, translatedLines]);
 
+  const syncedStartTimes = useMemo(() => syncedLines.map(l => l.starttime), [syncedLines]);
   useEffect(() => {
-    const startTimes = syncedLines.map(l => l.starttime);
-    setActiveIndex(findActiveLineIndex(startTimes, currentTime));
-  }, [currentTime, syncedLines]);
+    setActiveIndex(findActiveLineIndex(syncedStartTimes, currentTime));
+  }, [currentTime, syncedStartTimes]);
 
   // Auto-scroll to active line.
   // When smoothScroll is OFF: uses browser scrollIntoView (original behavior).
   // When smoothScroll is ON: throttled, eased RAF animation that centers the active line.
   const listRef = useRef<HTMLDivElement>(null);
+  const rowCount = isPro ? syncedLines.length : Math.min(syncedLines.length, FREE_TRANSCRIPT_LINES);
+  const transcriptWindow = useTranscriptWindow(listRef, scrollContainerRef, rowCount, youtubeId,
+    !band && !isSingleline && rowCount > 40);
   useTranscriptAutoScroll({
     activeIndex,
     listRef,
@@ -705,6 +768,7 @@ export function SubtitleDisplay({ watch, showLimit, youtubeId, currentTime, vide
       <div className={`space-y-2 ${styles.panel}`} ref={listRef}>
         {(!isPro ? syncedLines.slice(0, FREE_TRANSCRIPT_LINES) : syncedLines).map((line, i) => {
           const isActive = i === activeIndex;
+          const hydrated = transcriptWindow.interactive(i, activeIndex);
 
           // Compute karaoke progress for the active line
           let karaokeProgress: number | undefined;
@@ -717,18 +781,11 @@ export function SubtitleDisplay({ watch, showLimit, youtubeId, currentTime, vide
               : 0;
           }
           return (
-            <div
-              key={i}
-              data-subtitle-index={i}
-              onClick={(event) => {
-                // A dismissing dictionary popup must not replay this line via
-                // the click-to-seek row either (see handleBandRowClick).
-                if (canSeekTranscriptRow(event.currentTarget)) onSeekToLine?.(line.starttime);
-              }}
-              className={`cursor-pointer rounded-lg px-3 py-2 transition-colors ${
-                isActive ? 'bg-primary/10 ring-1 ring-primary/20' : 'hover:bg-muted/50'
-              }`}
-            >
+            <TranscriptRow key={i} index={i} source={line.l2Line} translation={line.l1Line}
+              l2Code={l2Code} l1Code={l1Code} sourceSize={textZoomFactor} showTranslation={showTranslation}
+              active={isActive} hydrated={hydrated} previousHeight={hydrated ? undefined : transcriptWindow.previousHeight(i)}
+              starttime={line.starttime} onSeek={onSeekToLine}>
+              {hydrated && <MeasuredTranscriptContent index={i} rememberHeight={transcriptWindow.rememberHeight}>
               <TextActionMenu
                 text={line.l2Line}
                 l2Code={l2Code}
@@ -786,7 +843,8 @@ export function SubtitleDisplay({ watch, showLimit, youtubeId, currentTime, vide
                   />
                 </div>
               </TextActionMenu>
-            </div>
+              </MeasuredTranscriptContent>}
+            </TranscriptRow>
           );
         })}
       </div>

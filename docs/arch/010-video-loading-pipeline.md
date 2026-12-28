@@ -358,3 +358,7 @@ User opens video
 |---|---|
 | YouTube L2 fallback (`/get_best_l2_subs`) may not exist in current Python server | ⚠️ Unverified — videos without stored L2 subs might show no subtitles |
 | YouTube L1 fallback (`/get_best_l1_subs`) no longer used | ✅ All L1 translations are live-translated via `/translate_array` with server cache |
+
+## Revision (2026-12-28) — Long-track web responsiveness
+
+Reported iPhone Safari freeze on feature-length German transcript with Chinese UI persisted after exact RTL rollback. A local synthetic diagnostic confirmed 2,000 mounted token selection scopes registered 8,000 document listeners and 2,000 timers per touch release. This is a verified scalability bottleneck, not proof of a memory leak or the sole cause of the device freeze. Web transcript rows now keep inexpensive indexed shells and limit interactive mounts to viewport overscan plus active row; shared selection dispatch is constant-listener and constant-timer. Cached translation/token data and public access limits are unchanged. Native already bounds cell rendering via FlatList.
