@@ -1560,6 +1560,17 @@ all key off the resolved mode rather than the raw selector value.
   (no `suggestedRating`) `1`–`4` all work and `Space`/`Enter` rate Good, as
   before.
 
+- **Web Firefox resilience (2026-12-27, owner-approved hotfix):** a temporary
+  rating guard releases after a synchronous exception; preserve the revealed
+  card and prior Undo if preparation or write fails, and do not report a
+  successful rating or advance unless the write returned successfully.
+  Retain the 400 ms rating guard, existing grading and deployed recommendation
+  behavior. Apply `autocomplete="off"` to all four web rating buttons to
+  prevent Gecko restoring a stale dynamic disabled attribute. No automatic
+  retry, native or V2 change. This prevents a verified code failure path and
+  documented browser behavior; reporter-specific Android Firefox reproduction
+  remains unverified.
+
 **Mobile**
 
 - Touch only: no keyboard shortcuts; undo is available via the rating toast
