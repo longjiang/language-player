@@ -980,6 +980,7 @@ At Zero to Hero we consider privacy to be a very important matter and as such we
 * Account information: your name, email address, password, language preferences and learning level.
 * Learning data: saved words, phrases, review progress, notes, playlists, liked videos, watch history, books and reading progress.
 * Content you upload or create: custom media, EPUB and PDF files, images, and text you ask us to translate, explain or use in learning features.
+* **Support reports and screenshots:** When you submit feedback or request support, we store the report and any screenshots you choose to attach, linked to your account. Screenshots are optional; original file metadata is removed during processing. Only authorized support staff can access them to investigate your report. They are deleted when the report or your account is deleted. Please do not include sensitive information.
 * Payment information: when you purchase a subscription, payment is processed by Stripe, PayPal, the Apple App Store or Google Play. We receive confirmation and subscription details, but we generally do not store your full card number.
 
 **Information collected automatically:**
@@ -2500,6 +2501,7 @@ Language Player يبث البرامج المباشرة من القنوات ال�
 * معلومات الحساب: اسمك وعنوان بريدك الإلكتروني وكلمة المرور وتفضيلات اللغة ومستوى التعلم.
 * بيانات التعلم: الكلمات والعبارات المحفوظة وتقدم المراجعة والملاحظات وقوائم التشغيل والفيديوهات المعجب بها وسجل المشاهدة والكتب وتقدم القراءة.
 * المحتوى الذي ترفعه أو تنشئه: الوسائط المخصصة وملفات EPUB وPDF والصور والنصوص التي تطلب منا ترجمتها أو شرحها أو استخدامها في ميزات التعلم.
+* **تقارير الدعم ولقطات الشاشة:** عند إرسال ملاحظات أو طلب دعم، نخزن التقرير وأي لقطات شاشة تختار إرفاقها، مرتبطة بحسابك. إرفاق لقطات الشاشة اختياري، وتُزال البيانات الوصفية للملف الأصلي أثناء المعالجة. لا يمكن الوصول إليها إلا لموظفي الدعم المخوّلين للتحقيق في تقريرك. تُحذف عند حذف التقرير أو حسابك. يُرجى عدم تضمين معلومات حساسة.
 * معلومات الدفع: عند شرائك اشتراكًا، تتم معالجة الدفع بواسطة Stripe أو PayPal أو Apple App Store أو Google Play. نتلقى تأكيدًا وتفاصيل الاشتراك، لكننا عمومًا لا نخزن رقم بطاقتك الكامل.
 
 **المعلومات التي يتم جمعها تلقائيًا:**
@@ -3995,6 +3997,7 @@ Bei Zero to Hero betrachten wir die Privatsphäre als sehr wichtiges Anliegen un
 * Kontodaten: Ihr Name, Ihre E-Mail-Adresse, Ihr Passwort, Ihre Sprachpräferenzen und Ihr Lernniveau.
 * Lerndaten: gespeicherte Wörter, Ausdrücke, Fortschrittsübersicht, Notizen, Wiedergabelisten, gemochte Videos, Anzeigeverlauf, Bücher und Lesefortschritt.
 * Inhalte, die Sie hochladen oder erstellen: benutzerdefinierte Medien, EPUB- und PDF-Dateien, Bilder und Texte, die wir auf Ihre Bitte hin übersetzen, erklären oder in Lernfunktionen verwenden sollen.
+* **Supportmeldungen und Screenshots:** Wenn Sie Feedback senden oder Support anfordern, speichern wir die Meldung und alle von Ihnen ausgewählten Screenshots, die Ihrem Konto zugeordnet sind. Screenshots sind optional; die ursprünglichen Dateimetadaten werden bei der Verarbeitung entfernt. Nur autorisierte Supportmitarbeiter können darauf zugreifen, um Ihre Meldung zu untersuchen. Sie werden mit der Meldung oder Ihrem Konto gelöscht. Bitte fügen Sie keine sensiblen Informationen bei.
 * Zahlungsinformationen: Wenn Sie ein Abonnement erwerben, wird die Zahlung über Stripe, PayPal, den Apple App Store oder Google Play abgewickelt. Wir erhalten eine Bestätigung und Abonnementdetails, speichern jedoch in der Regel nicht Ihre vollständige Kartennummer.
 
 **Automatisch gesammelte Informationen:**
@@ -5618,6 +5621,7 @@ At Zero to Hero we consider privacy to be a very important matter and as such we
 * Account information: your name, email address, password, language preferences and learning level.
 * Learning data: saved words, phrases, review progress, notes, playlists, liked videos, watch history, books and reading progress.
 * Content you upload or create: custom media, EPUB and PDF files, images, and text you ask us to translate, explain or use in learning features.
+* **Support reports and screenshots:** When you submit feedback or request support, we store the report and any screenshots you choose to attach, linked to your account. Screenshots are optional; original file metadata is removed during processing. Only authorized support staff can access them to investigate your report. They are deleted when the report or your account is deleted. Please do not include sensitive information.
 * Payment information: when you purchase a subscription, payment is processed by Stripe, PayPal, the Apple App Store or Google Play. We receive confirmation and subscription details, but we generally do not store your full card number.
 
 **Information collected automatically:**
@@ -7128,6 +7132,7 @@ En Zero to Hero consideramos que la privacidad es un asunto muy importante y, co
 * Información de cuenta: su nombre, dirección de correo electrónico, contraseña, preferencias de idioma y nivel de aprendizaje.
 * Datos de aprendizaje: palabras guardadas, frases, progreso de repaso, notas, listas de reproducción, videos que le gustan, historial de visualización, libros y progreso de lectura.
 * Contenido que usted sube o crea: medios personalizados, archivos EPUB y PDF, imágenes y textos que nos pide traducir, explicar o utilizar en funciones de aprendizaje.
+* **Informes de soporte y capturas de pantalla:** Cuando envía comentarios o solicita asistencia, almacenamos el informe y las capturas de pantalla que decida adjuntar, vinculados a su cuenta. Las capturas son opcionales; los metadatos originales del archivo se eliminan durante el procesamiento. Solo el personal de soporte autorizado puede acceder a ellas para investigar su informe. Se eliminan cuando se elimina el informe o su cuenta. No incluya información sensible.
 * Información de pago: cuando compra una suscripción, el pago es procesado por Stripe, PayPal, Apple App Store o Google Play. Recibimos confirmación y detalles de la suscripción, pero generalmente no almacenamos el número completo de su tarjeta.
 
 **Información recopilada automáticamente:**
@@ -8623,6 +8628,7 @@ Chez Zero to Hero, nous considérons la confidentialité comme une question trè
 * Informations de compte : votre nom, adresse électronique, mot de passe, préférences linguistiques et niveau d'apprentissage.
 * Données d'apprentissage : mots enregistrés, expressions, progression des révisions, notes, listes de lecture, vidéos aimées, historique de visionnage, livres et progression de lecture.
 * Contenu que vous téléversez ou créez : médias personnalisés, fichiers EPUB et PDF, images et textes que vous nous demandez de traduire, d'expliquer ou d'utiliser dans des fonctionnalités d'apprentissage.
+* **Rapports d’assistance et captures d’écran :** Lorsque vous envoyez des commentaires ou demandez de l’aide, nous conservons le rapport et les captures d’écran que vous choisissez de joindre, associés à votre compte. Les captures sont facultatives ; les métadonnées du fichier d’origine sont supprimées lors du traitement. Seul le personnel d’assistance autorisé peut y accéder pour examiner votre rapport. Elles sont supprimées lorsque le rapport ou votre compte est supprimé. Veuillez ne pas inclure d’informations sensibles.
 * Informations de paiement : lorsque vous achetez un abonnement, le paiement est traité par Stripe, PayPal, l'App Store d'Apple ou Google Play. Nous recevons une confirmation et des détails d'abonnement, mais nous ne stockons généralement pas votre numéro de carte complet.
 
 **Renseignements collectés automatiquement :**
@@ -10118,6 +10124,7 @@ Di Zero to Hero, kami menganggap privasi sebagai hal yang sangat penting dan ole
 * Informasi akun: nama Anda, alamat email, kata sandi, preferensi bahasa, dan tingkat pembelajaran.
 * Data pembelajaran: kata-kata yang disimpan, frasa, kemajuan ulasan, catatan, daftar putar, video yang disukai, riwayat tontonan, buku, dan kemajuan membaca.
 * Konten yang Anda unggah atau buat: media khusus, file EPUB dan PDF, gambar, serta teks yang Anda minta untuk kami terjemahkan, jelaskan, atau gunakan dalam fitur pembelajaran.
+* **Laporan dukungan dan tangkapan layar:** Saat Anda mengirim masukan atau meminta dukungan, kami menyimpan laporan dan tangkapan layar yang Anda pilih untuk dilampirkan, terkait dengan akun Anda. Tangkapan layar bersifat opsional; metadata file asli dihapus saat diproses. Hanya staf dukungan yang berwenang yang dapat mengaksesnya untuk menyelidiki laporan Anda. Tangkapan layar dihapus ketika laporan atau akun Anda dihapus. Jangan sertakan informasi sensitif.
 * Informasi pembayaran: ketika Anda membeli langganan, pembayaran diproses oleh Stripe, PayPal, Apple App Store, atau Google Play. Kami menerima konfirmasi dan detail langganan, tetapi kami umumnya tidak menyimpan nomor kartu lengkap Anda.
 
 **Informasi yang dikumpulkan secara otomatis:**
@@ -11613,6 +11620,7 @@ Presso Zero to Hero consideriamo la privacy una questione molto importante e per
 * Informazioni sull'account: nome, indirizzo email, password, preferenze linguistiche e livello di apprendimento.
 * Dati di apprendimento: parole salvate, frasi, progressi di ripasso, note, playlist, video graditi, cronologia di visione, libri e progressi di lettura.
 * Contenuti che carichi o crei: contenuti multimediali personalizzati, file EPUB e PDF, immagini e testi che ci chiedi di tradurre, spiegare o utilizzare nelle funzionalità di apprendimento.
+* **Segnalazioni di assistenza e screenshot:** Quando invia un feedback o richiede assistenza, conserviamo la segnalazione e gli screenshot che sceglie di allegare, associati al suo account. Gli screenshot sono facoltativi; i metadati del file originale vengono rimossi durante l’elaborazione. Solo il personale di assistenza autorizzato può accedervi per esaminare la segnalazione. Vengono eliminati quando la segnalazione o l’account vengono eliminati. Non includa informazioni sensibili.
 * Informazioni di pagamento: quando acquisti un abbonamento, il pagamento viene elaborato da Stripe, PayPal, Apple App Store o Google Play. Riceviamo la conferma e i dettagli dell'abbonamento, ma generalmente non memorizziamo il numero completo della tua carta.
 
 **Informazioni raccolte automaticamente:**
@@ -13108,6 +13116,7 @@ Zero to Heroでは、プライバシーを非常に重要な事項と考えて�
 * アカウント情報：氏名、メールアドレス、パスワード、言語の好み、学習レベル。
 * 学習データ：保存した単語、フレーズ、復習の進捗状況、メモ、プレイリスト、いいねした動画、視聴履歴、書籍、読書の進捗状況。
 * お客様がアップロードまたは作成したコンテンツ：カスタムメディア、EPUBおよびPDFファイル、画像、翻訳・説明・学習機能での使用を当社に依頼したテキスト。
+* **サポート報告とスクリーンショット：** フィードバックやサポートの依頼を送信すると、報告内容と、ご自身が選択して添付したスクリーンショットをアカウントに紐づけて保存します。スクリーンショットの添付は任意であり、処理時に元のファイルのメタデータを削除します。報告の調査のため、許可されたサポート担当者のみがアクセスできます。報告またはアカウントが削除されると、スクリーンショットも削除されます。機密情報を含めないでください。
 * 支払い情報：サブスクリプションを購入する場合、支払いはStripe、PayPal、Apple App Store、またはGoogle Playによって処理されます。当社は確認およびサブスクリプションの詳細を受け取りますが、通常、お客様の完全なカード番号を保存することはありません。
 
 **自動的に収集される情報：**
@@ -14603,6 +14612,7 @@ Zero to Hero는 개인정보 보호를 매우 중요한 사안으로 간주하�
 * 계정 정보: 이름, 이메일 주소, 비밀번호, 언어 선호도 및 학습 수준.
 * 학습 데이터: 저장된 단어, 구문, 복습 진행 상황, 메모, 재생 목록, 좋아요 표시한 동영상, 시청 기록, 도서 및 독서 진행 상황.
 * 귀하가 업로드하거나 생성하는 콘텐츠: 맞춤 미디어, EPUB 및 PDF 파일, 이미지, 번역·설명·학습 기능에 사용하도록 요청하는 텍스트.
+* **지원 신고 및 스크린샷:** 의견을 제출하거나 지원을 요청하면 신고 내용과 사용자가 직접 선택하여 첨부한 스크린샷을 계정에 연결하여 저장합니다. 스크린샷 첨부는 선택 사항이며 처리 과정에서 원본 파일의 메타데이터를 제거합니다. 신고를 조사하기 위해 권한이 있는 지원 담당자만 접근할 수 있습니다. 신고 또는 계정을 삭제하면 스크린샷도 삭제됩니다. 민감한 정보를 포함하지 마십시오.
 * 결제 정보: 구독을 구매할 때 결제는 Stripe, PayPal, Apple App Store 또는 Google Play를 통해 처리됩니다. 당사는 확인 및 구독 세부 정보를 받지만 일반적으로 귀하의 전체 카드 번호를 저장하지 않습니다.
 
 **자동으로 수집되는 정보:**
@@ -16098,6 +16108,7 @@ Bij Zero to Hero beschouwen wij privacy als een zeer belangrijke aangelegenheid 
 * Accountgegevens: uw naam, e-mailadres, wachtwoord, taalvoorkeuren en leerniveau.
 * Leergegevens: opgeslagen woorden, zinnen, voortgang van herhalingen, notities, afspeellijsten, leuk gevonden video's, kijkgeschiedenis, boeken en leesvoortgang.
 * Content die u uploadt of creëert: aangepaste media, EPUB- en PDF-bestanden, afbeeldingen en tekst die u ons vraagt te vertalen, uit te leggen of in leerfuncties te gebruiken.
+* **Supportmeldingen en schermafbeeldingen:** Wanneer u feedback geeft of ondersteuning vraagt, bewaren we de melding en de schermafbeeldingen die u zelf kiest toe te voegen, gekoppeld aan uw account. Schermafbeeldingen zijn optioneel; de oorspronkelijke bestandsmetadata worden tijdens de verwerking verwijderd. Alleen bevoegde supportmedewerkers hebben toegang om uw melding te onderzoeken. Ze worden verwijderd wanneer de melding of uw account wordt verwijderd. Voeg geen gevoelige informatie toe.
 * Betalingsgegevens: wanneer u een abonnement aanschaft, wordt de betaling verwerkt door Stripe, PayPal, de Apple App Store of Google Play. Wij ontvangen bevestiging en abonnementsgegevens, maar wij slaan over het algemeen uw volledige kaartnummer niet op.
 
 **Automatisch verzamelde informatie:**
@@ -17593,6 +17604,7 @@ W Zero to Hero traktujemy prywatność jako bardzo ważną kwestię i dlatego zo
 * Dane konta: Twoje imię i nazwisko, adres e-mail, hasło, preferencje językowe i poziom nauki.
 * Dane dotyczące nauki: zapisane słowa, frazy, postępy w powtórkach, notatki, listy odtwarzania, polubione filmy, historia oglądania, książki i postępy w czytaniu.
 * Treści przesyłane lub tworzone przez Ciebie: niestandardowe media, pliki EPUB i PDF, obrazy oraz tekst, który prosisz nas o przetłumaczenie, wyjaśnienie lub wykorzystanie w funkcjach edukacyjnych.
+* **Zgłoszenia do pomocy technicznej i zrzuty ekranu:** Gdy przesyłasz opinię lub prosisz o pomoc, przechowujemy zgłoszenie oraz wybrane przez Ciebie załączone zrzuty ekranu, powiązane z Twoim kontem. Zrzuty ekranu są opcjonalne; metadane oryginalnego pliku są usuwane podczas przetwarzania. Dostęp mają wyłącznie upoważnieni pracownicy pomocy technicznej w celu zbadania zgłoszenia. Zrzuty są usuwane wraz ze zgłoszeniem lub kontem. Nie dołączaj informacji wrażliwych.
 * Dane płatnicze: w przypadku zakupu subskrypcji płatność jest przetwarzana przez Stripe, PayPal, Apple App Store lub Google Play. Otrzymujemy potwierdzenie i szczegóły subskrypcji, ale zazwyczaj nie przechowujemy pełnego numeru Twojej karty.
 
 **Informacje zbierane automatycznie:**
@@ -19088,6 +19100,7 @@ Na Zero to Hero, consideramos a privacidade um assunto muito importante e, como 
 * Informações da conta: seu nome, endereço de e-mail, senha, preferências de idioma e nível de aprendizado.
 * Dados de aprendizado: palavras salvas, frases, progresso de revisão, anotações, listas de reprodução, vídeos curtidos, histórico de exibição, livros e progresso de leitura.
 * Conteúdo que você envia ou cria: mídia personalizada, arquivos EPUB e PDF, imagens e textos que você nos pede para traduzir, explicar ou usar em recursos de aprendizagem.
+* **Relatórios de apoio e capturas de ecrã:** Quando envia comentários ou solicita apoio, armazenamos o relatório e as capturas de ecrã que escolher anexar, associados à sua conta. As capturas são opcionais; os metadados do ficheiro original são removidos durante o processamento. Apenas os colaboradores autorizados do apoio podem aceder-lhes para investigar o relatório. São eliminadas quando o relatório ou a sua conta são eliminados. Não inclua informações sensíveis.
 * Informações de pagamento: quando você compra uma assinatura, o pagamento é processado pela Stripe, PayPal, Apple App Store ou Google Play. Recebemos confirmação e detalhes da assinatura, mas geralmente não armazenamos o número completo do seu cartão.
 
 **Informações coletadas automaticamente:**
@@ -20583,6 +20596,7 @@ Language Player бесплатен в использовании с опцион
 * Информация об учётной записи: ваше имя, адрес электронной почты, пароль, языковые предпочтения и уровень обучения.
 * Данные об обучении: сохранённые слова, фразы, прогресс повторения, заметки, плейлисты, понравившиеся видео, история просмотра, книги и прогресс чтения.
 * Контент, который вы загружаете или создаёте: пользовательские медиафайлы, файлы EPUB и PDF, изображения и текст, который вы просите нас перевести, объяснить или использовать в учебных функциях.
+* **Обращения в поддержку и снимки экрана:** Когда вы отправляете отзыв или обращаетесь в поддержку, мы сохраняем обращение и снимки экрана, которые вы решили приложить, с привязкой к вашей учётной записи. Прикрепление снимков необязательно; метаданные исходного файла удаляются при обработке. Доступ к ним имеют только уполномоченные сотрудники поддержки для рассмотрения обращения. Снимки удаляются при удалении обращения или вашей учётной записи. Не включайте конфиденциальную информацию.
 * Платёжная информация: когда вы приобретаете подписку, оплата обрабатывается Stripe, PayPal, Apple App Store или Google Play. Мы получаем подтверждение и детали подписки, но обычно не храним полный номер вашей карты.
 
 **Информация, собираемая автоматически:**
@@ -22078,6 +22092,7 @@ Language Player จะบันทึกประวัติการรับ�
 * ข้อมูลบัญชี: ชื่อของคุณ ที่อยู่อีเมล รหัสผ่าน การตั้งค่าภาษา และระดับการเรียนรู้
 * ข้อมูลการเรียนรู้: คำและวลีที่บันทึกไว้ ความคืบหน้าการทบทวน บันทึก เพลย์ลิสต์ วิดีโอที่ถูกใจ ประวัติการรับชม หนังสือและความคืบหน้าการอ่าน
 * เนื้อหาที่คุณอัปโหลดหรือสร้าง: สื่อที่กำหนดเอง ไฟล์ EPUB และ PDF รูปภาพ และข้อความที่คุณขอให้เราแปล อธิบาย หรือใช้ในฟีเจอร์การเรียนรู้
+* **รายงานถึงฝ่ายสนับสนุนและภาพหน้าจอ:** เมื่อคุณส่งความคิดเห็นหรือขอความช่วยเหลือ เราจะจัดเก็บรายงานและภาพหน้าจอที่คุณเลือกแนบโดยเชื่อมโยงกับบัญชีของคุณ การแนบภาพหน้าจอเป็นทางเลือก และข้อมูลเมตาของไฟล์ต้นฉบับจะถูกลบระหว่างการประมวลผล เฉพาะเจ้าหน้าที่ฝ่ายสนับสนุนที่ได้รับอนุญาตเท่านั้นที่สามารถเข้าถึงเพื่อพิจารณารายงานของคุณ ภาพหน้าจอจะถูกลบเมื่อรายงานหรือบัญชีของคุณถูกลบ โปรดอย่าใส่ข้อมูลที่ละเอียดอ่อน
 * ข้อมูลการชำระเงิน: เมื่อคุณซื้อการสมัครสมาชิก การชำระเงินจะดำเนินการโดย Stripe, PayPal, Apple App Store หรือ Google Play เราได้รับการยืนยันและรายละเอียดการสมัครสมาชิก แต่โดยทั่วไปเราไม่ได้จัดเก็บหมายเลขบัตรเต็มของคุณ
 
 **ข้อมูลที่เก็บรวบรวมโดยอัตโนมัติ:**
@@ -23573,6 +23588,7 @@ Zero to Hero'da gizliliği çok önemli bir konu olarak görüyoruz ve bu nedenl
 * Hesap bilgileri: adınız, e-posta adresiniz, şifreniz, dil tercihleriniz ve öğrenme seviyeniz.
 * Öğrenme verileri: kaydedilen kelimeler, ifadeler, tekrar ilerlemeniz, notlarınız, çalma listeleriniz, beğendiğiniz videolar, izleme geçmişiniz, kitaplarınız ve okuma ilerlemeniz.
 * Yüklediğiniz veya oluşturduğunuz içerikler: özel medya, EPUB ve PDF dosyaları, görseller ve bizden çevirmemizi, açıklamamızı veya öğrenme özelliklerinde kullanmamızı istediğiniz metinler.
+* **Destek bildirimleri ve ekran görüntüleri:** Geri bildirim gönderdiğinizde veya destek istediğinizde, bildirimi ve eklemeyi seçtiğiniz ekran görüntülerini hesabınızla ilişkilendirerek saklarız. Ekran görüntüleri isteğe bağlıdır; işleme sırasında orijinal dosya üst verileri kaldırılır. Bildiriminizi incelemek için yalnızca yetkili destek personeli bunlara erişebilir. Bildirim veya hesabınız silindiğinde ekran görüntüleri de silinir. Lütfen hassas bilgi eklemeyin.
 * Ödeme bilgileri: bir abonelik satın aldığınızda, ödeme Stripe, PayPal, Apple App Store veya Google Play tarafından işlenir. Onay ve abonelik ayrıntılarını alırız, ancak genellikle tam kart numaranızı saklamayız.
 
 **Otomatik olarak toplanan bilgiler:**
@@ -25068,6 +25084,7 @@ Tại Zero to Hero, chúng tôi coi quyền riêng tư là một vấn đề r�
 * Thông tin tài khoản: tên, địa chỉ email, mật khẩu, sở thích ngôn ngữ và trình độ học tập của bạn.
 * Dữ liệu học tập: từ đã lưu, cụm từ, tiến độ ôn tập, ghi chú, danh sách phát, video đã thích, lịch sử xem, sách và tiến độ đọc.
 * Nội dung bạn tải lên hoặc tạo: phương tiện tùy chỉnh, tệp EPUB và PDF, hình ảnh và văn bản bạn yêu cầu chúng tôi dịch, giải thích hoặc sử dụng trong các tính năng học tập.
+* **Báo cáo hỗ trợ và ảnh chụp màn hình:** Khi bạn gửi phản hồi hoặc yêu cầu hỗ trợ, chúng tôi lưu báo cáo và các ảnh chụp màn hình mà bạn chọn đính kèm, liên kết với tài khoản của bạn. Việc đính kèm ảnh là tùy chọn; siêu dữ liệu của tệp gốc được xóa trong quá trình xử lý. Chỉ nhân viên hỗ trợ được ủy quyền mới có thể truy cập để xem xét báo cáo của bạn. Ảnh được xóa khi báo cáo hoặc tài khoản của bạn bị xóa. Vui lòng không bao gồm thông tin nhạy cảm.
 * Thông tin thanh toán: khi bạn mua đăng ký, thanh toán được xử lý bởi Stripe, PayPal, Apple App Store hoặc Google Play. Chúng tôi nhận được xác nhận và chi tiết đăng ký, nhưng chúng tôi thường không lưu trữ số thẻ đầy đủ của bạn.
 
 **Thông tin được thu thập tự động:**
@@ -26563,6 +26580,7 @@ Language Player会自动保存您的观看历史。当您观看视频时，每15
 * 账户信息：您的姓名、电子邮件地址、密码、语言偏好和学习水平。
 * 学习数据：保存的单词、短语、复习进度、笔记、播放列表、喜欢的视频、观看历史、书籍和阅读进度。
 * 您上传或创建的内容：自定义媒体、EPUB 和 PDF 文件、图片，以及您要求我们翻译、解释或用于学习功能的文本。
+* **支持报告和截图：** 当您提交反馈或请求支持时，我们会将报告及您自行选择附加的截图与您的账户关联并保存。截图为可选项，处理时会移除原始文件的元数据。只有获得授权的支持人员可以访问截图，以调查您的报告。删除报告或账户时，截图也会被删除。请勿包含敏感信息。
 * 支付信息：当您购买订阅时，付款由Stripe、PayPal、Apple App Store或Google Play处理。我们收到确认和订阅详情，但我们一般不存储您的完整卡号。
 
 **自动收集的信息：**
@@ -28058,6 +28076,7 @@ Language Player會自動儲存您的觀看記錄。當您觀看影片時，系�
 * 帳戶資訊：您的姓名、電子郵件地址、密碼、語言偏好及學習程度。
 * 學習資料：已儲存的單字、片語、複習進度、筆記、播放清單、喜愛的影片、觀看紀錄、書籍及閱讀進度。
 * 您上傳或建立的內容：自訂媒體、EPUB 和 PDF 檔案、圖片，以及您要求我們翻譯、解釋或用於學習功能的文字。
+* **支援報告和截圖：** 當您提交意見回饋或尋求支援時，我們會將報告及您自行選擇附加的截圖與您的帳戶關聯並儲存。截圖為選填項目，處理時會移除原始檔案的中繼資料。只有獲得授權的支援人員可以存取截圖，以調查您的報告。刪除報告或帳戶時，截圖也會被刪除。請勿包含敏感資訊。
 * 付款資訊：當您購買訂閱時，款項由 Stripe、PayPal、Apple App Store 或 Google Play 處理。我們會收到確認及訂閱詳細資料，但一般不會儲存您的完整信用卡號碼。
 
 **自動收集的資訊：**

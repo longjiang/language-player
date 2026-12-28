@@ -47,6 +47,7 @@ At Zero to Hero we consider privacy to be a very important matter and as such we
 * Account information: your name, email address, password, language preferences and learning level.
 * Learning data: saved words, phrases, review progress, notes, playlists, liked videos, watch history, books and reading progress.
 * Content you upload or create: custom media, EPUB and PDF files, images, and text you ask us to translate, explain or use in learning features.
+* **Support reports and screenshots:** When you submit feedback or request support, we store the report and any screenshots you choose to attach, linked to your account. Screenshots are optional; original file metadata is removed during processing. Only authorized support staff can access them to investigate your report. They are deleted when the report or your account is deleted. Please do not include sensitive information.
 * Payment information: when you purchase a subscription, payment is processed by Stripe, PayPal, the Apple App Store or Google Play. We receive confirmation and subscription details, but we generally do not store your full card number.
 
 **Information collected automatically:**

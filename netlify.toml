@@ -7,6 +7,8 @@
   NODE_VERSION = "22"
   # SPEC-159: owner-approved public landing release; reversible switch.
   NEXT_PUBLIC_LAUNCH_HOMEPAGE_ENABLED = "1"
+  # SPEC-156: verified private attachment migration and Flask multipart intake.
+  NEXT_PUBLIC_SUPPORT_SCREENSHOTS_ENABLED = "1"
   # SPEC-144: one fixed seven-day window. Redeploys never extend it.
   NEXT_PUBLIC_EDGE_SAMPLE_START = "2026-12-16T19:10:00Z"
 

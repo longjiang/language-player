@@ -541,6 +541,8 @@ needs rollback.
 
 ## 10. Screenshot release gate (2026-12-28)
 
+Owner approved production rollout on 2026-12-28. The additive migration was applied successfully, preserving both existing reports; RLS limits the private child to backend INSERT and administrator SELECT, with no anon, authenticated or service_role grants and a cascading report foreign key. Flask d444c56 is live with the system MJPEG codec independently verified to preserve dimensions, strip EXIF and yield deterministic bounded bytes. Live synthetic multipart (three JPEG parts, 1,442,163 input bytes) returned 201, identical retry returned 200, anonymous and uploader attachment reads returned 401/403, normalized images were 228–229 bytes, and deleting the disposable fixture account removed its report and all attachments. No real feedback or account changed. The 18 localized privacy notices and explicit production web enable switch are included in the web release. The admin site already deployed the shared frontend at 0c91c0301; native store releases remain separate.
+
 Apply the additive attachment migration 202612280004 first, validate scoped
 RLS, grants, owner isolation, report and account cascade in an isolated
 database, then deploy the compatible Flask revision with its verified
