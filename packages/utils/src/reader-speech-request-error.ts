@@ -25,6 +25,8 @@ export function readerSpeechLimitMessage(reason?: ReaderSpeechLimitReason): stri
 export class ReaderSpeechRequestError extends Error {
   constructor(readonly status: number, readonly queueBusy = false, readonly limitReason?: ReaderSpeechLimitReason, readonly usage?: ReaderSpeechUsage | null) { super('Reader speech request failed'); }
   get usageLimited() { return (this.status === 402 || this.status === 429) && !this.queueBusy; }
+  /** Generation budget only: authenticated cache hits still work. */
+  get generationLimited() { return this.usageLimited && (this.limitReason === "account_24h" || this.limitReason === "service_daily" || this.limitReason === "service_monthly"); }
   get throttle() { return this.usageLimited || [401,403,404].includes(this.status); }
 }
 export async function readerSpeechRequestError(response: Response): Promise<ReaderSpeechRequestError> {

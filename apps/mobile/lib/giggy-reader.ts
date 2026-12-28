@@ -123,12 +123,13 @@ export function readerAvailability(owner:string|null|undefined,language:string){
   const key=owner?selectionKey(owner,language):'';
   const now=Date.now();
   const catalogAvailable=!!owner&&now>=(catalogUnavailableUntil.get(key)??0);
-  return {catalogAvailable,usageLimited:usageLimited.has(key)&&now<(unavailableUntil.get(key)??0),cloudAvailable:catalogAvailable&&!transientUnavailable.has(key)&&now>=(unavailableUntil.get(key)??0)};
+  return {catalogAvailable,usageLimited:usageLimited.has(key)&&now<(unavailableUntil.get(key)??0),cloudAvailable:catalogAvailable&&!transientUnavailable.has(key)&&(now>=(unavailableUntil.get(key)??0)||!!limitErrors.get(key)?.generationLimited)};
 }
 export function readerCanAttemptCloud(owner:string|null|undefined,language:string){
-  return !!owner && readerUsesCloud(owner,language)&&readerAvailability(owner,language).catalogAvailable&&Date.now()>=(unavailableUntil.get(selectionKey(owner,language))??0);
+  return !!owner && readerUsesCloud(owner,language)&&readerAvailability(owner,language).catalogAvailable&&(Date.now()>=(unavailableUntil.get(selectionKey(owner,language))??0)||!!limitErrors.get(selectionKey(owner,language))?.generationLimited);
 }
 export function getReaderLimitError(owner:string|null|undefined,language:string){return owner?limitErrors.get(selectionKey(owner,language)):undefined;}
+export function readerGenerationLimited(owner:string|null|undefined,language:string){return !!owner&&!!limitErrors.get(selectionKey(owner,language))?.generationLimited&&Date.now()<(unavailableUntil.get(selectionKey(owner,language))??0);}
 function markCloudUnavailable(owner:string,language:string,catalog=false,throttle=false,limited=false,error?:ReaderSpeechRequestError){
   const key=selectionKey(owner,language), until=Date.now()+60000;
   if(limited)usageLimited.add(key);else usageLimited.delete(key);
@@ -259,10 +260,10 @@ function prefetchNext(owner:string,language:string,text:string|undefined,voice:G
 
 async function warmNextSentences(owner:string,language:string,texts:readonly string[],voice:GiggyVoice,active:()=>boolean){
   for(const text of texts.slice(0,READER_SPEECH_LOOKAHEAD)){
-    if(!active())return;
+    if(!active()||readerGenerationLimited(owner,language))return;
     const previous=prefetching.entries().next().value;
     if(previous){try{await previous[1];}catch(error){if(error instanceof ReaderSpeechRequestError&&error.throttle)return;}if(previous[0]===audioKey(language,voice,text))continue;}
-    if(!active())return;
+    if(!active()||readerGenerationLimited(owner,language))return;
     try{await prefetchNext(owner,language,text,voice);}catch(error){if(error instanceof ReaderSpeechRequestError&&error.throttle)return;}
   }
 }
@@ -333,7 +334,7 @@ export function startGiggyReaderSpeech(owner:string,language:string,text:string,
         if(status.didJustFinish){finish(started&&!paused);return;}
         if(continuousReader&&started&&!paused&&status.isLoaded&&!status.playing&&!status.isBuffering&&status.timeControlStatus==='paused'&&status.duration>0&&status.currentTime<status.duration-0.15){finish(false);return;}
         if(status.playing&&!paused){
-          if(!started){started=true;clearTimer();const key=selectionKey(owner,language);const transient=transientUnavailable.delete(key);const limited=usageLimited.delete(key);limitErrors.delete(key);if(transient||limited)listeners.forEach(fn=>fn());}
+          if(!started){started=true;clearTimer();const key=selectionKey(owner,language);const transient=transientUnavailable.delete(key);const limited=!readerGenerationLimited(owner,language)&&usageLimited.delete(key);if(limited)limitErrors.delete(key);if(transient||limited)listeners.forEach(fn=>fn());}
           if(!prefetchStarted){prefetchStarted=true;const version=++prefetchVersion;void warmNextSentences(owner,language,callbacks.nextTexts??[],voice,()=>!closed&&!paused&&version===prefetchVersion);}
           callbacks.onLoading?.(false);speaking(true);
         }

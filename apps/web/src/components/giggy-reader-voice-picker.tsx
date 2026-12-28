@@ -11,7 +11,7 @@ import { useSettingsContext } from '@/providers/settings-provider';
 import { useT } from '@/hooks/use-t';
 import { SearchField } from '@/components/ui/search-field';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { getGiggyReaderVoice, getGiggyReaderSelection, giggyReaderUnavailable, giggyReaderPlaybackUnavailable, giggyReaderPlaybackLimited, getGiggyReaderLimitError, clearGiggyReaderPlaybackCooldown, giggyReaderRetryDelay, giggyReaderAvailabilityVersion, markGiggyReaderUnavailable, markGiggyReaderAvailable, GIGGY_VOICE_CHANGE, listGiggyReaderVoices, selectGiggyReaderVoice, chooseGiggyReaderVoice, resolveGiggyReaderVoice, type GiggyReaderVoice, type GiggyReaderSelection, type GiggyVoiceFacets, type GiggyVoiceFilters } from '@/lib/giggy-reader';
+import { getGiggyReaderVoice, getGiggyReaderSelection, giggyReaderUnavailable, giggyReaderPlaybackUnavailable, giggyReaderPlaybackLimited, giggyReaderGenerationLimited, getGiggyReaderLimitError, clearGiggyReaderPlaybackCooldown, giggyReaderRetryDelay, giggyReaderAvailabilityVersion, markGiggyReaderUnavailable, markGiggyReaderAvailable, GIGGY_VOICE_CHANGE, listGiggyReaderVoices, selectGiggyReaderVoice, chooseGiggyReaderVoice, resolveGiggyReaderVoice, type GiggyReaderVoice, type GiggyReaderSelection, type GiggyVoiceFacets, type GiggyVoiceFilters } from '@/lib/giggy-reader';
 import { translateTexts, readerVoiceEnergyLevel, READER_VOICE_ENERGY_ARCS, readerVoiceFilterKey, parseReaderVoiceFilters } from '@langplayer/utils';
 import { PYTHON_API_URL } from '@/lib/api-url';
 import { VoiceAvatar } from './reader/voice-avatar';
@@ -305,7 +305,7 @@ export function GiggyReaderVoicePicker({ preview, stop, isSpeaking, locale, lang
         </PopoverContent>
       </Popover>
     </div>
-    {!unavailable && playbackUnavailable && selected && <p role="status" className="text-xs text-muted-foreground">{t(giggyReaderPlaybackLimited(language) ? readerSpeechLimitMessage(getGiggyReaderLimitError(language)?.limitReason) : 'reader_voice.playback_unavailable')} {!giggyReaderPlaybackLimited(language) && <button type="button" className="text-primary underline" onClick={() => clearGiggyReaderPlaybackCooldown(language)}>{t('action.retry')}</button>}</p>}
+    {!unavailable && playbackUnavailable && selected && <p role="status" className="text-xs text-muted-foreground">{t(giggyReaderPlaybackLimited(language) ? readerSpeechLimitMessage(getGiggyReaderLimitError(language)?.limitReason) : 'reader_voice.playback_unavailable')} {giggyReaderGenerationLimited(language)&&t('reader_voice.quota_cached')} {!giggyReaderPlaybackLimited(language) && <button type="button" className="text-primary underline" onClick={() => clearGiggyReaderPlaybackCooldown(language)}>{t('action.retry')}</button>}</p>}
     {(unavailable || (defaultFailed && selected === undefined)) && <p role="status" className="text-xs text-muted-foreground">{t('reader_voice.unavailable')} <button type="button" disabled={recovering} className="text-primary underline disabled:opacity-50" onClick={() => setRetry(n => n + 1)}>{t(recovering ? 'reader_voice.loading' : 'action.retry')}</button></p>}
     <ReaderSpeechUsagePanel locale={locale} refreshKey={previewActive}/>
     {children}
@@ -327,10 +327,10 @@ export function GiggyReaderVoicePicker({ preview, stop, isSpeaking, locale, lang
         };
         preview(() => finish(false), () => finish(true), value => {
           if (current()) setPreviewLoading(value);
-        }, unavailable || playbackUnavailable || selected === null);
-      }} aria-label={t(previewActive || isSpeaking ? 'reader_voice.stop_preview' : (unavailable || playbackUnavailable || selected === null) ? 'reader_voice.test_system' : 'reader_voice.test_cloud')} className="flex w-full items-center justify-center gap-2 rounded-lg border border-border bg-background px-4 py-2 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground">
+        }, unavailable || (playbackUnavailable && !giggyReaderGenerationLimited(language)) || selected === null);
+      }} aria-label={t(previewActive || isSpeaking ? 'reader_voice.stop_preview' : (unavailable || (playbackUnavailable && !giggyReaderGenerationLimited(language)) || selected === null) ? 'reader_voice.test_system' : 'reader_voice.test_cloud')} className="flex w-full items-center justify-center gap-2 rounded-lg border border-border bg-background px-4 py-2 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground">
         {previewLoading ? <span className="relative flex h-5 w-5 items-center justify-center" aria-hidden="true"><LoaderCircle className="absolute inset-0 h-5 w-5 motion-safe:animate-spin" /><Square className="h-2.5 w-2.5" /></span> : previewActive || isSpeaking ? <Square className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
-        {t(previewLoading ? 'reader_voice.loading_preview' : previewActive || isSpeaking ? 'reader_voice.stop_preview' : (unavailable || playbackUnavailable || selected === null) ? 'reader_voice.test_system' : 'reader_voice.test_cloud')}
+        {t(previewLoading ? 'reader_voice.loading_preview' : previewActive || isSpeaking ? 'reader_voice.stop_preview' : (unavailable || (playbackUnavailable && !giggyReaderGenerationLimited(language)) || selected === null) ? 'reader_voice.test_system' : 'reader_voice.test_cloud')}
       </button>
       {previewFailed && <p role="status" className="text-xs text-muted-foreground">{t('reader_voice.preview_failed')}</p>}
     </div>

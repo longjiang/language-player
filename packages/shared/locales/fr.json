@@ -2139,6 +2139,7 @@
         "test_system": "Tester la voix système",
         "title": "Lecture continue",
         "unavailable": "Les voix cloud sont indisponibles.",
+        "quota_cached": "Les audios en cache restent disponibles ; les autres phrases utilisent la voix système.",
         "quota_title": "Utilisation de la voix cloud",
         "quota_used": "{used} / {limit} crédits utilisés au cours des dernières 24 heures",
         "quota_remaining": "{count} crédits restants",

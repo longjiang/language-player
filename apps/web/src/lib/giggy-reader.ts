@@ -92,7 +92,7 @@ export function markGiggyReaderAvailable(language: string, version = giggyReader
   return true;
 }
 export function getEffectiveGiggyReaderVoice(language: string): GiggyReaderVoice | null {
-  return giggyReaderOnline() && !giggyReaderUnavailable(language) && !giggyReaderPlaybackUnavailable(language) ? getGiggyReaderVoice(language) : null;
+  return giggyReaderOnline() && !giggyReaderUnavailable(language) && (!giggyReaderPlaybackUnavailable(language) || giggyReaderGenerationLimited(language)) ? getGiggyReaderVoice(language) : null;
 }
 
 /** Undefined = first use; null = explicit, sticky system voice. */
@@ -130,8 +130,12 @@ export function giggyReaderOnline(): boolean {
 export function giggyReaderPlaybackUnavailable(language: string): boolean { return playbackCooldowns.has(language); }
 export function giggyReaderPlaybackLimited(language: string): boolean { return playbackLimits.has(language); }
 export function getGiggyReaderLimitError(language: string) { return playbackLimitErrors.get(language); }
+/** Hard generation quotas do not block foreground cache-first requests. */
+export function giggyReaderGenerationLimited(language: string): boolean {
+  return playbackLimits.has(language) && !!playbackLimitErrors.get(language)?.generationLimited;
+}
 export function giggyReaderPlaybackCoolingDown(language: string): boolean {
-  return (playbackCooldowns.get(language) ?? 0) > Date.now();
+  return !giggyReaderGenerationLimited(language) && (playbackCooldowns.get(language) ?? 0) > Date.now();
 }
 export function clearGiggyReaderPlaybackCooldown(language: string): void {
   const timer = playbackRecovery.get(language);
@@ -303,7 +307,7 @@ async function warmNextSentences(texts: readonly string[], voice: GiggyReaderVoi
       try { await previous[1]; } catch (error) { if (error instanceof ReaderSpeechRequestError && error.throttle) return; }
       if (previous[0] === JSON.stringify([language,voice.id,voice.ticket,text])) continue;
     }
-    if (!active()) return;
+    if (!active() || giggyReaderGenerationLimited(language)) return;
     try { await prefetchNextSentence(text, voice, language); } catch (error) { if (error instanceof ReaderSpeechRequestError && error.throttle) return; }
   }
 }
@@ -388,7 +392,7 @@ export function startGiggyReaderSpeech(
         startedAttempt = playAttempt;
         clearDeadline();
         started = true;
-        clearGiggyReaderPlaybackCooldown(language);
+        if (!giggyReaderGenerationLimited(language) || (playbackCooldowns.get(language) ?? 0) <= Date.now()) clearGiggyReaderPlaybackCooldown(language);
         if (markGiggyReaderAvailable(language, availabilityVersion)) availabilityVersion = giggyReaderAvailabilityVersion(language);
         callbacks.onLoading?.(false);
         speaking(true);

@@ -2118,6 +2118,7 @@
         "test_system": "试听系统语音",
         "title": "连续朗读",
         "unavailable": "云端语音暂不可用。",
+        "quota_cached": "已缓存的音频仍可播放；未缓存的句子使用系统语音。",
         "quota_title": "云端语音用量",
         "quota_used": "过去24小时已用 {used} / {limit} 积分",
         "quota_remaining": "剩余 {count} 积分",

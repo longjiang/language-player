@@ -2187,6 +2187,7 @@
         "test_system": "Test system voice",
         "title": "Continuous reading",
         "unavailable": "Cloud voices are unavailable.",
+        "quota_cached": "Cached audio still plays; uncached sentences use the system voice.",
         "quota_title": "Cloud speech usage",
         "quota_used": "{used} / {limit} credits used in the past 24 hours",
         "quota_remaining": "{count} credits remaining",

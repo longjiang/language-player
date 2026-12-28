@@ -2139,6 +2139,7 @@
         "test_system": "시스템 음성 테스트",
         "title": "연속 읽기",
         "unavailable": "클라우드 음성을 사용할 수 없습니다.",
+        "quota_cached": "캐시된 음성은 계속 재생되며, 나머지 문장은 시스템 음성을 사용합니다.",
         "quota_title": "클라우드 음성 사용량",
         "quota_used": "지난 24시간 동안 {used} / {limit} 크레딧 사용",
         "quota_remaining": "남은 크레딧 {count}",

@@ -205,7 +205,7 @@ export function GiggyVoicePicker({language,rate,children}:{language:string;rate:
         {owner&&!loading&&!error&&!voices.length&&<Text className="text-xs text-muted-foreground">{tx('No matching voices.')}</Text>}
       </ScrollView>
     </View>}
-    {availability.catalogAvailable&&!availability.cloudAvailable&&selected&&<Text className="text-xs text-muted-foreground">{availability.usageLimited?t(readerSpeechLimitMessage(getReaderLimitError(owner,language)?.limitReason)):tx('Cloud playback is temporarily unavailable.')} {!availability.usageLimited&&<Text onPress={()=>owner&&retryReaderCatalog(owner,language)} className="text-primary">{tx('Retry')}</Text>}</Text>}
+    {availability.catalogAvailable&&(availability.usageLimited||!availability.cloudAvailable)&&selected&&<Text className="text-xs text-muted-foreground">{availability.usageLimited?t(readerSpeechLimitMessage(getReaderLimitError(owner,language)?.limitReason)):tx('Cloud playback is temporarily unavailable.')} {getReaderLimitError(owner,language)?.generationLimited&&t('reader_voice.quota_cached')} {!availability.usageLimited&&<Text onPress={()=>owner&&retryReaderCatalog(owner,language)} className="text-primary">{tx('Retry')}</Text>}</Text>}
     <ReaderSpeechUsagePanel refreshKey={previewActive}/>
     {children}
     <Pressable onPress={test} accessibilityRole="button" accessibilityState={{busy:previewLoading}} accessibilityLabel={tx(previewLoading?'Cancel preview':previewActive?'Stop preview':canAttempt?'Test cloud voice':'Test system voice')} className="flex-row items-center justify-center gap-2 border border-border rounded-lg px-3 py-3 bg-card">

@@ -2139,6 +2139,7 @@
         "test_system": "Sistem sesini dene",
         "title": "Sürekli okuma",
         "unavailable": "Bulut sesleri kullanılamıyor.",
+        "quota_cached": "Önbellekteki sesler çalmaya devam eder; diğer cümlelerde sistem sesi kullanılır.",
         "quota_title": "Bulut konuşma kullanımı",
         "quota_used": "Son 24 saatte {used} / {limit} kredi kullanıldı",
         "quota_remaining": "{count} kredi kaldı",

@@ -2139,6 +2139,7 @@
         "test_system": "Systemstimme testen",
         "title": "Fortlaufendes Vorlesen",
         "unavailable": "Cloud-Stimmen sind nicht verfügbar.",
+        "quota_cached": "Zwischengespeicherte Audios werden weiterhin abgespielt; andere Sätze nutzen die Systemstimme.",
         "quota_title": "Cloud-Sprachnutzung",
         "quota_used": "{used} / {limit} Credits in den letzten 24 Stunden verbraucht",
         "quota_remaining": "{count} Credits verbleibend",

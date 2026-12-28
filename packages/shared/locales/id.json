@@ -2139,6 +2139,7 @@
         "test_system": "Uji suara sistem",
         "title": "Baca berkelanjutan",
         "unavailable": "Suara cloud tidak tersedia.",
+        "quota_cached": "Audio yang tersimpan dalam cache tetap diputar; kalimat lain memakai suara sistem.",
         "quota_title": "Penggunaan suara cloud",
         "quota_used": "{used} / {limit} kredit digunakan dalam 24 jam terakhir",
         "quota_remaining": "Sisa {count} kredit",

@@ -2139,6 +2139,7 @@
         "test_system": "Systeemstem testen",
         "title": "Doorlopend voorlezen",
         "unavailable": "Cloudstemmen zijn niet beschikbaar.",
+        "quota_cached": "Audio uit de cache blijft beschikbaar; andere zinnen gebruiken de systeemstem.",
         "quota_title": "Gebruik cloudspraak",
         "quota_used": "{used} / {limit} credits gebruikt in de afgelopen 24 uur",
         "quota_remaining": "{count} credits resterend",

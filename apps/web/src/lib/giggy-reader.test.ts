@@ -41,6 +41,34 @@ describe('Giggy continuous-reader pilot', () => {
     delete (URL as unknown as Record<string, unknown>).revokeObjectURL;
   });
 
+  it('retains the selected voice after generation quota denial and attempts free cached sentences without prefetch', async () => {
+    const g=await import('./giggy-reader');
+    selectGiggyReaderVoice(VOICE,'es');
+    setAuthTokens('quota-cached-session',null);
+    const denied=()=>new Response(JSON.stringify({code:'reader_usage_limit',limit_reason:'account_24h'}),{status:429});
+    const fallback=vi.fn();
+    fetchMock.mockResolvedValueOnce(denied()).mockResolvedValueOnce(mp3()).mockResolvedValueOnce(denied());
+    const callbacks={onDone:vi.fn(),onInterrupted:vi.fn(),nextTexts:['Never prefetch under quota.']};
+    startGiggyReaderSpeech('Uncached sentence.',VOICE,1,callbacks,()=>true,vi.fn(),'es',fallback);
+    await settle();await settle();await settle();
+    expect(fallback).toHaveBeenCalledOnce();
+    expect(g.giggyReaderGenerationLimited('es')).toBe(true);
+    expect(g.giggyReaderCoolingDown('es')).toBe(false);
+    expect(g.getEffectiveGiggyReaderVoice('es')).toEqual(VOICE);
+    const cached=startGiggyReaderSpeech('Server cached sentence.',VOICE,1,callbacks,()=>true,vi.fn(),'es',fallback);
+    await settle();await settle();await settle();
+    expect(FakeAudio.created).toHaveLength(1);
+    expect(FakeAudio.created[0]!.play).toHaveBeenCalled();
+    expect(g.giggyReaderGenerationLimited('es')).toBe(true);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    cached.cancel();
+    startGiggyReaderSpeech('Another uncached sentence.',VOICE,1,callbacks,()=>true,vi.fn(),'es',fallback);
+    await settle();await settle();await settle();
+    expect(fallback).toHaveBeenCalledTimes(2);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    g.clearGiggyReaderPlaybackCooldown('es');
+  });
+
   it('times out a Safari audio play promise after the MP3 arrives, without invalidating the catalog', async () => {
     const giggy = await import('./giggy-reader');
     vi.useFakeTimers();

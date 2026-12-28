@@ -2139,6 +2139,7 @@
         "test_system": "システム音声を試聴",
         "title": "連続読み上げ",
         "unavailable": "クラウド音声を利用できません。",
+        "quota_cached": "キャッシュ済み音声は引き続き再生でき、未キャッシュの文はシステム音声を使用します。",
         "quota_title": "クラウド音声の使用状況",
         "quota_used": "過去24時間で {used} / {limit} クレジット使用",
         "quota_remaining": "残り {count} クレジット",

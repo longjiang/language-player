@@ -2139,6 +2139,7 @@
         "test_system": "Testuj głos systemowy",
         "title": "Ciągłe czytanie",
         "unavailable": "Głosy w chmurze są niedostępne.",
+        "quota_cached": "Dźwięk z pamięci podręcznej nadal działa; inne zdania używają głosu systemowego.",
         "quota_title": "Wykorzystanie mowy w chmurze",
         "quota_used": "{used} / {limit} kredytów wykorzystanych w ostatnich 24 godzinach",
         "quota_remaining": "Pozostało kredytów: {count}",

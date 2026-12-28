@@ -2139,6 +2139,7 @@
         "test_system": "Thử giọng hệ thống",
         "title": "Đọc liên tục",
         "unavailable": "Giọng đám mây không khả dụng.",
+        "quota_cached": "Âm thanh đã lưu đệm vẫn phát; các câu khác dùng giọng hệ thống.",
         "quota_title": "Mức sử dụng giọng nói đám mây",
         "quota_used": "Đã dùng {used} / {limit} tín dụng trong 24 giờ qua",
         "quota_remaining": "Còn {count} tín dụng",

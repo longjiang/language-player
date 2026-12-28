@@ -2112,6 +2112,7 @@
         "test_system": "試聽系統語音",
         "title": "連續朗讀",
         "unavailable": "雲端語音暫時無法使用。",
+        "quota_cached": "已快取的音訊仍可播放；未快取的句子使用系統語音。",
         "quota_title": "雲端語音用量",
         "quota_used": "過去24小時已用 {used} / {limit} 點數",
         "quota_remaining": "剩餘 {count} 點數",

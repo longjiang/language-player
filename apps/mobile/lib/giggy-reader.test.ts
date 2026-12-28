@@ -213,3 +213,23 @@ it('restores a synchronized nondefault ID, rejects stale account metadata, and h
  expect(g.readerUsesCloud(owner,'es')).toBe(false);
  expect(g.getReaderVoice('different-native','es')).toBeNull();
 });
+
+it('keeps cloud cache-first playback available under a hard generation quota and skips speculative requests',async()=>{
+ const owner='rolling-cache-native';const g=await import('./giggy-reader');
+ setReaderVoice(owner,'es',voice);
+ mock.token.mockResolvedValue('rolling-cache-native-token');
+ const denial=()=>({ok:false,status:429,json:async()=>({code:'reader_usage_limit',limit_reason:'account_24h'})} as Response);
+ mock.fetch.mockResolvedValueOnce(denial()).mockResolvedValueOnce(mp3()).mockResolvedValueOnce(denial());
+ const callbacks={onDone:vi.fn(),onInterrupted:vi.fn(),nextTexts:['Do not prefetch.']},fallback=vi.fn();
+ startGiggyReaderSpeech(owner,'es','Uncached.',voice,1,callbacks,vi.fn(),fallback);
+ await settle();expect(fallback).toHaveBeenCalledOnce();
+ expect(readerCanAttemptCloud(owner,'es')).toBe(true);expect(readerAvailability(owner,'es')).toEqual({catalogAvailable:true,usageLimited:true,cloudAvailable:true});
+ expect(getReaderVoice(owner,'es')).toEqual(voice);
+ const session=startGiggyReaderSpeech(owner,'es','Cached.',voice,1,callbacks,vi.fn(),fallback);
+ await settle();expect(mock.players).toHaveLength(1);mock.players[0]!.status?.({playing:true,isLoaded:true});await settle();
+ expect(g.readerGenerationLimited(owner,'es')).toBe(true);expect(mock.fetch).toHaveBeenCalledTimes(2);
+ session.cancel();
+ startGiggyReaderSpeech(owner,'es','Another uncached.',voice,1,callbacks,vi.fn(),fallback);
+ await settle();expect(fallback).toHaveBeenCalledTimes(2);expect(mock.fetch).toHaveBeenCalledTimes(3);
+ clearReaderCloudCooldown();
+});
