@@ -985,7 +985,9 @@ so the deployed admin origin cannot be dropped without a failing test
 
 The admin-only Content → Video feedback page groups open SPEC-010 submissions
 by kind, YouTube ID and learning language. Flask reads the existing feedback
-store, including legacy video reports. Show the reasons, details and count.
+store `public.feedback_reports_youtube_videos` (formerly `public.feedback`,
+renamed without copying rows per SPEC-156 §4.1.1), including legacy video
+reports. Show the reasons, details and count.
 Link the thumbnail and title to the production watch page, and the channel
 to its language-specific admin page. Prefer catalog and YouTube metadata over
 untrusted submission text.

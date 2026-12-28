@@ -38,7 +38,7 @@ customer accounts, billing, or publishing communications.
 | Governing source | Verdict | Consequence |
 | --- | --- | --- |
 | SPEC-073 §3.7 | Consistent; not a feedback form yet | Public `/support?l1=…`, native Support, visible email/Discord, localized documentation and Ask AI all stay intact. Add a feedback form to that existing surface; do not replace it or make support private. |
-| SPEC-039, compatibility adapter; SPEC-010, Report video | Consistent; adjacent but distinct flow | `POST /classic/feedback` and `public.feedback` serve Classic compatibility and video suggestions/reports. Their established payloads, subject parsing, admin video review and anonymity behavior must remain unchanged. Do not use the untyped legacy route for new private product reports. |
+| SPEC-039, compatibility adapter; SPEC-010, Report video | Consistent; adjacent but distinct flow | `POST /classic/feedback` and `public.feedback_reports_youtube_videos` (formerly `public.feedback`) serve Classic compatibility and video suggestions/reports. Their established payloads, subject parsing, admin video review and anonymity behavior must remain unchanged. Do not use the untyped legacy route for new private product reports. |
 | ADR-0023, ADR-0063; ARCH-003 | Consistent | New app requests go through Flask with the existing authentication primitive; no direct Supabase calls from clients. |
 | ADR-0032; SPEC-060 | Consistent | Private queue and canonical backlog belong in the separate admin console, with server-side admin checks on every request. No customer report UI/data in the public app other than its own submission. |
 | SPEC-110, Privacy note and verification pipe; ARCH-003, Email verification support pipe | Consistent; independent workflow | Keep verification automation and existing DreamHost filters unchanged. Do not send product-feedback traffic through the verification mailbox or grant changes to unrelated accounts. Repo is public. |
@@ -155,14 +155,14 @@ failures return generic error codes, not raw database exception details.
 
 ### 4.1 Storage and access
 
-Two additive private tables, independent of the legacy `public.feedback`
-video-report contract:
+Two additive private tables, independent of the existing
+`public.feedback_reports_youtube_videos` video-report contract:
 
-- `public.support_issues`: opaque UUID, category, title, bounded technical
+- `public.feedback_issues`: opaque UUID, category, title, bounded technical
   description, issue priority, lifecycle state, optional fixing commit hash
   and release version, created/updated timestamps. These are internal issue
   identifiers and records. No public issue number or third-party API.
-- `public.support_feedback`: opaque receipt, unique per-owner client
+- `public.feedback_reports`: opaque receipt, unique per-owner client
   request ID for app submissions, optional `auth_user_id` derived on server
   for app, source channel, category, bounded summary/description and app
   context, created/updated timestamps, optional private source/thread
@@ -194,6 +194,59 @@ endpoints independently gated with `require_admin()`. The separate admin
 app remains admin-only (not affiliates), with no private report state in
 the public app. Do not include raw submissions in logging, fixtures,
 analytics, or repository files.
+
+### 4.1.1 Table-name alignment and migration rollout
+
+Owner-approved names are `public.feedback_reports_youtube_videos` (existing video
+suggestions/reports including historical Classic-compatible rows),
+`public.feedback_reports` (new private raw product reports), and
+`public.feedback_issues` (new private canonical issues). They are three
+distinct relations; do not merge or copy existing rows into product feedback.
+The original `/classic/feedback`, video moderation, `/support-feedback`,
+`/admin/support-feedback`, and `/admin/support-issues` HTTP contracts remain
+unchanged. The dormant Classic feedback form remains compatible if used.
+
+The new product tables have not been deployed, so amend the unapplied
+`202612280001` migration to create the final names and matching constraints,
+indexes and policies directly. Preserve auth-user deletion cascade, issue link
+restriction, per-owner idempotency, grants and RLS exactly. Historical migrations
+which established the existing `public.feedback` relation remain unchanged.
+
+Apply `202612280000_feedback_reports_youtube_videos.sql` **before** deploying the Flask
+revision with new SQL relation names, after confirming PostgreSQL 15+ and no
+relation-name collision. The transactional `ALTER TABLE ... RENAME TO`
+preserves the table OID, contents, indexes, identity/default sequence,
+foreign keys, triggers, grants and row-level security; nothing is copied or
+deleted. It leaves historical constraint/index/policy names intact deliberately,
+since they are bound to the same table, not a second store. A temporary plain,
+automatically updatable `public.feedback` compatibility view uses
+`security_invoker = true` so callers keep base-table permissions and RLS; remove
+default grants and grant only the pre-existing `lp_backend` relation
+privileges. No public/anon/authenticated client access or privileged view-owner
+bypass. Verify relation OID and count before/after, row-level security, ACLs,
+FKs/indexes and both old/new SQL paths in a transaction using synthetic
+fixtures in an isolated database. Before production rollout, confirm live
+inventory without copying private report contents into repository records.
+
+Use a three-stage release, isolating all unrelated changes: first apply the
+`202612280000` rename and deploy only the Flask legacy/video SQL-name change;
+verify existing routes and moderation. During rollout the old Flask worker
+revision can still insert, list and update through the view; the new revision
+uses the renamed table. Second apply `202612280001` to create the two private
+product tables, and verify their ACL/RLS and link constraints; third deploy
+the SPEC-156 backend and web/admin interfaces. Do not include unrelated
+new migrations, especially measured study time (`202612280002`), in this
+release. Other clients retain their existing behavior until installed or
+released separately. Check the dependency and rollout state before advancing. Verify reviewed
+rows, unreviewed rows and route-level auth behavior without mutating real
+feedback. Roll back the backend first if needed, leaving the view until all
+old workers and rollback windows are retired. If the schema itself must be
+rolled back, do so transactionally: drop only the compatibility view (no
+CASCADE), then rename `feedback_reports_youtube_videos` back to `feedback` after
+confirming all active code is on the old names. Never drop or recreate a
+table with feedback; keep newly created private report/issue tables if they
+contain submissions. Remove the temporary view in a later separately approved
+cleanup migration only after all old consumers are retired, with no CASCADE.
 
 ### 4.2 Admin dashboard
 

@@ -464,7 +464,9 @@ dialog. Choose wrong audio language, incorrect subtitles, subtitles out of
 sync or Other, in that order. Only Other shows a required description (up to 2,000
 characters). Disable Send until valid and during submission. Cancel or
 close discards the draft. Send the current YouTube ID, learning language,
-reason and applicable details to Flask /classic/feedback. Confirm success
+reason and applicable details to Flask /classic/feedback, backed by
+`public.feedback_reports_youtube_videos` (formerly `public.feedback`; SPEC-156 §4.1.1).
+The request/response and anonymity behavior remain unchanged. Confirm success
 only on acknowledgement. Keep the draft available for retry on failure.
 
 ## Revision (2026-12-13) — A subtitle line switches on its cue

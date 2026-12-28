@@ -802,7 +802,10 @@ and content reads):
 - `routes/classic.py` — `/classic/dictionary/{edict,kengdic,hsk_cedict,wiktionary}`
   serving Directus-shaped rows from the local SQLite `dictionaries.db` (the
   same source the web/mobile dictionary API uses), and `/classic/feedback`
-  storing the feedback form in a new `public.feedback` table.
+  storing the feedback form in a new `public.feedback` table (renamed in
+  SPEC-156 §4.1.1 to `public.feedback_reports_youtube_videos`, with the old relation
+  name temporarily retained as a security-invoker compatibility view during
+  backend rollout; the HTTP adapter remains unchanged).
 - `/video-tags` was ported from Directus to `youtube_videos.tags` (search tag
   cloud on all three apps).
 
