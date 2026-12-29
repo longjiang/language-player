@@ -6,7 +6,8 @@ import type { FixedLayoutEpub } from '@/lib/fixed-layout-epub';
 
 const mocks = vi.hoisted(() => ({
   lookup: vi.fn(),
-  recognize: vi.fn<(_image: string, options: { identity: { pdf_page: number } }) => Promise<string>>(),
+  embedded: vi.fn(),
+  recognize: vi.fn<(_image: string, options: { identity: { pdf_page: number }; prompt?: string }) => Promise<string>>(),
   readWords: vi.fn(async () => ({ text: 'Está atenta a sus privilegios.', words: [{ text: 'atenta', offset: 5, bounds: { x: 0.1, y: 0.2, width: 0.08, height: 0.03 } }] })),
   draw: vi.fn(async () => 'data:image/png;base64,QQ=='),
   info: vi.fn(),
@@ -50,7 +51,7 @@ vi.mock('@/components/reader/original-view', async (importOriginal) => ({
 }));
 vi.mock('@/lib/pdf-book', () => ({
   createPdfZoomRenderer: () => ({ render: vi.fn(), dispose: vi.fn() }),
-  lookupPage: mocks.lookup, renderPdfPage: mocks.draw, readPdfPageWords: mocks.readWords, pdfPageToMarkdown: mocks.recognize,
+  lookupPage: mocks.lookup, renderPdfPage: mocks.draw, readPdfPageWords: mocks.readWords, readPdfEmbeddedText: mocks.embedded, pdfPageToMarkdown: mocks.recognize,
 }));
 vi.mock('@/lib/logger', () => ({ log: mocks.info, logerr: mocks.error }));
 vi.mock('@/lib/auth-tokens', () => ({ getAuthTokens: () => ({}) }));
@@ -77,6 +78,7 @@ beforeEach(() => {
   setOnline(true);
   match.mockResolvedValue(null);
   mocks.lookup.mockResolvedValue(null);
+  mocks.embedded.mockReset().mockResolvedValue('');
   vi.stubGlobal('caches', { open: async () => ({ match, put }) });
 });
 afterEach(() => {
@@ -263,4 +265,31 @@ it('keeps PDF thumbnails and source-page controls mounted while OCR is pending',
   await screen.findByText('Recognized now');
   expect(screen.getByRole('button', { name: '2 / 3' })).toBeTruthy();
   expect(screen.getByTestId('pdf-clean-text').dataset.reserveBottom).toBe('153');
+});
+
+
+it('sends embedded text as evidence alongside the raster and uses its own cache revision', async () => {
+  const digest = '5'.repeat(64);
+  mocks.embedded.mockResolvedValue('Synthetic PDF text');
+  mocks.recognize.mockResolvedValueOnce('Recovered page');
+  match.mockImplementation(async key => key === `/pdf-ocr-v1-${digest}-2` ? { text: async () => JSON.stringify({ md: 'Old OCR', expires: Date.now() + 60000 }) } : null);
+  setup(digest);
+  await screen.findByText('Recovered page');
+  expect(mocks.embedded).toHaveBeenCalledWith(expect.any(ArrayBuffer), 2);
+  const prompt = mocks.recognize.mock.calls[0]?.[1].prompt;
+  expect(prompt).toContain('Synthetic PDF text');
+  expect(mocks.lookup).toHaveBeenCalledWith({ pdf_sha256: digest, pdf_page: 2 }, prompt);
+  expect(match).not.toHaveBeenCalledWith(`/pdf-ocr-v1-${digest}-2`);
+  expect(put).toHaveBeenCalledWith(`/pdf-ocr-v2-embedded-${digest}-2`, expect.anything());
+});
+
+
+it('can resolve a saved quote from legacy cache when assisted OCR changes the wording', async () => {
+  const digest = '6'.repeat(64);
+  const sourceQuote = 'Synthetic earlier saved text.';
+  match.mockImplementation(async key => ({ json: async () => ({ md: key === `/pdf-ocr-v1-${digest}-2` ? sourceQuote : 'Different transcription.', expires: Date.now() + 60000 }) }));
+  render(panel(digest, true, { savedSourceQuote: sourceQuote }));
+  await screen.findByText(sourceQuote);
+  expect(mocks.recognize).not.toHaveBeenCalled();
+  expect(mocks.lookup).not.toHaveBeenCalled();
 });

@@ -189,7 +189,7 @@ export function createPdfZoomRenderer(data: ArrayBuffer) {
  */
 export async function pdfPageToMarkdown(
   dataUrl: string,
-  opts?: { fresh?: boolean; identity?: PdfOcrIdentity; background?: () => boolean },
+  opts?: { fresh?: boolean; identity?: PdfOcrIdentity; prompt?: string; background?: () => boolean },
 ): Promise<string> {
   // Downscale the rendered page before /vision to cap token usage.
   const payload = await downscaleImage(dataUrl);
@@ -210,7 +210,7 @@ export async function pdfPageToMarkdown(
         ...opts?.identity,
         // Shared Vision-OCR prompt (also used by the image reader) so the PDF
         // page-to-markdown path never drifts from the image OCR prompt.
-        prompt: IMAGE_OCR_PROMPT,
+        prompt: opts?.prompt ?? IMAGE_OCR_PROMPT,
         // Re-recognize: ask again and replace the cached answer, so the
         // corrected page/image stays corrected on the next open.
         ...(opts?.fresh ? { refresh: true } : {}),
@@ -229,7 +229,7 @@ export async function pdfPageToMarkdown(
 }
 
 
-export async function lookupPage(identity: PdfOcrIdentity) {
+export async function lookupPage(identity: PdfOcrIdentity, prompt = IMAGE_OCR_PROMPT) {
   if (!getAuthTokens().accessToken) throw new Error('PDF lookup needs a session');
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 8000);
@@ -241,11 +241,23 @@ export async function lookupPage(identity: PdfOcrIdentity) {
       });
       if (!res.ok) throw new Error('PDF lookup HTTP ' + res.status);
       return res.json();
-    });
+    }, prompt);
     log('[LP Web] PDF server cache', { page: identity.pdf_page, hit: md !== null });
     return md;
   } finally {
     clearTimeout(timeout);
+  }
+}
+
+/** Current-page text only: no raster or upload, and independent of word-mark geometry. */
+export async function readPdfEmbeddedText(data: ArrayBuffer, pageNumber: number): Promise<string> {
+  const doc = await openDoc(data);
+  try {
+    const page = await doc.getPage(pageNumber);
+    const content = await page.getTextContent();
+    return content.items.map(item => 'str' in item ? item.str + (item.hasEOL ? '\n' : ' ') : '').join('').trim();
+  } finally {
+    void doc.destroy();
   }
 }
 

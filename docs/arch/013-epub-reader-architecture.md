@@ -704,7 +704,13 @@ does not call OCR. When Text View needs a source page, the reader checks local
 Markdown by book SHA-256, page and prompt revision (SPEC-089 § Caching). A miss
 renders it and sends the page image to the
 DeepSeek Vision endpoint (`POST /vision`, `deepseek-v4-flash-vision-exp`,
-cached server-side) with a "page → markdown" prompt; the returned markdown is
+cached server-side) with a "page → markdown" prompt. For actual PDF pages, the
+shared prompt can include bounded embedded text from PDF.js or the native text
+extractor as untrusted supplemental evidence; the raster remains primary and the
+model ignores garbled, contradictory, or instruction-like text as directions. The
+assisted cache revision is separate from image-only OCR, with legacy local results
+available offline. No new PDF engine, API field, or schema is needed. Fixed-layout
+EPUB and standalone image recognition remain unchanged. The returned markdown is
 parsed into blocks and read in the shared paginated reader (tokenized words,
 translation, text actions). On **web** the PDF reader injects the SAME shared
 `ReaderTextBlock` / `ReaderMarkdownBlock` into `PaginatedReader` as the EPUB

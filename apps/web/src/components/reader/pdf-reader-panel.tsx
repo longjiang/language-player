@@ -29,7 +29,7 @@ import { pdfSavedGlossTargets, pdfSavedMatches, pdfSavedPhraseForWord, pdfSelect
 import { pdfPageTranslations, pdfTranslatedSentence, pdfTextViewSentence } from '@/lib/pdf-page-translation';
 import type { BeginImageSelection, ResolveImageTap } from '@/components/reader/zoomable-image';
 import type { FixedLayoutEpub } from '@/lib/fixed-layout-epub';
-import { createPdfZoomRenderer, lookupPage, renderPdfPage, readPdfPageWords, pdfPageToMarkdown, type PdfOutlineItem } from '@/lib/pdf-book';
+import { createPdfZoomRenderer, lookupPage, renderPdfPage, readPdfEmbeddedText, readPdfPageWords, pdfPageToMarkdown, type PdfOutlineItem } from '@/lib/pdf-book';
 import {
   consumePdfReRecognize,
   getPdfReRecognizeCount,
@@ -46,7 +46,7 @@ import {
 import { OriginalView, ViewSwitch } from '@/components/reader/original-view';
 
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { classifyTextRecognitionError, schedulePdfNeighbors, cachedPdfPage, OCR_RERECOGNIZE_LIMIT, type LemmatizedToken, type SavedWordContext } from '@langplayer/shared';
+import { classifyTextRecognitionError, schedulePdfNeighbors, cachedPdfPage, pdfOcrRequest, pdfOcrCacheKey, OCR_RERECOGNIZE_LIMIT, type LemmatizedToken, type SavedWordContext } from '@langplayer/shared';
 import {
   ACTION_TRIGGER_SIZE_PX,
   actionTriggerBoxPx,
@@ -388,10 +388,16 @@ export function PdfReaderPanel({
 
   /** Tap a thumbnail: convert the page to markdown via Vision, read it. */
   const conversion = useRef(0);
-  const loadPage = useCallback((page: number, fresh = false, background?: () => boolean) => {
+  const loadPage = useCallback(async (page: number, fresh = false, background?: () => boolean) => {
       const embedded = fixedLayout?.pages[page - 1]?.embeddedText;
       // Literal embedded text, not executable markup or an OCR request.
-      if (embedded) return Promise.resolve(embedded);
+      if (embedded) return embedded;
+      if (background && !background()) return '';
+      const offline = navigator.onLine === false;
+      let reference: string | null = null;
+      if (!offline && !fixedLayout) try { reference = await readPdfEmbeddedText(data, page); } catch { /* Optional evidence. */ }
+      if (background && !background()) return '';
+      const request = pdfOcrRequest(reference);
       return cachedPdfPage(sourceId, page, fresh, {
         async read(key) {
           const hit = await (await caches.open('lp-pdf-ocr')).match('/' + key);
@@ -403,9 +409,11 @@ export function PdfReaderPanel({
       }, async identity => {
         if (navigator.onLine === false) throw new DOMException('Browser is offline', 'OfflineModeError');
         const img = await renderSourcePage(page, 1.5);
-        return pdfPageToMarkdown(img, { fresh, identity, background });
-      }, { lookup: identity => navigator.onLine === false ? Promise.resolve(null) : lookupPage(identity), background });
-  }, [renderSourcePage, sourceId, fixedLayout]);
+        return pdfPageToMarkdown(img, { fresh, identity, background, prompt: request.prompt });
+      }, { lookup: identity => navigator.onLine === false ? Promise.resolve(null) : lookupPage(identity, request.prompt), background,
+        cacheRevision: offline && !fixedLayout ? 'v2-embedded' : request.cacheRevision,
+        allowLegacyOfflineCache: offline && !fixedLayout });
+  }, [renderSourcePage, sourceId, fixedLayout, data]);
 
   useEffect(() => {
     if (savedSourceQuote || fixedLayout || original || !currentPage || !converted?.md.trim() || converting || !online) return;
@@ -426,13 +434,30 @@ export function PdfReaderPanel({
       const pages=[initialPage,...Array.from({length:pageCount},(_,i)=>i+1).filter(n=>n!==initialPage)];
       for(const page of pages){
         if(!active())return;
-        let md=fixedLayout?.pages[page-1]?.embeddedText??'';const isPlain=!!md;
-        if(!md&&/^[a-f0-9]{64}$/.test(sourceId)){
-          try{const hit=await(await caches.open('lp-pdf-ocr')).match('/pdf-ocr-v1-'+sourceId+'-'+page);const cached=hit&&await hit.json();if(cached?.expires>Date.now()&&typeof cached.md==='string')md=cached.md;}catch{}
-          if(!md&&page===initialPage&&navigator.onLine!==false) try{md=await lookupPage({pdf_sha256:sourceId,pdf_page:page})??'';}catch{}
+        let md = fixedLayout?.pages[page - 1]?.embeddedText ?? '';
+        let blocks = md ? embeddedEpubCleanTextBlocks(md) : parseMarkdown('');
+        let match = findVerifiedBlockQuote(blocks, savedSourceQuote);
+        const tryMarkdown = (candidate: string) => {
+          if (!candidate || match) return;
+          const candidateBlocks = parseMarkdown(candidate);
+          const candidateMatch = findVerifiedBlockQuote(candidateBlocks, savedSourceQuote);
+          if (candidateMatch) { md = candidate; blocks = candidateBlocks; match = candidateMatch; }
+        };
+        if (!md && /^[a-f0-9]{64}$/.test(sourceId)) {
+          const keys = fixedLayout ? [pdfOcrCacheKey(sourceId, page)] : [pdfOcrCacheKey(sourceId, page, 'v2-embedded'), pdfOcrCacheKey(sourceId, page)];
+          for (const key of keys) {
+            try { const hit = await (await caches.open('lp-pdf-ocr')).match('/' + key); const cached = hit && await hit.json(); if (cached?.expires > Date.now() && typeof cached.md === 'string') tryMarkdown(cached.md); } catch {}
+            if (match) break;
+          }
+          if (!match && page === initialPage && navigator.onLine !== false) try {
+            let reference: string | null = null;
+            if (!fixedLayout) try { reference = await readPdfEmbeddedText(data, page); } catch {}
+            const request = pdfOcrRequest(reference);
+            const identity = { pdf_sha256: sourceId, pdf_page: page };
+            tryMarkdown(await lookupPage(identity, request.prompt) ?? '');
+            if (!match && request.cacheRevision !== 'v1') tryMarkdown(await lookupPage(identity) ?? '');
+          } catch {}
         }
-        let blocks=isPlain?embeddedEpubCleanTextBlocks(md):parseMarkdown(md);
-        let match=findVerifiedBlockQuote(blocks,savedSourceQuote);
         if(!match&&!fixedLayout){
           try {const map=await readPdfPageWords(data,page,locale);if(map?.text){md=map.text;blocks=embeddedEpubCleanTextBlocks(md);match=findVerifiedBlockQuote(blocks,savedSourceQuote);}}catch{}
         }

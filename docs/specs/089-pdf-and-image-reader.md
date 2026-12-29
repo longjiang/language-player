@@ -143,7 +143,7 @@ book it is opened from.
 |---|---|---|
 | PDF rendering | `pdfjs-dist` 4.10.38 in the browser; each page rasterised on a `<canvas>` and returned as a PNG data URL (`apps/web/src/lib/pdf-book.ts`) | local Expo module `apps/mobile/modules/pdf-render`: **PDFKit** (iOS) / framework **`PdfRenderer`** (Android); `render()` writes a JPEG/PNG **file** to the cache directory and returns its URI. No pdf.js, no WebView, no `mjs` Metro change |
 | Shelf meta | `EpubMeta.format: 'epub' \| 'pdf'` (IndexedDB) | **To add**: the same field on mobile's `EpubMeta` (`apps/mobile/lib/epub-store.ts`, AsyncStorage) — absent today |
-| AI page→markdown | `pdfPageToMarkdown()` → `POST /vision` with `IMAGE_OCR_PROMPT` | same endpoint and prompt; the page image comes from `render(uri, page, { maxDimension: 1600 })`. **Not implementable on mobile without a native build** (see § Mobile implementation) |
+| AI page→markdown | `pdfPageToMarkdown()` → `POST /vision` with the shared PDF OCR prompt (optional embedded page evidence) | same endpoint and prompt; the page image comes from `render(uri, page, { maxDimension: 1600 })`. **Not implementable on mobile without a native build** (see § Mobile implementation) |
 | TOC | pdf.js outline (`dest` → page) | PDFKit `outlineRoot` on iOS; **PdfBox-Android** `PDDocumentOutline` on Android (follow-up item — the OS has no document-outline API, so until it lands the outline is empty and Contents lists pages on both platforms) |
 | Reader panel | `components/reader/pdf-reader-panel.tsx` | `components/reader/PdfReaderPanel.tsx`, embedded in `app/(tabs)/(reading)/epub.tsx` — **no standalone screen and no navigation entry** (web parity) |
 | Bottom bar | `PaginatedReader.onOpenToc` + `onOpenThumbnails` | the same two props (`components/reader/PaginatedReader.tsx`) |
@@ -290,8 +290,22 @@ immediately.
 
 ## Caching
 
+Actual PDF page recognition on web and mobile sends the primary rendered page image
+with optional, bounded (16,000 Unicode code points), current-page embedded PDF text
+from the existing text extraction path (PDF.js or native PDF renderer). The text is
+untrusted reference data, not instructions or an authoritative transcript: use it only
+when coherent and helpful for missing or unclear words, and ignore garbled or
+conflicting portions. If extraction fails or is empty, use the original image-only
+prompt. No visual blankness heuristic or second PDF engine is required. This does
+not change fixed-layout EPUB embedded-text reading or standalone image recognition.
+
 Web and mobile reuse PDF Markdown by the original file SHA-256, one-based
-page and OCR prompt revision. A local hit skips rendering and uploading.
+page and OCR prompt revision. Assisted requests use `v2-embedded`; image-only
+requests retain `v1` unchanged. Lookup and recognition use the same complete prompt.
+Offline existing local cached results remain readable (prefer assisted, then legacy);
+online assisted requests do not reuse legacy image-only results. Saved-source quote
+lookup may search both revisions without initiating OCR. A local hit skips rendering
+and uploading.
 The browser Cache API and mobile cache directory retain results for reuse
 for one hour before the next open checks the server for corrections.
 Refresh bypasses both reads. Blank results never replace a good page.

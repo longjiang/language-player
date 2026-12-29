@@ -18,12 +18,13 @@ import * as FileSystem from 'expo-file-system/legacy';
 import { OfflineModeError } from '@/lib/offline-mode';
 import { isRecognitionOffline, honorStalePdfTextOffline } from '@/lib/reader-recognition-state';
 import { authenticatedFetch } from '@/lib/authenticated-fetch';
-import { cachedPdfPage, IMAGE_OCR_PROMPT, lookupPdfPage, type PdfOcrIdentity } from '@langplayer/shared';
+import { cachedPdfPage, IMAGE_OCR_PROMPT, lookupPdfPage, pdfOcrRequest, type PdfOcrIdentity } from '@langplayer/shared';
 import { PYTHON_API_URL } from '@/lib/api-url';
 import { LIBRARY_DIR } from '@/lib/epub-store';
 import { log } from '@/lib/logger';
 import {
   isPdfRenderAvailable,
+  getMarkablePdfPageText,
   renderPdfPage,
   type PdfRenderOptions,
 } from '../modules/pdf-render/src';
@@ -95,8 +96,16 @@ export async function renderPdfPageDataUrl(
  * an error state with a Retry button rather than web's silent blank page.
  */
 export type SourcePageRaster = (page: number, options: PdfRenderOptions) => Promise<{ uri: string }>;
-export function ocrPdfPage(uri: string, page: number, opts?: { fresh?: boolean; digest?: string; background?: () => boolean; renderSource?: SourcePageRaster }) {
+export async function ocrPdfPage(uri: string, page: number, opts?: { fresh?: boolean; digest?: string; background?: () => boolean; renderSource?: SourcePageRaster }) {
   const dir = FileSystem.cacheDirectory;
+  const offline = isRecognitionOffline();
+  if (opts?.background && !opts.background()) return '';
+  let embedded: string | null = null;
+  if (!offline && !opts?.renderSource) {
+    try { embedded = await getMarkablePdfPageText(uri, page); } catch { /* Text extraction is optional. */ }
+  }
+  if (opts?.background && !opts.background()) return '';
+  const request = pdfOcrRequest(embedded);
   return cachedPdfPage(opts?.digest ?? '', page, !!opts?.fresh, {
     read: async (key) => {
       if (!dir) return null;
@@ -104,19 +113,21 @@ export function ocrPdfPage(uri: string, page: number, opts?: { fresh?: boolean; 
       return isRecognitionOffline() ? honorStalePdfTextOffline(raw) : raw;
     },
     write: (key, value) => dir ? FileSystem.writeAsStringAsync(dir + key, value) : Promise.resolve(),
-  }, identity => recognizePdfPage(uri, page, { ...opts, identity }), {
+  }, identity => recognizePdfPage(uri, page, { ...opts, identity, prompt: request.prompt }), {
     lookup: (identity) => {
       if (isRecognitionOffline()) return Promise.reject(new OfflineModeError());
-      return lookupPage(identity);
+      return lookupPage(identity, request.prompt);
     },
     background: opts?.background,
+    cacheRevision: offline && !opts?.renderSource ? 'v2-embedded' : request.cacheRevision,
+    allowLegacyOfflineCache: offline && !opts?.renderSource,
   });
 }
 
 async function recognizePdfPage(
   uri: string,
   page: number,
-  opts?: { fresh?: boolean; identity?: PdfOcrIdentity; background?: () => boolean; renderSource?: SourcePageRaster },
+  opts?: { fresh?: boolean; identity?: PdfOcrIdentity; prompt?: string; background?: () => boolean; renderSource?: SourcePageRaster },
 ): Promise<string> {
   if (isRecognitionOffline()) throw new OfflineModeError();
   const started = Date.now();
@@ -153,7 +164,7 @@ async function recognizePdfPage(
       body: JSON.stringify({
         image: payload,
         ...opts?.identity,
-        prompt: IMAGE_OCR_PROMPT,
+        prompt: opts?.prompt ?? IMAGE_OCR_PROMPT,
         // Re-recognize: ask again and replace the cached answer, so the
         // corrected page stays corrected on the next open.
         ...(opts?.fresh ? { refresh: true } : {}),
@@ -203,7 +214,7 @@ export async function renderPdfCover(uri: string, id: string): Promise<string | 
 }
 
 
-async function lookupPage(identity: PdfOcrIdentity) {
+async function lookupPage(identity: PdfOcrIdentity, prompt: string) {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 8000);
   try {
@@ -214,7 +225,7 @@ async function lookupPage(identity: PdfOcrIdentity) {
       });
       if (!res.ok) throw new Error('PDF lookup HTTP ' + res.status);
       return res.json();
-    });
+    }, prompt);
     log('[LP Mobile] PDF server cache', { page: identity.pdf_page, hit: md !== null });
     return md;
   } finally {
