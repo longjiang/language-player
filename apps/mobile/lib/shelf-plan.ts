@@ -157,6 +157,7 @@ export interface ShelfCompletePayload {
   fileName?: string;
   bookTitle?: string;
   publicationYear?: number;
+  pdfPageCount?: number;
   kind: ShelfKind;
   mime: string;
   total: number;
@@ -172,6 +173,7 @@ export function buildShelfCompletePayload(input: {
   fileName?: string;
   bookTitle?: string;
   publicationYear?: number;
+  pdfPageCount?: number;
   kind: ShelfKind;
   mime: string;
   total: number;
@@ -196,6 +198,7 @@ export function buildShelfCompletePayload(input: {
     ...(input.fileName ? { fileName: input.fileName } : {}),
     ...(input.bookTitle ? { bookTitle: input.bookTitle } : {}),
     ...(input.publicationYear ? { publicationYear: input.publicationYear } : {}),
+    ...(input.kind === "ebook" && input.pdfPageCount ? { pdfPageCount: input.pdfPageCount } : {}),
     addedAt: input.addedAt ?? Date.now(),
   };
 }
@@ -206,6 +209,7 @@ export interface ShelfMetadataPayload {
   fileName?: string;
   bookTitle?: string;
   publicationYear?: number;
+  pdfPageCount?: number;
   kind: ShelfKind;
   title?: string;
   author?: string;
@@ -217,6 +221,7 @@ export function buildShelfMetadataPayload(input: {
   fileName?: string;
   bookTitle?: string;
   publicationYear?: number;
+  pdfPageCount?: number;
   kind: ShelfKind;
   title?: string;
   author?: string;
@@ -227,6 +232,7 @@ export function buildShelfMetadataPayload(input: {
   if (input.fileName) payload.fileName = input.fileName;
   if (input.bookTitle) payload.bookTitle = input.bookTitle;
   if (input.publicationYear) payload.publicationYear = input.publicationYear;
+  if (input.kind === "ebook" && input.pdfPageCount) payload.pdfPageCount = input.pdfPageCount;
   if (input.title !== undefined) payload.title = input.title;
   if (input.author !== undefined) payload.author = input.author;
   if (input.ocrMarkdown !== undefined) payload.ocrMarkdown = input.ocrMarkdown;

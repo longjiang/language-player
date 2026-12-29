@@ -9,7 +9,7 @@ import type { ShelfItem } from '@langplayer/shared';
 
 vi.mock('next-auth/react', () => ({ useSession: () => ({ status: 'authenticated', data: { user: { id: 'fixture-owner' } } }) }));
 vi.mock('@/lib/shelf-sync', () => ({ bookCoverUrl: vi.fn(async () => '/preview.jpg') }));
-vi.mock('@/hooks/use-t', () => ({ useT: () => (key: string, values?: { count?: number; limit?: number }) => key === 'msg.epub_shelf_quota_count' ? `${values?.count} / ${values?.limit}` : key }));
+vi.mock('@/hooks/use-t', () => ({ useT: () => (key: string, values?: { count?: number; limit?: number }) => key === 'msg.epub_shelf_quota_count' ? `${values?.count} / ${values?.limit}` : key === 'msg.pdf_page_count' ? `${values?.count} pages` : key }));
 vi.mock('next-intl', () => ({ useLocale: () => 'en' }));
 vi.mock('@/lib/language-data', () => ({
   displayLanguageName: () => 'Français',
@@ -99,6 +99,19 @@ describe('EpubBookshelf — online-only items', () => {
     const badges = [...container.querySelectorAll('[data-testid="pdf-cover-badge"]')];
     expect(badges).toHaveLength(2);
     expect(badges.every(badge => badge.classList.contains('top-1') && badge.classList.contains('right-1'))).toBe(true);
+  });
+
+  it('shows actual PDF counts and combines cloud availability on one line', () => {
+    renderShelf({
+      books: [
+        localBook({ format: 'pdf', fileName: 'a.pdf', pdfPageCount: 40 }),
+        localBook({ id: 'c'.repeat(64), fileName: 'b.epub', pdfPageCount: 99 }),
+      ],
+      remoteBooks: [shelfItem({ mime: 'application/pdf', pdfPageCount: 120 })],
+    });
+    expect(screen.getByTestId('book-page-count').textContent).toBe('40 pages');
+    expect(screen.getByTestId('book-availability-line').textContent).toBe('120 pages · msg.online_only');
+    expect(screen.queryByText('99 pages')).toBeNull();
   });
 
   it('still shows the empty state when there is nothing at all', () => {

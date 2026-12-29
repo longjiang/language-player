@@ -148,6 +148,7 @@ export async function uploadShelfFile(input: {
   fileName?: string;
   bookTitle?: string;
   publicationYear?: number;
+  pdfPageCount?: number;
   kind: ShelfKind;
   sha256: string;
   mime: string;
@@ -220,7 +221,7 @@ export async function uploadShelfFile(input: {
         title: input.title,
         fileName: input.fileName,
         bookTitle: input.bookTitle,
-        publicationYear: input.publicationYear,
+        publicationYear: input.publicationYear, pdfPageCount: input.pdfPageCount,
         author: input.author,
         ocrMarkdown: input.ocrMarkdown,
         addedAt: input.addedAt,
@@ -362,7 +363,7 @@ export async function touchShelfItem(
 export async function updateShelfMetadata(
   sha256: string,
   kind: ShelfKind,
-  fields: { title?: string; author?: string; ocrMarkdown?: string; fileName?: string; bookTitle?: string; publicationYear?: number },
+  fields: { title?: string; author?: string; ocrMarkdown?: string; fileName?: string; bookTitle?: string; publicationYear?: number; pdfPageCount?: number },
 ): Promise<{ item: ShelfItem }> {
   return shelfJson<{ item: ShelfItem }>(`/books/${sha256}`, {
     method: 'PUT',

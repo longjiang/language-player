@@ -149,6 +149,13 @@ describe('request payloads', () => {
     expect(payload.ocrMarkdown).toBe('# Title\n\nbody');
   });
 
+  it('sends known PDF page counts, without clearing unknown counts', () => {
+    expect(buildShelfCompletePayload({ kind: 'ebook', mime: 'application/pdf', total: 1, byteSize: 10, l2: 'es', pdfPageCount: 40 }).pdfPageCount).toBe(40);
+    expect(buildShelfMetadataPayload({ kind: 'ebook', pdfPageCount: 40 })).toEqual({ kind: 'ebook', pdfPageCount: 40 });
+    expect(buildShelfMetadataPayload({ kind: 'ebook' })).toEqual({ kind: 'ebook' });
+    expect(buildShelfMetadataPayload({ kind: 'image', pdfPageCount: 40 })).toEqual({ kind: 'image' });
+  });
+
   it('sends only the metadata fields that are changing', () => {
     expect(buildShelfMetadataPayload({ kind: 'ebook', lastOpenedAt: 42 })).toEqual({
       kind: 'ebook',

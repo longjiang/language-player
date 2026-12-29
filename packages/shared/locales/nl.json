@@ -1622,6 +1622,7 @@
         "paypal_available": "PayPal is ook beschikbaar voor levenslange aankopen.",
         "pdf_gloss_offset_desc": "Verplaatst de glosse of uitspraakgids boven opgeslagen woorden. Negatieve waarden verplaatsen die omlaag, positieve omhoog. Het percentage is gebaseerd op de hoogte van het woord.",
         "pdf_page": "Pagina {page}",
+        "pdf_page_count": "{count, plural, one {# pagina} other {# pagina’s}}",
         "pdf_tap_page_hint": "Tik op een pagina om deze met AI te converteren en te lezen.",
         "pdf_underline_offset_desc": "Verplaatst de onderstreping van opgeslagen woorden. Negatieve waarden verplaatsen die omlaag, positieve omhoog. Het percentage is gebaseerd op de hoogte van het woord.",
         "pending_changes": "{count} in behandeling",

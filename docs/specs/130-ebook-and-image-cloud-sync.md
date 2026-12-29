@@ -1054,6 +1054,19 @@ The compact dashboard Books widget shows only a smaller two-line title caption
 below each cover, without author or year. The full bookshelf retains its complete
 byline. Reading progress and PDF badges stay on the cover.
 
+### Synced PDF source-page count (2026-12-28)
+
+An optional positive integer `pdfPageCount` (database
+`user_book_files.pdf_page_count`) is PDF-only shelf metadata, distinct from
+reading progress. Store the parser-derived count on import/open and propagate
+it through existing owner-scoped upload/metadata and shelf responses. A
+missing or null count from an older client must not erase a known count.
+A separate nullable additive migration leaves legacy bibliographic fields,
+shelf identity, progress, file bytes, and permissions unchanged. Clients
+without the new backend still display locally known counts. Remote cards
+use the stored count without downloading any PDF; unknown counts are omitted.
+See SPEC-089 for full-shelf presentation and lazy enrichment.
+
 ### Native online-only image preview retention
 
 [SPEC-090 — persistent native gallery previews](090-image-reader.md#2026-12-25--owner-approved-persistent-native-gallery-previews) governs a separate private owner/SHA-scoped, bounded byte cache for the stored downscaled image. It does not change online-only availability; an explicit open may reuse the SHA-verified bytes in the existing local gallery workflow. Web and server storage/token semantics are unchanged.

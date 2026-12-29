@@ -1669,6 +1669,7 @@
         "paypal_available": "PayPal is also available for lifetime purchases.",
         "pdf_gloss_offset_desc": "Move the gloss or phonetic guide above saved words. Negative values move it down; positive values move it up. The percentage is relative to word height.",
         "pdf_page": "Page {page}",
+        "pdf_page_count": "{count, plural, one {# page} other {# pages}}",
         "pdf_tap_page_hint": "Tap a page to convert it with AI and read it.",
         "pdf_underline_offset_desc": "Move the underline beneath saved words. Negative values move it down; positive values move it up. The percentage is relative to word height.",
         "pending_changes": "{count} pending",

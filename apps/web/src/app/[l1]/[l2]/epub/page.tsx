@@ -693,7 +693,7 @@ export default function EpubPage() {
             if (!bytes) throw new Error('Missing local book');
             const result = await shelf.syncImportedBook({
               newImport: true, sha256, bytes, fileName: name, l2: l2.code, onProgress,
-              bookTitle: added.title, author: added.author, publicationYear: added.publicationYear,
+              bookTitle: added.title, author: added.author, publicationYear: added.publicationYear, pdfPageCount: added.pdfPageCount,
               addedAt: card.addedAt,
               mime: /\.pdf$/i.test(name) ? 'application/pdf' : 'application/epub+zip',
             });
@@ -922,7 +922,7 @@ export default function EpubPage() {
           sha256: candidate.id,
           bytes: stored.data,
           fileName: stored.meta.fileName || candidate.name,
-          bookTitle: stored.meta.bookTitle, author: stored.meta.author ?? undefined, publicationYear: stored.meta.publicationYear,
+          bookTitle: stored.meta.bookTitle, author: stored.meta.author ?? undefined, publicationYear: stored.meta.publicationYear, pdfPageCount: stored.meta.pdfPageCount,
           l2: candidate.l2,
           mime: book?.format === 'pdf' ? 'application/pdf' : 'application/epub+zip',
         });
@@ -971,11 +971,12 @@ export default function EpubPage() {
         const bookTitle = !row.bookTitle ? book.bookTitle : undefined;
         const author = !row.author ? book.author ?? undefined : undefined;
         const publicationYear = row.publicationYear == null ? book.publicationYear : undefined;
-        if (!bookTitle && !author && !publicationYear) continue;
-        const key = JSON.stringify([book.id, bookTitle, author, publicationYear]);
+        const pdfPageCount = row.pdfPageCount === null && book.format === 'pdf' ? book.pdfPageCount ?? undefined : undefined;
+        if (!bookTitle && !author && !publicationYear && !pdfPageCount) continue;
+        const key = JSON.stringify([book.id, bookTitle, author, publicationYear, pdfPageCount]);
         if (bibliographyAttempts.current.has(key)) continue;
         bibliographyAttempts.current.add(key);
-        await updateShelfMetadata(book.id, 'ebook', { bookTitle, author, publicationYear }).catch(() => {
+        await updateShelfMetadata(book.id, 'ebook', { bookTitle, author, publicationYear, pdfPageCount }).catch(() => {
           bibliographyAttempts.current.delete(key);
         });
       }

@@ -65,9 +65,19 @@ export function isPdfShelfBook({ format, mime, fileName }: {
   return !format && !mime && /\.pdf$/i.test(fileName ?? '');
 }
 
+/** Only actual positive PDF counts are presented; unknown/EPUB counts are omitted. */
+export function pdfShelfPageCount(book: Parameters<typeof isPdfShelfBook>[0] & { pdfPageCount?: number | null }): number | null {
+  const count = book.pdfPageCount;
+  return isPdfShelfBook(book) && typeof count === 'number' && Number.isInteger(count) && count > 0 && count <= 2147483647 ? count : null;
+}
+
+export function bookShelfAvailabilityLine(pageCountLabel: string | null, onlineOnlyLabel: string | null): string {
+  return [pageCountLabel, onlineOnlyLabel].filter(Boolean).join(' · ');
+}
+
 /** Account membership and metadata come from Flask. Only the local library
  * can tell us which of those books actually have a copy on this device. */
-export function ebookShelf<T extends { id: string; fileName: string; language: string | null; coverUrl: string | null; bookTitle?: string | null; author?: string | null; publicationYear?: number | null }>(
+export function ebookShelf<T extends { id: string; fileName: string; language: string | null; coverUrl: string | null; bookTitle?: string | null; author?: string | null; publicationYear?: number | null; pdfPageCount?: number | null }>(
   books: readonly T[],
   items: readonly ShelfItem[],
   accountLoaded: boolean,
@@ -75,7 +85,7 @@ export function ebookShelf<T extends { id: string; fileName: string; language: s
   hashOf: (book: T) => string | undefined = book => book.id,
 ) {
   const live = new Map(items.filter(row => row.kind === 'ebook').map(row => [row.sha256, row]));
-  const local: (T & { coverFileId?: string | null; bookTitle?: string | null; author?: string | null; publicationYear?: number | null })[] = [];
+  const local: (T & { coverFileId?: string | null; bookTitle?: string | null; author?: string | null; publicationYear?: number | null; pdfPageCount?: number | null })[] = [];
   const missingCovers: { sha256: string; uri: string }[] = [];
   const seen = new Set<string>();
   for (const book of books) {
@@ -103,6 +113,7 @@ export function ebookShelf<T extends { id: string; fileName: string; language: s
       bookTitle: row.bookTitle || book.bookTitle,
       author: row.author || book.author,
       publicationYear: row.publicationYear ?? book.publicationYear,
+      pdfPageCount: row.pdfPageCount ?? book.pdfPageCount,
     });
   }
   return { local, missingCovers, remote: Array.from(live.values()) };

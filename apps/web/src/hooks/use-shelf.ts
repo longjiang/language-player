@@ -83,6 +83,7 @@ export interface UseShelfResult {
     bookTitle?: string | null;
     author?: string;
     publicationYear?: number | null;
+    pdfPageCount?: number | null;
     addedAt?: number;
     onProgress?: (fraction: number) => void;
   }) => Promise<{ ok: boolean; error?: string; quota?: ShelfQuota }>;
@@ -319,10 +320,11 @@ export function useShelf(watchBooks = false): UseShelfResult {
       bookTitle?: string | null;
       author?: string;
       publicationYear?: number | null;
+      pdfPageCount?: number | null;
       addedAt?: number;
       onProgress?: (fraction: number) => void;
     }): Promise<{ ok: boolean; error?: string; quota?: ShelfQuota }> => {
-      const { sha256, bytes, fileName, l2: bookL2, mime, title, bookTitle, author, publicationYear, addedAt, onProgress } = input;
+      const { sha256, bytes, fileName, l2: bookL2, mime, title, bookTitle, author, publicationYear, pdfPageCount, addedAt, onProgress } = input;
       let serverLimit: number | undefined;
       try {
         onProgress?.(0);
@@ -344,8 +346,8 @@ export function useShelf(watchBooks = false): UseShelfResult {
           log('[LP Web] Shelf: import reconciled with an existing item', {
             sha256: sha256.slice(0, 12),
           });
-          if (bookTitle || author || publicationYear) {
-            await updateShelfMetadata(sha256, 'ebook', { fileName, bookTitle, author, publicationYear }).catch(() => undefined);
+          if (bookTitle || author || publicationYear || pdfPageCount) {
+            await updateShelfMetadata(sha256, 'ebook', { fileName, bookTitle, author, publicationYear, pdfPageCount }).catch(() => undefined);
           }
           await refresh();
           onProgress?.(1);
@@ -358,7 +360,7 @@ export function useShelf(watchBooks = false): UseShelfResult {
           bytes: new Blob([bytes], { type: mime }),
           l2: bookL2,
           title: title ?? fileName.replace(/\.[^.]+$/, ''),
-          fileName, bookTitle, author, publicationYear,
+          fileName, bookTitle, author, publicationYear, pdfPageCount,
           addedAt,
           onProgress,
         });
@@ -427,6 +429,7 @@ export function useShelf(watchBooks = false): UseShelfResult {
       bookTitle?: string | null;
       author?: string;
       publicationYear?: number | null;
+      pdfPageCount?: number | null;
       addedAt?: number;
       onProgress?: (fraction: number) => void;
     }): Promise<{ ok: boolean; error?: string; quota?: ShelfQuota }> => {
@@ -476,7 +479,7 @@ export function useShelf(watchBooks = false): UseShelfResult {
           sha256,
           bytes: stored.data,
           fileName: meta.fileName,
-          bookTitle: meta.bookTitle, author: meta.author ?? undefined, publicationYear: meta.publicationYear,
+          bookTitle: meta.bookTitle, author: meta.author ?? undefined, publicationYear: meta.publicationYear, pdfPageCount: meta.pdfPageCount,
           l2: meta.language ?? '',
           mime: meta.format === 'pdf' ? 'application/pdf' : 'application/epub+zip',
           addedAt: meta.addedAt,
@@ -671,7 +674,7 @@ export function useShelf(watchBooks = false): UseShelfResult {
         setDownloadProgress((prev) => ({ ...prev, [item.sha256]: 0.8 }));
         await saveEpub(item.sha256, bytes, {
           id: item.sha256,
-          bookTitle: item.bookTitle, author: item.author, publicationYear: item.publicationYear,
+          bookTitle: item.bookTitle, author: item.author, publicationYear: item.publicationYear, pdfPageCount: item.pdfPageCount ?? undefined,
           fileName: item.fileName || item.title || `${item.sha256.slice(0, 8)}.${item.mime === 'application/pdf' ? 'pdf' : 'epub'}`,
           format: item.mime === 'application/pdf' ? 'pdf' : 'epub',
           ...(item.mime === 'application/pdf' ? { lastReadAt: 0 } : {}),

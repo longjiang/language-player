@@ -1622,6 +1622,7 @@
         "paypal_available": "PayPal juga tersedia untuk pembelian seumur hidup.",
         "pdf_gloss_offset_desc": "Geser glosa atau panduan pelafalan di atas kata tersimpan. Nilai negatif menggesernya ke bawah, nilai positif ke atas. Persentase dihitung dari tinggi kata.",
         "pdf_page": "Halaman {page}",
+        "pdf_page_count": "{count} halaman",
         "pdf_tap_page_hint": "Ketuk halaman untuk mengubahnya dengan AI dan membacanya.",
         "pdf_underline_offset_desc": "Geser garis bawah kata tersimpan. Nilai negatif menggesernya ke bawah, nilai positif ke atas. Persentase dihitung dari tinggi kata.",
         "pending_changes": "{count} menunggu",

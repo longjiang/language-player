@@ -1,4 +1,4 @@
-import { bookShelfNameMatches, bookShelfRows, createBookImports, importStatus, type BookImport } from './ebook-shelf';
+import { ebookShelf, pdfShelfPageCount, bookShelfAvailabilityLine, bookShelfNameMatches, bookShelfRows, createBookImports, importStatus, type BookImport } from './ebook-shelf';
 import { describe, expect, it } from 'vitest';
 import { admitImage, dashboardShelfImageId, dashboardShelfImageSha, firstDashboardShelfImage, isImageUnsynced, newestLastOpened, remoteShelfItems, shelfSurfaceHasContent, sortByAddedAt } from './constants';
 
@@ -236,5 +236,27 @@ describe('bookShelfNameMatches', () => {
     expect(bookShelfNameMatches('1991 Winter - Diego.pdf', 'Villalpando')).toBe(false);
     expect(bookShelfNameMatches(null, 'missing')).toBe(false);
     expect(bookShelfNameMatches(null, '  ')).toBe(true);
+  });
+});
+
+
+describe('PDF page counts', () => {
+  it('does not mistake EPUB, invalid or missing counts for PDF source pages', () => {
+    expect(pdfShelfPageCount({ format: 'pdf', pdfPageCount: 40 })).toBe(40);
+    expect(pdfShelfPageCount({ mime: 'application/pdf', pdfPageCount: 1 })).toBe(1);
+    expect(pdfShelfPageCount({ format: 'epub', pdfPageCount: 40 })).toBeNull();
+    expect(pdfShelfPageCount({ format: 'pdf', pdfPageCount: 0 })).toBeNull();
+    expect(pdfShelfPageCount({ format: 'pdf', pdfPageCount: 1.5 })).toBeNull();
+    expect(pdfShelfPageCount({ format: 'pdf' })).toBeNull();
+    expect(bookShelfAvailabilityLine('40 pages', 'Online only')).toBe('40 pages · Online only');
+    expect(bookShelfAvailabilityLine(null, 'Online only')).toBe('Online only');
+  });
+
+  it('prefers cloud count but never loses a locally known count when old server omits it', () => {
+    const local = { id: 'hash', fileName: 'file.pdf', format: 'pdf', language: 'es', coverUrl: null, pdfPageCount: 40 };
+    const cloud = { kind: 'ebook', sha256: 'hash', title: 'file.pdf', l2: 'es', mime: 'application/pdf' } as import('./constants').ShelfItem;
+    expect(ebookShelf([local], [cloud], true, () => true).local[0]?.pdfPageCount).toBe(40);
+    expect(ebookShelf([local], [{ ...cloud, pdfPageCount: 42 }], true, () => true).local[0]?.pdfPageCount).toBe(42);
+    expect(ebookShelf([], [{ ...cloud, pdfPageCount: 42 }], true, () => false).remote[0]?.pdfPageCount).toBe(42);
   });
 });

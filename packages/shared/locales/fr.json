@@ -1622,6 +1622,7 @@
         "paypal_available": "PayPal est également disponible pour les achats à vie.",
         "pdf_gloss_offset_desc": "Déplace la glose ou le guide phonétique au-dessus des mots enregistrés. Les valeurs négatives le descendent et les valeurs positives le remontent. Le pourcentage est relatif à la hauteur du mot.",
         "pdf_page": "Page {page}",
+        "pdf_page_count": "{count, plural, one {# page} other {# pages}}",
         "pdf_tap_page_hint": "Touchez une page pour la convertir avec l'IA et la lire.",
         "pdf_underline_offset_desc": "Déplace le soulignement des mots enregistrés. Les valeurs négatives le descendent et les valeurs positives le remontent. Le pourcentage est relatif à la hauteur du mot.",
         "pending_changes": "{count} en attente",

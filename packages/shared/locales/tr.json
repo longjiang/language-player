@@ -1622,6 +1622,7 @@
         "paypal_available": "PayPal, ömür boyu satın alımlar için de mevcuttur.",
         "pdf_gloss_offset_desc": "Kaydedilen sözcüklerin üstündeki açıklamayı veya telaffuz rehberini kaydırır. Negatif değerler aşağı, pozitif değerler yukarı kaydırır. Yüzde, sözcük yüksekliğine göredir.",
         "pdf_page": "Sayfa {page}",
+        "pdf_page_count": "{count} sayfa",
         "pdf_tap_page_hint": "Bir sayfaya dokunarak yapay zekâyla dönüştürün ve okuyun.",
         "pdf_underline_offset_desc": "Kaydedilen sözcüklerin alt çizgisini kaydırır. Negatif değerler aşağı, pozitif değerler yukarı kaydırır. Yüzde, sözcük yüksekliğine göredir.",
         "pending_changes": "{count} bekleyen",

@@ -1622,6 +1622,7 @@
         "paypal_available": "ライフタイム購入ではPayPayもご利用いただけます。",
         "pdf_gloss_offset_desc": "保存した単語の上の注釈や発音ガイドを移動します。負の値で下に、正の値で上に移動します。割合は単語の高さが基準です。",
         "pdf_page": "{page}ページ",
+        "pdf_page_count": "{count} ページ",
         "pdf_tap_page_hint": "ページをタップするとAIで変換して読めます。",
         "pdf_underline_offset_desc": "保存した単語の下線を移動します。負の値で下に、正の値で上に移動します。割合は単語の高さが基準です。",
         "pending_changes": "{count} 件保留中",

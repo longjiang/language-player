@@ -443,6 +443,8 @@ export interface ShelfItem {
   fileName?: string | null;
   bookTitle?: string | null;
   publicationYear?: number | null;
+  /** Actual number of PDF source pages, not reading progress. */
+  pdfPageCount?: number | null;
   /** Images only: the OCR text, so another device need not re-run /vision. */
   ocrMarkdown: string | null;
   byteSize: number;

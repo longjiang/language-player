@@ -286,10 +286,10 @@ export async function readPdfPageWords(data: ArrayBuffer, pageNumber: number, lo
   }
 }
 
-export async function pdfBibliographicInfo(data: ArrayBuffer): Promise<{ bookTitle?: string; author?: string }> {
+export async function pdfBibliographicInfo(data: ArrayBuffer): Promise<{ bookTitle?: string; author?: string; pdfPageCount: number }> {
   const doc = await openDoc(data);
   try {
     const info = (await doc.getMetadata().catch(() => null))?.info as { Title?: string; Author?: string } | undefined;
-    return { bookTitle: info?.Title?.trim() || undefined, author: info?.Author?.trim() || undefined };
+    return { bookTitle: info?.Title?.trim() || undefined, author: info?.Author?.trim() || undefined, pdfPageCount: doc.numPages };
   } finally { void doc.destroy(); }
 }

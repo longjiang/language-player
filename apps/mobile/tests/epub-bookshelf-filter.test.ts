@@ -5,6 +5,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 
 const covers = vi.hoisted(() => ({
   renderTiles: false,
+  renderLocal: false,
   show: (_keys: string[]) => {},
 }));
 vi.mock('react-native', () => {
@@ -25,7 +26,7 @@ vi.mock('react-native', () => {
       covers.show = keys => onViewableItemsChanged({viewableItems: data.filter(item => keys.includes(item.key)).map(item => ({item}))});
       return React.createElement('div', null, ListHeaderComponent, data.map(item =>
         React.createElement('div', {key: item.key, 'data-testid': item.key},
-          covers.renderTiles && item.type === 'remote' ? renderItem({item}) : item.key)));
+          ((covers.renderTiles && item.type === 'remote') || (covers.renderLocal && item.type === 'local')) ? renderItem({item}) : item.key)));
     },
   };
 });
@@ -44,7 +45,7 @@ vi.mock('@/components/ui/menu-view', () => ({
 }));
 vi.mock('@/components/ui/pressable', () => ({ Pressable: ({children}: {children?: React.ReactNode}) => covers.renderTiles ? React.createElement('div', null, children) : null }));
 vi.mock('@/components/ui/button', () => ({ Button: () => null, buttonTextClass: () => '' }));
-vi.mock('@/hooks/use-t', () => ({ useT: () => (key: string) => key }));
+vi.mock('@/hooks/use-t', () => ({ useT: () => (key: string, values?: { count?: number }) => key === 'msg.pdf_page_count' ? `${values?.count} pages` : key }));
 vi.mock('@/hooks/use-responsive', () => ({ useResponsive: () => ({ width: 820 }) }));
 vi.mock('@langplayer/utils', () => ({ baseCode: (code: string) => code.split('-')[0], BOOK_IMPORT_FORMATS: ['epub', 'pdf'] }));
 vi.mock('@langplayer/shared', () => import('../../../packages/shared/src/ebook-shelf'));
@@ -74,9 +75,28 @@ function open(overrides: Partial<Props> = {}) {
   }));
   return screen.getByLabelText('placeholder.filter_books_metadata');
 }
-afterEach(() => {cleanup(); covers.renderTiles = false; vi.mocked(getBookCover).mockReset();});
+afterEach(() => {cleanup(); covers.renderTiles = false; covers.renderLocal = false; vi.mocked(getBookCover).mockReset();});
 
 describe('native ebook shelf filtering', () => {
+  it('combines PDF source pages with online-only and omits unknown/non-PDF counts', () => {
+    covers.renderTiles = true;
+    covers.renderLocal = true;
+    open({
+      books: [
+        { ...localBooks[0], format: 'pdf', fileName: 'a.pdf', pdfPageCount: 40 },
+        { ...localBooks[1], pdfPageCount: 99 },
+      ],
+      remoteBooks: [
+        { ...remoteBooks![0]!, mime: 'application/pdf', pdfPageCount: 120 },
+        { ...remoteBooks![1]!, mime: 'application/pdf' },
+      ],
+    });
+    expect(screen.getByText('40 pages')).toBeTruthy();
+    expect(screen.getByText('120 pages · msg.online_only')).toBeTruthy();
+    expect(screen.getByText('msg.online_only')).toBeTruthy();
+    expect(screen.queryByText('99 pages')).toBeNull();
+  });
+
   it('retains a remote-only match and excludes unrelated, foreign and image rows', () => {
     const input = open();
     fireEvent.change(input, { target: { value: '  DIEGO ' } });

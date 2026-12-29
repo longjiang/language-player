@@ -53,6 +53,8 @@ export interface EpubMeta {
   author: string;
   bookTitle?: string | null;
   publicationYear?: number | null;
+  /** Actual number of PDF source pages, not reading progress. */
+  pdfPageCount?: number | null;
   /** Last reading position in the whole-book block stream. */
   lastLocation: BookLocation | null;
   /** Last reading position in the portable (web/mobile-neutral) shape. Kept

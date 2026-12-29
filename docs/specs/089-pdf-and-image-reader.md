@@ -20,6 +20,20 @@ identify PDFs; legacy local files and provisional imports can fall back
 to the filename extension. Keep the badge when using saved dashboard
 previews offline. Do not badge EPUBs or change cover controls or progress.
 
+### PDF page count on the full bookshelf
+
+Web and mobile display a localized, positive PDF source-page count beneath
+the title/byline when known. For online-only cards, combine the count and
+availability in one muted line (e.g. `40 pages · Online only`). Unavailable
+counts are omitted, never estimated from reading progress. EPUBs and the
+compact dashboard widget are unchanged. Downloading, retry and progress
+behavior are preserved.
+
+Capture the actual count from the existing PDF parser at import and open;
+store it with local metadata, and sync it via the optional `pdfPageCount`
+shelf field (SPEC-130). Older PDFs learn their count when opened; do not
+download or parse books simply to display the shelf.
+
 ## Source navigation (2026-12-14)
 
 On mobile and web, each PDF page occupies one vertically scrollable

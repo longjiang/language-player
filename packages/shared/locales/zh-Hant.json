@@ -1605,6 +1605,7 @@
         "paypal_available": "終身方案也可使用 PayPal 付款。",
         "pdf_gloss_offset_desc": "調整已收藏詞語上方的註解或注音。負值下移，正值上移。百分比以詞語高度為基準。",
         "pdf_page": "第{page}頁",
+        "pdf_page_count": "{count} 頁",
         "pdf_tap_page_hint": "點擊頁面，用AI轉換後閱讀。",
         "pdf_underline_offset_desc": "調整已收藏詞語下方的底線。負值下移，正值上移。百分比以詞語高度為基準。",
         "pending_changes": "{count} 項待處理",

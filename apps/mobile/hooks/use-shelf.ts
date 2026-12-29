@@ -111,6 +111,7 @@ export interface UseShelfResult {
     bookTitle?: string;
     author?: string;
     publicationYear?: number;
+    pdfPageCount?: number;
     onProgress?: (fraction: number) => void;
   }) => Promise<SyncResult>;
   /**
@@ -291,6 +292,7 @@ export function useShelf(booksOnly = false): UseShelfResult {
       bookTitle?: string;
       author?: string;
       publicationYear?: number;
+      pdfPageCount?: number;
       onProgress?: (fraction: number) => void;
     }): Promise<SyncResult> => {
       const { fileUri, fileName, l2: bookL2, mime = EBOOK_MIME, title, onProgress } = input;
@@ -313,6 +315,9 @@ export function useShelf(booksOnly = false): UseShelfResult {
         });
         serverLimit = init.limit;
         if (init.duplicate) {
+          if (init.item?.pdfPageCount === null && input.pdfPageCount) {
+            await updateShelfMetadata(sha256, "ebook", { pdfPageCount: input.pdfPageCount }).catch(() => undefined);
+          }
           // The same book is already on the shelf: nothing to upload, and the
           // local copy makes it available offline on this device.
           markAvailable(sha256, true);
@@ -328,7 +333,7 @@ export function useShelf(booksOnly = false): UseShelfResult {
           bytes,
           l2: bookL2,
           title: fileName.replace(/\.[^.]+$/, ''),
-          fileName, bookTitle: input.bookTitle, author: input.author, publicationYear: input.publicationYear,
+          fileName, bookTitle: input.bookTitle, author: input.author, publicationYear: input.publicationYear, pdfPageCount: input.pdfPageCount,
           onProgress,
         });
         markAvailable(sha256, true);
@@ -519,6 +524,7 @@ export function useShelf(booksOnly = false): UseShelfResult {
           bookTitle: item.bookTitle || declared?.title || null,
           author: item.author || declared?.author || "",
           publicationYear: item.publicationYear ?? declared?.publicationYear,
+          pdfPageCount: item.pdfPageCount ?? undefined,
           lastLocation: null,
           totalChars: 0,
           readChars: 0,

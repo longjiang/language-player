@@ -1,5 +1,5 @@
 import { useStudySurface } from '@/lib/study-time';
-import { listShelf } from '@/lib/shelf-sync';
+import { listShelf, updateShelfMetadata } from '@/lib/shelf-sync';
 import { getBookCover } from '@/lib/book-cover-cache';
 import { loadSavedSourceCandidates } from '@/lib/saved-source-candidates';
 import { resolveMobileDestination } from '@/lib/saved-source-navigation';
@@ -91,6 +91,35 @@ export default function EpubReaderScreen() {
     [epub.books, items, accountLoaded, isOffline],
   );
   useBookCovers(savedSource ? [] : missingCovers);
+  // Enrich the owner-scoped cloud shelf from already-known counts, including
+  // those learned during offline reading. Never download remote PDFs here.
+  const pageCountAttempts = useRef(new Set<string>());
+  useEffect(() => {
+    pageCountAttempts.current.clear();
+  }, [user?.id]);
+  useEffect(() => {
+    const owner = user?.id;
+    if (!owner || !accountLoaded || savedSource || isOfflineModeEnabled() || getConnectivity() === 'offline') return;
+    let cancelled = false;
+    void (async () => {
+      for (const book of epub.books) {
+        if (cancelled || ownerRef.current !== owner) break;
+        if (!book.bookId || !book.pdfPageCount || book.format !== 'pdf') continue;
+        const row = items.find(item => item.kind === 'ebook' && item.sha256 === book.bookId);
+        // Undefined means the current server does not support the field yet.
+        if (row?.pdfPageCount !== null) continue;
+        const key = JSON.stringify([owner, book.bookId, book.pdfPageCount]);
+        if (pageCountAttempts.current.has(key)) continue;
+        pageCountAttempts.current.add(key);
+        try {
+          await updateShelfMetadata(book.bookId, 'ebook', { pdfPageCount: book.pdfPageCount });
+        } catch {
+          pageCountAttempts.current.delete(key);
+        }
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [accountLoaded, epub.books, items, savedSource, user?.id]);
 
   // The tab stays mounted while other readers or devices change the shelf.
   const retryFailed = useRef(() => {});
@@ -581,7 +610,7 @@ export default function EpubReaderScreen() {
         fileName: book.fileName,
         l2: candidate.l2,
         title: book.fileName.replace(/\.[^.]+$/, ''),
-        bookTitle: book.bookTitle || undefined, author: book.author || undefined, publicationYear: book.publicationYear ?? undefined,
+        bookTitle: book.bookTitle || undefined, author: book.author || undefined, publicationYear: book.publicationYear ?? undefined, pdfPageCount: book.pdfPageCount ?? undefined,
       });
       if (!result.ok) {
         // A failed upload keeps the book: it was never in the removal list.

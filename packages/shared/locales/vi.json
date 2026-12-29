@@ -1622,6 +1622,7 @@
         "paypal_available": "PayPal cũng khả dụng cho các giao dịch mua trọn đời.",
         "pdf_gloss_offset_desc": "Di chuyển chú giải hoặc hướng dẫn phát âm phía trên từ đã lưu. Giá trị âm di chuyển xuống, giá trị dương di chuyển lên. Tỷ lệ phần trăm tính theo chiều cao của từ.",
         "pdf_page": "Trang {page}",
+        "pdf_page_count": "{count} trang",
         "pdf_tap_page_hint": "Chạm vào trang để chuyển đổi bằng AI và đọc.",
         "pdf_underline_offset_desc": "Di chuyển gạch chân dưới các từ đã lưu. Giá trị âm di chuyển xuống, giá trị dương di chuyển lên. Tỷ lệ phần trăm tính theo chiều cao của từ.",
         "pending_changes": "{count} đang chờ",

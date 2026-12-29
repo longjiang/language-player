@@ -298,6 +298,8 @@ export interface EpubMeta {
   bookTitle?: string | null;
   author?: string | null;
   publicationYear?: number | null;
+  /** Actual number of PDF source pages, not reading progress. */
+  pdfPageCount?: number | null;
   fileSize: number;
   /** Book container format. PDFs live on the same shelf with their first
    *  page as the cover; legacy entries default to 'epub'. */

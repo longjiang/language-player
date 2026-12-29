@@ -1605,6 +1605,7 @@
         "paypal_available": "终身版也支持 PayPal 支付。",
         "pdf_gloss_offset_desc": "调整已收藏词语上方的注释或注音。负值下移，正值上移。百分比以词语高度为基准。",
         "pdf_page": "第{page}页",
+        "pdf_page_count": "{count} 页",
         "pdf_tap_page_hint": "点击页面，用AI转换后阅读。",
         "pdf_underline_offset_desc": "调整已收藏词语下方的下划线。负值下移，正值上移。百分比以词语高度为基准。",
         "pending_changes": "{count} 项待处理",

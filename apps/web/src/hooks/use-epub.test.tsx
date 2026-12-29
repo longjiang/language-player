@@ -86,5 +86,6 @@ it('distinguishes a provisional PDF page count from actual metadata before sourc
     expect(result.current.pdfDoc).toMatchObject({pageCount:1,pageCountReady:false});
     await act(async()=>release({pageCount:85,outline:[]}));
     expect(result.current.pdfDoc).toMatchObject({pageCount:85,pageCountReady:true});
+    expect(mocks.update).toHaveBeenCalledWith(stored.id, expect.objectContaining({ pdfPageCount: 85 }));
   }finally{stored.meta.fileName=prior;}
 });

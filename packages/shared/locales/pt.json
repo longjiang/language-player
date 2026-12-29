@@ -1622,6 +1622,7 @@
         "paypal_available": "O PayPal também está disponível para compras vitalícias.",
         "pdf_gloss_offset_desc": "Move a glosa ou o guia fonético acima das palavras salvas. Valores negativos movem para baixo e positivos para cima. A porcentagem é relativa à altura da palavra.",
         "pdf_page": "Página {page}",
+        "pdf_page_count": "{count, plural, one {# página} other {# páginas}}",
         "pdf_tap_page_hint": "Toque em uma página para convertê-la com IA e lê-la.",
         "pdf_underline_offset_desc": "Move o sublinhado das palavras salvas. Valores negativos movem para baixo e positivos para cima. A porcentagem é relativa à altura da palavra.",
         "pending_changes": "{count} pendentes",

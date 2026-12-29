@@ -1622,6 +1622,7 @@
         "paypal_available": "평생 구매의 경우 PayPal도 사용 가능합니다.",
         "pdf_gloss_offset_desc": "저장한 단어 위의 주석이나 발음 안내를 이동합니다. 음수는 아래로, 양수는 위로 이동합니다. 백분율은 단어 높이를 기준으로 합니다.",
         "pdf_page": "{page}페이지",
+        "pdf_page_count": "{count}페이지",
         "pdf_tap_page_hint": "페이지를 탭하여 AI로 변환하고 읽으세요.",
         "pdf_underline_offset_desc": "저장한 단어의 밑줄을 이동합니다. 음수는 아래로, 양수는 위로 이동합니다. 백분율은 단어 높이를 기준으로 합니다.",
         "pending_changes": "{count}개 대기 중",

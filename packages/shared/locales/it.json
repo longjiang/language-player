@@ -1622,6 +1622,7 @@
         "paypal_available": "PayPal è disponibile anche per acquisti a vita.",
         "pdf_gloss_offset_desc": "Sposta la glossa o la guida fonetica sopra le parole salvate. I valori negativi la abbassano, quelli positivi la alzano. La percentuale è relativa all’altezza della parola.",
         "pdf_page": "Pagina {page}",
+        "pdf_page_count": "{count, plural, one {# pagina} other {# pagine}}",
         "pdf_tap_page_hint": "Tocca una pagina per convertirla con l'IA e leggerla.",
         "pdf_underline_offset_desc": "Sposta la sottolineatura delle parole salvate. I valori negativi la abbassano, quelli positivi la alzano. La percentuale è relativa all’altezza della parola.",
         "pending_changes": "{count} in sospeso",

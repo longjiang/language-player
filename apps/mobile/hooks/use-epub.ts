@@ -144,6 +144,7 @@ export interface ImportedBookUpload {
   bookTitle?: string;
   author?: string;
   publicationYear?: number;
+  pdfPageCount?: number;
   /** 0–1 fraction of the upload stage. */
   onProgress: (fraction: number) => void;
 }
@@ -607,7 +608,7 @@ export function useEpub(l2Code?: string, options?: UseEpubOptions): UseEpubRetur
         sha256: bookId ?? null, fileUri: libraryFileUri(id), fileName, l2,
         mime: book.format === 'pdf' ? 'application/pdf' : undefined,
         title: fileName.replace(/\.[^.]+$/, ''), bookTitle: book.bookTitle || undefined,
-        author: book.author || undefined, publicationYear: book.publicationYear ?? undefined, onProgress,
+        author: book.author || undefined, publicationYear: book.publicationYear ?? undefined, pdfPageCount: book.pdfPageCount ?? undefined, onProgress,
       });
       if (!result.ok) throw new Error(result.error);
       if (!retry) publishProgress();
@@ -810,6 +811,7 @@ export function useEpub(l2Code?: string, options?: UseEpubOptions): UseEpubRetur
             bookTitle: m?.title || pdfMeta?.title || null,
             author: m?.author || pdfMeta?.author || '',
             publicationYear: m?.publicationYear,
+            pdfPageCount: pdfMeta?.pageCount,
             lastLocation: null,
             // totalChars is only known after the full openEpubBook conversion;
             // it is filled in when the book is opened (openBook). Until then the
@@ -992,10 +994,11 @@ export function useEpub(l2Code?: string, options?: UseEpubOptions): UseEpubRetur
           setOpenFailureId(null);
           clearUnavailable(id);
           const openedAt = Date.now();
-          const patch = bibliographicPatch(meta, info);
+          const bibliography = bibliographicPatch(meta, info);
+          const patch = { ...bibliography, ...(!meta.pdfPageCount ? { pdfPageCount: info.pageCount } : {}) };
           await updateEpubMeta(id, { ...patch, lastReadAt: openedAt });
           setBooks(prev => prev.map((b) => (b.id === id ? { ...b, ...patch, lastReadAt: openedAt } : b)));
-          void backfillShelfBibliography(meta, patch);
+          void backfillShelfBibliography(meta, bibliography);
           if (l2Ref.current) {
             void setLastOpenBook(l2Ref.current, id).then(() => setLastOpenBookState(id));
           }

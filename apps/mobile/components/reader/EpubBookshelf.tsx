@@ -9,7 +9,7 @@ import { useT } from '@/hooks/use-t';
 import { useResponsive } from '@/hooks/use-responsive';
 import { baseCode, BOOK_IMPORT_FORMATS } from '@langplayer/utils';
 import { PdfCoverBadge } from "./PdfCoverBadge";
-import { bookBibliographicDisplay, bookBibliographicMatches, bookShelfRows, BOOK_SHELF_SORT_OPTIONS, sortedBookShelfRows, type BookShelfSort, importStatus, isPdfShelfBook, type BookImport, type ShelfItem } from '@langplayer/shared';
+import { bookBibliographicDisplay, bookBibliographicMatches, bookShelfRows, BOOK_SHELF_SORT_OPTIONS, sortedBookShelfRows, type BookShelfSort, importStatus, isPdfShelfBook, pdfShelfPageCount, bookShelfAvailabilityLine, type BookImport, type ShelfItem } from '@langplayer/shared';
 import { ICON_MUTED, ICON_DESTRUCTIVE, ICON_PRIMARY } from '@/lib/theme-colors';
 import { Button, buttonTextClass } from '@/components/ui/button';
 import { SearchBar } from '@/components/ui/search-bar';
@@ -294,6 +294,7 @@ export function EpubBookshelf({
       return <ImportingBookCard key={`import-${item.id}`} width={cardWidth} item={item} />;
     }
     const { book } = row;
+    const pageCount = pdfShelfPageCount(book);
     const bibliography = bookBibliographicDisplay({ ...book, fileName: book.fileName || t('msg.epub_unreadable_book'), bookTitle: book.bookTitle || book.title });
     const showCover = visibleKeys.has(`local-${book.id}`);
     const pct = book.totalChars > 0
@@ -375,6 +376,7 @@ export function EpubBookshelf({
               {bibliography.title}
             </Text>
             <BibliographicSubtitle {...bibliography} />
+            {pageCount !== null && <Text className="text-xs text-muted-foreground" numberOfLines={1}>{t('msg.pdf_page_count', { count: pageCount })}</Text>}
           </View>
           {book.unavailable ? (
             <Text className="mt-1 text-xs text-destructive" numberOfLines={2}>
@@ -460,6 +462,8 @@ export function EpubBookshelf({
   };
 
   const renderRemote = (item: ShelfItem) => {
+    const pageCount = pdfShelfPageCount(item);
+    const pageCountLabel = pageCount === null ? null : t('msg.pdf_page_count', { count: pageCount });
     const bibliography = bookBibliographicDisplay({ ...item, title: item.title || item.sha256.slice(0, 8) });
     const progress = downloadProgress?.[item.sha256];
     const busy = downloadingSha === item.sha256;
@@ -514,7 +518,7 @@ export function EpubBookshelf({
               </View>
             </View>
           ) : (
-            <Text className="mt-1 text-xs text-muted-foreground">{t('msg.online_only')}</Text>
+            <Text className="mt-1 text-xs text-muted-foreground" numberOfLines={1}>{bookShelfAvailabilityLine(pageCountLabel, t('msg.online_only'))}</Text>
           )}
         </Pressable>
 

@@ -12,7 +12,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Button } from '@/components/ui/button';
 import { ArrowDownUp, BookOpen, Check, Cloud, CloudDownload, Loader2, MoreVertical, RotateCw, Trash2, TriangleAlert, X } from 'lucide-react';
 import { PdfCoverBadge } from "./pdf-cover-badge";
-import { bookBibliographicDisplay, bookBibliographicByline, bookBibliographicMatches, BOOK_SHELF_SORT_OPTIONS, sortedBookShelfRows, type BookShelfSort, importStatus, isPdfShelfBook, type BookImport, type ShelfItem } from '@langplayer/shared';
+import { bookBibliographicDisplay, bookBibliographicByline, bookBibliographicMatches, BOOK_SHELF_SORT_OPTIONS, sortedBookShelfRows, type BookShelfSort, importStatus, isPdfShelfBook, pdfShelfPageCount, bookShelfAvailabilityLine, type BookImport, type ShelfItem } from '@langplayer/shared';
 import type { EpubSummary } from '@/lib/epub-store';
 import type { EpubUploadResult } from '@/components/reader/epub-upload';
 import type { EpubUnavailableKind } from '@/hooks/use-epub';
@@ -431,6 +431,8 @@ export function EpubBookshelf({
               if ('remote' in row) {
                 const item = row.remote;
               const bibliographic = bookBibliographicDisplay(item);
+              const pageCount = pdfShelfPageCount(item);
+              const pageCountLabel = pageCount === null ? null : t('msg.pdf_page_count', { count: pageCount });
               const displayName = bibliographic.title || item.fileId.slice(0, 8);
               const progress = downloadProgress?.[item.sha256];
               const busy = downloadingSha === item.sha256;
@@ -496,7 +498,7 @@ export function EpubBookshelf({
                       </span>
                     </span>
                   ) : (
-                    <span className="text-xs text-muted-foreground">{t('msg.online_only')}</span>
+                    <span className="w-full truncate text-xs text-muted-foreground" data-testid="book-availability-line">{bookShelfAvailabilityLine(pageCountLabel, t('msg.online_only'))}</span>
                   )}
                 </div>
               );
@@ -550,6 +552,7 @@ export function EpubBookshelf({
               // the recovery notice's job, and a long sentence repeated on every
               // card says nothing about which book is which.
               const bibliographic = bookBibliographicDisplay(book);
+              const pageCount = pdfShelfPageCount(book);
               const displayName = bibliographic.title || t('msg.epub_unreadable_book');
               // SPEC-130 § States: a stopped upload is *not* a silent local
               // copy. The card says "Upload failed" and offers a retry; the
@@ -666,6 +669,7 @@ export function EpubBookshelf({
                       <span data-testid="book-byline">{bookBibliographicByline(bibliographic)}</span>
                     </div>
                   )}
+                  {pageCount !== null && <span data-testid="book-page-count" className="w-full truncate text-xs text-muted-foreground">{t('msg.pdf_page_count', { count: pageCount })}</span>}
                   {unavailable ? (
                     <button
                       type="button"
