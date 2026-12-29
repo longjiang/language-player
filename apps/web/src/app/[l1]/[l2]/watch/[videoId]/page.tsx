@@ -37,6 +37,7 @@ import { buildVideoQueue } from '@/lib/video-queue';
 import { YouTubeChannelCard } from '@/components/video/youtube-channel-card';
 import { AddToPlaylistDialog } from '@/components/video/add-to-playlist-dialog';
 import { useUserLibraryContext } from '@/providers/user-library-provider';
+import styles from './watch.module.css';
 
 const WATCH_POS_PREFIX = 'lp-watch-pos-';
 const SAVE_POS_INTERVAL = 5000;
@@ -328,10 +329,6 @@ export default function WatchPage() {
     else { player.pause(); setPaused(true); }
   }, [paused]);
 
-  const handleRewind = useCallback(() => {
-    playerRef.current?.seekTo(Math.max(0, currentTime - 2));
-  }, [currentTime]);
-
   const handleRewindToLine = useCallback(() => {
     for (let i = subtitleStartTimes.length - 1; i >= 0; i--) {
       if (subtitleStartTimes[i]! <= currentTime) {
@@ -367,11 +364,6 @@ export default function WatchPage() {
 
   const isSubtitles = playback.transcriptMode === 'subtitles';
 
-  const handleSeekBarClick = useCallback(
-    (fraction: number) => { playerRef.current?.seekTo(fraction * duration); },
-    [duration],
-  );
-
   const handleSeekToLine = useCallback((t: number) => { playerRef.current?.seekTo(t); }, []);
 
   const handleSwitchToTranscriptMode = useCallback(() => {
@@ -382,10 +374,6 @@ export default function WatchPage() {
     updatePlayback({ transcriptMode: 'subtitles' });
   }, [updatePlayback]);
 
-  const handleTogglePanel = useCallback(() => {
-    updatePlayback({ transcriptMode: isSubtitles ? 'transcript' : 'subtitles' });
-  }, [updatePlayback, isSubtitles]);
-
   const handleToggleLike = useCallback(() => {
     if (video) void toggleLike(video);
   }, [toggleLike, video]);
@@ -393,7 +381,10 @@ export default function WatchPage() {
   // Keyboard shortcuts
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      // Let the tab list consume arrows and focused controls use Space.
+      if (e.defaultPrevented || e.target instanceof HTMLInputElement ||
+        e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement) return;
+      if (e.key === ' ' && e.target instanceof HTMLButtonElement) return;
       switch (e.key) {
         case ' ':
           e.preventDefault();
@@ -460,14 +451,16 @@ export default function WatchPage() {
     ) : null,
   };
 
+  // Info moves under the video in landscape. Never leave an invisible
+  // Info tab selected when the portrait panel gives up that content.
+  const visibleTab = isWide && sidebarTab === 'info' ? 'subs' : sidebarTab;
+
   const outerClass =
     isSubtitles && isWide
       ? 'mx-auto h-[calc(100vh-3.5rem)] overflow-hidden'
       : isSubtitles
-        ? 'mx-auto max-w-7xl px-4 py-6'
-        : isWide
-          ? 'mx-auto max-w-7xl px-4 py-6 h-[calc(100vh-5rem)] overflow-hidden'
-          : 'mx-auto max-w-7xl h-[calc(100vh-3.5rem)] overflow-hidden';
+        ? 'mx-auto max-w-7xl p-2 sm:p-4'
+        : 'mx-auto h-[calc(100dvh-3.5rem-1px)] max-w-7xl overflow-hidden p-2 sm:px-4 lg:py-4';
 
   const layoutClass =
     isSubtitles && isWide
@@ -475,7 +468,7 @@ export default function WatchPage() {
       : isSubtitles
         ? ''
         : isWide
-          ? 'grid h-full grid-cols-[1fr_320px] gap-6'
+          ? styles.columns
           : 'flex h-full flex-col';
 
   const col1Class =
@@ -484,19 +477,47 @@ export default function WatchPage() {
       : isSubtitles
         ? ''
         : isWide
-          ? 'flex-1 space-y-4 overflow-y-auto'
-          : 'shrink-0 px-4 pt-4';
+          ? 'min-w-0 space-y-3 overflow-y-auto'
+          : 'shrink-0';
 
   const playerSlotClass =
     isSubtitles && isWide
       ? 'h-full'
       : isSubtitles
         ? 'bg-background pb-2'
-        : 'pb-2';
+        : '';
+
+  const controls = v && !isSubtitles ? (
+    <VideoControlBar
+      reduced
+      watchPage
+      className={styles.controls}
+      playerRef={playerRef}
+      currentTime={currentTime}
+      duration={duration}
+      paused={paused}
+      onPauseToggle={handlePauseToggle}
+      onPreviousLine={handlePreviousLine}
+      onNextLine={handleNextLine}
+      onPreviousVideo={playPrevious}
+      onNextVideo={playNext}
+      onTogglePanel={handleSwitchToSubtitlesMode}
+      hasPreviousLine={activeSubtitleIndex > 0}
+      hasPreviousVideo={hasPrevious}
+      hasNextVideo={hasNext}
+      translatingText={translatingText}
+      liked={isLiked(l2Code, v)}
+      {...feedbackControls}
+      onToggleLike={handleToggleLike}
+      likeDisabled={!isSignedIn || !v.id}
+      onSaveToPlaylist={() => setPlaylistDialogOpen(true)}
+      playlistDisabled={!isSignedIn}
+    />
+  ) : null;
 
   const videoInfo = v ? (
     <div className="space-y-4">
-      <VideoMeta video={v} />
+      <VideoMeta video={v} controls={isWide ? controls : null} />
       {v.channel_id && <YouTubeChannelCard channelId={v.channel_id} />}
       {/* SPEC-133 A5 — the pitch is YouTube's own page (comments etc.), not
           tokenization: this video is already tokenized here. */}
@@ -519,33 +540,8 @@ export default function WatchPage() {
             {playerElement}
           </div>
 
-          {v && !isSubtitles && (
-            <div className={`flex justify-end${isWide ? '' : ' pb-2'}`}>
-              <VideoControlBar
-                reduced
-                playerRef={playerRef}
-                currentTime={currentTime}
-                duration={duration}
-                paused={paused}
-                onPauseToggle={handlePauseToggle}
-                onPreviousLine={handlePreviousLine}
-                onNextLine={handleNextLine}
-                onPreviousVideo={playPrevious}
-                onNextVideo={playNext}
-                onTogglePanel={handleTogglePanel}
-                panelAtEnd={isWide && !isSubtitles}
-                hasPreviousLine={activeSubtitleIndex > 0}
-                hasPreviousVideo={hasPrevious}
-                hasNextVideo={hasNext}
-                translatingText={translatingText}
-                liked={!!video && isLiked(l2Code, video)}
-                {...feedbackControls}
-                onToggleLike={handleToggleLike}
-                likeDisabled={!isSignedIn || !video?.id}
-                onSaveToPlaylist={() => setPlaylistDialogOpen(true)}
-                playlistDisabled={!isSignedIn}
-              />
-            </div>
+          {v && !isSubtitles && !isWide && (
+            <div className="flex justify-end py-2">{controls}</div>
           )}
 
           {v && !isSubtitles && isWide && videoInfo}
@@ -616,10 +612,11 @@ export default function WatchPage() {
 
         {/* Transcript / queue panel (transcript mode) */}
         {v && !isSubtitles && (
-          <div className={isWide ? 'min-h-0 overflow-hidden' : 'flex-1 min-h-0 px-4 pb-4'}>
+          <div className="min-h-0 min-w-0 flex-1">
             <VideoSidebarPanel
+              className={styles.sidebar}
               contentRef={transcriptScrollRef}
-              activeTab={sidebarTab}
+              activeTab={visibleTab}
               onTabChange={setSidebarTab}
               tabs={[
                 { key: 'subs', label: t('title.transcript'), icon: <FileText className="h-4 w-4" /> },

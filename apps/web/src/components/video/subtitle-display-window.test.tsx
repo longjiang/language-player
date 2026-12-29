@@ -38,20 +38,31 @@ function viewport(container:HTMLElement, indices:number[], leaving:number[]=[]){
 }
 it('keeps all 2,000 indexes seekable while only the viewport and active row hydrate',()=>{
   const seek=vi.fn();
-  const view=render(<SubtitleDisplay youtubeId="fixture" currentTime={0} initialLines={rows} onSeekToLine={seek}/>);
+  const watch = { lines: rows, full: true, limited: false, generated: false, batch: vi.fn() };
+  const view=render(<SubtitleDisplay watch={watch} youtubeId="fixture" currentTime={0} initialLines={rows} onSeekToLine={seek}/>);
   const c=view.container;
   expect(c.querySelectorAll('[data-subtitle-index]')).toHaveLength(2000);
   expect(c.querySelectorAll('[data-transcript-interactive]').length).toBeLessThanOrEqual(12);
   expect(observe).toHaveBeenCalledTimes(2000);
+  expect(c.querySelector('[aria-current="time"]')?.getAttribute('data-subtitle-index')).toBe('0');
   viewport(c,[0,1,2,3]);
   expect(c.querySelectorAll('[data-transcript-interactive]')).toHaveLength(4);
   viewport(c,[950,951,952],[0,1,2,3]);
   expect(c.querySelectorAll('[data-transcript-interactive]')).toHaveLength(4); // active 0 retained
   expect(c.querySelector('[data-subtitle-index="950"] [data-transcript-interactive]')).not.toBeNull();
-  fireEvent.click(c.querySelector('[data-subtitle-index="950"]')!);
+  const target = c.querySelector('[data-subtitle-index="950"]')!;
+  const text = target.querySelector('[data-testid="heavy-token"]')!.firstChild!;
+  const selection = document.getSelection()!;
+  selection.setBaseAndExtent(text, 0, text, 7);
+  fireEvent.click(target);
+  expect(seek).not.toHaveBeenCalled();
+  selection.removeAllRanges();
+  fireEvent.click(target);
   expect(seek).toHaveBeenCalledWith(1900);
-  view.rerender(<SubtitleDisplay youtubeId="fixture" currentTime={1900} initialLines={rows} onSeekToLine={seek}/>);
+  view.rerender(<SubtitleDisplay watch={watch} youtubeId="fixture" currentTime={1900} initialLines={rows} onSeekToLine={seek}/>);
   expect(c.querySelectorAll('[data-transcript-interactive]')).toHaveLength(3);
+  expect(c.querySelectorAll('[aria-current="time"]')).toHaveLength(1);
+  expect(c.querySelector('[aria-current="time"]')?.getAttribute('data-subtitle-index')).toBe('950');
   expect(c.querySelector('[data-subtitle-index="950"]')?.className).toContain('ring-primary');
   expect(c.querySelector('[data-subtitle-index="0"] [data-transcript-shell]')).not.toBeNull();
 });
@@ -61,4 +72,5 @@ it('keeps the free preview bounded to ten rows without a viewport observer',()=>
   expect(view.container.querySelectorAll('[data-subtitle-index]')).toHaveLength(10);
   expect(view.container.querySelectorAll('[data-transcript-interactive]')).toHaveLength(10);
   expect(observe).not.toHaveBeenCalled();
+  expect(view.container.querySelector('[aria-current="time"]')).toBeNull();
 });

@@ -97,12 +97,13 @@ const TranscriptShell = memo(function TranscriptShell({ source, translation, l2C
 /** Memoized shell: playback clock updates only active/nearby interactive rows.
  * The index remains mounted for existing auto-scroll and direct seeking. */
 const TranscriptRow = memo(function TranscriptRow({ index, source, translation, l2Code, l1Code, sourceSize,
-  showTranslation, active, hydrated, previousHeight, starttime, onSeek, children }: {
+  showTranslation, active, watchPage, hydrated, previousHeight, starttime, onSeek, children }: {
   index: number; source: string; translation: string; l2Code: string; l1Code: string;
-  sourceSize: number; showTranslation: boolean; active: boolean; hydrated: boolean;
+  sourceSize: number; showTranslation: boolean; active: boolean; watchPage: boolean; hydrated: boolean;
   previousHeight?: number; starttime: number; onSeek?: (time: number) => void; children?: ReactNode;
 }) {
   return <div data-subtitle-index={index}
+    aria-current={watchPage && active ? 'time' : undefined}
     style={hydrated ? undefined : { minHeight: previousHeight }}
     onClick={event => { if (canSeekTranscriptRow(event.currentTarget)) onSeek?.(starttime); }}
     className={`cursor-pointer rounded-lg px-3 py-2 transition-colors ${active ? 'bg-primary/10 ring-1 ring-primary/20' : 'hover:bg-muted/50'}`}>
@@ -489,7 +490,7 @@ export function SubtitleDisplay({ watch, showLimit, youtubeId, currentTime, vide
   if (band) {
     const containerClass = overlay
       ? 'absolute left-1/2 z-10 w-max max-w-[calc(100%-4rem)] -translate-x-1/2 bg-black/70 backdrop-blur-sm rounded-xl px-4'
-      : 'bg-card border-t border-border';
+      : 'rounded-xl bg-card border border-border';
     const btnColorClass = overlay
       ? 'text-primary-foreground hover:text-primary-foreground hover:bg-primary-foreground/10'
       : 'text-muted-foreground hover:text-foreground';
@@ -521,7 +522,12 @@ export function SubtitleDisplay({ watch, showLimit, youtubeId, currentTime, vide
             controls sit BELOW the subtitle (order-2). In the below-player
             band (narrow, "single line mode") they sit ABOVE the subtitle
             (order-1), centered — SPEC-010 §Subtitles mode narrow layout. */}
-        <div className={cn('flex items-center justify-center gap-0.5 py-1', overlay ? 'order-2 px-0' : 'order-1 px-2')}>
+        <div className={cn(
+          'flex items-center justify-center gap-0.5 py-1',
+          overlay
+            ? 'order-2 [&>button[aria-label]]:text-primary-foreground [&>button[aria-label]:hover]:bg-primary-foreground/10'
+            : 'order-1 px-1 [&>button]:size-10',
+        )}>
           <Button
             variant="ghost" size="icon"
             className={cn('h-8 w-8', btnColorClass)}
@@ -598,7 +604,10 @@ export function SubtitleDisplay({ watch, showLimit, youtubeId, currentTime, vide
         <div
           className={cn(
             'flex-1 flex flex-col justify-center cursor-pointer min-h-0',
-            overlay ? 'order-1 px-0 py-1' : 'order-2 px-4 py-2',
+            // Reserve the menu's width on both sides so long lines and
+            // phonetic readings stay centered without running under it.
+            '[&>div]:grid-cols-[minmax(1.5rem,1fr)_minmax(0,auto)_minmax(1.5rem,1fr)]',
+            overlay ? 'order-1 px-0 py-1 text-primary-foreground' : 'order-2 px-2 pb-4 pt-2',
           )}
           onClick={handleBandRowClick}
         >
@@ -765,7 +774,11 @@ export function SubtitleDisplay({ watch, showLimit, youtubeId, currentTime, vide
           </button>
         </div>
       )}
-      <div className={`space-y-2 ${styles.panel}`} ref={listRef}>
+      <div
+        className={`space-y-2 ${styles.panel}`}
+        dir={watch ? (isRTL(l2Code) ? 'rtl' : 'ltr') : undefined}
+        ref={listRef}
+      >
         {(!isPro ? syncedLines.slice(0, FREE_TRANSCRIPT_LINES) : syncedLines).map((line, i) => {
           const isActive = i === activeIndex;
           const hydrated = transcriptWindow.interactive(i, activeIndex);
@@ -783,7 +796,7 @@ export function SubtitleDisplay({ watch, showLimit, youtubeId, currentTime, vide
           return (
             <TranscriptRow key={i} index={i} source={line.l2Line} translation={line.l1Line}
               l2Code={l2Code} l1Code={l1Code} sourceSize={textZoomFactor} showTranslation={showTranslation}
-              active={isActive} hydrated={hydrated} previousHeight={hydrated ? undefined : transcriptWindow.previousHeight(i)}
+              active={isActive} watchPage={!!watch} hydrated={hydrated} previousHeight={hydrated ? undefined : transcriptWindow.previousHeight(i)}
               starttime={line.starttime} onSeek={onSeekToLine}>
               {hydrated && <MeasuredTranscriptContent index={i} rememberHeight={transcriptWindow.rememberHeight}>
               <TextActionMenu
@@ -813,7 +826,7 @@ export function SubtitleDisplay({ watch, showLimit, youtubeId, currentTime, vide
                 contentLayoutClass={showTranslation ? styles.columns : undefined}
                 scaleSubtitleLeading
                 translationFactor={textZoomFactor}
-                translationClass={`text-xs leading-relaxed ${isActive ? 'text-muted-foreground' : 'text-muted-foreground/60'}`}
+                translationClass={`text-xs leading-relaxed ${isActive || watch ? 'text-muted-foreground' : 'text-muted-foreground/60'}`}
                 loading={
                   showTranslation && !line.l1Line && translating && isLineInTranslationLookahead(i, activeIndex)
                 }
@@ -829,6 +842,7 @@ export function SubtitleDisplay({ watch, showLimit, youtubeId, currentTime, vide
                     tokenCache={tokenCache}
                     tokenCacheLoaded={tokenCacheLoaded}
                     karaokeProgress={karaokeProgress}
+                    karaokeDimOpacity={watch ? 0.7 : undefined}
                     // Highlight the search terms in multiline mode too (like
                     // singleline mode) so the matched line stands out.
                     highlightForms={highlightTerms}

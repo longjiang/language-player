@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { Eye, ThumbsUp, MessageCircle, Calendar, Tag as TagIcon, MoreHorizontal, ChevronUp } from 'lucide-react';
 import type { YouTubeVideo } from '@langplayer/shared';
@@ -13,7 +13,8 @@ import {
   formatTagSearchQuery,
 } from '@langplayer/shared';
 import { levelSubtleClass } from '@/lib/level-colors';
-import { displayLanguageName } from '@/lib/language-data';
+import { displayLanguageName, isRTL } from '@/lib/language-data';
+import { useGlyphLang } from '@/hooks/use-glyph-lang';
 import { TVShowBadge } from '@/components/video/tv-show-badge';
 import { useLanguage } from '@/providers/language-provider';
 import { useT } from '@/hooks/use-t';
@@ -21,6 +22,7 @@ import { useDifficultyProfile } from '@/hooks/use-difficulty-profile';
 
 interface VideoMetaProps {
   video: YouTubeVideo;
+  controls?: ReactNode;
 }
 
 /** Tags shown before the row collapses behind the "…" button. */
@@ -37,10 +39,12 @@ function formatDate(date: Date | string | undefined, locale: string): string {
   return d.toLocaleDateString(locale, { year: 'numeric', month: 'short', day: 'numeric' });
 }
 
-export function VideoMeta({ video }: VideoMetaProps) {
+export function VideoMeta({ video, controls }: VideoMetaProps) {
   const { l1, l2 } = useLanguage();
   const t = useT();
   const router = useRouter();
+  const glyphLang = useGlyphLang();
+  const titleLang = video.title ? glyphLang : l1.code;
   const profiles = useDifficultyProfile();
   const level = getLevelFromDifficulty(video.difficulty, profiles?.[l2.code]);
   const [tagsExpanded, setTagsExpanded] = useState(false);
@@ -58,11 +62,18 @@ export function VideoMeta({ video }: VideoMetaProps) {
 
   return (
     <div>
-      <h1 className="text-xl font-bold leading-tight sm:text-2xl">
-        {video.title ?? t('label.untitled_video_full')}
-      </h1>
+      <div className="flex flex-wrap-reverse items-center justify-between gap-x-4 gap-y-2">
+        <h1
+          lang={titleLang}
+          dir={isRTL(titleLang) ? 'rtl' : 'ltr'}
+          className="min-w-0 flex-[1_1_22rem] text-xl font-bold [overflow-wrap:anywhere]"
+        >
+          {video.title ?? t('label.untitled_video_full')}
+        </h1>
+        {controls}
+      </div>
 
-      <div className="mt-3 flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
+      <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
         {video.views != null && (
           <span className="flex items-center gap-1">
             <Eye className="h-4 w-4" />
@@ -89,7 +100,7 @@ export function VideoMeta({ video }: VideoMetaProps) {
         )}
       </div>
 
-      <div className="mt-3 flex flex-wrap items-center gap-2">
+      <div className="mt-2 flex flex-wrap items-center gap-2">
         {level != null && (
           <span className={`rounded-full px-3 py-1 text-xs font-medium ${levelSubtleClass(level)}`}>
             {formatNumericLevel(level, primaryScale(l2.code)).short}
@@ -111,10 +122,10 @@ export function VideoMeta({ video }: VideoMetaProps) {
             type="button"
             onClick={() => openTagSearch(tag)}
             aria-label={`${t('title.tags')}: ${tag}`}
-            className="inline-flex items-center gap-1 rounded-full border border-border bg-muted/50 px-3 py-1 text-xs text-muted-foreground transition-colors hover:border-primary/30 hover:bg-primary/5 hover:text-foreground"
+            className="inline-flex max-w-full items-center gap-1 rounded-full border border-border bg-muted/50 px-3 py-1 text-xs text-muted-foreground transition-colors hover:border-primary/30 hover:bg-primary/5 hover:text-foreground"
           >
-            <TagIcon className="h-3 w-3" />
-            {tag}
+            <TagIcon className="h-3 w-3 shrink-0" />
+            <span dir="auto" className="[overflow-wrap:anywhere]">{tag}</span>
           </button>
         ))}
         {tags.length > MAX_VISIBLE_TAGS && (

@@ -1,0 +1,116 @@
+.columns {
+  display: grid;
+  height: 100%;
+  grid-template-columns: minmax(0, 1fr) clamp(min(46%, 20rem), 34%, 27rem);
+  gap: 1.25rem;
+}
+
+/* In short landscape windows, give the transcript the extra horizontal
+   room so the line controls stay within reach below a 16:9 player. */
+@media (max-height: 32rem) {
+  .columns {
+    grid-template-columns: minmax(0, 1fr) 43%;
+    gap: 0.75rem;
+  }
+}
+
+.controls {
+  margin-inline-start: auto;
+  width: 20rem;
+  max-width: 100%;
+  flex-wrap: wrap;
+  padding: 0.125rem;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius);
+  background: hsl(var(--card));
+}
+
+.controls > button {
+  flex: 1 1 1.5rem;
+  height: 2.25rem;
+}
+
+.controls > button > svg {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+
+/* Translation progress can be long in some locales. Keep the buttons
+   together and allow the status to use its own line. */
+.controls > span:not([aria-hidden]) {
+  order: 1;
+  flex-basis: 100%;
+  text-align: end;
+  overflow-wrap: anywhere;
+}
+
+@media (orientation: portrait) {
+  .controls {
+    width: min(100%, 24rem);
+  }
+
+  .controls > button {
+    height: 2.5rem;
+  }
+}
+
+/* Match the shared tab ruler's natural widths. Equal shares truncate
+   “Transcript” while shorter labels still have room on either side. */
+.sidebar [role='tablist'] {
+  min-height: 2.75rem;
+  border-radius: var(--radius) var(--radius) 0 0;
+  background: transparent;
+}
+
+.sidebar [role='tab'] {
+  flex: 1 1 auto;
+  color: hsl(var(--muted-foreground));
+}
+
+.sidebar [role='tab']:hover {
+  background-color: hsl(var(--muted));
+  color: hsl(var(--foreground));
+}
+
+.sidebar [role='tab'][aria-selected='true'] {
+  border-color: transparent;
+  background-color: transparent;
+  color: hsl(var(--highlight-foreground));
+}
+
+.sidebar [role='tab'][aria-selected='true']:not(:focus-visible) {
+  box-shadow: none;
+}
+
+.sidebar [role='tab']:focus-visible {
+  outline: 2px solid hsl(var(--highlight-foreground));
+  outline-offset: -3px;
+}
+
+.sidebar [role='tab'][aria-selected='true']::before {
+  content: '';
+  position: absolute;
+  inset-inline: 0.5rem;
+  bottom: -1px;
+  height: 0.1875rem;
+  border-radius: var(--radius);
+  background: currentColor;
+}
+
+.sidebar [role='tabpanel'] {
+  padding: 0.75rem;
+}
+
+.sidebar [data-subtitle-index][aria-current='time'] {
+  position: relative;
+}
+
+.sidebar [data-subtitle-index][aria-current='time']::before {
+  content: '';
+  position: absolute;
+  inset-block: 0.5rem;
+  inset-inline-start: 0;
+  width: 0.1875rem;
+  border-radius: var(--radius);
+  background: hsl(var(--highlight-foreground));
+}

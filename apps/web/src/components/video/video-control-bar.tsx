@@ -52,8 +52,8 @@ interface VideoControlBarProps {
   className?: string;
   /** When true, only shows LP-specific controls: ⏮ ← → ⏭ ◧. No progress, time, play, rewind, or speed. */
   reduced?: boolean;
-  /** Places the sidebar toggle after the like and playlist controls. */
-  panelAtEnd?: boolean;
+  /** Watch groups navigation before video actions, then switches to subtitles. */
+  watchPage?: boolean;
   /** Optional translation progress text shown inline in reduced mode (e.g. "Translating 5/120"). */
   translatingText?: string | null;
   /** Like state + handler. When omitted, the heart button is hidden. */
@@ -88,7 +88,7 @@ export function VideoControlBar({
   videoCountText,
   className,
   reduced = false,
-  panelAtEnd = false,
+  watchPage = false,
   translatingText,
   liked = false,
   suggestionButton,
@@ -127,6 +127,21 @@ export function VideoControlBar({
 
   // ── Reduced mode: compact inline bar with only LP-specific controls ──
   if (reduced) {
+    const panelToggle = onTogglePanel && (
+      <Button
+        variant="ghost"
+        size="icon"
+        className="h-7 w-7 text-muted-foreground hover:text-foreground"
+        onClick={onTogglePanel}
+        title={t(watchPage ? 'label.subtitles' : 'a11y.video_info')}
+        aria-pressed={panelOpen}
+      >
+        {panelOpen === false
+          ? <PanelRightOpen className="h-3.5 w-3.5" />
+          : <PanelRightClose className="h-3.5 w-3.5" />}
+      </Button>
+    );
+
     return (
       <div className={cn('inline-flex items-center gap-0.5', className)}>
         {translatingText && (
@@ -177,20 +192,8 @@ export function VideoControlBar({
         >
           <SkipForward className="h-3.5 w-3.5" />
         </Button>
-        {onTogglePanel && (
-          <Button
-            variant="ghost"
-            size="icon"
-            className={cn('h-7 w-7 text-muted-foreground hover:text-foreground', panelAtEnd && 'order-last')}
-            onClick={onTogglePanel}
-            title={t('a11y.video_info')}
-            aria-pressed={panelOpen}
-          >
-            {panelOpen === false
-              ? <PanelRightOpen className="h-3.5 w-3.5" />
-              : <PanelRightClose className="h-3.5 w-3.5" />}
-          </Button>
-        )}
+        {watchPage && <span aria-hidden className="mx-1 h-5 w-px shrink-0 bg-border" />}
+        {!watchPage && panelToggle}
         {suggestionButton}
         {!suggestionButton && onToggleLike && (
           <Button
@@ -221,6 +224,7 @@ export function VideoControlBar({
           </Button>
         )}
         {reportButton}
+        {watchPage && panelToggle}
       </div>
     );
   }

@@ -4,14 +4,14 @@
 
 - **Spec ID**: SPEC-010
 - **Feature**: Subtitles-mode watch page layout — transcript/queue panels, control bar, `playback.transcriptMode`
-- **Status**: in-progress — the layout shipped, but the planned control-bar reduction did not
+- **Status**: Web uses the reduced bar with video actions. See the dated revisions for current behavior.
 - **Created**: 2026-07-24
-- **Last Updated**: 2026-09-08
+- **Last Updated**: 2026-12-29
 - **ROADMAP Phase**: Phase 3 — Explore + Video Player
 - **See also:**
   - `apps/web/src/app/[l1]/[l2]/watch/[videoId]/page.tsx` — current watch page
   - `apps/web/src/app/[l1]/[l2]/settings/page.tsx` — `playback.transcriptMode` setting
-  - `apps/web/src/components/video/video-control-bar.tsx` — LP control bar (to be reduced)
+  - `apps/web/src/components/video/video-control-bar.tsx` — LP control bar
   - `apps/web/src/components/video/subtitle-display.tsx` — subtitle rendering
   - `apps/web/src/components/video/video-queue-panel.tsx` — transcript + queue tabs (formerly `transcript-queue-panel.tsx`)
   - `apps/web/src/components/video/youtube-player.tsx` — YouTube IFrame player (native controls already visible)
@@ -565,3 +565,24 @@ The landscape on-video overlay band still grows with its content.
 The full transcript must remain scrollable and searchable without mounting a full interactive token renderer for every subtitle. For long tracks, render lightweight text shells at their original indexes, hydrate interactive services only near the actual scroll viewport (and the active line), and retain measured row space when leaving the viewport. Use one observer for viewport membership. Do not change ordering, timestamps, seeking, active-line auto-scroll, translation access, dictionary selection, or the ten-line preview entitlement. Native already uses a bounded FlatList; its observable behavior is unchanged. Validate a 2,000-line synthetic long track with mobile-width scrolling, seeking, active-line changes, and touch selection. Never ship a patch merely because a static HTTP smoke succeeds.
 
 Verification: iPhone 17 Pro simulator, iOS 26.5 Safari, Chinese interface and synthetic German track (2,000 lines, local silent video). Browser-driven sequence mounted 7 interactive rows initially, 17 after scrolling to mid-track, then 12 at the playhead; scroll offset 76,136 px, clock advanced from 1.2s through a seek to 2,001.8s, clicking row 1,003 sought to 2,004s and playback advanced to 2,004.9s. The selection toolbar appeared and cleared. No actual personal device or commercial video tested. All synthetic fixtures and temporary provider overrides were removed before release.
+
+## Revision (2026-12-29) — Responsive web Watch layout
+
+On web, the player and study panel share the available viewport below the header.
+In landscape, the panel grows with the window and takes a larger share in short
+windows to leave room for controls below the video. The title and controls share
+a row when they fit. Otherwise the controls sit above the wrapping title.
+In portrait, the player and controls stay above the scrollable panel. The Info
+tab contains the details shown under the player in landscape. When rotating
+from Info to landscape, show Transcript in the panel.
+
+Keep line and video navigation together, followed by the available video actions
+and the Subtitles switch. On Watch only, size the shared tabs to their localized
+labels, keeping the selected label when inactive tabs collapse to icons. Arrow
+keys that move between tabs must not also seek. Space activates a focused
+button. Underline the selected tab. Mark the current row with
+`aria-current="time"` and a stripe on the leading edge of the learning
+language. Keep unspoken words and translations legible in both
+themes. These visual states must not add row height, change cue timing or
+mount additional token renderers. The separate subtitle band keeps its
+centered text and existing control order. Native layouts are unchanged.
