@@ -27,6 +27,7 @@ import { AlignedTranslation, lineBaselineOffset } from '@/components/reader/Alig
 import { TextActionMenu } from '@/components/TextActionMenu';
 import { TranslationSkeleton } from '@/components/reader/TranslationSkeleton';
 import { TranslationSplitHandle } from '@/components/reader/TranslationSplitHandle';
+import { ReaderListItemLayout, readerListItemMarker } from '@/components/reader/ReaderListItemLayout';
 import { isRtlTokenLanguage } from '@/lib/ruby-layout';
 import { Root as Switch } from '@/components/ui/switch';
 import { useSettingsContext } from '@/contexts/SettingsContext';
@@ -51,29 +52,6 @@ import {
 
 const { log } = readerLogger;
 const displayLoggedState = new WeakMap<ContentBlock, boolean>();
-
-/** Unordered bullet glyphs by list nesting depth (SPEC-083). */
-const LIST_BULLETS = ['•', '◦', '▪'] as const;
-
-/**
- * Ordinal (0-based) of a list item within its own flat list run: consecutive
- * blocks sharing (listDepth, ordered, start) count from the run's start.
- */
-function listItemOrdinal(block: TextBlock, allBlocks: ContentBlock[]): number {
-  const idx = allBlocks.indexOf(block);
-  let count = 0;
-  for (let i = idx; i >= 0; i--) {
-    const b = allBlocks[i];
-    if (b?.kind !== 'text' || b.type !== 'list-item') break;
-    if (
-      (b.ordered ?? false) !== (block.ordered ?? false)
-      || (b.listDepth ?? 0) !== (block.listDepth ?? 0)
-      || (b.start ?? 1) !== (block.start ?? 1)
-    ) break;
-    count++;
-  }
-  return count - 1;
-}
 
 /** Tokenize blocks within this many px of the viewport (web parity: 200px rootMargin). */
 const VISIBILITY_BUFFER = 200;
@@ -1321,6 +1299,7 @@ export function PaginatedReader({
                 readerPad.left,
                 maxImageHeight,
                 actionTriggerBoxHeight,
+                blocks,
               ),
             );
           })()}
@@ -1859,20 +1838,23 @@ function renderBlock(
         ) : (
           <View className="border-l-2 border-muted-foreground/30 pl-3">{tokenEl}{transEl}</View>
         );
-      case 'list-item': {
-        const depth = block.listDepth ?? 0;
-        const marker = block.ordered === true
-          ? `${(block.start ?? 1) + listItemOrdinal(block, allBlocks)}.`
-          : LIST_BULLETS[Math.min(depth, LIST_BULLETS.length - 1)];
+      case 'list-item':
         return (
-          <View style={{ paddingLeft: 8 + depth * 16 }}>
-            <View className="flex-row"><Text className="mr-2 text-muted-foreground">{marker}</Text>
-              <View className="flex-1">{tokenEl}</View>
-            </View>
-            {transEl}
-          </View>
+          <ReaderListItemLayout
+            marker={readerListItemMarker(block, allBlocks)}
+            depth={block.listDepth ?? 0}
+            source={tokenEl}
+            translation={transEl}
+            sideBySide={sideBySide}
+            split={translationSplit}
+            gap={sideGap}
+            sourceDirection={isRtlTokenLanguage(l2Code) ? 'rtl' : 'ltr'}
+            translationDirection={isRtlTokenLanguage(l1Code) ? 'rtl' : 'ltr'}
+            markerFontSize={originalSize}
+            markerLineHeight={rowLeadingPx}
+            splitHandle={splitHandle}
+          />
         );
-      }
       case 'heading':
         return sideBySide ? (
           <View className="flex-row items-start" style={{ gap: sideGap, direction: isRtlTokenLanguage(l2Code) ? 'rtl' : 'ltr' }}>
@@ -1959,6 +1941,7 @@ function renderMeasuringBlock(
   /** Height of the ⋮ action-trigger spacer (px) — one line pitch of the
    *  adjacent L2 text (shared trigger geometry, @langplayer/utils). */
   actionTriggerBoxHeight = 0,
+  allBlocks: ContentBlock[] = [],
 ) {
   /** Mirrors TextActionMenu's persistent ⋮ button column so short body
    *  blocks don't measure shorter than they render. Shared trigger geometry
@@ -2067,12 +2050,21 @@ function renderMeasuringBlock(
         )
       )}
       {block.type === 'list-item' && withActionSpacer(
-        <View>
-          <View className="flex-row"><Text className="mr-2 text-muted-foreground">•</Text>
-            <View className="flex-1"><Text style={measureTextStyle} className="text-foreground">{block.text}</Text></View>
-          </View>
-          {showTranslation && <View className="ml-4 mt-1"><MeasuringSkeleton text={block.text} /></View>}
-        </View>
+        <ReaderListItemLayout
+          marker={readerListItemMarker(block, allBlocks)}
+          depth={block.listDepth ?? 0}
+          source={<Text style={measureTextStyle} className="text-foreground">{block.text}</Text>}
+          translation={showTranslation ? (
+            <View className="mt-2"><MeasuringSkeleton text={block.text} /></View>
+          ) : null}
+          sideBySide={translationSideBySide && showTranslation}
+          split={translationSplit}
+          gap={measureGap}
+          sourceDirection={isRtlTokenLanguage(l2Code) ? 'rtl' : 'ltr'}
+          translationDirection={isRtlTokenLanguage(l1Code) ? 'rtl' : 'ltr'}
+          markerFontSize={measureTextStyle.fontSize}
+          markerLineHeight={measureTextStyle.lineHeight}
+        />
       )}
     </View>
   );
