@@ -3,6 +3,13 @@
 > Analysis of `zerotohero-nuxt/` (Vue 2 / Nuxt 2).
 > This is the **source of truth** for features. All Next.js implementations should reference this first.
 > **DO NOT EDIT** files in this directory.
+>
+> **Lifecycle (2026-12-28):** Classic is maintenance-only until sunset.
+> No new features or improvements are developed for this app; only critical
+> bug fixes are eligible for explicit owner-approved maintenance. Keep
+> Classic feedback private under SPEC-156 and record non-critical requests
+> as not planned. New feature development targets the current Language Player.
+
 
 ## Metadata
 

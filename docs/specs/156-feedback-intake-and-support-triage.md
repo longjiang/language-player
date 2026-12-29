@@ -320,6 +320,15 @@ cleanup migration only after all old consumers are retired, with no CASCADE.
 
 One Support Feedback dashboard with two views for the same workflow:
 **Incoming reports** and **Issues**.
+Both views show the administrator-only Classic lifecycle policy: **Language
+Player Classic (v2) is maintenance-only. No new features or improvements;
+only critical bug fixes are eligible for consideration.** Capture Classic
+feedback privately, use Needs clarification when the product/version is
+uncertain, and mark confirmed Classic feature or non-critical improvement
+issues Not planned rather than scheduling them. Critical bugs require
+verified impact and explicit triage before implementation; no automatic
+closure, prioritization or customer-facing notice. This is internal policy
+guidance, not a new schema field or a restriction on report intake.
 
 Incoming reports:
 - Review/filter by source, category and triage status, bounded paginated
@@ -420,6 +429,20 @@ Triage steps:
 | State | Needs triage → accepted/planned → in progress → fixed locally → released; closed/not planned as appropriate | Same; not planned and duplicates should not become engineering work |
 | References | Existing fixing commit SHA and release version when available | Same |
 
+### Classic (v2) lifecycle and disposition (2026-12-28)
+
+Classic at `v2.languageplayer.io` is in maintenance mode pending sunset; the
+active Language Player web, native and extension products remain the targets
+for new development (ARCH-001 and ROADMAP Phase 8). Keep a confirmed Classic
+version and learner goal in the private report or canonical issue. Do not
+treat Classic feature requests or minor improvements as implementation
+commitments; retain useful feedback and use Not planned for a canonical
+Classic-only enhancement. Only critical bugs qualify for possible maintenance,
+subject to reproduction, owner decision and release verification. Suggest
+the current Language Player when appropriate; do not promise feature parity,
+a schedule, or a fix. This disposition is chosen by the admin, never inferred
+from text by the system.
+
 The private issue is not a public roadmap or a promise. Distinguish a
 blocking/regression bug from significant functionality and cosmetic issue,
 and prioritize feature requests by learner impact, repeated feedback and
@@ -444,6 +467,10 @@ to the existing canonical issue.
   body never logged or rendered as executable content; test unauthorized
   public/authenticated non-admin/affiliate reads and updates, and spoofed
   owner/status, metadata, size, quota and repeated/duplicate request handling.
+- **Classic policy (admin only):** The maintenance-only notice appears
+  above Incoming reports and Issues, including while processing intake or
+  triage. No new customer-visible copy, public app behavior, schema or API
+  changes; existing records remain intact and editable.
 - **Admin:** Admin can inspect, filter, manually capture external sources,
   search/create/edit private canonical issues, link two reports to one
   issue, track follow-ups and remove an individual report independently.

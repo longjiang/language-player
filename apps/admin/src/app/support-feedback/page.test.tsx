@@ -34,6 +34,14 @@ describe('private admin support dashboard', () => {
     mocks.updateReport.mockResolvedValue({ ...report, status:'linked', issue_id:issue.id });
   });
   afterEach(cleanup);
+  it('shows the Classic maintenance-only policy in both private tracker views', async () => {
+    render(<SupportFeedbackPage />);
+    await screen.findByText(report.summary);
+    expect(screen.getByText('support.classic_maintenance_policy')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name:'title.support_issues' }));
+    await screen.findByText(issue.title);
+    expect(screen.getByText('support.classic_maintenance_policy')).toBeTruthy();
+  });
   it('shows incoming report, privately links it to an existing issue, and tracks followup', async () => {
     render(<SupportFeedbackPage />);
     expect(await screen.findByText(report.summary)).toBeTruthy();
@@ -93,6 +101,7 @@ describe('private admin support dashboard', () => {
     mocks.ready = false;
     render(<SupportFeedbackPage />);
     expect(screen.queryByText(report.summary)).toBeNull();
+    expect(screen.queryByText('support.classic_maintenance_policy')).toBeNull();
     expect(mocks.reports).not.toHaveBeenCalled();
   });
 });

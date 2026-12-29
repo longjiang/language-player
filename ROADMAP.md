@@ -144,6 +144,12 @@
 
 ## Phase 8: Sunset Classic
 
+**Classic lifecycle policy (2026-12-28):** Maintenance only; no new features
+or improvements. Consider only critical bug fixes. Record Classic feedback
+privately under SPEC-156 without planning enhancement work. New development
+targets the current Language Player.
+
+
 > 🗄️ **Repo merge**: `zerotohero-nuxt` → `apps/classic/` for archival (see docs/specs/002)
 
 - ⬜ Full feature parity audit (web + mobile vs Classic)

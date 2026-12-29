@@ -324,6 +324,9 @@ export default function SupportFeedbackPage() {
   return <AdminShell>
     <h1 className="text-2xl font-bold">{t('title.support_feedback')}</h1>
     <p className="mt-2 text-sm text-muted-foreground">{t('msg.support_feedback_privacy')}</p>
+    <aside className="mt-3 rounded-lg border border-border bg-muted p-3 text-sm text-foreground">
+      {t('support.classic_maintenance_policy')}
+    </aside>
     <div className="my-4 flex flex-wrap items-center gap-2">
       <Button variant={view === 'reports' ? 'default' : 'outline'} onClick={() => changeView('reports')}>{t('support.reports')}</Button>
       <Button variant={view === 'issues' ? 'default' : 'outline'} onClick={() => changeView('issues')}>{t('title.support_issues')}</Button>
