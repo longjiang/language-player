@@ -258,3 +258,19 @@ native rows: include the localized Experimental status in the row's
 accessible name (alongside its name, code and optional level), not only a
 hint that may be omitted by VoiceOver. All selection and confirmation rules
 remain unchanged.
+
+### Selection contrast (2026-12-30)
+
+The narrow picker and the Chinese script selector in both layouts mark the
+selected segment with a full highlight-foreground edge, a raised card and a
+stronger label. Expose the selection on each button and keep keyboard focus
+separate. Keep the existing purple L1 and orange L2 row fills. On orange use
+dark ink for the name, code, experimental icon and confirmation action in
+both themes. Keep the language code at full contrast even when unselected.
+Preserve the switcher's checkmark-free rows, physical ordering, level badges,
+keyboard dismissal, confirmation behavior and dialog motion.
+
+The native switcher uses the dialog or sheet as its only outer surface.
+Give that surface a single 16 pt horizontal inset like the web dialog.
+Keep a labeled 44 pt Close target, a scrollable list and the sheet's bottom
+clearance. Full-screen onboarding keeps its own canvas and spacing.

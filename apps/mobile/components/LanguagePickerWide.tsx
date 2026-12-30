@@ -14,6 +14,7 @@ import {
   FlatList,
   Keyboard,
 } from 'react-native';
+import { onAccent, segment, segmentLabel } from '@/components/ui/presentation';
 import { Pressable } from '@/components/ui/pressable';
 import { Button, buttonTextClass } from '@/components/ui/button';
 import { SearchBar } from '@/components/ui/search-bar';
@@ -66,7 +67,9 @@ function LanguagePanel({
   showSearch = true,
 }: LanguagePanelProps) {
   const t = useT();
-  const palette = useColorScheme().colorScheme === "dark" ? darkSemantic : lightSemantic;
+  const dark = useColorScheme().colorScheme === 'dark';
+  const palette = dark ? darkSemantic : lightSemantic;
+  const accentInk = hslToHex(dark ? palette.background : palette.foreground);
   const allItems = sections.reduce<string[]>((acc, s) => {
     acc.push(...s.data);
     return acc;
@@ -107,12 +110,12 @@ function LanguagePanel({
 
           return (
             <Pressable
-              className={`border border-border rounded-lg px-3 py-2.5 mb-1.5 flex-row items-center justify-between ${
+              className={`border rounded-lg px-3 py-2.5 mb-1.5 flex-row items-center justify-between ${
                 isSelected
                   ? isL1
-                    ? 'bg-primary'
-                    : 'bg-accent'
-                  : 'bg-card'
+                    ? 'bg-primary border-foreground active:opacity-90'
+                    : 'bg-accent border-foreground active:opacity-90'
+                  : 'bg-card border-border active:bg-muted'
               }`}
               onPress={() => { Keyboard.dismiss(); onSelect(item); }}
               style={{ direction: 'ltr' }}
@@ -130,21 +133,21 @@ function LanguagePanel({
               <Text
                 style={{ writingDirection: 'auto', textAlign: 'left' }}
                 className={`text-sm flex-1 flex-shrink mr-2 ${
-                  isSelected ? 'text-primary-foreground' : 'text-foreground'
+                  isSelected ? (isL1 ? 'text-primary-foreground' : onAccent) : 'text-foreground'
                 }`}
               >
                 {getName(item)}
               </Text>
               {!isL1 && isExperimentalL2(item) && (
                 <View className="mr-2 shrink-0" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-                  <FlaskConical size={14} color={hslToHex(isSelected ? palette.primaryForeground : palette.mutedForeground)} opacity={isSelected ? 0.7 : 1} />
+                  <FlaskConical size={14} color={isSelected ? accentInk : hslToHex(palette.mutedForeground)} />
                 </View>
               )}
               <Text
                 style={{ writingDirection: 'ltr', textAlign: 'right' }}
                 className={`text-xs shrink-0 ${
                   isSelected
-                    ? 'text-primary-foreground/70'
+                    ? (isL1 ? 'text-primary-foreground' : onAccent)
                     : 'text-muted-foreground'
                 }`}
               >
@@ -229,40 +232,23 @@ export function LanguagePickerWide(props: LanguagePickerWideProps) {
 
       {/* Summary bar (bordered panel) */}
       {(selectedL1 || selectedL2) && (
-        <View className="mx-8 mb-4 rounded-xl border border-border bg-card px-4 py-3 flex-row items-center justify-center gap-3">
+        <View className="mx-8 mb-4 rounded-xl border border-border bg-card px-4 py-3 flex-row flex-wrap items-center justify-center gap-3">
           {/* Script toggle for Chinese */}
           {selectedL2 === 'zh' && (
-            <View className="flex-row rounded-lg border border-border bg-muted p-0.5 ml-2">
-              <Pressable
-                onPress={() => setUseTraditional(false)}
-                className={`px-3 py-1 rounded-md ${
-                  !useTraditional ? 'bg-card' : ''
-                }`}
-              >
-                <Text
-                  className={`text-xs font-semibold ${
-                    !useTraditional
-                      ? 'text-foreground'
-                      : 'text-muted-foreground'
-                  }`}
+            <View className="flex-row rounded-lg border border-border bg-muted p-0.5">
+              {[false, true].map(traditional => (
+                <Pressable
+                  key={String(traditional)}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: useTraditional === traditional }}
+                  onPress={() => setUseTraditional(traditional)}
+                  className={`min-h-11 items-center justify-center rounded-md px-3 py-1 ${segment(useTraditional === traditional)}`}
                 >
-                  {t('setting.simplified')}
-                </Text>
-              </Pressable>
-              <Pressable
-                onPress={() => setUseTraditional(true)}
-                className={`px-3 py-1 rounded-md ${
-                  useTraditional ? 'bg-card' : ''
-                }`}
-              >
-                <Text
-                  className={`text-xs font-semibold ${
-                    useTraditional ? 'text-foreground' : 'text-muted-foreground'
-                  }`}
-                >
-                  {t('setting.traditional')}
-                </Text>
-              </Pressable>
+                  <Text className={`text-center text-xs ${segmentLabel(useTraditional === traditional)}`}>
+                    {t(traditional ? 'setting.traditional' : 'setting.simplified')}
+                  </Text>
+                </Pressable>
+              ))}
             </View>
           )}
 

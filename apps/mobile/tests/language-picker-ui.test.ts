@@ -40,8 +40,8 @@ vi.mock('@/components/ui/button', () => ({
   buttonTextClass: () => '',
 }));
 vi.mock('@/components/ui/pressable', () => ({
-  Pressable: ({children, onPress, accessibilityLabel, accessibilityState}: any) => h('button', {
-    onClick: onPress, 'aria-label': accessibilityLabel, 'aria-pressed': accessibilityState?.selected,
+  Pressable: ({children, onPress, accessibilityLabel, accessibilityState, className}: any) => h('button', {
+    className, onClick: onPress, 'aria-label': accessibilityLabel, 'aria-pressed': accessibilityState?.selected,
   }, children),
 }));
 vi.mock('@/lib/e2e', () => ({e2e: () => ({})}));
@@ -89,5 +89,20 @@ it('dismisses keyboard via Search key and selecting a filtered row in wide picke
   fireEvent.click(row);
   expect(dismiss).toHaveBeenCalledTimes(2);
   expect(props.setSelectedL2).toHaveBeenCalledWith('he');
+  expect(props.onConfirm).not.toHaveBeenCalled();
+});
+
+it('marks both steps and script choices with selected state and a distinct edge', () => {
+  const props = picker();
+  const {rerender} = render(h(LanguagePickerNarrow, {...props, isSwitcher:true, activeTab:'l1'}));
+  const first = screen.getByRole('button', {name:'title.i_speak', pressed:true});
+  expect(first.className).toContain('border-highlight-foreground');
+  fireEvent.click(screen.getByRole('button', {name:'title.i_learning', pressed:false}));
+  expect(props.setActiveTab).toHaveBeenCalledWith('l2');
+  rerender(h(LanguagePickerNarrow, {...props, isSwitcher:true, selectedL2:'zh'}));
+  expect(first.getAttribute('aria-pressed')).toBe('false');
+  expect(screen.getByRole('button', {name:'title.i_learning', pressed:true}).className).toContain('border-highlight-foreground');
+  fireEvent.click(screen.getByRole('button', {name:'setting.traditional', pressed:false}));
+  expect(props.setUseTraditional).toHaveBeenCalledWith(true);
   expect(props.onConfirm).not.toHaveBeenCalled();
 });

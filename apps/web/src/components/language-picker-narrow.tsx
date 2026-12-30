@@ -13,7 +13,8 @@ import { levelBgClass } from '@/lib/level-colors';
 import { useT } from '@/hooks/use-t';
 import { X, Check, ArrowRight, FlaskConical } from 'lucide-react';
 import { SearchField } from '@/components/ui/search-field';
-import { languageName, isRTL, flagEmoji } from '@/lib/language-data';
+import { feedback, focusRing, onAccent, segment } from '@/components/ui/presentation';
+import { isRTL, flagEmoji } from '@/lib/language-data';
 import { isExperimentalL2, switcherLevelLabel } from '@langplayer/shared';
 import type {
   LanguageSection,
@@ -78,7 +79,7 @@ export function LanguagePickerNarrow(props: LanguagePickerNarrowProps) {
   const sections = isL1 ? filteredL1 : filteredL2;
   const selectedCode = isL1 ? selectedL1 : selectedL2;
   const accentBg = isL1 ? 'bg-primary' : 'bg-accent';
-  const accentText = 'text-primary-foreground';
+  const accentText = isL1 ? 'text-primary-foreground' : onAccent;
   const resolveName = (code: string) => (isL1 ? getNameL1 ?? getName : getName)(code);
 
   // True when at least one section has items (search can return empty).
@@ -123,12 +124,10 @@ export function LanguagePickerNarrow(props: LanguagePickerNarrowProps) {
           {TABS.map((tab) => (
             <button
               key={tab}
+              aria-pressed={activeTab === tab}
+              type="button"
               onClick={() => setActiveTab(tab)}
-              className={`flex-1 rounded-md py-2 text-sm font-semibold transition-colors ${
-                activeTab === tab
-                  ? 'bg-background text-foreground shadow-sm'
-                  : 'text-muted-foreground hover:text-foreground'
-              }`}
+              className={`min-h-11 min-w-0 flex-1 rounded-md px-2 py-1.5 text-sm ${segment(activeTab === tab)}`}
             >
               {tab === 'l1' ? t('title.i_speak') : t('title.i_learning')}
             </button>
@@ -155,7 +154,7 @@ export function LanguagePickerNarrow(props: LanguagePickerNarrowProps) {
         )}
 
         {/* Language list */}
-        <div className="max-h-80 overflow-y-auto px-4 pb-4">
+        <div className="max-h-80 overflow-y-auto px-4 pt-1 pb-4">
           {hasResults ? (
             sections.map((section: LanguageSection) => (
               <div key={section.title} className="space-y-1 pb-2">
@@ -175,9 +174,9 @@ export function LanguagePickerNarrow(props: LanguagePickerNarrowProps) {
                       key={code}
                       onClick={() => handleSelect(code)}
                       aria-pressed={isSelected}
-                      className={`flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${
+                      className={`flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm font-medium ${feedback} ${focusRing} ${
                         isSelected
-                          ? `${accentBg} ${accentText} shadow-sm`
+                          ? `${accentBg} ${accentText} shadow-sm ring-1 ring-inset ring-foreground`
                           : 'text-foreground hover:bg-muted'
                       }`}
                       dir="ltr"
@@ -189,7 +188,7 @@ export function LanguagePickerNarrow(props: LanguagePickerNarrowProps) {
                       )}
                       <span dir={nameRtl ? 'rtl' : 'ltr'} className="min-w-0 flex-1 truncate text-left">{resolveName(code)}</span>
                       {!isL1 && isExperimentalL2(code) && (
-                        <span role="img" aria-label={t('label.experimental')} title={t('label.experimental')} className={"shrink-0 " + (isSelected ? "text-primary-foreground/80" : "text-muted-foreground/70")}>
+                        <span role="img" aria-label={t('label.experimental')} title={t('label.experimental')} className={"shrink-0 " + (isSelected ? "text-inherit" : "text-muted-foreground")}>
                           <FlaskConical size={14} aria-hidden="true" />
                         </span>
                       )}
@@ -200,7 +199,7 @@ export function LanguagePickerNarrow(props: LanguagePickerNarrowProps) {
                         </span>
                       )}
                       {(isSwitcher || !isSelected || level !== undefined) && (
-                        <span className={`shrink-0 text-xs font-medium ${isSelected ? "text-primary-foreground/80" : "text-muted-foreground/70"}`}>
+                        <span className={`shrink-0 text-xs font-medium ${isSelected ? "text-inherit" : "text-muted-foreground"}`}>
                           {code.toUpperCase()}
                         </span>
                       )}
@@ -223,26 +222,17 @@ export function LanguagePickerNarrow(props: LanguagePickerNarrowProps) {
         {/* Script toggle for Chinese */}
         {selectedL2 === 'zh' && (
           <div className="mb-2 flex rounded-lg border border-border bg-muted p-0.5">
-            <button
-              onClick={() => setUseTraditional(false)}
-              className={`flex-1 rounded-md py-1.5 text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                !useTraditional
-                  ? 'bg-background text-foreground shadow-sm'
-                  : 'text-muted-foreground hover:text-foreground'
-              }`}
-            >
-              {t('setting.simplified')}
-            </button>
-            <button
-              onClick={() => setUseTraditional(true)}
-              className={`flex-1 rounded-md py-1.5 text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                useTraditional
-                  ? 'bg-background text-foreground shadow-sm'
-                  : 'text-muted-foreground hover:text-foreground'
-              }`}
-            >
-              {t('setting.traditional')}
-            </button>
+            {[false, true].map(traditional => (
+              <button
+                key={String(traditional)}
+                type="button"
+                aria-pressed={useTraditional === traditional}
+                onClick={() => setUseTraditional(traditional)}
+                className={`flex-1 rounded-md px-3 py-1.5 text-xs ${segment(useTraditional === traditional)}`}
+              >
+                {t(traditional ? 'setting.traditional' : 'setting.simplified')}
+              </button>
+            ))}
           </div>
         )}
 
@@ -251,7 +241,7 @@ export function LanguagePickerNarrow(props: LanguagePickerNarrowProps) {
           {activeTab === 'l1' && (
             <button
               onClick={() => setActiveTab('l2')}
-              className={`inline-flex max-w-full items-center gap-1.5 rounded-lg bg-primary px-4 font-bold text-primary-foreground shadow-sm transition-colors whitespace-normal hover:bg-primary/90 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${isSwitcher ? "w-full min-h-12 justify-center py-3 text-center text-base" : "py-2 text-left text-sm"}`}
+              className={`inline-flex max-w-full items-center gap-1.5 rounded-lg bg-primary px-4 font-bold text-primary-foreground shadow-sm ${feedback} whitespace-normal hover:bg-primary/90 ${focusRing} ${isSwitcher ? "w-full min-h-12 justify-center py-3 text-center text-base" : "py-2 text-left text-sm"}`}
             >
               {t('action.next')}
               <ArrowRight className="h-4 w-4 shrink-0" />
@@ -261,7 +251,7 @@ export function LanguagePickerNarrow(props: LanguagePickerNarrowProps) {
           {activeTab === 'l2' && selectedL2 && (
             <button
               onClick={onConfirm}
-              className={`inline-flex max-w-full items-center gap-1.5 rounded-lg bg-accent px-4 font-bold text-accent-foreground shadow-sm transition-colors whitespace-normal hover:bg-accent/90 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${isSwitcher ? "w-full min-h-12 justify-center py-3 text-center text-base" : "py-2 text-left text-sm"}`}
+              className={`inline-flex max-w-full items-center gap-1.5 rounded-lg bg-accent px-4 font-bold ${onAccent} shadow-sm ${feedback} whitespace-normal hover:bg-accent/90 ${focusRing} ${isSwitcher ? "w-full min-h-12 justify-center py-3 text-center text-base" : "py-2 text-left text-sm"}`}
             >
               {t('action.start_learning_lang', { name: getName(selectedL2) })}
               <ArrowRight className="h-4 w-4 shrink-0" />

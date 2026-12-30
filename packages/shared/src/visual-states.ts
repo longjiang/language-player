@@ -131,7 +131,7 @@ export const VISUAL_STATE_LABEL_KEYS = {
 
 /** A semantic token (theme-resolved) or a raw color literal from the current classes. */
 export type VisualColorSpec =
-  | { kind: 'token'; token: keyof SemanticColors }
+  | { kind: 'token'; token: keyof SemanticColors; darkToken?: keyof SemanticColors }
   | { kind: 'hex'; hex: string };
 
 export interface VisualColorLayer {
@@ -500,6 +500,30 @@ function mobileLevelPairs(): VisualStatePair[] {
   return [...solid, ...subtle, grammar];
 }
 
+// Test the selected edge against both sides, separately from label contrast.
+// The accent fill remains orange in dark mode, so its ink stays dark too.
+function selectionPairs(platform: VisualStatePlatform): VisualStatePair[] {
+  const root = platform === 'web' ? 'apps/web/src/components' : 'apps/mobile/components';
+  const picker = platform === 'web' ? 'language-picker-narrow' : 'LanguagePickerNarrow';
+  const pairs: [string, string, VisualColorLayer, keyof SemanticColors, ContrastTextKind][] = [
+    ['segment', 'Selected segment', token('highlightForeground'), 'card', 'normal'],
+    ['edge', 'Selection edge', token('highlightForeground'), 'muted', 'non-text'],
+    ['focus', 'Focus on canvas', token('highlightForeground'), 'background', 'non-text'],
+    ['inactive', 'Inactive label', token('mutedForeground'), 'muted', 'normal'],
+    ['l1', 'L1 selection', token('primaryForeground'), 'primary', 'normal'],
+    ['l2', 'L2 selection', {
+      color: { kind: 'token', token: 'foreground', darkToken: 'background' },
+      asClass: 'text-foreground dark:text-background',
+    }, 'accent', 'normal'],
+  ];
+  return pairs.map(([id, label, foreground, surface, textSize]) => ({
+    id: `selection-${id}-${platform}`, label, platform, textSize, foreground,
+    state: 'control-interaction',
+    background: token(surface, `bg-${surface}`),
+    sources: [`${root}/ui/presentation.ts`, `${root}/${picker}.tsx`],
+  }));
+}
+
 function interactionPairs(platform: VisualStatePlatform): VisualStatePair[] {
   const controls = platform === 'web' ? 'apps/web/src/components/ui/button.tsx' : 'apps/mobile/components/ui/button.tsx';
   const cards = platform === 'web' ? 'apps/web/src/components/design/controls-section.tsx' : 'apps/mobile/components/design/controls-section.tsx';
@@ -539,6 +563,8 @@ export const VISUAL_STATE_PAIRS: readonly VisualStatePair[] = [
   noteBadgePair('web', 'muted'),
   noteBadgePair('mobile', 'solid'),
   noteBadgePair('mobile', 'muted'),
+  ...selectionPairs('web'),
+  ...selectionPairs('mobile'),
   ...interactionPairs('web'),
   ...interactionPairs('mobile'),
 ];
@@ -548,7 +574,7 @@ export const VISUAL_STATE_PAIRS: readonly VisualStatePair[] = [
 function resolveBaseColor(color: VisualColorSpec, theme: VisualTheme): Rgb {
   if (color.kind === 'token') {
     const palette = theme === 'light' ? lightSemantic : darkSemantic;
-    return hslChannelsToRgb(palette[color.token]);
+    return hslChannelsToRgb(palette[theme === 'dark' && color.darkToken ? color.darkToken : color.token]);
   }
   return parseHexColor(color.hex);
 }

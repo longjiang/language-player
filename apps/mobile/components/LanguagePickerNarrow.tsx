@@ -16,12 +16,13 @@ import {
   Keyboard,
   type SectionListData,
 } from 'react-native';
+import { onAccent, segment, segmentLabel } from '@/components/ui/presentation';
 import { Pressable } from '@/components/ui/pressable';
 import { Button, buttonTextClass } from '@/components/ui/button';
 import { SearchBar } from '@/components/ui/search-bar';
 import { X, ArrowRight, FlaskConical } from 'lucide-react-native';
 import { useT } from '@/hooks/use-t';
-import { ICON_MUTED, ICON_ON_PRIMARY, ICON_ON_ACCENT } from '@/lib/theme-colors';
+import { ICON_ON_PRIMARY } from '@/lib/theme-colors';
 import { e2e } from '@/lib/e2e';
 import type {
   LanguageSection,
@@ -66,7 +67,6 @@ export function LanguagePickerNarrow(props: LanguagePickerNarrowProps) {
     useTraditional,
     filteredL1,
     filteredL2,
-    isReady,
     setSelectedL1,
     setSelectedL2,
     setSearchL1,
@@ -85,7 +85,9 @@ export function LanguagePickerNarrow(props: LanguagePickerNarrowProps) {
   } = props;
 
   const t = useT();
-  const palette = useColorScheme().colorScheme === "dark" ? darkSemantic : lightSemantic;
+  const dark = useColorScheme().colorScheme === 'dark';
+  const palette = dark ? darkSemantic : lightSemantic;
+  const accentInk = hslToHex(dark ? palette.background : palette.foreground);
 
   const isL1 = activeTab === 'l1';
   const search = isL1 ? searchL1 : searchL2;
@@ -110,13 +112,15 @@ export function LanguagePickerNarrow(props: LanguagePickerNarrowProps) {
     const isSelected = item === selectedCode;
     const level = isL1 ? undefined : storedLevels?.[item];
     const accentBg = isL1 ? 'bg-primary' : 'bg-accent';
-    const accentText = 'text-primary-foreground';
+    const accentText = isL1 ? 'text-primary-foreground' : onAccent;
     const resolveName = (code: string) => (isL1 ? getNameL1 ?? getName : getName)(code);
 
     return (
       <Pressable
-        className={`border border-border rounded-lg px-3 py-2 mb-1.5 flex-row items-center justify-between ${
-          isSelected ? accentBg : 'bg-card'
+        className={`border rounded-lg px-3 py-2 flex-row items-center justify-between ${isSwitcher ? 'min-h-11 mb-1' : 'mb-1.5'} ${
+          isSelected
+            ? `${accentBg} border-foreground active:opacity-90`
+            : isSwitcher ? 'border-transparent active:bg-muted' : 'border-border bg-card active:bg-muted'
         }`}
         onPress={() => handleSelect(item)}
         style={{ direction: 'ltr' }}
@@ -140,8 +144,8 @@ export function LanguagePickerNarrow(props: LanguagePickerNarrowProps) {
         </Text>
         {!isL1 && isExperimentalL2(item) && (
           <View className="mr-2 shrink-0" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-                  <FlaskConical size={14} color={hslToHex(isSelected ? palette.primaryForeground : palette.mutedForeground)} opacity={isSelected ? 0.7 : 1} />
-                </View>
+            <FlaskConical size={14} color={isSelected ? accentInk : hslToHex(palette.mutedForeground)} />
+          </View>
         )}
         {level !== undefined && (
           <View className={levelBgClass(level) + ' shrink-0 rounded px-1.5 py-0.5 mr-2'}>
@@ -153,7 +157,7 @@ export function LanguagePickerNarrow(props: LanguagePickerNarrowProps) {
         )}
         <Text
           style={{ writingDirection: 'ltr', textAlign: 'right' }}
-          className={`text-xs shrink-0 ${isSelected ? 'text-primary-foreground/70' : 'text-muted-foreground'}`}
+          className={`text-xs shrink-0 ${isSelected ? accentText : 'text-muted-foreground'}`}
         >
           {item.toUpperCase()}
         </Text>
@@ -191,32 +195,26 @@ export function LanguagePickerNarrow(props: LanguagePickerNarrowProps) {
       )}
 
       {showClose && (
-        <View className="flex-row justify-end px-4 pt-2">
-          <Button onPress={onDismiss} variant="ghost" size="icon">
-            <X size={20} color={ICON_MUTED} />
+        <View className={isSwitcher ? "flex-row justify-end" : "flex-row justify-end px-4 pt-2"}>
+          <Button onPress={onDismiss} accessibilityLabel={t('action.close')} variant="ghost" size="icon" className="h-11 w-11">
+            <X size={20} color={hslToHex(palette.mutedForeground)} />
           </Button>
         </View>
       )}
 
       {/* Tab bar */}
-      <View className="px-6 pt-2 pb-2">
+      <View className={isSwitcher ? "pb-3" : "px-6 pt-2 pb-2"}>
         <View className="flex-row rounded-lg border border-border bg-muted p-0.5">
           {TABS.map((tab) => (
             <Pressable
               key={tab}
+              accessibilityRole="button"
+              accessibilityState={{ selected: activeTab === tab }}
               onPress={() => { Keyboard.dismiss(); setActiveTab(tab); }}
-              className={`flex-1 py-2 items-center rounded-md ${
-                activeTab === tab ? 'bg-card' : ''
-              }`}
+              className={`min-h-11 flex-1 items-center justify-center rounded-md px-2 py-1.5 ${segment(activeTab === tab)}`}
               {...e2e(`picker-${tab}-tab`)}
             >
-              <Text
-                className={`text-sm font-semibold ${
-                  activeTab === tab
-                    ? 'text-foreground'
-                    : 'text-muted-foreground'
-                }`}
-              >
+              <Text className={`text-center text-sm ${segmentLabel(activeTab === tab)}`}>
                 {tab === 'l1' ? t('title.i_speak') : t('title.i_learning')}
               </Text>
             </Pressable>
@@ -225,7 +223,7 @@ export function LanguagePickerNarrow(props: LanguagePickerNarrowProps) {
       </View>
 
       {/* Bordered panel: search + language list */}
-      <View className="shrink mx-6 mb-3 rounded-xl border border-border bg-card">
+      <View className={`shrink mb-3 rounded-xl border border-border bg-card ${isSwitcher ? '' : 'mx-6'}`}>
         {/* Search */}
         {!isL1 && (
           <View className="px-3 pt-3 pb-1">
@@ -253,40 +251,23 @@ export function LanguagePickerNarrow(props: LanguagePickerNarrowProps) {
       </View>
 
       {/* Bottom actions — always visible; no card wrapper in the switcher. */}
-      <View className={isSwitcher ? "mx-6 mb-4" : "mx-6 mb-4 rounded-xl border border-border bg-card px-4 py-3"}>
+      <View className={isSwitcher ? "" : "mx-6 mb-4 rounded-xl border border-border bg-card px-4 py-3"}>
         {/* Script toggle for Chinese */}
         {selectedL2 === 'zh' && (
-          <View className="flex-row rounded-lg border border-border bg-muted p-0.5 mb-2">
-            <Pressable
-              onPress={() => setUseTraditional(false)}
-              className={`flex-1 py-1.5 items-center rounded-md ${
-                !useTraditional ? 'bg-card' : ''
-              }`}
-            >
-              <Text
-                className={`text-xs font-semibold ${
-                  !useTraditional
-                    ? 'text-foreground'
-                    : 'text-muted-foreground'
-                }`}
+          <View className="mb-2 flex-row rounded-lg border border-border bg-muted p-0.5">
+            {[false, true].map(traditional => (
+              <Pressable
+                key={String(traditional)}
+                accessibilityRole="button"
+                accessibilityState={{ selected: useTraditional === traditional }}
+                onPress={() => setUseTraditional(traditional)}
+                className={`flex-1 min-h-11 items-center justify-center rounded-md px-3 py-1 ${segment(useTraditional === traditional)}`}
               >
-                {t('setting.simplified')}
-              </Text>
-            </Pressable>
-            <Pressable
-              onPress={() => setUseTraditional(true)}
-              className={`flex-1 py-1.5 items-center rounded-md ${
-                useTraditional ? 'bg-card' : ''
-              }`}
-            >
-              <Text
-                className={`text-xs font-semibold ${
-                  useTraditional ? 'text-foreground' : 'text-muted-foreground'
-                }`}
-              >
-                {t('setting.traditional')}
-              </Text>
-            </Pressable>
+                <Text className={`text-center text-xs ${segmentLabel(useTraditional === traditional)}`}>
+                  {t(traditional ? 'setting.traditional' : 'setting.simplified')}
+                </Text>
+              </Pressable>
+            ))}
           </View>
         )}
 
@@ -309,13 +290,13 @@ export function LanguagePickerNarrow(props: LanguagePickerNarrowProps) {
           {activeTab === 'l2' && selectedL2 && (
             <Pressable
               onPress={onConfirm}
-              className={`bg-accent px-4 rounded-lg flex-row flex-wrap items-center gap-1.5 max-w-full ${isSwitcher ? "w-full min-h-12 justify-center py-3" : "py-2"}`}
+              className={`bg-accent active:opacity-90 px-4 rounded-lg flex-row flex-wrap items-center gap-1.5 max-w-full ${isSwitcher ? "w-full min-h-12 justify-center py-3" : "py-2"}`}
               {...e2e('picker-confirm-button')}
             >
-              <Text className={`text-accent-foreground font-bold flex-shrink ${isSwitcher ? "text-base text-center" : "text-sm"}`}>
+              <Text className={`${onAccent} font-bold flex-shrink ${isSwitcher ? "text-base text-center" : "text-sm"}`}>
                 {t('action.start_learning_lang', { name: getName(selectedL2) })}
               </Text>
-              <ArrowRight size={16} color={ICON_ON_ACCENT} />
+              <ArrowRight size={16} color={accentInk} />
             </Pressable>
           )}
         </View>

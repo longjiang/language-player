@@ -36,3 +36,13 @@ export const interactivePanel = [
 
 export const chip =
   'rounded-full bg-card text-muted-foreground ring-1 ring-inset ring-border hover:bg-highlight/40 hover:text-highlight-foreground hover:ring-highlight-foreground/40';
+
+// Reserve the edge in both states. The outside focus outline remains independent.
+export function segment(selected: boolean) {
+  return `border-2 ${feedback} ${focusRing} ${selected
+    ? 'border-highlight-foreground bg-card font-bold text-highlight-foreground shadow-sm'
+    : 'border-transparent font-medium text-muted-foreground hover:bg-card/60 hover:text-foreground'}`;
+}
+
+// The warm fill needs dark ink even when the surrounding theme is dark.
+export const onAccent = 'text-foreground dark:text-background';

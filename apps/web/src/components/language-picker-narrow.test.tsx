@@ -19,6 +19,19 @@ const picker = {
 
 describe('language picker switcher levels', () => {
   afterEach(cleanup);
+  it('marks the active step and script independently of keyboard focus', () => {
+    const { rerender } = render(<LanguagePickerNarrow {...picker} activeTab="l1" />);
+    const speak = screen.getByRole('button', { name: 'title.i_speak', pressed: true });
+    expect(speak.className).toContain('border-highlight-foreground');
+    expect(speak.className).toContain('focus-visible:outline');
+    rerender(<LanguagePickerNarrow {...picker} selectedL2="zh" activeTab="l2" useTraditional />);
+    expect(speak.getAttribute('aria-pressed')).toBe('false');
+    expect(screen.getByRole('button', { name: 'title.i_learning', pressed: true }).className).toContain('border-highlight-foreground');
+    expect(screen.getByRole('button', { name: 'setting.traditional', pressed: true })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'setting.simplified', pressed: false })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'action.start_learning_lang' }).className).toContain('dark:text-background');
+  });
+
   it('shows compact levels alongside code for selected and unselected L2 only', () => {
     render(<LanguagePickerNarrow {...picker} />);
     for (const [name, level, code] of [['French', 'A2', 'FR'], ['Chinese', 'HSK 2', 'ZH'], ['Japanese', 'N1', 'JA']] as const) {

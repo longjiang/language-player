@@ -62,7 +62,7 @@ function colorLabel(layer) {
   if (!layer) return '—';
   const base =
     layer.color.kind === 'token'
-      ? `token:${layer.color.token}`
+      ? `token:${layer.color.token}${layer.color.darkToken ? ` (dark: ${layer.color.darkToken})` : ''}`
       : `raw:${layer.color.hex}`;
   const cls = layer.asClass ? ` (${layer.asClass})` : '';
   const alpha = layer.alpha != null ? ` α=${layer.alpha}` : '';

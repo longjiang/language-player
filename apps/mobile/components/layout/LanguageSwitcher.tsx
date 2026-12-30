@@ -102,7 +102,7 @@ export function LanguageSwitcher() {
         <Dialog.Portal dismissal={dismissal}>
           {isMd ? (
             /* Web parity: centered dialog on wide screens (apps/web uses DialogContent). */
-            <Dialog.Content>
+            <Dialog.Content className="max-h-[90%] px-4 pb-4 pt-1">
               <LanguagePicker
                 initialL1={pickerInitialL1}
                 initialL2={l2Lang.code}
@@ -115,7 +115,7 @@ export function LanguageSwitcher() {
             </Dialog.Content>
           ) : (
             /* Phone/split-view: bottom sheet. */
-            <Dialog.SheetContent>
+            <Dialog.SheetContent className="pt-1">
               <LanguagePicker
                 initialL1={pickerInitialL1}
                 initialL2={l2Lang.code}

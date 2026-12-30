@@ -12,7 +12,8 @@ import React from 'react';
 import { useT } from '@/hooks/use-t';
 import { Globe, BookOpen, ArrowRight, Check, FlaskConical } from 'lucide-react';
 import { SearchField } from '@/components/ui/search-field';
-import { languageName, isRTL, flagEmoji } from '@/lib/language-data';
+import { feedback, focusRing, onAccent, segment } from '@/components/ui/presentation';
+import { isRTL, flagEmoji } from '@/lib/language-data';
 import { isExperimentalL2 } from '@langplayer/shared';
 import type {
   LanguageSection,
@@ -73,8 +74,8 @@ function LanguagePanel({
   const searchRef = React.useRef<HTMLInputElement>(null);
 
   const isPrimary = accentColor === 'primary';
-  const selectedBg = isPrimary ? 'bg-primary text-primary-foreground' : 'bg-accent text-accent-foreground';
-  const stepBg = isPrimary ? 'bg-primary/10 text-primary' : 'bg-accent/10 text-accent';
+  const selectedBg = isPrimary ? 'bg-primary text-primary-foreground' : `bg-accent ${onAccent}`;
+  const stepBg = isPrimary ? 'bg-primary text-primary-foreground' : `bg-accent ${onAccent}`;
 
   // True when at least one section has items (search can return empty).
   const hasResults = sections.some((s) => s.data.length > 0);
@@ -124,10 +125,11 @@ function LanguagePanel({
                 return (
                   <button
                     key={code}
+                    aria-pressed={isSelected}
                     onClick={() => { searchRef.current?.blur(); onSelect(code); }}
-                    className={`flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${
+                    className={`flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm font-medium ${feedback} ${focusRing} ${
                       isSelected
-                        ? `${selectedBg} shadow-sm`
+                        ? `${selectedBg} shadow-sm ring-1 ring-inset ring-foreground`
                         : 'text-foreground hover:bg-muted'
                     }`}
                     dir="ltr"
@@ -139,14 +141,14 @@ function LanguagePanel({
                     )}
                     <span dir={nameRtl ? 'rtl' : 'ltr'} className="min-w-0 flex-1 truncate text-left">{getName(code)}</span>
                     {!isPrimary && isExperimentalL2(code) && (
-                      <span role="img" aria-label={t('label.experimental')} title={t('label.experimental')} className={"shrink-0 " + ("text-muted-foreground/70")}>
+                      <span role="img" aria-label={t('label.experimental')} title={t('label.experimental')} className={isSelected ? "shrink-0" : "shrink-0 text-muted-foreground"}>
                           <FlaskConical size={14} aria-hidden="true" />
                         </span>
                     )}
                     {isSelected ? (
                       <Check className="h-4 w-4 shrink-0 opacity-80" aria-hidden="true" />
                     ) : (
-                      <span className="shrink-0 text-xs font-medium text-muted-foreground/70">
+                      <span className="shrink-0 text-xs font-medium text-muted-foreground">
                         {code.toUpperCase()}
                       </span>
                     )}
@@ -207,7 +209,7 @@ export function LanguagePickerWide(props: LanguagePickerWideProps) {
           <LanguagePanel
             title={t('title.i_speak')}
             step={1}
-            icon={<Globe className="h-5 w-5 text-primary" />}
+            icon={<Globe className="h-5 w-5 text-highlight-foreground" />}
             search={searchL1}
             onSearchChange={setSearchL1}
             sections={filteredL1}
@@ -224,7 +226,7 @@ export function LanguagePickerWide(props: LanguagePickerWideProps) {
           <LanguagePanel
             title={t('title.i_learning')}
             step={2}
-            icon={<BookOpen className="h-5 w-5 text-accent" />}
+            icon={<BookOpen className="h-5 w-5 text-foreground" />}
             search={searchL2}
             onSearchChange={setSearchL2}
             sections={filteredL2}
@@ -247,26 +249,17 @@ export function LanguagePickerWide(props: LanguagePickerWideProps) {
               {/* Script toggle for Chinese */}
               {selectedL2 === 'zh' && (
                 <div className="flex rounded-lg border border-border bg-muted p-0.5">
-                  <button
-                    onClick={() => setUseTraditional(false)}
-                    className={`rounded-md px-3 py-1 text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                      !useTraditional
-                        ? 'bg-background text-foreground shadow-sm'
-                        : 'text-muted-foreground hover:text-foreground'
-                    }`}
-                  >
-                    {t('setting.simplified')}
-                  </button>
-                  <button
-                    onClick={() => setUseTraditional(true)}
-                    className={`rounded-md px-3 py-1 text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                      useTraditional
-                        ? 'bg-background text-foreground shadow-sm'
-                        : 'text-muted-foreground hover:text-foreground'
-                    }`}
-                  >
-                    {t('setting.traditional')}
-                  </button>
+                  {[false, true].map(traditional => (
+                    <button
+                      key={String(traditional)}
+                      type="button"
+                      aria-pressed={useTraditional === traditional}
+                      onClick={() => setUseTraditional(traditional)}
+                      className={`flex-1 rounded-md px-3 py-1.5 text-xs ${segment(useTraditional === traditional)}`}
+                    >
+                      {t(traditional ? 'setting.traditional' : 'setting.simplified')}
+                    </button>
+                  ))}
                 </div>
               )}
 
@@ -283,7 +276,7 @@ export function LanguagePickerWide(props: LanguagePickerWideProps) {
               ) : (
                 <button
                   onClick={onConfirm}
-                  className="flex max-w-full items-center gap-1.5 rounded-lg bg-primary px-5 py-2 text-left text-sm font-bold text-primary-foreground shadow-sm transition-colors whitespace-normal hover:bg-primary/90 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                  className={`flex max-w-full items-center gap-1.5 rounded-lg bg-primary px-5 py-2 text-left text-sm font-bold text-primary-foreground shadow-sm ${feedback} whitespace-normal hover:bg-primary/90 ${focusRing}`}
                 >
                   {t('action.start_learning_lang', { name: getName(selectedL2) })}
                   <ArrowRight className="h-4 w-4" />
