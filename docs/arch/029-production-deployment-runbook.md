@@ -7,7 +7,7 @@
 - **Type**: runbook / reference
 - **Status**: draft
 - **Created**: 2026-08-14
-- **Last Updated**: 2026-12-14
+- **Last Updated**: 2026-12-30
 - **ROADMAP Phase**: Cross-cutting (all phases)
 - **Scope**: Classic web (v2), Next.js web (v3), admin console (`apps/admin`), iOS App Store, Google Play, Chrome Web Store, Flask backend
 - **See also**:
@@ -472,7 +472,17 @@ saved-word migration is involved.
 
 **Store record:** App Store Connect app ID `6520385296` · bundle ID
 `ca.zerotohero.go` · full build/QA/upload details in [SPEC-048 § 3](../specs/048-mobile-release-plan.md) ·
-**last upload:** 3.29.1 build 60 → App Store Connect / TestFlight, **internal
+**last upload:** 3.37.1 build 80 → TestFlight, **internal testing only**
+(2026-12-30, tag `v3.37.1-b80`, commit `1fad3b016`). The production API,
+export compliance, version checks, and absence of native Firebase Analytics
+were verified before export. Apple accepted the IPA; processing is `VALID`,
+`internalBuildState = IN_BETA_TESTING`, and
+`externalBuildState = READY_FOR_BETA_SUBMISSION`. The en-CA and en-US tester
+notes were set and read back (837 characters each). This build includes mobile
+dictionary and dialog animation improvements. No external submission, App Store
+review, or Android upload was made.
+
+**earlier upload:** 3.29.1 build 60 → App Store Connect / TestFlight, **internal
 only** (2026-12-19, tag `v3.29.1-b60`, commit `6e4e3ff24`). Apple processed it
 to `VALID`; `internalBuildState = IN_BETA_TESTING` and
 `externalBuildState = READY_FOR_BETA_SUBMISSION`. The en-CA and en-US tester notes
