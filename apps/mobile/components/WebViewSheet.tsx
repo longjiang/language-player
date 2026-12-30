@@ -1,4 +1,5 @@
-import React, { useRef, useEffect, useState } from 'react';
+import React, { useState } from 'react';
+import { useDismissal, useSurfaceMotion } from '@/hooks/use-ui-motion';
 import {
   View,
   Text,
@@ -28,49 +29,19 @@ interface WebViewSheetProps {
  * A bottom sheet that opens a URL in an in-app WebView with action buttons
  * for sharing and opening in the system browser.
  */
-export function WebViewSheet({ visible, url, title, onClose }: WebViewSheetProps) {
+export function WebViewSheet(props: WebViewSheetProps) {
+  return props.visible ? <OpenWebViewSheet {...props} /> : null;
+}
+
+function OpenWebViewSheet({ visible, url, title, onClose }: WebViewSheetProps) {
   const t = useT();
   const { height: screenHeight } = useWindowDimensions();
   const { isMd } = useResponsive();
   const insets = useSafeAreaInsets();
-  const slideAnim = useRef(new Animated.Value(screenHeight)).current;
-  const overlayOpacity = useRef(new Animated.Value(0)).current;
+  const dismissal = useDismissal(visible, onClose);
+  const surface = useSurfaceMotion(isMd ? 'dialog' : 'sheet', dismissal);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
-
-  useEffect(() => {
-    if (visible) {
-      setLoading(true);
-      setLoadError(false);
-      Animated.parallel([
-        ...(isMd ? [] : [Animated.spring(slideAnim, {
-          toValue: 0,
-          useNativeDriver: true,
-          damping: 30,
-          stiffness: 300,
-          mass: 0.8,
-        })]),
-        Animated.timing(overlayOpacity, {
-          toValue: 1,
-          duration: 200,
-          useNativeDriver: true,
-        }),
-      ]).start();
-    } else {
-      Animated.parallel([
-        ...(isMd ? [] : [Animated.timing(slideAnim, {
-          toValue: screenHeight,
-          duration: 200,
-          useNativeDriver: true,
-        })]),
-        Animated.timing(overlayOpacity, {
-          toValue: 0,
-          duration: 200,
-          useNativeDriver: true,
-        }),
-      ]).start();
-    }
-  }, [visible, screenHeight, slideAnim, overlayOpacity, isMd]);
 
   const handleShare = async () => {
     try {
@@ -95,23 +66,22 @@ export function WebViewSheet({ visible, url, title, onClose }: WebViewSheetProps
       visible={visible}
       transparent
       animationType="none"
-      onRequestClose={onClose}
+      onRequestClose={dismissal.dismiss}
       statusBarTranslucent
     >
       {/* Overlay */}
       <Animated.View
-        pointerEvents={visible ? 'auto' : 'none'}
         className="absolute inset-0 z-50"
-        style={{ opacity: overlayOpacity }}
+        style={{ opacity: surface.opacity }}
       >
-        <Pressable className="absolute inset-0 bg-black/40" onPress={onClose} />
+        <Pressable className="absolute inset-0 bg-black/40" onPress={dismissal.dismiss} />
       </Animated.View>
 
       {/* Sheet */}
       <Animated.View
-        pointerEvents={visible ? 'box-none' : 'none'}
+        pointerEvents={dismissal.closing ? 'none' : 'box-none'}
         className={isMd ? 'absolute inset-0 z-50 items-center justify-center px-4' : 'absolute inset-x-0 bottom-0 z-50'}
-        style={{ transform: isMd ? undefined : [{ translateY: slideAnim }] }}
+        style={surface}
       >
         <View
           className={isMd ? 'w-full max-w-2xl overflow-hidden rounded-xl bg-background' : 'rounded-t-xl bg-background overflow-hidden'}
@@ -144,7 +114,7 @@ export function WebViewSheet({ visible, url, title, onClose }: WebViewSheetProps
                 <ExternalLink size={16} color={ICON_MUTED} />
               </Button>
               <Button
-                onPress={onClose}
+                onPress={dismissal.dismiss}
                 variant="ghost"
                 size="icon"
                 hitSlop={8}
@@ -155,48 +125,46 @@ export function WebViewSheet({ visible, url, title, onClose }: WebViewSheetProps
           </View>
 
           {/* WebView */}
-          {visible && (
-            <View style={{ height: screenHeight * 0.75 }}>
-              {loading && !loadError && (
-                <View className="absolute inset-0 items-center justify-center z-10">
-                  <ActivityIndicator size="large" color={ICON_MUTED} />
-                </View>
-              )}
-              {loadError ? (
-                <View className="flex-1 items-center justify-center px-6">
-                  <Text className="text-sm text-muted-foreground text-center">
-                    {t('msg.load_failed')}
-                  </Text>
-                  <Button
-                    onPress={() => {
-                      setLoadError(false);
-                      setLoading(true);
-                    }}
-                    className="mt-3"
-                  >
-                    <Text className={buttonTextClass('default')}>
-                      {t('action.retry')}
-                    </Text>
-                  </Button>
-                </View>
-              ) : (
-                <WebView
-                  source={{ uri: url }}
-                  className="flex-1 bg-background"
-                  onLoadEnd={() => setLoading(false)}
-                  onError={() => {
-                    setLoading(false);
-                    setLoadError(true);
+          <View style={{ height: screenHeight * 0.75 }}>
+            {loading && !loadError && (
+              <View className="absolute inset-0 items-center justify-center z-10">
+                <ActivityIndicator size="large" color={ICON_MUTED} />
+              </View>
+            )}
+            {loadError ? (
+              <View className="flex-1 items-center justify-center px-6">
+                <Text className="text-sm text-muted-foreground text-center">
+                  {t('msg.load_failed')}
+                </Text>
+                <Button
+                  onPress={() => {
+                    setLoadError(false);
+                    setLoading(true);
                   }}
-                  javaScriptEnabled
-                  domStorageEnabled
-                  startInLoadingState
-                  allowsInlineMediaPlayback
-                  mediaPlaybackRequiresUserAction
-                />
-              )}
-            </View>
-          )}
+                  className="mt-3"
+                >
+                  <Text className={buttonTextClass('default')}>
+                    {t('action.retry')}
+                  </Text>
+                </Button>
+              </View>
+            ) : (
+              <WebView
+                source={{ uri: url }}
+                className="flex-1 bg-background"
+                onLoadEnd={() => setLoading(false)}
+                onError={() => {
+                  setLoading(false);
+                  setLoadError(true);
+                }}
+                javaScriptEnabled
+                domStorageEnabled
+                startInLoadingState
+                allowsInlineMediaPlayback
+                mediaPlaybackRequiresUserAction
+              />
+            )}
+          </View>
 
           {/* Bottom safe area spacer */}
           <View style={{ height: insets.bottom }} />

@@ -1,3 +1,4 @@
+import { useReducedMotion, useUiMotion } from '@/hooks/use-ui-motion';
 import { useStudySurface } from '@/lib/study-time';
 import {useTranslationViewport,useMeasuredTranslationRows} from '@/components/TranslationDemandViewport';
 import { useLayoutEffect } from 'react';
@@ -5,7 +6,7 @@ import { useTranslationAccess } from '@/hooks/use-translation-access';
 import { makeMobileSource } from '@/lib/saved-source-navigation';
 import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import {
-  View, Text, ScrollView, ActivityIndicator, Image, Linking, Animated, Modal, useWindowDimensions, TextInput, AccessibilityInfo, Easing, I18nManager,
+  View, Text, ScrollView, ActivityIndicator, Image, Linking, Animated, Modal, useWindowDimensions, TextInput, Easing, I18nManager,
 } from 'react-native';
 import { Pressable } from '@/components/ui/pressable';
 import { Button, buttonTextClass } from '@/components/ui/button';
@@ -187,18 +188,7 @@ export default function WebReaderScreen() {
   const [resultChecks] = useState(() => new ReaderResultChecks(PYTHON_API_URL, setAvailability));
   const preparingVisible = !readerActive && (results?.some(item => availability.get(item.url) === 'checking') ?? false);
   const preparingOpacity = useRef(new Animated.Value(1)).current;
-  const [reduceMotion, setReduceMotion] = useState(true);
-  useEffect(() => {
-    let active = true;
-    const subscription = AccessibilityInfo.addEventListener('reduceMotionChanged', setReduceMotion);
-    void AccessibilityInfo.isReduceMotionEnabled().then(value => {
-      if (active) setReduceMotion(value);
-    }).catch(() => { /* keep motion off if preference is unavailable */ });
-    return () => {
-      active = false;
-      subscription.remove();
-    };
-  }, []);
+  const reduceMotion = useReducedMotion();
   useEffect(() => {
     if (!preparingVisible || reduceMotion) return;
     const tween = (toValue: number) => Animated.timing(preparingOpacity, {
@@ -262,14 +252,7 @@ export default function WebReaderScreen() {
   useEffect(() => {
     if (!readerActive) setChromeVisible(false);
   }, [readerActive]);
-  const topChromeTranslateY = useRef(new Animated.Value(-160)).current;
-  useEffect(() => {
-    Animated.timing(topChromeTranslateY, {
-      toValue: chromeVisible ? 0 : -160,
-      duration: 250,
-      useNativeDriver: true,
-    }).start();
-  }, [chromeVisible, topChromeTranslateY]);
+  const topChromeTranslateY = useUiMotion(-160, chromeVisible ? 0 : -160, 250, { curve: 'native' });
   const chromeActionShift = topChromeTranslateY.interpolate({ inputRange: [-160, 0], outputRange: [0, 57] });
   const toggleChrome = useCallback(() => {
     if (isReaderTapSuppressed()) return;

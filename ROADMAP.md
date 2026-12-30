@@ -242,7 +242,7 @@ targets the current Language Player.
 
 ## Currently Working On
 
-- **[Web and mobile redesign (SPEC-160)](docs/specs/160-web-redesign-and-mobile-parity.md#localized-tablet-comparison)** — Compared the web redesign (`10c3967ff`) and native adaptation (`ddba47648` plus fixes) side by side on 2026-12-29. Checked Simplified Chinese and Arabic on iPad 10 in both themes. Aligned the header, Dashboard, Explore and Settings and fixed RTL paging and language changes. Remaining checks include phones, Android, rotation, split view, wider RTL coverage, accessibility, motion and theme latency.
+- **[Web and mobile redesign (SPEC-160)](docs/specs/160-web-redesign-and-mobile-parity.md#localized-tablet-comparison)** — Compared the web redesign (`10c3967ff`) and native adaptation (`ddba47648` plus fixes) side by side on 2026-12-29. Checked Simplified Chinese and Arabic on iPad 10 in both themes. Aligned the header, Dashboard, Explore and Settings and fixed RTL paging and language changes. The [December 30 motion audit](docs/specs/160-web-redesign-and-mobile-parity.md#motion-follow-up--2026-12-30) fixed dictionary and dialog transitions, sidebar dismissal and reader Reduce Motion handling. Verified iPad word taps in English and Arabic, both themes, and simulated reduced motion. Live Brave comparison, phones, Android, rotation, split view, wider RTL coverage, accessibility, reader and Watch motion, frame timing and theme latency remain open.
 
 - **Search/filter field consistency (SPEC-149):** implemented and verified locally 2026-12-23; shared in-field icons across web/native and representative Brave/iPad checks complete. Deployment not requested.
 

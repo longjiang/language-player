@@ -1,4 +1,4 @@
-import { useUiMotion } from '@/hooks/use-ui-motion';
+import { motionMs, useDismissal, useUiMotion } from '@/hooks/use-ui-motion';
 import React, { useState, useEffect } from 'react';
 import { View, Text, Animated } from 'react-native';
 import { Pressable } from '@/components/ui/pressable';
@@ -35,7 +35,9 @@ export function LanguageSwitcher() {
     return () => { active = false; };
   }, [open]);
   const [pickerInitialL1, setPickerInitialL1] = useState(l1Lang.code);
-  const spinAnim = useUiMotion(0, open ? 1 : 0, open ? 150 : 100);
+  const dismissal = useDismissal(open, () => setOpen(false));
+  const expanded = open && !dismissal.closing;
+  const spinAnim = useUiMotion(0, expanded ? 1 : 0, expanded ? motionMs.feedback : motionMs.exit);
 
   const spin = spinAnim.interpolate({
     inputRange: [0, 1],
@@ -96,8 +98,8 @@ export function LanguageSwitcher() {
       </Pressable>
 
       {/* Single dialog — same LanguagePicker as onboarding */}
-      <Dialog.Root open={open} onOpenChange={setOpen}>
-        <Dialog.Portal>
+      <Dialog.Root open={open} onOpenChange={next => next ? setOpen(true) : dismissal.dismiss()}>
+        <Dialog.Portal dismissal={dismissal}>
           {isMd ? (
             /* Web parity: centered dialog on wide screens (apps/web uses DialogContent). */
             <Dialog.Content>
@@ -105,7 +107,7 @@ export function LanguageSwitcher() {
                 initialL1={pickerInitialL1}
                 initialL2={l2Lang.code}
                 onConfirm={handleConfirm}
-                onDismiss={() => setOpen(false)}
+                onDismiss={dismissal.dismiss}
                 showClose
                 variant="dialog"
                 storedLevels={storedLevels}
@@ -118,7 +120,7 @@ export function LanguageSwitcher() {
                 initialL1={pickerInitialL1}
                 initialL2={l2Lang.code}
                 onConfirm={handleConfirm}
-                onDismiss={() => setOpen(false)}
+                onDismiss={dismissal.dismiss}
                 showClose
                 variant="dialog"
                 storedLevels={storedLevels}

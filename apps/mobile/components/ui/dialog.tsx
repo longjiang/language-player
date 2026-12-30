@@ -1,8 +1,8 @@
-import { useUiMotion } from '@/hooks/use-ui-motion';
+import { motionMs, useSurfaceMotion, useUiMotion, type Dismissal, type SurfaceKind } from '@/hooks/use-ui-motion';
 import { KeyboardAwareScrollView } from '@/components/ui/keyboard-aware-scroll-view';
 import { KeyboardHeightSpacer } from '@/components/ui/keyboard-height-spacer';
 import React from 'react';
-import { View, Text, Pressable, Animated } from 'react-native';
+import { View, Animated, type ViewStyle } from 'react-native';
 import * as DialogPrimitive from '@rn-primitives/dialog';
 import { cn } from '@/lib/utils';
 
@@ -31,14 +31,39 @@ export function Trigger({ children, className, ...props }: TriggerProps) {
 type PortalProps = DialogPrimitive.PortalProps & {
   /** Set to false if the dialog provides its own overlay. */
   overlay?: boolean;
+  dismissal?: Dismissal;
 };
 
-export function Portal({ children, overlay = true, ...props }: PortalProps) {
+const DismissalContext = React.createContext<Dismissal | undefined>(undefined);
+
+export function Portal({ children, overlay = true, dismissal, ...props }: PortalProps) {
   return (
     <DialogPrimitive.Portal {...props}>
-      {overlay && <Overlay closeOnPress />}
-      {children}
+      <DismissalContext.Provider value={dismissal}>
+        {overlay && <Overlay closeOnPress />}
+        {children}
+      </DismissalContext.Provider>
     </DialogPrimitive.Portal>
+  );
+}
+
+/** Keep each portal's stacking order intact even when a child has a z-index.
+ * The overlay below owns outside presses, including while the card exits. */
+export function Surface({ kind, children, className, style }: {
+  kind: SurfaceKind;
+  children: React.ReactNode;
+  className: string;
+  style?: ViewStyle;
+}) {
+  const dismissal = React.useContext(DismissalContext);
+  const motion = useSurfaceMotion(kind, dismissal);
+  return (
+    <Animated.View collapsable={false} pointerEvents={dismissal?.closing ? 'none' : 'box-none'}
+      accessibilityElementsHidden={dismissal?.closing}
+      importantForAccessibility={dismissal?.closing ? 'no-hide-descendants' : 'auto'}
+      className={className} style={[style, motion]}>
+      {children}
+    </Animated.View>
   );
 }
 
@@ -50,7 +75,9 @@ type OverlayProps = DialogPrimitive.OverlayProps & {
 };
 
 export function Overlay({ className, open, forceMount, ...props }: OverlayProps) {
-  const opacity = useUiMotion(open ? 1 : 0, open === false ? 0 : 1, open === false ? 100 : 150);
+  const dismissal = React.useContext(DismissalContext);
+  const closing = open === false || dismissal?.closing;
+  const opacity = useUiMotion(open ? 1 : 0, closing ? 0 : 1, closing ? motionMs.exit : motionMs.feedback);
   const isControlled = open !== undefined;
   // When open is provided (bidirectional mode), the inner primitive needs
   // forceMount to stay mounted during the exit animation.
@@ -97,7 +124,7 @@ type ContentProps = DialogPrimitive.ContentProps & {
  */
 export function Content({ children, className, containerClassName, keyboardAware, onStartShouldSetResponder, ...props }: ContentProps) {
   return (
-    <View className={cn('absolute inset-0 flex items-center justify-center', containerClassName)}>
+    <Surface kind="dialog" className={cn('absolute inset-0 flex items-center justify-center', containerClassName)}>
       <DialogPrimitive.Content
         className={cn(
           'bg-card border-border z-50 w-full max-w-md flex-col gap-4 rounded-2xl border p-5 shadow-lg',
@@ -113,7 +140,7 @@ export function Content({ children, className, containerClassName, keyboardAware
           </KeyboardAwareScrollView>
         ) : children}
       </DialogPrimitive.Content>
-    </View>
+    </Surface>
   );
 }
 
@@ -132,18 +159,14 @@ export function SheetContent({
   onStartShouldSetResponder,
   ...props
 }: SheetContentProps) {
-  const translateY = useUiMotion(36, 0, 200);
-  const opacity = useUiMotion(0, 1, 150);
-
   return (
-    <Animated.View
-      pointerEvents="box-none"
+    <Surface
+      kind="sheet"
       // Anchored to BOTH edges of the portal container (which is the
       // full-screen root PortalHost): the sheet gets a definite height to
       // resolve max-h-[…] against, so it grows from and hugs the true bottom
       // (a content-height wrapper left it floating mid-screen).
       className="absolute bottom-0 left-0 right-0 top-0"
-      style={{ transform: [{ translateY }], opacity }}
     >
       <View className="min-h-0 flex-1 justify-end" pointerEvents="box-none">
         <DialogPrimitive.Content
@@ -157,7 +180,7 @@ export function SheetContent({
         </DialogPrimitive.Content>
       </View>
       {avoidKeyboard ? <KeyboardHeightSpacer /> : null}
-    </Animated.View>
+    </Surface>
   );
 }
 

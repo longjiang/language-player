@@ -1,3 +1,4 @@
+import { useUiMotion } from '@/hooks/use-ui-motion';
 import { useStudySurface } from '@/lib/study-time';
 import { useMobileLocalHandle } from '@/lib/saved-source-local';
 import { bookSource, findSavedQuote, peekSavedSourceIntent, finishSavedSourceIntent, type SourceIntent } from '@/lib/saved-source-navigation';
@@ -379,14 +380,7 @@ export default function ImageReaderScreen() {
   useEffect(() => { if (original || !currentId) closePlayback(); }, [original, currentId, closePlayback]);
   useFocusEffect(useCallback(() => () => closePlayback(), [closePlayback]));
   const [chromeVisible, setChromeVisible] = useState(false);
-  const topChromeTranslateY = useRef(new Animated.Value(-160)).current;
-  useEffect(() => {
-    Animated.timing(topChromeTranslateY, {
-      toValue: chromeVisible ? 0 : -160,
-      duration: 250,
-      useNativeDriver: true,
-    }).start();
-  }, [chromeVisible, topChromeTranslateY]);
+  const topChromeTranslateY = useUiMotion(-160, chromeVisible ? 0 : -160, 250, { curve: 'native' });
   const chromeActionShift = topChromeTranslateY.interpolate({ inputRange: [-160, 0], outputRange: [0, 57] });
   /** Non-offline shelf diagnostic, e.g. `HTTP 413 — file_too_large · uploading
    *  the bytes`. Recognizer failures do not use this notice. */

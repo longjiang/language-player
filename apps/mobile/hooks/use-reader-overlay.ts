@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { AccessibilityInfo, Animated } from 'react-native';
+import { useUiMotion } from '@/hooks/use-ui-motion';
+import { useEffect, useMemo, useState } from 'react';
+import { AccessibilityInfo } from 'react-native';
 import { useColorScheme } from 'nativewind';
 import { createReaderOverlayTimer, semanticColorsForMobile } from '@langplayer/shared';
 
@@ -12,7 +13,6 @@ export function useReaderOverlay(scope: string | undefined, chromeVisible: boole
   const token = useMemo(() => ({ scope }), [scope]);
   const [revealedToken, setRevealedToken] = useState<typeof token>();
   const [screenReader, setScreenReader] = useState(false);
-  const opacity = useRef(new Animated.Value(1)).current;
   const timer = useMemo(() => createReaderOverlayTimer(visible => {
     setRevealedToken(visible ? token : undefined);
   }), [token]);
@@ -24,10 +24,6 @@ export function useReaderOverlay(scope: string | undefined, chromeVisible: boole
     return () => { active = false; subscription.remove(); };
   }, []);
   const shown = scope === undefined || chromeVisible || screenReader || revealedToken === token;
-  useEffect(() => {
-    const animation = Animated.timing(opacity, { toValue: shown ? 1 : 0, duration: 220, useNativeDriver: true });
-    animation.start();
-    return () => animation.stop();
-  }, [opacity, shown]);
+  const opacity = useUiMotion(1, shown ? 1 : 0, 220, { curve: 'native' });
   return { shown, opacity, reveal: timer.reveal };
 }

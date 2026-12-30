@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, useWindowDimensions } from 'react-native';
 import { ArrowLeft, ArrowRight, X } from 'lucide-react-native';
 import * as Dialog from '@/components/ui/dialog';
+import { useDismissal } from '@/hooks/use-ui-motion';
 import { Pressable } from '@/components/ui/pressable';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { usePalette } from '@/hooks/use-palette';
@@ -42,6 +43,7 @@ export function SettingsDialog({
   const Back = l1Lang.direction === 'rtl' ? ArrowRight : ArrowLeft;
   const { width } = useWindowDimensions();
   const isMd = width >= MD_BREAKPOINT;
+  const dismissal = useDismissal(open, () => onOpenChange(false));
   const { settings, offlineMode } = useSettingsContext();
   const [selected, setSelected] = useState<SettingsCategory | null>(initialCategory);
 
@@ -127,8 +129,8 @@ export function SettingsDialog({
   );
 
   return (
-    <Dialog.Root open={open} onOpenChange={onOpenChange}>
-      <Dialog.Portal>
+    <Dialog.Root open={open} onOpenChange={next => next ? onOpenChange(true) : dismissal.dismiss()}>
+      <Dialog.Portal dismissal={dismissal}>
         {isMd ? (
           <Dialog.Content
             containerClassName="px-4"

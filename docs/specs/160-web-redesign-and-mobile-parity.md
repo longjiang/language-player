@@ -237,6 +237,85 @@ and shared lint scripts (TypeScript), 112 semantic contrast checks, the docs
 check and Git whitespace checks passed. Neither changed workspace configures
 ESLint. No production or native build or full web suite rerun in this pass.
 
+### Motion follow-up · 2026-12-30
+
+**Case J, word lookup.** The web reference in
+`apps/web/src/components/dictionary-popup.tsx` starts at the clicked
+token when a position is available (90% scale, 200 ms). The tablet app
+skipped the card animation entirely. Only the backdrop faded. Closing
+removed the portal before the exit could run, and a second delayed close
+could affect the next lookup. In Settings → Display, the highlight appeared
+but the card was behind the Settings dialog. Appium reported the popup as
+invisible.
+
+**Native behavior.** [SPEC-148 rule 7](148-tabbed-popup-dictionary.md#layout-and-behavior),
+[SPEC-052](052-mobile-large-screen-ipad-layout-parity-with-web.md) and
+[SPEC-084](084-mobile-selection-dictionary.md) preserve the fixed tablet
+top, native selection and phone sheet. The native lookup event does not
+consistently provide a token rectangle. Grow from the tablet card's top
+edge (94% to full size, 12 pt vertical travel and a fade over 200 ms).
+Below 768 pt use the existing sheet direction with 36 pt travel. Avoid
+extra measurements and leave height free to follow results. Context taps,
+entry selection and loading updates reuse the open card. Keep the reader
+tap guard, keyboard scrolling, Back and accessibility escape.
+
+| Other interaction | Findings and decisions |
+|---|---|
+| Centered dialogs, Settings and language picker | The shared centered content lacked the fade and scale in web `ui/dialog.tsx` and `ui/presentation.ts`. Use 98% to full size over 150 ms. Keep the portal's stacking boundary so the next popup stays above it. Retain native pickers, confirmation and focus behavior. |
+| User dismissal | Keep the lookup, Settings, picker, in-app web viewer or narrow sidebar mounted for a 100 ms exit. Close once on completion and ignore stale callbacks. Other owners can still remove content immediately. Navigation, confirmation, external browser handoff and system menus keep their native timing. |
+| Viewer and sidebar | The WebView sheet also skipped its tablet entrance. The Notes sidebar hid its native modal at the start of dismissal. Keep both as native modals and preserve navigation context. The narrow sidebar still slides from the right. |
+| Reader and loading | Keep 250 ms chrome slides, 220 ms overlay fades and reserved space under [SPEC-085](085-ebook-reader-interface.md). Leave gesture tracking, page settling, speech, Watch and transcript timing alone. Match the web dictionary skeleton pulse. Retain the reader's 650 ms half-cycle. Reduce Motion stops these loops, saved-book progress travel and the speech loading ring while keeping status visible. |
+
+**Implementation.** [ADR-0016](../adr/0016-mobile-animations-layoutanimation.md#decision)
+allows native-driver `Animated` for independent opacity, translation and
+scale. This confines motion to the surface as definitions load. Use the
+existing mobile hook and the web timing values from SPEC-046 §4.1.
+No new dependency, per-frame JS listener, animated layout or shared token
+change. Hidden paragraphs and closed web viewers allocate no popup
+animations. A single native preference listener starts conservatively,
+settles interrupted transitions and avoids replay after a late OS read.
+
+**iPad 10 evidence.** Used the installed app and Metro on iPadOS 27.2.1,
+820 × 1180 pt portrait. From Dashboard → Customize → Display, tapped
+Spanish words with English and Arabic RTL interfaces in light and dark.
+Verified the popup above Settings, the 44 × 44 pt Close button in the
+accessibility tree, outside dismissal, reopening, Context replacement and
+switching the two entries for *Granada*. The top remained at y = 96 pt.
+Opened and dismissed the language picker and the Notes list. Restored
+English → Spanish B2, System theme and Dashboard. Ended the Appium session.
+
+Temporary native-value sampling showed dictionary progress through
+16%, 44%, 75%, 95% and 100% on entry and 97%, 75%, 31% and 0% on dismissal.
+Picker samples also showed both directions. These samples establish
+intermediate values only. A temporary app-level Reduce Motion override
+exercised immediate lookup and dismissal without changing iPadOS settings.
+Removed both probes and repeated the normal flow. Local screenshots stay
+outside Git. Compare `motion-before-fortaleza`, `motion-clean-fortaleza`,
+`motion-clean-context`, `motion-clean-close`, `motion-final-granada`,
+`motion-final-sense`, `motion-light-card`, `motion-rtl-card-light`,
+`motion-rtl-card-dark` and `motion-static-palacio` (PNG).
+
+**Checks and limits.** Passed 606 mobile tests, 43 focused web and shared
+tests, all seven typechecks and mobile lint (TypeScript, no mobile ESLint
+config). Both Metro development bundles contained the changes without
+diagnostics. The Brave extension was unavailable, so web comparison used
+the implementation and rendered component tests. No fresh side-by-side
+recording or frame-rate measurement. Still open on hardware are iPhone,
+Android Back, the in-app WebView, reader loading and chrome transitions,
+OS-level Reduce Motion changes, VoiceOver, TalkBack, split view, rotation,
+Watch and theme latency. The earlier Chinese visual pass remains separate.
+
+**Changed files** under `apps/mobile` include
+`hooks/{use-ui-motion,use-reader-overlay}.ts`, `tests/ui-motion.test.ts`,
+`app/(tabs)/(reading)/{epub,image-reader,web-reader}.tsx` and these
+components under `components/` (all `.tsx`).
+
+- `dictionary/{DictionaryPopup,DictionaryEntryCardSkeleton}`, `TokenizedText`, `WebViewSheet`
+- `ui/{dialog,sidebar}`, `settings/SettingsDialog`, `layout/LanguageSwitcher`
+- `reader/{PaginatedReader,ReaderSpeechPlaybackBar,TranslationSkeleton}`
+
+Tracking changes are in SPEC-148, this spec and `ROADMAP.md`.
+
 ## Mobile audit plan
 
 ### 1. Establish comparable conditions
@@ -303,6 +382,7 @@ theme, language or device. Replace the pending entries with dated evidence.
 
 | Target | Cases | Verdict | Evidence, issue or next action |
 |---|---|---|---|
+| iPad 10 portrait · 2026-12-30 | J | Partial | [Word lookup, dialogs and Notes](#motion-follow-up--2026-12-30). Simulated reduced motion. Device preference, other reader flows and Watch remain open. |
 | iPad 10 portrait · 2026-12-29 | B–D, F, I | Pass for listed screens | [Localized screenshots and interactions](#localized-tablet-comparison) in Chinese and Arabic, both themes. Native control differences approved above. |
 | iPad 10 portrait · 2026-12-29 | A, E, G–H, J and remaining cases | Partial | [English baseline](#native-verification-on-2026-12-29), localized gallery spot checks and motion tests. Remaining routes, hit areas, assistive focus and theme timing are open. |
 | iPad 10 landscape and split view | A–J | Pending | Verify resizing, repacking, focus and paging. |

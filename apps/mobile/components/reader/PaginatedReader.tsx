@@ -1,3 +1,4 @@
+import { useUiMotion } from '@/hooks/use-ui-motion';
 import type {ReaderMediaMetadata} from '@/lib/reader-media-coordinator';
 import { router } from 'expo-router';
 import { useTranslationAccess } from '@/hooks/use-translation-access';
@@ -960,15 +961,7 @@ export function PaginatedReader({
 
   // ── Immersive chrome: the bottom bar slides out of the reserved strip when
   // the chrome is hidden. Pure overlay — pagination never changes. ──
-  const barTranslateY = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
-    if (!immersive) return;
-    Animated.timing(barTranslateY, {
-      toValue: chromeVisible ? 0 : 180,
-      duration: 250,
-      useNativeDriver: true,
-    }).start();
-  }, [immersive, chromeVisible, barTranslateY]);
+  const barTranslateY = useUiMotion(0, immersive && !chromeVisible ? 180 : 0, 250, { curve: 'native' });
 
   // ── Scroll mode: simple block list ──
   if (scrollMode) {

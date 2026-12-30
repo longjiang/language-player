@@ -5,13 +5,15 @@ import { makeMobileSnippet, enqueueSavedContextDetail } from '@/lib/saved-source
 import { ExplanationLookupContext } from './ExplanationLookupContext';
 import { boundedPopupContext, popupDictionaryCacheEntries, popupGeneratedExplanation, hasConfirmedDictionaryMiss,coalescedPopupRequest,popupDemandKey,uniquePopupPhrases,resolvePopupPhraseEntries,popupLookupKey, contextLemmaKey, readContextLemma, storeContextLemma, readPopupResult, storePopupResult, cachedPopupTranslation, relevantPopupFallback, popupLookupTexts } from '@langplayer/utils';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, ScrollView, Animated, useWindowDimensions, Linking } from 'react-native';
+import { View, Text, ScrollView, useWindowDimensions, Linking } from 'react-native';
 import { TranslationDemandEnabled, DemandKeyboardScrollView as KeyboardAwareScrollView } from '@/components/TranslationDemandViewport';
 import * as Clipboard from 'expo-clipboard';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button, buttonTextClass } from '@/components/ui/button';
 import { Pressable } from '@/components/ui/pressable';
-import * as DialogPrimitive from '@rn-primitives/dialog';
+import { Content as DialogContent } from '@rn-primitives/dialog';
+import * as Dialog from '@/components/ui/dialog';
+import { useDismissal } from '@/hooks/use-ui-motion';
 import { useDictionary } from '@langplayer/api-client';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
@@ -187,7 +189,13 @@ async function applyL1Translations(
   return byId.size > 0 ? entries.map((e) => byId.get(e.id) ?? e) : entries;
 }
 
-export function DictionaryPopup({
+// TokenizedText can mount once per paragraph. Only the active lookup needs
+// a portal, animation, subscriptions or lookup state. Context taps stay inside it.
+export function DictionaryPopup(props: DictionaryPopupProps) {
+  return props.visible ? <OpenDictionaryPopup key={props.word} {...props} /> : null;
+}
+
+function OpenDictionaryPopup({
   visible,
   word: originalWord,
   lemma: originalLemma,
@@ -217,7 +225,8 @@ export function DictionaryPopup({
   const { savedWords } = useSavedWords();
   const t = useT();
   const effectiveOffline = useEffectiveOffline();
-  const lookupFocused=useTranslationDemandActive();
+  const dismissal = useDismissal(visible, onClose);
+  const lookupFocused = useTranslationDemandActive() && !dismissal.closing;
   // `useDictionary()` and `useT()` return fresh objects/functions on every
   // render. Holding them in refs keeps the lookup effect stable so state
   // changes don't cancel and restart the dictionary fetch on every render.
@@ -245,10 +254,10 @@ export function DictionaryPopup({
   const extractPhrases = contextLookup?.phrase ?? originalExtractPhrases;
   const [inPlaceHighlight, setInPlaceHighlight] = useState<{ context: string | undefined; range: ContextRange | null } | null>(null);
   useEffect(() => { setContextLookup(null); setInPlaceHighlight(null); },
-    [visible, originalWord, originalContext, contextHighlightRange?.start, contextHighlightRange?.end]);
+    [originalWord, originalContext, contextHighlightRange?.start, contextHighlightRange?.end]);
   const [recovered, setRecovered] = useState<string[] | null>(null);
   const [results, setResults] = useState<DictionaryEntry[] | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [searching, setSearching] = useState(false);
   const [activeKey, setActiveKey] = useState('');
@@ -304,58 +313,17 @@ export function DictionaryPopup({
   const lookupContextSelection = useCallback((text: string, range?: ContextRange | null) =>
     replaceContextLookup(text, [], null, true, range), [replaceContextLookup]);
 
-  // ── Slide-up animation ──
-  const slideAnim = useRef(new Animated.Value(screenHeight)).current;
-  const overlayOpacity = useRef(new Animated.Value(0)).current;
-
-  useEffect(() => {
-    if (visible) {
-      Animated.parallel([
-        ...(isMd ? [] : [Animated.spring(slideAnim, {
-          toValue: 0,
-          useNativeDriver: true,
-          damping: 30,
-          stiffness: 300,
-          mass: 0.8,
-        })]),
-        Animated.timing(overlayOpacity, {
-          toValue: 1,
-          duration: 200,
-          useNativeDriver: true,
-        }),
-      ]).start();
-    } else {
-      Animated.parallel([
-        ...(isMd ? [] : [Animated.timing(slideAnim, {
-          toValue: screenHeight,
-          duration: 200,
-          useNativeDriver: true,
-        })]),
-        Animated.timing(overlayOpacity, {
-          toValue: 0,
-          duration: 200,
-          useNativeDriver: true,
-        }),
-      ]).start();
-    }
-  }, [visible, screenHeight, slideAnim, overlayOpacity, isMd]);
-
   // ── Popup shown timestamp (once per open) ──
   useEffect(() => {
-    if (visible) {
-      if (!popupShownLoggedRef.current) {
-        popupShownLoggedRef.current = true;
-        log(`[DictionaryPopup] ⏱ SHOWN t=${Date.now()} word="${word}"`);
-      }
-    } else {
-      popupShownLoggedRef.current = false;
-      popupRenderStartLoggedRef.current = false;
+    if (!popupShownLoggedRef.current) {
+      popupShownLoggedRef.current = true;
+      log(`[DictionaryPopup] ⏱ SHOWN t=${Date.now()} word="${word}"`);
     }
-  }, [visible, word]);
+  }, [word]);
 
   // ── Look up the word when the popup opens (cache-first) ──
   useEffect(() => {
-    if (!visible || !word||!lookupFocused) return;
+    if (!word || !lookupFocused) return;
     let cancelled = false;
     const controller=new AbortController();
     if (popupLookupStartRef.current === null) {
@@ -538,11 +506,7 @@ export function DictionaryPopup({
 
     void run();
     return () => { cancelled = true;controller.abort(); };
-  }, [visible,lookupFocused,word,lemma,lemmas,l2Lang.code,l1Lang.code,richLookup,context]);
-
-  useEffect(() => {
-    if (!visible) popupLookupStartRef.current = null;
-  }, [visible]);
+  }, [lookupFocused,word,lemma,lemmas,l2Lang.code,l1Lang.code,richLookup,context]);
 
   // ── Phrase extraction (selection popup — SPEC-084 Task 5) ──
   // POST /extract-phrases, look up each canonical phrase through the same
@@ -550,7 +514,8 @@ export function DictionaryPopup({
   // dedupe against both themselves and the standard results. Failure never
   // blocks the standard cards (web parity).
   useEffect(() => {
-    if (!visible||!lookupFocused||effectiveOffline||!extractPhrases||!word.trim()){setPhraseLoading(false);setPhraseCards([]);setPhrasePronunciation(null);return;}
+    if (dismissal.closing) return;
+    if (!lookupFocused||effectiveOffline||!extractPhrases||!word.trim()){setPhraseLoading(false);setPhraseCards([]);setPhrasePronunciation(null);return;}
     let cancelled = false;
     const controller = new AbortController();
     setPhraseLoading(true);
@@ -628,7 +593,7 @@ export function DictionaryPopup({
       cancelled = true;
       controller.abort();
     };
-  }, [visible,lookupFocused,effectiveOffline,extractPhrases,word,l2,l1Lang.code,richLookup]);
+  }, [lookupFocused,dismissal.closing,effectiveOffline,extractPhrases,word,l2,l1Lang.code,richLookup]);
 
   // Header "Lemma:" line — every analysis the tokenizer reported when any of
   // them differs from the surface form (web parity: joined with ", "). Two
@@ -657,26 +622,21 @@ export function DictionaryPopup({
   // SHOWN log above: SHOWN - RENDER-START = popup render + commit cost;
   // RENDER-START (popup) - RENDER-START (TokenizedText) = time spent
   // rendering the tapped block before reaching the popup in the tree.
-  if (visible && !popupRenderStartLoggedRef.current) {
+  if (!popupRenderStartLoggedRef.current) {
     popupRenderStartLoggedRef.current = true;
     log(`[DictionaryPopup] ⏱ POPUP-RENDER-START word="${word}" t=${Date.now()}`);
   }
 
-  // ── Force-mount so exit slide-down animation plays ──
-  const [wasVisible, setWasVisible] = useState(false);
-  useEffect(() => { if (visible) setWasVisible(true); }, [visible]);
-
   useEffect(() => {
     setSearching(false);
     setActiveKey('');
-  }, [visible, word]);
+  }, [word]);
 
   const handleClose = useCallback(() => {
     suppressReaderTap();
-    onClose();
-  }, [onClose]);
+    dismissal.dismiss();
+  }, [dismissal.dismiss]);
 
-  const shouldRender = visible || wasVisible;
   const fetchSavedEntry = useCallback(async (saved: PopupSavedWord, signal: AbortSignal) => {
     const ref = decomposeWordId(saved.id, l2);
     if (!ref) return undefined;
@@ -691,8 +651,8 @@ export function DictionaryPopup({
   }, [l2, l1Lang.code, effectiveOffline]);
   const normalEntries = mergePopupEntryGroups([phraseCards, results]);
   const { entries: resolvedSavedEntries } = usePopupSavedEntries(savedWords[l2Lang.code] ?? [], word, l2, l1Lang.code,
-    normalEntries, visible && !loading && !phraseLoading, fetchSavedEntry);
-  const choices = shouldRender ? popupChoices(prioritizeSavedPopupEntries(mergePopupEntryGroups([resolvedSavedEntries, normalEntries]), savedWords[l2Lang.code] ?? [], word, l2, extractPhrases), t) : [];
+    normalEntries, lookupFocused && !loading && !phraseLoading, fetchSavedEntry);
+  const choices = popupChoices(prioritizeSavedPopupEntries(mergePopupEntryGroups([resolvedSavedEntries, normalEntries]), savedWords[l2Lang.code] ?? [], word, l2, extractPhrases), t);
   const active = choices.find(item => item.key === activeKey) ?? choices[0];
   const activeEntryKey = active?.key;
   const entryStrip = useRef<ScrollView>(null);
@@ -708,10 +668,6 @@ export function DictionaryPopup({
     if (next !== offset) entryStrip.current?.scrollTo({ x: next, animated: false });
   }, [activeEntryKey]);
   useLayoutEffect(revealEntryChip, [revealEntryChip, choices.length]);
-
-  // The reader keeps this component mounted while hidden. Keep this guard
-  // below every hook so the first word tap runs the same hooks as before it.
-  if (!shouldRender) return null;
 
   const popupHeight = isMd ? Math.min(screenHeight * 0.75, 640) : screenHeight * 0.75;
   // pt-4 (16) + header spacing (12) + tablet/phone bottom padding.
@@ -753,33 +709,15 @@ export function DictionaryPopup({
     // asChild: the only child is the portal, so the Root renders no placeholder
     // View. This lets TokenizedText be nested inside a parent Text (e.g. AI
     // explanation paragraphs) without embedding a View in the text layout tree.
-    <DialogPrimitive.Root asChild open={visible} onOpenChange={(open) => { if (!open) { suppressReaderTap(); setTimeout(onClose, 250); } }}>
-      <DialogPrimitive.Portal>
-        {/* Overlay */}
-        <Animated.View
-          pointerEvents={visible ? 'auto' : 'none'}
-          className="absolute inset-0"
-          style={{ opacity: overlayOpacity }}
-        >
-          <DialogPrimitive.Overlay
-            className="absolute inset-0 bg-black/40"
-            onPress={handleClose}
-          />
-        </Animated.View>
-
-        {/* Bottom sheet on narrow screens (unchanged — exempt from the
-            fixed-top requirement); top-anchored dialog on md+: pinned a fixed
-            distance below the top and growing downward only, so the popup's
-            top edge never shifts as content loads. */}
-        <Animated.View
-          pointerEvents="box-none"
+    <Dialog.Root asChild open onOpenChange={open => { if (!open) handleClose(); }}>
+      <Dialog.Portal dismissal={dismissal}>
+        <Dialog.Surface
+          kind={isMd ? 'dictionary' : 'sheet'}
           className={isMd ? 'absolute inset-x-0 items-center px-4' : 'absolute inset-x-0 bottom-0'}
-          style={{
-            ...(isMd ? { paddingTop: insets.top + 64 } : {}),
-            transform: isMd ? undefined : [{ translateY: slideAnim }],
-          }}
+          style={isMd ? { top: insets.top + 64 } : undefined}
         >
-          <View
+          <DialogContent
+            onStartShouldSetResponder={() => false}
             testID="dictionary-popup"
             className={isMd ? 'w-full max-w-lg overflow-hidden rounded-xl border border-foreground/25 bg-background' : 'rounded-t-xl border-t border-x border-foreground/25 bg-background'}
             style={{
@@ -871,7 +809,7 @@ export function DictionaryPopup({
                 onContentSizeChange={(_w, h) => setScrollContentHeight(h)}
               >
                 {searching && <PopupSearch l2={l2} l1={l1Lang.code} offline={effectiveOffline} />}
-                <TranslationDemandEnabled value={!searching}><View style={searching ? { display: 'none' } : undefined}>
+                <TranslationDemandEnabled value={!searching && !dismissal.closing}><View style={searching ? { display: 'none' } : undefined}>
                 {linkUrl ? (
                   <Button
                     onPress={() => {
@@ -935,10 +873,10 @@ export function DictionaryPopup({
                 </View>
               </TranslationDemandEnabled></KeyboardAwareScrollView>
             </View>
-          </View>
-        </Animated.View>
-      </DialogPrimitive.Portal>
-    </DialogPrimitive.Root>
+          </DialogContent>
+        </Dialog.Surface>
+      </Dialog.Portal>
+    </Dialog.Root>
   );
 }
 

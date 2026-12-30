@@ -1,5 +1,6 @@
 import React from 'react';
-import { View } from 'react-native';
+import { Animated, View } from 'react-native';
+import { useLoadingPulse } from '@/hooks/use-ui-motion';
 
 /**
  * Loading placeholder for a dictionary entry card — shown in the popup
@@ -9,8 +10,9 @@ import { View } from 'react-native';
  * bars, source + save slots.
  */
 export function DictionaryEntryCardSkeleton() {
+  const opacity = useLoadingPulse('dictionary');
   return (
-    <View className="rounded-xl border border-border bg-card px-4 pt-4 pb-3">
+    <Animated.View style={{ opacity }} className="rounded-xl border border-border bg-card px-4 pt-4 pb-3">
       <View className="flex-row items-start gap-2">
         <View className="h-5 w-24 rounded bg-muted" />
         <View className="h-3 w-14 rounded bg-muted" />
@@ -25,6 +27,6 @@ export function DictionaryEntryCardSkeleton() {
         <View className="h-3 w-16 rounded bg-muted" />
         <View className="h-6 w-20 rounded-md bg-muted" />
       </View>
-    </View>
+    </Animated.View>
   );
 }

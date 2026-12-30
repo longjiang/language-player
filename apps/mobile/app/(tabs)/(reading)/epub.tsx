@@ -1,3 +1,4 @@
+import { useReducedMotion, useUiMotion } from '@/hooks/use-ui-motion';
 import { useStudySurface } from '@/lib/study-time';
 import { listShelf, updateShelfMetadata } from '@/lib/shelf-sync';
 import { getBookCover } from '@/lib/book-cover-cache';
@@ -906,14 +907,7 @@ export default function EpubReaderScreen() {
   // ── Immersive chrome animations: the app header slides down from the top
   // when the chrome is shown (pure overlay, no reflow). The chromeless
   // controls (show toolbars + close) simply render when the chrome is hidden. ──
-  const topChromeTranslateY = useRef(new Animated.Value(-160)).current;
-  useEffect(() => {
-    Animated.timing(topChromeTranslateY, {
-      toValue: chromeVisible ? 0 : -160,
-      duration: 250,
-      useNativeDriver: true,
-    }).start();
-  }, [chromeVisible, topChromeTranslateY]);
+  const topChromeTranslateY = useUiMotion(-160, chromeVisible ? 0 : -160, 250, { curve: 'native' });
   const chromeActionShift = topChromeTranslateY.interpolate({ inputRange: [-160, 0], outputRange: [0, 57] });
 
   // Blank-space tap in the reader toggles the immersive chrome. Quitting a
@@ -1398,6 +1392,7 @@ function BookWait({ intent, phase, top, onClose, onRetry }: {
 }) {
   const t = useT();
   const [cover, setCover] = useState<string | null>(null);
+  const reduceMotion = useReducedMotion();
   const [motion] = useState(() => new Animated.Value(0));
   const failed = phase === 'failed';
   const label = t(failed ? 'msg.saved_source_unavailable' : phase === 'downloading' ? 'log.downloading' : 'msg.loading');
@@ -1412,10 +1407,12 @@ function BookWait({ intent, phase, top, onClose, onRetry }: {
   }, [intent]);
   useEffect(() => {
     if (failed) return;
+    motion.setValue(reduceMotion ? 0.5 : 0);
+    if (reduceMotion) return;
     const loop = Animated.loop(Animated.timing(motion, { toValue: 1, duration: 1350, useNativeDriver: true, isInteraction: false }));
     loop.start();
     return () => loop.stop();
-  }, [motion, failed]);
+  }, [motion, failed, reduceMotion]);
   return (
     <View className="absolute inset-0 z-50 items-center justify-center gap-4 bg-background px-6" accessibilityViewIsModal>
       <Pressable style={{ position: 'absolute', top: top + 8, right: 12, padding: 12 }} accessibilityLabel={t('action.close')} accessibilityRole="button" onPress={onClose}>

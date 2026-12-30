@@ -1,4 +1,4 @@
-import { useUiMotion } from '@/hooks/use-ui-motion';
+import { motionMs, useDismissal, useUiMotion } from '@/hooks/use-ui-motion';
 import { KeyboardAwareScrollView } from '@/components/ui/keyboard-aware-scroll-view';
 import React, { useCallback, useState } from 'react';
 import { View, Text, ScrollView, Modal, Animated, useWindowDimensions } from 'react-native';
@@ -141,21 +141,24 @@ function SidebarSheet({
   onClose,
   onSheetDismiss,
   drawerWidth,
-  children,
+  panel,
 }: {
   open: boolean;
   onClose: () => void;
   onSheetDismiss?: () => void;
   drawerWidth: number;
-  children: React.ReactNode;
+  panel: SidebarPanelProps;
 }) {
   const insets = useSafeAreaInsets();
   // Hidden position: fully off the right edge — the resting position is
   // `right: SIDEBAR_EDGE_MARGIN`, so slide by width + margin + a little extra
   // to guarantee the floating panel is completely off-screen.
   const hiddenX = drawerWidth + SIDEBAR_EDGE_MARGIN + 16;
-  const translateX = useUiMotion(hiddenX, open ? 0 : hiddenX, open ? 200 : 100);
-  const overlayOpacity = useUiMotion(0, open ? 1 : 0, open ? 150 : 100);
+  const { closing, dismiss } = useDismissal(open, onClose);
+  const expanded = open && !closing;
+  const translateX = useUiMotion(hiddenX, expanded ? 0 : hiddenX,
+    expanded ? motionMs.panel : motionMs.exit, { onFinish: open && closing ? onClose : undefined });
+  const overlayOpacity = useUiMotion(0, expanded ? 1 : 0, expanded ? motionMs.feedback : motionMs.exit);
 
   return (
     <Modal
@@ -163,7 +166,7 @@ function SidebarSheet({
       visible={open}
       onDismiss={onSheetDismiss}
       animationType="none"
-      onRequestClose={onClose}
+      onRequestClose={dismiss}
       supportedOrientations={['portrait', 'landscape']}
     >
       {/* Semi-transparent overlay — tap to close */}
@@ -172,7 +175,7 @@ function SidebarSheet({
         className="absolute inset-0 bg-black/20"
         style={{ opacity: overlayOpacity }}
       >
-        <Pressable className="flex-1" onPress={onClose} />
+        <Pressable className="flex-1" onPress={dismiss} />
       </Animated.View>
 
       {/* Floating drawer panel — inset from every screen edge (safe-area
@@ -181,6 +184,7 @@ function SidebarSheet({
           SidebarPanel owns the border + rounded-xl; this wrapper only adds
           the drop shadow and the same corner radius for Android elevation. */}
       <Animated.View
+        pointerEvents={closing ? 'none' : 'auto'}
         className="absolute bg-card"
         style={{
           top: insets.top + SIDEBAR_EDGE_MARGIN,
@@ -196,7 +200,7 @@ function SidebarSheet({
           transform: [{ translateX }],
         }}
       >
-        {children}
+        <SidebarPanel {...panel} onClose={dismiss} />
       </Animated.View>
     </Modal>
   );
@@ -234,9 +238,8 @@ export function Sidebar({
       onSheetDismiss={onSheetDismiss}
       onClose={() => onOpenChange(false)}
       drawerWidth={sidebarSheetWidth(screenWidth)}
-    >
-      <SidebarPanel {...panel} onClose={() => onOpenChange(false)} />
-    </SidebarSheet>
+      panel={panel}
+    />
   );
 }
 

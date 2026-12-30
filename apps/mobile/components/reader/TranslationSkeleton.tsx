@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useLoadingPulse } from '@/hooks/use-ui-motion';
 import { Animated, View, type DimensionValue } from 'react-native';
 
 interface TranslationSkeletonProps {
@@ -22,18 +22,7 @@ export function TranslationSkeleton({
   barClassName = 'h-3.5',
 }: TranslationSkeletonProps) {
   const widths: DimensionValue[] = ['90%', '75%', '60%', '80%', '50%'];
-  const pulse = useRef(new Animated.Value(0.4)).current;
-
-  useEffect(() => {
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(pulse, { toValue: 1, duration: 650, useNativeDriver: true }),
-        Animated.timing(pulse, { toValue: 0.4, duration: 650, useNativeDriver: true }),
-      ]),
-    );
-    loop.start();
-    return () => loop.stop();
-  }, [pulse]);
+  const pulse = useLoadingPulse();
 
   return (
     <View className={`gap-y-1.5 ${className}`}>

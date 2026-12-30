@@ -1,3 +1,4 @@
+import { useLoadingPulse } from '@/hooks/use-ui-motion';
 import type { TextLayoutEventData, NativeSyntheticEvent as ReaderLayoutEvent } from 'react-native';
 import { anchorMobileReaderContext } from '@/lib/saved-source-navigation';
 import React, { memo, useEffect, useState, useRef, useMemo, useCallback } from 'react';
@@ -253,6 +254,12 @@ export interface TokenizedTextProps {
   ctx?: Partial<import('@langplayer/shared').SavedWordContext>;
 }
 
+// Avoid allocating an animation and subscribing in every loaded paragraph.
+function LoadingText({ style, ...props }: React.ComponentProps<typeof Text>) {
+  const opacity = useLoadingPulse();
+  return <Animated.Text {...props} style={[style, { opacity }]} />;
+}
+
 /**
  * Renders text as tappable word tokens with lemmatization via `lemmatizeText()`.
  *
@@ -385,24 +392,6 @@ function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTe
       .then(({ openOfflineDictionaryDB }) => openOfflineDictionaryDB(l2Code))
       .catch(() => {});
   }, [l2Code, dictAvailable]);
-
-  // Opacity pulse shown while lemmatization is in flight.
-  const pulseAnim = useRef(new Animated.Value(0.4)).current;
-
-  useEffect(() => {
-    if (!loading || selectionDictionary) {
-      pulseAnim.setValue(0.4);
-      return;
-    }
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(pulseAnim, { toValue: 1, duration: 650, useNativeDriver: true }),
-        Animated.timing(pulseAnim, { toValue: 0.4, duration: 650, useNativeDriver: true }),
-      ]),
-    );
-    loop.start();
-    return () => loop.stop();
-  }, [loading, pulseAnim, selectionDictionary]);
 
   const { l1Lang } = useLanguage();
 
@@ -2128,14 +2117,14 @@ function TokenizedTextImpl({ text: rawText, subtitleContext, l2Code, highlightTe
   // ── Loading: pulsing undivided text while lemmatization is in flight ──
   if (loading && !selectionDictionary) {
     return (
-      <Animated.Text
+      <LoadingText
         testID={testID}
         className={textColor}
-        style={[textStyle, fallbackStyle, { opacity: pulseAnim }]}
+        style={[textStyle, fallbackStyle]}
         onTextLayout={onLineGrid ? reportPlainLineGrid : undefined}
       >
         {plainSpeechText(text)}
-      </Animated.Text>
+      </LoadingText>
     );
   }
 

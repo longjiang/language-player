@@ -1,3 +1,4 @@
+import { useReducedMotion } from '@/hooks/use-ui-motion';
 import { useStudyListening } from '@/lib/study-time';
 import {useReaderMediaSession} from '@/hooks/use-reader-media-session';
 import type {ReaderMediaMetadata} from '@/lib/reader-media-coordinator';
@@ -19,8 +20,17 @@ import { ICON_MUTED,ICON_PRIMARY } from '@/lib/theme-colors';
 import { readerLogger } from '@/lib/logger';
 
 function LoadingRing(){
-  const spin=useRef(new Animated.Value(0)).current;
-  useEffect(()=>{const loop=Animated.loop(Animated.timing(spin,{toValue:1,duration:850,easing:Easing.linear,useNativeDriver:true}));loop.start();return()=>loop.stop();},[spin]);
+  const reduce = useReducedMotion();
+  const [spin] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    spin.setValue(0);
+    if (reduce) return;
+    const loop = Animated.loop(Animated.timing(spin, {
+      toValue: 1, duration: 850, easing: Easing.linear, useNativeDriver: true, isInteraction: false,
+    }));
+    loop.start();
+    return () => loop.stop();
+  }, [spin, reduce]);
   return <Animated.View pointerEvents="none" style={{position:'absolute',width:42,height:42,borderRadius:21,borderWidth:2,borderColor:'rgba(128,128,128,.25)',borderTopColor:ICON_PRIMARY,transform:[{rotate:spin.interpolate({inputRange:[0,1],outputRange:['0deg','360deg']})}]}}/>;
 }
 export function ReaderSpeechPlaybackBar({language,playback,onClose,onInteract,mediaMetadata}:{language:string;playback:ReaderPlayback;onClose?:()=>void;onInteract?:()=>void;mediaMetadata?:ReaderMediaMetadata}){
