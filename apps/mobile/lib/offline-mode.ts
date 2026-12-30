@@ -1,3 +1,4 @@
+import { productAnalytics } from './product-analytics';
 import { isClientOfflineError, OFFLINE_MODE_ERROR_CODE } from '@langplayer/shared';
 import * as SecureStore from 'expo-secure-store';
 import { File, type Directory, type DownloadOptions } from 'expo-file-system';
@@ -102,7 +103,7 @@ export function initOfflineMode(): Promise<boolean> {
       .then((raw) => {
         offlineModeEnabled = raw === 'true';
         log(`[LP Mobile] Offline Mode loaded — ${offlineModeEnabled ? 'enabled' : 'disabled'}`);
-        return offlineModeEnabled;
+        return productAnalytics.setOfflineMode(offlineModeEnabled).then(() => offlineModeEnabled);
       })
       .catch(() => {
         offlineModeEnabled = false;
@@ -117,8 +118,12 @@ export function setOfflineModeEnabled(enabled: boolean): Promise<void> {
   offlineModeEnabled = enabled;
   installGate();
   log(`[LP Mobile] Offline Mode ${enabled ? 'enabled' : 'disabled'}`);
+  // SPEC-161: suspend native SDK collection immediately as well; it bypasses JS fetch.
+  // Wait for suspension before persisting Offline Mode, so cold launches with it enabled stay off.
+  const analyticsTransition = productAnalytics.setOfflineMode(enabled);
   // Serialize writes so a fast toggle can't persist out of order.
   persistChain = persistChain
+    .then(() => analyticsTransition)
     .then(() => SecureStore.setItemAsync(OFFLINE_MODE_KEY, enabled ? 'true' : 'false'))
     .catch(() => {
       // Non-fatal: the in-memory gate still applies for this session.

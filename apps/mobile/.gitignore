@@ -53,3 +53,7 @@ expo-env.d.ts
 # Current App Store marketing screenshots are version-controlled, unlike native iOS build folders.
 !store-assets/screenshots/ios/
 !store-assets/screenshots/ios/**
+
+# SPEC-161: Firebase client build inputs are private local files.
+GoogleService-Info.plist
+google-services.json

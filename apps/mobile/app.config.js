@@ -5,6 +5,8 @@ const {
   PRODUCT_VERSION,
   PRODUCT_BUILD_NUMBER,
 } = require('../../packages/shared/src/version.json');
+const { resolveNativeAnalytics } = require('./native-analytics-config');
+const nativeAnalytics = resolveNativeAnalytics();
 
 module.exports = {
   expo: {
@@ -16,6 +18,8 @@ module.exports = {
     scheme: 'languageplayer',
     userInterfaceStyle: 'automatic',
     newArchEnabled: true,
+    // Public boolean only: no config contents or paths in JS extras.
+    extra: { nativeAnalyticsEnabled: nativeAnalytics.enabled },
     splash: {
       image: './assets/splash-icon.png',
       resizeMode: 'contain',
@@ -24,6 +28,7 @@ module.exports = {
     ios: {
       supportsTablet: true,
       bundleIdentifier: 'ca.zerotohero.go',
+      ...(nativeAnalytics.enabled ? { googleServicesFile: nativeAnalytics.iosPath } : {}),
       buildNumber: String(PRODUCT_BUILD_NUMBER),
       // Apple Developer Team (matches exportOptions.plist teamID). Without
       // this, a regenerated native project (expo prebuild) has no
@@ -39,6 +44,8 @@ module.exports = {
         ITSAppUsesNonExemptEncryption: false,
         // SPEC-150: real continuous reading only; no background recording.
         UIBackgroundModes: ['audio'],
+        // No Firebase automatic AppDelegate/deep-link handling for optional analytics.
+        ...(nativeAnalytics.enabled ? { FirebaseAppDelegateProxyEnabled: false } : {}),
       },
       associatedDomains: [
         'applinks:languageplayer.io',
@@ -52,12 +59,14 @@ module.exports = {
         backgroundColor: '#1b1e3c',
       },
       package: 'ca.zerotohero.go',
+      ...(nativeAnalytics.enabled ? { googleServicesFile: nativeAnalytics.androidPath } : {}),
       // SPEC-111 does not use foreground services. Block declarations left in
       // earlier generated projects or merged from an Android dependency.
       blockedPermissions: [
         'android.permission.FOREGROUND_SERVICE',
         'android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK',
         'android.permission.FOREGROUND_SERVICE_MICROPHONE',
+        'com.google.android.gms.permission.AD_ID',
       ],
       intentFilters: [
         {
@@ -88,6 +97,12 @@ module.exports = {
       favicon: './assets/favicon.png',
     },
     plugins: [
+      ...(nativeAnalytics.enabled ? [
+        // Firebase Apple SDK 13+ (RNFB 27) uses SPM; dynamic linkage required.
+        ['expo-build-properties', { ios: { useFrameworks: 'dynamic' } }],
+        '@react-native-firebase/app',
+        ['@react-native-firebase/analytics', { ios: { withoutAdIdSupport: true, googleAppMeasurementOnDeviceConversion: false } }],
+      ] : []),
       'expo-router',
       'expo-secure-store',
       'expo-font',

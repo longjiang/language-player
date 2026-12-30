@@ -92,6 +92,7 @@ import { SubscriptionProvider } from '@/contexts/SubscriptionContext';
 import { UserLibraryProvider } from '@/contexts/UserLibraryContext';
 import { SettingsDialogProvider } from '@/contexts/SettingsDialogContext';
 import { OfflineDictionaryPrompt } from '@/components/dictionary/OfflineDictionaryPrompt';
+import { ProductAnalyticsBridge } from '@/components/ProductAnalyticsBridge';
 import { MenuTapShield } from '@/components/MenuTapShield';
 import '../global.css';
 
@@ -211,6 +212,7 @@ export default function RootLayout() {
                       <SrsProvider>
                       <MenuTapShield>
                       <OfflineDictionaryPrompt />
+                      <ProductAnalyticsBridge />
                       <Stack screenOptions={{ headerShown: false }}>
                         <Stack.Screen name="index" />
                         <Stack.Screen name="(tabs)" />

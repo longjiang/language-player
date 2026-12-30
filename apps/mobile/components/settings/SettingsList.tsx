@@ -10,6 +10,7 @@ import { useSettingsContext } from '@/contexts/SettingsContext';
 import { useSubscription } from '@/contexts/SubscriptionContext';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { SETTINGS_SEARCH_KEYS } from '@langplayer/shared';
+import { productAnalyticsConfigured } from '@/lib/product-analytics';
 import { SearchBar } from '@/components/settings/SearchBar';
 import {
   SETTINGS_ICONS,
@@ -113,6 +114,7 @@ export function SettingsList({
           { key: 'network', title: t('title.offline_mode'), subtitle: offlineMode ? t('label.offline') : '' },
           { key: 'offline', title: t('title.offline_dictionaries'), subtitle: '' },
           { key: 'sync', title: t('title.sync_status'), subtitle: '' },
+          ...(productAnalyticsConfigured ? [{ key: 'analytics' as const, title: t('title.analytics'), subtitle: '' }] : []),
         ],
       },
     ];

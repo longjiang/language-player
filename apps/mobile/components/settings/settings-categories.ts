@@ -1,5 +1,5 @@
 import React from 'react';
-import { Monitor, Play, Volume2, RotateCcw, Search, Download, WifiOff, Cloud, LayoutDashboard } from 'lucide-react-native';
+import { Monitor, Play, Volume2, RotateCcw, Search, Download, WifiOff, Cloud, LayoutDashboard, ChartNoAxesColumn } from 'lucide-react-native';
 
 /**
  * Settings categories — the single list shared by the modal's sidebar (wide
@@ -17,6 +17,7 @@ export const SETTINGS_CATEGORIES = [
   'network',
   'offline',
   'sync',
+  'analytics',
 ] as const;
 
 export type SettingsCategory = (typeof SETTINGS_CATEGORIES)[number];
@@ -36,6 +37,7 @@ export const SETTINGS_TITLE_KEYS: Record<SettingsCategory, string> = {
   network: 'title.offline_mode',
   offline: 'title.offline_dictionaries',
   sync: 'title.sync_status',
+  analytics: 'title.analytics',
 };
 
 /** Row icons (shared by the list and the sidebar). */
@@ -49,4 +51,5 @@ export const SETTINGS_ICONS: Record<SettingsCategory, typeof Monitor> = {
   network: WifiOff,
   offline: Download,
   sync: Cloud,
+  analytics: ChartNoAxesColumn,
 };

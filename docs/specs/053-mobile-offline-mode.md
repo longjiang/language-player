@@ -1080,3 +1080,6 @@ These checks have no ✅/⚠️ result yet and should be run later:
 - [SPEC-015 — Mobile Settings Full Parity Completion](015-mobile-settings-completion.md)
 - [ADR-0015 — Settings UI and Search](../adr/0015-settings-ui-and-search.md)
 - [ARCH-018 — Local Tokenization Strategy](../arch/018-local-tokenization-strategy.md)
+
+### V3 optional native Analytics integration (SPEC-161)
+When the explicitly enabled Firebase Analytics-only build is installed, its SDK can bypass the JavaScript network gate. The user-local Offline Mode transition must suspend SDK collection and deny its storage consent before persisting Offline Mode; the separate affirmative analytics preference is retained, not synced. No manual screen events while Offline Mode is on. Restoring online resumes analytics only if locally granted. Ordinary builds exclude the SDK. Before enabling a release, verify cold-launch with persisted Offline Mode, opt-out, no network attempts and existing session/offline behavior on both iOS and Android; do not claim native verification from JavaScript mocks.

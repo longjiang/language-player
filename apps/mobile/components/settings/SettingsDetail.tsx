@@ -1,4 +1,5 @@
 import React from 'react';
+import { AnalyticsSettings } from '@/components/settings/AnalyticsSettings';
 import { DashboardSettings } from '@/components/settings/DashboardSettings';
 import { DisplaySettings } from '@/components/settings/DisplaySettings';
 import { PlaybackSettings } from '@/components/settings/PlaybackSettings';
@@ -35,6 +36,8 @@ export function SettingsDetail({ category }: { category: SettingsCategory | null
       return <OfflineDictionariesScreen />;
     case 'sync':
       return <SyncStatusScreen />;
+    case 'analytics':
+      return <AnalyticsSettings />;
     default:
       return null;
   }
