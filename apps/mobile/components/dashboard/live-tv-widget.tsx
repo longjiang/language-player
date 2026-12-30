@@ -12,7 +12,7 @@ import { useT } from '@/hooks/use-t';
 import { PYTHON_API_URL } from '@/lib/api-url';
 import { readLiveTvLastChannel, writeLiveTvLastChannel } from '@/lib/live-tv-storage';
 import { log } from '@/lib/logger';
-import { ICON_MUTED } from '@/lib/theme-colors';
+import { usePalette } from '@/hooks/use-palette';
 import { WidgetMessage, WidgetSkeleton } from './widget-state';
 import { DashboardWidgetShell } from './widget-shell';
 import { WidgetCarousel } from './widget-carousel';
@@ -47,6 +47,7 @@ const TICK_MS = 150;
  */
 export function LiveTvWidget({ refreshToken = 0 }: DashboardWidgetProps) {
   const { l1Lang, l2Lang } = useLanguage();
+  const { mutedForeground } = usePalette();
   const t = useT();
   const l2Code = baseCode(l2Lang.code);
   const isFocused = useIsFocused();
@@ -238,7 +239,7 @@ export function LiveTvWidget({ refreshToken = 0 }: DashboardWidgetProps) {
       onTitlePress={() => remoteAction(() => router.push(watchHref as any))}
       icon={RadioTower}
       headerActions={
-        <View className="flex-row items-center">
+        <View style={{ direction: l1Lang.direction }} className="flex-row items-center">
           <Pressable
             onPress={() => setMuted((value) => !value)}
             accessibilityRole="button"
@@ -249,9 +250,9 @@ export function LiveTvWidget({ refreshToken = 0 }: DashboardWidgetProps) {
             testID="dashboard-live-tv-mute"
           >
             {muted ? (
-              <VolumeX size={16} color={ICON_MUTED} />
+              <VolumeX size={16} color={mutedForeground} />
             ) : (
-              <Volume2 size={16} color={ICON_MUTED} />
+              <Volume2 size={16} color={mutedForeground} />
             )}
           </Pressable>
           <Pressable
@@ -262,7 +263,7 @@ export function LiveTvWidget({ refreshToken = 0 }: DashboardWidgetProps) {
             className={headerButtonClass}
             testID="dashboard-live-tv-fullscreen"
           >
-            <Maximize2 size={14} color={ICON_MUTED} />
+            <Maximize2 size={14} color={mutedForeground} />
           </Pressable>
         </View>
       }
@@ -273,7 +274,7 @@ export function LiveTvWidget({ refreshToken = 0 }: DashboardWidgetProps) {
         <WidgetSkeleton variant="tile" />
       ) : offline ? currentChannel ? (
         <View className="flex-1 items-center justify-center gap-2 px-3">
-          {preview.images[currentChannel.id] ? <Image source={{ uri: preview.images[currentChannel.id] }} className="h-12 w-12" resizeMode="contain" /> : <RadioTower size={24} color={ICON_MUTED} />}
+          {preview.images[currentChannel.id] ? <Image source={{ uri: preview.images[currentChannel.id] }} className="h-12 w-12" resizeMode="contain" /> : <RadioTower size={24} color={mutedForeground} />}
           <Text className="text-sm font-semibold text-foreground">{currentChannel.name}</Text>
           {!!details && <Text className="text-xs text-muted-foreground">{details}</Text>}
         </View>
@@ -310,18 +311,18 @@ export function LiveTvWidget({ refreshToken = 0 }: DashboardWidgetProps) {
             >
               {!wantsPlayback ? (
                 <View className="h-11 w-11 items-center justify-center rounded-full bg-background/80">
-                  <Play size={22} color={ICON_MUTED} />
+                  <Play size={22} color={mutedForeground} />
                 </View>
               ) : !ready ? (
                 <View className="absolute inset-0 items-center justify-center bg-background/60">
-                  <ActivityIndicator size="small" color={ICON_MUTED} />
+                  <ActivityIndicator size="small" color={mutedForeground} />
                 </View>
               ) : null}
             </Pressable>
           </View>
           <Pressable onPress={() => remoteAction(() => router.push(watchHref as any))} accessibilityRole="link" className="px-3 pt-1">
             <Text className="text-sm font-semibold text-foreground" numberOfLines={1}>{currentChannel.name}</Text>
-            {!!details && <Text className="text-xs text-muted-foreground" numberOfLines={1}>{details}</Text>}
+            {!!details && <Text className="self-start text-xs text-muted-foreground" numberOfLines={1}>{details}</Text>}
           </Pressable>
           <WidgetCarousel
             items={channels}
@@ -359,7 +360,7 @@ export function LiveTvWidget({ refreshToken = 0 }: DashboardWidgetProps) {
                           }
                         />
                       ) : (
-                        <Monitor size={20} color={ICON_MUTED} />
+                        <Monitor size={20} color={mutedForeground} />
                       )}
                     </Pressable>
                   );

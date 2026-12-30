@@ -1,7 +1,7 @@
 import { panel } from '@/components/ui/presentation';
 import React from 'react';
 import { View, Text, Pressable, type ViewStyle, type StyleProp } from 'react-native';
-import { ChevronRight, type LucideIcon } from 'lucide-react-native';
+import { ChevronLeft, ChevronRight, type LucideIcon } from 'lucide-react-native';
 import { usePalette } from '@/hooks/use-palette';
 import type { DashboardWidgetId } from '@langplayer/shared';
 import { useT } from '@/hooks/use-t';
@@ -61,6 +61,7 @@ export function DashboardWidgetShell({
   const accent = ['books', 'notes', 'web-reader'].includes(id) ? palette.level2Text
     : ['review', 'study-tools', 'saved-words'].includes(id) ? palette.level3Text : palette.level6Text;
   const rtl = l1Lang.direction === 'rtl';
+  const Chevron = rtl ? ChevronLeft : ChevronRight;
   const heading = (
     <Text
       accessibilityRole="header"
@@ -141,11 +142,7 @@ export function DashboardWidgetShell({
               testID={`dashboard-open-${id}`}
             >
               <View className="h-7 w-7 items-center justify-center rounded-full">
-                <ChevronRight
-                  size={12}
-                  color={palette.mutedForeground}
-                  style={rtl ? { transform: [{ rotate: '180deg' }] } : undefined}
-                />
+                <Chevron size={14} color={palette.mutedForeground} />
               </View>
             </Pressable>
           )}
@@ -153,7 +150,7 @@ export function DashboardWidgetShell({
       )}
       <View
         className={`relative flex-1 flex-col ${bodyClassName ?? ''}`}
-        style={[{ minHeight: 0 }, bodyStyle]}
+        style={[{ minHeight: 0, direction: l1Lang.direction }, bodyStyle]}
       >
         {children}
       </View>

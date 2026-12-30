@@ -115,11 +115,11 @@ export default function DashboardScreen() {
         contentContainerStyle={{ paddingBottom: insets.bottom + 32 }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
       >
-        <View className={`flex-wrap items-center gap-2 px-4 py-3 ${l1Lang.direction === 'rtl' ? 'flex-row-reverse' : 'flex-row'}`}>
+        <View className={`flex-wrap items-center gap-2 px-4 py-3 sm:py-4 ${l1Lang.direction === 'rtl' ? 'flex-row-reverse' : 'flex-row'}`}>
           <PageHeading compact icon={LayoutDashboard} className="min-w-[140px] flex-1" testID="dashboard-title"
             title={t('dashboard.page_title', { language: t(`lang.${l2Code}`) })} />
           <Pressable onPress={() => openSettings('dashboard')} accessibilityRole="button"
-            testID="dashboard-customize" className="min-h-11 flex-row items-center gap-1.5 rounded-xl px-2 active:bg-muted">
+            testID="dashboard-customize" style={{ direction: l1Lang.direction }} className="min-h-11 flex-row items-center gap-1.5 rounded-xl px-2 active:bg-muted">
             <SlidersHorizontal size={16} color={colors.highlightForeground} />
             <Text className="text-sm font-semibold text-highlight-foreground">{t('dashboard.customize')}</Text>
           </Pressable>

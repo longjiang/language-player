@@ -34,7 +34,7 @@ import { dropUnavailableVideos } from '@/lib/video-availability';
 import { log, logwarn } from '@/lib/logger';
 
 export default function ExploreScreen() {
-  const { l2Lang } = useLanguage();
+  const { l1Lang, l2Lang } = useLanguage();
   const { user } = useAuth();
   const t = useT();
   const l2Code = l2Lang.code;
@@ -256,7 +256,7 @@ export default function ExploreScreen() {
     <PageContainer maxWidth="7xl" {...e2e('explore-screen')}>
       {/* Title only — the former subtitle restated what the filters do
           (SPEC-140). */}
-      <View className="px-4 pt-4 pb-1">
+      <View className="px-4 pb-3 pt-5 sm:pb-5 sm:pt-8">
         <PageHeading icon={Compass} title={t('msg.explore_media_for', { l2: l2Lang.name })} />
       </View>
       <OfflineFeatureNotice />
@@ -264,7 +264,7 @@ export default function ExploreScreen() {
       {/* Exclude music & entertainment toggle + Filters (SPEC-140), below the
             pills. The switch is disabled — but not cleared — while an explicit
             category is selected. */}
-      <View className="flex-row flex-wrap items-center gap-2 px-4 py-2">
+      <View style={{ direction: l1Lang.direction }} className="flex-row flex-wrap items-center gap-2 px-4 py-2">
         <Switch
           accessibilityLabel={t('filter.exclude_music_and_entertainment')}
           checked={explore.excludeMusic}
@@ -273,7 +273,7 @@ export default function ExploreScreen() {
         />
         <Text
           className={`text-sm ${
-            excludeMusicOverridden ? 'text-muted-foreground/50' : 'text-muted-foreground'
+            excludeMusicOverridden ? 'text-muted-foreground' : 'text-foreground'
           }`}
         >
           {t('filter.exclude_music_and_entertainment')}

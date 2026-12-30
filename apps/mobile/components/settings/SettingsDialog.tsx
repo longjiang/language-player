@@ -1,9 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, useWindowDimensions } from 'react-native';
-import { ArrowLeft, X } from 'lucide-react-native';
+import { ArrowLeft, ArrowRight, X } from 'lucide-react-native';
 import * as Dialog from '@/components/ui/dialog';
 import { Pressable } from '@/components/ui/pressable';
-import { ICON_MUTED } from '@/lib/theme-colors';
+import { useLanguage } from '@/contexts/LanguageContext';
+import { usePalette } from '@/hooks/use-palette';
 import { MD_BREAKPOINT } from '@/lib/constants';
 import { useT } from '@/hooks/use-t';
 import { useSettingsContext } from '@/contexts/SettingsContext';
@@ -21,7 +22,7 @@ import {
  * - narrow (< 768): bottom sheet, like the popup dictionary — list first, then
  *   the category's detail with a back control.
  * - wide (>= 768): large centered dialog, like the subs-search playback modal —
- *   category list + search as a left sidebar, detail on the right.
+ *   category list + search at the leading edge, then the detail pane.
  *
  * The route screens (`/settings/<category>`) render this same dialog, so a deep
  * link opens it on that category; the list/detail switch never navigates.
@@ -36,6 +37,9 @@ export function SettingsDialog({
   initialCategory?: SettingsCategory | null;
 }) {
   const t = useT();
+  const { l1Lang } = useLanguage();
+  const colors = usePalette();
+  const Back = l1Lang.direction === 'rtl' ? ArrowRight : ArrowLeft;
   const { width } = useWindowDimensions();
   const isMd = width >= MD_BREAKPOINT;
   const { settings, offlineMode } = useSettingsContext();
@@ -81,12 +85,14 @@ export function SettingsDialog({
       {onBack && (
         <Pressable onPress={onBack} accessibilityRole="button" accessibilityLabel={t('action.back')}
           className="h-11 w-11 items-center justify-center rounded-full">
-          <ArrowLeft size={20} color={ICON_MUTED} />
+          <Back size={20} color={colors.mutedForeground} />
         </Pressable>
       )}
-      <Text accessibilityRole="header" numberOfLines={1} className="flex-1 text-xl font-semibold text-foreground">
-        {t(selected ? SETTINGS_TITLE_KEYS[selected] : 'title.settings')}
-      </Text>
+      <View className="flex-1 items-start">
+        <Text accessibilityRole="header" numberOfLines={1} className="text-xl font-semibold text-foreground">
+          {t(selected ? SETTINGS_TITLE_KEYS[selected] : 'title.settings')}
+        </Text>
+      </View>
       {savedVisible && (
         <View pointerEvents="none" className="max-w-[45%] rounded-full bg-highlight/50 px-2 py-1">
           <Text accessibilityLiveRegion="polite" numberOfLines={2} className="text-xs font-semibold text-highlight-foreground">
@@ -99,8 +105,8 @@ export function SettingsDialog({
   );
 
   const pane = isMd ? (
-    <View className="min-h-0 flex-1 flex-row">
-      <View style={{ width: 280 }} className="border-r border-border">
+    <View style={{ direction: l1Lang.direction }} className="min-h-0 flex-1 flex-row">
+      <View style={{ width: 280 }} className="border-e border-border">
         <SettingsList selectedKey={selected} onSelect={selectCategory} />
       </View>
       <View className="min-h-0 flex-1">
@@ -111,7 +117,7 @@ export function SettingsDialog({
       </View>
     </View>
   ) : (
-    <View className="min-h-0 flex-1">
+    <View style={{ direction: l1Lang.direction }} className="min-h-0 flex-1">
       {header(selected ? () => setSelected(null) : undefined)}
       <View key={selected ?? 'list'} className="min-h-0 flex-1 overflow-hidden">
         {selected ? <SettingsDetail category={selected} />
@@ -147,13 +153,14 @@ export function SettingsDialog({
  */
 function CloseButton() {
   const t = useT();
+  const colors = usePalette();
   return (
     <Dialog.Close
       accessibilityRole="button"
       accessibilityLabel={t('action.close')}
       className="h-11 w-11 shrink-0 items-center justify-center rounded-full bg-muted"
     >
-      <X size={18} color={ICON_MUTED} />
+      <X size={18} color={colors.mutedForeground} />
     </Dialog.Close>
   );
 }

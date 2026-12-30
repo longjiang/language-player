@@ -4,7 +4,7 @@
 
 - **Spec ID**: SPEC-160
 - **Feature**: Visual design and interaction across the learner apps
-- **Status**: Implemented locally on web (`10c3967ff`), iOS and Android. Mobile verification in progress. See [device evidence](#native-verification-on-2026-12-29).
+- **Status**: Implemented locally on web (`10c3967ff`), iOS and Android. [Localized iPad comparison](#localized-tablet-comparison) complete for the screens below. Wider device verification in progress.
 - **Created**: 2026-12-29
 - **ROADMAP Phase**: Cross-cutting, tracked under [Currently Working On](../../ROADMAP.md#currently-working-on)
 
@@ -101,8 +101,9 @@ The approved differences remain in force.
 ## Native implementation
 
 The 2026-12-29 approval extended the audit to implementation on iOS and
-Android, including the visible Dashboard title. Changes are confined to
-`apps/mobile` and documentation. The apps keep their NativeWind and React
+Android, including the visible Dashboard title. The initial adaptation
+(`ddba47648`) changed `apps/mobile` and documentation. The localized pass
+also corrected the shared Live TV formatter. The apps keep their NativeWind and React
 Native controls, shared token values, content colors, menus, navigation,
 gestures and widget footprints. No dependency or native binary change is
 required by this pass.
@@ -133,18 +134,108 @@ accessibility trees stayed local. The original dark preference was restored.
 | I | Opened Display via Customize. Checked light and dark settings, the sample and its translation. The selected theme changed before the full screen repainted. Both schemes settled correctly. | Profile the theme change in a release build. Verify narrow layout and save feedback timing. |
 | J | Unit tests cover the initial static state, stale preference reads, shared subscription cleanup and interrupting motion. | Live OS reduced motion, playback, transcript scrolling and frame timing. |
 
-The Live TV widget showed the category `Undefined` for one channel.
-Check that feed value and the shared category formatter separately. This
-pass leaves the existing channel data and formatter intact.
+The initial pass showed `Undefined` as a Live TV category. The localized
+comparison below covers the shared formatter fix.
 
 Metro served both platform development bundles. The focused suites passed
 549 mobile tests and 86 shared and web tests. All 112 shared contrast
 checks passed. Their scope is limited to the audited pairs.
 The iPhone and Android hardware passes are blocked by unavailable targets.
-No simulator or emulator
-result is claimed. Landscape, split view, RTL and CJK on hardware, font
-scaling, VoiceOver and TalkBack remain open. Use the matrix below to finish
-the comparison.
+No simulator or emulator result is claimed. The matrix below tracks the
+remaining work after the English baseline.
+
+### Localized tablet comparison
+
+On 2026-12-29, compared live Brave pages at 820 CSS px side by side with
+screenshots from the installed iPad 10 app at 820 × 1180 pt in portrait.
+The reference was the redesigned Next.js app at `10c3967ff` with the shared
+formatter change during the recheck. The iPad ran v3.30.3 in development
+mode on iPadOS 27.2.1 with the working tree over the existing Wi-Fi Metro
+connection, starting from `ddba47648`. No rebuild. Used the signed-in,
+populated `zh-Hans/es` and `ar/es` routes with CEFR B2 selected. Compared
+the same controls and content order as data loaded. Counts, covers and live
+streams can change between captures. Font scale and system motion settings
+were left alone and their values were not measured.
+
+**Evidence.** The local `index.html` gallery contains six sets of original
+dark, revised dark and revised light iPad PNGs. The table gives capture
+names without the extension. Web comparisons used live pages beside the
+captures. Screenshots and Appium trees stay outside Git.
+
+| Interface and entry point | Before → dark → light | Result on recheck |
+|---|---|---|
+| Arabic · Media → Explore | `ar-dark-before` → `ar-dark-explore-final` → `ar-light-explore` | Pass. The category underline, rightmost first video, filter row, badges, duration and More follow RTL. Spanish titles stay readable. Opened and dismissed More without starting playback. Also checked the expanded panel in `ar-panel-before` and `ar-panel-final`. |
+| Chinese · Media → Explore | `zh-dark-explore` → `zh-dark-explore-final` → `zh-light-explore` | Pass. Matched heading size, icon, gutters, dark duration chips and channel hierarchy. The selected group keeps its native menu checkmark. |
+| Arabic · logo → Dashboard | `ar-db` → `ar-dark-dashboard-final` → `ar-light-dashboard` | Pass. The title, Customize, preview order, arrows and media controls follow the interface direction. The Dashboard Explore chevron opens the matching feed. The real channel now shows its country without the missing category. |
+| Chinese · logo → Dashboard | `zh-dark-dashboard` → `zh-dark-dash` → `zh-light-dashboard` | Pass. The compact title shares a row with Customize. The grid retains the packed widget sizes and legible level and playback badges. |
+| Arabic · Customize → Settings | `ar-settings-before` → `ar-dark-settings-final` → `ar-light-settings` | Pass. The category pane moved to the right, with the close button and switches on the left. Checked the active category, search alignment, sample direction and translation in `ar-dark-display-final` and `ar-light-display`. |
+| Chinese · Settings → Display | `zh-dark-display` → `zh-dark-display-final` → `zh-light-display` | Pass for settled screens. Checked account menu access, selected theme, icons, sample formatting and translated copy. Closing returned to the underlying screen. |
+
+At 1745 × 858 CSS px, Arabic dark and Chinese light Explore showed the wordmark
+and four columns with no page-width overflow. At 820, both apps showed the
+logo, category labels and two columns. The native header uses a 56 pt row
+and bottom rule below the safe area. The active category uses a two-point
+underline. Appium measured the Arabic language button at 83 × 44 pt and
+Customize at 93 × 44 pt. The language button keeps its label, chevron, press
+feedback and native picker without a filled resting pill.
+
+The development Workbench opened through About. Compared the heading,
+gallery and first color examples in Chinese and the Arabic light layout.
+The Arabic gallery still started on the left after the heading moved right.
+Rechecked the controls, preview and color rows after aligning them
+(`ar-light-workbench` → `ar-light-gallery-final`, also `zh-dark-workbench`
+and `zh-light-workbench`). Other specimens and sizes remain open.
+
+**RTL regression.** Growing a cached preview into the full feed could leave
+the visible page blank. The scroller now keeps native offset zero on the
+first page and mirrors the swipe axis and page contents together. Swiped
+forward and back on iPad, observing 0 → 374 → 0 pt with readable tiles.
+An intermediate RTL-to-LTR switch hit a null transform in the iOS renderer.
+Keeping an explicit identity transform in LTR fixed it. Repeated Arabic →
+Chinese and Arabic → English through the picker without a new root error.
+Restored English, Spanish B2 and dark mode on Dashboard
+(`en-dark-restored-final`), verified dark on the reloaded Chinese web page
+and ended the Appium session. No widget settings or filters were changed.
+
+**Approved differences.** The design rules above allow native menus, larger
+touch controls, swipe paging, checkmarks, a scrolling level row and mobile
+offline and sync settings. Chinese Kids wrapped on web. The extension
+promotion, hover effects and paired Workbench controls are web-specific.
+Native previews follow the active theme. The physical slider endpoints and
+search icon placement stay stable. The web and native renderers still use
+their own type metrics, surface treatment and preview controls.
+
+**Open limits.** The installed runtime produced grouped view numbers even
+with compact notation requested and kept an ISO country code where Brave
+displayed a translated name. Check narrow metadata rows on phones. Appium
+reported 32 × 32 pt frames for widget chevrons and Live TV actions. Added
+touch insets in those controls do not establish a full, non-overlapping
+44 × 44 pt target inside a 32/36 pt header. Boundary taps and assistive
+focus still need verification against SPEC-146. A capture immediately
+after Light still showed dark (`zh-light-tap`). Both themes settled, but
+repaint latency was not timed. Check release performance, device reduced
+motion, VoiceOver, TalkBack, enlarged type, rotation, split view, other RTL
+routes, phones and Android separately. No new hardware result for Watch,
+keyboard navigation, offline operation or the full A–J matrix is implied.
+
+**Changed files.** Component paths below are under `apps/mobile/components`
+and use `.tsx`.
+
+| Area | Files |
+|---|---|
+| Screens | `apps/mobile/app/(tabs)/(media)/dashboard.tsx`, `index.tsx` |
+| Header | `layout/{Header,LanguageSwitcher,NavBar,SavedWordsButton,UserMenu}` |
+| Dashboard and Workbench | `dashboard/{dashboard-badges,explore-media-widget,live-tv-widget,widget-carousel,widget-shell}`, `design/{color-section,dashboard-gallery}` |
+| Discovery and controls | `video/{ContentFilterBar,LevelFilter,VideoCard,VideoGrid}`, `ui/{dropdown-picker,page-heading,switch}` |
+| Settings | `settings/{DashboardSettings,DisplaySettings,SectionHeader,SettingsDialog,SettingsList,SliderRow,ToggleRow}` |
+| Logic and tests | `packages/shared/src/dashboard.ts` and `dashboard.test.ts` filter literal null/undefined fields on both platforms. `apps/mobile/tests/{dashboard-carousel-direction,mobile-redesign}.test.ts` check page offsets, direction changes, localized views and action separation. |
+| Tracking | This spec and `ROADMAP.md` |
+
+**Checks.** All 596 mobile tests and 195 focused shared and web tests passed,
+including Dashboard and Workbench. All seven Turbo typechecks, the mobile
+and shared lint scripts (TypeScript), 112 semantic contrast checks, the docs
+check and Git whitespace checks passed. Neither changed workspace configures
+ESLint. No production or native build or full web suite rerun in this pass.
 
 ## Mobile audit plan
 
@@ -212,7 +303,9 @@ theme, language or device. Replace the pending entries with dated evidence.
 
 | Target | Cases | Verdict | Evidence, issue or next action |
 |---|---|---|---|
-| iPad 10 | A–J | Pending | Establish the tablet baseline and check resizing. |
+| iPad 10 portrait · 2026-12-29 | B–D, F, I | Pass for listed screens | [Localized screenshots and interactions](#localized-tablet-comparison) in Chinese and Arabic, both themes. Native control differences approved above. |
+| iPad 10 portrait · 2026-12-29 | A, E, G–H, J and remaining cases | Partial | [English baseline](#native-verification-on-2026-12-29), localized gallery spot checks and motion tests. Remaining routes, hit areas, assistive focus and theme timing are open. |
+| iPad 10 landscape and split view | A–J | Pending | Verify resizing, repacking, focus and paging. |
 | iPhone | A–J | Pending | Prioritize keyboard, safe areas and compact menus. |
 | Android phone | A–J | Pending | Prioritize Back, font scaling, RTL and motion settings. |
 

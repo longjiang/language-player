@@ -97,7 +97,7 @@ export function ContentFilterBar({
       {open && (
         <View className={cn(panel, "mt-1 w-full flex-row flex-wrap gap-3 p-3")}>
           <View className="min-w-[140px] flex-1 gap-1">
-            <Text className="text-xs font-medium text-muted-foreground">{t('label.category')}</Text>
+            <Text className="self-start text-xs font-medium text-muted-foreground">{t('label.category')}</Text>
             <DropdownPicker
               value={category != null ? String(category) : ALL}
               options={[ALL, ...categoryOptions.map(String)]}
@@ -111,7 +111,7 @@ export function ContentFilterBar({
           </View>
 
           <View className="min-w-[140px] flex-1 gap-1">
-            <Text className="text-xs font-medium text-muted-foreground">{t('label.locale')}</Text>
+            <Text className="self-start text-xs font-medium text-muted-foreground">{t('label.locale')}</Text>
             <DropdownPicker
               value={locale ?? ALL}
               options={[ALL, ...localeOptions]}

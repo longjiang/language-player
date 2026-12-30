@@ -361,12 +361,14 @@ export function dashboardStreamAllowed(l2: string, name: string): boolean {
 }
 
 export function dashboardStreamDetails(locale: string, countries?: string | null, category?: string | null): string {
-  const codes = countries?.split(/[,;]/).map(c => c.trim()).filter(Boolean) ?? [];
+  // Some IPTV rows contain a literal "Undefined" alongside real values.
+  const present = (value: string) => value.length > 0 && !/^(undefined|null)$/i.test(value);
+  const codes = countries?.split(/[,;]/).map(c => c.trim()).filter(present) ?? [];
   let regions: Intl.DisplayNames | undefined;
   try { regions = new Intl.DisplayNames([locale], { type: 'region' }); } catch { /* Older runtimes keep ISO codes. */ }
   return [
     codes.map(code => /^[a-z]{2}$/i.test(code) ? regions?.of(code.toUpperCase()) ?? code : code).join(', '),
-    category?.split(';').map(c => c.trim()).filter(Boolean).join(', '),
+    category?.split(';').map(c => c.trim()).filter(present).join(', '),
   ].filter(Boolean).join(' · ');
 }
 

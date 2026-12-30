@@ -10,21 +10,16 @@ type RootProps = SwitchPrimitive.RootProps & {
 export function Root({ className, ...props }: RootProps) {
   return (
     <SwitchPrimitive.Root
-      hitSlop={10}
+      hitSlop={12}
       className={cn(
         'flex h-5 w-9 shrink-0 flex-row items-center rounded-full border px-px',
-        props.checked ? 'border-primary bg-primary' : 'border-muted-foreground bg-muted-foreground',
+        props.checked ? 'justify-end border-primary bg-primary' : 'border-muted-foreground bg-muted-foreground',
         props.disabled && 'opacity-50',
         className,
       )}
       {...props}
     >
-      <SwitchPrimitive.Thumb
-        className={cn(
-          'bg-primary-foreground size-4 rounded-full',
-          props.checked ? 'translate-x-4' : 'translate-x-0',
-        )}
-      />
+      <SwitchPrimitive.Thumb className="size-4 rounded-full bg-primary-foreground" />
     </SwitchPrimitive.Root>
   );
 }

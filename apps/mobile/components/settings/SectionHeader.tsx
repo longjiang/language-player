@@ -3,7 +3,7 @@ import { Text } from 'react-native';
 
 export function SectionHeader({ title }: { title: string }) {
   return (
-    <Text className="text-xs font-bold text-muted-foreground uppercase tracking-wide border-b border-border pb-2 mb-2">
+    <Text className="mb-2 self-start pb-2 text-sm font-semibold text-muted-foreground">
       {title}
     </Text>
   );

@@ -1,6 +1,7 @@
 import React from 'react';
 import { Text, View } from 'react-native';
 import { useT } from '@/hooks/use-t';
+import { useLanguage } from '@/contexts/LanguageContext';
 import {
   VISUAL_STATE_LABEL_KEYS,
   VISUAL_STATE_PAIRS,
@@ -25,12 +26,13 @@ function classHint(pair: VisualStatePair): string {
  */
 export function ColorSection({ theme }: { theme: VisualTheme }) {
   const t = useT();
+  const { l1Lang } = useLanguage();
   const pairs = VISUAL_STATE_PAIRS.filter((pair) => pair.platform === 'mobile');
 
   return (
-    <View>
-      <Text className="text-xl font-semibold text-foreground">{t('label.color')}</Text>
-      <Text className="mt-1 text-xs text-muted-foreground">
+    <View style={{ direction: l1Lang.direction }}>
+      <Text className="self-start text-xl font-semibold text-foreground">{t('label.color')}</Text>
+      <Text className="mt-1 self-start text-xs text-muted-foreground">
         {t('label.contrast_ratio')} · WCAG 2.1 AA (4.5:1 / 3:1)
       </Text>
       <View className="mt-4 gap-5">
@@ -40,7 +42,7 @@ export function ColorSection({ theme }: { theme: VisualTheme }) {
 
           return (
             <View key={state.id}>
-              <Text className="text-base font-semibold text-foreground">
+              <Text className="self-start text-base font-semibold text-foreground">
                 {t(VISUAL_STATE_LABEL_KEYS[state.id])}
               </Text>
               <View className="mt-2 gap-1">
@@ -64,11 +66,11 @@ export function ColorSection({ theme }: { theme: VisualTheme }) {
                         </Text>
                       </View>
                       <View className="min-w-0 flex-1">
-                        <Text className="text-xs text-muted-foreground">
+                        <Text className="self-start text-xs text-muted-foreground">
                           {pair.label}
                         </Text>
                         <Text
-                          className="text-xs text-foreground"
+                          className="self-start text-xs text-foreground"
                           numberOfLines={1}
                         >
                           {classHint(pair)}

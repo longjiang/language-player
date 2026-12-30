@@ -5,6 +5,7 @@ import { View, ScrollView, Text } from 'react-native';
 import { useState } from 'react';
 import { contrastRatio, hslChannelsToRgb, lightSemantic, darkSemantic, DASHBOARD_PREVIEWS, type VisualTheme } from '@langplayer/shared';
 import { useT } from '@/hooks/use-t';
+import { useLanguage } from '@/contexts/LanguageContext';
 import { ReviewCaughtUp } from '../dashboard/review-widget';
 import { renderWidget } from '../dashboard/render-widget';
 import { DashboardWidgetShell } from '../dashboard/widget-shell';
@@ -12,6 +13,8 @@ import { WidgetSkeleton, WidgetMessage } from '../dashboard/widget-state';
 
 export function DashboardGallery({ theme }: { theme: VisualTheme }) {
   const t = useT();
+  const { l1Lang } = useLanguage();
+  const rtl = l1Lang.direction === 'rtl';
   const [index, setIndex] = useState(0);
   const [mode, setMode] = useState(0);
   const { widget, size, skeleton } = DASHBOARD_PREVIEWS[index]!;
@@ -32,19 +35,22 @@ export function DashboardGallery({ theme }: { theme: VisualTheme }) {
   );
   return (
     <View className="mb-6 gap-3 bg-background py-3">
-      <Text className="text-xl font-semibold text-foreground">{t('title.dashboard')}</Text>
-      <Text className="text-sm text-muted-foreground">{t('label.contrast_ratio')} · {ratio.toFixed(2)}:1</Text>
+      <Text className={cn('text-xl font-semibold text-foreground', rtl && 'text-right')}>{t('title.dashboard')}</Text>
+      <Text className={cn('text-sm text-muted-foreground', rtl && 'text-right')}>{t('label.contrast_ratio')} · {ratio.toFixed(2)}:1</Text>
       {[DASHBOARD_PREVIEWS.map(p => t(p.widget.titleKey) + ' ' + p.label), labels].map((list, row) => (
-        <ScrollView horizontal key={row}>
+        <ScrollView horizontal key={row} style={{ direction: l1Lang.direction }}
+          contentContainerStyle={{ flexGrow: 1, gap: 8 }}>
           {list.map((label, i) => (
             <Pressable key={i} accessibilityRole="button" accessibilityState={{ selected: (row ? mode : index) === i }}
-              onPress={() => row ? setMode(i) : setIndex(i)} className={cn(chip, 'mr-2 min-h-11 justify-center px-3', (row ? mode : index) === i && 'border-highlight-foreground bg-highlight/50')}>
+              onPress={() => row ? setMode(i) : setIndex(i)} className={cn(chip, 'min-h-11 justify-center px-3', (row ? mode : index) === i && 'border-highlight-foreground bg-highlight/50')}>
               <Text className={(row ? mode : index) === i ? 'font-bold text-highlight-foreground' : 'text-foreground'}>{label}</Text>
             </Pressable>
           ))}
         </ScrollView>
       ))}
-      <ScrollView horizontal><View style={{ width, height }}>{preview}</View></ScrollView>
+      <ScrollView horizontal contentContainerStyle={{ flexGrow: 1, justifyContent: rtl ? 'flex-end' : 'flex-start' }}>
+        <View style={{ width, height }}>{preview}</View>
+      </ScrollView>
     </View>
   );
 }

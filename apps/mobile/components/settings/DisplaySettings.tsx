@@ -155,7 +155,7 @@ export function DisplaySettings() {
               {ownerId && previewTranslation ? (
                 <Text
                   className="pt-1 text-sm text-muted-foreground leading-relaxed"
-                  style={{ fontSize: 16 * translationSizeFactor({ tokenizedText }) }}
+                  style={{ writingDirection: l1Lang.direction, fontSize: 16 * translationSizeFactor({ tokenizedText }) }}
                 >
                   {renderInlineMarkdown(previewTranslation, { markBold: true })}
                 </Text>
@@ -169,7 +169,7 @@ export function DisplaySettings() {
           <>
             <View className="mb-5">
               <SectionHeader title={t('setting.text_appearance')} />
-              <Text className="text-sm font-medium text-foreground mb-1.5">{t('label.font')}</Text>
+              <Text className="self-start text-sm font-medium text-foreground mb-1.5">{t('label.font')}</Text>
               <SegmentedRow
                 options={['default', 'serif', 'sans-serif'] as const}
                 value={tokenizedText.typeFace}
@@ -221,7 +221,7 @@ export function DisplaySettings() {
             {isPhoneticsEligible(l2Lang.code) && (
               <View className="mb-5">
                 <SectionHeader title={t('setting.phonetics')} />
-                <Text className="text-sm font-medium text-foreground mb-1.5">{t('label.show_phonetics')}</Text>
+                <Text className="self-start text-sm font-medium text-foreground mb-1.5">{t('label.show_phonetics')}</Text>
                 <SegmentedRow
                   options={['ruby', 'word', 'off'] as const}
                   value={l2Settings.tokenSpan.phonetics.show === false ? 'off' : l2Settings.tokenSpan.phonetics.show}
@@ -235,7 +235,7 @@ export function DisplaySettings() {
                 />
                 {l2Settings.tokenSpan.phonetics.show === 'ruby' && (
                   <>
-                    <Text className="text-sm font-medium text-foreground mt-4 mb-1.5">{t('label.phonetics_conditions')}</Text>
+                    <Text className="self-start text-sm font-medium text-foreground mt-4 mb-1.5">{t('label.phonetics_conditions')}</Text>
                     <SegmentedRow
                       options={['always', 'hardWords'] as const}
                       value={l2Settings.tokenSpan.phonetics.conditions}
@@ -292,7 +292,7 @@ export function DisplaySettings() {
                 onValueChange={(underline) => setPdfOffsets({ ...pdfOffsets, underline: -underline })} />
               {isChinese && (
                 <>
-                  <Text className="text-sm font-medium text-foreground mt-2 mb-1.5">{t('label.character_set')}</Text>
+                  <Text className="self-start text-sm font-medium text-foreground mt-2 mb-1.5">{t('label.character_set')}</Text>
                   <View className="flex-row rounded-lg border border-border bg-muted p-0.5">
                     {([{ v: 'false', l: `简 ${t('setting.simplified')}` }, { v: 'true', l: `繁 ${t('setting.traditional')}` }] as const).map((o) => (
                       <Pressable

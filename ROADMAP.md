@@ -242,7 +242,7 @@ targets the current Language Player.
 
 ## Currently Working On
 
-- **[Web and mobile redesign (SPEC-160)](docs/specs/160-web-redesign-and-mobile-parity.md)** — Implemented on web (`10c3967ff`) and adapted for iOS and Android on 2026-12-29. Checked both themes on iPad 10. The spec tracks remaining device, locale, accessibility and motion checks.
+- **[Web and mobile redesign (SPEC-160)](docs/specs/160-web-redesign-and-mobile-parity.md#localized-tablet-comparison)** — Compared the web redesign (`10c3967ff`) and native adaptation (`ddba47648` plus fixes) side by side on 2026-12-29. Checked Simplified Chinese and Arabic on iPad 10 in both themes. Aligned the header, Dashboard, Explore and Settings and fixed RTL paging and language changes. Remaining checks include phones, Android, rotation, split view, wider RTL coverage, accessibility, motion and theme latency.
 
 - **Search/filter field consistency (SPEC-149):** implemented and verified locally 2026-12-23; shared in-field icons across web/native and representative Brave/iPad checks complete. Deployment not requested.
 

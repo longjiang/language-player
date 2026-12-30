@@ -442,6 +442,10 @@ it('filters Chinese dashboard NTD streams and formats available channel details'
   expect(dashboardStreamAllowed('en', 'NTD TV')).toBe(true);
   expect(dashboardStreamAllowed('zh', 'China Travel')).toBe(true);
   expect(dashboardStreamDetails('en', 'CN', 'Culture;Travel')).toBe('China · Culture, Travel');
+  expect(dashboardStreamDetails('zh-Hans', 'US', 'Undefined')).toBe('美国');
+  expect(dashboardStreamDetails('ar', ' null ', 'News; undefined ;Culture')).toBe('News, Culture');
+  expect(dashboardStreamDetails('en', 'Undefined, CA', 'null;Undefined TV')).toBe('Canada · Undefined TV');
+  expect(dashboardStreamDetails('en', null, ' Undefined ')).toBe('');
   expect(dashboardStreamDetails('en', null, null)).toBe('');
 });
 

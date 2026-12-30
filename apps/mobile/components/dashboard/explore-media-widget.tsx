@@ -3,7 +3,7 @@ import { View, Text, Pressable } from 'react-native';
 import { router } from 'expo-router';
 import { PYTHON_API_URL } from '@/lib/api-url';
 import { ICON_ON_PRIMARY } from '@/lib/theme-colors';
-import { ArrowRight, Compass } from 'lucide-react-native';
+import { ArrowLeft, ArrowRight, Compass } from 'lucide-react-native';
 import { useVideos } from '@langplayer/api-client';
 import {
   exploreFeedFilters,
@@ -62,6 +62,7 @@ export function ExploreMediaWidget({
     ? library.total.toLocaleString(l1Lang.code) : null;
   const [compact, setCompact] = useState(true);
   const rtl = l1Lang.direction === 'rtl';
+  const Arrow = rtl ? ArrowLeft : ArrowRight;
   const openExplore = () => remoteAction(() => router.push('/(tabs)/(media)' as any));
   const wide = size?.cols === 4;
   const explore = getL2(l2Code).content.explore;
@@ -177,11 +178,11 @@ export function ExploreMediaWidget({
         accessibilityRole="link"
         onPress={openExplore}
         hitSlop={4}
-        className={`mx-1 mt-1 h-9 items-center justify-center gap-2 rounded-lg bg-primary px-2 active:opacity-80 ${rtl ? 'flex-row-reverse' : 'flex-row'}`}
+        className="mx-1 mt-1 h-9 flex-row items-center justify-center gap-2 rounded-lg bg-primary px-2 active:opacity-80"
       >
         <Text numberOfLines={1} className="shrink text-sm font-semibold text-primary-foreground">{t('action.explore_videos')}</Text>
         {count && <Text className="rounded-full bg-primary-foreground/20 px-2 py-0.5 text-xs font-semibold text-primary-foreground">{count}</Text>}
-        <ArrowRight size={16} color={ICON_ON_PRIMARY} style={{ transform: [{ scaleX: rtl ? -1 : 1 }] }} />
+        <Arrow size={16} color={ICON_ON_PRIMARY} />
       </Pressable>
     </DashboardWidgetShell>
   );

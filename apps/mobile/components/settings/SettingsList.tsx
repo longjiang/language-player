@@ -116,7 +116,7 @@ export function SettingsList({
         ],
       },
     ];
-  }, [display.theme, playback.transcriptMode, l2Settings?.speech?.rate, review.dailyNewLimit, isPro, search.expandSubsSearch, l2Lang.code, offlineMode]);
+  }, [display.theme, playback.transcriptMode, l2Settings?.speech?.rate, review.dailyNewLimit, isPro, search.expandSubsSearch, l1Lang.code, l2Lang.code, offlineMode]);
 
   // Filter sections by search query
   const filteredSections = useMemo(() => {
@@ -142,10 +142,10 @@ export function SettingsList({
     <View className="flex-1 bg-background">
       {/* Header */}
       {showTitle && (
-        <Text className="text-3xl font-bold text-foreground px-4 pt-6 pb-1">{t('title.settings')}</Text>
+        <Text accessibilityRole="header" className="self-start text-2xl font-bold text-foreground px-4 pt-6 pb-1">{t('title.settings')}</Text>
       )}
       {/* G5: Descriptive subtitle */}
-      <Text className={showTitle ? "text-sm text-muted-foreground px-4 pb-3" : "text-sm text-muted-foreground px-4 pt-3 pb-3"}>
+      <Text style={{ writingDirection: l1Lang.direction }} className={cn('self-start text-sm text-muted-foreground px-4 pb-3', !showTitle && 'pt-3')}>
         {t('msg.settings_desc', { l1: l1Lang.name, l2: l2Lang.name })}
       </Text>
 
@@ -155,16 +155,17 @@ export function SettingsList({
           value={query}
           onChangeText={setQuery}
           placeholder={t('msg.search_settings')}
+          inputProps={{ style: { textAlign: rtl ? 'right' : 'left' } }}
         />
       </View>
 
       {/* Sections */}
-      <ScrollView className="flex-1 px-4" keyboardShouldPersistTaps="handled">
+      <ScrollView className="flex-1" contentContainerStyle={{ paddingHorizontal: 16 }} keyboardShouldPersistTaps="handled">
         {hasResults ? (
           filteredSections.map((section) => (
             <View key={section.titleKey || section.rows[0]?.key || 'section'} className="mb-6">
               {section.titleKey ? (
-                <Text className="text-xs font-bold text-muted-foreground border-b border-border pb-2 mb-1">
+                <Text className="self-start text-sm font-semibold text-muted-foreground pb-2 mb-1">
                   {t(section.titleKey)}
                 </Text>
               ) : null}
@@ -177,18 +178,16 @@ export function SettingsList({
                     onPress={() => onSelect(row.key)}
                     accessibilityRole="button"
                     accessibilityState={{ selected: isSelected }}
-                    className={cn('items-center gap-2.5 rounded-xl px-2 py-3 active:bg-muted',
-                      rtl ? 'flex-row-reverse' : 'flex-row', isSelected && 'bg-highlight/50')}
+                    className={cn('min-h-11 flex-row items-center gap-2.5 rounded-xl px-2 py-3 active:bg-muted',
+                      isSelected && 'bg-highlight/50')}
                   >
-                    <View className={cn('size-9 items-center justify-center rounded-xl', isSelected ? 'bg-primary' : 'bg-muted')}>
-                      <Icon size={18} color={isSelected ? colors.primaryForeground : colors.mutedForeground} />
-                    </View>
-                    <View className={cn('min-w-0 flex-1', rtl && 'items-end')}>
-                      <Text className={cn('text-sm text-foreground', isSelected ? 'font-bold' : 'font-medium', rtl && 'text-right')}>
+                    <Icon size={18} color={isSelected ? colors.highlightForeground : colors.mutedForeground} />
+                    <View className="min-w-0 flex-1 items-start">
+                      <Text className={cn('text-sm', isSelected ? 'font-bold text-highlight-foreground' : 'font-medium text-foreground')}>
                         {row.title}
                       </Text>
                       {row.subtitle ? (
-                        <Text className={cn('mt-0.5 text-xs text-muted-foreground', rtl && 'text-right')}>
+                        <Text style={{ writingDirection: l1Lang.direction }} className="mt-0.5 text-xs text-muted-foreground">
                           {row.subtitle}
                         </Text>
                       ) : null}

@@ -15,6 +15,7 @@ const api = vi.hoisted(() => ({
 type ElementProps = {
   children?: ReactNode;
   className?: string;
+  style?: { direction?: string };
   accessibilityRole?: string;
   accessibilityLabel?: string;
   onPress?: () => void;
@@ -22,8 +23,8 @@ type ElementProps = {
 };
 
 vi.mock('react-native', () => {
-  const box = ({ children, className, accessibilityRole }: ElementProps) =>
-    h(accessibilityRole === 'header' ? 'h1' : 'div', { className }, children);
+  const box = ({ children, className, accessibilityRole, style }: ElementProps) =>
+    h(accessibilityRole === 'header' ? 'h1' : 'div', { className, dir: style?.direction }, children);
   return {
     View: box, Text: box, ScrollView: box,
     ActivityIndicator: () => null, Image: () => null,
@@ -51,7 +52,7 @@ vi.mock('@/contexts/VideoPlayerContext', () => ({ useVideoPlayer: () => ({ playV
 vi.mock('@/hooks/use-difficulty-profile', () => ({ useDifficultyProfile: () => undefined }));
 vi.mock('@/hooks/use-responsive', () => ({ useResponsive: () => ({ isSm: false }) }));
 vi.mock('@/hooks/use-t', () => ({
-  useT: () => (key: string, params?: { term?: string }) => params?.term ?? key,
+  useT: () => (key: string, params?: { term?: string; count?: string }) => params?.term ?? params?.count ?? key,
 }));
 vi.mock('@/lib/e2e', () => ({ e2e: () => ({}) }));
 vi.mock('@/lib/errors', () => ({ localizedError: () => 'error' }));
@@ -111,6 +112,14 @@ describe('mobile discovery (SPEC-160)', () => {
     await act(async () => finish([]));
     expect(screen.getByText(/otra/)).toBeTruthy();
     expect(screen.getByText(video.title!)).toBeTruthy();
+  });
+
+  it.each(['card', 'list'] as const)('uses interface direction and localized views for the %s', layout => {
+    const views = 519838663;
+    const { container } = render(h(VideoCard, { layout, video: { ...video, views } }));
+    expect(container.firstElementChild?.getAttribute('dir')).toBe('rtl');
+    const count = new Intl.NumberFormat('ar', { notation: 'compact', maximumFractionDigits: 1 }).format(views);
+    expect(container.textContent).toContain(count);
   });
 
   it.each(['card', 'list'] as const)('separates %s actions from queue playback', layout => {

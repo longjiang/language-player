@@ -33,7 +33,7 @@ export function PageHeading({ icon: Icon, title, description, compact, className
         <Text
           accessibilityRole="header"
           testID={testID}
-          className={cn('font-bold text-foreground', rtl && 'text-right', compact ? 'text-lg' : wide ? 'text-3xl' : 'text-2xl')}
+          className={cn('font-bold text-foreground', rtl && 'text-right', compact ? (isSm ? 'text-xl' : 'text-lg') : wide ? 'text-3xl' : 'text-2xl')}
         >
           {title}
         </Text>

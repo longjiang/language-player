@@ -51,10 +51,10 @@ export function DropdownPicker<T extends string>({
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={accessibilityLabel ?? getLabel(value)}
-        className={cn(field, 'flex-row items-center gap-1 active:bg-muted', compact ? 'px-2.5' : 'px-3')}
+        className={cn(field, 'flex-row items-center justify-between gap-1 active:bg-muted', compact ? 'px-2.5' : 'px-3')}
         style={{ height: compact ? 36 : 40 }}
       >
-        <Text className="text-sm text-foreground flex-1" numberOfLines={1}>
+        <Text className="shrink text-sm text-foreground" numberOfLines={1}>
           {getLabel(value)}
         </Text>
         <ChevronDown size={14} color={colors.mutedForeground} />

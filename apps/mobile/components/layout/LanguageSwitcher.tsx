@@ -84,13 +84,14 @@ export function LanguageSwitcher() {
 
   return (
     <View className="min-w-0 shrink">
-      <Pressable onPress={handleOpen} accessibilityRole="button" accessibilityState={{ expanded: open }}
-        className="min-h-9 flex-row items-center gap-1 rounded-xl bg-muted px-2.5 py-1 active:bg-highlight/50">
-        <Text className="shrink text-xs font-semibold text-foreground" numberOfLines={1}>
+      <Pressable onPress={handleOpen} accessibilityRole="button" accessibilityLabel={l2Lang.name}
+        accessibilityState={{ expanded: open }} testID="header-language-switcher"
+        className="min-h-11 min-w-11 flex-row items-center justify-center gap-1 rounded-lg px-1.5 active:bg-muted">
+        <Text className="shrink text-sm font-semibold text-foreground" numberOfLines={1}>
           {l2Lang.name}
         </Text>
         <Animated.View style={{ transform: [{ rotate: spin }] }}>
-          <ChevronDown size={12} color={colors.mutedForeground} />
+          <ChevronDown size={14} color={colors.mutedForeground} />
         </Animated.View>
       </Pressable>
 

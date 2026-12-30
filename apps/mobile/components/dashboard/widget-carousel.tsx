@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useLanguage } from '@/contexts/LanguageContext';
 import {
   View, Text, ScrollView, type NativeSyntheticEvent, type NativeScrollEvent,
 } from 'react-native';
@@ -59,6 +60,11 @@ export function WidgetCarousel<T>({
   renderControls = true,
 }: WidgetCarouselProps<T>) {
   const scrollRef = useRef<ScrollView>(null);
+  const { l1Lang } = useLanguage();
+  // Keep page zero at native offset zero, even when cached previews expand
+  // into a much longer feed. Mirror the swipe axis and unmirror each page
+  // so text and thumbnails stay readable and Yoga orders items by L1.
+  const mirror = [{ scaleX: l1Lang.direction === 'rtl' ? -1 : 1 }];
   const perPage = Math.max(1, Math.floor(itemsPerPage));
   const totalPages = Math.max(1, Math.ceil(items.length / perPage));
   const [pageIndex, setPageIndex] = useState(() =>
@@ -91,7 +97,6 @@ export function WidgetCarousel<T>({
   // Keep the native scroll offset aligned when the page changes programmatically
   // (arrow buttons/page index clamp). A swipe updates `pageIndex` via onMomentum.
   const [width, setWidth] = useState(0);
-  const pendingOffset = useRef<number | null>(null);
   const pages = useMemo(() => {
     const out: T[][] = [];
     for (let index = 0; index < items.length; index += perPage) {
@@ -102,13 +107,7 @@ export function WidgetCarousel<T>({
 
   useEffect(() => {
     if (width <= 0) return;
-    const target = pendingOffset.current ?? safePage * width;
-    pendingOffset.current = null;
-    if (target >= 0) {
-      // RTL ScrollView keeps the same logical page order; `scrollTo` accepts
-      // negative x in RTL on iOS, but the index*width offset is symmetric.
-      scrollRef.current?.scrollTo({ x: target, animated: false });
-    }
+    scrollRef.current?.scrollTo({ x: safePage * width, animated: false });
   }, [safePage, width]);
 
   if (items.length === 0) return null;
@@ -132,6 +131,7 @@ export function WidgetCarousel<T>({
       <ScrollView
         ref={scrollRef}
         horizontal
+        style={{ direction: 'ltr', transform: mirror }}
         pagingEnabled
         showsHorizontalScrollIndicator={false}
         onLayout={(event) => {
@@ -155,7 +155,12 @@ export function WidgetCarousel<T>({
           return (
             <View
               key={index}
-              style={{ width: width > 0 ? width : undefined, flex: width > 0 ? undefined : 1 }}
+              style={{
+                direction: l1Lang.direction,
+                transform: mirror,
+                width: width > 0 ? width : undefined,
+                flex: width > 0 ? undefined : 1,
+              }}
             >
               {near ? renderPage(pageItems, index) : null}
             </View>

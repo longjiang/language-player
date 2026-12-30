@@ -42,7 +42,7 @@ export function SliderRow({
           {valueDisplay ?? value}
         </Text>
       </View>
-      {desc ? <Text className="text-xs text-muted-foreground mb-2">{desc}</Text> : null}
+      {desc ? <Text className="self-start text-xs text-muted-foreground mb-2">{desc}</Text> : null}
       <Slider
         accessibilityLabel={label}
         accessibilityValue={shift ? { min, max, now: value, text: valueDisplay ?? String(value) } : undefined}
@@ -56,7 +56,8 @@ export function SliderRow({
         maximumTrackTintColor={ICON_MUTED}
         thumbTintColor={ICON_PRIMARY}
       />
-      {!hideEndpoints && <View className="flex-row justify-between -mt-1">
+      {/* Match the native slider’s physical min/max ends, independent of the interface language. */}
+      {!hideEndpoints && <View style={{ direction: "ltr" }} className="flex-row justify-between -mt-1">
         <Text className="text-xs text-muted-foreground">{leftLabel ?? String(min)}</Text>
         {centerLabel ? (
           <Text className="text-xs text-muted-foreground">{centerLabel}</Text>

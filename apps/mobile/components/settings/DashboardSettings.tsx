@@ -18,10 +18,10 @@ export function DashboardSettings() {
   return (
     <ScrollView className="flex-1 bg-background" testID="dashboard-settings">
       <View className="px-4 pt-6 pb-8">
-        <Text className="mt-1 text-sm text-muted-foreground">{t('dashboard.settings_subtitle')}</Text>
-        <Text className="mt-1 text-xs text-muted-foreground">{t('dashboard.settings_scope')}</Text>
+        <Text className="mt-1 self-start text-sm text-muted-foreground">{t('dashboard.settings_subtitle')}</Text>
+        <Text className="mt-1 self-start text-xs text-muted-foreground">{t('dashboard.settings_scope')}</Text>
 
-        <View className="mt-4 rounded-lg border border-border">
+        <View className="mt-4 rounded-xl border border-border bg-card">
           {DASHBOARD_WIDGETS.map((widget, index) => (
             <View
               key={widget.id}

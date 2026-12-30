@@ -1,3 +1,4 @@
+import { useLanguage } from '@/contexts/LanguageContext';
 import { MediaGridCell, mediaGridInsets } from '@/components/ui/media-grid-cell';
 import { panel } from '@/components/ui/presentation';
 import React from 'react';
@@ -23,13 +24,15 @@ interface VideoGridProps {
 export function VideoGrid({ videos, loading, hasMore, onLoadMore, onRefresh, refreshing, queueType = 'recommended' }: VideoGridProps) {
   const t = useT();
   const { width } = useResponsive();
+  const { l1Lang } = useLanguage();
+  const row = { direction: l1Lang.direction };
   const numColumns = gridColumnCount(width);
 
   if (loading && videos.length === 0) {
     return (
       <View
         className="flex-1 flex-row flex-wrap overflow-hidden pt-3"
-        style={mediaGridInsets}
+        style={[mediaGridInsets, row]}
         accessible accessibilityRole="progressbar" accessibilityLabel={t('msg.loading')}
         {...e2e('video-grid-loading')}
       >
@@ -73,6 +76,7 @@ export function VideoGrid({ videos, loading, hasMore, onLoadMore, onRefresh, ref
         )}
         key={`grid-${numColumns}`}
         numColumns={numColumns}
+        columnWrapperStyle={numColumns > 1 ? row : undefined}
         contentContainerStyle={{ ...mediaGridInsets, paddingTop: 12, paddingBottom: 16 }}
         onEndReached={hasMore ? onLoadMore : undefined}
         onEndReachedThreshold={0.5}

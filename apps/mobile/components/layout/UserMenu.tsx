@@ -172,20 +172,22 @@ export function UserMenu() {
         actions={user ? loggedInItems : loggedOutItems}
       >
         <Pressable
-          className="relative h-8 w-8 items-center justify-center rounded-full border border-highlight-foreground/25 bg-highlight"
+          className="size-11 items-center justify-center rounded-full active:bg-muted"
           accessibilityRole="button"
           accessibilityLabel={`${displayName ?? t('a11y.menu')} · ${syncLabel}`}
           {...e2e('header-user-menu')}
         >
-          <Text className="text-sm font-bold text-highlight-foreground">{initial}</Text>
+          <View className="size-8 items-center justify-center rounded-full border border-highlight-foreground/25 bg-highlight">
+            <Text className="text-sm font-bold text-highlight-foreground">{initial}</Text>
+          </View>
           {(badgeCount > 0 || effectiveOffline || syncing) && (
             <View
               pointerEvents="none"
               accessibilityElementsHidden
               importantForAccessibility="no-hide-descendants"
               className={badgeCount > 0
-                ? 'absolute -right-0.5 -top-0.5 h-4 min-w-4 items-center justify-center rounded-full border border-background bg-destructive px-1'
-                : 'absolute right-0 top-0 h-2.5 w-2.5 rounded-full border border-background bg-muted-foreground'}
+                ? 'absolute right-1 top-1 h-4 min-w-4 items-center justify-center rounded-full border border-background bg-destructive px-1'
+                : 'absolute right-1.5 top-1.5 h-2.5 w-2.5 rounded-full border border-background bg-muted-foreground'}
             >
               {badgeCount > 0 && (
                 <Text className="text-[10px] font-bold leading-3 text-destructive-foreground">

@@ -64,11 +64,16 @@ function formatDuration(seconds: number | string | undefined): string {
   return `${mins}:${secs.toString().padStart(2, '0')}`;
 }
 
-function formatViews(views: number | undefined): string {
+const viewFormats = new Map<string, Intl.NumberFormat>();
+
+function formatViews(views: number | undefined, locale: string): string {
   if (!views) return '';
-  if (views >= 1_000_000) return `${(views / 1_000_000).toFixed(1)}M`;
-  if (views >= 1_000) return `${(views / 1_000).toFixed(1)}K`;
-  return String(views);
+  let format = viewFormats.get(locale);
+  if (!format) {
+    format = new Intl.NumberFormat(locale, { notation: 'compact', maximumFractionDigits: 1 });
+    viewFormats.set(locale, format);
+  }
+  return format.format(views);
 }
 
 export function VideoCard({ video, layout = 'card', videos, onQueueSelect, queueType = 'recommended', isActive = false, testID: testIDOverride, showActionsMenu = true }: VideoCardProps) {
@@ -95,7 +100,7 @@ export function VideoCard({ video, layout = 'card', videos, onQueueSelect, queue
     ? `${PYTHON_API_URL}/channel-thumbnail?channel_id=${encodeURIComponent(channelId)}`
     : undefined;
   const duration = formatDuration(video.duration);
-  const views = formatViews(video.views);
+  const views = formatViews(video.views, l1Lang.code);
   const level = getLevelFromDifficulty(video.difficulty, profiles?.[l2Lang.code]);
   const levelLabel = level != null ? formatNumericLevel(level, primaryScale(l2Lang.code)).short : null;
   const thumbnail = videoCoverUrl(video.youtube_id);
@@ -143,7 +148,7 @@ export function VideoCard({ video, layout = 'card', videos, onQueueSelect, queue
   const actions = showActionsMenu && <ChannelActionsMenu channelId={video.channel_id} video={video} />;
   if (layout === 'list') {
     return (
-      <View className="flex-row items-center">
+      <View style={{ direction: l1Lang.direction }} className="flex-row items-center">
         <Pressable
           onPress={handlePress}
           accessibilityRole="button"
@@ -201,7 +206,7 @@ export function VideoCard({ video, layout = 'card', videos, onQueueSelect, queue
   }
 
   return (
-    <View className={panel + ' overflow-hidden'}>
+    <View style={{ direction: l1Lang.direction }} className={panel + ' overflow-hidden'}>
       <Pressable
         onPress={handlePress}
         accessibilityRole="button"
@@ -225,21 +230,21 @@ export function VideoCard({ video, layout = 'card', videos, onQueueSelect, queue
             />
           )}
           {levelLabel && level != null && (
-            <View className={`absolute left-2 top-2 rounded px-1.5 py-0.5 ${levelBgClass(level)}`}>
+            <View className={`absolute start-2.5 top-2.5 rounded-md px-2 py-0.5 ${levelBgClass(level)}`}>
               <Text className="text-xs font-bold text-primary-foreground">{levelLabel}</Text>
             </View>
           )}
           {duration ? (
-            <View className="absolute bottom-2 right-2 rounded-md bg-foreground/95 px-1.5 py-0.5">
-              <Text className="text-xs font-semibold text-background">{duration}</Text>
+            <View className="absolute bottom-2.5 end-2.5 rounded-md bg-foreground/90 px-1.5 py-0.5 dark:bg-background/90">
+              <Text className="text-xs font-semibold tabular-nums text-primary-foreground">{duration}</Text>
             </View>
           ) : null}
         </View>
-        <View className={cn("min-h-[56px] p-3", showActionsMenu && "pr-12")}>
-          <Text className="text-base font-semibold text-foreground" numberOfLines={2}>
+        <View className="min-h-[56px] p-3 sm:p-4">
+          <Text style={{ writingDirection: 'auto' }} className={cn('text-base font-semibold text-foreground', showActionsMenu && 'me-9')} numberOfLines={2}>
             {video.title || t('label.untitled_video')}
           </Text>
-          <View className="mt-2 flex-row items-center gap-2">
+          <View className="mt-3 flex-row items-center gap-2.5">
             {avatar ? (
               <Image source={{ uri: avatar }} className="h-8 w-8 rounded-full bg-muted"
                 onError={() => setFailedAvatar(channelId)} />
@@ -248,7 +253,7 @@ export function VideoCard({ video, layout = 'card', videos, onQueueSelect, queue
               {channelTitle || views ? (
                 <View className="flex-row items-center">
                   {channelTitle ? (
-                    <Text className="shrink text-xs font-medium text-foreground" numberOfLines={1}>
+                    <Text className="shrink text-xs font-semibold text-foreground" numberOfLines={1}>
                       {channelTitle}
                     </Text>
                   ) : null}
@@ -260,7 +265,7 @@ export function VideoCard({ video, layout = 'card', videos, onQueueSelect, queue
                 </View>
               ) : null}
               {categoryLabel || localeLabel ? (
-                <Text className="text-xs text-muted-foreground" numberOfLines={1}>
+                <Text className="self-start text-xs text-muted-foreground" numberOfLines={1}>
                   {[categoryLabel, localeLabel].filter(Boolean).join(' · ')}
                 </Text>
               ) : null}
@@ -268,7 +273,13 @@ export function VideoCard({ video, layout = 'card', videos, onQueueSelect, queue
           </View>
         </View>
       </Pressable>
-      {actions && <View className="absolute bottom-1.5 right-0.5">{actions}</View>}
+      {actions && (
+        <View pointerEvents="box-none" className="absolute inset-0">
+          {/* Follow the thumbnail edge even when the title wraps. Keep playback and menu separate. */}
+          <View pointerEvents="none" className="aspect-video w-full" />
+          <View className="mt-1 self-end">{actions}</View>
+        </View>
+      )}
     </View>
   );
 }

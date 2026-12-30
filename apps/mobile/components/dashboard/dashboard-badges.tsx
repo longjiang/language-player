@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text, Image, type StyleProp, type ViewStyle } from 'react-native';
 import { Play } from 'lucide-react-native';
-import { ICON_ON_PRIMARY } from '@/lib/theme-colors';
+import { usePalette } from '@/hooks/use-palette';
 import { levelBgClass } from '@/lib/level-colors';
 import { dashboardLevelBadge, durationBadgeLabel } from '@/lib/dashboard-format';
 
@@ -25,7 +25,7 @@ export function DashboardLevelBadge({
   );
 }
 
-/** Duration chip over a video thumbnail (bottom-right, mirrors web). */
+/** Duration chip at the trailing edge of the thumbnail. */
 export function VideoDurationBadge({
   duration,
   className,
@@ -38,7 +38,7 @@ export function VideoDurationBadge({
   return (
     <View
       pointerEvents="none"
-      className={`absolute bottom-1.5 right-1.5 rounded bg-background/85 px-1.5 py-0.5 ${className ?? ''}`}
+      className={`absolute bottom-1.5 end-1.5 rounded bg-background/85 px-1.5 py-0.5 ${className ?? ''}`}
     >
       <Text className="text-[10px] font-semibold leading-none tabular-nums text-foreground">
         {label}
@@ -49,12 +49,13 @@ export function VideoDurationBadge({
 
 /** Playlist count chip: play icon + number, over the cover thumbnail. */
 export function PlaylistCountBadge({ count }: { count: number }) {
+  const { foreground } = usePalette();
   return (
     <View
       pointerEvents="none"
-      className="absolute bottom-1.5 left-1.5 flex-row items-center gap-0.5 rounded bg-background/85 px-1.5 py-0.5"
+      className="absolute bottom-1.5 start-1.5 flex-row items-center gap-0.5 rounded bg-background/85 px-1.5 py-0.5"
     >
-      <Play size={10} color={ICON_ON_PRIMARY} fill={ICON_ON_PRIMARY} />
+      <Play size={10} color={foreground} fill={foreground} />
       <Text className="text-[10px] font-semibold leading-none tabular-nums text-foreground">
         {count}
       </Text>

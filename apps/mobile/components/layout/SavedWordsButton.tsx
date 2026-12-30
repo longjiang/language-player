@@ -24,7 +24,7 @@ export function SavedWordsButton() {
       onPress={() => router.push('/(tabs)/(vocab)/saved-words' as any)}
       variant="ghost"
       size="icon"
-      className={selected ? 'relative shrink-0 bg-highlight' : 'relative shrink-0'}
+      className={selected ? 'relative size-11 shrink-0 bg-highlight' : 'relative size-11 shrink-0'}
       accessibilityLabel={label}
       accessibilityRole="button"
       accessibilityState={{ selected }}

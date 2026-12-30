@@ -1,3 +1,4 @@
+import { useLanguage } from '@/contexts/LanguageContext';
 import { Check } from 'lucide-react-native';
 import { ICON_ON_PRIMARY } from '@/lib/theme-colors';
 import { chip } from '@/components/ui/presentation';
@@ -23,6 +24,7 @@ interface LevelFilterProps {
 const LEVELS = [1, 2, 3, 4, 5, 6, 7];
 
 export function LevelFilter({ selection, onChange, l2Code }: LevelFilterProps) {
+  const { l1Lang } = useLanguage();
   const t = useT();
   const scale = primaryScale(l2Code);
 
@@ -35,9 +37,10 @@ export function LevelFilter({ selection, onChange, l2Code }: LevelFilterProps) {
   return (
     <ScrollView
       horizontal
+      style={{ direction: l1Lang.direction }}
       showsHorizontalScrollIndicator={false}
       className="min-h-12 flex-grow-0"
-      contentContainerStyle={{ paddingHorizontal: 16, gap: 6, alignItems: 'center' }}
+      contentContainerStyle={{ flexGrow: 1, paddingHorizontal: 16, gap: 6, alignItems: 'center' }}
     >
       {options.map(({ value, label, fill }) => {
         const active = value === selection;
@@ -52,7 +55,7 @@ export function LevelFilter({ selection, onChange, l2Code }: LevelFilterProps) {
             {...e2e('level-filter-' + (value || 'all'))}
           >
             {active && <Check size={14} strokeWidth={3} color={ICON_ON_PRIMARY} />}
-            <Text className={cn('text-sm', active ? 'font-bold text-primary-foreground' : 'font-medium text-foreground')}>
+            <Text className={cn('text-sm', active ? 'font-bold text-primary-foreground' : 'font-medium text-muted-foreground')}>
               {label}
             </Text>
           </Pressable>

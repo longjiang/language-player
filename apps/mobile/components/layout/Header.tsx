@@ -8,6 +8,7 @@ import { Search } from 'lucide-react-native';
 import { usePalette } from '@/hooks/use-palette';
 import { useT } from '@/hooks/use-t';
 import { useResponsive } from '@/hooks/use-responsive';
+import { useLanguage } from '@/contexts/LanguageContext';
 import { useReaderChrome } from '@/contexts/ReaderChromeContext';
 import { e2e } from '@/lib/e2e';
 import { LanguageSwitcher } from './LanguageSwitcher';
@@ -17,6 +18,7 @@ import { NavBar } from './NavBar';
 import { requestDashboardScrollToTop } from '@/lib/dashboard-events';
 
 export function Header() {
+  const { l1Lang } = useLanguage();
   const t = useT();
   const colors = usePalette();
   const insets = useSafeAreaInsets();
@@ -42,17 +44,17 @@ export function Header() {
   return (
     <>
       <View
-        className="z-50 border-b border-border bg-card px-2 pb-2 sm:px-4"
-        style={{ paddingTop: insets.top + 8 }}
+        className="z-50 border-b border-border bg-card px-2 sm:px-4"
+        style={{ paddingTop: insets.top }}
       >
-        <View className="flex-row items-center gap-1.5">
+        <View className="min-h-14 flex-row items-center gap-0.5 sm:gap-1" style={{ direction: l1Lang.direction }}>
           {/* Logo — matches Next.js header.tsx */}
           <Pressable
             onPress={handleLogoPress}
             accessibilityRole="button"
             accessibilityLabel={t('title.app_name')}
             accessibilityState={{ selected: onDashboard }}
-            className="min-h-10 min-w-10 flex-row items-center justify-center gap-2"
+            className="min-h-11 min-w-11 flex-row items-center justify-center gap-2"
             {...e2e('header-logo')}
           >
             <Image
@@ -79,7 +81,7 @@ export function Header() {
             size="icon"
             accessibilityLabel={t('action.search')}
             accessibilityState={{ selected: searching }}
-            className={searching ? 'bg-highlight' : undefined}
+            className={searching ? 'size-11 bg-highlight' : 'size-11'}
             {...e2e('header-search-button')}
           >
             <Search size={20} strokeWidth={searching ? 2.6 : 2} color={searching ? colors.highlightForeground : colors.mutedForeground} />

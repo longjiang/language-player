@@ -82,7 +82,7 @@ export function NavBar({ compact = false }: { compact?: boolean }) {
 
   if (compact) return (
     <MenuView actions={groups} onPressAction={({ nativeEvent }) => navigate(nativeEvent.event)}>
-      <Pressable accessibilityRole="button" className="h-10 w-10 items-center justify-center rounded-lg active:bg-muted"
+      <Pressable accessibilityRole="button" className="h-11 w-11 items-center justify-center rounded-lg active:bg-muted"
         accessibilityLabel={groups.map(group => group.title).join(', ')} {...e2e('header-hamburger-button')}>
         <Menu size={22} color={colors.foreground} />
       </Pressable>
@@ -101,10 +101,11 @@ export function NavBar({ compact = false }: { compact?: boolean }) {
             actions={group.subactions}
           >
             <Pressable accessibilityRole="button" accessibilityState={{ selected }}
-              className={cn('min-h-10 flex-row items-center gap-1 rounded-xl px-2 active:bg-muted lg:px-3', selected && 'bg-highlight')}>
-              <Text className={cn('shrink text-sm', selected ? 'font-bold text-highlight-foreground' : 'font-medium text-muted-foreground')}>
+              className="min-h-14 flex-row items-center justify-center gap-1 px-2 active:bg-muted lg:px-3">
+              <Text className={cn('shrink text-sm', selected ? 'font-semibold text-highlight-foreground' : 'font-medium text-foreground')}>
                 {group.title}
               </Text>
+              {selected && <View pointerEvents="none" className="absolute inset-x-2 bottom-0 h-0.5 rounded-full bg-highlight-foreground" />}
               <ChevronDown size={14} color={selected ? colors.highlightForeground : colors.mutedForeground} />
             </Pressable>
           </MenuView>
