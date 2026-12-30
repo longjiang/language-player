@@ -209,6 +209,9 @@ For React Native props that take a raw color (e.g. `placeholderTextColor`, lucid
 
 ### 4.1 Web composition and motion (approved 2026-12-29)
 
+See [SPEC-160](160-web-redesign-and-mobile-parity.md) for the implemented
+web redesign and the mobile parity audit plan.
+
 Keep the logo, purple primary, learning and Pro colors, Inter type scale,
 script-specific font stacks and audited text pairs. Web may layer its own
 surface, icon, control and motion treatments over those tokens under

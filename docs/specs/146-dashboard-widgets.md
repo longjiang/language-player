@@ -45,6 +45,9 @@ At zero due, Review displays the three zeros and caught-up message without a sec
 
 Use the development Design Workbench to compare card and page surfaces and
 inspect widget sizes, loading and empty states in the active language pair.
+The [SPEC-160 mobile audit](160-web-redesign-and-mobile-parity.md#mobile-audit-plan)
+tracks verification against the December 29 web redesign separately from
+the original widget delivery.
 
 ## Follow-up amendment — 2026-12-17
 

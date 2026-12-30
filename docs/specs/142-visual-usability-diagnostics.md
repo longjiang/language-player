@@ -356,7 +356,9 @@ components, in both themes, with numbers next to them.
 page in Brave (light and dark). If this task changes global CSS or build tooling,
 `npm run build:check -w apps/web` with explicit consent.
 
-**Web review layout (approved 2026-12-29).** Apply [SPEC-046 §4](046-brand-design-primary-color.md#4-applying-brand-tokens-code)
+**Web review layout (approved 2026-12-29).** Track the implementation and
+device comparisons in [SPEC-160](160-web-redesign-and-mobile-parity.md).
+Apply [SPEC-046 §4](046-brand-design-primary-color.md#4-applying-brand-tokens-code)
 to the existing diagnostic page. Provide in-page links to the widget gallery
 and the four shared sections. Keep the controls for choosing a widget and its
 state beside the live preview on wide screens and above it on small screens.

@@ -242,6 +242,8 @@ targets the current Language Player.
 
 ## Currently Working On
 
+- **[Web redesign and mobile parity audit (SPEC-160)](docs/specs/160-web-redesign-and-mobile-parity.md)** — Web implemented locally in `10c3967ff` on 2026-12-29. The iPad, iPhone and Android comparison is planned. Track evidence, approved differences and follow-up fixes in the spec.
+
 - **Search/filter field consistency (SPEC-149):** implemented and verified locally 2026-12-23; shared in-field icons across web/native and representative Brave/iPad checks complete. Deployment not requested.
 
 - **Cross-platform promotion (SPEC-133):** shipped 2026-12-08 — `/get-apps`
