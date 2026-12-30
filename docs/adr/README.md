@@ -87,3 +87,4 @@ Every ADR carries a Metadata block with **Date** and **Status** (`accepted`, `su
 | 0068 | [Reconcile settings by field](0068-settings-fields.md) | accepted | 2026-12-27 |
 | 0069 | [Keep bounded support screenshots with their private feedback report](0069-feedback-screenshot-evidence.md) | accepted | 2026-12-28 |
 | 0070 | [Serve approved launch films from the existing static asset host](0070-launch-video-static-host.md) | accepted | 2026-12-28 |
+| 0071 | [Separate V3 analytics property with consent-gated minimal measurement](0071-v3-product-analytics-consent.md) | accepted | 2026-12-30 |

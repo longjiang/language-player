@@ -683,6 +683,7 @@ the jurisdictions Language Player can be accessed from.
    limitation and must be stated in the affiliate FAQ.
 7. Do not use `lp_aff` for advertising, profiling, cross-site tracking, or
    sharing with ad networks.
+8. [SPEC-161](161-v3-product-analytics.md) adds a separate, default-off Analytics choice; legacy v1 affiliate consent never authorizes V3 Google Analytics. Cookie preferences are also reachable from the Privacy Policy and Profile. Affiliate rules remain unchanged.
 
 **Affiliate-facing consequence:** only buyers who accept affiliate cookies are
 attributed. The FAQ must say this plainly, because an affiliate can otherwise

@@ -1334,6 +1334,7 @@
         "contact_support_email": "お問い合わせ：{email}",
         "contact_support_if_delayed": "数分経ってもサブスクリプションが表示されない場合は、サポートにお問い合わせください。",
         "content_tailored": "あなたに合わせたコンテンツ",
+        "cookie_analytics": "同意した場合、Google Analytics は測定用 Cookie を使って訪問数や機能の利用状況を計測します。アカウント情報や学習内容は送信しません。",
         "copy_success": "テキストがクリップボードにコピーされました",
         "could_not_open_link": "リンクを開けませんでした。",
         "coupon_lifetime_only": "このプランではクーポンコードを使用できません。",

@@ -1334,6 +1334,7 @@
         "contact_support_email": "문의: {email}",
         "contact_support_if_delayed": "구독이 몇 분 내에 표시되지 않으면 고객 지원에 문의해 주세요.",
         "content_tailored": "맞춤형 콘텐츠",
+        "cookie_analytics": "동의하면 Google Analytics가 측정 쿠키를 사용하여 방문 수와 기능 사용량을 집계합니다. 계정 정보나 학습 콘텐츠는 전송되지 않습니다.",
         "copy_success": "텍스트가 클립보드에 복사되었습니다",
         "could_not_open_link": "링크를 열 수 없습니다.",
         "coupon_lifetime_only": "이 요금제에는 쿠폰 코드를 사용할 수 없습니다.",

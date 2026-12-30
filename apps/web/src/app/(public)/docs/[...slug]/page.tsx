@@ -11,6 +11,7 @@ import { getTranslations } from 'next-intl/server';
 import { resolveDocsL1 } from '@/lib/docs-locale';
 import { loadTranslationMap, resolveTitlePlaceholders } from '@/lib/docs-titles';
 import { DocSidebar } from '../doc-sidebar';
+import { CookiePreferencesButton } from '@/components/consent/cookie-consent';
 
 interface Props {
   params: Promise<{ slug: string[] }>;
@@ -324,6 +325,7 @@ export default async function DocPage(props0: Props) {
           {doc.content}
         </ReactMarkdown>
 
+        {currentSlug === 'privacy-policy' && <CookiePreferencesButton label={t('action.manage_preferences')} />}
         <hr className="my-8" />
         <Link
           href={`/docs?l1=${encodeURIComponent(l1)}`}

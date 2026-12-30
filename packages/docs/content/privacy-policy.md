@@ -117,6 +117,8 @@ We will protect personal information by following industry best practices and im
 
 To protect your personal information, we take reasonable precautions and follow industry best practices to make sure it is not inappropriately lost, misused, accessed, disclosed, altered or destroyed.
 
+**Optional V3 analytics:** Google Analytics measurement for Language Player V3 is off until you explicitly opt in. On the web it uses first-party measurement cookies; on mobile, when enabled, Firebase Analytics uses app-instance identifiers. Measurement is limited to broad screen and feature usage, not account details, learning content, personal search terms or advertising identifiers. Change or withdraw consent in Manage preferences on this Privacy Policy page or Profile on the web, or in app settings once mobile measurement is available.
+
 **Cookies and Similar Technologies**
 
 Our Website uses cookies and similar technologies.

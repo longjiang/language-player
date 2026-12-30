@@ -4,6 +4,7 @@ import { SUPPORTED_L1S } from '@langplayer/shared';
 import { ThemeProvider } from '@/components/theme-provider';
 import { SessionProvider } from '@/providers/session-provider';
 import { AffiliateCapture } from '@/components/consent/cookie-consent';
+import { ProductAnalytics } from '@/components/consent/product-analytics';
 import { Suspense } from 'react';
 import { ApiClientProvider } from '@/components/api-client-provider';
 import { UserDataProvider } from '@/providers/user-data-provider';
@@ -150,6 +151,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                     <CapacitorRedirect />
                     <Suspense fallback={null}>
                       <AffiliateCapture />
+                      <ProductAnalytics />
                     </Suspense>
                     {children}
                   </SubscriptionProvider>

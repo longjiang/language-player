@@ -14,6 +14,7 @@ import { useT } from '@/hooks/use-t';
 import { toast } from 'sonner';
 import { LanguageLevelSelect } from '@/components/language-level-select';
 import { ProBanner } from '@/components/pro-banner';
+import { CookiePreferencesButton } from '@/components/consent/cookie-consent';
 import { baseCode, languageName } from '@/lib/language-data';
 import { supportsLevelTest } from '@langplayer/shared';
 import {
@@ -174,6 +175,7 @@ export default function ProfilePage() {
               <ShieldCheck className="h-3.5 w-3.5" />
               {t('title.privacy_policy')}
             </Link>
+            <div><CookiePreferencesButton /></div>
           </div>
         </div>
       </section>
