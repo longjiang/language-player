@@ -6,12 +6,14 @@ import { useT } from '@/hooks/use-t';
 import { useProgress } from '@/hooks/use-progress';
 import { useExploreCache } from '@/providers/explore-cache-provider';
 import { useSettingsContext } from '@/providers/settings-provider';
+import { PageHeading } from '@/components/ui/page-heading';
+import { VideoGridSkeleton } from '@/components/video/video-grid-skeleton';
 import { VideoGrid } from '@/components/video/video-grid';
 import { LevelFilter } from '@/components/video/level-filter';
 import { ContentFilterBar } from '@/components/video/content-filter-bar';
 import { StreamingExtensionBanner } from '@/components/promo/streaming-extension-banner';
 import { useVideos } from '@/hooks/use-videos';
-import { AlertCircle, Loader2 } from 'lucide-react';
+import { AlertCircle, Compass, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { languageName, baseCode } from '@/lib/language-data';
@@ -181,43 +183,35 @@ export default function ExplorePage() {
   }, [hasMore, loading, loadMore]);
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8">
+    <div className="lp-workspace mx-auto max-w-7xl px-4 py-5 sm:py-8">
       {/* Header — title only. The former subtitle line restated what the
           filter bar below already does (SPEC-140). */}
-      <div className="mb-6">
-        <h1 className="text-3xl font-bold">
-          {t('msg.explore_media_for', { l2: languageName(l2.code, l1.code) })}
-        </h1>
-      </div>
+      <PageHeading icon={Compass}>
+        {t('msg.explore_media_for', { l2: languageName(l2.code, l1.code) })}
+      </PageHeading>
 
-      {/* Level filter + Kids pill (kids & levels mutually exclusive) */}
-      <div className="mb-3">
+      <div className="mb-4">
         <LevelFilter selection={selection} onChange={handleSelection} l2Code={l2Code} />
       </div>
-
-      {/* SPEC-133 A6 — streaming sites belong on the discovery surface: this is
-          where the learner is choosing what to watch. Dismissible for good. */}
-      <StreamingExtensionBanner />
-
-      {/* Exclude music & entertainment toggle + Filters (SPEC-140), below the
-          pills. The toggle is a shadcn/radix Switch, not a checkbox. */}
-      <div className="mb-6 flex flex-wrap items-center gap-2">
-        <Switch
-          id="exclude-music-switch"
-          checked={explore.excludeMusic}
-          onCheckedChange={handleExcludeMusic}
-          disabled={excludeMusicOverridden}
-        />
-        <label
-          htmlFor="exclude-music-switch"
-          className={`select-none text-sm ${
-            excludeMusicOverridden
-              ? 'cursor-not-allowed text-muted-foreground/50'
-              : 'cursor-pointer text-muted-foreground'
-          }`}
-        >
-          {t('filter.exclude_music_and_entertainment')}
-        </label>
+      <div className="mb-5 flex flex-wrap items-center gap-x-3 gap-y-2">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <Switch
+            id="exclude-music-switch"
+            checked={explore.excludeMusic}
+            onCheckedChange={handleExcludeMusic}
+            disabled={excludeMusicOverridden}
+          />
+          <label
+            htmlFor="exclude-music-switch"
+            className={`select-none text-sm ${
+              excludeMusicOverridden
+                ? 'cursor-not-allowed text-muted-foreground/50'
+                : 'cursor-pointer font-medium text-foreground'
+            }`}
+          >
+            {t('filter.exclude_music_and_entertainment')}
+          </label>
+        </div>
         <ContentFilterBar
           category={explore.category}
           locale={explore.locale}
@@ -227,18 +221,12 @@ export default function ExplorePage() {
         />
       </div>
 
-      {/* Loading — first load */}
+      <StreamingExtensionBanner />
+
       {loading && videos.length === 0 && (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {Array.from({ length: 8 }).map((_, i) => (
-            <div key={i} className="overflow-hidden rounded-xl border border-border">
-              <div className="aspect-video animate-pulse bg-muted" />
-              <div className="space-y-2 p-3">
-                <div className="h-4 w-3/4 animate-pulse rounded bg-muted" />
-                <div className="h-3 w-1/2 animate-pulse rounded bg-muted" />
-              </div>
-            </div>
-          ))}
+        <div role="status">
+          <span className="sr-only">{t('msg.loading')}</span>
+          <VideoGridSkeleton />
         </div>
       )}
 
@@ -268,7 +256,7 @@ export default function ExplorePage() {
           {/* Infinite scroll sentinel + loading indicator */}
           <div ref={sentinelRef} className="mt-8 flex justify-center pb-8">
             {loading && hasMore && (
-              <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+              <Loader2 className="h-6 w-6 motion-safe:animate-spin text-muted-foreground" />
             )}
             {!hasMore && (
               <p className="text-sm text-muted-foreground">

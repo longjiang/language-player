@@ -26,7 +26,7 @@ export function SavedWordsButton() {
       title={label}
       aria-current={active ? 'page' : undefined}
       data-testid="header-saved-words-button"
-      className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+      className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-muted-foreground hover:bg-muted hover:text-foreground aria-[current=page]:bg-highlight/60 aria-[current=page]:text-highlight-foreground motion-safe:transition-colors focus-visible:outline-highlight-foreground"
     >
       <Bookmark className="h-5 w-5" aria-hidden="true" />
       {loaded && totalDue > 0 && (

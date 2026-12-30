@@ -356,6 +356,19 @@ components, in both themes, with numbers next to them.
 page in Brave (light and dark). If this task changes global CSS or build tooling,
 `npm run build:check -w apps/web` with explicit consent.
 
+**Web review layout (approved 2026-12-29).** Apply [SPEC-046 §4](046-brand-design-primary-color.md#4-applying-brand-tokens-code)
+to the existing diagnostic page. Provide in-page links to the widget gallery
+and the four shared sections. Keep the controls for choosing a widget and its
+state beside the live preview on wide screens and above it on small screens.
+Confine any overflow of a fixed-size preview to the preview itself. Keep the
+surface comparison separate from the AA results for text. Show the two
+existing text palettes together and keep computed values readable on narrow
+screens. Include an additional web-only comparison with both palettes visible
+at once. Stack the two panels on phones. Use the real controls with local
+demo state, including keyboard focus, search, clearing and selection. Neither
+panel writes preferences or initiates a search. Only the page-level theme
+switch changes the actual theme (SPEC-143). Keep the production gate intact.
+
 ### Task 3 — Design Workbench (mobile)
 
 **Status**: complete (2026-12-15) — verified on the iPad 10 (iPad13,18, iPadOS
@@ -1011,12 +1024,14 @@ test pages are unaffected.
 6. **Screenshot regression.** Deferred until the Workbench exists and the failures
    are fixed, at which point it becomes the optional Task 6. Adding the tooling is
    still a new dependency and needs its own decision.
-7. **Control style source and Workbench parity (Task 7).** The web control primitives
-   are the visual reference; mobile aligns its shared controls to them (level pills,
-   Button, Input, TabbedPanel/tabs), except for platform-specific interaction states
-   (hover/focus vs press), shadow/elevation rendering, and the mobile tab
-   label-adaptation rule documented in Task 7. Both Workbenches show the same
-   specimens and order; no design element is web-only unless recorded here.
+7. **Control style source and Workbench parity (Task 7, amended 2026-12-29).**
+   Keep the shared semantic tokens, learning colors, type scale, control
+   roles, and shared specimens and their order. Retain the mobile tab label
+   adaptation and native controls from Task 7. The approved web exception
+   covers surface layers, icon treatments, control shapes, spacing, pointer
+   and focus states, elevation and motion per SPEC-046 §4. The web Workbench
+   additionally includes in-page navigation and the interactive paired theme
+   comparison in Task 2. These treatments do not require a native migration.
 8. **Solid and filter-pill level colors share one palette (Task 8).** Solid badges
    and active level-filter pills both use `levelN` + `primary-foreground`. The pill
    is a shape/size/interaction variant, not a separate color variant; the contrast

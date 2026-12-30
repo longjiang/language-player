@@ -1,5 +1,8 @@
 'use client';
 
+import { focusRing, interactivePanel, panel } from '@/components/ui/presentation';
+import { PageHeading } from '@/components/ui/page-heading';
+import { cn } from '@/lib/utils';
 import { SearchField } from '@/components/ui/search-field';
 
 import { useEffect, useRef, useState } from 'react';
@@ -19,6 +22,12 @@ import type { EpubUnavailableKind } from '@/hooks/use-epub';
 import { normalizeLanguageCode } from '@/lib/epub-book';
 import { displayLanguageName } from '@/lib/language-data';
 import { GeneratedBookCover } from './generated-book-cover';
+
+const shelfCard = cn(
+  interactivePanel,
+  'group flex min-w-0 cursor-pointer flex-col items-start gap-2 p-2.5 sm:p-3',
+  focusRing,
+);
 
 function CoverPreview({ fileId }: { fileId: string }) {
   const t = useT();
@@ -61,7 +70,7 @@ function CoverPreview({ fileId }: { fileId: string }) {
           {lookupFailed || failedSrc ? (
             <TriangleAlert className="h-8 w-8 text-muted-foreground" aria-label={t('msg.failed_to_load_images')} />
           ) : (
-            <Loader2 className="h-7 w-7 animate-spin text-muted-foreground" aria-label={t('msg.loading')} />
+            <Loader2 className="h-7 w-7 motion-safe:animate-spin text-muted-foreground" aria-label={t('msg.loading')} />
           )}
         </span>
       )}
@@ -192,7 +201,7 @@ function BookActionsMenu({
           title={t('action.more')}
           onClick={(e) => e.stopPropagation()}
           onKeyDown={(e) => e.stopPropagation()}
-          className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+          className="flex size-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground motion-safe:transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-highlight-foreground"
         >
           <MoreVertical className="h-3.5 w-3.5" />
         </button>
@@ -210,7 +219,7 @@ function BookActionsMenu({
           <button
             type="button"
             onClick={choose(onRetryUpload)}
-            className="flex w-full items-center gap-2 rounded-md px-3 py-1.5 text-xs text-foreground transition-colors hover:bg-muted"
+            className="flex w-full items-center gap-2 rounded-md px-3 py-1.5 text-xs text-foreground motion-safe:transition-colors hover:bg-muted"
           >
             <RotateCw className="h-3.5 w-3.5" />
             {t('action.retry')}
@@ -220,7 +229,7 @@ function BookActionsMenu({
           <button
             type="button"
             onClick={choose(availability.onToggle)}
-            className="flex w-full items-center gap-2 rounded-md px-3 py-1.5 text-xs text-foreground transition-colors hover:bg-muted"
+            className="flex w-full items-center gap-2 rounded-md px-3 py-1.5 text-xs text-foreground motion-safe:transition-colors hover:bg-muted"
           >
             {availability.availableOffline ? (
               <Cloud className="h-3.5 w-3.5" />
@@ -235,7 +244,7 @@ function BookActionsMenu({
         <button
           type="button"
           onClick={choose(onRemove)}
-          className="flex w-full items-center gap-2 rounded-md px-3 py-1.5 text-xs text-destructive transition-colors hover:bg-muted"
+          className="flex w-full items-center gap-2 rounded-md px-3 py-1.5 text-xs text-destructive motion-safe:transition-colors hover:bg-muted"
         >
           <Trash2 className="h-3.5 w-3.5" />
           {t('action.remove')}
@@ -243,7 +252,7 @@ function BookActionsMenu({
         <button
           type="button"
           onClick={(e) => { e.stopPropagation(); setOpen(false); }}
-          className="flex w-full items-center gap-2 rounded-md px-3 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-muted"
+          className="flex w-full items-center gap-2 rounded-md px-3 py-1.5 text-xs text-muted-foreground motion-safe:transition-colors hover:bg-muted"
         >
           <X className="h-3.5 w-3.5" />
           {t('action.cancel')}
@@ -333,7 +342,7 @@ export function EpubBookshelf({
   // visible shelf content even before their local/cloud records exist.
   const showShelfTitle = !importing.length && shelfIsEmpty;
   const quota = cloudCapacity && (
-    <span className="shrink-0 whitespace-nowrap text-xs tabular-nums text-muted-foreground" data-testid="ebook-cloud-quota">
+    <span className="shrink-0 whitespace-nowrap rounded-full bg-muted px-2.5 py-1.5 text-xs font-medium tabular-nums text-muted-foreground" data-testid="ebook-cloud-quota">
       {t('msg.epub_shelf_quota_count', { count: cloudCapacity.count, limit: cloudCapacity.limit })}
     </span>
   );
@@ -347,11 +356,7 @@ export function EpubBookshelf({
   return (
     <>
     {showShelfTitle && (
-      <div className="mb-4 flex shrink-0 flex-wrap items-baseline gap-x-3 gap-y-1">
-        <BookOpen className="h-6 w-6 shrink-0 self-center text-primary" />
-        <h1 className="min-w-0 text-xl font-bold">{t('title.epub_reader')}</h1>
-        {quota}
-      </div>
+      <PageHeading icon={BookOpen} compact actions={quota}>{t('title.epub_reader')}</PageHeading>
     )}
     <div ref={scroll} className="flex min-h-0 flex-1 flex-col gap-6 overflow-auto">
       {!importing.length && books.length === 0 && remoteVisible.length === 0 ? (
@@ -388,11 +393,11 @@ export function EpubBookshelf({
           {/* Filter the shelf by book name — full width, standard shadcn-styled
               input. Password-manager autofill is suppressed (this is a book
               filter, not a credential field). */}
-          <div className="mb-3 flex flex-wrap items-center gap-2">
+          <div className="mb-5 flex flex-wrap items-center gap-3 p-1">
           <SearchField
             onClear={() => setFilter('')}
             clearLabel={t('action.clear')}
-            wrapperClassName="min-w-0 flex-1 basis-40"
+            wrapperClassName="min-w-0 flex-1 basis-full sm:basis-48"
             type="text"
             name="book-filter"
             autoComplete="off"
@@ -406,16 +411,16 @@ export function EpubBookshelf({
             onChange={(e) => setFilter(e.target.value)}
             placeholder={t('placeholder.filter_books_metadata')}
             aria-label={t('placeholder.filter_books_metadata')}
-            className="flex h-10 w-full rounded-md border border-border bg-background pl-9 pr-9 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+            className="h-10"
           />
 
-          <div className="relative shrink-0">
+          <div className="relative min-w-0 max-w-full">
           <ArrowDownUp aria-hidden="true" className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <select
             aria-label={t('msg.sort_by', { sortBy: t('sort.' + sort) })}
             value={sort}
             onChange={event => setSort(event.target.value as BookShelfSort)}
-            className="h-10 rounded-md border border-border bg-background ps-9 text-sm text-foreground"
+            className={`lp-field h-10 max-w-full rounded-lg border ps-9 text-sm font-medium text-foreground shadow-sm hover:border-muted-foreground ${focusRing}`}
           >
             {BOOK_SHELF_SORT_OPTIONS.map(option => <option key={option} value={option}>{t('sort.' + option)}</option>)}
           </select>
@@ -426,7 +431,7 @@ export function EpubBookshelf({
           {!importing.length && q && filteredBooks.length === 0 && filteredRemoteBooks.length === 0 ? (
             <p className="py-8 text-center text-sm text-muted-foreground">{t('msg.no_results')}</p>
           ) : (
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5">
+          <div className="grid grid-cols-2 gap-3 p-1 sm:grid-cols-3 sm:gap-5 md:grid-cols-4 xl:grid-cols-5">
             {sortedBookShelfRows(filteredBooks, importing, filteredRemoteBooks, sort, l2Code).map(row => {
               if ('remote' in row) {
                 const item = row.remote;
@@ -453,9 +458,9 @@ export function EpubBookshelf({
                       (onOpenRemote ?? onMakeOffline)?.(item);
                     }
                   }}
-                  className="group flex cursor-pointer flex-col items-start gap-2 rounded-lg p-2 transition-colors hover:bg-muted/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                  className={shelfCard}
                 >
-                  <div className="relative aspect-[2/3] w-full overflow-hidden rounded-md border border-border bg-muted">
+                  <div className="relative aspect-[2/3] w-full overflow-hidden rounded-lg border border-border/60 bg-muted">
                     {item.coverFileId ? (
                       <CoverPreview key={item.coverFileId} fileId={item.coverFileId} />
                     ) : (
@@ -464,12 +469,12 @@ export function EpubBookshelf({
                     {isPdfShelfBook(item) && <PdfCoverBadge />}
                     {busy && (
                       <div className="absolute inset-0 flex items-center justify-center bg-background/60">
-                        <Loader2 className="h-6 w-6 animate-spin text-primary" />
+                        <Loader2 className="h-6 w-6 motion-safe:animate-spin text-primary" />
                       </div>
                     )}
                   </div>
                   <div className="flex w-full items-center gap-1">
-                    <span className="min-w-0 flex-1 line-clamp-2 [overflow-wrap:anywhere] text-sm font-medium text-foreground">
+                    <span className="min-w-0 flex-1 line-clamp-2 [overflow-wrap:anywhere] text-sm font-semibold text-foreground group-hover:text-highlight-foreground sm:text-base">
                       {displayName}
                     </span>
                     <BookActionsMenu
@@ -521,14 +526,14 @@ export function EpubBookshelf({
                     aria-disabled={canOpen ? openingId !== null : undefined} aria-busy="true"
                     onClick={canOpen ? open : undefined}
                     onKeyDown={canOpen ? e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } } : undefined}
-                    className={`group flex min-w-0 flex-col gap-2 rounded-lg p-2 ${canOpen ? 'cursor-pointer transition-colors hover:bg-muted/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary' : ''}`}>
-                    <div className="relative flex aspect-[2/3] w-full items-center justify-center overflow-hidden rounded-md border border-border bg-muted opacity-50">
+                    className={canOpen ? shelfCard : cn(panel, 'flex min-w-0 flex-col gap-2 p-3')}>
+                    <div className="relative flex aspect-[2/3] w-full items-center justify-center overflow-hidden rounded-lg border border-border/60 bg-muted opacity-50">
                       {cover ? (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img src={cover} alt="" className="h-full w-full object-cover" />
-                      ) : <BookOpen className="size-8 animate-pulse text-muted-foreground" />}
+                      ) : <BookOpen className="size-8 motion-safe:animate-pulse text-muted-foreground" />}
                       {isPdfShelfBook(item) && <PdfCoverBadge />}
-                      {opening && <Loader2 className="absolute inset-0 m-auto h-6 w-6 animate-spin text-primary" />}
+                      {opening && <Loader2 className="absolute inset-0 m-auto h-6 w-6 motion-safe:animate-spin text-primary" />}
                     </div>
                     <span className="line-clamp-2 break-words text-sm font-medium text-muted-foreground">{title}</span>
                     <div className="text-xs text-muted-foreground">
@@ -577,15 +582,15 @@ export function EpubBookshelf({
                       onOpenBook(book.id);
                     }
                   }}
-                  className={`group flex cursor-pointer flex-col items-start gap-2 rounded-lg p-2 transition-colors hover:bg-muted/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary ${openingId !== null ? 'opacity-70' : ''} ${unavailable ? 'border border-destructive/40 bg-destructive/5' : ''}`}
+                  className={cn(shelfCard, openingId !== null && 'opacity-70', unavailable && 'border-destructive/40 bg-destructive/5')}
                 >
-                  <div className="relative aspect-[2/3] w-full overflow-hidden rounded-md border border-border bg-muted">
+                  <div className="relative aspect-[2/3] w-full overflow-hidden rounded-lg border border-border/60 bg-muted">
                     {book.coverUrl && !unavailable ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img
                         src={book.coverUrl}
                         alt={book.fileName}
-                        className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.03]"
+                        className="h-full w-full object-cover motion-safe:transition-transform motion-safe:duration-200 motion-safe:ease-out motion-safe:group-hover:scale-[1.035]"
                       />
                     ) : unavailable ? (
                       <div className="flex h-full w-full items-center justify-center">
@@ -598,7 +603,7 @@ export function EpubBookshelf({
                     )}
                     {openingId === book.id && (
                       <div className="absolute inset-0 flex items-center justify-center bg-background/60">
-                        <Loader2 className="h-6 w-6 animate-spin text-primary" />
+                        <Loader2 className="h-6 w-6 motion-safe:animate-spin text-primary" />
                       </div>
                     )}
                     {isPdfShelfBook(book) && <PdfCoverBadge />}
@@ -607,7 +612,7 @@ export function EpubBookshelf({
                         the copy. */}
                     {isOffline?.(book.id) && (
                       <span
-                        className="absolute bottom-1 right-1 flex h-5 w-5 items-center justify-center rounded-full bg-background/90 text-primary shadow-sm"
+                        className="absolute bottom-1 right-1 flex h-5 w-5 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-sm"
                         title={t('msg.available_offline')}
                         aria-label={t('msg.available_offline')}
                       >
@@ -627,7 +632,7 @@ export function EpubBookshelf({
 
                   {/* Title + "..." action menu */}
                   <div className="flex w-full items-center gap-1">
-                    <span className="min-w-0 flex-1 line-clamp-2 [overflow-wrap:anywhere] text-sm font-medium text-foreground">
+                    <span className="min-w-0 flex-1 line-clamp-2 [overflow-wrap:anywhere] text-sm font-semibold text-foreground group-hover:text-highlight-foreground sm:text-base">
                       {displayName}
                     </span>
                     <BookActionsMenu
@@ -674,7 +679,7 @@ export function EpubBookshelf({
                     <button
                       type="button"
                       onClick={(e) => { e.stopPropagation(); onRemoveBook(book.id); }}
-                      className="flex items-center gap-1 rounded px-1.5 py-0.5 text-xs text-destructive transition-colors hover:bg-destructive/10"
+                      className="flex items-center gap-1 rounded px-1.5 py-0.5 text-xs text-destructive motion-safe:transition-colors hover:bg-destructive/10"
                     >
                       <Trash2 className="h-3 w-3" />
                       {t('action.remove')}
@@ -691,10 +696,10 @@ export function EpubBookshelf({
                         disabled={retrying}
                         onClick={(e) => { e.stopPropagation(); onRetryUpload?.(book.id); }}
                         aria-label={retrying ? t('msg.syncing') : `${t('msg.sync_failed')} ${t('action.retry')}`}
-                        className="flex items-center gap-1 rounded px-1.5 py-0.5 text-xs text-foreground transition-colors hover:bg-muted disabled:opacity-60"
+                        className="flex items-center gap-1 rounded px-1.5 py-0.5 text-xs text-foreground motion-safe:transition-colors hover:bg-muted disabled:opacity-60"
                       >
                         {retrying ? (
-                          <Loader2 className="h-3 w-3 animate-spin" />
+                          <Loader2 className="h-3 w-3 motion-safe:animate-spin" />
                         ) : (
                           <RotateCw className="h-3 w-3" />
                         )}

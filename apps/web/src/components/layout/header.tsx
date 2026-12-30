@@ -11,11 +11,14 @@ import { useSavedWordsContext } from '@/providers/saved-words-provider';
 import { LanguageSwitcher } from './language-switcher';
 import { SavedWordsButton } from './saved-words-button';
 import { UserMenu } from './user-menu';
+import { cn } from '@/lib/utils';
+import { feedback, focusRing, reveal } from '@/components/ui/presentation';
+import { Sheet, SheetTrigger, SheetContent, SheetTitle } from '@/components/ui/sheet';
 import { Logo } from '@/components/ui/logo';
 import { countSavedWordsToday, useLocalDayWindow } from '@langplayer/utils';
 import { hasTextbookForL2 } from '@langplayer/textbooks';
 import { navGroupsFor, webNavHref, type NavGroupResolved, type NavRouteId } from '@langplayer/shared';
-import { Clock, BookMarked, BookOpen, BookText, ChevronDown, Gauge, Grid2X2, Clapperboard, ClipboardCheck, Compass, FileText, Globe, ImageIcon, Languages, LayoutDashboard, Menu, Route, MessageCircle, RotateCcw, Search, Tv, Upload, X, Youtube } from 'lucide-react';
+import { Clock, BookMarked, BookOpen, BookText, ChevronDown, Gauge, Grid2X2, Clapperboard, ClipboardCheck, Compass, FileText, Globe, ImageIcon, Languages, LayoutDashboard, Menu, Route, MessageCircle, RotateCcw, Search, Tv, Upload, Youtube } from 'lucide-react';
 
 // The nav list, its per-L2 gating and the web paths live in
 // `@langplayer/shared` (ADR-0060); only the icons and rendering are web-specific.
@@ -42,14 +45,49 @@ const NAV_ICONS: Record<NavRouteId, React.ReactNode> = {
   'local-media': <Upload className="h-4 w-4" />,
 };
 
-function NavDropdown({ group, l1Code, l2Code, onNavItemClick }: { group: NavGroupResolved; l1Code: string; l2Code: string; onNavItemClick?: (href: string, e: React.MouseEvent<HTMLAnchorElement>) => void }) {
+type NavProps = {
+  group: NavGroupResolved;
+  activePath: string;
+  onNavItemClick: (href: string, e: React.MouseEvent<HTMLAnchorElement>) => void;
+};
+
+function NavLinks({ group, activePath, onNavItemClick }: NavProps) {
+  const { l1, l2 } = useLanguage();
   const t = useT();
-  const [open, setOpen] = useState(false);
+  return group.links.map(link => {
+    const href = webNavHref(link.href, l1.code, l2.code);
+    return (
+      <Link
+        key={link.route}
+        href={href}
+        aria-current={activePath === href ? 'page' : undefined}
+        onClick={event => onNavItemClick(link.href, event)}
+        className={cn(
+          'flex min-h-11 items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium hover:bg-muted md:min-h-10',
+          'aria-[current=page]:bg-highlight/60 aria-[current=page]:font-semibold aria-[current=page]:text-highlight-foreground',
+          feedback, focusRing, 'focus-visible:-outline-offset-2',
+        )}
+      >
+        <span aria-hidden="true" className="shrink-0 text-highlight-foreground">{NAV_ICONS[link.route]}</span>
+        {t(link.key)}
+      </Link>
+    );
+  });
+}
+
+function NavDropdown({ group, activePath, onNavItemClick }: NavProps) {
+  const t = useT();
+  const { l1, l2 } = useLanguage();
+  const current = group.links.some(link => activePath === webNavHref(link.href, l1.code, l2.code));
+  const trigger = useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = useState<boolean | 'hover'>(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const scheduleClose = () => {
-    closeTimer.current = setTimeout(() => setOpen(false), 150);
+    closeTimer.current = setTimeout(() => {
+      if (!containerRef.current?.querySelector('a:focus-visible')) setOpen(false);
+    }, 150);
   };
 
   const cancelClose = () => {
@@ -84,28 +122,40 @@ function NavDropdown({ group, l1Code, l2Code, onNavItemClick }: { group: NavGrou
       className="relative"
       onMouseEnter={cancelClose}
       onMouseLeave={scheduleClose}
+      onBlur={event => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+      }}
+      onKeyDown={event => {
+        if (event.key === 'Escape' && open) {
+          event.stopPropagation();
+          setOpen(false);
+          trigger.current?.focus();
+        }
+      }}
     >
       <button
-        onClick={() => setOpen(!open)}
-        onMouseEnter={() => { cancelClose(); setOpen(true); }}
-        className="flex items-center gap-0.5 rounded-lg px-3 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+        type="button"
+        ref={trigger}
+        aria-expanded={!!open}
+        onClick={() => setOpen(open !== true)}
+        onPointerEnter={event => {
+          if (event.pointerType === 'mouse') { cancelClose(); setOpen(prev => prev || 'hover'); }
+        }}
+        className={cn(
+          'relative flex h-9 items-center gap-1 rounded-lg px-2 text-sm font-medium hover:bg-muted lg:px-3',
+          current && 'font-semibold text-highlight-foreground after:absolute after:inset-x-3 after:-bottom-2.5 after:h-0.5 after:rounded-full after:bg-highlight-foreground',
+          open && 'bg-muted', feedback, focusRing,
+        )}
       >
-        {t(`nav.${group.label.toLowerCase()}` as any)}
-        <ChevronDown className={`h-3.5 w-3.5 transition-transform ${open ? 'rotate-180' : ''}`} />
+        {t(`nav.${group.label.toLowerCase()}`)}
+        <ChevronDown aria-hidden className={cn('size-3.5 motion-safe:transition-transform motion-safe:ease-out', open && 'rotate-180')} />
       </button>
       {open && (
-        <div className="absolute left-0 top-full z-50 min-w-[160px] rounded-lg border border-border bg-card p-1 shadow-lg">
-          {group.links.map((link) => (
-            <Link
-              key={link.href}
-              href={webNavHref(link.href, l1Code, l2Code)}
-              onClick={(e) => { setOpen(false); onNavItemClick?.(link.href, e); }}
-              className="flex items-center gap-2.5 rounded-md px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-            >
-              <span className="flex-shrink-0 opacity-60">{NAV_ICONS[link.route]}</span>
-              {t(link.key)}
-            </Link>
-          ))}
+        <div className={cn('absolute start-0 top-full z-50 mt-2 grid max-h-[calc(100dvh-5rem)] w-60 gap-0.5 overflow-y-auto rounded-2xl border border-border bg-popover p-1.5 shadow-xl', reveal)}>
+          <NavLinks group={group} activePath={activePath} onNavItemClick={(href, event) => {
+            setOpen(false);
+            onNavItemClick(href, event);
+          }} />
         </div>
       )}
     </div>
@@ -133,6 +183,16 @@ export function Header() {
   const { immersed, requestCloseReader } = useReaderChrome();
   const [mobileOpen, setMobileOpen] = useState(false);
   const pathname = usePathname();
+  const activePath = pathname.replace(/\/$/, '');
+  const searchHref = `/${l1.code}/${l2.code}/search`;
+
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const desktop = window.matchMedia('(min-width: 768px)');
+    const dismiss = () => { if (desktop.matches) setMobileOpen(false); };
+    desktop.addEventListener('change', dismiss);
+    return () => desktop.removeEventListener('change', dismiss);
+  }, [mobileOpen]);
   // Tasks is textbook-only; the gating lives in the shared registry (ADR-0060).
   const navGroups = navGroupsFor({
     l2: l2.code,
@@ -166,23 +226,23 @@ export function Header() {
   if (immersed) return null;
 
   return (
-    <header className="sticky top-0 z-50 border-b border-border bg-background/80 backdrop-blur-sm">
-      <div className="mx-auto flex h-14 max-w-7xl items-center gap-1.5 px-2 sm:gap-3 sm:px-4 md:gap-4">
+    <header className="sticky top-0 z-50 border-b border-border bg-card shadow-sm">
+      <div className="mx-auto flex h-14 max-w-7xl items-center gap-1 px-2 sm:gap-2 sm:px-4 lg:gap-3">
         <Logo
           linkHref={logoHref}
+          className={cn('shrink-0 rounded-lg whitespace-nowrap md:max-lg:[&>span]:hidden', focusRing)}
           showText
           priority
           l1={l1.code}
         />
 
         {/* Desktop Navigation */}
-        <nav className="hidden items-center gap-1 md:flex">
+        <nav className="hidden items-center gap-1 md:flex lg:ms-3">
           {navGroups.map((group) => (
             <NavDropdown
               key={group.label}
               group={group}
-              l1Code={l1.code}
-              l2Code={l2.code}
+              activePath={activePath}
               onNavItemClick={handleNavItemClick}
             />
           ))}
@@ -195,8 +255,9 @@ export function Header() {
 
         {/* Search icon — use Link for automatic prefetch */}
         <Link
-          href={`/${l1.code}/${l2.code}/search`}
-          className="flex items-center justify-center rounded-lg p-2 text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
+          href={searchHref}
+          aria-current={activePath === searchHref ? 'page' : undefined}
+          className={cn('grid size-10 shrink-0 place-items-center rounded-xl text-muted-foreground hover:bg-muted hover:text-foreground aria-[current=page]:bg-highlight/60 aria-[current=page]:text-highlight-foreground', feedback, focusRing)}
           aria-label={t('title.search')}
         >
           <Search className="h-5 w-5" />
@@ -208,46 +269,31 @@ export function Header() {
         {/* User menu */}
         <UserMenu l1Code={l1.code} l2Code={l2.code} collectionCounts={{ ...collectionCounts, savedWords: savedWordsCount }} onOpen={refreshLocalDay} />
 
-        {/* Mobile hamburger */}
-        <button
-          onClick={() => setMobileOpen(!mobileOpen)}
-          className="flex items-center justify-center rounded-lg p-1.5 text-muted-foreground hover:bg-muted md:hidden"
-          aria-label={t('a11y.menu')}
-        >
-          {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-        </button>
-      </div>
-
-      {/* Mobile drawer */}
-      {mobileOpen && (
-        <>
-          <div className="fixed inset-0 z-40 bg-black/20 md:hidden" onClick={() => setMobileOpen(false)} />
-          <div className="fixed right-0 top-14 z-50 w-64 border-l border-border bg-background p-4 shadow-lg md:hidden" style={{ height: 'calc(100vh - 3.5rem)' }}>
-            <nav className="flex flex-col gap-4">
-              {navGroups.map((group) => (
-                <div key={group.label}>
-                  <p className="mb-1 px-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                    {t(`nav.${group.label.toLowerCase()}` as any)}
-                  </p>
-                  <div className="flex flex-col gap-0.5">
-                    {group.links.map((link) => (
-                      <Link
-                        key={link.href}
-                        href={webNavHref(link.href, l1.code, l2.code)}
-                        onClick={(e) => { setMobileOpen(false); handleNavItemClick(link.href, e); }}
-                        className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                      >
-                        <span className="flex-shrink-0 opacity-60">{NAV_ICONS[link.route]}</span>
-                        {t(link.key)}
-                      </Link>
-                    ))}
-                  </div>
+        <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
+          <SheetTrigger
+            className={cn('grid size-10 shrink-0 place-items-center rounded-xl hover:bg-muted md:hidden', feedback, focusRing)}
+            aria-label={t('a11y.menu')}
+          >
+            <Menu aria-hidden className="size-5" />
+          </SheetTrigger>
+          <SheetContent side={l1.direction === 'rtl' ? 'left' : 'right'} className="w-80 max-w-[90vw] overflow-y-auto bg-card p-4">
+            <SheetTitle className="ps-3 pe-9 text-lg font-bold">{t('a11y.menu')}</SheetTitle>
+            <nav className="mt-4 divide-y divide-border">
+              {navGroups.map(group => (
+                <div key={group.label} className="grid gap-0.5 py-3 first:pt-0">
+                  <h2 className="mb-1 px-3 text-xs font-semibold text-muted-foreground">
+                    {t(`nav.${group.label.toLowerCase()}`)}
+                  </h2>
+                  <NavLinks group={group} activePath={activePath} onNavItemClick={(href, event) => {
+                    setMobileOpen(false);
+                    handleNavItemClick(href, event);
+                  }} />
                 </div>
               ))}
             </nav>
-          </div>
-        </>
-      )}
+          </SheetContent>
+        </Sheet>
+      </div>
     </header>
   );
 }

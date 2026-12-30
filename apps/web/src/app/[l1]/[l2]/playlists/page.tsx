@@ -1,5 +1,10 @@
 'use client';
 
+import { PageHeading } from '@/components/ui/page-heading';
+import { PageLoading } from '@/components/ui/page-state';
+import { focusRing, interactivePanel } from '@/components/ui/presentation';
+import { coverImage } from '@/components/ui/media-preview';
+
 import { useState } from 'react';
 import Link from 'next/link';
 import {
@@ -14,6 +19,7 @@ import { useUserLibraryContext } from '@/providers/user-library-provider';
 import { useT } from '@/hooks/use-t';
 import { baseCode } from '@/lib/language-data';
 import { youtubeThumbnail } from '@/lib/video-service';
+import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -64,46 +70,41 @@ export default function PlaylistsPage() {
   };
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-8">
-      <div className="mb-6 flex items-center justify-between gap-4">
-        <div>
-          <Link
-            href={`/${l1.code}/${l2.code}/profile`}
-            className="mb-2 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground transition-colors"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" />
-            {t('title.profile')}
-          </Link>
-          <h1 className="flex items-center gap-2 text-3xl font-bold">
-            <ListVideo className="h-7 w-7 text-primary" />
-            {t('title.playlists')}
-          </h1>
-        </div>
-        {isSignedIn && (
-          <Button onClick={() => setCreateOpen(true)}>
-            <Plus className="h-4 w-4" />
+    <div className="lp-workspace mx-auto max-w-5 px-4 py-5 sm:py-8">
+      <Link
+        href={`/${l1.code}/${l2.code}/profile`}
+        className={`mb-3 inline-flex items-center gap-1 rounded text-sm text-muted-foreground hover:text-highlight-foreground ${focusRing}`}
+      >
+        <ArrowLeft className="size-3.5 rtl:rotate-180" aria-hidden />
+        {t('title.profile')}
+      </Link>
+      <PageHeading
+        icon={ListVideo}
+        actions={isSignedIn && (
+          <Button className="h-auto min-h-10 whitespace-normal" onClick={() => setCreateOpen(true)}>
+            <Plus aria-hidden className="size-4 shrink-0" />
             {t('action.new_playlist')}
           </Button>
         )}
-      </div>
+      >
+        {t('title.playlists')}
+      </PageHeading>
 
       {!isSignedIn ? (
-        <div className="rounded-2xl border-2 border-dashed border-border p-12 text-center">
+        <div className="rounded-2xl border-2 border-dashed border-border bg-card p-6 text-center sm:p-12">
           <ListVideo className="mx-auto h-12 w-12 text-muted-foreground/50" />
           <p className="mt-4 text-muted-foreground">{t('msg.not_authenticated')}</p>
-          <Link href="/login" className="mt-3 inline-block text-sm font-medium text-primary hover:underline">
+          <Link href="/login" className="mt-3 inline-block text-sm font-medium text-highlight-foreground hover:underline">
             {t('action.log_in')}
           </Link>
         </div>
       ) : !loaded ? (
-        <div className="flex justify-center py-16">
-          <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-        </div>
+        <PageLoading />
       ) : playlists.length === 0 ? (
-        <div className="rounded-2xl border-2 border-dashed border-border p-12 text-center">
+        <div className="rounded-2xl border-2 border-dashed border-border bg-card p-6 text-center sm:p-12">
           <ListVideo className="mx-auto h-12 w-12 text-muted-foreground/50" />
           <p className="mt-4 text-muted-foreground">{t('msg.no_playlists')}</p>
-          <Button className="mt-4" onClick={() => setCreateOpen(true)}>
+          <Button className="mt-4 h-auto min-h-10 whitespace-normal" onClick={() => setCreateOpen(true)}>
             <Plus className="h-4 w-4" />
             {t('action.new_playlist')}
           </Button>
@@ -115,18 +116,18 @@ export default function PlaylistsPage() {
             return (
               <div
                 key={playlist.id}
-                className="group relative overflow-hidden rounded-xl border border-border bg-card transition-all hover:border-primary/30 hover:shadow-lg"
+                className={`relative min-w-0 ${interactivePanel}`}
               >
                 <Link
                   href={`/${l1.code}/${l2.code}/playlists/${playlist.id}`}
-                  className="block"
+                  className={`group/tile block h-full overflow-hidden rounded-2xl ${focusRing}`}
                 >
                   <div className="relative aspect-video overflow-hidden bg-muted">
                     {first?.youtube_id ? (
                       <img
                         src={youtubeThumbnail(first.youtube_id)}
                         alt=""
-                        className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                        className={coverImage}
                         loading="lazy"
                       />
                     ) : (
@@ -134,12 +135,12 @@ export default function PlaylistsPage() {
                         <ListVideo className="h-10 w-10 text-muted-foreground/40" />
                       </div>
                     )}
-                    <span className="absolute bottom-2 right-2 rounded bg-black/80 px-1.5 py-0.5 text-xs font-medium text-white">
+                    <span className="absolute bottom-2.5 end-2.5 rounded-md bg-surface-dark/90 px-2 py-0.5 text-xs font-semibold text-primary-foreground">
                       {t('msg.playlist_video_count', { count: playlist.videos.length })}
                     </span>
                   </div>
-                  <div className="p-3">
-                    <h2 className="line-clamp-2 text-sm font-medium leading-snug group-hover:text-primary">
+                  <div className="p-4 pe-14">
+                    <h2 dir="auto" className="line-clamp-2 font-semibold leading-snug [overflow-wrap:anywhere] group-hover/tile:text-highlight-foreground">
                       {playlist.title}
                     </h2>
                   </div>
@@ -148,7 +149,7 @@ export default function PlaylistsPage() {
                   type="button"
                   onClick={() => handleDelete(playlist)}
                   disabled={deletingId === playlist.id}
-                  className="absolute right-2 top-2 flex h-8 w-8 items-center justify-center rounded-lg bg-black/60 text-white opacity-0 transition-opacity group-hover:opacity-100 hover:bg-destructive disabled:opacity-50"
+                  className={`absolute bottom-1.5 end-1.5 grid size-11 place-items-center rounded-xl text-muted-foreground hover:bg-destructive/10 hover:text-destructive disabled:opacity-50 motion-safe:transition-colors ${focusRing}`}
                   aria-label={t('action.delete_playlist')}
                   title={t('action.delete_playlist')}
                 >
@@ -170,15 +171,14 @@ export default function PlaylistsPage() {
             <DialogTitle>{t('action.new_playlist')}</DialogTitle>
             <DialogDescription>{t('msg.enter_playlist_name')}</DialogDescription>
           </DialogHeader>
-          <input
-            type="text"
+          <Input
+            aria-label={t('label.playlist_name')}
             value={name}
             onChange={(e) => setName(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === 'Enter') void handleCreate();
             }}
             placeholder={t('label.playlist_name')}
-            className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm outline-none transition-colors focus:ring-2 focus:ring-ring"
             autoFocus
           />
           <DialogFooter showCloseButton>

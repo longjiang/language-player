@@ -140,7 +140,7 @@ function ChannelTile({
       href={href}
       label={subscribed ? `${name} — ${t('title.subscribed')}` : name}
       title={name}
-      className="group/channel flex min-h-0 min-w-0 flex-col items-center justify-center gap-1 rounded-md px-1 py-1 text-center transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="group/channel flex min-h-0 min-w-0 flex-col items-center justify-center gap-1 rounded-md px-1 py-1 text-center motion-safe:transition-colors motion-safe:ease-out hover:text-highlight-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-highlight-foreground"
     >
       <span className="relative shrink-0">
         <span

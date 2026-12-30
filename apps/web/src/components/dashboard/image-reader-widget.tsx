@@ -191,7 +191,7 @@ export function ImageReaderWidget({ size, refreshToken = 0 }: DashboardWidgetPro
           />
       {current?.status === 'ready' && (current.entries.length > 0 || !!cloud) && (
         <button type="button" aria-label={t('action.upload')} onClick={() => inputRef.current?.click()}
-          className="absolute end-2 top-2 z-10 grid h-8 w-8 place-items-center rounded-full bg-card/95 hover:text-primary">
+          className="absolute end-2 top-2 z-10 grid h-8 w-8 place-items-center rounded-full bg-card/95 hover:text-highlight-foreground">
           <Upload size={16} />
         </button>
       )}
@@ -210,7 +210,7 @@ export function ImageReaderWidget({ size, refreshToken = 0 }: DashboardWidgetPro
           enabled={preview.online}
           href={`${readerHref}?image=${encodeURIComponent(dashboardShelfImageId(cloud.sha256))}`}
           label={`${cloud.title || t('title.image_reader')}, ${t('msg.online_only')}`}
-          className="relative block h-full w-full overflow-hidden bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="relative block h-full w-full overflow-hidden bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-highlight-foreground"
         >
           <ShelfImageThumb
             key={cloud.sha256}
@@ -266,7 +266,7 @@ export function ImageReaderWidget({ size, refreshToken = 0 }: DashboardWidgetPro
               inputRef.current?.click();
             }
           }}
-          className={`flex h-full min-h-0 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-2xl border-2 border-dashed px-3 text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+          className={`flex h-full min-h-0 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-2xl border-2 border-dashed px-3 text-center motion-safe:transition-colors motion-safe:ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-highlight-foreground ${
             dragOver ? 'border-primary bg-primary/5' : 'border-muted-foreground/30'
           }`}
         >
@@ -309,7 +309,7 @@ export function ImageReaderWidget({ size, refreshToken = 0 }: DashboardWidgetPro
                         event.preventDefault();
                         void openImage(entry);
                       }}
-                      className="block h-full w-full overflow-hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      className="block h-full w-full overflow-hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-highlight-foreground"
                     >
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img

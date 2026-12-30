@@ -1,10 +1,13 @@
 // @vitest-environment jsdom
+import { StrictMode } from 'react';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createSettingsV2 } from '@langplayer/shared';
 import { DisplaySettings } from './display-settings';
 
 const state = vi.hoisted(() => ({ current: null as ReturnType<typeof createSettingsV2> | null, updateL2: vi.fn() }));
+const saved = vi.hoisted(() => vi.fn());
+vi.mock('sonner', () => ({ toast: { success: saved } }));
 vi.mock('@/hooks/use-translation-owner',()=>({useTranslationOwner:()=> 'fixture-owner'}));
 vi.mock('@/providers/language-provider', () => ({ useLanguage: () => ({ l1: { code: 'en' }, l2: { code: 'zh' } }) }));
 vi.mock('@/providers/settings-provider', () => ({ useSettingsContext: () => ({
@@ -28,7 +31,24 @@ beforeEach(() => {
   state.current.l2.zh!.display.translation = false;
   state.updateL2.mockClear();
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  saved.mockClear();
+  vi.useRealTimers();
+});
+
+it('announces only local edits and coalesces repeated slider movements', () => {
+  vi.useFakeTimers();
+  render(<StrictMode><DisplaySettings /></StrictMode>);
+  vi.advanceTimersByTime(1300);
+  expect(saved).not.toHaveBeenCalled();
+  const slider = screen.getByRole('slider', { name: 'setting.pdf_underline_offset' });
+  fireEvent.change(slider, { target: { value: '10' } });
+  fireEvent.change(slider, { target: { value: '11' } });
+  vi.advanceTimersByTime(1300);
+  expect(saved).toHaveBeenCalledOnce();
+  expect(saved).toHaveBeenCalledWith('msg.settings_saved');
+});
 
 describe('PDF overlay display settings', () => {
   it('keeps the underline control when Quick Gloss is off', () => {

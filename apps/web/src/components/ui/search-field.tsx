@@ -21,10 +21,10 @@ export interface SearchFieldProps extends InputProps {
 export const SearchField = forwardRef<HTMLInputElement, SearchFieldProps>(
   ({ value, onClear, clearLabel, wrapperClassName, className, disabled, readOnly, placeholder,
     'aria-label': ariaLabel, ...props }, ref) => (
-    <div className={cn('relative min-w-0', wrapperClassName)}>
+    <div className={cn('group/search relative min-w-0', wrapperClassName)}>
       <Search
         aria-hidden="true"
-        className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+        className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground group-focus-within/search:text-highlight-foreground motion-safe:transition-colors"
       />
       <Input
         {...props}
@@ -40,10 +40,17 @@ export const SearchField = forwardRef<HTMLInputElement, SearchFieldProps>(
         <button
           type="button"
           onMouseDown={(event) => event.preventDefault()}
-          onClick={onClear}
+          onClick={event => {
+            // Clearing unmounts the button. Return keyboard users to the
+            // field before the caller updates the value or moves focus.
+            if (event.currentTarget === document.activeElement) {
+              event.currentTarget.parentElement?.querySelector('input')?.focus({ preventScroll: true });
+            }
+            onClear();
+          }}
           aria-label={clearLabel}
           title={clearLabel}
-          className="absolute inset-y-0.5 right-0.5 flex w-8 items-center justify-center rounded text-muted-foreground hover:bg-muted/50 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="absolute inset-y-0.5 right-0.5 flex w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-highlight/40 hover:text-highlight-foreground focus-visible:outline-highlight-foreground motion-safe:transition-colors"
         >
           <X aria-hidden="true" className="h-4 w-4" />
         </button>

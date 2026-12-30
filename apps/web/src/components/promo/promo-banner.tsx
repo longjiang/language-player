@@ -37,7 +37,7 @@ export function PromoBanner({
   if (!ready || dismissed) return null;
 
   return (
-    <aside className="relative mb-6 flex items-center gap-3 rounded-xl border border-border bg-card px-4 py-3 pr-10">
+    <aside className="relative mb-4 flex items-center gap-3 rounded-xl border border-highlight-foreground/20 bg-highlight/20 px-3 py-2.5 pr-11 sm:px-4 sm:pr-11">
       {leading}
 
       <p className="min-w-0 flex-1 text-sm text-muted-foreground">
@@ -47,7 +47,7 @@ export function PromoBanner({
               href={linkHref}
               target={linkHref.startsWith('http') ? '_blank' : undefined}
               rel={linkHref.startsWith('http') ? 'noopener noreferrer' : undefined}
-              className="font-medium text-primary hover:underline"
+              className="font-semibold text-highlight-foreground underline decoration-highlight-foreground/40 underline-offset-2 hover:decoration-current focus-visible:outline-highlight-foreground"
             >
               {chunks}
             </a>
@@ -60,7 +60,7 @@ export function PromoBanner({
         onClick={dismiss}
         aria-label={t('promo.dont_show_again')}
         title={t('promo.dont_show_again')}
-        className="absolute right-2 top-2 rounded p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+        className="absolute right-1 top-1 grid size-9 place-items-center rounded-lg text-muted-foreground hover:bg-card hover:text-foreground focus-visible:outline-highlight-foreground motion-safe:transition-colors"
       >
         <X className="h-4 w-4" />
       </button>

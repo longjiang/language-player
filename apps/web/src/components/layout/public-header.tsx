@@ -12,6 +12,7 @@ import { launchHomepageEnabled, LANDING_LOCALE_COOKIE } from '@/lib/launch-homep
 import { SUPPORTED_L1S, SUPPORTED_L2S, nativeLanguageName } from '@langplayer/shared';
 import { useT } from '@/hooks/use-t';
 import { Logo } from '@/components/ui/logo';
+import { feedback, focusRing } from '@/components/ui/presentation';
 import { buttonVariants } from '@/components/ui/button';
 import { getLastLanguagePair } from '@/lib/last-language-pair';
 import { UserMenu } from './user-menu';
@@ -58,9 +59,9 @@ export function PublicHeader() {
   const l2Code = languagePair?.l2 ?? 'zh';
 
   return (
-    <header className="sticky top-0 z-50 border-b border-border bg-background/80 backdrop-blur-sm">
+    <header className="sticky top-0 z-50 border-b border-border bg-card shadow-sm">
       <div className={'mx-auto flex max-w-7xl items-center ' + (landing ? 'min-h-14 gap-2 px-3 sm:gap-4 sm:px-8 lg:min-h-[72px]' : 'h-14 gap-4 px-4')}>
-        <Logo linkHref="/?landing=1" showText priority l1={landing ? locale : l1Code} />
+        <Logo className={`rounded-lg ${focusRing}`} linkHref="/?landing=1" showText priority l1={landing ? locale : l1Code} />
 
         {landing && (
           <nav className="hidden min-w-0 flex-wrap items-center justify-center gap-x-4 gap-y-1 px-2 text-sm font-semibold text-muted-foreground lg:flex" aria-label={t('landing.how')}>
@@ -69,17 +70,17 @@ export function PublicHeader() {
               ['#how', 'landing.how'],
               ['#apps', 'title.apps'],
               ['#pricing', 'pricing.title'],
-            ].map(([href, key]) => <a key={href} href={href} className="inline-flex min-h-11 items-center text-center hover:text-primary focus-visible:ring-ring">{t(key!)}</a>)}
+            ].map(([href, key]) => <a key={href} href={href} className={`inline-flex min-h-11 items-center rounded-md text-center hover:text-highlight-foreground ${feedback} ${focusRing}`}>{t(key!)}</a>)}
           </nav>
         )}
         <div className="flex-1" />
         {landing && (
           <>
             <button type="button" aria-label={t('label.theme')} title={t('label.theme')} onClick={() => setTheme(document.documentElement.classList.contains('dark') ? 'light' : 'dark')}
-              className="grid min-h-11 min-w-11 place-items-center rounded-lg text-muted-foreground hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring">
+              className={`grid min-h-11 min-w-11 place-items-center rounded-lg text-muted-foreground hover:bg-muted ${feedback} ${focusRing}`}>
               <Sun className="hidden h-5 w-5 dark:block" aria-hidden="true" /><Moon className="h-5 w-5 dark:hidden" aria-hidden="true" />
             </button>
-            <label className="relative inline-flex min-h-11 min-w-0 max-w-[9.5rem] cursor-pointer items-center gap-1.5 rounded-md px-1 text-sm text-foreground focus-within:ring-2 focus-within:ring-ring">
+            <label className="relative inline-flex min-h-11 min-w-0 max-w-[9.5rem] cursor-pointer items-center gap-1.5 rounded-md px-1 text-sm text-foreground focus-within:ring-2 focus-within:ring-highlight-foreground">
               <Globe className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
               <span aria-hidden="true" className="min-w-0 truncate">{nativeLanguageName(locale)}</span>
               <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />

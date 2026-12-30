@@ -2,7 +2,9 @@
 
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import Link from 'next/link';
-import { Play, Film } from 'lucide-react';
+import { coverImage, PlayCue } from '@/components/ui/media-preview';
+import { interactivePanel } from '@/components/ui/presentation';
+import { Film } from 'lucide-react';
 import type { YouTubeVideo } from '@langplayer/shared';
 import {
   getLevelFromDifficulty,
@@ -119,9 +121,18 @@ export function VideoCard({ video, videos, queueType, layout = 'card', isActive,
 
   const href = `/${l1.code}/${l2.code}/watch/${video.youtube_id}`;
 
-  const content = layout === 'list' ? (
+  // Stretch the title link over the tile, leaving the menu as a separate
+  // keyboard target. Queue navigation and direct links share the same hit area.
+  const label = video.title || t('label.untitled_video');
+  const linkStyle = 'after:absolute after:inset-0 after:z-[1] focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-highlight-foreground';
+  const title = videos?.length
+    ? <a href={href} className={linkStyle} onClick={handleClick}>{label}</a>
+    : <Link href={href} className={linkStyle}>{label}</Link>;
+  const actions = showActionsMenu && <ChannelActionsMenu channelId={video.channel_id} video={video} />;
+
+  return layout === 'list' ? (
     <div
-      className={`flex items-center gap-3 rounded-lg border px-3 py-2 transition-colors ${
+      className={`relative isolate flex items-center gap-3 overflow-hidden rounded-lg border px-3 py-2 motion-safe:transition-colors ${
         isActive
           ? 'border-primary/50 bg-primary/5'
           : 'border-transparent hover:border-border hover:bg-muted/50'
@@ -150,8 +161,8 @@ export function VideoCard({ video, videos, queueType, layout = 'card', isActive,
         )}
       </div>
       <div className="min-w-0 flex-1">
-        <p className={`truncate text-xs font-medium ${isActive ? 'text-primary' : ''}`}>
-          {video.title ?? t('label.untitled_video')}
+        <p lang={l2.code} dir="auto" className={`truncate text-xs font-medium ${isActive ? 'text-highlight-foreground' : ''}`}>
+          {title}
         </p>
         <div className="mt-0.5 flex items-center gap-1.5 overflow-hidden text-xs text-muted-foreground">
           {duration && <span className="shrink-0">{duration}</span>}
@@ -170,18 +181,18 @@ export function VideoCard({ video, videos, queueType, layout = 'card', isActive,
           )}
         </div>
       </div>
-      {showActionsMenu && <ChannelActionsMenu channelId={video.channel_id} video={video} />}
+      {actions}
     </div>
   ) : (
-    <VideoCardTile title={video.title ?? t('label.untitled_video')} thumbnailAlt={video.title ?? t('a11y.video_thumbnail')}
+    <VideoCardTile title={title} thumbnailAlt=""
       thumbnail={youtubeThumbnail(video.youtube_id)} duration={duration} level={level} l2Code={l2.code}
       coverFailed={coverFailed} onCoverError={() => setFailedCoverId(video.youtube_id)}
-      actions={showActionsMenu ? <ChannelActionsMenu channelId={video.channel_id} video={video} /> : undefined}>
-        <div className="mt-2 flex items-center gap-2 text-xs text-muted-foreground">
+      actions={actions}>
+        <div className="mt-auto flex items-center gap-2.5 text-xs text-muted-foreground">
           {avatar && <img src={avatar} alt="" loading="lazy" className="h-8 w-8 shrink-0 rounded-full bg-muted object-cover" onError={() => setFailedAvatar(channelId)} />}
           <div className="min-w-0 space-y-0.5">
             <div className="flex items-center">
-              {channelTitle && <span className="truncate font-medium text-foreground">{channelTitle}</span>}
+              {channelTitle && <span lang={l2.code} dir="auto" className="truncate font-semibold text-foreground">{channelTitle}</span>}
               {views && <span className="shrink-0 whitespace-pre">{channelTitle ? ' · ' : ''}{t('label.views_count', { count: views })}</span>}
             </div>
             <div className="truncate">{[categoryLabel, localeLabel].filter(Boolean).join(' · ')}</div>
@@ -189,37 +200,25 @@ export function VideoCard({ video, videos, queueType, layout = 'card', isActive,
         </div>
     </VideoCardTile>
   );
-
-  if (videos && videos.length > 0) {
-    return (
-      <a href={href} onClick={handleClick}>
-        {content}
-      </a>
-    );
-  }
-
-  return <Link href={href}>{content}</Link>;
 }
 
 /** Provider-free presentation used by Explore and the public curated demo. */
 export function VideoCardTile({ title, thumbnailAlt, thumbnail, duration, level, l2Code, coverFailed, onCoverError, actions, children, compact = false }: {
-  title: string; thumbnailAlt: string; thumbnail: string; duration?: string; level?: number; l2Code: string;
+  title: ReactNode; thumbnailAlt: string; thumbnail: string; duration?: string; level?: number; l2Code: string;
   coverFailed?: boolean; onCoverError?: () => void; actions?: ReactNode; children?: ReactNode; compact?: boolean;
 }) {
   return (
-    <div className="group relative overflow-hidden rounded-xl border border-border bg-card transition-all hover:border-primary/30 hover:shadow-lg">
-      <div className="relative aspect-video overflow-hidden bg-muted">
+    <div className={`group/tile relative isolate flex h-full min-w-0 flex-col overflow-hidden ${interactivePanel}`}>
+      <div className="relative aspect-video shrink-0 overflow-hidden bg-muted">
         {coverFailed ? <div className="flex h-full w-full items-center justify-center" aria-hidden="true"><Film className="h-8 w-8 text-muted-foreground" /></div> :
-          <img src={thumbnail} alt={thumbnailAlt} className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105" loading="lazy" onError={onCoverError} />}
-        <div className="absolute inset-0 flex items-center justify-center bg-foreground/0 text-background transition-colors group-hover:bg-foreground/20">
-          <Play className="h-12 w-12 opacity-0 transition-opacity group-hover:opacity-100" fill="currentColor" />
-        </div>
-        {duration && <span className="absolute bottom-2 right-2 rounded bg-foreground/80 px-1.5 py-0.5 text-xs font-medium text-background">{duration}</span>}
-        {level != null && <span className={`absolute left-2 top-2 rounded px-1.5 py-0.5 text-xs font-bold text-primary-foreground ${levelBgClass(level)}`}>{formatNumericLevel(level, primaryScale(l2Code)).short}</span>}
+          <img src={thumbnail} alt={thumbnailAlt} className={coverImage} loading="lazy" onError={onCoverError} />}
+        <PlayCue />
+        {duration && <span className="absolute bottom-2.5 end-2.5 rounded-md bg-surface-dark/90 px-1.5 py-0.5 text-xs font-semibold tabular-nums text-primary-foreground">{duration}</span>}
+        {level != null && <span className={`absolute start-2.5 top-2.5 rounded-md px-2 py-0.5 text-xs font-bold text-primary-foreground ${levelBgClass(level)}`}>{formatNumericLevel(level, primaryScale(l2Code)).short}</span>}
       </div>
-      <div className={compact ? 'p-2' : 'p-3'}>
+      <div className={compact ? 'p-2' : 'flex flex-1 flex-col gap-3 p-4'}>
         <div className="flex items-start justify-between gap-1">
-          <h3 className={`line-clamp-2 font-medium leading-snug group-hover:text-primary ${compact ? 'text-xs' : 'text-sm'}`}>{title}</h3>
+          <h3 lang={l2Code} dir="auto" className={`line-clamp-2 text-start font-semibold leading-snug [overflow-wrap:anywhere] motion-safe:transition-colors group-hover/tile:text-highlight-foreground focus-within:text-highlight-foreground ${compact ? 'text-xs' : 'text-base'}`}>{title}</h3>
           {actions}
         </div>
         {children}

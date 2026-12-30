@@ -20,7 +20,7 @@ export function TranslationSkeleton({
   barClassName = 'h-3.5',
 }: TranslationSkeletonProps) {
   return (
-    <div className={`flex flex-col gap-y-1.5 ${className}`}>
+    <div aria-busy="true" className={`flex flex-col gap-y-1.5 ${className}`}>
       {Array.from({ length: Math.max(1, Math.ceil(text.length / 50)) }).map((_, li) => (
         <div
           key={li}

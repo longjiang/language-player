@@ -1,5 +1,13 @@
 'use client';
 
+import { interactivePanel, focusRing } from '@/components/ui/presentation';
+import { coverImage } from '@/components/ui/media-preview';
+import { videoGrid } from '@/components/video/video-grid-skeleton';
+
+import { PageHeading } from '@/components/ui/page-heading';
+
+import { PageLoading, PageError } from '@/components/ui/page-state';
+
 import { SearchField } from '@/components/ui/search-field';
 
 import { useEffect, useState, useMemo } from 'react';
@@ -9,7 +17,7 @@ import { useT } from '@/hooks/use-t';
 import { languageName, baseCode } from '@/lib/language-data';
 import { PYTHON_API_URL } from '@/lib/api-url';
 import type { TVShow } from '@langplayer/shared';
-import { Loader2, AlertCircle, Tv, Filter, Globe } from 'lucide-react';
+import { Tv, Clapperboard, Globe } from 'lucide-react';
 import { youtubeThumbnail } from '@/lib/video-service';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
@@ -51,13 +59,13 @@ export default function TVShowsPage() {
       })
       .catch(err => {
         if (!cancelled) {
-          setError(err?.message ?? 'Failed to load TV shows');
+          setError(err?.message ?? t('error.loading_failed'));
           setLoading(false);
         }
       });
 
     return () => { cancelled = true; };
-  }, [l2.code]);
+  }, [l2.code, t]);
 
   // Unique locales for filter
   const locales = useMemo(() => {
@@ -91,14 +99,10 @@ export default function TVShowsPage() {
   }, [shows, search, sortKey, localeFilter]);
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8">
-      {/* Header */}
-      <div className="mb-6">
-        <h1 className="text-3xl font-bold">{t('title.tv_shows')}</h1>
-        <p className="mt-1 text-muted-foreground">
-          {t('msg.tv_shows_desc', { l2: languageName(l2.code, l1.code) })}
-        </p>
-      </div>
+    <div className="lp-workspace mx-auto max-w-7xl px-4 py-5 sm:py-8">
+      <PageHeading icon={Clapperboard} description={t('msg.tv_shows_desc', { l2: languageName(l2.code, l1.code) })}>
+        {t('title.tv_shows')}
+      </PageHeading>
 
       {/* Toolbar: search + sort + locale filter */}
       <div className="mb-6 flex flex-wrap gap-3">
@@ -110,15 +114,15 @@ export default function TVShowsPage() {
           type="text"
           value={search}
           onChange={e => setSearch(e.target.value)}
-          placeholder={t('action.search') + '...'}
-          className="h-10 w-full rounded-lg border border-border bg-background pl-10 pr-3 text-sm placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+          placeholder={t('placeholder.search')}
+          className="h-10"
         />
 
         {/* Sort + Locale filter — max-md: their own full-width row; md+: inline with search */}
-        <div className="flex gap-3 max-md:w-full">
+        <div className="flex min-w-0 gap-2 sm:gap-3 max-md:w-full">
           {/* Sort */}
-          <Select value={sortKey} onValueChange={(v) => setSortKey(v as SortKey)}>
-            <SelectTrigger className="h-10 rounded-lg w-[180px] flex-1 md:flex-none">
+          <Select dir={l1.direction} value={sortKey} onValueChange={(v) => setSortKey(v as SortKey)}>
+            <SelectTrigger aria-label={t('title.sort_by')} className="h-10 flex-1 px-2 md:w-[180px] md:flex-none md:px-3">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -129,8 +133,8 @@ export default function TVShowsPage() {
 
           {/* Locale filter */}
           {locales.length > 2 && (
-            <Select value={localeFilter} onValueChange={setLocaleFilter}>
-              <SelectTrigger className="h-10 rounded-lg w-[180px] flex-1 md:flex-none">
+            <Select dir={l1.direction} value={localeFilter} onValueChange={setLocaleFilter}>
+              <SelectTrigger aria-label={t('label.locale')} className="h-10 flex-1 px-2 md:w-[180px] md:flex-none md:px-3">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -146,19 +150,10 @@ export default function TVShowsPage() {
       </div>
 
       {/* Loading */}
-      {loading && (
-        <div className="flex justify-center py-16">
-          <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-        </div>
-      )}
+      {loading && <PageLoading />}
 
       {/* Error */}
-      {error && (
-        <div className="flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700 dark:border-red-800 dark:bg-red-950 dark:text-red-300">
-          <AlertCircle className="h-4 w-4 flex-shrink-0" />
-          {error}
-        </div>
-      )}
+      {error && <PageError>{error}</PageError>}
 
       {/* Empty */}
       {!loading && !error && filtered.length === 0 && (
@@ -170,7 +165,7 @@ export default function TVShowsPage() {
 
       {/* Grid */}
       {!loading && filtered.length > 0 && (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        <div className={videoGrid}>
           {filtered.map(show => (
             <ShowCard key={show.id} show={show} l1Code={l1.code} l2Code={l2.code} />
           ))}
@@ -182,21 +177,24 @@ export default function TVShowsPage() {
 
 /** Individual show card — poster (or YouTube thumbnail fallback) + title + year + views. */
 function ShowCard({ show, l1Code, l2Code }: { show: ShowWithMeta; l1Code: string; l2Code: string }) {
+  const t = useT();
+  const [failedCover, setFailedCover] = useState<string>();
   const coverUrl = show.poster
     ?? (show.youtube_id ? youtubeThumbnail(show.youtube_id, 'hqdefault') : null);
 
   return (
     <Link
       href={`/${l1Code}/${l2Code}/tv-shows/${show.id}`}
-      className="group overflow-hidden rounded-xl border border-border bg-card shadow-sm transition-colors hover:border-primary/30"
+      className={`group/tile flex min-w-0 flex-col overflow-hidden ${interactivePanel} ${focusRing}`}
     >
       {/* Poster / YouTube thumbnail */}
-      <div className="relative aspect-video bg-muted">
-        {coverUrl ? (
+      <div className="relative aspect-video overflow-hidden bg-muted">
+        {coverUrl && coverUrl !== failedCover ? (
           <img
             src={coverUrl}
-            alt={show.title}
-            className="h-full w-full object-cover"
+            alt=""
+            onError={() => setFailedCover(coverUrl)}
+            className={coverImage}
             loading="lazy"
           />
         ) : (
@@ -206,16 +204,16 @@ function ShowCard({ show, l1Code, l2Code }: { show: ShowWithMeta; l1Code: string
         )}
         {/* Views badge */}
         {show.avg_views != null && show.avg_views > 0 && (
-          <span className="absolute bottom-2 right-2 rounded bg-foreground/60 px-2 py-0.5 text-xs text-background">
-            {show.avg_views.toLocaleString()} views
+          <span className="absolute bottom-2.5 end-2.5 rounded-md bg-surface-dark/90 px-2 py-0.5 text-xs font-semibold tabular-nums text-primary-foreground">
+            {t('label.views_count', { count: show.avg_views.toLocaleString(l1Code) })}
           </span>
         )}
       </div>
 
       {/* Info */}
-      <div className="p-3">
-        <h3 className="font-semibold text-sm line-clamp-2">{show.title}</h3>
-        <div className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
+      <div className="flex flex-1 flex-col gap-2 p-4">
+        <h2 lang={l2Code} dir="auto" className="line-clamp-2 font-semibold leading-snug [overflow-wrap:anywhere] group-hover/tile:text-highlight-foreground motion-safe:transition-colors">{show.title}</h2>
+        <div className="mt-auto flex items-center gap-2 text-xs text-muted-foreground">
           {show.year && <span>{show.year}</span>}
           {show.locale && (
             <span className="flex items-center gap-0.5">

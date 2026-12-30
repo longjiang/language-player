@@ -3,6 +3,7 @@
 import * as React from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { useT } from '@/hooks/use-t';
+import { fadeOverlay, slidePanel } from './presentation';
 import { cn } from '@/lib/utils';
 import { X } from 'lucide-react';
 
@@ -62,7 +63,7 @@ export function SidebarPanel({
             <button
               onClick={onClose}
               className={cn(
-                'flex-shrink-0 rounded p-1 text-muted-foreground hover:text-foreground hover:bg-muted transition-colors',
+                'flex-shrink-0 rounded p-1 text-muted-foreground hover:text-foreground hover:bg-muted motion-safe:transition-colors',
                 !headerActions && 'ml-auto',
               )}
               aria-label={t('action.close')}
@@ -107,7 +108,7 @@ export function Sidebar({
       {/* Desktop: persistent collapsible panel */}
       <aside
         className={cn(
-          'hidden lg:flex flex-shrink-0 transition-all duration-200',
+          'hidden lg:flex flex-shrink-0 motion-safe:transition-[width,margin,flex-grow] motion-safe:duration-200 motion-safe:ease-out',
           sidebarOpen ? desktopClassName : 'lg:w-0 overflow-hidden',
         )}
       >
@@ -117,10 +118,10 @@ export function Sidebar({
       {/* Mobile: Radix Dialog sheet */}
       <Dialog.Root open={open} onOpenChange={onOpenChange}>
         <Dialog.Portal>
-          <Dialog.Overlay className="fixed inset-0 z-50 bg-black/10 duration-200 supports-backdrop-filter:backdrop-blur-xs data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0" />
+          <Dialog.Overlay className={cn('fixed inset-0 z-50 bg-surface-dark/40', fadeOverlay)} />
           <Dialog.Content
             aria-describedby={undefined}
-            className="fixed inset-y-0 right-0 z-50 flex h-full w-80 max-w-[85vw] flex-col bg-background shadow-lg outline-none duration-200 data-[state=open]:animate-in data-[state=open]:slide-in-from-right-full data-[state=closed]:animate-out data-[state=closed]:slide-out-to-right-full"
+            className={cn('fixed inset-y-0 right-0 z-50 flex h-full w-80 max-w-[85vw] flex-col bg-background shadow-lg outline-none motion-safe:data-[state=open]:slide-in-from-right-full motion-safe:data-[state=closed]:slide-out-to-right-full', slidePanel)}
           >
             {panel.title ? (
               <Dialog.Title className="sr-only">{panel.title}</Dialog.Title>

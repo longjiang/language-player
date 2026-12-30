@@ -6,6 +6,8 @@ import { useStudySummary } from '@/hooks/use-study-summary';
 import { useStudyReset } from '@/hooks/use-study-reset';
 import { Dialog, DialogContent, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { languageName } from '@/lib/language-data';
+import { PageHeading } from '@/components/ui/page-heading';
+import { panel } from '@/components/ui/presentation';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
 import {
@@ -27,34 +29,28 @@ function Detail({ l1, l2 }: { l1: string; l2: string }) {
   const bars = summary ? studyWeekBars(summary) : [];
   const breakdown = summary ? studyActivityBreakdown(summary) : [];
   const path = `/${l1}/${l2}/study-time`;
-  return <main className="mx-auto max-w-3xl space-y-5 px-4 py-6">
-    <header className="flex flex-wrap items-center justify-between gap-2">
-      <div>
-        <h1 className="flex items-center gap-2 text-2xl font-bold">
-          <Clock aria-hidden="true" className="size-6 text-primary" />
-          {t('study_time.detail_title', { language: languageName(l2,l1) })}
-        </h1>
-      </div>
-      {state.signedIn && !state.offline && <Popover open={menuOpen} onOpenChange={setMenuOpen}>
+  return <div className="lp-workspace mx-auto max-w-3xl space-y-5 px-4 py-5 sm:py-8">
+    <PageHeading icon={Clock} actions={state.signedIn && !state.offline && <Popover open={menuOpen} onOpenChange={setMenuOpen}>
         <PopoverTrigger asChild><Button variant="outline" size="icon" aria-label={t('action.more')}>
           <Ellipsis className="size-5" aria-hidden="true" />
         </Button></PopoverTrigger>
         <PopoverContent align="end" className="w-40 p-1">
-          <button type="button" className="flex w-full items-center gap-2 rounded px-3 py-2 text-start hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
+          <button type="button" className="flex w-full items-center gap-2 rounded px-3 py-2 text-start hover:bg-muted focus-visible:ring-2 focus-visible:ring-highlight-foreground"
             onClick={() => { setMenuOpen(false); state.retry(); }}>
             <RefreshCw className="size-4" aria-hidden="true" /> {t('action.refresh')}
           </button>
-          {reset.canReset('measured') && <button type="button" className="flex w-full items-center gap-2 rounded px-3 py-2 text-start text-destructive hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
+          {reset.canReset('measured') && <button type="button" className="flex w-full items-center gap-2 rounded px-3 py-2 text-start text-destructive hover:bg-muted focus-visible:ring-2 focus-visible:ring-highlight-foreground"
             onClick={() => { setMenuOpen(false); reset.open('measured'); }}>
             <Trash2 className="size-4" aria-hidden="true" /> {t('action.delete')}
           </button>}
         </PopoverContent>
-      </Popover>}
-    </header>
+      </Popover>}>
+      {t('study_time.detail_title', { language: languageName(l2, l1) })}
+    </PageHeading>
     {!summary ? <StudySummaryGate state={state} signInHref={`/login?callbackUrl=${encodeURIComponent(path)}`} /> : <>
       <StudyHeadlineMetrics state={state} locale={l1} />
       <StudySummaryCue state={state} locale={l1} />
-      <section className="rounded-xl border border-border bg-card p-4 space-y-4">
+      <section className={`space-y-4 p-4 sm:p-5 ${panel}`}>
         <header>
           <h2 className="text-lg font-semibold">{t(state.metrics.comparable ? 'study_time.this_week' : 'study_time.saved_period')}</h2>
           <p className="text-sm text-muted-foreground">
@@ -78,7 +74,7 @@ function Detail({ l1, l2 }: { l1: string; l2: string }) {
           })}
         </div>
       </section>
-      <section className="space-y-3 rounded-xl border border-border bg-card p-4">
+      <section className={`space-y-3 p-4 sm:p-5 ${panel}`}>
         <h2 className="text-lg font-semibold">{t('study_time.activity_breakdown')}</h2>
         {!breakdown.length ? <p className="text-sm text-muted-foreground">{t('study_time.no_activity')}</p> : <ul className="space-y-3">
           {breakdown.map(item => <li key={item.activity}>
@@ -92,7 +88,7 @@ function Detail({ l1, l2 }: { l1: string; l2: string }) {
           </li>)}
         </ul>}
       </section>
-      <section className="space-y-3 rounded-xl border border-border bg-card p-4">
+      <section className={`space-y-3 p-4 sm:p-5 ${panel}`}>
         <h2 className="text-lg font-semibold">{t('study_time.by_selected_level')}</h2>
         <p className="text-sm text-muted-foreground">{t('study_time.selected_level_note')}</p>
         <div className="grid gap-4 sm:grid-cols-2">
@@ -107,12 +103,12 @@ function Detail({ l1, l2 }: { l1: string; l2: string }) {
             </div>)}
         </div>
       </section>
-      {summary.lifetime.legacyEstimatedMs !== null && <section className="rounded-xl border border-border bg-card p-4 space-y-2">
+      {summary.lifetime.legacyEstimatedMs !== null && <section className={`space-y-2 p-4 sm:p-5 ${panel}`}>
         <h2 className="font-semibold">{t('study_time.legacy_title')}</h2>
         <p className="text-xl font-semibold tabular-nums">{studyTimeDuration(summary.lifetime.legacyEstimatedMs,l1,t)}</p>
         <p className="text-sm text-muted-foreground">{t('study_time.legacy_note')}</p>
         <p className="text-xs text-muted-foreground">{t('study_time.manage_classic_note')}</p>
-        <a href={classicStudyTimeManageUrl(l1,l2)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-sm font-medium text-primary underline">
+        <a href={classicStudyTimeManageUrl(l1,l2)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-sm font-medium text-highlight-foreground underline">
           {t('study_time.manage_classic')} <ExternalLink className="size-3.5" aria-hidden="true" />
         </a>
       </section>}
@@ -130,5 +126,5 @@ function Detail({ l1, l2 }: { l1: string; l2: string }) {
         </DialogFooter>
       </DialogContent>
     </Dialog>
-  </main>;
+  </div>;
 }

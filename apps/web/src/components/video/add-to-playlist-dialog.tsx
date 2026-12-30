@@ -22,6 +22,7 @@ interface AddToPlaylistDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   video: YouTubeVideo | null;
+  onCloseAutoFocus?: (event: Event) => void;
 }
 
 /**
@@ -30,7 +31,7 @@ interface AddToPlaylistDialogProps {
  * selecting an existing playlist appends the video; deselecting does not
  * remove it.
  */
-export function AddToPlaylistDialog({ open, onOpenChange, video }: AddToPlaylistDialogProps) {
+export function AddToPlaylistDialog({ open, onOpenChange, video, onCloseAutoFocus }: AddToPlaylistDialogProps) {
   const t = useT();
   const { l2 } = useLanguage();
   const l2Code = baseCode(l2.code);
@@ -109,7 +110,7 @@ export function AddToPlaylistDialog({ open, onOpenChange, video }: AddToPlaylist
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="sm:max-w-md" onCloseAutoFocus={onCloseAutoFocus}>
         <DialogHeader>
           <DialogTitle>{t('action.add_to_playlist')}</DialogTitle>
           <DialogDescription className="line-clamp-1">
@@ -123,7 +124,7 @@ export function AddToPlaylistDialog({ open, onOpenChange, video }: AddToPlaylist
           </p>
         ) : !loaded ? (
           <div className="flex justify-center py-8">
-            <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+            <Loader2 className="h-5 w-5 motion-safe:animate-spin text-muted-foreground" />
           </div>
         ) : (
           <>
@@ -138,7 +139,7 @@ export function AddToPlaylistDialog({ open, onOpenChange, video }: AddToPlaylist
                 return (
                   <label
                     key={playlist.id}
-                    className="flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2 transition-colors hover:bg-muted"
+                    className="flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2 motion-safe:transition-colors hover:bg-muted"
                   >
                     <input
                       type="checkbox"
@@ -156,7 +157,7 @@ export function AddToPlaylistDialog({ open, onOpenChange, video }: AddToPlaylist
                 );
               })}
 
-              <label className="flex cursor-pointer items-start gap-3 rounded-lg px-3 py-2 transition-colors hover:bg-muted">
+              <label className="flex cursor-pointer items-start gap-3 rounded-lg px-3 py-2 motion-safe:transition-colors hover:bg-muted">
                 <input
                   type="checkbox"
                   className="mt-1 h-4 w-4 accent-primary"
@@ -178,7 +179,7 @@ export function AddToPlaylistDialog({ open, onOpenChange, video }: AddToPlaylist
                       }}
                       placeholder={t('label.playlist_name')}
                       className={cn(
-                        'mt-1.5 w-full rounded-md border bg-background px-3 py-1.5 text-sm outline-none transition-colors focus:ring-2 focus:ring-ring',
+                        'mt-1.5 w-full rounded-md border bg-background px-3 py-1.5 text-sm outline-none motion-safe:transition-colors focus:ring-2 focus:ring-highlight-foreground',
                         nameError ? 'border-destructive' : 'border-border',
                       )}
                       autoFocus
@@ -200,7 +201,7 @@ export function AddToPlaylistDialog({ open, onOpenChange, video }: AddToPlaylist
             onClick={handleSave}
             disabled={!isSignedIn || !loaded || saving || (!createNew && selected.size === 0)}
           >
-            {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : t('action.add')}
+            {saving ? <Loader2 className="h-4 w-4 motion-safe:animate-spin" /> : t('action.add')}
           </Button>
         </DialogFooter>
       </DialogContent>

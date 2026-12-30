@@ -1,9 +1,11 @@
 'use client';
 
+import { coverImage, PlayCue } from '@/components/ui/media-preview';
+
 import { useMemo } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
-import { Heart, Play } from 'lucide-react';
+import { Heart } from 'lucide-react';
 import type { LikedVideo } from '@langplayer/shared';
 import { useLanguage } from '@/providers/language-provider';
 import { useUserLibraryContext } from '@/providers/user-library-provider';
@@ -103,18 +105,16 @@ function LikedCardTile({ item, l1Code, l2Code, wide, online, persist, preferSave
       href={`/${l1Code}/${l2Code}/watch/${item.youtube_id}`}
       label={title}
       className={wide
-        ? 'group/liked flex min-h-0 flex-1 items-center gap-2 overflow-hidden rounded-lg px-1 transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
-        : 'group/liked flex h-full w-full min-w-0 flex-col justify-center gap-1 rounded-lg px-1 pb-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'}
+        ? 'group/tile flex min-h-0 flex-1 items-center gap-2 overflow-hidden rounded-lg px-1 motion-safe:transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-highlight-foreground'
+        : 'group/tile flex h-full w-full min-w-0 flex-col justify-center gap-1 rounded-lg px-1 pb-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-highlight-foreground'}
     >
       <span className={wide
         ? 'relative flex aspect-video h-full shrink-0 items-center justify-center overflow-hidden rounded-lg bg-muted'
         : 'relative flex aspect-video w-full items-center justify-center overflow-hidden rounded-lg bg-muted'}>
         <DashboardPreviewImage id={`yt:${item.youtube_id}`} src={youtubeThumbnail(item.youtube_id)}
           alt={title} persist={persist} preferSaved={preferSaved}
-          className="h-full w-full object-cover motion-safe:transition-transform duration-200 group-hover/liked:scale-105" />
-        {online && <span className="absolute inset-0 flex items-center justify-center bg-foreground/0 transition-colors group-hover/liked:bg-foreground/20 group-focus-visible/liked:bg-foreground/20">
-          <Play aria-hidden="true" className="h-7 w-7 fill-background text-background opacity-0 transition-opacity group-hover/liked:opacity-100 group-focus-visible/liked:opacity-100" />
-        </span>}
+          className={coverImage} />
+        {online && <PlayCue small />}
         <VideoDurationBadge duration={item.duration} />
       </span>
       <span className={wide

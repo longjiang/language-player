@@ -4,6 +4,7 @@ import * as React from "react"
 import * as DialogPrimitive from "@radix-ui/react-dialog"
 import { cva, type VariantProps } from "class-variance-authority"
 
+import { fadeOverlay, slidePanel } from "./presentation"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { useT } from "@/hooks/use-t"
@@ -26,7 +27,8 @@ const SheetOverlay = React.forwardRef<
       ref={ref}
       data-slot="sheet-overlay"
       className={cn(
-        "fixed inset-0 isolate z-50 bg-black/10 duration-200 supports-backdrop-filter:backdrop-blur-xs data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0",
+        "fixed inset-0 isolate z-50 bg-surface-dark/40",
+        fadeOverlay,
         className
       )}
       {...props}
@@ -35,16 +37,16 @@ const SheetOverlay = React.forwardRef<
 })
 
 const sheetContentVariants = cva(
-  "fixed z-50 flex flex-col bg-background text-foreground shadow-xl ring-1 ring-foreground/25 outline-none duration-200",
+  [slidePanel, "fixed z-50 flex flex-col bg-background text-foreground shadow-xl ring-1 ring-foreground/25 outline-none"],
   {
     variants: {
       side: {
-        top: "inset-x-0 top-0 max-h-[85vh] rounded-b-xl border-b data-[state=open]:animate-in data-[state=open]:slide-in-from-top-full data-[state=closed]:animate-out data-[state=closed]:slide-out-to-top-full",
+        top: "inset-x-0 top-0 max-h-[85vh] rounded-b-xl border-b motion-safe:data-[state=open]:slide-in-from-top-full motion-safe:data-[state=closed]:slide-out-to-top-full",
         bottom:
-          "inset-x-0 bottom-0 max-h-[85vh] rounded-t-xl border-t data-[state=open]:animate-in data-[state=open]:slide-in-from-bottom-full data-[state=closed]:animate-out data-[state=closed]:slide-out-to-bottom-full",
-        left: "inset-y-0 left-0 h-full w-3/4 border-r data-[state=open]:animate-in data-[state=open]:slide-in-from-left-full data-[state=closed]:animate-out data-[state=closed]:slide-out-to-left-full sm:max-w-sm",
+          "inset-x-0 bottom-0 max-h-[85vh] rounded-t-xl border-t motion-safe:data-[state=open]:slide-in-from-bottom-full motion-safe:data-[state=closed]:slide-out-to-bottom-full",
+        left: "inset-y-0 left-0 h-full w-3/4 border-r motion-safe:data-[state=open]:slide-in-from-left-full motion-safe:data-[state=closed]:slide-out-to-left-full sm:max-w-sm",
         right:
-          "inset-y-0 right-0 h-full w-3/4 border-l data-[state=open]:animate-in data-[state=open]:slide-in-from-right-full data-[state=closed]:animate-out data-[state=closed]:slide-out-to-right-full sm:max-w-sm",
+          "inset-y-0 right-0 h-full w-3/4 border-l motion-safe:data-[state=open]:slide-in-from-right-full motion-safe:data-[state=closed]:slide-out-to-right-full sm:max-w-sm",
       },
     },
     defaultVariants: {
@@ -78,7 +80,7 @@ function SheetContent({
           <DialogPrimitive.Close
             data-slot="sheet-close"
             aria-label={t('action.close')}
-            className="absolute top-2 right-2"
+            className="absolute top-2 end-2"
             asChild
           >
             <Button variant="ghost" size="icon" className="h-7 w-7">

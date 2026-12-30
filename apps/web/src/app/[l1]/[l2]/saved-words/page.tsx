@@ -1,5 +1,8 @@
 'use client';
 
+import { PageHeading } from '@/components/ui/page-heading';
+import { PageLoading } from '@/components/ui/page-state';
+import { focusRing, interactivePanel } from '@/components/ui/presentation';
 import { SearchField } from '@/components/ui/search-field';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -9,7 +12,7 @@ import { useSavedWordsContext } from '@/providers/saved-words-provider';
 import { useT } from '@/hooks/use-t';
 import { languageName } from '@/lib/language-data';
 import {
-  BookOpen, Trash2, Download,
+  Bookmark, BookOpen, Trash2, Download,
   Loader2, SlidersHorizontal, Ellipsis, Layers, ChevronRight, } from 'lucide-react';
 import Link from 'next/link';
 import { useReviewCounts } from '@/hooks/use-review-counts';
@@ -64,6 +67,7 @@ export default function SavedWordsPage() {
   const [filterText, setFilterText] = useState('');
   const [filters, setFilters] = useState<SavedWordFilters>(EMPTY_SAVED_WORD_FILTERS);
   const [filterOpen, setFilterOpen] = useState(false);
+  const filterTrigger = useRef<HTMLButtonElement>(null);
   const [actionsOpen, setActionsOpen] = useState(false);
   const { loaded: reviewLoaded, counts, totalDue, reviewHref } = useReviewCounts();
   const activeFilters = hasSavedWordFilters(filters);
@@ -186,28 +190,17 @@ export default function SavedWordsPage() {
     }
   };
 
-  if (!loaded) {
-    return (
-      <div className="mx-auto max-w-3xl px-4 py-12 text-center text-muted-foreground">
-        <Loader2 className="mx-auto h-5 w-5 animate-spin" />
-      </div>
-    );
-  }
+  if (!loaded) return <PageLoading />;
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8">
-      {/* Header */}
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="text-3xl font-bold">{t('title.saved_words')}</h1>
-          <p className="mt-1 text-muted-foreground">
-            {t('msg.saved_words_desc', { count: allWords.length, l2: languageName(l2.code, l1.code) })}
-          </p>
-        </div>
-        {allWords.length > 0 && <Link href={reviewHref}
-          className="flex min-h-12 items-center gap-3 rounded-xl border bg-card px-3 py-2 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+    <div className="lp-workspace mx-auto max-w-7xl px-4 py-5 sm:py-8">
+      <PageHeading
+        icon={Bookmark}
+        description={t('msg.saved_words_desc', { count: allWords.length, l2: languageName(l2.code, l1.code) })}
+        actions={allWords.length > 0 && <Link href={reviewHref}
+          className={`flex min-h-12 items-center gap-3 px-3 py-2 ${interactivePanel} ${focusRing}`}
           aria-label={reviewLoaded ? [t('title.review'), t('dashboard.review_total', { count: totalDue }), t('dashboard.review_new') + ' ' + counts.newCount, t('dashboard.review_learning') + ' ' + counts.againCount, t('dashboard.review_review') + ' ' + counts.reviewCount].join(', ') : t('title.review')}>
-          <Layers className="h-5 w-5 text-muted-foreground" />
+          <Layers aria-hidden className="size-5 text-highlight-foreground" />
           <div>
             <div className="font-semibold text-sm">{reviewLoaded ? t('dashboard.review_total', { count: totalDue }) : t('msg.loading')}</div>
             {reviewLoaded && <div className="flex items-center gap-2 text-xs font-semibold tabular-nums">
@@ -218,7 +211,9 @@ export default function SavedWordsPage() {
           </div>
           <ChevronRight className="h-4 w-4 text-muted-foreground rtl:rotate-180" />
         </Link>}
-      </div>
+      >
+        {t('title.saved_words')}
+      </PageHeading>
 
       {allWords.length === 0 ? (
         <div className="rounded-xl border border-dashed p-12 text-center">
@@ -226,7 +221,7 @@ export default function SavedWordsPage() {
           <p className="mt-4 text-lg text-muted-foreground">
             {t('msg.no_saved_words')}
           </p>
-          <p className="mt-1 text-sm text-muted-foreground/70">
+          <p className="mt-1 text-sm text-muted-foreground">
             {t('msg.save_word_hint')}
           </p>
         </div>
@@ -243,10 +238,11 @@ export default function SavedWordsPage() {
               value={filterText}
               onChange={(e) => setFilterText(e.target.value)}
               placeholder={t('placeholder.filter')}
-              className="h-10 w-full rounded-lg border border-border bg-background pl-10 pr-3 text-sm placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+              className="h-10"
             />
 
-            <Button variant={activeFilters ? 'default' : 'outline'} size="icon"
+            <Button ref={filterTrigger} variant={activeFilters ? 'default' : 'outline'} size="icon"
+              aria-haspopup="dialog" aria-expanded={filterOpen}
               aria-label={t('label.filters')} title={t('label.filters')} aria-pressed={activeFilters}
               onClick={() => setFilterOpen(true)}>
               <SlidersHorizontal className="h-4 w-4" />
@@ -270,7 +266,10 @@ export default function SavedWordsPage() {
           {scan.unavailableCount > 0 && <p className="mb-4 text-sm text-muted-foreground" role="status">{t('msg.saved_words_filter_unavailable')} ({scan.unavailableCount.toLocaleString(l1.code)})</p>}
           {unknownCount > 0 && <p className="mb-4 text-sm text-muted-foreground" role="status">{t('msg.saved_words_unclassified')}</p>}
           <Dialog open={filterOpen} onOpenChange={setFilterOpen}>
-            <DialogContent>
+            <DialogContent onCloseAutoFocus={event => {
+              event.preventDefault();
+              filterTrigger.current?.focus();
+            }}>
               <DialogHeader><DialogTitle>{t('label.filters')}</DialogTitle></DialogHeader>
               {([
                 ['pos', 'label.part_of_speech', [...WORD_LIST_POS_KEYS.map(pos => [pos, t('pos.' + pos)]), [SAVED_WORD_UNKNOWN_POS, t('label.unknown')]]],
@@ -279,7 +278,7 @@ export default function SavedWordsPage() {
               ] as const).map(([key, label, options]) => (
                 <label key={key} className="flex flex-col gap-2 text-sm font-medium">
                   {t(label)}
-                  <select className="h-10 rounded-md border border-border bg-background px-3 text-sm"
+                  <select className={`lp-field h-10 min-w-0 rounded-lg border px-3 text-sm ${focusRing}`}
                     value={filters[key]} onChange={e => setFilters(prev => ({ ...prev, [key]: e.target.value }))}>
                     <option value="">{t('label.all')}</option>
                     {options.map(([value, name]) => <option key={value} value={value}>{name}</option>)}

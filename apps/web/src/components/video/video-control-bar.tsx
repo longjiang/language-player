@@ -234,7 +234,7 @@ export function VideoControlBar({
     <div className={cn('space-y-2', className)}>
       {/* Progress bar */}
       <button
-        className="relative h-2 w-full cursor-pointer rounded-full bg-muted hover:h-3 transition-all group"
+        className="group relative h-3 w-full cursor-pointer rounded-full focus-visible:outline-highlight-foreground"
         onClick={(e) => {
           if (onSeekBarClick && duration > 0) {
             const rect = e.currentTarget.getBoundingClientRect();
@@ -245,10 +245,12 @@ export function VideoControlBar({
         title={t('a11y.click_to_seek')}
         aria-label={t('a11y.seek_bar')}
       >
-        <div
-          className="absolute inset-y-0 left-0 rounded-full bg-primary transition-all duration-100"
-          style={{ width: `${Math.min(progress, 100)}%` }}
-        />
+        <span className="absolute inset-0 overflow-hidden rounded-full bg-muted motion-safe:scale-y-75 motion-safe:transition-transform motion-safe:ease-out motion-safe:group-hover:scale-y-100 motion-safe:group-focus-visible:scale-y-100">
+          <span
+            className="absolute inset-0 origin-left rounded-full bg-primary"
+            style={{ transform: `scaleX(${Math.min(progress, 100) / 100})` }}
+          />
+        </span>
       </button>
 
       {/* Time display */}

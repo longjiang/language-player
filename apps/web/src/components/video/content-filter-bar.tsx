@@ -10,6 +10,7 @@ import {
 import { useT } from '@/hooks/use-t';
 import { useLanguage } from '@/providers/language-provider';
 import { displayLanguageName } from '@/lib/language-data';
+import { panel, reveal } from '@/components/ui/presentation';
 import { Button } from '@/components/ui/button';
 import {
   Select,
@@ -82,7 +83,7 @@ export function ContentFilterBar({
         type="button"
         variant="outline"
         size="sm"
-        className="h-8 gap-1.5"
+        className="gap-1.5 aria-expanded:bg-highlight/60 aria-expanded:text-highlight-foreground"
         onClick={() => setOpen((value) => !value)}
         aria-expanded={open}
         aria-controls="content-filter-panel"
@@ -95,7 +96,7 @@ export function ContentFilterBar({
           </span>
         )}
         <ChevronDown
-          className={`h-3.5 w-3.5 transition-transform ${open ? 'rotate-180' : ''}`}
+          className={`h-3.5 w-3.5 motion-safe:transition-transform motion-safe:ease-out ${open ? 'rotate-180' : ''}`}
           aria-hidden="true"
         />
       </Button>
@@ -103,13 +104,14 @@ export function ContentFilterBar({
       {open && (
         <div
           id="content-filter-panel"
-          className="mt-1 flex w-full flex-wrap gap-4 rounded-xl border border-border bg-card p-3"
+          className={`mt-1 flex w-full flex-wrap gap-4 p-4 ${panel} ${reveal}`}
         >
           <div className="flex min-w-[180px] flex-1 flex-col gap-1 sm:max-w-[240px]">
             <span className="text-xs font-medium text-muted-foreground">
               {t('label.category')}
             </span>
             <Select
+              dir={l1.direction}
               value={category != null ? String(category) : ALL}
               onValueChange={(value) =>
                 onCategoryChange(value === ALL ? null : Number(value))
@@ -134,6 +136,7 @@ export function ContentFilterBar({
               {t('label.locale')}
             </span>
             <Select
+              dir={l1.direction}
               value={locale ?? ALL}
               onValueChange={(value) => onLocaleChange(value === ALL ? null : value)}
             >

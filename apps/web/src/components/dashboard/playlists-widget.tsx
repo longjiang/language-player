@@ -1,5 +1,7 @@
 'use client';
 
+import { coverImage } from '@/components/ui/media-preview';
+
 import { useMemo } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
@@ -107,8 +109,8 @@ function PlaylistCardTile({ playlist, l1Code, l2Code, wide, online, persist, pre
       href={`/${l1Code}/${l2Code}/playlists/${playlist.id}`}
       label={playlist.title}
       className={wide
-        ? 'group/playlist flex min-h-0 flex-1 items-center gap-2 overflow-hidden rounded-lg px-1 transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
-        : 'group/playlist flex h-full w-full min-w-0 flex-col justify-center gap-1 rounded-lg px-1 pb-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'}
+        ? 'group/tile flex min-h-0 flex-1 items-center gap-2 overflow-hidden rounded-lg px-1 motion-safe:transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-highlight-foreground'
+        : 'group/tile flex h-full w-full min-w-0 flex-col justify-center gap-1 rounded-lg px-1 pb-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-highlight-foreground'}
     >
       <span className={wide
         ? 'relative flex aspect-video h-full shrink-0 items-center justify-center overflow-hidden rounded-lg bg-muted'
@@ -117,7 +119,7 @@ function PlaylistCardTile({ playlist, l1Code, l2Code, wide, online, persist, pre
           src={playlist.thumbnailId ? youtubeThumbnail(playlist.thumbnailId) : null}
           persist={persist && !!playlist.thumbnailId} preferSaved={preferSaved}
           fallback={<ListVideo aria-hidden="true" className="h-7 w-7 text-muted-foreground/50" />}
-          className="h-full w-full object-cover motion-safe:transition-transform duration-200 group-hover/playlist:scale-105" />
+          className={coverImage} />
         <PlaylistCountBadge count={playlist.videoCount} />
         <VideoDurationBadge duration={playlist.duration} />
       </span>

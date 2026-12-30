@@ -1,6 +1,7 @@
 'use client';
 
 import { Check, X } from 'lucide-react';
+import { panel } from '@/components/ui/presentation';
 import { useT } from '@/hooks/use-t';
 import {
   VISUAL_STATE_PAIRS,
@@ -30,35 +31,35 @@ export function ColorSection({ theme }: { theme: VisualTheme }) {
 
   return (
     <section aria-labelledby="design-color">
-      <h2 id="design-color" className="text-xl font-semibold">
+      <h2 id="design-color" className="text-xl font-bold">
         {t('label.color')}
       </h2>
-      <p className="mt-1 text-xs text-muted-foreground">
+      <p className="mt-1 text-sm text-muted-foreground">
         {t('label.contrast_ratio')} · WCAG 2.1 AA (4.5:1 / 3:1)
       </p>
-      <div className="mt-4 space-y-6">
+      <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
         {VISUAL_STATES.map((state) => {
           const pairs = webPairs.filter((pair) => pair.state === state.id);
           if (pairs.length === 0) return null;
 
           return (
-            <div key={state.id}>
-              <h3 className="text-base font-semibold">
+            <div key={state.id} className={`min-w-0 ${panel} ${pairs.length > 2 ? 'md:col-span-full' : pairs.length === 2 ? 'xl:col-span-2' : ''}`}>
+              <h3 className="border-b border-border px-4 py-3 text-sm font-semibold">
                 {t(VISUAL_STATE_LABEL_KEYS[state.id])}
               </h3>
-              <ul className="mt-2 space-y-1">
+              <ul className={`grid p-1 ${pairs.length > 2 ? 'md:grid-cols-2 xl:grid-cols-3' : pairs.length === 2 ? 'xl:grid-cols-2' : ''}`}>
                 {pairs.map((pair) => {
                   const resolved = resolveVisualPair(pair, theme);
                   const raw = pairUsesRawColor(pair);
                   return (
                     <li
                       key={pair.id}
-                      className="flex flex-wrap items-center gap-2 rounded-md border border-border px-3 py-2 text-sm"
+                      className="flex min-w-0 items-center gap-2 rounded-xl p-2 text-sm hover:bg-muted/50 sm:gap-2 sm:p-2.5"
                       title={pair.sources.join('\n')}
                     >
                       <span
                         aria-hidden
-                        className="inline-flex h-8 min-w-16 items-center justify-center rounded px-2 font-mono text-xs"
+                        className="inline-flex size-10 shrink-0 items-center justify-center rounded-lg font-semibold ring-1 ring-inset ring-foreground/10"
                         style={{
                           backgroundColor: rgbToCss(resolved.background),
                           color: rgbToCss(resolved.foreground),
@@ -67,15 +68,15 @@ export function ColorSection({ theme }: { theme: VisualTheme }) {
                         Aa
                       </span>
                       <span className="min-w-0 flex-1">
-                        <span className="block text-xs text-muted-foreground">
+                        <span className="block text-sm font-medium">
                           {pair.label}
                         </span>
-                        <code className="block truncate text-xs">
+                        <code className="block text-xs text-muted-foreground [overflow-wrap:anywhere]">
                           {classHint(pair)}
                         </code>
                       </span>
-                      <span className="text-right">
-                        <span className="block font-mono text-xs">
+                      <span className="shrink-0 text-end" dir="ltr">
+                        <span className="block font-mono text-xs font-semibold">
                           {resolved.ratio.toFixed(2)}:1
                         </span>
                         <span className="block text-[10px] text-muted-foreground">
@@ -89,7 +90,7 @@ export function ColorSection({ theme }: { theme: VisualTheme }) {
                         }
                         className={
                           resolved.passes
-                            ? 'text-foreground'
+                            ? 'rounded-full bg-level7/10 p-1 text-level7-text'
                             : 'text-destructive'
                         }
                       >

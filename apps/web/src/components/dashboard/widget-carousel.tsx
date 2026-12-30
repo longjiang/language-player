@@ -216,7 +216,7 @@ export function WidgetCarousel<T>({
   if (items.length === 0) return null;
 
   const controlBase =
-    'absolute top-1/2 z-20 flex h-[22px] w-[22px] -translate-y-1/2 items-center justify-center rounded-full border border-border bg-background/90 text-foreground shadow-md backdrop-blur-sm transition-opacity hover:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:text-muted-foreground disabled:hover:bg-background/90 after:absolute after:-inset-3 after:content-[""]';
+    'absolute top-1/2 z-20 flex h-[22px] w-[22px] -translate-y-1/2 items-center justify-center rounded-full border border-border bg-background/90 text-foreground shadow-md backdrop-blur-sm motion-safe:transition-opacity motion-safe:duration-150 motion-safe:ease-out hover:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-highlight-foreground disabled:cursor-not-allowed disabled:text-muted-foreground disabled:hover:bg-background/90 after:absolute after:-inset-3 after:content-[""]';
   const controlVisibility =
     'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:pointer-events-none [@media(hover:none)]:group-hover:opacity-0 [@media(hover:none)]:focus-visible:opacity-100';
 

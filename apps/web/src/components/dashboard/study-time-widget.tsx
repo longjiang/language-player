@@ -23,7 +23,7 @@ export function StudyTimeWidget({ refreshToken }: DashboardWidgetProps) {
     {state.loading ? <WidgetSkeleton variant="lines" />
       : !state.signedIn ? <WidgetSignInState compact message={t('study_time.sign_in')}
         onSignIn={() => router.push(`/login?callbackUrl=${encodeURIComponent(pathname)}`)} />
-      : state.summary ? <Link href={href} aria-label={t('study_time.details')} className="flex flex-1 flex-col justify-center gap-1 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+      : state.summary ? <Link href={href} aria-label={t('study_time.details')} className="flex flex-1 flex-col justify-center gap-1 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-highlight-foreground">
           <StudyHeadlineMetrics state={state} locale={l1.code} compact />
           <StudySummaryCue state={state} locale={l1.code} compact />
         </Link> : <WidgetMessage compact message={t(state.offline ? 'study_time.offline_unavailable' : 'study_time.unavailable')}

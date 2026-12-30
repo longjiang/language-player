@@ -6,6 +6,8 @@ import { useSettingsContext } from '@/providers/settings-provider';
 import { useSubscriptionContext } from '@/providers/subscription-provider';
 import { useT } from '@/hooks/use-t';
 import { SETTINGS_SEARCH_KEYS } from '@langplayer/shared';
+import { cn } from '@/lib/utils';
+import { feedback, focusRing } from '@/components/ui/presentation';
 import { SearchBar } from '@/components/settings/SearchBar';
 import { LayoutDashboard, Palette, Play, Mic, Repeat, Search, ChevronRight } from 'lucide-react';
 import type { SettingsCategory } from '@/components/settings/settings-categories';
@@ -147,7 +149,7 @@ export function SettingsList({
             <p>{t('msg.no_settings_match', { query })}</p>
             <button
               onClick={() => setQuery('')}
-              className="mt-2 text-sm text-primary underline underline-offset-2 hover:no-underline"
+              className="mt-2 text-sm text-highlight-foreground underline underline-offset-2 hover:no-underline"
             >
               {t('msg.clear_search')}
             </button>
@@ -156,11 +158,11 @@ export function SettingsList({
           <div className="space-y-6">
             {filteredSections.map(section => (
               <div key={section.title}>
-                <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2">
+                <h3 className="mb-2 text-sm font-semibold text-muted-foreground">
                   {section.title}
                 </h3>
-                <div className="rounded-lg border border-border overflow-hidden">
-                  {section.rows.map((row, i) => {
+                <div className="grid gap-1">
+                  {section.rows.map((row) => {
                     const Icon = row.icon;
                     const isActive = selectedKey === row.key;
                     return (
@@ -168,18 +170,21 @@ export function SettingsList({
                         key={row.key}
                         type="button"
                         onClick={() => onSelect(row.key)}
-                        className={`flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-muted/50 transition-colors
-                          ${isActive ? 'bg-muted/40' : ''}
-                          ${i < section.rows.length - 1 ? 'border-b border-border' : ''}`}
+                        aria-current={isActive || undefined}
+                        className={cn(
+                          'flex w-full min-w-0 items-center gap-3 rounded-xl px-3 py-2.5 text-start',
+                          feedback, focusRing,
+                          isActive ? 'bg-highlight/60 text-highlight-foreground' : 'hover:bg-muted',
+                        )}
                       >
-                        <Icon className="w-5 h-5 text-muted-foreground shrink-0" />
+                        <Icon aria-hidden className="size-5 shrink-0" />
                         <div className="flex-1 min-w-0">
-                          <p className={`text-sm font-medium ${isActive ? 'text-foreground' : ''}`}>
+                          <p className={`text-sm ${isActive ? 'font-semibold' : 'font-medium'}`}>
                             {row.title}
                           </p>
                           <p className="text-xs text-muted-foreground truncate">{row.subtitle}</p>
                         </div>
-                        <ChevronRight className="w-4 h-4 text-muted-foreground shrink-0" />
+                        <ChevronRight aria-hidden className="size-4 shrink-0 rtl:rotate-180" />
                       </button>
                     );
                   })}

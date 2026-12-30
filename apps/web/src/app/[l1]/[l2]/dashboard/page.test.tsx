@@ -137,7 +137,9 @@ describe('Dashboard page (SPEC-146)', () => {
     };
     render(<DashboardPage />);
 
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Spanish Dashboard');
+    const title = screen.getByRole('heading', { level: 1 });
+    expect(title.textContent).toBe('Spanish Dashboard');
+    expect(title.closest('.sr-only')).toBeNull();
     const settings = screen.getByRole('link', { name: 'dashboard.customize' });
     expect(settings.getAttribute('href')).toBe('/en/es/settings/dashboard');
     expect(screen.getByTestId('dashboard-empty')).toBeTruthy();
@@ -155,7 +157,9 @@ describe('Dashboard page (SPEC-146)', () => {
     state.settingsLoaded = false;
     state.cloudHydrated = false;
     const { rerender } = render(<DashboardPage />);
-    expect(screen.getByTestId('dashboard-pending')).toBeTruthy();
+    const pending = screen.getByTestId('dashboard-pending');
+    expect(pending.getAttribute('aria-busy')).toBe('true');
+    expect(pending.getAttribute('data-dashboard-columns')).toBe('8');
     // Disabled widgets must not fetch: nothing is mounted until the saved map
     // is known, so they cannot make a data request on boot.
     expect(renderedWidgets()).toEqual([]);
@@ -165,7 +169,9 @@ describe('Dashboard page (SPEC-146)', () => {
     rerender(<DashboardPage />);
 
     expect(screen.queryByTestId('dashboard-pending')).toBeNull();
-    expect(screen.getByTestId('dashboard-grid')).toBeTruthy();
+    // Preserve the measured grid while switching from placeholders to live data.
+    expect(screen.getByTestId('dashboard-grid')).toBe(pending);
+    expect(pending.hasAttribute('aria-busy')).toBe(false);
     expect(renderedWidgets()).not.toContain('review');
     expect(renderedWidgets()).not.toContain('continue-watching');
     expect(renderedWidgets()).toContain('explore-media');

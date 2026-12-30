@@ -63,6 +63,16 @@ describe('SearchField', () => {
     expect(submitted).toHaveBeenCalledTimes(1);
   });
 
+  it('returns focus to the field when the focused clear button disappears', () => {
+    const view = render(<Controlled />);
+    const input = view.getByRole('searchbox');
+    fireEvent.change(input, { target: { value: '東京' } });
+    const clear = view.getByRole('button', { name: 'Clear filter' });
+    clear.focus();
+    fireEvent.click(clear);
+    expect(document.activeElement).toBe(input);
+  });
+
   it('forwards ref, keyboard/blur handlers, browser input options and password-manager suppression', () => {
     const ref = createRef<HTMLInputElement>();
     const key = vi.fn(), blur = vi.fn();

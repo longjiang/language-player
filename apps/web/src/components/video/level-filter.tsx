@@ -1,6 +1,7 @@
 'use client';
 
-import { useMemo } from 'react';
+import { feedback, focusRing, chip } from '@/components/ui/presentation';
+import { cn } from '@/lib/utils';
 import { useT } from '@/hooks/use-t';
 import { formatNumericLevel, primaryScale, type ExplorePillSelection } from '@langplayer/shared';
 import { levelBgClass } from '@/lib/level-colors';
@@ -21,53 +22,37 @@ export function LevelFilter({ selection, onChange, l2Code, compact = false, show
   const t = useT();
   const scale = l2Code ? primaryScale(l2Code) : 'cefr';
 
-  const levels = useMemo(
-    () => [
-      {
-        value: 0 as const,
-        label: t('filter.all'),
-        colorClass: 'bg-primary text-primary-foreground',
-      },
-      ...([1, 2, 3, 4, 5, 6, 7] as const).map((value) => ({
-        value,
-        label: formatNumericLevel(value, scale).short,
-        colorClass: `${levelBgClass(value)} text-primary-foreground`,
-      })),
-    ],
-    [scale, t],
-  );
+  const levels: { value: ExplorePillSelection; label: string; colorClass: string }[] = [
+    { value: 0, label: t('filter.all'), colorClass: 'bg-primary' },
+    ...([1, 2, 3, 4, 5, 6, 7] as const).map(value => ({
+      value, label: formatNumericLevel(value, scale).short, colorClass: levelBgClass(value),
+    })),
+  ];
+  if (showKids) levels.push({ value: 'kids', label: t('filter.kids'), colorClass: levelBgClass(1) });
 
   return (
-    <div className={`flex flex-wrap items-center ${compact ? "gap-1" : "gap-2"}`}>
+    <div className={cn('flex flex-wrap items-center', compact ? 'gap-1' : 'gap-2')}>
       {levels.map(({ value, label, colorClass }) => {
-        const isSelected = selection === value;
-
+        const selected = selection === value;
         return (
           <button
-            key={label}
+            key={value}
+            type="button"
             onClick={() => onChange(value)}
-            data-state={isSelected ? 'on' : 'off'}
-            className={`rounded-full ${compact ? "px-2 py-1 text-xs" : "px-3.5 py-1.5 text-sm"} font-medium transition-all ${
-              isSelected
-                ? `${colorClass} shadow-sm`
-                : 'bg-muted text-muted-foreground hover:bg-muted/80 hover:text-foreground'
-            }`}
+            aria-pressed={selected}
+            data-state={selected ? 'on' : 'off'}
+            className={cn(
+              'rounded-full font-medium', compact ? 'px-2 py-1 text-xs' : 'px-3.5 py-1.5 text-sm',
+              focusRing, feedback,
+              selected
+                ? [colorClass, 'text-primary-foreground shadow-sm ring-2 ring-foreground/40 ring-offset-1 ring-offset-background']
+                : chip,
+            )}
           >
             {label}
           </button>
         );
       })}
-      {showKids && <button
-        onClick={() => onChange('kids')}
-        data-state={selection === 'kids' ? 'on' : 'off'}
-        className={`rounded-full ${compact ? "px-2 py-1 text-xs" : "px-3.5 py-1.5 text-sm"} font-medium transition-all ${
-          selection === 'kids'
-            ? levelBgClass(1) + ' text-primary-foreground shadow-sm'
-            : 'bg-muted text-muted-foreground hover:bg-muted/80 hover:text-foreground'
-        }`}
-      >
-        {t('filter.kids')}
-      </button>}
     </div>
   );
 }

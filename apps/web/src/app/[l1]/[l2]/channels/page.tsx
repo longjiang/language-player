@@ -1,5 +1,7 @@
 'use client';
 
+import { PageLoading } from '@/components/ui/page-state';
+
 import { SearchField } from '@/components/ui/search-field';
 
 import { useEffect, useMemo, useState } from 'react';
@@ -8,7 +10,8 @@ import { useT } from '@/hooks/use-t';
 import { languageName, baseCode } from '@/lib/language-data';
 import { ChannelCard, type Channel } from '@/components/video/channel-card';
 import { ContentFilterBar } from '@/components/video/content-filter-bar';
-import { Loader2, AlertCircle } from 'lucide-react';
+import { PageHeading } from '@/components/ui/page-heading';
+import { AlertCircle, Youtube } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { filterChannels, type ContentFacets } from '@langplayer/shared';
 
@@ -81,13 +84,10 @@ export default function ChannelsPage() {
   }, [l2.code]);
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8">
-      <div className="mb-6">
-        <h1 className="text-3xl font-bold">
-          {t('msg.channels_for_l2', { l2: languageName(l2.code, l1.code) })}
-        </h1>
-        <p className="mt-1 text-muted-foreground">{t('title.channels')}</p>
-      </div>
+    <div className="lp-workspace mx-auto max-w-7xl px-4 py-5 sm:py-8">
+      <PageHeading icon={Youtube}>
+        {t('msg.channels_for_l2', { l2: languageName(l2.code, l1.code) })}
+      </PageHeading>
 
       {/* Filters (SPEC-140) — same control as the explore page, above the list */}
       {!loading && !error && channels.length > 0 && (
@@ -97,7 +97,7 @@ export default function ChannelsPage() {
             clearLabel={t('action.clear')}
             wrapperClassName="flex-1"
             type="search"
-            className="h-9 rounded-md border border-border bg-background px-3 text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="h-10"
             aria-label={t('placeholder.filter_by_title')}
             placeholder={t('placeholder.filter_by_title')}
             value={title}
@@ -113,16 +113,12 @@ export default function ChannelsPage() {
         </div>
       )}
 
-      {loading && (
-        <div className="flex justify-center py-16">
-          <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-        </div>
-      )}
+      {loading && <PageLoading />}
 
       {error && (
         <div className="flex flex-col items-center gap-4 rounded-2xl border-2 border-dashed border-destructive/30 p-12 text-center">
           <AlertCircle className="h-10 w-10 text-destructive" />
-          <p className="text-muted-foreground">{t('error.failed_to_load')}</p>
+          <p className="text-muted-foreground">{t('error.loading_failed')}</p>
           <Button variant="outline" onClick={() => window.location.reload()}>
             {t('action.try_again')}
           </Button>

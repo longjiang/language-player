@@ -162,7 +162,7 @@ function WebReaderSearchForm({ compact = false, paged = false }: { compact?: boo
             key={query}
             href={`${readerHref}?q=${encodeURIComponent(query)}`}
             title={query}
-            className="flex min-h-5 min-w-0 max-w-full items-center gap-1.5 rounded-full border border-border bg-muted/40 px-2 py-0.5 text-[11px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="flex min-h-5 min-w-0 max-w-full items-center gap-1.5 rounded-full border border-border bg-muted/40 px-2 py-0.5 text-[11px] text-muted-foreground motion-safe:transition-colors motion-safe:ease-out hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-highlight-foreground"
           >
             <Search aria-hidden="true" className="h-2.5 w-2.5 shrink-0" />
             <span className="truncate">{query}</span>
@@ -196,7 +196,7 @@ function WebReaderBody({
         ) : (
           <Link
             href={inputHref}
-            className="flex min-h-11 w-full items-center gap-2 rounded-lg border border-dashed border-border px-2 text-xs text-muted-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="flex min-h-11 w-full items-center gap-2 rounded-lg border border-dashed border-border px-2 text-xs text-muted-foreground motion-safe:transition-colors motion-safe:ease-out hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-highlight-foreground"
           >
             <Search aria-hidden="true" className="h-4 w-4 shrink-0" />
             <span className="line-clamp-2">{t('action.enter_url_or_search')}</span>
@@ -210,7 +210,7 @@ function WebReaderBody({
               key={query}
               href={`${readerHref}?q=${encodeURIComponent(query)}`}
               title={query}
-              className="flex min-h-5 min-w-0 max-w-full items-center gap-1.5 rounded-full border border-border bg-muted/40 px-2 py-0.5 text-[11px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="flex min-h-5 min-w-0 max-w-full items-center gap-1.5 rounded-full border border-border bg-muted/40 px-2 py-0.5 text-[11px] text-muted-foreground motion-safe:transition-colors motion-safe:ease-out hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-highlight-foreground"
             >
               <Search aria-hidden="true" className="h-3 w-3 shrink-0" />
               <span className="truncate">{query}</span>
@@ -235,7 +235,7 @@ function VisitedSiteTile({
     <Link
       href={`${readerHref}?url=${encodeURIComponent(site.url)}`}
       title={site.title}
-      className="group/site flex h-8 w-full min-w-0 items-center overflow-hidden gap-2 rounded-lg border border-border bg-muted/30 px-2 py-0.5 transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="group/site flex h-8 w-full min-w-0 items-center overflow-hidden gap-2 rounded-lg border border-border bg-muted/30 px-2 py-0.5 motion-safe:transition-colors motion-safe:ease-out hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-highlight-foreground"
     >
       {icon && !iconFailed ? (
         // eslint-disable-next-line @next/next/no-img-element

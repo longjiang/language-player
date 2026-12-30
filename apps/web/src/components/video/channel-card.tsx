@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useLanguage } from '@/providers/language-provider';
 import { useT } from '@/hooks/use-t';
 import { PYTHON_API_URL } from '@/lib/api-url';
+import { interactivePanel, focusRing } from '@/components/ui/presentation';
 import { ChannelActionsMenu } from './channel-actions-menu';
 
 export interface Channel {
@@ -44,9 +45,9 @@ export function ChannelCard({ channel }: { channel: Channel }) {
     : `${PYTHON_API_URL}/channel-thumbnail?channel_id=${encodeURIComponent(channel.channel_id)}`;
 
   return (
-    <div className="group relative flex flex-col overflow-hidden rounded-xl border border-border bg-card transition-all hover:border-primary/30 hover:shadow-lg">
-      <Link href={href} className="flex flex-col p-4">
-        <div className="mb-3 flex items-center gap-3">
+    <div className={`group relative flex flex-col ${interactivePanel}`}>
+      <Link href={href} className={`flex flex-1 flex-col justify-center rounded-2xl p-4 pe-10 ${focusRing}`}>
+        <div className="flex items-center gap-3">
           <img
             src={avatarSrc}
             onError={() => setAvatarError(true)}
@@ -54,7 +55,7 @@ export function ChannelCard({ channel }: { channel: Channel }) {
             className="h-14 w-14 rounded-full object-cover"
           />
           <div className="min-w-0 flex-1">
-            <p className="line-clamp-2 text-sm font-medium group-hover:text-primary">
+            <p className="line-clamp-2 text-base font-semibold [overflow-wrap:anywhere] group-hover:text-highlight-foreground">
               {channel.title ?? '—'}
             </p>
             {(channel.subscribers != null || channel.video_count != null) && (
@@ -73,7 +74,7 @@ export function ChannelCard({ channel }: { channel: Channel }) {
           </div>
         </div>
       </Link>
-      <div className="absolute right-2 top-2">
+      <div className="absolute end-2 top-2">
         <ChannelActionsMenu channelId={channel.channel_id} />
       </div>
     </div>

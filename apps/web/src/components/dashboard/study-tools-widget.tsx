@@ -61,9 +61,9 @@ export function StudyToolsWidget({
             <Link
               key={shortcut.route}
               href={webNavHref(shortcut.href, l1.code, l2.code)}
-              className="flex min-h-11 min-w-0 flex-col items-center justify-center gap-1 rounded-lg px-1 py-1 text-center text-xs font-medium leading-snug text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="flex min-h-11 min-w-0 flex-col items-center justify-center gap-1 rounded-lg px-1 py-1 text-center text-xs font-medium leading-snug text-muted-foreground motion-safe:transition-colors hover:bg-highlight/30 hover:text-highlight-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-highlight-foreground"
             >
-              <Icon aria-hidden="true" className="h-6 w-6 shrink-0 text-primary" />
+              <Icon aria-hidden="true" className="h-6 w-6 shrink-0 text-highlight-foreground" />
               <span className="line-clamp-2 w-full break-words">{t(shortcut.key)}</span>
             </Link>
           );

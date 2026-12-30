@@ -1,8 +1,10 @@
 'use client';
 
+import { coverImage, PlayCue } from '@/components/ui/media-preview';
+
 import { useEffect, useRef, useState } from 'react';
 import { PYTHON_API_URL } from '@/lib/api-url';
-import { ArrowRight, Compass, Play } from 'lucide-react';
+import { ArrowRight, Compass } from 'lucide-react';
 import { exploreFeedFilters, resolveExploreSelection } from '@langplayer/shared';
 import { useLanguage } from '@/providers/language-provider';
 import { useSettingsContext } from '@/providers/settings-provider';
@@ -135,7 +137,7 @@ export function ExploreMediaWidget({
                     href={`/${l1.code}/${l2.code}/watch/${video.youtube_id}`}
                     label={title}
                     title={title}
-                    className={cn('group/tile flex min-h-0 min-w-0 flex-col justify-center gap-1 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                    className={cn('group/tile flex min-h-0 min-w-0 flex-col justify-center gap-1 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-highlight-foreground',
                       wide && index === 0 && 'col-span-2 row-span-2 text-sm')}
                   >
                     <span className="relative block aspect-video w-full overflow-hidden rounded-lg bg-muted">
@@ -144,17 +146,12 @@ export function ExploreMediaWidget({
                         src={youtubeThumbnail(video.youtube_id)}
                         persist={pageIndex === 0}
                         preferSaved={savedCue}
-                        className="h-full w-full object-cover transition-transform duration-300 group-hover/tile:scale-105"
+                        className={coverImage}
                       />
-                      <span className="absolute inset-0 flex items-center justify-center bg-foreground/0 transition-colors group-hover/tile:bg-foreground/20 group-focus-visible/tile:bg-foreground/20">
-                        <Play
-                          aria-hidden="true"
-                          className="h-7 w-7 fill-background text-background opacity-0 transition-opacity group-hover/tile:opacity-100 group-focus-visible/tile:opacity-100"
-                        />
-                      </span>
+                      <PlayCue small />
                       <VideoDurationBadge duration={video.duration} />
                     </span>
-                    <span lang={l2.code} dir="auto" className={cn('min-w-0 font-medium leading-snug text-foreground transition-colors group-hover/tile:text-primary',
+                    <span lang={l2.code} dir="auto" className={cn('min-w-0 font-medium leading-snug text-foreground motion-safe:transition-colors group-hover/tile:text-highlight-foreground',
                       wide && index === 0 ? 'line-clamp-2 text-base' : ['line-clamp-1 @min-[320px]:line-clamp-2', dashboardCaption(title)])}>
                       {title}
                     </span>
@@ -169,7 +166,7 @@ export function ExploreMediaWidget({
       {online && <DashboardRemoteLink
         enabled
         href={exploreHref}
-        className="mx-1 mt-1 flex h-9 shrink-0 items-center justify-center gap-2 rounded-lg bg-primary px-2 text-sm font-semibold text-primary-foreground hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-ring"
+        className="mx-1 mt-1 flex h-9 shrink-0 items-center justify-center gap-2 rounded-lg bg-primary px-2 text-sm font-semibold text-primary-foreground hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-highlight-foreground"
       >
         <span className="truncate">{t('action.explore_videos')}</span>
         {count && <bdi className="rounded-full bg-primary-foreground/20 px-2 py-0.5 text-xs">{count}</bdi>}

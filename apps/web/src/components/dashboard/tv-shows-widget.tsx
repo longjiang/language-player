@@ -1,5 +1,7 @@
 'use client';
 
+import { coverImage } from '@/components/ui/media-preview';
+
 import { useCallback, useEffect, useState } from 'react';
 import { Tv } from 'lucide-react';
 import type { TVShow } from '@langplayer/shared';
@@ -142,7 +144,7 @@ function ShowTile({
       href={href}
       label={show.title}
       title={show.title}
-      className="group/tile flex min-w-0 flex-col gap-1 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="group/tile flex min-w-0 flex-col gap-1 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-highlight-foreground"
     >
       <span className="relative flex aspect-video w-full items-center justify-center overflow-hidden rounded-lg bg-muted">
         <DashboardPreviewImage
@@ -153,7 +155,7 @@ function ShowTile({
           preferSaved={preferSaved}
           onMissing={preferSaved ? undefined : () => onFail(show.id)}
           fallback={<Tv aria-hidden="true" className="h-8 w-8 text-muted-foreground/50" />}
-          className="h-full w-full object-cover transition-transform duration-300 group-hover/tile:scale-105"
+          className={coverImage}
         />
         {!!count && <span className="absolute bottom-1 end-1 rounded bg-card/95 px-1 text-[11px] font-semibold" title={t('title.episodes')}>{count}</span>}
       </span>

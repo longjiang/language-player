@@ -4,6 +4,7 @@ import { useId, type ReactNode } from 'react';
 import Link from 'next/link';
 import { ChevronRight, type LucideIcon } from 'lucide-react';
 import { useT } from '@/hooks/use-t';
+import { interactivePanel } from '@/components/ui/presentation';
 import { cn } from '@/lib/utils';
 import type { DashboardWidgetId } from '@langplayer/shared';
 
@@ -56,7 +57,8 @@ export function DashboardWidgetShell({
       aria-labelledby={headingId}
       data-dashboard-widget={id}
       className={cn(
-        'group relative flex h-full min-h-0 flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-sm',
+        interactivePanel,
+        'group relative flex h-full min-h-0 flex-col overflow-hidden',
         className,
       )}
     >
@@ -86,7 +88,7 @@ export function DashboardWidgetShell({
             const heading = (
               <h2
                 className={cn(
-                  'min-w-0 truncate font-semibold text-foreground',
+                  'min-w-0 truncate font-bold text-foreground',
                   badgeInline ? 'shrink' : 'flex-1',
                   compact ? 'text-xs' : 'text-sm',
                   'leading-snug rtl:leading-6',
@@ -95,7 +97,7 @@ export function DashboardWidgetShell({
                 {titleHref ? (
                   <Link
                     href={titleHref}
-                    className="rounded-sm hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="rounded-sm hover:text-highlight-foreground focus-visible:text-highlight-foreground focus-visible:underline focus-visible:outline-none motion-safe:transition-colors"
                   >
                     {title}
                   </Link>
@@ -128,7 +130,7 @@ export function DashboardWidgetShell({
             >
               <span
                 aria-hidden="true"
-                className="flex h-7 w-7 items-center justify-center rounded-full transition-colors group-hover/chevron:bg-muted group-focus-visible/chevron:ring-2 group-focus-visible/chevron:ring-ring"
+                className="flex size-6 items-center justify-center rounded-full motion-safe:transition-colors group-hover/chevron:bg-highlight/60 group-hover/chevron:text-highlight-foreground group-focus-visible/chevron:ring-2 group-focus-visible/chevron:ring-highlight-foreground"
               >
                 <ChevronRight className="h-3 w-3 rtl:rotate-180" />
               </span>

@@ -1,21 +1,75 @@
 'use client';
 
 import { useState } from 'react';
-import { Plus } from 'lucide-react';
+import { Moon, Plus, RotateCcw, Sun } from 'lucide-react';
 import { useT } from '@/hooks/use-t';
+import { panel } from '@/components/ui/presentation';
 import { Button } from '@/components/ui/button';
 import { SearchField } from '@/components/ui/search-field';
 import { Switch } from '@/components/ui/switch';
+import { LevelFilter } from '@/components/video/level-filter';
 import { TabbedPanel } from '@/components/tabbed-panel';
 import { NoteBadge } from '@/components/note-popup';
 import {
   DESIGN_WORKBENCH_BUTTON_SIZES,
   DESIGN_WORKBENCH_BUTTON_VARIANTS,
+  type ExplorePillSelection,
+  type VisualTheme,
 } from '@langplayer/shared';
 import {
   levelBgClass,
   levelSubtleClass,
 } from '@/lib/level-colors';
+
+// Each palette owns its own sandbox. Use the same components and CSS as
+// Explore without mounting the feed, its search handlers or settings writers.
+function ThemePreview({ theme }: { theme: VisualTheme }) {
+  const t = useT();
+  const [query, setQuery] = useState('');
+  const [level, setLevel] = useState<ExplorePillSelection>(0);
+  const [exclude, setExclude] = useState(false);
+  const Icon = theme === 'dark' ? Moon : Sun;
+  const headingId = `design-preview-${theme}`;
+
+  return (
+    <section
+      aria-labelledby={headingId}
+      data-web-theme={theme}
+      className="min-w-0 rounded-2xl border border-border bg-background p-3 text-foreground sm:p-4"
+    >
+      <h3 id={headingId} className="mb-3 flex items-center gap-2 font-semibold">
+        <Icon aria-hidden className="size-5 text-highlight-foreground" />
+        {t(theme === 'dark' ? 'setting.dark' : 'setting.light')}
+      </h3>
+      <div className={`space-y-4 p-4 ${panel}`}>
+        <SearchField
+          value={query}
+          onChange={event => setQuery(event.target.value)}
+          onClear={() => setQuery('')}
+          clearLabel={t('action.clear')}
+          placeholder={t('placeholder.search')}
+        />
+        <div role="group" aria-label={t('label.level')}>
+          <LevelFilter selection={level} onChange={setLevel} compact />
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3">
+          <label className="flex min-w-0 flex-1 basis-44 cursor-pointer items-center gap-3 text-sm">
+            <Switch checked={exclude} onCheckedChange={setExclude} />
+            {t('filter.exclude_music_and_entertainment')}
+          </label>
+          <Button type="button" size="sm" onClick={() => {
+            setQuery('');
+            setLevel(0);
+            setExclude(false);
+          }}>
+            <RotateCcw aria-hidden className="size-4" />
+            {t('action.reset')}
+          </Button>
+        </div>
+      </div>
+    </section>
+  );
+}
 
 /** Controls section: the app's existing control primitives in their states. */
 export function ControlsSection() {
@@ -27,10 +81,14 @@ export function ControlsSection() {
 
   return (
     <section aria-labelledby="design-controls">
-      <h2 id="design-controls" className="text-xl font-semibold">
+      <h2 id="design-controls" className="text-xl font-bold">
         {t('label.controls')}
       </h2>
-      <div className="mt-4 space-y-6">
+      <div className="mt-4 grid gap-4 md:grid-cols-2">
+        <ThemePreview theme="light" />
+        <ThemePreview theme="dark" />
+      </div>
+      <div className={`mt-4 space-y-6 p-4 sm:p-6 ${panel}`}>
         <div>
           <h3 className="text-sm font-semibold">{t('label.buttons')}</h3>
           <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -54,19 +112,9 @@ export function ControlsSection() {
           </div>
         </div>
 
-        <div className="grid gap-3 sm:grid-cols-2">
-          <button type="button" className="rounded-xl border border-border bg-card p-4 text-start transition-all hover:border-primary/30 hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-            <span className="block font-semibold text-foreground">{t('label.sample')}</span>
-            <span className="block text-sm text-muted-foreground">{t('label.controls')}</span>
-          </button>
-          <button type="button" className="min-h-11 rounded-lg border border-border px-4 text-sm font-semibold text-highlight-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-            {sample}
-          </button>
-        </div>
-
         <div>
           <h3 className="text-sm font-semibold">{t('label.inputs')}</h3>
-          <div className="mt-2 flex flex-wrap items-center gap-2">
+          <div className="mt-2 grid gap-3 sm:grid-cols-2">
             <SearchField
               value={search}
               onChange={e => setSearch(e.target.value)}

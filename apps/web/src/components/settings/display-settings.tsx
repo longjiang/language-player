@@ -1,7 +1,8 @@
 'use client';
 import { useTranslationOwner } from '@/hooks/use-translation-owner';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
+import { Monitor, Moon, Sun } from 'lucide-react';
 import { useTheme } from 'next-themes';
 import { toast } from 'sonner';
 import { useLanguage } from '@/providers/language-provider';
@@ -9,6 +10,7 @@ import { useSettingsContext } from '@/providers/settings-provider';
 import { useT } from '@/hooks/use-t';
 import { getSampleSentence, loadSampleShort, normalizePdfOverlayOffsets, PDF_OVERLAY_OFFSET_RANGE, type PdfOverlayOffsets } from '@langplayer/shared';
 import { translateText } from '@/lib/translate';
+import { parseMarkdown } from '@/lib/parse-markdown';
 import { TokenizedText } from '@/components/tokenized-text';
 import { TextActionMenu } from '@/components/text-action-menu';
 import { renderInlineMarkdown } from '@/components/text-action-panels';
@@ -19,38 +21,28 @@ import { SegmentedRow } from '@/components/settings/SegmentedRow';
 import { ToggleRow } from '@/components/settings/ToggleRow';
 import { SliderRow } from '@/components/settings/SliderRow';
 
-/** Split simple inline markdown (**bold**, *italic*, `code`) into segments. */
-function parsePreviewSegments(text: string): { text: string; bold?: boolean; italic?: boolean; code?: boolean }[] {
-  const out: { text: string; bold?: boolean; italic?: boolean; code?: boolean }[] = [];
-  const pattern = /(\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`)/g;
-  let last = 0;
-  let m: RegExpExecArray | null;
-  while ((m = pattern.exec(text)) !== null) {
-    if (m.index > last) out.push({ text: text.slice(last, m.index) });
-    const token = m[0];
-    if (token.length >= 4 && token.startsWith('**') && token.endsWith('**')) {
-      out.push({ text: token.slice(2, -2), bold: true });
-    } else if (token.startsWith('`') && token.endsWith('`')) {
-      out.push({ text: token.slice(1, -1), code: true });
-    } else {
-      out.push({ text: token.slice(1, -1), italic: true });
-    }
-    last = m.index + token.length;
-  }
-  if (last < text.length) out.push({ text: text.slice(last) });
-  return out;
-}
-
 export function DisplaySettings() {
   const { l1, l2 } = useLanguage();
-  const {
-    tokenizedText, updateTokenizedText,
-    display, updateDisplay,
-    getL2, updateL2, ensureL2,
-    loaded, cloudHydrated,
-  } = useSettingsContext();
+  const settings = useSettingsContext();
+  const { tokenizedText, display, getL2, ensureL2, loaded, cloudHydrated } = settings;
   const { setTheme } = useTheme();
   const t = useT();
+
+  // Hydration, syncing another tab and preview rendering can all change
+  // settings references. Only edits in this pane should announce a save.
+  const saveTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(saveTimer.current), []);
+
+  function withFeedback<Args extends unknown[]>(update: (...args: Args) => void) {
+    return (...args: Args) => {
+      update(...args);
+      clearTimeout(saveTimer.current);
+      saveTimer.current = setTimeout(() => toast.success(t('msg.settings_saved')), 1200);
+    };
+  }
+  const updateDisplay = withFeedback(settings.updateDisplay);
+  const updateTokenizedText = withFeedback(settings.updateTokenizedText);
+  const updateL2 = withFeedback(settings.updateL2);
 
   const isChinese = l2.code === 'zh';
   const isKorean = l2.code === 'ko';
@@ -72,7 +64,11 @@ export function DisplaySettings() {
   });
   const percent = (value: number) => `${value > 0 ? '+' : value < 0 ? '−' : ''}${Math.abs(value)}%`;
 
-  const [previewText, setPreviewText] = useState('');
+  const [sample, setSample] = useState('');
+  const previewBlocks = useMemo(() => parseMarkdown(sample).filter(block => block.kind === 'text'), [sample]);
+  // Short samples start with a decorative image (SPEC-055). The translation
+  // and text actions use the prose, including emphasis, without the asset URL.
+  const previewText = sample.replace(/^!\[[^\]]*\]\([^)]+\)\s*/, '');
   const ownerId=useTranslationOwner();
   const [previewOwner,setPreviewOwner]=useState(ownerId);
   const [previewTranslation, setPreviewTranslation] = useState('');
@@ -85,8 +81,8 @@ export function DisplaySettings() {
   useEffect(() => {
     let cancelled = false;
     loadSampleShort(l2.code)
-      .then((text) => { if (!cancelled) setPreviewText(text); })
-      .catch(() => { if (!cancelled) setPreviewText(getSampleSentence(l2.code)); });
+      .then((text) => { if (!cancelled) setSample(text); })
+      .catch(() => { if (!cancelled) setSample(getSampleSentence(l2.code)); });
     return () => { cancelled = true; };
   }, [l2.code]);
 
@@ -104,30 +100,19 @@ export function DisplaySettings() {
     return () => { cancelled = true; };
   }, [previewText, l1.code, l2.code, l2Settings.display.translation,ownerId]);
 
-  const mountedRef = useRef(false);
-  useEffect(() => {
-    if (!mountedRef.current) {
-      mountedRef.current = true;
-      return;
-    }
-    const timer = setTimeout(() => {
-      toast.success(t('msg.settings_saved'));
-    }, 1200);
-    return () => clearTimeout(timer);
-  }, [tokenizedText, display, l2Settings, t]);
-
   if (!loaded) {
     return <div className="px-6 py-10 text-center text-muted-foreground">{t('msg.loading')}</div>;
   }
 
   return (
-    <div className="px-6 py-6">
+    <div className="p-4 sm:p-6">
 
       <div className="space-y-8">
         {/* Theme */}
         <SectionHeader title={t('setting.theme')}>
           <SegmentedRow
             label={t('label.theme')}
+            hideLabel
             value={display.theme}
             onChange={(v: string) => {
               const theme = v as 'light' | 'dark' | 'system';
@@ -135,9 +120,9 @@ export function DisplaySettings() {
               setTheme(theme);
             }}
             options={[
-              { value: 'light', label: '☀️ ' + t('setting.light') },
-              { value: 'dark', label: '🌙 ' + t('setting.dark') },
-              { value: 'system', label: '💻 ' + t('setting.system') },
+              { value: 'light', icon: Sun, label: t('setting.light') },
+              { value: 'dark', icon: Moon, label: t('setting.dark') },
+              { value: 'system', icon: Monitor, label: t('setting.system') },
             ]}
           />
         </SectionHeader>
@@ -152,19 +137,10 @@ export function DisplaySettings() {
                   lineHeight: String(tokenizedText.leading ?? 1.625),
                 }}
               >
-                {parsePreviewSegments(previewText).map((seg, i) =>
-                  seg.bold ? (
-                    <strong key={i}>
-                      <TokenizedText text={seg.text} l2Code={l2.code} inline typeFace={tokenizedText.typeFace} />
-                    </strong>
-                  ) : seg.italic ? (
-                    <em key={i}>
-                      <TokenizedText text={seg.text} l2Code={l2.code} inline typeFace={tokenizedText.typeFace} />
-                    </em>
-                  ) : (
-                    <TokenizedText key={i} text={seg.text} l2Code={l2.code} inline typeFace={tokenizedText.typeFace} />
-                  ),
-                )}
+                {previewBlocks.map((block, i) => (
+                  <TokenizedText key={i} text={block.text} formats={block.formats}
+                    l2Code={l2.code} inline typeFace={tokenizedText.typeFace} />
+                ))}
               </span>
             </TextActionMenu>
             {ownerId&&previewOwner===ownerId&&previewTranslation && (

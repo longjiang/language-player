@@ -287,7 +287,7 @@ export function LiveTvWidget({ refreshToken = 0 }: DashboardWidgetProps) {
     : `/${l1.code}/${l2.code}/live-tv`;
   const mutedLabel = muted ? t('action.unmute') : t('action.mute');
   const headerButtonClass =
-    'flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
+    'flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-muted-foreground motion-safe:transition-colors motion-safe:ease-out hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-highlight-foreground';
 
   const details = currentChannel && dashboardStreamDetails(l1.code, currentChannel.countries, currentChannel.category);
   return (
@@ -349,7 +349,7 @@ export function LiveTvWidget({ refreshToken = 0 }: DashboardWidgetProps) {
               type="button"
               onClick={() => setPlayOverride(!wantsPlayback)}
               aria-label={t(wantsPlayback ? 'action.pause' : 'action.play')}
-              className="absolute inset-0 flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+              className="absolute inset-0 flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-highlight-foreground"
             >
               {!wantsPlayback ? (
                 <span className="flex h-11 w-11 items-center justify-center rounded-full bg-background/80">
@@ -362,7 +362,7 @@ export function LiveTvWidget({ refreshToken = 0 }: DashboardWidgetProps) {
               ) : null}
             </button>
           </div>
-          <Link href={watchHref} className="flex flex-col px-3 pt-1 hover:text-primary">
+          <Link href={watchHref} className="flex flex-col px-3 pt-1 hover:text-highlight-foreground">
             <bdi className="truncate text-sm font-semibold">{currentChannel.name}</bdi>
             {details && <span className="truncate text-xs text-muted-foreground" title={details}>{details}</span>}
           </Link>
@@ -386,7 +386,7 @@ export function LiveTvWidget({ refreshToken = 0 }: DashboardWidgetProps) {
                       aria-pressed={active}
                       title={channel.name}
                       onClick={() => setCurrentId(channel.id)}
-                      className={`flex h-11 min-w-0 flex-1 items-center justify-center rounded-lg p-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                      className={`flex h-11 min-w-0 flex-1 items-center justify-center rounded-lg p-1.5 motion-safe:transition-colors motion-safe:ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-highlight-foreground ${
                         active ? 'bg-primary/40 ring-1 ring-primary' : 'bg-muted-foreground/60 dark:bg-transparent hover:bg-muted'
                       }`}
                     >

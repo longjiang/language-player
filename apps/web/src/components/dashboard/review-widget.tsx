@@ -42,7 +42,7 @@ export function ReviewWidget({ size }: DashboardWidgetProps) {
         <Link
           href={reviewHref}
           aria-label={t('dashboard.open_section', { title: t('title.review') })}
-          className="absolute inset-0 z-10 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+          className="absolute inset-0 z-10 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-highlight-foreground"
         />
       )}
       {status === 'loading' || (signedIn && !loaded) ? (

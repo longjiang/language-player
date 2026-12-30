@@ -207,6 +207,72 @@ For React Native props that take a raw color (e.g. `placeholderTextColor`, lucid
 `color`), import from `@/lib/theme-colors`, which derives hexes from
 `packages/shared/src/tokens.ts` — never inline a hex literal.
 
+### 4.1 Web composition and motion (approved 2026-12-29)
+
+Keep the logo, purple primary, learning and Pro colors, Inter type scale,
+script-specific font stacks and audited text pairs. Web may layer its own
+surface, icon, control and motion treatments over those tokens under
+[SPEC-142 Decision 7](142-visual-usability-diagnostics.md). Define these
+in the web stylesheet and component library. Leave shared values, native
+appearance and native behavior unchanged.
+
+Use a cool, softly tinted canvas in light mode and a deep ink canvas in
+dark mode. Give elevated cards a fine edge, soft light-mode shadow and
+subtle dark-mode top light. Reserve saturated purple for primary actions,
+page identity and selection. Use smaller tinted Lucide glyphs for widget
+categories and consistent outline icons for navigation. Keep localized
+headings readable at narrow widths and preserve content density in the
+reader and widget grid.
+
+Apply [SPEC-142](142-visual-usability-diagnostics.md) Decisions 2 and 7
+to pointer and keyboard states as well as resting controls. Use the primary
+fill for solid actions and the theme's highlight foreground for purple text
+and focus outlines on neutral surfaces. Verify 4.5:1 for normal text and
+3:1 for focus indicators against their actual surroundings in both themes.
+Keep a visible selected cue alongside color. Keyboard focus takes effect
+immediately, including on actions inside cards and menus.
+
+Web motion belongs to the web components (ADR-0003, ADR-0011). Use short
+ease-out feedback for hover, press and menu entry (about 150 ms), quicker
+exits (100 ms) and up to 200 ms for sheets and thumbnail transforms.
+Keep movement local to the changing control. Preserve the dimensions of
+media, the reader header and loading placeholders during transitions.
+Avoid delaying navigation or replaying an entrance on every feed update.
+Under reduced motion, show final states immediately and keep loading status
+available without relying on movement. Leave playback and reading preferences
+under learner control. Cover existing spinner and pulse utilities, UI
+transitions and the rating notification in the global web stylesheet.
+Preserve the static Learning Path location marker (SPEC-129).
+
+### 4.2 Web layout and review
+
+- Keep the 57 px site header and the shared navigation registry. Give the
+  current destination a visible marker. Provide scrollable menus and a
+  keyboard path into and out of the narrow navigation drawer.
+- Align page headings, filters and media grids to the same content edges.
+  Keep the Explore title free of extra copy (SPEC-140). Group level and
+  content filters together. Keep the dismissible promotion above the grid.
+  Give titles priority over metadata and align metadata across each row.
+  Keep the video link and its actions separately focusable. Opening or
+  dismissing the actions must preserve playback and the queue. Fit the
+  menu inside the viewport and return focus on Escape.
+- Show the compact localized dashboard title beside Customize on web.
+  Keep the packed footprints and widget header heights (SPEC-146).
+  Use the same grid measurements while settings load and keep placeholders
+  within their cells. Reuse the same media cues on the feed and dashboard. Preserve shelf
+  filtering, sorting, quota and book actions, including online-only books.
+- Keep the Settings modal layout (ADR-0042, SPEC-017). Indicate the current
+  category and selected segment visually and programmatically. Pair theme
+  icons with localized labels that wrap on small screens. Keep the pane
+  header stationary during category changes. Use the shared Markdown
+  renderer's formatting ranges for the reading sample (SPEC-083) and
+  keep image markup out of the translation. Show save feedback for local
+  Display edits only. Merely opening the pane must leave navigation clear.
+- Inspect the development Workbench and real screens in both themes at
+  wide and phone widths. Check focus, loading, empty states, multilingual
+  wrapping, script-specific glyphs and absence of page overflow. Keep the
+  existing theme setting and production gate (SPEC-142, SPEC-143).
+
 ## 5. Implementation
 
 > ⚠️ The color change in this section is **proposed** and gated on acceptance of this spec.

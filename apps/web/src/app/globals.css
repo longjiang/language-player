@@ -3,7 +3,7 @@
 @tailwind utilities;
 
 @layer base {
-  :root {
+  :root, [data-web-theme="light"] {
     --lp-font-ja: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", "Meiryo", "Noto Sans JP", sans-serif;
     --lp-font-zh-hans: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", "Noto Sans CJK SC", sans-serif;
     --lp-font-zh-hant: "PingFang TC", "Microsoft JhengHei", "Noto Sans TC", "Noto Sans CJK TC", sans-serif;
@@ -73,7 +73,7 @@
     --radius: 0.75rem;
   }
 
-  .dark {
+  .dark, [data-web-theme="dark"] {
     --background: 230 30% 8%;
     --foreground: 0 0% 95%;
     --card: 230 25% 12%;
@@ -219,6 +219,56 @@
   body {
     @apply bg-background text-foreground antialiased;
   }
+
+  /* SPEC-046. Web surfaces layer over the shared semantic colors. Scope
+     the same properties to each Workbench palette, independent of <html>. */
+  :root, [data-web-theme="light"] {
+    --web-depth: 236 40% 23%;
+    --web-panel-shadow: 0 1px 2px hsl(var(--web-depth) / .05), 0 5px 16px -9px hsl(var(--web-depth) / .18);
+    --web-edge: hsl(var(--border) / .86);
+    --web-wash: hsl(var(--highlight) / .45);
+    --web-field: hsl(var(--card));
+    --web-field-edge: hsl(var(--muted-foreground) / .78);
+  }
+  .dark, [data-web-theme="dark"] {
+    --web-depth: 231 55% 4%;
+    --web-panel-shadow: inset 0 1px hsl(var(--foreground) / .035), 0 5px 16px -8px hsl(var(--web-depth) / .65);
+    --web-edge: hsl(var(--foreground) / .115);
+    --web-wash: hsl(var(--highlight) / .26);
+    --web-field: hsl(var(--background) / .65);
+    --web-field-edge: hsl(var(--muted-foreground) / .75);
+  }
+}
+
+@layer components {
+  [data-web-theme="light"] { color-scheme: light; }
+  [data-web-theme="dark"] { color-scheme: dark; }
+
+  /* Opt in on browse pages only. Reading and playback retain a flat canvas. */
+  main:has(> .lp-workspace) {
+    background-image: radial-gradient(ellipse 88% 22rem at 12% 0, var(--web-wash), transparent),
+      linear-gradient(to bottom, hsl(var(--card) / .42), transparent 24rem);
+  }
+
+  .lp-panel {
+    border-color: var(--web-edge);
+    box-shadow: var(--web-panel-shadow);
+  }
+  .lp-field {
+    background-color: var(--web-field);
+    border-color: var(--web-field-edge);
+  }
+  .lp-page-icon {
+    @apply bg-primary text-primary-foreground;
+    background-image: linear-gradient(145deg, hsl(var(--primary-foreground) / .16), transparent 55%, hsl(var(--web-depth) / .14));
+    box-shadow: inset 0 1px hsl(var(--primary-foreground) / .2), 0 5px 12px -5px hsl(var(--primary) / .46);
+  }
+  .lp-action {
+    background-image: linear-gradient(to bottom, hsl(var(--primary-foreground) / .07), transparent 60%, hsl(var(--web-depth) / .1));
+  }
+  .lp-page-title:where(:lang(en), :lang(es), :lang(fr), :lang(de), :lang(it), :lang(pt), :lang(nl), :lang(pl), :lang(id)) {
+    letter-spacing: -.025em;
+  }
 }
 
 /* ── Ruby text (phonetic guides: pinyin, furigana) ── */
@@ -312,6 +362,20 @@ rt {
 
 /* Keep a static ring when motion is reduced; the dot still marks the stop. */
 @media (prefers-reduced-motion: reduce) {
+  /* Also cover legacy utilities outside the motion-safe primitives. Keep
+     indicators visible, preserve native media timing and avoid global
+     animation shims that can break Radix presence and focus restoration. */
+  .animate-spin, .animate-pulse, .animate-bounce, .animate-ping,
+  .animate-in, .animate-out, .rating-toast[data-sonner-toast] {
+    animation: none !important;
+  }
+  .transition, [class^="transition-"], [class*=" transition-"],
+  [data-sonner-toast] {
+    transition-duration: 0s !important;
+    transition-delay: 0s !important;
+  }
+  .scroll-smooth { scroll-behavior: auto; }
+
   .learning-path-pulse {
     animation: none;
     opacity: 0.45;

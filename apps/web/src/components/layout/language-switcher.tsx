@@ -12,7 +12,6 @@ import {
   Dialog,
   DialogTrigger,
   DialogContent,
-  DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
 
@@ -46,9 +45,9 @@ export function LanguageSwitcher() {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       {/* L2-only trigger button */}
-      <DialogTrigger className="flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-foreground transition-colors hover:bg-muted">
-        {languageName(l2.code, l1.code)}
-        <ChevronDown className="h-3 w-3" />
+      <DialogTrigger className="group flex h-9 min-w-0 max-w-[11rem] items-center gap-1 rounded-xl bg-muted px-2 text-xs font-semibold text-foreground hover:bg-highlight/60 hover:text-highlight-foreground focus-visible:outline-highlight-foreground motion-safe:transition-colors sm:px-3 sm:text-sm">
+        <span className="truncate">{languageName(l2.code, l1.code)}</span>
+        <ChevronDown aria-hidden className="size-3.5 shrink-0 motion-safe:transition-transform group-data-[state=open]:rotate-180" />
       </DialogTrigger>
 
       {/* Modal content — dialog variant uses tab-based narrow layout (ADR-0017) */}

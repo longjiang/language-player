@@ -1,5 +1,9 @@
 'use client';
 
+import { PageLoading, PageError } from '@/components/ui/page-state';
+import { PageHeading } from '@/components/ui/page-heading';
+import { VideoGridSkeleton } from '@/components/video/video-grid-skeleton';
+import { feedback, chip, focusRing, panel } from '@/components/ui/presentation';
 import { SearchField } from '@/components/ui/search-field';
 
 import { useState, useCallback, useEffect, useEffectEvent, useRef, type FormEvent } from 'react';
@@ -13,14 +17,14 @@ import type { YouTubeVideo } from '@langplayer/shared';
 import { formatTagSearchQuery, isTagSearchQuery, parseTagSearchQuery } from '@langplayer/shared';
 import { languageName, baseCode } from '@/lib/language-data';
 import { dropUnavailableVideos } from '@/lib/video-availability';
-import { Search, Loader2, AlertCircle, Film, Tag, Download } from 'lucide-react';
+import { Search, Loader2, Film, Tag, Download } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 
 // Lazy-load VideoGrid — only needed after search results come back.
 // This shaves ~170 lines of VideoCard + its sub-imports off the initial bundle.
 const VideoGrid = dynamic(
   () => import('@/components/video/video-grid').then((mod) => ({ default: mod.VideoGrid })),
-  { ssr: false, loading: () => <div className="flex justify-center py-8"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div> },
+  { ssr: false, loading: () => <VideoGridSkeleton /> },
 );
 
 interface VideoTag {
@@ -38,7 +42,8 @@ export default function SearchPage() {
   const videosApi = useVideos();
 
   const [query, setQuery] = useState('');
-  const [results, setResults] = useState<YouTubeVideo[] | null>(null);
+  // The input is an editable draft. The visible results keep their submitted term.
+  const [results, setResults] = useState<{ term: string; videos: YouTubeVideo[] } | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [tags, setTags] = useState<VideoTag[]>([]);
@@ -115,7 +120,7 @@ export default function SearchPage() {
       // SPEC-138: hide results whose YouTube cover no longer exists.
       if (id !== requestId.current) return;
       const available = await dropUnavailableVideos(data);
-      if (id === requestId.current) setResults(available);
+      if (id === requestId.current) setResults({ term: trimmed, videos: available });
     } catch (err: any) {
       if (id === requestId.current) setError(err?.message ?? t('error.something_went_wrong'));
     } finally {
@@ -166,68 +171,66 @@ export default function SearchPage() {
     doSearch(tagQuery);
   }, [doSearch]);
 
-  const hasResults = results && results.length > 0;
-  const hasSearched = results !== null || error !== null;
+  const hasResults = results !== null && results.videos.length > 0;
+  const hasSearched = loading || results !== null || error !== null;
   // When the field holds a YouTube URL, the submit action becomes "Import"
   // (navigate straight to the video) instead of a text search.
   const isImport = !isTagSearchQuery(query) && !!extractYouTubeID(query.trim());
 
   return (
-    <div className={hasResults ? 'mx-auto max-w-7xl px-4 py-6' : 'mx-auto max-w-2xl px-4 py-12'}>
+    <div className={hasSearched ? 'lp-workspace mx-auto max-w-7xl px-4 py-6' : 'lp-workspace mx-auto max-w-3xl px-4 py-6 sm:py-12'}>
       {/* Header */}
-      {!hasResults && !hasSearched && (
-        <>
-          <h1 className="text-3xl font-bold">{t('title.search')}</h1>
-          <p className="mt-2 text-muted-foreground">
-            {t('msg.search_videos_desc', { l2: languageName(l2.code, l1.code) })}
-          </p>
-        </>
+      {hasSearched ? <h1 className="sr-only">{t('title.search')}</h1> : (
+        <PageHeading icon={Search} description={t('msg.search_videos_desc', { l2: languageName(l2.code, l1.code) })}>
+          {t('title.search')}
+        </PageHeading>
       )}
 
       {/* Search bar */}
-      <form onSubmit={handleSubmit} className={hasResults ? 'mb-6 flex gap-2' : 'mt-8 flex gap-2'}>
+      <form role="search" onSubmit={handleSubmit} className={`mb-4 flex flex-wrap gap-2 p-2 sm:gap-3 sm:p-3 ${panel}`}>
         <SearchField
           onClear={() => handleInputChange('')}
           clearLabel={t('action.clear')}
-          wrapperClassName="flex-1"
+          wrapperClassName="min-w-0 flex-1 basis-36"
           ref={inputRef}
           type="text"
           value={query}
           onChange={(e) => handleInputChange(e.target.value)}
           placeholder={t('placeholder.search_all_content', { language: languageName(l2.code, l1.code) })}
-          className="h-10 w-full rounded-lg border border-border bg-background pl-10 pr-3 text-sm placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+          className="h-11 text-base"
           autoFocus
         />
-        <Button type="submit" disabled={loading || !query.trim()}>
-          {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : isImport ? <Download className="mr-2 h-4 w-4" /> : <Search className="mr-2 h-4 w-4" />}
-          {isImport ? t('action.import') : t('action.search')}
+        <Button type="submit" size="lg" className="shrink-0 px-3 sm:px-6" aria-busy={loading} disabled={loading || !query.trim()}>
+          {loading ? <Loader2 className="h-4 w-4 motion-safe:animate-spin" /> : isImport ? <Download className="h-4 w-4" /> : <Search className="h-4 w-4" />}
+          {isImport ? t('action.import') : <span className="max-sm:sr-only">{t('action.search')}</span>}
         </Button>
       </form>
 
       {/* YouTube URL hint */}
-      {!hasResults && !hasSearched && (
-        <p className="mt-4 text-sm text-muted-foreground">{t('msg.paste_youtube_url')}</p>
+      {!hasSearched && (
+        <p className="px-1 text-sm text-muted-foreground">{t('msg.paste_youtube_url')}</p>
       )}
 
       {/* Tag cloud */}
-      {!hasResults && !hasSearched && (
-        <div className="mt-6">
+      {!hasSearched && (
+        <div className="mt-8">
           {tagsLoading ? (
-            <div className="flex items-center gap-2">
-              <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
+            <div role="status" className="flex items-center gap-2">
+              <Loader2 aria-hidden className="h-4 w-4 motion-safe:animate-spin text-muted-foreground" />
+              <span className="sr-only">{t('msg.loading')}</span>
             </div>
           ) : tags.length > 0 ? (
             <>
               <div className="flex items-center gap-1.5 mb-3">
                 <Tag className="h-4 w-4 text-muted-foreground" />
-                <span className="text-sm font-medium text-muted-foreground">{t('title.tags')}</span>
+                <span className="text-base font-semibold">{t('title.tags')}</span>
               </div>
               <div className="flex flex-wrap gap-2">
                 {visibleTags.map((item) => (
                   <button
                     key={item.tag}
                     onClick={() => handleTagClick(item.tag)}
-                    className="inline-flex items-center gap-1 rounded-full border border-border bg-muted/50 px-3 py-1 text-xs text-muted-foreground transition-colors hover:border-primary/30 hover:bg-primary/5 hover:text-foreground"
+                    className={`inline-flex max-w-full items-center gap-1 px-3.5 py-2 text-sm font-medium [overflow-wrap:anywhere] ${chip} ${feedback} ${focusRing}`}
                   >
                     #{item.tag}
                   </button>
@@ -236,7 +239,7 @@ export default function SearchPage() {
               {tags.length > INITIAL_TAG_COUNT && (
                 <button
                   onClick={() => setTagsExpanded(!tagsExpanded)}
-                  className="mt-3 text-xs text-muted-foreground hover:text-foreground transition-colors"
+                  className="mt-4 text-sm font-semibold text-highlight-foreground hover:underline focus-visible:outline-highlight-foreground"
                 >
                   {tagsExpanded ? t('action.show_less') : t('action.show_more')}
                 </button>
@@ -247,23 +250,14 @@ export default function SearchPage() {
       )}
 
       {/* Loading */}
-      {loading && (
-        <div className="flex justify-center py-16">
-          <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-        </div>
-      )}
+      {loading && <PageLoading />}
 
       {/* Error */}
-      {error && (
-        <div className="mt-6 flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700 dark:border-red-800 dark:bg-red-950 dark:text-red-300">
-          <AlertCircle className="h-4 w-4 flex-shrink-0" />
-          {error}
-        </div>
-      )}
+      {error && <PageError>{error}</PageError>}
 
       {/* No results */}
-      {hasSearched && !hasResults && !loading && !error && (
-        <div className="mt-12 rounded-2xl border-2 border-dashed border-border p-12 text-center">
+      {results && !hasResults && (
+        <div role="status" className="mt-12 rounded-2xl border-2 border-dashed border-border p-12 text-center">
           <Film className="mx-auto h-12 w-12 text-muted-foreground/50" />
           <p className="mt-4 text-muted-foreground">{t('msg.no_videos_found')}</p>
         </div>
@@ -272,10 +266,10 @@ export default function SearchPage() {
       {/* Results */}
       {hasResults && (
         <div>
-          <p className="mb-4 mt-6 text-sm text-muted-foreground">
-            {t('msg.result_count', { count: results!.length })} {t('msg.for_term', { term: query })}
+          <p role="status" className="mb-4 mt-6 text-sm text-muted-foreground [overflow-wrap:anywhere]">
+            {t('msg.result_count', { count: results.videos.length })} {t('msg.for_term', { term: results.term })}
           </p>
-          <VideoGrid videos={results!} />
+          <VideoGrid videos={results.videos} />
         </div>
       )}
     </div>

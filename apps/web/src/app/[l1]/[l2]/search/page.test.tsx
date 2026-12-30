@@ -14,7 +14,10 @@ vi.mock('next/navigation', () => ({
 vi.mock('@/providers/language-provider', () => ({
   useLanguage: () => ({ l1: { code: 'en' }, l2: { code: 'zh' } }),
 }));
-vi.mock('@/hooks/use-t', () => ({ useT: () => (key: string) => key }));
+vi.mock('@/hooks/use-t', () => ({
+  useT: () => (key: string, values?: { term?: string }) => values?.term ?? key,
+}));
+vi.mock('@/components/video/video-grid', () => ({ VideoGrid: () => null }));
 vi.mock('@/lib/language-data', () => ({ baseCode: String, languageName: String }));
 vi.mock('@/lib/video-availability', () => ({ dropUnavailableVideos: async (rows: unknown[]) => rows }));
 vi.mock('@langplayer/api-client', () => ({
@@ -24,6 +27,18 @@ vi.mock('@langplayer/api-client', () => ({
 
 afterEach(() => { cleanup(); vi.resetAllMocks(); });
 const page = () => <StrictMode><SearchPage /></StrictMode>;
+
+it('labels displayed results with their submitted term while the next query is edited', async () => {
+  nav.params = 'q=viaje';
+  nav.search.mockResolvedValue([{ youtube_id: 'sample' }]);
+  const view = render(page());
+  await view.findByText(/msg.result_count/);
+  const input = view.getByRole('textbox');
+  fireEvent.change(input, { target: { value: 'otra' } });
+  expect(view.getByRole('heading', { level: 1 }).textContent).toBe('title.search');
+  expect(view.getByRole('status').textContent).toContain('viaje');
+  expect(nav.search).toHaveBeenCalledTimes(1);
+});
 
 it.each(['hello', '#news'])('runs the link %s once and allows explicit retries', async term => {
   nav.params = 'source=test&q=' + encodeURIComponent(term);

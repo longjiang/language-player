@@ -24,7 +24,9 @@ import { useSettingsContext } from '@/providers/settings-provider';
 import { useT } from '@/hooks/use-t';
 import { useProgress } from '@/hooks/use-progress';
 import { baseCode, languageName } from '@/lib/language-data';
+import { feedback, focusRing, panel } from '@/components/ui/presentation';
 import { buttonVariants } from '@/components/ui/button';
+import { PageHeading } from '@/components/ui/page-heading';
 import { cn } from '@/lib/utils';
 import { WidgetSkeleton } from '@/components/dashboard/widget-state';
 import { renderWidget } from '@/components/dashboard/render-widget';
@@ -64,11 +66,13 @@ interface GridMetrics {
  * half as tall as it is wide.
  */
 function DashboardGrid({
+  pending = false,
   placements,
   columns,
   refreshToken,
   profileLevel,
 }: {
+  pending?: boolean;
   placements: DashboardPlacement[];
   columns: 2 | 4 | 6 | 8;
   refreshToken: number;
@@ -102,14 +106,15 @@ function DashboardGrid({
 
   const style: CSSProperties = {
     gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
-    gridAutoRows: cellSide > 0 ? `${cellSide}px` : undefined,
+    gridAutoRows: cellSide > 0 ? `${cellSide}px` : pending ? '8rem' : undefined,
     gap: '1rem',
   };
 
   return (
     <div
       ref={gridRef}
-      data-testid="dashboard-grid"
+      aria-busy={pending || undefined}
+      data-testid={pending ? "dashboard-pending" : "dashboard-grid"}
       data-dashboard-columns={columns}
       className="grid w-full"
       style={style}
@@ -124,10 +129,16 @@ function DashboardGrid({
             gridRow: `${placement.row + 1} / span ${placement.rows}`,
           }}
         >
-          {renderWidget(placement.id, refreshToken, profileLevel, {
-            cols: placement.cols,
-            rows: placement.rows,
-          })}
+          {pending ? (
+            <div className={cn(panel, 'flex h-full items-center overflow-hidden')}>
+              <WidgetSkeleton variant="lines" />
+            </div>
+          ) : (
+            renderWidget(placement.id, refreshToken, profileLevel, {
+              cols: placement.cols,
+              rows: placement.rows,
+            })
+          )}
         </div>
       ))}
     </div>
@@ -189,41 +200,24 @@ export default function DashboardPage() {
   const pendingPlacements = useMemo(() => packDashboardAuto({ columns }), [columns]);
 
   return (
-    <div className="mx-auto w-full max-w-7xl px-4 pb-6 pt-1">
-      <header className="flex items-center justify-end pb-1">
-        <h1 className="sr-only">
-          {t('dashboard.page_title', { language: languageName(l2.code, l1.code) })}
-        </h1>
-        <Link href={`/${l1.code}/${l2.code}/settings/dashboard`} className="inline-flex min-h-8 items-center gap-1.5 rounded-md px-1.5 text-xs font-medium text-muted-foreground hover:bg-card hover:text-foreground">
-          <SlidersHorizontal aria-hidden="true" size={14} />
-          {t('dashboard.customize')}
-        </Link>
-      </header>
+    <div className="lp-workspace mx-auto w-full max-w-7xl px-4 pb-6 pt-4 sm:pt-5">
+      <PageHeading
+        compact
+        icon={LayoutDashboard}
+        actions={
+          <Link
+            href={`/${l1.code}/${l2.code}/settings/dashboard`}
+            className={cn('inline-flex min-h-9 max-w-[45%] items-center gap-2 rounded-lg px-2 text-sm font-medium text-highlight-foreground hover:bg-card [overflow-wrap:anywhere]', feedback, focusRing)}
+          >
+            <SlidersHorizontal aria-hidden className="size-4 shrink-0" />
+            {t('dashboard.customize')}
+          </Link>
+        }
+      >
+        {t('dashboard.page_title', { language: languageName(l2.code, l1.code) })}
+      </PageHeading>
 
-      {!ready ? (
-        <div
-          className="grid w-full gap-4"
-          aria-busy="true"
-          data-testid="dashboard-pending"
-          style={{
-            gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
-            gridAutoRows: 'minmax(8rem, auto)',
-          }}
-        >
-          {pendingPlacements.map((placement) => (
-            <div
-              key={placement.id}
-              style={{
-                gridColumn: `${placement.col + 1} / span ${placement.cols}`,
-                gridRow: `${placement.row + 1} / span ${placement.rows}`,
-              }}
-              className="flex min-h-0 items-center justify-center rounded-2xl border border-border bg-card p-3"
-            >
-              <WidgetSkeleton variant="lines" />
-            </div>
-          ))}
-        </div>
-      ) : placements.length === 0 ? (
+      {ready && placements.length === 0 ? (
         <section
           data-testid="dashboard-empty"
           className="flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-border bg-card px-6 py-16 text-center"
@@ -245,7 +239,8 @@ export default function DashboardPage() {
       ) : (
         <DashboardPreviewProvider owner={owner} l1={l1.code} l2={l2.code}>
           <DashboardGrid
-            placements={placements}
+            pending={!ready}
+            placements={ready ? placements : pendingPlacements}
             columns={columns}
             refreshToken={refreshToken}
             profileLevel={profileLevel}

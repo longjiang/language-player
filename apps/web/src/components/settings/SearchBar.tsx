@@ -19,7 +19,7 @@ export function SearchBar({ value, onChange, placeholder }: SearchBarProps) {
       onClear={() => onChange('')}
       clearLabel={t('action.clear')}
       placeholder={placeholder}
-      className="h-10 rounded-lg border-border focus:ring-2 focus:ring-primary/20"
+      className="h-10 rounded-lg"
     />
   );
 }

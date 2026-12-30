@@ -1,6 +1,8 @@
 'use client';
 import { useState } from 'react';
 import { contrastRatio, hslChannelsToRgb, lightSemantic, darkSemantic, DASHBOARD_PREVIEWS, type VisualTheme } from '@langplayer/shared';
+import { Button } from '@/components/ui/button';
+import { panel } from '@/components/ui/presentation';
 import { useT } from '@/hooks/use-t';
 import { ReviewCaughtUp } from '../dashboard/review-widget';
 import { renderWidget } from '../dashboard/render-widget';
@@ -28,17 +30,38 @@ export function DashboardGallery({ theme }: { theme: VisualTheme }) {
     </DashboardWidgetShell>
   );
   return (
-    <section className="mb-6 space-y-3 bg-background py-3">
-      <h2 className="text-xl font-semibold">{t('title.dashboard')}</h2>
-      <p className="text-sm text-muted-foreground">{t('label.contrast_ratio')} · {ratio.toFixed(2)}:1</p>
-      <div className="flex flex-wrap gap-2">
-        <select className="rounded-lg border border-border bg-card p-2" aria-label={t('title.dashboard')} value={index} onChange={e => setIndex(Number(e.target.value))}>
-          {DASHBOARD_PREVIEWS.map((p, i) => <option key={i} value={i}>{t(p.widget.titleKey)} {p.label}</option>)}
+    <section aria-labelledby="design-dashboard" className={`grid min-w-0 md:grid-cols-[17rem_minmax(0,1fr)] ${panel}`}>
+      <div className="min-w-0 space-y-4 p-4 sm:p-5">
+        <h2 id="design-dashboard" className="text-xl font-bold">{t('title.dashboard')}</h2>
+        <select
+          className="lp-field h-10 w-full rounded-lg border px-3 text-sm focus-visible:outline-highlight-foreground"
+          aria-label={t('title.dashboard')}
+          value={index}
+          onChange={event => setIndex(Number(event.target.value))}
+        >
+          {DASHBOARD_PREVIEWS.map((p, i) => (
+            <option key={i} value={i}>{t(p.widget.titleKey)} {p.label}</option>
+          ))}
         </select>
-        {labels.map((label, i) => <button type="button" key={i} aria-pressed={mode === i} onClick={() => setMode(i)}
-          className="rounded-lg bg-card px-3 py-2 aria-pressed:font-semibold aria-pressed:text-level6-text">{label}</button>)}
+        <div className="flex flex-wrap gap-1.5">
+          {labels.map((label, i) => (
+            <Button key={i} type="button" variant={mode === i ? 'default' : 'outline'}
+              size="sm" aria-pressed={mode === i} onClick={() => setMode(i)}
+              className="h-auto min-h-9 whitespace-normal">
+              {label}
+            </Button>
+          ))}
+        </div>
+        <p className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+          <span className="size-4 rounded border border-border bg-background" aria-hidden />
+          <span className="-ms-2 size-4 rounded border border-border bg-card" aria-hidden />
+          {t('label.contrast_ratio')}
+          <bdi className="font-semibold tabular-nums text-foreground">{ratio.toFixed(2)}:1</bdi>
+        </p>
       </div>
-      <div className="overflow-x-auto py-2"><div style={{ width, height }}>{preview}</div></div>
+      <div className="flex min-h-0 min-w-0 items-center overflow-x-auto rounded-b-2xl border-t border-border bg-background px-2 py-4 md:rounded-b-none md:rounded-e-2xl md:border-s md:border-t-0">
+        <div className="mx-auto shrink-0" style={{ width, height }}>{preview}</div>
+      </div>
     </section>
   );
 }

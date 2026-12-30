@@ -226,7 +226,7 @@ function NoteRow({
       enabled={online}
       href={`/${l1Code}/${l2Code}/reader?noteId=${note.id}`}
       label={label}
-      className="flex min-h-0 min-w-0 flex-1 items-center gap-2 rounded-lg px-2 py-0.5 text-start transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="flex min-h-0 min-w-0 flex-1 items-center gap-2 rounded-lg px-2 py-0.5 text-start motion-safe:transition-colors motion-safe:ease-out hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-highlight-foreground"
     >
       <FileText
         aria-hidden="true"

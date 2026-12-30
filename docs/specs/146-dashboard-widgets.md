@@ -24,8 +24,11 @@
 ## Dashboard design refinement
 
 This amendment supersedes the earlier layout and interaction rules below.
-Use compact and standard headers (32 and 36), a compact borderless Customize control with a sliders icon and
-an accessible, visually hidden page title, and legible localized labels. Prioritize resuming and review on
+Use compact and standard widget headers (32 and 36), a compact borderless
+Customize control with a sliders icon and legible localized labels. On web,
+show the localized dashboard title as a compact visible heading beside
+Customize (approved 2026-12-29, SPEC-046 §4). Allow long titles to wrap.
+Keep the native page title visually hidden. Prioritize resuming and review on
 small screens. Keep pointer and keyboard paging. On touch, support swiping
 with dots for short collections and a position counter for longer ones.
 Saved Words shows the linked dictionary lemma and its short level badge when available, falling back to the saved form.

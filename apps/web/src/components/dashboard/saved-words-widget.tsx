@@ -153,7 +153,7 @@ function SavedWordsPage({ columns, words, doubled, allWords }: {
                 'saved',
               )
             }
-            className="flex min-h-0 min-w-0 items-center justify-between gap-1 overflow-hidden rounded-md border border-border bg-muted/40 px-1.5 text-xs font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="flex min-h-0 min-w-0 items-center justify-between gap-1 overflow-hidden rounded-md border border-border bg-muted/40 px-1.5 text-xs font-medium text-foreground motion-safe:transition-colors motion-safe:ease-out hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-highlight-foreground"
           >
             <span className="min-w-0 flex-1 text-start">
                 <bdi lang={l2.code} className="block truncate text-sm font-semibold">{head}</bdi>

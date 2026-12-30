@@ -1,6 +1,5 @@
 'use client';
 
-import type { CSSProperties } from 'react';
 import { useT } from '@/hooks/use-t';
 import { useLanguage } from '@/providers/language-provider';
 import { TokenSpan } from '@/components/token-span';
@@ -10,7 +9,7 @@ import { CollocationGroupGrid } from '@/components/dictionary/corpus/collocation
 import { renderInlineMarkdown } from '@/components/text-action-panels';
 import { levelBgClass, levelSubtleClass } from '@/lib/level-colors';
 import {
-  lightSemantic, darkSemantic, COLLOCATION_LAYOUT_SPECIMENS,
+  COLLOCATION_LAYOUT_SPECIMENS,
   VISUAL_TOKEN_SAMPLES,
   VISUAL_TRANSLATION_SAMPLES,
   type LemmatizedToken,
@@ -76,7 +75,7 @@ function TokenStateRow({
   selected?: boolean;
 }) {
   return (
-    <div className="rounded-lg border border-border p-3">
+    <div className="rounded-xl border border-border bg-card p-3">
       <h3 className="text-sm font-semibold">{label}</h3>
       <div className="mt-2 flex flex-wrap items-end gap-5">
         {VISUAL_TOKEN_SAMPLES.map((sample) => (
@@ -141,9 +140,9 @@ function TranslationStateRow({
   highlighted: boolean;
 }) {
   return (
-    <div className="rounded-lg border border-border p-3">
+    <div className="rounded-xl border border-border bg-card p-3">
       <h3 className="text-sm font-semibold">{label}</h3>
-      <div className="mt-2 grid gap-3 sm:grid-cols-3">
+      <div className="mt-2 grid gap-3 sm:grid-cols-3 md:grid-cols-1 xl:grid-cols-3">
         {VISUAL_TRANSLATION_SAMPLES.map((sample) => (
           <TranslationSpecimen
             key={sample.id}
@@ -158,7 +157,7 @@ function TranslationStateRow({
 
 function NoteBadgeRow({ label }: { label: string }) {
   return (
-    <div className="rounded-lg border border-border p-3">
+    <div className="rounded-xl border border-border bg-card p-3">
       <h3 className="text-sm font-semibold">{label}</h3>
       <div className="mt-2 flex flex-wrap items-center gap-5">
         {VISUAL_TOKEN_SAMPLES.map((sample, index) => (
@@ -179,7 +178,7 @@ function NoteBadgeRow({ label }: { label: string }) {
 
 function LevelBadgeRow({ label }: { label: string }) {
   return (
-    <div className="rounded-lg border border-border p-3">
+    <div className="rounded-xl border border-border bg-card p-3">
       <h3 className="text-sm font-semibold">{label}</h3>
       <div className="mt-3 space-y-3">
         <div className="flex flex-wrap items-center gap-2">
@@ -250,61 +249,59 @@ export function TextStatesSection() {
 
   return (
     <section aria-labelledby="design-text-states">
-      <h2 id="design-text-states" className="text-xl font-semibold">
+      <h2 id="design-text-states" className="text-xl font-bold">
         {t('label.text_states')}
       </h2>
       <div className="mt-4 space-y-3">
-        <div className="grid gap-3 lg:grid-cols-2">
+        <div className="grid gap-4 md:grid-cols-2">
           {(['light', 'dark'] as const).map(theme => (
-            <div key={theme} data-highlight-preview-theme={theme}
-              className="min-w-0 space-y-3 rounded-lg border border-border bg-background p-3 text-foreground"
-              style={Object.fromEntries(Object.entries(theme === 'dark' ? darkSemantic : lightSemantic)
-                .map(([key, value]) => [`--${key.replace(/[A-Z]/g, c => '-'+c.toLowerCase())}`, value])) as CSSProperties}>
+            <div key={theme} data-highlight-preview-theme={theme} data-web-theme={theme}
+              className="min-w-0 space-y-3 rounded-2xl border border-border bg-background p-3 text-foreground shadow-sm sm:p-4">
               <h3 className="text-base font-semibold">{t(theme === 'dark' ? 'setting.dark' : 'setting.light')}</h3>
-        <TokenStateRow
-          l1Code={l1.code}
-          label={t('label.tokenized_text_preview')}
-        />
-        <TokenStateRow
-          l1Code={l1.code}
-          label={t('label.saved_word_highlight')}
-          saved
-        />
-        <TokenStateRow
-          l1Code={l1.code}
-          label={t('label.key_term_highlight')}
-          highlighted
-        />
-        <TokenStateRow
-          l1Code={l1.code}
-          label={`${t('label.saved_word_highlight')} + ${t('label.key_term_highlight')}`}
-          saved
-          highlighted
-        />
-        <TokenStateRow
-          l1Code={l1.code}
-          label={t('label.selected_token')}
-          selected
-        />
-        <TranslationStateRow
-          label={t('label.muted_translation')}
-          highlighted={false}
-        />
-        <TranslationStateRow
-          label={t('label.translation_highlight')}
-          highlighted
-        />
-        <div className="rounded-lg border border-border p-3">
-          <h3 className="text-sm font-semibold">{t('title.playback')}</h3>
-          {VISUAL_TRANSLATION_SAMPLES.map(sample => (
-            <p key={sample.id} lang={sample.lang} dir={direction(sample.lang)}
-              data-reader-speech-range className="mt-1 text-base text-highlight-foreground">{sample.text}</p>
-          ))}
-        </div>
+              <TokenStateRow
+                l1Code={l1.code}
+                label={t('label.tokenized_text_preview')}
+              />
+              <TokenStateRow
+                l1Code={l1.code}
+                label={t('label.saved_word_highlight')}
+                saved
+              />
+              <TokenStateRow
+                l1Code={l1.code}
+                label={t('label.key_term_highlight')}
+                highlighted
+              />
+              <TokenStateRow
+                l1Code={l1.code}
+                label={`${t('label.saved_word_highlight')} + ${t('label.key_term_highlight')}`}
+                saved
+                highlighted
+              />
+              <TokenStateRow
+                l1Code={l1.code}
+                label={t('label.selected_token')}
+                selected
+              />
+              <TranslationStateRow
+                label={t('label.muted_translation')}
+                highlighted={false}
+              />
+              <TranslationStateRow
+                label={t('label.translation_highlight')}
+                highlighted
+              />
+              <div className="rounded-xl border border-border bg-card p-3">
+                <h3 className="text-sm font-semibold">{t('title.playback')}</h3>
+                {VISUAL_TRANSLATION_SAMPLES.map(sample => (
+                  <p key={sample.id} lang={sample.lang} dir={direction(sample.lang)}
+                    data-reader-speech-range className="mt-1 text-base text-highlight-foreground">{sample.text}</p>
+                ))}
+              </div>
             </div>
           ))}
         </div>
-        <div className="space-y-3 rounded-lg border border-border p-3">
+        <div className="space-y-3 rounded-xl border border-border bg-card p-3">
           <h3 className="font-semibold">{t('title.collocations')}</h3>
           <div className="flex flex-wrap items-start gap-4">
             {[350, 448].map(width => (

@@ -107,7 +107,7 @@ function AiChatWidgetContent({ size, scope }: Pick<DashboardWidgetProps, 'size'>
     <>
       <DashboardSavedPreview show={offline || error} />
       {error && !offline ? (
-        <button className="self-start px-2 text-xs text-primary" onClick={() => void refresh()} type="button">
+        <button className="self-start px-2 text-xs text-highlight-foreground" onClick={() => void refresh()} type="button">
           {t('action.retry')}
         </button>
       ) : null}
@@ -155,7 +155,7 @@ function ConversationRow({
       enabled={online}
       href={`/${l1Code}/${l2Code}/ai-chat/${conversation.id}`}
       label={label}
-      className="flex min-h-0 min-w-0 flex-1 items-center gap-2 rounded-lg px-2 py-0.5 transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="flex min-h-0 min-w-0 flex-1 items-center gap-2 rounded-lg px-2 py-0.5 motion-safe:transition-colors motion-safe:ease-out hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-highlight-foreground"
     >
       <ChatAvatar avatar={conversation.avatar} size={28} className="shrink-0" />
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">

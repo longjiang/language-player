@@ -25,8 +25,8 @@ export function WidgetSkeleton({
 
   return (
     <div
-      className={cn('flex min-h-0 flex-1 flex-col p-3', className)}
-      aria-hidden="true"
+      className={cn('flex min-h-0 min-w-0 flex-1 flex-col p-3', className)}
+      aria-busy="true"
     >
       <span className="sr-only">{t('msg.loading')}</span>
       {(variant === 'strip' || variant === 'grid') && (
@@ -43,7 +43,7 @@ export function WidgetSkeleton({
         <div className="flex flex-1 flex-col justify-center gap-2">
           <div className="h-3 w-3/4 motion-safe:animate-pulse rounded bg-muted" />
           <div className="h-3 w-1/2 motion-safe:animate-pulse rounded bg-muted" />
-          <div className="mt-1 h-6 w-24 motion-safe:animate-pulse rounded-md bg-muted" />
+          <div className="mt-1 h-6 w-24 max-w-full motion-safe:animate-pulse rounded-md bg-muted" />
         </div>
       )}
     </div>

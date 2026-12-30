@@ -1,9 +1,11 @@
 'use client';
 
+import { coverImage, PlayCue } from '@/components/ui/media-preview';
+
 import { useCallback } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
-import { Clock, Play } from 'lucide-react';
+import { Clock } from 'lucide-react';
 import { useLanguage } from '@/providers/language-provider';
 import { dashboardCaption } from '@langplayer/shared';
 import { useT } from '@/hooks/use-t';
@@ -169,7 +171,7 @@ function WatchTile({ item, href, online, persist, preferSaved }: {
           } catch { /* storage unavailable */ }
         }
       }}
-      className="group/tile flex min-w-0 flex-col gap-1 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="group/tile flex min-w-0 flex-col gap-1 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-highlight-foreground"
     >
       <span className="relative flex aspect-video w-full items-center justify-center overflow-hidden rounded-lg bg-muted">
       <DashboardPreviewImage
@@ -177,14 +179,9 @@ function WatchTile({ item, href, online, persist, preferSaved }: {
         src={youtubeThumbnail(item.youtube_id)}
         persist={persist}
         preferSaved={preferSaved}
-        className="h-full w-full object-cover transition-transform duration-300 group-hover/tile:scale-105"
+        className={coverImage}
       />
-      <span className="absolute inset-0 flex items-center justify-center bg-foreground/0 transition-colors group-hover/tile:bg-foreground/20">
-        <Play
-          aria-hidden="true"
-          className="h-7 w-7 fill-background text-background opacity-0 transition-opacity group-hover/tile:opacity-100"
-        />
-      </span>
+      <PlayCue small />
       <VideoDurationBadge duration={item.duration} />
       {item.progressPct != null && (
         <span

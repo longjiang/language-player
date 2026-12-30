@@ -1,5 +1,7 @@
 'use client';
 
+import { coverImage } from '@/components/ui/media-preview';
+
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
@@ -373,7 +375,7 @@ function BookTile({ card, shelfHref, online, persist, preferSaved, maxHeight }: 
           window.sessionStorage.removeItem('lp:epub:closed');
         } catch { /* private mode */ }
       }}
-      className="group/tile relative flex w-full min-w-0 flex-col gap-1 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="group/tile relative flex w-full min-w-0 flex-col gap-1 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-highlight-foreground"
     >
       <div className="relative aspect-[2/3] w-full overflow-hidden rounded-md border border-border bg-muted shadow-sm">
         <BookCover coverUrl={card.coverUrl} coverFileId={card.coverFileId} title={card.title}
@@ -436,7 +438,7 @@ function BookCover({
           <BookOpen aria-hidden="true" className="h-5 w-5 text-muted-foreground" />
         </span>
       )}
-      className="h-full w-full object-cover transition-transform duration-300 group-hover/tile:scale-105"
+      className={coverImage}
     />
   );
 }

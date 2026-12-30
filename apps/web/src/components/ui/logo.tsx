@@ -65,6 +65,7 @@ export function Logo({
     return (
       <Link
         href={linkHref}
+        aria-label={t('title.app_name')}
         className={`flex items-center gap-2 ${className}`}
       >
         {logoContent}

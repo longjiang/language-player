@@ -1,7 +1,8 @@
 'use client';
 
+import { PageLoading, PageError } from '@/components/ui/page-state';
+
 import { useEffect, useState } from 'react';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
 import { useLanguage } from '@/providers/language-provider';
@@ -10,7 +11,10 @@ import { baseCode } from '@/lib/language-data';
 import { PYTHON_API_URL } from '@/lib/api-url';
 import { authenticatedFetch } from '@/lib/authenticated-fetch';
 import { youtubeThumbnail } from '@/lib/video-service';
-import { Loader2, AlertCircle, Clock, Play } from 'lucide-react';
+import { PageHeading } from '@/components/ui/page-heading';
+import { coverImage, PlayCue } from '@/components/ui/media-preview';
+import { feedback, focusRing, panel } from '@/components/ui/presentation';
+import { Clock } from 'lucide-react';
 
 interface WatchHistoryItem {
   id: number;
@@ -114,7 +118,7 @@ export default function WatchHistoryPage() {
       });
 
     return () => { cancelled = true; };
-  }, [userId, token, l2.code, sessionStatus]);
+  }, [userId, token, l2.code, sessionStatus, t]);
 
   // Opening a video from watch history must NOT load the whole history into
   // the queue (that's the load-grid-into-queue rule, which doesn't apply here).
@@ -125,23 +129,14 @@ export default function WatchHistoryPage() {
   };
 
   return (
-    <div className="mx-auto max-w-4xl px-4 py-8">
-      <h1 className="mb-6 text-3xl font-bold">{t('title.watch_history')}</h1>
+    <div className="lp-workspace mx-auto max-w-4xl px-4 py-8">
+      <PageHeading icon={Clock}>{t('title.watch_history')}</PageHeading>
 
       {/* Loading */}
-      {loading && (
-        <div className="flex justify-center py-16">
-          <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-        </div>
-      )}
+      {loading && <PageLoading />}
 
       {/* Error */}
-      {error && (
-        <div className="flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700 dark:border-red-800 dark:bg-red-950 dark:text-red-300">
-          <AlertCircle className="h-4 w-4 flex-shrink-0" />
-          {error}
-        </div>
-      )}
+      {error && <PageError>{error}</PageError>}
 
       {/* Empty */}
       {!loading && !error && items.length === 0 && (
@@ -153,7 +148,7 @@ export default function WatchHistoryPage() {
 
       {/* List */}
       {!loading && !error && items.length > 0 && (
-        <div className="space-y-1">
+        <div className={`divide-y divide-border p-1.5 ${panel}`}>
           {items.map((item, idx) => {
             const progressPct = formatProgress(item.last_position, item.duration);
 
@@ -161,22 +156,20 @@ export default function WatchHistoryPage() {
               <button
                 key={`${item.id}-${idx}`}
                 onClick={() => handlePlay(item)}
-                className="flex w-full items-center gap-4 rounded-lg px-4 py-3 text-left transition-colors hover:bg-muted/50 group"
+                className={`group/tile flex w-full items-center gap-3 rounded-xl p-2 text-start hover:bg-muted sm:gap-4 sm:p-3 ${feedback} ${focusRing}`}
               >
                 {/* Thumbnail */}
-                <div className="relative h-16 w-28 flex-shrink-0 overflow-hidden rounded bg-muted">
+                <div className="relative aspect-video w-24 shrink-0 overflow-hidden rounded-lg bg-muted sm:w-36">
                   <img
                     src={youtubeThumbnail(item.youtube_id)}
                     alt=""
-                    className="h-full w-full object-cover group-hover:opacity-90 transition-opacity"
+                    className={coverImage}
                     loading="lazy"
                   />
-                  <div className="absolute inset-0 flex items-center justify-center bg-black/0 group-hover:bg-black/20 transition-colors">
-                    <Play className="h-6 w-6 text-white opacity-0 group-hover:opacity-100 transition-opacity" />
-                  </div>
+                  <PlayCue small />
                   {/* Progress bar */}
                   {item.last_position != null && item.last_position > 0 && item.duration && (
-                    <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-white/30">
+                    <div className="absolute bottom-0 left-0 right-0 h-1 bg-primary-foreground/40">
                       <div
                         className="h-full bg-primary"
                         style={{ width: `${Math.min((item.last_position / item.duration) * 100, 100)}%` }}
@@ -187,10 +180,10 @@ export default function WatchHistoryPage() {
 
                 {/* Info */}
                 <div className="min-w-0 flex-1">
-                  <h3 className="font-medium text-sm line-clamp-2 group-hover:text-primary transition-colors">
+                  <h3 lang={l2.code} dir="auto" className="line-clamp-2 text-sm font-semibold group-hover/tile:text-highlight-foreground motion-safe:transition-colors sm:text-base">
                     {item.title ?? t('label.untitled_video')}
                   </h3>
-                  <div className="mt-1 flex items-center gap-3 text-xs text-muted-foreground">
+                  <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
                     {item.duration && (
                       <span className="flex items-center gap-1">
                         <Clock className="h-3 w-3" />
@@ -201,7 +194,7 @@ export default function WatchHistoryPage() {
                       <span>{formatDate(item.date)}</span>
                     )}
                     {progressPct && (
-                      <span className="text-primary font-medium">{t('msg.watched_progress', { pct: progressPct })}</span>
+                      <span className="text-highlight-foreground font-medium">{t('msg.watched_progress', { pct: progressPct })}</span>
                     )}
                   </div>
                 </div>
