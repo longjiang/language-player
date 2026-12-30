@@ -179,9 +179,9 @@ export function EpubUpload({
             }
           }}
           className={`
-            flex h-full min-h-0 w-full flex-1 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-lg border-2 border-dashed px-2 py-1.5 text-center transition-all hover:border-primary/60 hover:bg-primary/5
-            focus:outline-none focus-visible:ring-2 focus-visible:ring-primary
-            ${dragOver ? 'border-primary bg-primary/5' : 'border-muted-foreground/30'}
+            flex h-full min-h-0 w-full flex-1 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-lg border-2 border-dashed px-2 py-1.5 text-center motion-safe:transition-colors hover:border-highlight-foreground hover:bg-primary/5
+            focus:outline-none focus-visible:ring-2 focus-visible:ring-highlight-foreground
+            ${dragOver ? 'border-highlight-foreground bg-highlight/30' : 'border-muted-foreground/80 bg-card'}
           `}
         >
           <Button
@@ -228,12 +228,12 @@ export function EpubUpload({
             }
           }}
           className={`
-            flex aspect-[2/3] w-full cursor-pointer hover:border-primary/60 hover:bg-primary/5 flex-col items-center justify-center gap-2 rounded-md border-2 border-dashed p-3 text-center transition-all
-            focus:outline-none focus-visible:ring-2 focus-visible:ring-primary
-            ${dragOver ? 'border-primary bg-primary/5' : 'border-muted-foreground/30'}
+            flex aspect-[2/3] w-full cursor-pointer hover:border-highlight-foreground hover:bg-primary/5 flex-col items-center justify-center gap-2 rounded-md border-2 border-dashed p-3 text-center motion-safe:transition-colors
+            focus:outline-none focus-visible:ring-2 focus-visible:ring-highlight-foreground
+            ${dragOver ? 'border-highlight-foreground bg-highlight/30' : 'border-muted-foreground/80 bg-card'}
           `}
         >
-          <Upload aria-hidden="true" className="h-6 w-6 text-primary" />
+          <Upload aria-hidden="true" className="h-6 w-6 text-highlight-foreground" />
           <p className="text-sm font-semibold">
             {t('msg.drop_epub_here')}
           </p>
@@ -269,12 +269,12 @@ export function EpubUpload({
         onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
         onDragLeave={() => setDragOver(false)}
         className={`
-          w-full max-w-lg rounded-xl border-2 border-dashed text-center transition-all
+          w-full max-w-lg rounded-xl border-2 border-dashed text-center motion-safe:transition-colors
           ${compact ? 'p-6' : 'p-10'}
-          ${dragOver ? 'border-primary bg-primary/5' : 'border-muted-foreground/30'}
+          ${dragOver ? 'border-highlight-foreground bg-highlight/30' : 'border-muted-foreground/80 bg-card'}
         `}
       >
-        <Upload className={`mx-auto mb-3 text-muted-foreground/40 ${compact ? 'h-8 w-8' : 'h-12 w-12'}`} />
+        <Upload className={`mx-auto mb-3 text-highlight-foreground ${compact ? 'h-8 w-8' : 'h-12 w-12'}`} />
         <p className="mb-2 text-sm text-muted-foreground">
           {t('msg.drop_epub_here')}
         </p>

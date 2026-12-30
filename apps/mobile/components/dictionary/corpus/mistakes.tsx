@@ -51,7 +51,7 @@ export function Mistakes({ word, highlightTerms = [] }: MistakesProps) {
         {data.mistakes.map((mistake, index) => (
           <View key={index} className="rounded-lg border border-border bg-muted/30 p-3">
             {mistake.leftContext && (
-              <Text className="mb-1 text-xs text-muted-foreground/70">{mistake.leftContext}</Text>
+              <Text className="mb-1 text-xs text-muted-foreground">{mistake.leftContext}</Text>
             )}
             <TokenizedText ctx={{source:makeMobileSnippet('corpus')}}
               text={`${mistake.left ?? ''}${word}${mistake.right ?? ''}`}
@@ -60,12 +60,12 @@ export function Mistakes({ word, highlightTerms = [] }: MistakesProps) {
               highlightTerms={[word, ...highlightTerms]}
             />
             {mistake.rightContext && (
-              <Text className="mt-1 text-xs text-muted-foreground/70">{mistake.rightContext}</Text>
+              <Text className="mt-1 text-xs text-muted-foreground">{mistake.rightContext}</Text>
             )}
             {mistake.errorType || mistake.proficiency || mistake.country ? (
               <View className="mt-1.5 flex-row flex-wrap items-center gap-2">
                 {mistake.errorType ? (
-                  <Text className="rounded bg-primary/10 px-1.5 py-0.5 text-[10px] text-primary">
+                  <Text className="rounded bg-primary/10 px-1.5 py-0.5 text-[10px] text-highlight-foreground">
                     {mistake.errorType}
                   </Text>
                 ) : null}
@@ -73,7 +73,7 @@ export function Mistakes({ word, highlightTerms = [] }: MistakesProps) {
                   <Text className="text-[10px] text-muted-foreground">{mistake.proficiency}</Text>
                 ) : null}
                 {mistake.country?.name ? (
-                  <Text className="text-[10px] text-muted-foreground/70">{mistake.country.name}</Text>
+                  <Text className="text-[10px] text-muted-foreground">{mistake.country.name}</Text>
                 ) : null}
               </View>
             ) : null}

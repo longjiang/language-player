@@ -60,11 +60,12 @@ export function ReaderHeadingToc({ headings, activeIndex, onSelect }: ReaderHead
           <button
             key={`${h.blockIndex}-${i}`}
             onClick={() => onSelect(h)}
-            className={`block w-full text-left rounded px-3 py-1.5 text-sm transition-colors hover:bg-muted ${
+            aria-current={isCurrent ? 'location' : undefined}
+            className={`block w-full text-left rounded px-3 py-1.5 text-sm motion-safe:transition-colors hover:bg-muted focus-visible:outline-highlight-foreground ${
               isCurrent
-                ? 'bg-primary/10 text-primary font-medium'
+                ? 'bg-muted font-semibold text-highlight-foreground ring-1 ring-inset ring-highlight-foreground'
                 : isActive
-                  ? 'text-primary/80'
+                  ? 'text-highlight-foreground'
                   : 'text-foreground'
             }`}
             style={{ paddingLeft: `${12 + Math.max(0, h.depth - 1) * 16}px` }}
@@ -105,7 +106,7 @@ export function ReaderSiteNavigation({
               key={`${item.text}-${i}`}
               type="button"
               onClick={() => onSelect(item)}
-              className="block w-full rounded px-3 py-1.5 text-left text-sm text-primary underline-offset-2 hover:bg-muted hover:underline"
+              className="block w-full rounded px-3 py-1.5 text-left text-sm text-highlight-foreground underline-offset-2 hover:bg-muted hover:underline"
               style={style}
             >
               {item.text}

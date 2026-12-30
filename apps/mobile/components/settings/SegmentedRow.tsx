@@ -1,3 +1,4 @@
+import { segment, segmentLabel } from '@/components/ui/presentation';
 import React from 'react';
 import { View, Text } from 'react-native';
 import { Pressable } from '@/components/ui/pressable';
@@ -25,10 +26,10 @@ export function SegmentedRow<T extends string>({
           accessibilityRole="button"
           accessibilityState={{ selected: value === opt }}
           onPress={() => onChange(opt)}
-          className={`min-h-11 min-w-16 flex-1 items-center justify-center gap-1 rounded-lg border px-1 py-2 ${value === opt ? 'border-highlight-foreground/50 bg-card' : 'border-transparent'}`}
+          className={`min-h-11 min-w-16 flex-1 items-center justify-center gap-1 rounded-lg px-1 py-2 ${segment(value === opt)}`}
         >
           {renderIcon?.(opt, value === opt)}
-          <Text className={`text-center text-sm font-semibold ${value === opt ? 'text-highlight-foreground' : 'text-muted-foreground'}`}>
+          <Text className={`text-center text-sm ${segmentLabel(value === opt)}`}>
             {renderLabel(opt)}
           </Text>
         </Pressable>

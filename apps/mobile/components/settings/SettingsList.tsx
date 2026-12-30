@@ -181,7 +181,7 @@ export function SettingsList({
                     accessibilityRole="button"
                     accessibilityState={{ selected: isSelected }}
                     className={cn('min-h-11 flex-row items-center gap-2.5 rounded-xl px-2 py-3 active:bg-muted',
-                      isSelected && 'bg-highlight/50')}
+                      'border border-transparent', isSelected && 'border-highlight-foreground bg-muted')}
                   >
                     <Icon size={18} color={isSelected ? colors.highlightForeground : colors.mutedForeground} />
                     <View className="min-w-0 flex-1 items-start">

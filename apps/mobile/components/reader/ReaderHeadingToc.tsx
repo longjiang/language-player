@@ -73,7 +73,8 @@ export function ReaderHeadingToc({
           <Pressable
             key={`${h.blockIndex}-${i}`}
             onPress={() => onSelect(h)}
-            className={`px-3 py-1.5 active:bg-muted ${isCurrent ? 'bg-primary/10' : ''}`}
+            accessibilityState={{ selected: isCurrent }}
+            className={`rounded border px-3 py-1.5 active:bg-muted ${isCurrent ? 'bg-muted border-highlight-foreground' : 'border-transparent'}`}
             style={{ paddingLeft: 12 + Math.max(0, h.depth - 1) * 16 }}
             accessibilityRole="button"
           >
@@ -81,9 +82,9 @@ export function ReaderHeadingToc({
               numberOfLines={1}
               className={`text-sm ${
                 isCurrent
-                  ? 'font-medium text-primary'
+                  ? 'font-semibold text-highlight-foreground'
                   : isActive
-                    ? 'text-primary/80'
+                    ? 'text-highlight-foreground'
                     : 'text-foreground'
               }`}
             >
@@ -108,7 +109,7 @@ export function ReaderHeadingToc({
             >
               <Text
                 numberOfLines={2}
-                className={item.href ? 'text-sm text-primary' : 'text-sm text-foreground'}
+                className={item.href ? 'text-sm text-highlight-foreground' : 'text-sm text-foreground'}
               >
                 {item.text}
               </Text>

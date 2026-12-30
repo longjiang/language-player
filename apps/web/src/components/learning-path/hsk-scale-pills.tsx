@@ -1,5 +1,6 @@
 'use client';
 
+import { segment } from '@/components/ui/presentation';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import {
   LEARNING_PATH_SCALES,
@@ -41,11 +42,7 @@ export function HskScalePills({ value }: { value: LearningPathScale }) {
             role="radio"
             aria-checked={active}
             onClick={() => setScale(scale)}
-            className={`rounded-full px-3 py-1 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-              active
-                ? 'bg-background text-foreground shadow-sm'
-                : 'text-muted-foreground hover:text-foreground'
-            }`}
+            className={`rounded-full px-3 py-1 text-sm ${segment(active)}`}
           >
             HSK {scale}
           </button>

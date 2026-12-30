@@ -60,7 +60,7 @@ export function Mistakes({ word, highlightForms = [], highlightEntryIds = [] }: 
           return (
             <li key={`${mistake.text}-${index}`}>
               {mistake.leftContext ? (
-                <p className="text-xs text-muted-foreground/70">{mistake.leftContext}</p>
+                <p className="text-xs text-muted-foreground">{mistake.leftContext}</p>
               ) : null}
               <p lang="zh-Hans" className="mt-1 text-sm leading-relaxed">
                 <TokenizedText
@@ -75,7 +75,7 @@ export function Mistakes({ word, highlightForms = [], highlightEntryIds = [] }: 
                 />
               </p>
               {mistake.rightContext ? (
-                <p className="mt-1 text-xs text-muted-foreground/70">{mistake.rightContext}</p>
+                <p className="mt-1 text-xs text-muted-foreground">{mistake.rightContext}</p>
               ) : null}
               {hasDescription ? (
                 <p className="mt-2 text-xs text-muted-foreground">

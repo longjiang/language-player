@@ -160,7 +160,7 @@ function RelatedWordCard({
     return (
       <div ref={sentinelRef} className="rounded-lg border bg-card p-3 text-sm shadow-sm">
         <div className="flex items-center gap-2">
-          <span className="text-lg font-bold text-muted-foreground/60">{text}</span>
+          <span className="text-lg font-bold text-muted-foreground">{text}</span>
           <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
         </div>
       </div>

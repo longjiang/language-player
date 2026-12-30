@@ -722,7 +722,7 @@ export function DictionaryPopup({
                   {choices.map(({ key, label }) => (
                     <button type="button" key={key} ref={key === active.key ? activeChip : undefined}
                       aria-pressed={key === active.key} title={label}
-                      className="max-w-full shrink-0 truncate whitespace-nowrap rounded-md bg-muted px-3 py-2 text-sm text-muted-foreground aria-pressed:bg-highlight aria-pressed:text-highlight-foreground"
+                      className="max-w-full shrink-0 truncate whitespace-nowrap rounded-md border border-transparent bg-muted px-3 py-2 text-sm text-muted-foreground aria-pressed:border-highlight-foreground aria-pressed:bg-card aria-pressed:font-semibold aria-pressed:text-highlight-foreground focus-visible:outline-dashed focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-foreground"
                       onClick={() => setActiveKey(key)}>{label}</button>
                   ))}
                 </div>

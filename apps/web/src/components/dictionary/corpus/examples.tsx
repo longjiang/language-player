@@ -121,13 +121,13 @@ export function CorpusExamples({ word, l2Code, l1Code = 'en', corpname = null, h
                   />
                 </p>
                 {translations[index] ? (
-                  <p lang={baseCode(l1Code)} className="mt-1 text-xs leading-relaxed text-muted-foreground/70">
+                  <p lang={baseCode(l1Code)} className="mt-1 text-xs leading-relaxed text-muted-foreground">
                     {renderInlineMarkdown(translations[index]!, { markBold: true })}
                   </p>
                 ) : null}
               </TextActionMenu>
               {example.ref ? (
-                <p className="mt-1 text-xs text-muted-foreground/70">{example.ref}</p>
+                <p className="mt-1 text-xs text-muted-foreground">{example.ref}</p>
               ) : null}
             </li>
           );

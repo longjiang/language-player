@@ -251,7 +251,7 @@ function ReviewTranslationMarkdown({ text }: { text: string }) {
     <Text className="text-xs leading-relaxed text-muted-foreground">
       {parts.map((part, i) =>
         part.startsWith('**') && part.endsWith('**') && part.length > 4 ? (
-          <Text key={i} className="font-semibold text-primary">
+          <Text key={i} className="font-semibold text-highlight-foreground">
             <FootnoteRuns text={part.slice(2, -2)} />
           </Text>
         ) : (

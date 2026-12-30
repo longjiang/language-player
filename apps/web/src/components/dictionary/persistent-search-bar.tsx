@@ -201,7 +201,7 @@ export function PersistentSearchBar() {
           onBlur={closeSuggestions}
           aria-label={placeholder}
           placeholder={isDetailPage && detailHead ? detailHead : placeholder}
-          className="h-10 w-full rounded-lg border border-border bg-background text-sm placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+          className="h-10"
         />
 
         {/* Autocomplete dropdown — reuses WordList + DictionaryEntryCard (compact) */}

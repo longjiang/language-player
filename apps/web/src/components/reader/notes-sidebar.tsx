@@ -118,27 +118,28 @@ export function NotesSidebar({
           <div
             key={note.id}
             className={cn(
-              'group flex w-full items-start gap-2 rounded-md px-3 py-2 text-left text-sm transition-colors cursor-pointer',
+              'flex w-full items-center rounded-md pe-1 text-start text-sm motion-safe:transition-colors',
               'hover:bg-muted',
-              currentNoteId === note.id && 'bg-primary/10 text-primary font-medium',
+              currentNoteId === note.id && 'bg-muted text-highlight-foreground font-semibold ring-1 ring-inset ring-highlight-foreground',
             )}
-            onClick={() => onSelectNote(note.id)}
           >
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-1.5">
+            <button type="button" aria-current={currentNoteId === note.id || undefined}
+              onClick={() => onSelectNote(note.id)}
+              className="min-w-0 flex-1 rounded px-3 py-2 text-start focus-visible:outline-highlight-foreground">
+              <span className="flex items-center gap-1.5">
                 <span className="truncate">{note.title || t('msg.untitled_note')}</span>
                 {importedNoteIds?.has(note.id) && (
-                  <span className="flex-shrink-0 rounded-full bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium leading-none text-primary">
+                  <span className="flex-shrink-0 rounded-full bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium leading-none text-highlight-foreground">
                     {t('label.imported')}
                   </span>
                 )}
-              </div>
+              </span>
               {note.created_on && (
-                <div className="text-xs text-muted-foreground">
+                <span className="block text-xs text-muted-foreground">
                   {new Date(note.created_on).toLocaleDateString()}
-                </div>
+                </span>
               )}
-            </div>
+            </button>
             <button
               onClick={(e) => {
                 e.stopPropagation();
@@ -146,7 +147,7 @@ export function NotesSidebar({
                 setMenuPos({ top: rect.bottom + 4, right: window.innerWidth - rect.right });
                 setMenuOpen(menuOpen === note.id ? null : note.id);
               }}
-              className="flex-shrink-0 rounded p-0.5 text-muted-foreground opacity-0 group-hover:opacity-100 hover:text-foreground hover:bg-muted transition-all"
+              className="flex-shrink-0 rounded p-2 text-muted-foreground hover:text-foreground hover:bg-muted focus-visible:outline-highlight-foreground motion-safe:transition-colors"
               title={t('action.more')}
             >
               <MoreHorizontal className="h-3.5 w-3.5" />

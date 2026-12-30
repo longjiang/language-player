@@ -69,11 +69,11 @@ export function SpellCharInput({
           return (
             <div
               key={i}
-              className={`flex h-11 w-10 items-center justify-center rounded-lg border text-lg font-medium transition-colors ${
-                isActive ? 'border-primary ring-2 ring-primary/30' : 'border-border'
+              className={`flex h-11 w-10 items-center justify-center rounded-lg text-lg font-medium transition-colors ${
+                isActive ? 'border-2 border-highlight-foreground' : 'border border-muted-foreground/80'
               }`}
             >
-              <span className={ch ? 'text-foreground' : placeholder ? 'text-muted-foreground/50' : ''}>{ch || placeholder}</span>
+              <span className={ch ? 'text-foreground' : placeholder ? 'text-muted-foreground' : ''}>{ch || placeholder}</span>
             </div>
           );
         })}

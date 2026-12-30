@@ -86,8 +86,9 @@ export function NotesSidebar({
               </View>
             ) : (
               <Pressable
+                accessibilityState={{ selected: currentNoteId === n.id }}
                 onPress={() => onSelectNote(n.id)}
-                className={`flex-row items-center gap-2 px-3 py-2 active:bg-muted ${currentNoteId === n.id ? 'bg-primary/10' : ''}`}
+                className={`flex-row items-center gap-2 rounded-md border px-3 py-2 active:bg-muted ${currentNoteId === n.id ? 'bg-muted border-highlight-foreground' : 'border-transparent'}`}
               >
                 {n._syncStatus === 'synced' ? (
                   <Check size={14} color={ICON_PRIMARY} />
@@ -98,12 +99,12 @@ export function NotesSidebar({
                 )}
                 <View className="flex-1">
                   <View className="flex-row items-center gap-1.5">
-                    <Text className={`flex-shrink text-sm ${currentNoteId === n.id ? 'font-medium text-primary' : 'text-foreground'}`} numberOfLines={1}>
+                    <Text className={`flex-shrink text-sm ${currentNoteId === n.id ? 'font-semibold text-highlight-foreground' : 'text-foreground'}`} numberOfLines={1}>
                       {n.title ?? t('msg.untitled_note')}
                     </Text>
                     {importedNoteIds?.has(n.id) && (
                       <View className="rounded-full bg-primary/10 px-1.5 py-0.5">
-                        <Text className="text-[10px] font-medium leading-tight text-primary">
+                        <Text className="text-[10px] font-medium leading-tight text-highlight-foreground">
                           {t('label.imported')}
                         </Text>
                       </View>

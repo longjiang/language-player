@@ -164,7 +164,7 @@ export function Collocations({ word, l2Code, l1Code = 'en', corpname = null, hig
                           highlightEntryIds={highlightEntryIds}
                         />
                         {translation ? (
-                          <p dir={getLanguageDirection(l1Code)} className="mt-0.5 break-words text-xs leading-relaxed text-muted-foreground/70">
+                          <p dir={getLanguageDirection(l1Code)} className="mt-0.5 break-words text-xs leading-relaxed text-muted-foreground">
                             {renderInlineMarkdown(translation, { markBold: true })}
                           </p>
                         ) : null}
@@ -177,7 +177,7 @@ export function Collocations({ word, l2Code, l1Code = 'en', corpname = null, hig
                 <button
                   type="button"
                   onClick={() => toggleExpanded(gramrelIndex)}
-                  className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-primary transition-colors hover:underline"
+                  className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-highlight-foreground transition-colors hover:underline"
                 >
                   {isExpanded ? (
                     <>

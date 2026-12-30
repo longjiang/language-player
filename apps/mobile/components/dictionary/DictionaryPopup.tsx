@@ -847,7 +847,7 @@ function OpenDictionaryPopup({
                               if (key === active.key) revealEntryChip();
                             }}
                             onPress={() => setActiveKey(key)}
-                            className={key === active.key ? 'max-w-[240px] shrink-0 rounded-lg bg-highlight px-3 py-2' : 'max-w-[240px] shrink-0 rounded-lg bg-muted px-3 py-2'}>
+                            className={key === active.key ? 'max-w-[240px] shrink-0 rounded-lg border border-highlight-foreground bg-card px-3 py-2 active:bg-muted' : 'max-w-[240px] shrink-0 rounded-lg border border-transparent bg-muted px-3 py-2 active:bg-card'}>
                             <Text numberOfLines={1} className={key === active.key ? 'text-sm font-medium text-highlight-foreground' : 'text-sm text-muted-foreground'}>{label}</Text>
                           </Pressable>
                         ))}

@@ -507,6 +507,7 @@ function selectionPairs(platform: VisualStatePlatform): VisualStatePair[] {
   const picker = platform === 'web' ? 'language-picker-narrow' : 'LanguagePickerNarrow';
   const pairs: [string, string, VisualColorLayer, keyof SemanticColors, ContrastTextKind][] = [
     ['segment', 'Selected segment', token('highlightForeground'), 'card', 'normal'],
+    ['field', 'Field and button edge', tokenWithAlpha('mutedForeground', 0.8, 'border-muted-foreground/80'), 'background', 'non-text'],
     ['edge', 'Selection edge', token('highlightForeground'), 'muted', 'non-text'],
     ['focus', 'Focus on canvas', token('highlightForeground'), 'background', 'non-text'],
     ['inactive', 'Inactive label', token('mutedForeground'), 'muted', 'normal'],
@@ -516,12 +517,21 @@ function selectionPairs(platform: VisualStatePlatform): VisualStatePair[] {
       asClass: 'text-foreground dark:text-background',
     }, 'accent', 'normal'],
   ];
-  return pairs.map(([id, label, foreground, surface, textSize]) => ({
+  const result = pairs.map<VisualStatePair>(([id, label, foreground, surface, textSize]) => ({
     id: `selection-${id}-${platform}`, label, platform, textSize, foreground,
     state: 'control-interaction',
     background: token(surface, `bg-${surface}`),
-    sources: [`${root}/ui/presentation.ts`, `${root}/${picker}.tsx`],
+    sources: [`${root}/ui/presentation.ts`, id === 'field' ? `${root}/ui/button.tsx` : `${root}/${picker}.tsx`],
   }));
+  result.push({
+    id: `destructive-button-${platform}`, label: 'Destructive button', platform,
+    state: 'control-interaction', textSize: 'normal',
+    foreground: token('destructiveForeground', 'text-destructive-foreground'),
+    background: { color: { kind: 'token', token: 'foreground', darkToken: 'background' }, alpha: 0.2, asClass: 'bg-destructive' },
+    surface: token('destructive'),
+    sources: [`${root}/ui/button.tsx`],
+  });
+  return result;
 }
 
 function interactionPairs(platform: VisualStatePlatform): VisualStatePair[] {

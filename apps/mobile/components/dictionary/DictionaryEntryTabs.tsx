@@ -13,7 +13,7 @@ import { InflectionTable } from '@/components/InflectionTable';
 import { AiExplanation } from '@/components/dictionary/AiExplanation';
 import { CorpusPanel } from '@/components/dictionary/corpus/corpus-panel';
 import { ExternalSearch } from '@/components/dictionary/ExternalSearch';
-import { ICON_MUTED } from '@/lib/theme-colors';
+import { usePalette } from '@/hooks/use-palette';
 
 interface DictionaryEntryTabsProps {
   initialExplanation?: string;
@@ -77,6 +77,7 @@ export function DictionaryEntryTabs({
   keyboardAwareParent,
 }: DictionaryEntryTabsProps) {
   const t = useT();
+  const colors = usePalette();
   const { l1Lang, l2Lang } = useLanguage();
   const effectiveL1 = l1Code ?? l1Lang.code;
   const isControlled = controlledTab !== undefined;
@@ -106,9 +107,9 @@ export function DictionaryEntryTabs({
     loading: formsLoading,
   } = useInflectedSearchTerms(tab === 'context' ? null : entry ?? null, l2Code);
 
-  const contextTab = { key: 'context', label: t('review.context_label'), icon: () => <BookOpen size={14} color={ICON_MUTED} /> };
-  const externalTab = { key: 'external', label: t('action.external_search'), icon: () => <Globe size={14} color={ICON_MUTED} /> };
-  const explainTab = { key: 'deepseek', label: t('action.explain'), icon: () => <Sparkles size={14} color={ICON_MUTED} /> };
+  const contextTab = { key: 'context', label: t('review.context_label'), icon: () => <BookOpen size={14} color={colors.mutedForeground} /> };
+  const externalTab = { key: 'external', label: t('action.external_search'), icon: () => <Globe size={14} color={colors.mutedForeground} /> };
+  const explainTab = { key: 'deepseek', label: t('action.explain'), icon: () => <Sparkles size={14} color={colors.mutedForeground} /> };
   if (!entry) {
     const tabs = [...(contextPanel ? [contextTab] : []), ...(fallbackTerm ? [explainTab, externalTab] : [])];
     const selected = tabs.some(item => item.key === tab) ? tab : tabs[0]?.key;
@@ -135,21 +136,21 @@ export function DictionaryEntryTabs({
   // verb-only grid, a known noun/adjective entry has no table to show.
   const hasInflections =
     isInflectable(l2Code) && !impliesNoInflection(l2Code, entry.part_of_speech);
-  const inflectionsTab = { key: 'inflections', label: t('title.conjugations'), icon: () => <Binary size={14} color={ICON_MUTED} /> };
-  const corpusTab = { key: 'corpus', label: t('title.corpus'), icon: () => <Library size={14} color={ICON_MUTED} /> };
+  const inflectionsTab = { key: 'inflections', label: t('title.conjugations'), icon: () => <Binary size={14} color={colors.mutedForeground} /> };
+  const corpusTab = { key: 'corpus', label: t('title.corpus'), icon: () => <Library size={14} color={colors.mutedForeground} /> };
 
   const tabs = showDefinitionTab
     ? [
-        { key: 'word', label: t('title.dictionary'), icon: () => <BookOpen size={14} color={ICON_MUTED} /> },
-        { key: 'examples', label: embedded ? t('label.videos') : t('title.examples_from_videos'), icon: () => <Film size={14} color={ICON_MUTED} /> },
-        { key: 'deepseek', label: embedded ? t('action.explain') : t('action.let_ai_explain'), icon: () => <Sparkles size={14} color={ICON_MUTED} /> },
+        { key: 'word', label: t('title.dictionary'), icon: () => <BookOpen size={14} color={colors.mutedForeground} /> },
+        { key: 'examples', label: embedded ? t('label.videos') : t('title.examples_from_videos'), icon: () => <Film size={14} color={colors.mutedForeground} /> },
+        { key: 'deepseek', label: embedded ? t('action.explain') : t('action.let_ai_explain'), icon: () => <Sparkles size={14} color={colors.mutedForeground} /> },
         externalTab,
         corpusTab,
         ...(hasInflections ? [inflectionsTab] : []),
       ]
     : [
-        { key: 'examples', label: embedded ? t('label.videos') : t('title.examples_from_videos'), icon: () => <Film size={14} color={ICON_MUTED} /> },
-        { key: 'deepseek', label: embedded ? t('action.explain') : t('action.let_ai_explain'), icon: () => <Sparkles size={14} color={ICON_MUTED} /> },
+        { key: 'examples', label: embedded ? t('label.videos') : t('title.examples_from_videos'), icon: () => <Film size={14} color={colors.mutedForeground} /> },
+        { key: 'deepseek', label: embedded ? t('action.explain') : t('action.let_ai_explain'), icon: () => <Sparkles size={14} color={colors.mutedForeground} /> },
         externalTab,
         corpusTab,
         ...(hasInflections ? [inflectionsTab] : []),

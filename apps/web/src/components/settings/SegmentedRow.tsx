@@ -2,7 +2,7 @@
 
 import type { LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { feedback, focusRing } from '@/components/ui/presentation';
+import { segment } from '@/components/ui/presentation';
 
 interface SegmentedRowProps<T extends string | boolean> {
   label: string;
@@ -27,10 +27,7 @@ export function SegmentedRow<T extends string | boolean>({
             onClick={() => onChange(option)}
             className={cn(
               'inline-flex min-h-9 min-w-0 flex-auto items-center justify-center gap-2 rounded-lg px-2 py-1.5 text-sm [overflow-wrap:anywhere] sm:px-3',
-              feedback, focusRing,
-              value === option
-                ? 'bg-card font-semibold text-highlight-foreground shadow-sm ring-1 ring-border'
-                : 'font-medium text-muted-foreground hover:bg-card/60 hover:text-foreground',
+              segment(value === option),
             )}
           >
             {Icon && <Icon aria-hidden className="size-4 shrink-0" />}

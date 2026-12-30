@@ -1,5 +1,6 @@
 'use client';
 
+import { segment } from '@/components/ui/presentation';
 import { SearchField } from '@/components/ui/search-field';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -563,11 +564,7 @@ function ScalePills({
             role="radio"
             aria-checked={active}
             onClick={() => onChange(scale.value)}
-            className={`rounded-full px-3 py-1 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-              active
-                ? 'bg-background text-foreground shadow-sm'
-                : 'text-muted-foreground hover:text-foreground'
-            }`}
+            className={`rounded-full px-3 py-1 text-sm ${segment(active)}`}
           >
             {scale.label}
           </button>

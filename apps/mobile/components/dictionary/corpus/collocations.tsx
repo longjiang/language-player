@@ -144,7 +144,7 @@ export function Collocations({ word, l2Code, l1Code = 'en', corpname = null, hig
                       />
                     </TextActionMenu>
                     {translation ? (
-                      <Text className="mt-0.5 text-xs leading-relaxed text-muted-foreground/70" style={{writingDirection: getLanguageDirection(l1Code)}}>
+                      <Text className="mt-0.5 text-xs leading-relaxed text-muted-foreground" style={{writingDirection: getLanguageDirection(l1Code)}}>
                         {renderInlineMarkdown(translation, { markBold: true })}
                       </Text>
                     ) : null}

@@ -102,14 +102,14 @@ export function InlineDefinition({
   }
 
   return (
-    <p className="mt-0.5 truncate text-xs text-muted-foreground/80">
+    <p className="mt-0.5 truncate text-xs text-muted-foreground">
       {def.pronunciation && (
         // SPEC-080 Rule 10: phonetic reading is L2 content — tagged so it
         // reaches the IPA-capable latin stack, not the L1 UI family.
-        <span className={`mr-1.5 text-muted-foreground/50 ${isLatinPhonetic(def.pronunciation) ? 'font-ipa' : 'font-ipa-tail'}`} lang={glyphLang} dir="ltr">{def.pronunciation}</span>
+        <span className={`mr-1.5 text-muted-foreground ${isLatinPhonetic(def.pronunciation) ? 'font-ipa' : 'font-ipa-tail'}`} lang={glyphLang} dir="ltr">{def.pronunciation}</span>
       )}
       {def.partOfSpeech && (
-        <span className="mr-1 text-muted-foreground/50 italic">{def.partOfSpeech}</span>
+        <span className="mr-1 text-muted-foreground italic">{def.partOfSpeech}</span>
       )}
       {def.definition && <span>{def.definition}</span>}
     </p>

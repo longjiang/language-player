@@ -93,12 +93,12 @@ export function CorpusExamples({ word, l2Code, l1Code = 'en', corpname = null, h
               <TokenizedText ctx={{source:makeMobileSnippet('corpus')}} text={display} l2Code={l2} highlightTerms={highlightForms} textScale={1} />
             </TextActionMenu>
             {translations[index] ? (
-              <Text className="mt-1 text-xs leading-relaxed text-muted-foreground/70">
+              <Text className="mt-1 text-xs leading-relaxed text-muted-foreground">
                 {renderInlineMarkdown(translations[index]!, { markBold: true })}
               </Text>
             ) : null}
             {example.ref ? (
-              <Text className="mt-1 text-xs text-muted-foreground/70">{example.ref}</Text>
+              <Text className="mt-1 text-xs text-muted-foreground">{example.ref}</Text>
             ) : null}
           </View>
         );

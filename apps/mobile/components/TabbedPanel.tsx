@@ -204,7 +204,7 @@ export function TabbedPanel({
                   'relative flex-row items-center justify-center gap-1.5 rounded-md border border-transparent px-2 py-1.5 active:bg-muted',
                   fitPopupTabs && 'min-h-9 max-w-full',
                   activeTab === tab.key
-                    ? 'bg-card border-border'
+                    ? 'bg-card border-highlight-foreground'
                     : '',
                 )}
               >

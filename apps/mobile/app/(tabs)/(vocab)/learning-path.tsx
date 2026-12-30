@@ -1,3 +1,4 @@
+import { segment, segmentLabel } from '@/components/ui/presentation';
 import React, { useMemo, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -107,10 +108,10 @@ function ScalePills({
             onPress={() => onChange(scale)}
             accessibilityRole="radio"
             accessibilityState={{ checked: active }}
-            className={`rounded-full px-3 py-1 ${active ? 'bg-background' : ''}`}
+            className={`rounded-full px-3 py-1 ${segment(active)}`}
           >
             <Text
-              className={`text-sm ${active ? 'text-foreground' : 'text-muted-foreground'}`}
+              className={`text-sm ${segmentLabel(active)}`}
             >
               HSK {scale}
             </Text>

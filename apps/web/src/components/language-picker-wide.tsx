@@ -75,7 +75,6 @@ function LanguagePanel({
 
   const isPrimary = accentColor === 'primary';
   const selectedBg = isPrimary ? 'bg-primary text-primary-foreground' : `bg-accent ${onAccent}`;
-  const stepBg = isPrimary ? 'bg-primary text-primary-foreground' : `bg-accent ${onAccent}`;
 
   // True when at least one section has items (search can return empty).
   const hasResults = sections.some((s) => s.data.length > 0);
@@ -85,7 +84,7 @@ function LanguagePanel({
       {/* Panel header */}
       <div className="mb-3 flex items-center gap-2">
         <span
-          className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold ${stepBg}`}
+          className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold ${selectedBg}`}
           aria-hidden="true"
         >
           {step}

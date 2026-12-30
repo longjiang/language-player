@@ -34,11 +34,12 @@ function TocTree({
           <div key={item.id ?? `${depth}-${i}`}>
             <button
               onClick={() => onSelect(fullTocHref(item))}
-              className={`block w-full text-left rounded px-3 py-1.5 text-sm transition-colors hover:bg-muted ${
+              aria-current={isCurrent ? 'location' : undefined}
+              className={`block w-full text-left rounded px-3 py-1.5 text-sm motion-safe:transition-colors hover:bg-muted focus-visible:outline-highlight-foreground ${
                 isCurrent
-                  ? 'bg-primary/10 text-primary font-medium'
+                  ? 'bg-muted font-semibold text-highlight-foreground ring-1 ring-inset ring-highlight-foreground'
                   : active
-                    ? 'text-primary/80'
+                    ? 'text-highlight-foreground'
                     : 'text-foreground'
               }`}
               style={{ paddingLeft: `${12 + depth * 16}px` }}

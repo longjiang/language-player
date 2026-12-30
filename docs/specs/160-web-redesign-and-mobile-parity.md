@@ -316,6 +316,31 @@ components under `components/` (all `.tsx`).
 
 Tracking changes are in SPEC-148, this spec and `ROADMAP.md`.
 
+### Light-mode control audit · 2026-12-30
+
+Cases A, B, D, E, G, H and I use the existing palette. Show the active
+segment with a continuous highlight-foreground edge against the muted
+track. Keep a separate keyboard indicator. Content tabs retain the
+adaptive width calculation and line tabs keep their underline. Use the
+same edge for the current dictionary analysis, reader location and
+settings category. Keep radio, pressed, current and selected semantics.
+
+Use full muted ink for supporting text including language codes,
+pronunciation, corpus context, visited-site metadata and spelling hints.
+Use theme-aware highlight ink on neutral surfaces. Preserve the existing
+text sizes, script fonts, learning colors, pressed feedback, overlays and
+disabled behavior. Check field outlines, destructive fills and selection
+edges against the actual adjacent surfaces. Keep the native picker sheet,
+native menus and touch controls. See [SPEC-011](011-language-switcher-ui.md#selection-contrast-2026-12-30)
+for the single switcher inset and language choices.
+
+Verified on the physical iPad 10 in portrait with both picker steps,
+Display, dictionary analysis switching, Review setup and Search. Brave
+covered both picker steps, keyboard focus, Arabic RTL, Explore, Dictionary,
+the book upload target and Workbench controls. Review on web required
+sign-in. The shared contrast matrix checks both themes and both platforms,
+including selection edges, field outlines and the shaded destructive fill.
+
 ## Mobile audit plan
 
 ### 1. Establish comparable conditions

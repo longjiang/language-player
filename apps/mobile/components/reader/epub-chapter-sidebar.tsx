@@ -26,16 +26,18 @@ function TocTree({
       {items.map((item, i) => (
         <View key={`${depth}-${i}`}>
           <Pressable
+            accessibilityRole="button"
             onPress={() => onSelect(item.href)}
-            className={`px-3 py-1.5 active:bg-muted ${
-              currentHref === item.href ? 'bg-primary/10' : ''
+            accessibilityState={{ selected: currentHref === item.href }}
+            className={`rounded border px-3 py-1.5 active:bg-muted ${
+              currentHref === item.href ? 'bg-muted border-highlight-foreground' : 'border-transparent'
             }`}
             style={{ paddingLeft: 12 + depth * 16 }}
           >
             <Text
               className={`text-sm truncate ${
                 currentHref === item.href
-                  ? 'font-medium text-primary'
+                  ? 'font-semibold text-highlight-foreground'
                   : 'text-foreground'
               }`}
               numberOfLines={1}

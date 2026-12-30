@@ -84,7 +84,7 @@ export function VisitedSitesDialog({
               accessibilityLabel={t('action.clear')}
               accessibilityState={{ disabled: totalHistoryLanguages === 0 || confirmingClear }}
             >
-              <Text className="text-xs font-medium text-primary">{t('action.clear')}</Text>
+              <Text className="text-xs font-medium text-highlight-foreground">{t('action.clear')}</Text>
             </Pressable>
             <Pressable
               onPress={onClose}
@@ -181,17 +181,17 @@ export function VisitedSitesDialog({
                             </Text>
                             {!isEditing && showTranslation && titleTranslations?.[site.title] && (
                               <Text
-                                className="text-xs text-primary/80 dark:text-highlight-foreground dark:opacity-80"
+                                className="text-xs text-highlight-foreground"
                                 numberOfLines={1}
                               >
                                 {titleTranslations[site.title]}
                               </Text>
                             )}
-                            <Text className="text-[10px] text-muted-foreground/70" numberOfLines={1}>
+                            <Text className="text-[10px] text-muted-foreground" numberOfLines={1}>
                               {site.url}
                             </Text>
                             {site.visitedAt > 0 && (
-                              <Text className="text-xs text-muted-foreground/70">
+                              <Text className="text-xs text-muted-foreground">
                                 {new Date(site.visitedAt).toLocaleDateString()}
                               </Text>
                             )}

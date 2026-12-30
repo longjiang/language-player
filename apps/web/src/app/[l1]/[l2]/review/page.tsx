@@ -166,7 +166,7 @@ function DiagnosticButton({ diagnostic }: { diagnostic?: SrsTestDiagnostic }) {
         <button
           type="button"
           onClick={() => setOpen((prev) => !prev)}
-          className="text-[10px] font-medium text-muted-foreground/70 underline underline-offset-2 hover:text-muted-foreground"
+          className="text-[10px] font-medium text-muted-foreground underline underline-offset-2 hover:text-highlight-foreground"
         >
           {t('review.diagnostic')}
         </button>
@@ -175,7 +175,7 @@ function DiagnosticButton({ diagnostic }: { diagnostic?: SrsTestDiagnostic }) {
             type="button"
             onClick={() => void handleCopy()}
             aria-label={copied ? t('label.copied') : t('action.copy')}
-            className="flex items-center gap-1 text-[10px] font-medium text-muted-foreground/70 underline underline-offset-2 hover:text-muted-foreground"
+            className="flex items-center gap-1 text-[10px] font-medium text-muted-foreground underline underline-offset-2 hover:text-highlight-foreground"
           >
             {copied ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
             <span>{copied ? t('label.copied') : t('action.copy')}</span>
@@ -2207,7 +2207,7 @@ export default function ReviewPage() {
                           components={{
                             p: ({ children }) => <span>{children}</span>,
                             strong: ({ children }) => (
-                              <strong className="font-semibold text-primary">{children}</strong>
+                              <strong className="font-semibold text-highlight-foreground">{children}</strong>
                             ),
                           }}
                         >

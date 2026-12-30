@@ -244,7 +244,7 @@ export function SavedWordEntryCard({
     return (
       <div ref={sentinelRef} className="h-full min-w-0 rounded-lg border bg-card p-3 text-sm shadow-sm">
         <div className="flex items-center gap-2">
-          <span className="text-lg font-bold text-muted-foreground/60">{head}</span>
+          <span className="text-lg font-bold text-muted-foreground">{head}</span>
           <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
         </div>
       </div>
@@ -262,7 +262,7 @@ export function SavedWordEntryCard({
         <div className="flex items-center gap-2">
           <div className="min-w-0 flex-1">
             <span className="text-lg font-bold text-foreground">{head}</span>
-            <p className="mt-0.5 text-xs text-muted-foreground/70">
+            <p className="mt-0.5 text-xs text-muted-foreground">
               {t('msg.unrecognized_saved_word')}
             </p>
           </div>

@@ -28,12 +28,12 @@ export function InlineDefinition({
   }
 
   return (
-    <Text className="mt-0.5 text-xs text-muted-foreground/80" numberOfLines={1}>
+    <Text className="mt-0.5 text-xs text-muted-foreground" numberOfLines={1}>
       {pronunciation ? (
-        <Text className="text-muted-foreground/50">{pronunciation} </Text>
+        <Text className="text-muted-foreground">{pronunciation} </Text>
       ) : null}
       {pos ? (
-        <Text className="italic text-muted-foreground/50">{pos} </Text>
+        <Text className="italic text-muted-foreground">{pos} </Text>
       ) : null}
       {definition ? (
         <Text>{definition}</Text>

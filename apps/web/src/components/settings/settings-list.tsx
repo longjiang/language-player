@@ -174,7 +174,7 @@ export function SettingsList({
                         className={cn(
                           'flex w-full min-w-0 items-center gap-3 rounded-xl px-3 py-2.5 text-start',
                           feedback, focusRing,
-                          isActive ? 'bg-highlight/60 text-highlight-foreground' : 'hover:bg-muted',
+                          isActive ? 'bg-muted text-highlight-foreground ring-1 ring-inset ring-highlight-foreground' : 'hover:bg-muted',
                         )}
                       >
                         <Icon aria-hidden className="size-5 shrink-0" />

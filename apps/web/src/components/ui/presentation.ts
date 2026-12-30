@@ -37,9 +37,9 @@ export const interactivePanel = [
 export const chip =
   'rounded-full bg-card text-muted-foreground ring-1 ring-inset ring-border hover:bg-highlight/40 hover:text-highlight-foreground hover:ring-highlight-foreground/40';
 
-// Reserve the edge in both states. The outside focus outline remains independent.
+// Reserve the edge in both states. A dashed inset marks keyboard focus independently.
 export function segment(selected: boolean) {
-  return `border-2 ${feedback} ${focusRing} ${selected
+  return `border-2 ${feedback} focus-visible:outline-dashed focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-foreground ${selected
     ? 'border-highlight-foreground bg-card font-bold text-highlight-foreground shadow-sm'
     : 'border-transparent font-medium text-muted-foreground hover:bg-card/60 hover:text-foreground'}`;
 }

@@ -84,12 +84,12 @@ export function SpellCharInput({
           return (
             <View
               key={i}
-              className={`h-11 w-10 items-center justify-center rounded-lg border transition-colors ${
-                isActive ? 'border-primary' : 'border-border'
+              className={`h-11 w-10 items-center justify-center rounded-lg transition-colors ${
+                isActive ? 'border-2 border-highlight-foreground' : 'border border-muted-foreground/80'
               }`}
             >
               {ch ? <Text className="text-lg font-medium text-foreground">{ch}</Text>
-                : placeholder ? <Text className="text-lg font-medium text-muted-foreground/50">{placeholder}</Text>
+                : placeholder ? <Text className="text-lg font-medium text-muted-foreground">{placeholder}</Text>
                 : null}
             </View>
           );

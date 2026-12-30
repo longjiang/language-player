@@ -128,11 +128,11 @@ export function EpubSearchPanel({ blocks, chapterLabels = [], onSelect, initialQ
                     />
                   </Text>
                   {labelForBlock(m.blockIndex) ? (
-                    <Text className="mt-0.5 text-xs font-medium text-primary/80" numberOfLines={1}>
+                    <Text className="mt-0.5 text-xs font-medium text-highlight-foreground" numberOfLines={1}>
                       {labelForBlock(m.blockIndex)}
                     </Text>
                   ) : null}
-                  <Text className="mt-0.5 text-[10px] text-muted-foreground/70">
+                  <Text className="mt-0.5 text-[10px] text-muted-foreground">
                     {t('action.go_to_page')}
                   </Text>
                 </Pressable>

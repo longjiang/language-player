@@ -700,7 +700,7 @@ function AddBookTile({
   return (
     <Pressable
       onPress={onPress}
-      className="items-center justify-center rounded-xl border-2 border-dashed border-muted-foreground/60 bg-card p-3 active:bg-muted"
+      className="items-center justify-center rounded-xl border-2 border-dashed border-muted-foreground/80 bg-card p-3 active:bg-muted"
       style={{ width, aspectRatio: 2 / 3 }}
       accessibilityRole="button"
       accessibilityLabel={`${t('action.browse')}, ${BOOK_IMPORT_FORMATS.join(', ')}`}

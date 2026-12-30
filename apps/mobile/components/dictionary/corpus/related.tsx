@@ -152,7 +152,7 @@ function RelatedWordCard({
   if (entry === undefined) {
     return (
       <View className="flex-row items-center gap-2 rounded-lg border border-border bg-card p-3">
-        <Text className="flex-1 text-lg font-bold text-muted-foreground/60" numberOfLines={1}>{text}</Text>
+        <Text className="flex-1 text-lg font-bold text-muted-foreground" numberOfLines={1}>{text}</Text>
         {visible&&<ActivityIndicator size="small" color={ICON_MUTED} />}
       </View>
     );

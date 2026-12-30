@@ -194,7 +194,7 @@ export function VisitedSitesDialog({
                     )}
                     <div className="relative z-20 flex items-start gap-2 rounded-md px-2 py-1.5 transition-colors hover:bg-muted">
                       <div className="relative mt-0.5 h-4 w-4 flex-shrink-0">
-                        <Globe className="h-4 w-4 text-muted-foreground/60" />
+                        <Globe className="h-4 w-4 text-muted-foreground" />
                         {faviconUrl(site.url) && (
                           // eslint-disable-next-line @next/next/no-img-element
                           <img
@@ -235,7 +235,7 @@ export function VisitedSitesDialog({
                           </button>
                         )}
                         {!isEditing && showTranslation && titleTranslations?.[site.title] && (
-                          <span className="block truncate text-xs text-primary/80 dark:text-highlight-foreground dark:opacity-80">
+                          <span className="block truncate text-xs text-highlight-foreground">
                             {titleTranslations[site.title]}
                           </span>
                         )}
@@ -250,7 +250,7 @@ export function VisitedSitesDialog({
                           type="button"
                           onClick={() => setMenuUrl(isMenuOpen ? null : site.url)}
                           aria-label={t('action.more')}
-                          className="flex-shrink-0 rounded p-1 text-muted-foreground/70 transition-colors hover:bg-muted hover:text-foreground"
+                          className="flex-shrink-0 rounded p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                         >
                           <MoreHorizontal className="h-4 w-4" />
                         </button>

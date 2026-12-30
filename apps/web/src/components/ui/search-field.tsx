@@ -50,7 +50,7 @@ export const SearchField = forwardRef<HTMLInputElement, SearchFieldProps>(
           }}
           aria-label={clearLabel}
           title={clearLabel}
-          className="absolute inset-y-0.5 right-0.5 flex w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-highlight/40 hover:text-highlight-foreground focus-visible:outline-highlight-foreground motion-safe:transition-colors"
+          className="absolute inset-y-0.5 right-0.5 flex w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-highlight/40 hover:text-highlight-foreground focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-highlight-foreground motion-safe:transition-colors"
         >
           <X aria-hidden="true" className="h-4 w-4" />
         </button>

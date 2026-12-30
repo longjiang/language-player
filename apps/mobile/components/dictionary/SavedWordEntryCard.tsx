@@ -94,7 +94,7 @@ export function SavedWordEntryCard({
     return (
       <View className="rounded-xl border border-border bg-card p-4" style={FILL_CELL}>
         <View className="flex-row items-center gap-2">
-          <Text className="flex-1 text-lg font-bold text-muted-foreground/60" numberOfLines={1}>
+          <Text className="flex-1 text-lg font-bold text-muted-foreground" numberOfLines={1}>
             {head}
           </Text>
           {onRemove && (
@@ -112,7 +112,7 @@ export function SavedWordEntryCard({
     return (
       <View className="rounded-xl border border-border bg-card p-4" style={FILL_CELL}>
         <View className="flex-row items-center gap-2">
-          <Text className="flex-1 text-lg font-bold text-muted-foreground/60" numberOfLines={1}>
+          <Text className="flex-1 text-lg font-bold text-muted-foreground" numberOfLines={1}>
             {head}
           </Text>
           <ActivityIndicator size="small" color={ICON_MUTED} />
