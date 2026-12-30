@@ -1,5 +1,7 @@
+import { Blocks } from 'lucide-react-native';
+import { PageHeading } from '@/components/ui/page-heading';
 import React from 'react';
-import { ScrollView, Text, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { useColorScheme } from 'nativewind';
 import { useT } from '@/hooks/use-t';
 import { PageContainer } from '@/components/layout/PageContainer';
@@ -36,17 +38,11 @@ export function DesignWorkbench() {
   return (
     <PageContainer maxWidth="7xl">
       <ScrollView
+        keyboardShouldPersistTaps="handled"
         className="flex-1"
         contentContainerStyle={{ padding: 16, gap: 24 }}
       >
-        <View>
-          <Text className="text-3xl font-bold text-foreground">
-            {t('title.design_workbench')}
-          </Text>
-          <Text className="mt-2 text-base text-muted-foreground">
-            {t('msg.design_workbench_desc')}
-          </Text>
-        </View>
+        <PageHeading icon={Blocks} title={t('title.design_workbench')} description={t('msg.design_workbench_desc')} />
         {DESIGN_WORKBENCH_SECTIONS.map((section) => (
           <View key={section}>{sections[section]}</View>
         ))}

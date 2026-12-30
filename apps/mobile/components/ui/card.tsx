@@ -1,17 +1,12 @@
+import { panel } from './presentation';
 import React from 'react';
 import { Text, View, type TextProps, type ViewProps } from 'react-native';
 import { cn } from '@/lib/utils';
 
-/**
- * App-wide Card — stock react-native-reusables/shadcn defaults (no
- * customizations other than the app's color tokens): bg-card, border,
- * rounded-xl, py-6. Content/header/footer carry the horizontal padding
- * (px-6), exactly like the library.
- */
 export function Card({ className, ...props }: ViewProps) {
   return (
     <View
-      className={cn('bg-card border-border flex flex-col gap-6 rounded-xl border py-6 shadow-sm shadow-black/5', className)}
+      className={cn(panel, 'flex flex-col gap-6 py-6', className)}
       {...props}
     />
   );

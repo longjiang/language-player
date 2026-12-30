@@ -1,4 +1,8 @@
-import React, { useMemo } from 'react';
+import { Check } from 'lucide-react-native';
+import { ICON_ON_PRIMARY } from '@/lib/theme-colors';
+import { chip } from '@/components/ui/presentation';
+import { cn } from '@/lib/utils';
+import React from 'react';
 import { Text, ScrollView } from 'react-native';
 import { Pressable } from '@/components/ui/pressable';
 import { formatNumericLevel, primaryScale, type ExplorePillSelection } from '@langplayer/shared';
@@ -22,51 +26,38 @@ export function LevelFilter({ selection, onChange, l2Code }: LevelFilterProps) {
   const t = useT();
   const scale = primaryScale(l2Code);
 
-  const labels = useMemo(
-    () => LEVELS.map((l) => formatNumericLevel(l, scale).short),
-    [scale],
-  );
+  const options: { value: ExplorePillSelection; label: string; fill: string }[] = [
+    { value: 0, label: t('filter.all'), fill: 'bg-primary' },
+    ...LEVELS.map(value => ({ value, label: formatNumericLevel(value, scale).short, fill: levelBgClass(value) })),
+    { value: 'kids', label: t('filter.kids'), fill: levelBgClass(1) },
+  ];
 
   return (
     <ScrollView
       horizontal
       showsHorizontalScrollIndicator={false}
-      className="h-12 flex-grow-0"
+      className="min-h-12 flex-grow-0"
       contentContainerStyle={{ paddingHorizontal: 16, gap: 6, alignItems: 'center' }}
     >
-      <Pressable
-        onPress={() => onChange(0)}
-        className={`rounded-full px-3.5 py-1.5 ${selection === 0 ? 'bg-primary' : 'bg-muted'}`}
-        {...e2e('level-filter-all')}
-      >
-        <Text className={`text-sm font-medium ${selection === 0 ? 'text-primary-foreground' : 'text-muted-foreground'}`}>
-          {t('filter.all')}
-        </Text>
-      </Pressable>
-      {LEVELS.map((l, i) => {
-        const active = selection === l;
+      {options.map(({ value, label, fill }) => {
+        const active = value === selection;
         return (
           <Pressable
-            key={l}
-            onPress={() => onChange(l)}
-            className={`rounded-full px-3.5 py-1.5 ${active ? levelBgClass(l) : 'bg-muted'}`}
-            {...e2e(`level-filter-${l}`)}
+            key={value}
+            accessibilityRole="button"
+            accessibilityState={{ selected: active }}
+            onPress={() => onChange(value)}
+            className={cn(chip, 'min-h-10 flex-row items-center gap-1 px-3 py-1.5',
+              active && ['border-transparent active:opacity-80', fill])}
+            {...e2e('level-filter-' + (value || 'all'))}
           >
-            <Text className={`text-sm font-medium ${active ? 'text-primary-foreground' : 'text-muted-foreground'}`}>
-              {labels[i]}
+            {active && <Check size={14} strokeWidth={3} color={ICON_ON_PRIMARY} />}
+            <Text className={cn('text-sm', active ? 'font-bold text-primary-foreground' : 'font-medium text-foreground')}>
+              {label}
             </Text>
           </Pressable>
         );
       })}
-      <Pressable
-        onPress={() => onChange('kids')}
-        className={`rounded-full px-3.5 py-1.5 ${selection === 'kids' ? levelBgClass(1) : 'bg-muted'}`}
-        {...e2e('level-filter-kids')}
-      >
-        <Text className={`text-sm font-medium ${selection === 'kids' ? 'text-primary-foreground' : 'text-muted-foreground'}`}>
-          {t('filter.kids')}
-        </Text>
-      </Pressable>
     </ScrollView>
   );
 }

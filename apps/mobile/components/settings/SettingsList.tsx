@@ -2,8 +2,9 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { View, Text, ScrollView } from 'react-native';
 import { Button, buttonTextClass } from '@/components/ui/button';
 import { Pressable } from '@/components/ui/pressable';
-import { ChevronRight } from 'lucide-react-native';
-import { ICON_MUTED } from '@/lib/theme-colors';
+import { ChevronLeft, ChevronRight } from 'lucide-react-native';
+import { usePalette } from '@/hooks/use-palette';
+import { cn } from '@/lib/utils';
 import { useT } from '@/hooks/use-t';
 import { useSettingsContext } from '@/contexts/SettingsContext';
 import { useSubscription } from '@/contexts/SubscriptionContext';
@@ -44,6 +45,9 @@ export function SettingsList({
   const { display, playback, review, search, getL2, loaded, offlineMode } = useSettingsContext();
   const { isPro } = useSubscription();
   const { l1Lang, l2Lang } = useLanguage();
+  const colors = usePalette();
+  const rtl = l1Lang.direction === 'rtl';
+  const Chevron = rtl ? ChevronLeft : ChevronRight;
   const [query, setQuery] = useState('');
   const [localizedLabels, setLocalizedLabels] = useState<Record<string, string[]>>({});
 
@@ -62,7 +66,7 @@ export function SettingsList({
       'msg.offline_mode_not_synced',
     ].map((key) => t(key).toLowerCase());
     setLocalizedLabels(result);
-  }, [l2Lang.code]);
+  }, [l1Lang.code, l2Lang.code]);
 
   const l2Settings = loaded ? getL2(l2Lang.code) : null;
 
@@ -155,12 +159,12 @@ export function SettingsList({
       </View>
 
       {/* Sections */}
-      <ScrollView className="flex-1 px-4">
+      <ScrollView className="flex-1 px-4" keyboardShouldPersistTaps="handled">
         {hasResults ? (
           filteredSections.map((section) => (
             <View key={section.titleKey || section.rows[0]?.key || 'section'} className="mb-6">
               {section.titleKey ? (
-                <Text className="text-xs font-bold text-muted-foreground uppercase tracking-wide border-b border-border pb-2 mb-1">
+                <Text className="text-xs font-bold text-muted-foreground border-b border-border pb-2 mb-1">
                   {t(section.titleKey)}
                 </Text>
               ) : null}
@@ -171,22 +175,25 @@ export function SettingsList({
                   <Pressable
                     key={row.key}
                     onPress={() => onSelect(row.key)}
-                    className={`flex-row items-center gap-3 rounded-lg px-3 py-3.5 ${
-                      isSelected ? 'bg-primary/10' : ''
-                    }`}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: isSelected }}
+                    className={cn('items-center gap-2.5 rounded-xl px-2 py-3 active:bg-muted',
+                      rtl ? 'flex-row-reverse' : 'flex-row', isSelected && 'bg-highlight/50')}
                   >
-                    <Icon size={20} color={ICON_MUTED} />
-                    <View className="flex-1">
-                      <Text className="text-sm font-medium text-foreground">
+                    <View className={cn('size-9 items-center justify-center rounded-xl', isSelected ? 'bg-primary' : 'bg-muted')}>
+                      <Icon size={18} color={isSelected ? colors.primaryForeground : colors.mutedForeground} />
+                    </View>
+                    <View className={cn('min-w-0 flex-1', rtl && 'items-end')}>
+                      <Text className={cn('text-sm text-foreground', isSelected ? 'font-bold' : 'font-medium', rtl && 'text-right')}>
                         {row.title}
                       </Text>
                       {row.subtitle ? (
-                        <Text className="text-xs text-muted-foreground mt-0.5">
+                        <Text className={cn('mt-0.5 text-xs text-muted-foreground', rtl && 'text-right')}>
                           {row.subtitle}
                         </Text>
                       ) : null}
                     </View>
-                    <ChevronRight size={16} color={ICON_MUTED} />
+                    <Chevron size={16} color={isSelected ? colors.highlightForeground : colors.mutedForeground} />
                   </Pressable>
                 );
               })}

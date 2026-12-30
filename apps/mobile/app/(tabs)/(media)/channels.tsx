@@ -1,3 +1,7 @@
+import { useResponsive } from '@/hooks/use-responsive';
+import { MediaGridCell, mediaGridInsets } from '@/components/ui/media-grid-cell';
+import { TvMinimalPlay } from 'lucide-react-native';
+import { PageHeading } from '@/components/ui/page-heading';
 import React, { useEffect, useMemo, useState } from 'react';
 import { View, Text, ActivityIndicator, ScrollView } from 'react-native';
 import { useLanguage } from '@/contexts/LanguageContext';
@@ -26,6 +30,7 @@ function facetOptions<T extends number | string>(values: (T | null | undefined)[
 export default function ChannelsScreen() {
   const { l2Lang } = useLanguage();
   const t = useT();
+  const { isSm } = useResponsive();
   const [channels, setChannels] = useState<Channel[]>([]);
   const [loading, setLoading] = useState(true);
   // SPEC-140: the directory is returned whole, so its filters are page-local
@@ -89,9 +94,7 @@ export default function ChannelsScreen() {
     <PageContainer maxWidth="7xl">
       <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" className="flex-1" contentContainerStyle={{ paddingBottom: 32 }}>
         <View className="px-4 pt-4 pb-2">
-          <Text className="text-3xl font-bold text-foreground">
-            {t('msg.channels_for_l2', { l2: l2Lang.name })}
-          </Text>
+          <PageHeading icon={TvMinimalPlay} title={t('msg.channels_for_l2', { l2: l2Lang.name })} />
         </View>
         {loading ? (
           <View className="items-center py-20">
@@ -105,7 +108,8 @@ export default function ChannelsScreen() {
           <>
             <View className="flex-row flex-wrap items-center gap-x-2 px-4 pb-2">
               <SearchBar
-                className="min-w-0 flex-1"
+                size="large"
+                className="min-w-[120px] flex-1"
                 placeholder={t('placeholder.filter_by_title')}
                 value={title}
                 onChangeText={setTitle}
@@ -123,11 +127,11 @@ export default function ChannelsScreen() {
                 {t('msg.no_results')}
               </Text>
             ) : (
-              <View className="flex-row flex-wrap gap-3 px-4 pt-2">
+              <View className="flex-row flex-wrap pt-2" style={mediaGridInsets}>
                 {filtered.map((channel) => (
-                  <View key={channel.channel_id} className="w-[48%]">
+                  <MediaGridCell key={channel.channel_id} columns={isSm ? 2 : 1}>
                     <ChannelCard channel={channel} />
-                  </View>
+                  </MediaGridCell>
                 ))}
               </View>
             )}

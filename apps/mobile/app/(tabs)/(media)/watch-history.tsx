@@ -1,3 +1,5 @@
+import { panel, cardFeedback } from '@/components/ui/presentation';
+import { PageHeading } from '@/components/ui/page-heading';
 import React, { useEffect, useState, useMemo, useCallback } from 'react';
 import { View, Text, SectionList, Image, ActivityIndicator, Alert } from 'react-native';
 import { Pressable } from '@/components/ui/pressable';
@@ -197,7 +199,7 @@ export default function WatchHistoryScreen() {
   if (!user) {
     return (
       <PageContainer maxWidth="4xl">
-        <Text className="px-4 py-5 mb-4 text-3xl font-bold text-foreground">{t('title.watch_history')}</Text>
+        <PageHeading icon={Clock} title={t('title.watch_history')} className="px-4 py-5" />
         <View className="mx-4 items-center justify-center rounded-2xl border-2 border-dashed border-border p-12">
           <AlertCircle size={40} className="mb-3 text-muted-foreground" />
           <Text className="text-center text-muted-foreground">{t('msg.not_authenticated')}</Text>
@@ -210,7 +212,7 @@ export default function WatchHistoryScreen() {
   if (loading) {
     return (
       <PageContainer maxWidth="4xl">
-        <Text className="px-4 py-5 mb-4 text-3xl font-bold text-foreground">{t('title.watch_history')}</Text>
+        <PageHeading icon={Clock} title={t('title.watch_history')} className="px-4 py-5" />
         <View className="flex-1 items-center justify-center">
           <ActivityIndicator size="large" className="text-primary" />
         </View>
@@ -222,7 +224,7 @@ export default function WatchHistoryScreen() {
   if (error) {
     return (
       <PageContainer maxWidth="4xl">
-        <Text className="px-4 py-5 mb-4 text-3xl font-bold text-foreground">{t('title.watch_history')}</Text>
+        <PageHeading icon={Clock} title={t('title.watch_history')} className="px-4 py-5" />
         <View className="mx-4 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2">
           <Text className="text-sm text-destructive">{error}</Text>
         </View>
@@ -234,8 +236,8 @@ export default function WatchHistoryScreen() {
   return (
     <PageContainer maxWidth="4xl">
       {/* Header row */}
-      <View className="flex-row items-center justify-between px-4 py-5">
-        <Text className="text-3xl font-bold text-foreground">{t('title.watch_history')}</Text>
+      <View className="flex-row flex-wrap items-center justify-between gap-3 px-4 py-4">
+        <PageHeading icon={Clock} title={t('title.watch_history')} className="min-w-[150px] flex-1" />
         {items.length > 0 && (
           <Button
             onPress={handleClearAll}
@@ -286,10 +288,11 @@ export default function WatchHistoryScreen() {
             return (
               <Pressable
                 onPress={() => handlePlay(item)}
-                className="mb-1 flex-row items-center gap-4 rounded-lg px-4 py-3 active:bg-muted/50"
+                accessibilityRole="button"
+                className={[panel, cardFeedback, "mb-2 flex-row items-center gap-3 p-3"].join(" ")}
               >
                 {/* Thumbnail */}
-                <View className="relative h-16 w-28 overflow-hidden rounded bg-muted">
+                <View className="relative h-16 w-28 overflow-hidden rounded-lg bg-muted">
                   <Image source={{ uri: thumb }} className="h-full w-full" />
                   {/* Progress bar */}
                   {progressPct > 0 && (
@@ -313,7 +316,7 @@ export default function WatchHistoryScreen() {
                     ) : null}
                     {dateStr ? <Text className="text-xs text-muted-foreground">{dateStr}</Text> : null}
                     {progressPct > 0 ? (
-                      <Text className="text-xs font-medium text-primary">{t('msg.watched_progress', { pct: `${progressPct}%` })}</Text>
+                      <Text className="text-xs font-semibold text-highlight-foreground">{t('msg.watched_progress', { pct: `${progressPct}%` })}</Text>
                     ) : null}
                   </View>
                 </View>

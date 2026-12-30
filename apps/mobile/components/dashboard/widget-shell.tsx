@@ -1,8 +1,9 @@
+import { panel } from '@/components/ui/presentation';
 import React from 'react';
 import { View, Text, Pressable, type ViewStyle, type StyleProp } from 'react-native';
 import { ChevronRight, type LucideIcon } from 'lucide-react-native';
-import { useColorScheme } from 'nativewind';
-import { lightSemantic, darkSemantic, hslToHex, type DashboardWidgetId } from '@langplayer/shared';
+import { usePalette } from '@/hooks/use-palette';
+import type { DashboardWidgetId } from '@langplayer/shared';
 import { useT } from '@/hooks/use-t';
 import { useLanguage } from '@/contexts/LanguageContext';
 
@@ -56,7 +57,7 @@ export function DashboardWidgetShell({
 }: DashboardWidgetShellProps) {
   const t = useT();
   const { l1Lang } = useLanguage();
-  const palette = useColorScheme().colorScheme === 'dark' ? darkSemantic : lightSemantic;
+  const palette = usePalette();
   const accent = ['books', 'notes', 'web-reader'].includes(id) ? palette.level2Text
     : ['review', 'study-tools', 'saved-words'].includes(id) ? palette.level3Text : palette.level6Text;
   const rtl = l1Lang.direction === 'rtl';
@@ -81,7 +82,7 @@ export function DashboardWidgetShell({
     <View
       testID={testID ?? `dashboard-widget-${id}`}
       accessibilityLabel={title}
-      className={`relative flex h-full w-full flex-col overflow-hidden rounded-2xl border border-border bg-card ${className ?? ''}`}
+      className={`relative flex h-full w-full flex-col overflow-hidden ${panel} ${className ?? ''}`}
     >
       {hideHeading ? (
         <Text accessibilityRole="header" style={{ position: 'absolute', opacity: 0, height: 1, width: 1 }}>
@@ -94,7 +95,7 @@ export function DashboardWidgetShell({
           } ${rtl ? 'pr-3' : 'pl-3'}`}
         >
           {Icon && (
-            <Icon size={16} color={hslToHex(accent)} />
+            <Icon size={16} color={accent} />
           )}
           {badgeInline ? (
             <View className={`flex-1 flex-row items-center gap-1.5 ${rtl ? 'flex-row-reverse' : 'flex-row'}`}>
@@ -142,7 +143,7 @@ export function DashboardWidgetShell({
               <View className="h-7 w-7 items-center justify-center rounded-full">
                 <ChevronRight
                   size={12}
-                  color={hslToHex(palette.mutedForeground)}
+                  color={palette.mutedForeground}
                   style={rtl ? { transform: [{ rotate: '180deg' }] } : undefined}
                 />
               </View>

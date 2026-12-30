@@ -1,3 +1,5 @@
+import { Compass } from 'lucide-react-native';
+import { PageHeading } from '@/components/ui/page-heading';
 import React, { useState, useLayoutEffect, useEffect, useRef, useCallback } from 'react';
 import { Pressable, View, Text } from 'react-native';
 import { useFocusEffect } from 'expo-router';
@@ -255,9 +257,7 @@ export default function ExploreScreen() {
       {/* Title only — the former subtitle restated what the filters do
           (SPEC-140). */}
       <View className="px-4 pt-4 pb-1">
-        <Text className="text-3xl font-bold text-foreground">
-          {t('msg.explore_media_for', { l2: l2Lang.name })}
-        </Text>
+        <PageHeading icon={Compass} title={t('msg.explore_media_for', { l2: l2Lang.name })} />
       </View>
       <OfflineFeatureNotice />
       <LevelFilter selection={selection} onChange={handleSelection} l2Code={l2Code} />
@@ -266,6 +266,7 @@ export default function ExploreScreen() {
             category is selected. */}
       <View className="flex-row flex-wrap items-center gap-2 px-4 py-2">
         <Switch
+          accessibilityLabel={t('filter.exclude_music_and_entertainment')}
           checked={explore.excludeMusic}
           onCheckedChange={handleExcludeMusic}
           disabled={excludeMusicOverridden}
@@ -289,7 +290,7 @@ export default function ExploreScreen() {
         <View className="mx-4 mt-4 rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3">
           <Text className="text-base text-destructive">{t('error.something_went_wrong')}</Text>
           <Pressable accessibilityRole="button" onPress={handleRefresh} className="py-3">
-            <Text className="text-primary">{t('action.retry')}</Text>
+            <Text className="text-highlight-foreground">{t('action.retry')}</Text>
           </Pressable>
         </View>
       ) : (

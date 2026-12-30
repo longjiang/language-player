@@ -1,3 +1,4 @@
+import { useReducedMotion } from '@/hooks/use-ui-motion';
 import React, { useState, useCallback } from 'react';
 import { View, Text, Modal, ActivityIndicator } from 'react-native';
 import { Pressable } from '@/components/ui/pressable';
@@ -110,6 +111,7 @@ export function ContextMenu({
   trigger,
   itemPressDelayMs = 0,
 }: ContextMenuProps) {
+  const reduceMotion = useReducedMotion();
   const { isMd } = useResponsive();
   // ── Internal state (uncontrolled mode) ──
   const [internalOpen, setInternalOpen] = useState(false);
@@ -180,7 +182,7 @@ export function ContextMenu({
       <Modal
         visible={isOpen}
         transparent
-        animationType="fade"
+        animationType={reduceMotion ? 'none' : 'fade'}
         onRequestClose={closeMenu}
       >
         <Pressable

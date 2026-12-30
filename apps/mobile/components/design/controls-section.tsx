@@ -1,3 +1,7 @@
+import { LevelFilter } from '@/components/video/LevelFilter';
+import { useLanguage } from '@/contexts/LanguageContext';
+import { panel, cardFeedback } from '@/components/ui/presentation';
+import { cn } from '@/lib/utils';
 import React, { useState } from 'react';
 import { Text, View } from 'react-native';
 import { Plus } from 'lucide-react-native';
@@ -10,6 +14,7 @@ import * as Switch from '@/components/ui/switch';
 import { TabbedPanel } from '@/components/TabbedPanel';
 import { NoteBadge } from '@/components/note-popup';
 import {
+  type ExplorePillSelection,
   DESIGN_WORKBENCH_BUTTON_SIZES,
   DESIGN_WORKBENCH_BUTTON_VARIANTS,
 } from '@langplayer/shared';
@@ -24,6 +29,8 @@ import { ICON_ON_PRIMARY } from '@/lib/theme-colors';
 export function ControlsSection() {
   const t = useT();
   const sample = t('label.sample');
+  const { l2Lang } = useLanguage();
+  const [level, setLevel] = useState<ExplorePillSelection>(0);
   const [checked, setChecked] = useState(true);
   const [search, setSearch] = useState('');
 
@@ -33,6 +40,23 @@ export function ControlsSection() {
         {t('label.controls')}
       </Text>
       <View className="mt-4 gap-6">
+        <View className={cn(panel, "gap-3 py-4")}>
+          <View className="flex-row items-center justify-between gap-2 px-4">
+            <Text className="shrink font-semibold text-foreground">{sample}</Text>
+            <Switch.Root checked={checked} onCheckedChange={setChecked} accessibilityLabel={sample} />
+          </View>
+          <View className="px-4">
+            <SearchBar placeholder={t('placeholder.search')} value={search} onChangeText={setSearch} />
+          </View>
+          <LevelFilter l2Code={l2Lang.code} selection={level} onChange={setLevel} />
+          <Button variant="outline" className="mx-4 self-start" onPress={() => {
+            setSearch('');
+            setLevel(0);
+            setChecked(true);
+          }}>
+            <Text className={buttonTextClass('outline')}>{t('action.reset')}</Text>
+          </Button>
+        </View>
         <View>
           <Text className="text-sm font-semibold text-foreground">
             {t('label.buttons')}
@@ -63,7 +87,7 @@ export function ControlsSection() {
         </View>
 
         <View className="gap-3">
-          <Pressable accessibilityRole="button" className="rounded-xl border border-border bg-card p-4 active:border-primary/30">
+          <Pressable accessibilityRole="button" className={cn(panel, cardFeedback, 'p-4')}>
             <Text className="font-semibold text-foreground">{sample}</Text>
             <Text className="text-sm text-muted-foreground">{t('label.controls')}</Text>
           </Pressable>
@@ -79,7 +103,6 @@ export function ControlsSection() {
           <View className="mt-2 gap-2">
             <Input placeholder={sample} />
             <Input placeholder={sample} editable={false} />
-            <SearchBar placeholder={t('placeholder.search')} value={search} onChangeText={setSearch} />
             <SearchBar placeholder={t('placeholder.search')} value={sample} onChangeText={() => {}} inputProps={{ editable: false }} />
           </View>
         </View>
@@ -132,14 +155,6 @@ export function ControlsSection() {
             {t('label.sample')}
           </Text>
           <View className="mt-2 flex-row flex-wrap items-center gap-4">
-            <View className="flex-row items-center gap-2">
-              <Switch.Root
-                checked={checked}
-                onCheckedChange={setChecked}
-                accessibilityLabel={sample}
-              />
-              <Text className="text-sm text-foreground">{sample}</Text>
-            </View>
             <View className="flex-row items-center gap-2">
               <Switch.Root
                 checked

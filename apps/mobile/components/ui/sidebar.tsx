@@ -1,5 +1,6 @@
+import { useUiMotion } from '@/hooks/use-ui-motion';
 import { KeyboardAwareScrollView } from '@/components/ui/keyboard-aware-scroll-view';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { View, Text, ScrollView, Modal, Animated, useWindowDimensions } from 'react-native';
 import { Pressable } from '@/components/ui/pressable';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -153,23 +154,8 @@ function SidebarSheet({
   // `right: SIDEBAR_EDGE_MARGIN`, so slide by width + margin + a little extra
   // to guarantee the floating panel is completely off-screen.
   const hiddenX = drawerWidth + SIDEBAR_EDGE_MARGIN + 16;
-  const translateX = useRef(new Animated.Value(hiddenX)).current;
-  const overlayOpacity = useRef(new Animated.Value(0)).current;
-
-  useEffect(() => {
-    Animated.parallel([
-      Animated.timing(translateX, {
-        toValue: open ? 0 : hiddenX,
-        duration: 250,
-        useNativeDriver: true,
-      }),
-      Animated.timing(overlayOpacity, {
-        toValue: open ? 1 : 0,
-        duration: 200,
-        useNativeDriver: true,
-      }),
-    ]).start();
-  }, [open, translateX, overlayOpacity, hiddenX]);
+  const translateX = useUiMotion(hiddenX, open ? 0 : hiddenX, open ? 200 : 100);
+  const overlayOpacity = useUiMotion(0, open ? 1 : 0, open ? 150 : 100);
 
   return (
     <Modal

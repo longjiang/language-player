@@ -5,7 +5,7 @@ import { Pressable } from '@/components/ui/pressable';
 import { router, usePathname } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Search } from 'lucide-react-native';
-import { ICON_MUTED } from '@/lib/theme-colors';
+import { usePalette } from '@/hooks/use-palette';
 import { useT } from '@/hooks/use-t';
 import { useResponsive } from '@/hooks/use-responsive';
 import { useReaderChrome } from '@/contexts/ReaderChromeContext';
@@ -18,14 +18,16 @@ import { requestDashboardScrollToTop } from '@/lib/dashboard-events';
 
 export function Header() {
   const t = useT();
+  const colors = usePalette();
   const insets = useSafeAreaInsets();
-  const { isMd, isSm } = useResponsive();
+  const { isMd, isSm, isLg } = useResponsive();
   const { immersed } = useReaderChrome();
   const pathname = usePathname();
   // SPEC-146: inside a language pair the logo opens the dashboard. When the
   // dashboard is already showing, activating the logo scrolls that page to the
   // top (mobile's documented difference; web goes to /index). The dashboard
   // is identified from the path so the behaviour holds on every tab.
+  const searching = pathname === '/search';
   const onDashboard = pathname === '/dashboard' || pathname.endsWith('/dashboard');
   const handleLogoPress = React.useCallback(() => {
     if (onDashboard && requestDashboardScrollToTop()) return;
@@ -40,14 +42,17 @@ export function Header() {
   return (
     <>
       <View
-        className="z-50 border-b border-border bg-background px-4 pb-2"
+        className="z-50 border-b border-border bg-card px-2 pb-2 sm:px-4"
         style={{ paddingTop: insets.top + 8 }}
       >
         <View className="flex-row items-center gap-1.5">
           {/* Logo — matches Next.js header.tsx */}
           <Pressable
             onPress={handleLogoPress}
-            className="flex-row items-center gap-2"
+            accessibilityRole="button"
+            accessibilityLabel={t('title.app_name')}
+            accessibilityState={{ selected: onDashboard }}
+            className="min-h-10 min-w-10 flex-row items-center justify-center gap-2"
             {...e2e('header-logo')}
           >
             <Image
@@ -55,7 +60,7 @@ export function Header() {
               className="h-7 w-7"
               resizeMode="contain"
             />
-            {isSm && <Text className="text-base font-bold text-foreground">{t('title.app_name')}</Text>}
+            {isSm && (!isMd || isLg) && <Text className="text-base font-bold text-foreground">{t('title.app_name')}</Text>}
           </Pressable>
 
           {/* Desktop/tablet navigation — mirrors web md+ dropdowns */}
@@ -72,9 +77,12 @@ export function Header() {
             onPress={() => router.push('/(tabs)/(media)/search' as any)}
             variant="ghost"
             size="icon"
+            accessibilityLabel={t('action.search')}
+            accessibilityState={{ selected: searching }}
+            className={searching ? 'bg-highlight' : undefined}
             {...e2e('header-search-button')}
           >
-            <Search size={20} color={ICON_MUTED} />
+            <Search size={20} strokeWidth={searching ? 2.6 : 2} color={searching ? colors.highlightForeground : colors.mutedForeground} />
           </Button>
 
           {/* Language switcher */}

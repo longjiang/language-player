@@ -1033,7 +1033,10 @@ test pages are unaffected.
    covers surface layers, icon treatments, control shapes, spacing, pointer
    and focus states, elevation and motion per SPEC-046 §4. The web Workbench
    additionally includes in-page navigation and the interactive paired theme
-   comparison in Task 2. These treatments do not require a native migration.
+   comparison in Task 2. The approved SPEC-160 mobile follow-up adapts the
+   visual hierarchy, cards, field and control states, icons and motion to
+   NativeWind. Keep native gestures, menus and controls. Verify the active
+   scheme in the native Workbench and real screens in both themes.
 8. **Solid and filter-pill level colors share one palette (Task 8).** Solid badges
    and active level-filter pills both use `levelN` + `primary-foreground`. The pill
    is a shape/size/interaction variant, not a separate color variant; the contrast

@@ -12,7 +12,7 @@ import { useT } from '@/hooks/use-t';
 import { baseCode, countSavedWordsToday, useLocalDayWindow } from '@langplayer/utils';
 import { useUserLibraryCounts } from '@langplayer/api-client';
 import { confirmLogoutIfOffline } from '@/lib/logout-guard';
-import { ICON_MUTED } from '@/lib/theme-colors';
+import { usePalette } from '@/hooks/use-palette';
 import { e2e } from '@/lib/e2e';
 import { AboutDialog } from '@/components/about/AboutDialog';
 import { useSettingsDialog } from '@/contexts/SettingsDialogContext';
@@ -25,6 +25,7 @@ function subscribeDayResume(refresh: () => void) {
 }
 
 export function UserMenu() {
+  const colors = usePalette();
   const { user, logout, loading } = useAuth();
   const { l1Lang, l2Lang } = useLanguage();
   const { collectionCounts } = useUserLibraryContext();
@@ -109,7 +110,7 @@ export function UserMenu() {
     id,
     title,
     image: sf(symbol),
-    imageColor: ICON_MUTED,
+    imageColor: colors.mutedForeground,
     ...(destructive ? { attributes: { destructive: true } } : {}),
   });
 
@@ -171,12 +172,12 @@ export function UserMenu() {
         actions={user ? loggedInItems : loggedOutItems}
       >
         <Pressable
-          className="relative h-8 w-8 items-center justify-center rounded-full bg-primary/10"
+          className="relative h-8 w-8 items-center justify-center rounded-full border border-highlight-foreground/25 bg-highlight"
           accessibilityRole="button"
           accessibilityLabel={`${displayName ?? t('a11y.menu')} · ${syncLabel}`}
           {...e2e('header-user-menu')}
         >
-          <Text className="text-sm font-bold text-primary">{initial}</Text>
+          <Text className="text-sm font-bold text-highlight-foreground">{initial}</Text>
           {(badgeCount > 0 || effectiveOffline || syncing) && (
             <View
               pointerEvents="none"

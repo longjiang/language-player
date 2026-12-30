@@ -2,11 +2,7 @@ import React from 'react';
 import * as SwitchPrimitive from '@rn-primitives/switch';
 import { cn } from '@/lib/utils';
 
-// ── Root ──
-// Stock react-native-reusables/shadcn switch (no customizations other than
-// the app's color tokens): small (w-8 / h-[1.15rem]), bg-primary when
-// checked, bg-input when off.
-
+// Keep the native primitive and an expanded touch target around the track.
 type RootProps = SwitchPrimitive.RootProps & {
   className?: string;
 };
@@ -14,9 +10,10 @@ type RootProps = SwitchPrimitive.RootProps & {
 export function Root({ className, ...props }: RootProps) {
   return (
     <SwitchPrimitive.Root
+      hitSlop={10}
       className={cn(
-        'flex h-[1.15rem] w-8 shrink-0 flex-row items-center rounded-full border border-transparent shadow-sm shadow-black/5',
-        props.checked ? 'bg-primary' : 'bg-input dark:bg-input/80',
+        'flex h-5 w-9 shrink-0 flex-row items-center rounded-full border px-px',
+        props.checked ? 'border-primary bg-primary' : 'border-muted-foreground bg-muted-foreground',
         props.disabled && 'opacity-50',
         className,
       )}
@@ -24,8 +21,8 @@ export function Root({ className, ...props }: RootProps) {
     >
       <SwitchPrimitive.Thumb
         className={cn(
-          'bg-background size-4 rounded-full',
-          props.checked ? 'dark:bg-primary-foreground translate-x-3.5' : 'dark:bg-foreground translate-x-0',
+          'bg-primary-foreground size-4 rounded-full',
+          props.checked ? 'translate-x-4' : 'translate-x-0',
         )}
       />
     </SwitchPrimitive.Root>

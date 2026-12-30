@@ -1,5 +1,7 @@
+import { PageHeading } from '@/components/ui/page-heading';
+import { chip, panel } from '@/components/ui/presentation';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { View, Text, ActivityIndicator } from 'react-native';
+import { View, Text, ScrollView, ActivityIndicator } from 'react-native';
 import { Pressable } from '@/components/ui/pressable';
 import { Button, buttonTextClass } from '@/components/ui/button';
 import { SearchBar } from '@/components/ui/search-bar';
@@ -17,8 +19,8 @@ import {
   isTagSearchQuery,
   parseTagSearchQuery,
 } from '@langplayer/shared';
-import { AlertCircle, Film, Tag } from 'lucide-react-native';
-import { ICON_MUTED, ICON_DESTRUCTIVE } from '@/lib/theme-colors';
+import { AlertCircle, Film, Search, Tag } from 'lucide-react-native';
+import { usePalette } from '@/hooks/use-palette';
 import type { YouTubeVideo } from '@langplayer/shared';
 import { PageContainer } from '@/components/layout/PageContainer';
 import { OfflineFeatureNotice } from '@/components/OfflineFeatureNotice';
@@ -31,12 +33,14 @@ interface VideoTag {
 const YOUTUBE_URL_RE = /^.*(youtu.be\/|v\/|u\/\w\/|embed\/|watch\?v=|\&v=)([^#\&\?]*).*/;
 
 export default function SearchScreen() {
-  const { l1Lang, l2Lang } = useLanguage();
+  const { l2Lang } = useLanguage();
+  const colors = usePalette();
   const t = useT();
   const videosApi = useVideos();
   const { q: qParam } = useLocalSearchParams<{ q?: string }>();
   const [query, setQuery] = useState('');
-  const [results, setResults] = useState<YouTubeVideo[] | null>(null);
+  const [results, setResults] = useState<{ term: string; videos: YouTubeVideo[] } | null>(null);
+  const requestId = useRef(0);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [hasSearched, setHasSearched] = useState(false);
@@ -86,6 +90,7 @@ export default function SearchScreen() {
       }
     }
 
+    const id = ++requestId.current;
     setLoading(true);
     setError(null);
     setResults(null);
@@ -96,11 +101,13 @@ export default function SearchScreen() {
         ? await videosApi.searchByTitle({ tag: searchTerm, l2: baseCode(l2Lang.code), limit: 50 })
         : await videosApi.searchByTitle({ q: searchTerm, l2: baseCode(l2Lang.code), limit: 50 });
       // SPEC-138: hide results whose YouTube cover no longer exists.
-      setResults(await dropUnavailableVideos(Array.isArray(res) ? res : []));
+      if (id !== requestId.current) return;
+      const videos = await dropUnavailableVideos(Array.isArray(res) ? res : []);
+      if (id === requestId.current) setResults({ term: trimmed, videos });
     } catch (err: any) {
-      setError(localizedError(t, err, 'error.something_went_wrong'));
+      if (id === requestId.current) setError(localizedError(t, err, 'error.something_went_wrong'));
     } finally {
-      setLoading(false);
+      if (id === requestId.current) setLoading(false);
     }
   }, [videosApi, l2Lang.code, t]);
 
@@ -122,22 +129,21 @@ export default function SearchScreen() {
   };
 
   const visibleTags = tagsExpanded ? tags : tags.slice(0, INITIAL_TAG_COUNT);
-  const hasResults = results && results.length > 0;
+  const hasResults = results !== null && results.videos.length > 0;
   // When the field holds a YouTube URL, the submit action becomes "Import"
   // (navigate straight to the video) instead of a text search.
   const isImport = !isTagSearchQuery(query) && !!extractYouTubeID(query.trim());
 
   return (
     <PageContainer maxWidth={hasResults ? '7xl' : '2xl'}>
-      <View className="px-4 py-5">
-        <Text className="text-3xl font-bold text-foreground">{t('title.search')}</Text>
-      </View>
+      <PageHeading icon={Search} title={t('title.search')} compact={hasSearched} className="px-4 py-4" />
       <OfflineFeatureNotice />
 
       {/* Search bar */}
-      <View className="flex-row items-center gap-2 border-b border-border px-4 pb-2">
-        <View className="flex-1">
+      <View className={panel + " mx-4 flex-row flex-wrap items-center gap-2 p-2"}>
+        <View className="min-w-[128px] flex-1">
           <SearchBar
+            size="large"
             value={query}
             onChangeText={setQuery}
             onSubmit={() => doSearch(query)}
@@ -147,6 +153,9 @@ export default function SearchScreen() {
         </View>
         <Button
           onPress={() => doSearch(query)}
+          size="lg"
+          className="h-auto min-h-11 shrink px-3"
+          accessibilityState={{ busy: loading, disabled: loading || !query.trim() }}
           disabled={loading || !query.trim()}
           {...e2e('search-button')}
         >
@@ -154,20 +163,15 @@ export default function SearchScreen() {
         </Button>
       </View>
 
-      {/* YouTube URL hint */}
-      {!hasSearched && !hasResults && (
-        <Text className="mt-4 px-4 text-sm text-muted-foreground">{t('msg.paste_youtube_url')}</Text>
-      )}
-
-      {/* Tag cloud */}
-      {!hasSearched && !hasResults && (
-        <View className="mt-4 px-4">
+      {!hasSearched && (
+        <ScrollView className="mt-4 px-4" keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 32 }}>
+          <Text className="mb-4 text-sm text-muted-foreground">{t('msg.paste_youtube_url')}</Text>
           {tagsLoading ? (
             <ActivityIndicator size="small" className="text-primary" />
           ) : tags.length > 0 ? (
             <>
               <View className="mb-2 flex-row items-center gap-1">
-                <Tag size={16} color={ICON_MUTED} className="text-muted-foreground" />
+                <Tag size={16} color={colors.mutedForeground} />
                 <Text className="text-sm text-muted-foreground">{t('title.tags')}</Text>
               </View>
               <View className="flex-row flex-wrap gap-1.5">
@@ -175,10 +179,11 @@ export default function SearchScreen() {
                   <Pressable
                     key={item.tag}
                     onPress={() => handleTagClick(item.tag)}
-                    className="rounded-full border border-border bg-muted/50 px-3 py-1 active:bg-primary/10"
+                    accessibilityRole="button"
+                    className={chip + " min-h-10 justify-center px-3 py-1"}
                     {...e2e(`search-tag-${item.tag}`)}
                   >
-                    <Text className="text-xs text-muted-foreground">#{item.tag}</Text>
+                    <Text className="text-sm font-medium text-foreground">#{item.tag}</Text>
                   </Pressable>
                 ))}
               </View>
@@ -196,24 +201,24 @@ export default function SearchScreen() {
               )}
             </>
           ) : null}
-        </View>
+        </ScrollView>
       )}
 
       {/* Loading */}
-      {loading && <ActivityIndicator size="large" className="text-primary mt-8" />}
+      {loading && <ActivityIndicator size="large" accessibilityLabel={t('msg.loading')} className="mt-8 text-primary" />}
 
       {/* Error */}
       {error && (
         <View className="mx-4 mt-4 flex-row items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/10 p-3">
-          <AlertCircle size={16} color={ICON_DESTRUCTIVE} className="text-destructive" />
-          <Text className="text-sm text-destructive">{error}</Text>
+          <AlertCircle size={16} color={colors.destructive} />
+          <Text accessibilityRole="alert" className="shrink text-sm text-destructive">{error}</Text>
         </View>
       )}
 
       {/* No results */}
       {hasSearched && !hasResults && !loading && !error && (
-        <View className="mt-12 items-center px-8">
-          <Film size={48} color={ICON_MUTED} className="mb-4 text-muted-foreground/40" />
+        <View className="mt-12 items-center gap-4 px-8">
+          <Film size={48} color={colors.mutedForeground} />
           <Text className="text-center text-base text-muted-foreground">{t('msg.no_videos_found')}</Text>
         </View>
       )}
@@ -221,10 +226,10 @@ export default function SearchScreen() {
       {/* Results */}
       {hasResults && (
         <>
-          <Text className="mb-2 px-4 pt-2 text-sm text-muted-foreground">
-            {t('msg.result_count', { count: results!.length })} {t('msg.for_term', { term: query })}
+          <Text accessibilityLiveRegion="polite" className="px-4 pt-4 text-sm font-medium text-muted-foreground">
+            {t('msg.result_count', { count: results.videos.length })} {t('msg.for_term', { term: results.term })}
           </Text>
-          <VideoGrid videos={results!} queueType="search" />
+          <VideoGrid videos={results.videos} queueType="search" />
         </>
       )}
     </PageContainer>

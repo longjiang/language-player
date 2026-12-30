@@ -1,10 +1,10 @@
-# SPEC-160 — Web redesign and mobile parity audit
+# SPEC-160 — Web and mobile redesign and parity audit
 
 ## Metadata
 
 - **Spec ID**: SPEC-160
 - **Feature**: Visual design and interaction across the learner apps
-- **Status**: In progress. Web implemented locally in `10c3967ff`. Native audit planned. No native changes in this round.
+- **Status**: Implemented locally on web (`10c3967ff`), iOS and Android. Mobile verification in progress. See [device evidence](#native-verification-on-2026-12-29).
 - **Created**: 2026-12-29
 - **ROADMAP Phase**: Cross-cutting, tracked under [Currently Working On](../../ROADMAP.md#currently-working-on)
 
@@ -93,10 +93,58 @@ The approved differences remain in force.
   palettes. Web adds section links and paired interactive controls. Native
   follows the active scheme and does not write settings from the gallery.
   [Cross-tab synchronization](143-cross-tab-theme-sync.md) is web-only.
-- [SPEC-146](146-dashboard-widgets.md#dashboard-design-refinement) keeps the
-  accessible native Dashboard title visually hidden. Retain swipe paging,
+- [SPEC-146](146-dashboard-widgets.md#dashboard-design-refinement) now shows
+  the localized Dashboard title beside Customize on both platforms. Retain swipe paging,
   visible touch controls, carousel windowing and the native file picker.
-  The visible web heading and public marketing header need no native copy.
+  The public marketing header remains web-only.
+
+## Native implementation
+
+The 2026-12-29 approval extended the audit to implementation on iOS and
+Android, including the visible Dashboard title. Changes are confined to
+`apps/mobile` and documentation. The apps keep their NativeWind and React
+Native controls, shared token values, content colors, menus, navigation,
+gestures and widget footprints. No dependency or native binary change is
+required by this pass.
+
+| Cases | Implemented behavior |
+|---|---|
+| A | `ui/page-heading.tsx` pairs a localized, wrapping title with a purple Lucide tile and follows L1 direction. `ui/presentation.ts` and `hooks/use-palette.ts` supply shared treatments and theme-aware native colors. The Workbench uses real controls with local search, level, switch and reset state in the active scheme. |
+| B–C | The phone and tablet header menus use the same route registry. Active groups, native checkmarks and shortcut states identify the current destination. Dashboard shows its compact heading beside Customize and reserves packed cells while preferences load. |
+| D–F | Level pills have a checkmark and selected state. Video, channel, TV and playlist grids use percentage widths with 16 pt outer gutters and 12 pt gaps. Static video placeholders reserve thumbnail space. Search retains the submitted term with the matching results and ignores superseded replies. Media menus and Unlike are siblings of playback targets. |
+| G–I | The shelf retains its empty-only heading. Its filter and sort controls can wrap. Saved Words shows an active filter indicator. Study Time groups details in panels. Settings uses labeled theme icons, selected category cues and a stationary header. The sample omits the leading Markdown image before display and translation. Save feedback is scoped to changes while the dialog is open. |
+| J | `hooks/use-ui-motion.ts` shares one system preference subscription across mounted consumers. Decorative opacity and transform transitions use the native driver with 150 ms feedback, 200 ms sheet entry and 100 ms exits where mounted. Reduced motion uses the final state immediately and stops in-flight transitions. The Dashboard logo scroll respects this preference. Playback timing and transcript behavior are unchanged. |
+
+### Native verification on 2026-12-29
+
+The physical iPad 10 ran the current Metro development JavaScript over
+Wi-Fi on iPadOS 27.2.1 in portrait at 820 × 1180 points. About displayed
+v3.30.3 and development mode. The check used the installed app, the
+tracked Appium helper, English UI and Spanish content. Screenshots and
+accessibility trees stayed local. The original dark preference was restored.
+
+| Cases | Observed on iPad | Remaining coverage |
+|---|---|---|
+| A | Opened About → Design Workbench in both schemes. Checked the gallery and controls. Selected a level, reset it, and toggled the example switch. | All specimen sizes and the production gate on a release binary. |
+| B–C | Checked current menu group and checkmark, logo navigation, localized title, loading and populated widgets, and Customize in both themes. | Phone menu, widget repacking, rotation, swipe, focus and enlarged text. |
+| D | Checked Explore in both themes and expanded the content filters. A first-render width jump in Search led to the shared grid fix. The repeated search opened in two columns. | Channel and TV routes, filter persistence and failed poster loads. |
+| E–F | Submitted `viaje`, opened More → Add to Playlist and canceled without playback. Cleared and typed `otra`. The caption kept `viaje` until a new submit returned results for `otra`. | List queue on hardware, screen reader focus return and the other library routes. |
+| G–H | Viewed local and online-only shelf tiles, opened and closed Saved Words filters and inspected the populated Study Time summary and charts. | Empty and error states, import, quota, long lemmas and filtering under load. |
+| I | Opened Display via Customize. Checked light and dark settings, the sample and its translation. The selected theme changed before the full screen repainted. Both schemes settled correctly. | Profile the theme change in a release build. Verify narrow layout and save feedback timing. |
+| J | Unit tests cover the initial static state, stale preference reads, shared subscription cleanup and interrupting motion. | Live OS reduced motion, playback, transcript scrolling and frame timing. |
+
+The Live TV widget showed the category `Undefined` for one channel.
+Check that feed value and the shared category formatter separately. This
+pass leaves the existing channel data and formatter intact.
+
+Metro served both platform development bundles. The focused suites passed
+549 mobile tests and 86 shared and web tests. All 112 shared contrast
+checks passed. Their scope is limited to the audited pairs.
+The iPhone and Android hardware passes are blocked by unavailable targets.
+No simulator or emulator
+result is claimed. Landscape, split view, RTL and CJK on hardware, font
+scaling, VoiceOver and TalkBack remain open. Use the matrix below to finish
+the comparison.
 
 ## Mobile audit plan
 
@@ -142,7 +190,7 @@ start at `apps/mobile/components/`.
 | ID | Web reference → native entry | What to verify on device |
 |---|---|---|
 | A | `design` → About → `(me)/design-workbench.tsx`, `design/`, `ui/` | Compare color, text states, typography and controls in order. Check widget sizes and states. Isolate fixed-width scrolling to the preview. Confirm theme changes outside the gallery apply and the development gate hides both entry and content in production. |
-| B | App header → `layout/Header.tsx`, `NavBar.tsx`, `HamburgerDrawer.tsx` | Match eligible destinations against `packages/shared/src/nav.ts`. Open language and account menus. Dismiss by gesture or Android Back. Check safe areas, direction, selected destination and return focus. |
+| B | App header → `layout/Header.tsx`, compact and expanded `NavBar.tsx` | Match eligible destinations against `packages/shared/src/nav.ts`. Open language and account menus. Dismiss by gesture or Android Back. Check safe areas, direction, selected destination and return focus. |
 | C | `dashboard` → `(media)/dashboard.tsx`, `dashboard/` | Check each registered widget size in the gallery. On the real grid, resume, swipe, rotate, open Customize, toggle and restore one widget. Verify repacking, focus, accessible heading, counts and empty actions. |
 | D | `explore`, `channels`, `tv-shows` → `(media)/index.tsx`, `channels.tsx`, `tv-shows.tsx` | Change level and content filters, return and verify per-language persistence. Check wrapping, sort, badges, metadata, unavailable covers and stable grid geometry under [SPEC-140](140-explore-and-channel-content-filters.md) and [SPEC-138](138-video-unavailability.md). |
 | E | `search` → `(media)/search.tsx`, `ui/search-bar.tsx` | Submit `viaje`, type `otra` without submitting, then clear. Existing results should still identify `viaje`. Verify explicit submit, tag search, localized Clear, keyboard visibility and physical icon sides in RTL per [SPEC-149](149-consistent-search-fields.md). |
@@ -150,14 +198,12 @@ start at `apps/mobile/components/`.
 | G | Bookshelf → `(reading)/epub.tsx`, `reader/EpubBookshelf.tsx` | Compare empty, populated, online-only, importing and filtered-to-zero shelves. Check quota, cover fallback, filtering, sorting and action reachability. Distinguish a failed read from an empty library. |
 | H | Saved Words and Study Time → `(vocab)/saved-words.tsx`, `study-time.tsx` | Filter, dismiss and reopen. Check review counts, long lemmas, loading, no matches, summary labels and chart readability. Preserve [SPEC-158](158-saved-words-filtering-performance.md) filtering and [SPEC-157](157-study-time-intervals.md) measurements. Avoid resetting data. |
 | I | Settings → `settings/SettingsDialog.tsx`, `SettingsList.tsx`, `DisplaySettings.tsx` | Open from Customize and the account menu. Check active category, selection announcements, sample formatting and translation without image markup. Opening alone should produce no save feedback. Verify return to the initiating screen. |
-| J | Watch and motion → `(media)/watch/[videoId].tsx`, `video/VideoControlBar.tsx`, `apps/mobile/lib/animations.ts` | Rotate, seek, change lines and open a long transcript. Verify active cue, reading order and smooth scrolling. Repeat drawer, dialog, carousel, loading and playback transitions with reduced motion. Record any delayed input, jumps or lost state. |
+| J | Watch and motion → `(media)/watch/[videoId].tsx`, `video/VideoControlBar.tsx`, `apps/mobile/hooks/use-ui-motion.ts` | Rotate, seek, change lines and open a long transcript. Verify active cue, reading order and smooth scrolling. Repeat drawer, dialog, carousel, loading and playback transitions with reduced motion. Record any delayed input, jumps or lost state. |
 
-**Source review leads, pending device confirmation.** Native Search currently
-formats the result caption from editable `query`. The native video menu sits
-inside the card press target. The shared native fade requests 200 ms through
-`LayoutAnimation`, while the drawer uses `Animated` directly. Check E, F and
-J early. Inspect the existing reduced-motion handling in the native web
-reader and Learning Path before proposing a common fix.
+**Regression checks.** Run `apps/mobile/tests/mobile-redesign.test.ts`,
+`search-bar.test.ts` and `ui-motion.test.ts` with `vitest.mobile.config.ts`.
+For J, exercise the active dialog and sidebar paths in addition to Watch.
+The legacy `lib/animations.ts` preset has no callers in this pass.
 
 ### 3. Record findings and close gaps
 
@@ -194,9 +240,9 @@ An untested device or assistive technology remains an explicit coverage gap.
 
 1. Prioritize inaccessible or unreadable tasks, unintended playback or
    mutations, and loss of selection or navigation state. Reproduce each
-   failure and add a focused regression test where practical. For E, if
-   confirmed, keep the submitted term with its result set and test that
-   editing the field neither relabels results nor sends another request.
+   failure and add a focused regression test where practical. For E, retain
+   the test that editing the field neither relabels results nor sends
+   another request.
 2. Group repeated failures by their native owner. Check theme resolution
    in `apps/mobile/global.css` and `lib/theme-colors.ts`, then the affected
    `components/ui/` wrapper or motion helper. Verify a component fix in the
@@ -220,7 +266,7 @@ and the native motion APIs in [ADR-0016](../adr/0016-mobile-animations-layoutani
 Check the shared [navigation registry](../adr/0060-shared-navigation-registry.md),
 [Settings modal](../adr/0042-settings-modal-container.md) and
 [keyboard-aware layouts](../adr/0047-mobile-keyboard-aware-inputs.md)
-against their existing contracts. Native restyling, changes to the shared
-palette and framework migration remain outside this audit. For a proposed
+against their existing contracts. Changes to the shared palette and framework
+migration remain outside this pass. For a proposed
 change to an approved difference, present side-by-side evidence and the
 affected spec for a decision before implementation.

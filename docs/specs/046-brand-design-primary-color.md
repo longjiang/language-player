@@ -210,14 +210,16 @@ For React Native props that take a raw color (e.g. `placeholderTextColor`, lucid
 ### 4.1 Web composition and motion (approved 2026-12-29)
 
 See [SPEC-160](160-web-redesign-and-mobile-parity.md) for the implemented
-web redesign and the mobile parity audit plan.
+web and native redesigns and the remaining mobile parity checks.
 
 Keep the logo, purple primary, learning and Pro colors, Inter type scale,
 script-specific font stacks and audited text pairs. Web may layer its own
 surface, icon, control and motion treatments over those tokens under
 [SPEC-142 Decision 7](142-visual-usability-diagnostics.md). Define these
-in the web stylesheet and component library. Leave shared values, native
-appearance and native behavior unchanged.
+in the web stylesheet and component library. Keep shared values unchanged.
+The original web pass left native appearance and behavior unchanged. The
+subsequent [native pass](160-web-redesign-and-mobile-parity.md#native-implementation)
+adapts the hierarchy, surfaces, controls and motion for touch.
 
 Use a cool, softly tinted canvas in light mode and a deep ink canvas in
 dark mode. Give elevated cards a fine edge, soft light-mode shadow and

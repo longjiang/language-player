@@ -204,7 +204,7 @@ export function TabbedPanel({
                   'relative flex-row items-center justify-center gap-1.5 rounded-md border border-transparent px-2 py-1.5 active:bg-muted',
                   fitPopupTabs && 'min-h-9 max-w-full',
                   activeTab === tab.key
-                    ? 'bg-background dark:border-input dark:bg-input/30'
+                    ? 'bg-card border-border'
                     : '',
                 )}
               >
@@ -217,8 +217,8 @@ export function TabbedPanel({
                         'text-sm font-medium',
                         fitPopupTabs && 'shrink',
                         activeTab === tab.key
-                          ? 'text-foreground'
-                          : 'text-foreground/60 dark:text-muted-foreground',
+                          ? 'text-highlight-foreground'
+                          : 'text-muted-foreground',
                       )}
                     >
                       {tab.label}

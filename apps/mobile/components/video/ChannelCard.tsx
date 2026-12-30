@@ -1,3 +1,4 @@
+import { panel } from '@/components/ui/presentation';
 import React, { useState } from 'react';
 import { View, Text, Image } from 'react-native';
 import { Pressable } from '@/components/ui/pressable';
@@ -36,14 +37,15 @@ export function ChannelCard({ channel }: { channel: Channel }) {
     : `${PYTHON_API_URL}/channel-thumbnail?channel_id=${encodeURIComponent(channel.channel_id)}`;
 
   return (
-    <View className="rounded-lg border border-border bg-card p-3">
+    <View className={panel + " flex-row items-center overflow-hidden"}>
       <Pressable
         onPress={() =>
           router.push(
             `/(tabs)/(media)/channel/${encodeURIComponent(channel.channel_id)}` as any,
           )
         }
-        className="-m-3 rounded-lg p-3 active:bg-muted"
+        accessibilityRole="button"
+        className="min-w-0 flex-1 p-3 pr-0 active:bg-muted"
       >
         <View className="flex-row items-center gap-3">
           <Image
@@ -52,7 +54,7 @@ export function ChannelCard({ channel }: { channel: Channel }) {
             className="h-12 w-12 rounded-full"
           />
           <View className="flex-1">
-            <Text className="text-sm font-medium text-foreground" numberOfLines={2}>
+            <Text className="text-sm font-semibold text-foreground" numberOfLines={2}>
               {channel.title ?? '—'}
             </Text>
             {(channel.subscribers != null || channel.video_count != null) && (
@@ -71,9 +73,7 @@ export function ChannelCard({ channel }: { channel: Channel }) {
           </View>
         </View>
       </Pressable>
-      <View className="absolute right-2 top-2">
-        <ChannelActionsMenu channelId={channel.channel_id} />
-      </View>
+      <ChannelActionsMenu channelId={channel.channel_id} />
     </View>
   );
 }

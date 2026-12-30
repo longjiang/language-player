@@ -1,4 +1,5 @@
-import React, { useState, useEffect, useRef } from 'react';
+import { useUiMotion } from '@/hooks/use-ui-motion';
+import React, { useState, useEffect } from 'react';
 import { View, Text, Animated } from 'react-native';
 import { Pressable } from '@/components/ui/pressable';
 import { router, useSegments } from 'expo-router';
@@ -8,7 +9,7 @@ import { useLanguage } from '@/contexts/LanguageContext';
 import { useResponsive } from '@/hooks/use-responsive';
 import * as Dialog from '@/components/ui/dialog';
 import { LanguagePicker } from '@/components/LanguagePicker';
-import { ICON_MUTED } from '@/lib/theme-colors';
+import { usePalette } from '@/hooks/use-palette';
 import { log } from '@/lib/logger';
 import { readLevelForGate, readStoredLevels } from '@/hooks/use-progress-level';
 
@@ -23,6 +24,7 @@ export function LanguageSwitcher() {
   const { l1Lang, l2Lang, setL1Lang, setL2Lang } = useLanguage();
   const { user } = useAuth();
   const segments = useSegments();
+  const colors = usePalette();
   const { isMd } = useResponsive();
   const [open, setOpen] = useState(false);
   const [storedLevels, setStoredLevels] = useState<Record<string, number>>({});
@@ -33,15 +35,7 @@ export function LanguageSwitcher() {
     return () => { active = false; };
   }, [open]);
   const [pickerInitialL1, setPickerInitialL1] = useState(l1Lang.code);
-  const spinAnim = useRef(new Animated.Value(0)).current;
-
-  useEffect(() => {
-    Animated.timing(spinAnim, {
-      toValue: open ? 1 : 0,
-      duration: 200,
-      useNativeDriver: true,
-    }).start();
-  }, [open, spinAnim]);
+  const spinAnim = useUiMotion(0, open ? 1 : 0, open ? 150 : 100);
 
   const spin = spinAnim.interpolate({
     inputRange: [0, 1],
@@ -89,14 +83,14 @@ export function LanguageSwitcher() {
   }
 
   return (
-    <View>
-      {/* Plain language name + chevron */}
-      <Pressable onPress={handleOpen} className="flex-row items-center gap-1 px-2.5 py-1">
-        <Text className="text-xs text-foreground" numberOfLines={1}>
+    <View className="min-w-0 shrink">
+      <Pressable onPress={handleOpen} accessibilityRole="button" accessibilityState={{ expanded: open }}
+        className="min-h-9 flex-row items-center gap-1 rounded-xl bg-muted px-2.5 py-1 active:bg-highlight/50">
+        <Text className="shrink text-xs font-semibold text-foreground" numberOfLines={1}>
           {l2Lang.name}
         </Text>
         <Animated.View style={{ transform: [{ rotate: spin }] }}>
-          <ChevronDown size={12} color={ICON_MUTED} />
+          <ChevronDown size={12} color={colors.mutedForeground} />
         </Animated.View>
       </Pressable>
 

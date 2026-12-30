@@ -1,4 +1,6 @@
-import React, { useState } from 'react';
+import { MediaGridCell, mediaGridInsets } from '@/components/ui/media-grid-cell';
+import { panel } from '@/components/ui/presentation';
+import React from 'react';
 import { FlatList, View, Text, ActivityIndicator } from 'react-native';
 import type { YouTubeVideo } from '@langplayer/shared';
 import { e2e } from '@/lib/e2e';
@@ -21,13 +23,27 @@ interface VideoGridProps {
 export function VideoGrid({ videos, loading, hasMore, onLoadMore, onRefresh, refreshing, queueType = 'recommended' }: VideoGridProps) {
   const t = useT();
   const { width } = useResponsive();
-  const [gridWidth, setGridWidth] = useState(0);
   const numColumns = gridColumnCount(width);
 
   if (loading && videos.length === 0) {
     return (
-      <View className="flex-1 items-center justify-center py-16" {...e2e('video-grid-loading')}>
-        <ActivityIndicator size="large" className="text-primary" />
+      <View
+        className="flex-1 flex-row flex-wrap overflow-hidden pt-3"
+        style={mediaGridInsets}
+        accessible accessibilityRole="progressbar" accessibilityLabel={t('msg.loading')}
+        {...e2e('video-grid-loading')}
+      >
+        {Array.from({ length: numColumns * 2 }, (_, i) => (
+          <MediaGridCell key={i} columns={numColumns}>
+            <View className={panel + ' overflow-hidden'}>
+              <View className="aspect-video w-full bg-muted" />
+              <View className="gap-3 p-3">
+                <View className="h-4 w-4/5 rounded bg-muted" />
+                <View className="h-3 w-1/2 rounded bg-muted" />
+              </View>
+            </View>
+          </MediaGridCell>
+        ))}
       </View>
     );
   }
@@ -41,30 +57,23 @@ export function VideoGrid({ videos, loading, hasMore, onLoadMore, onRefresh, ref
   }
 
   return (
-    <View className="flex-1" onLayout={(e) => setGridWidth(e.nativeEvent.layout.width)}>
+    <View className="flex-1">
       <FlatList
         data={videos}
         keyExtractor={(item) => item.youtube_id}
         renderItem={({ item, index }) => (
-          <View
-            style={
-              numColumns > 1 && gridWidth > 0
-                ? { width: (gridWidth - 16 - 8 * (numColumns - 1)) / numColumns }
-                : undefined
-            }
-          >
+          <MediaGridCell columns={numColumns}>
             <VideoCard
               video={item}
               videos={videos}
               queueType={queueType}
               testID={index === 0 ? 'video-card-first' : undefined}
             />
-          </View>
+          </MediaGridCell>
         )}
         key={`grid-${numColumns}`}
         numColumns={numColumns}
-        columnWrapperStyle={numColumns > 1 ? { gap: 8, paddingHorizontal: 8 } : undefined}
-        contentContainerStyle={{ paddingBottom: 16 }}
+        contentContainerStyle={{ ...mediaGridInsets, paddingTop: 12, paddingBottom: 16 }}
         onEndReached={hasMore ? onLoadMore : undefined}
         onEndReachedThreshold={0.5}
         onRefresh={onRefresh}
@@ -72,7 +81,7 @@ export function VideoGrid({ videos, loading, hasMore, onLoadMore, onRefresh, ref
         ListFooterComponent={
           loading ? (
             <View className="py-4">
-              <ActivityIndicator size="small" className="text-muted-foreground" />
+              <ActivityIndicator accessibilityLabel={t('msg.loading')} size="small" className="text-muted-foreground" />
             </View>
           ) : !hasMore && videos.length > 0 ? (
             <View className="py-4">

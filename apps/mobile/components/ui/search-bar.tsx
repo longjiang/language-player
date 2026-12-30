@@ -1,9 +1,9 @@
+import { field } from './presentation';
 import React, { forwardRef } from 'react';
 import { View, ActivityIndicator, TextInput, type TextInputProps } from 'react-native';
 import { Pressable } from '@/components/ui/pressable';
 import { Search, X } from 'lucide-react-native';
-import { useColorScheme } from 'nativewind';
-import { semanticColorsForMobile } from '@langplayer/shared';
+import { usePalette } from '@/hooks/use-palette';
 import { useT } from '@/hooks/use-t';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { cn } from '@/lib/utils';
@@ -43,8 +43,7 @@ export const SearchBar = forwardRef<TextInput, SearchBarProps>(function SearchBa
 }, ref) {
   const t = useT();
   const { l2Lang } = useLanguage();
-  const { colorScheme } = useColorScheme();
-  const muted = semanticColorsForMobile(colorScheme === 'dark' ? 'dark' : 'light').mutedForeground;
+  const muted = usePalette().mutedForeground;
   const label = placeholder ?? t('placeholder.dictionary_search', { language: t(`lang.${l2Lang.code}`) });
   const disabled = inputProps?.editable === false;
   const { style: inputStyle, className: inputClassName, ...restInputProps } = inputProps ?? {};
@@ -52,7 +51,7 @@ export const SearchBar = forwardRef<TextInput, SearchBarProps>(function SearchBa
   return (
     <View
       className={cn(
-        'dark:bg-input/30 border-input bg-background flex w-full min-w-0 flex-row items-center rounded-md border shadow-sm shadow-black/5',
+        field, 'w-full min-w-0 flex-row items-center',
         size === 'compact' ? 'h-8' : size === 'large' ? 'h-11' : 'h-9',
         disabled && 'opacity-50',
         className,
@@ -65,7 +64,7 @@ export const SearchBar = forwardRef<TextInput, SearchBarProps>(function SearchBa
       <TextInput
         ref={ref}
         className={cn(
-          'min-w-0 flex-1 self-stretch py-1 pr-2 text-foreground',
+          'min-w-0 flex-1 self-stretch border-b-2 border-transparent py-1 pr-2 text-foreground focus:border-highlight-foreground',
           size === 'compact' ? 'text-xs' : 'text-sm leading-5',
           inputClassName,
         )}

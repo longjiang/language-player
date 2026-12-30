@@ -5,7 +5,6 @@ import {
   Pressable,
   ScrollView,
   useWindowDimensions,
-  ActivityIndicator,
   RefreshControl,
 } from 'react-native';
 import { useFocusEffect } from 'expo-router';
@@ -19,17 +18,19 @@ import {
 } from '@langplayer/shared';
 import { baseCode } from '@langplayer/utils';
 import { useLanguage } from '@/contexts/LanguageContext';
-import { useAuth } from '@/contexts/AuthContext';
+import { useReducedMotion } from '@/hooks/use-ui-motion';
 import { useSettingsContext } from '@/contexts/SettingsContext';
 import { useSettingsDialog } from '@/contexts/SettingsDialogContext';
 import { useProgress } from '@/hooks/use-progress';
 import { useT } from '@/hooks/use-t';
 import { PageContainer } from '@/components/layout/PageContainer';
+import { PageHeading } from '@/components/ui/page-heading';
+import { usePalette } from '@/hooks/use-palette';
+import { panel } from '@/components/ui/presentation';
 import { WidgetSkeleton } from '@/components/dashboard/widget-state';
 import { renderWidget } from '@/components/dashboard/render-widget';
 import { subscribeDashboardScrollToTop } from '@/lib/dashboard-events';
 import { log } from '@/lib/logger';
-import { ICON_MUTED } from '@/lib/theme-colors';
 
 const GRID_GAP = 12;
 
@@ -42,12 +43,13 @@ const GRID_GAP = 12;
  */
 export default function DashboardScreen() {
   const { l1Lang, l2Lang } = useLanguage();
-  const { loading: authLoading } = useAuth();
+  const reduceMotion = useReducedMotion();
   const { loaded: settingsLoaded, cloudHydrated, dashboard } = useSettingsContext();
   const { openSettings } = useSettingsDialog();
   const t = useT();
+  const colors = usePalette();
   const insets = useSafeAreaInsets();
-  const { width, height } = useWindowDimensions();
+  const { width } = useWindowDimensions();
   const l2Code = baseCode(l2Lang.code);
   const { level: profileLevel } = useProgress(l2Code);
   const columns = dashboardColumnsForWidth(width);
@@ -75,8 +77,8 @@ export default function DashboardScreen() {
   // Logo activation while already on the dashboard scrolls it to the top
   // (mobile's documented platform difference; web goes to /index).
   useEffect(() => subscribeDashboardScrollToTop(() => {
-    scrollRef.current?.scrollTo({ y: 0, animated: true });
-  }), []);
+    scrollRef.current?.scrollTo({ y: 0, animated: !reduceMotion });
+  }), [reduceMotion]);
 
   // A language switch replaces every widget's content; page positions start at
   // page one because the carousel state keys include the L2.
@@ -86,10 +88,9 @@ export default function DashboardScreen() {
 
   const ready = settingsLoaded && cloudHydrated;
   const placements = useMemo<DashboardPlacement[]>(
-    () => packDashboardAuto({ columns, enabled: enabledDashboardWidgets(dashboard) }),
-    [columns, dashboard],
+    () => packDashboardAuto({ columns, enabled: ready ? enabledDashboardWidgets(dashboard) : undefined }),
+    [columns, dashboard, ready],
   );
-  const pendingPlacements = useMemo(() => packDashboardAuto({ columns }), [columns]);
 
   // Cell side = (content width − horizontal gaps) / columns, per the spec.
   // The PageContainer caps the content at 1280 (web's max-w-7xl) and px-4 is
@@ -99,9 +100,6 @@ export default function DashboardScreen() {
   // Portrait/square cells: a 2×2 widget is square, a 2×1 is half as wide as high.
   const rows = placements.reduce((max, p) => Math.max(max, p.row + p.rows), 0);
   const gridHeight = rows * cellSide + Math.max(0, rows - 1) * GRID_GAP;
-  const pendingRows = pendingPlacements.reduce((max, p) => Math.max(max, p.row + p.rows), 0);
-
-  void authLoading; void height;
 
   const onRefresh = useCallback(() => {
     setRefreshing(true);
@@ -117,35 +115,21 @@ export default function DashboardScreen() {
         contentContainerStyle={{ paddingBottom: insets.bottom + 32 }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
       >
-        <View className="flex-row items-center justify-end px-4 py-1">
-          <Text accessibilityRole="header" style={{ position: 'absolute', width: 1, height: 1, opacity: 0 }} testID="dashboard-title">
-            {t('dashboard.page_title', { language: t(`lang.${l2Code}`) })}
-          </Text>
+        <View className={`flex-wrap items-center gap-2 px-4 py-3 ${l1Lang.direction === 'rtl' ? 'flex-row-reverse' : 'flex-row'}`}>
+          <PageHeading compact icon={LayoutDashboard} className="min-w-[140px] flex-1" testID="dashboard-title"
+            title={t('dashboard.page_title', { language: t(`lang.${l2Code}`) })} />
           <Pressable onPress={() => openSettings('dashboard')} accessibilityRole="button"
-            hitSlop={6} className="h-8 flex-row items-center gap-1.5 px-1 active:opacity-70">
-            <SlidersHorizontal size={14} color={ICON_MUTED} />
-            <Text className="text-xs font-medium text-muted-foreground">{t('dashboard.customize')}</Text>
+            testID="dashboard-customize" className="min-h-11 flex-row items-center gap-1.5 rounded-xl px-2 active:bg-muted">
+            <SlidersHorizontal size={16} color={colors.highlightForeground} />
+            <Text className="text-sm font-semibold text-highlight-foreground">{t('dashboard.customize')}</Text>
           </Pressable>
         </View>
 
-        {!ready ? (
-          <View className="px-4" testID="dashboard-pending" accessibilityRole="progressbar" accessibilityLabel={t('msg.loading')}>
-            {pendingPlacements.map((p) => (
-              <View
-                key={p.id}
-                style={{ height: p.rows > 1 ? cellSide * 2 + GRID_GAP : Math.min(112, cellSide) }}
-                className="mb-4 items-center justify-center rounded-2xl border border-border bg-card p-3"
-              >
-                <ActivityIndicator size="small" color={ICON_MUTED} />
-              </View>
-            ))}
-            {pendingRows === 0 && <WidgetSkeleton variant="lines" />}
-          </View>
-        ) : placements.length === 0 ? (
+        {ready && placements.length === 0 ? (
           <View className="px-4" testID="dashboard-empty">
             <View className="items-center justify-center rounded-2xl border-2 border-dashed border-border bg-card px-6 py-16">
               <View className="h-14 w-14 items-center justify-center rounded-full bg-muted">
-                <LayoutDashboard size={28} color={ICON_MUTED} />
+                <LayoutDashboard size={28} color={colors.mutedForeground} />
               </View>
               <Text className="mt-4 text-lg font-semibold text-foreground">{t('dashboard.empty_title')}</Text>
               <Text className="mt-1 max-w-md text-center text-sm text-muted-foreground">
@@ -166,13 +150,14 @@ export default function DashboardScreen() {
           <View
             className="mx-4"
             style={{ height: gridHeight }}
-            testID="dashboard-grid"
-            accessibilityLabel={`${columns} columns`}
+            testID={ready ? 'dashboard-grid' : 'dashboard-pending'}
+            accessibilityRole={ready ? undefined : 'progressbar'}
+            accessibilityLabel={ready ? undefined : t('msg.loading')}
           >
             {placements.map((placement) => (
               <View
                 key={placement.id}
-                testID={`dashboard-cell-${placement.id}`}
+                testID={ready ? `dashboard-cell-${placement.id}` : undefined}
                 style={{
                   position: 'absolute',
                   top: placement.row * (cellSide + GRID_GAP),
@@ -184,10 +169,14 @@ export default function DashboardScreen() {
                   height: placement.rows * cellSide + (placement.rows - 1) * GRID_GAP,
                 }}
               >
-                {renderWidget(placement.id, refreshToken, profileLevel, {
+                {ready ? renderWidget(placement.id, refreshToken, profileLevel, {
                   cols: placement.cols,
                   rows: placement.rows,
-                })}
+                }) : (
+                  <View className={panel + ' flex-1 overflow-hidden'} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+                    <WidgetSkeleton variant={placement.rows > 1 ? 'grid' : 'strip'} columns={placement.cols} />
+                  </View>
+                )}
               </View>
             ))}
           </View>

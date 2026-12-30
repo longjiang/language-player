@@ -1,3 +1,6 @@
+import { panel } from '@/components/ui/presentation';
+import { usePalette } from '@/hooks/use-palette';
+import { cn } from '@/lib/utils';
 import React, { useEffect, useState } from 'react';
 import { View, Text, Image, type ImageErrorEvent } from 'react-native';
 import { Pressable } from '@/components/ui/pressable';
@@ -16,7 +19,6 @@ import { useLanguage } from '@/contexts/LanguageContext';
 import { useVideoPlayer } from '@/contexts/VideoPlayerContext';
 import { useDifficultyProfile } from '@/hooks/use-difficulty-profile';
 import { e2e } from '@/lib/e2e';
-import { ICON_MUTED } from '@/lib/theme-colors';
 import { levelBgClass } from '@/lib/level-colors';
 import { videoCoverUrl } from '@/lib/video-thumbnail';
 import { ChannelActionsMenu } from './ChannelActionsMenu';
@@ -71,6 +73,7 @@ function formatViews(views: number | undefined): string {
 
 export function VideoCard({ video, layout = 'card', videos, onQueueSelect, queueType = 'recommended', isActive = false, testID: testIDOverride, showActionsMenu = true }: VideoCardProps) {
   const t = useT();
+  const colors = usePalette();
   const { l1Lang, l2Lang } = useLanguage();
   const { playVideo } = useVideoPlayer();
   const profiles = useDifficultyProfile();
@@ -137,128 +140,135 @@ export function VideoCard({ video, layout = 'card', videos, onQueueSelect, queue
     router.push(`/(tabs)/(media)/watch/${video.youtube_id}` as any);
   };
 
+  const actions = showActionsMenu && <ChannelActionsMenu channelId={video.channel_id} video={video} />;
   if (layout === 'list') {
     return (
-      <Pressable
-        onPress={handlePress}
-        className={`flex-row items-center gap-3 rounded-lg border px-3 py-2 active:bg-muted ${isActive ? 'border-primary/50 bg-primary/5' : 'border-transparent'}`}
-        {...e2e(testID)}
-      >
-        <View className="relative h-12 w-20">
-          {coverFailed ? (
-            <View className="h-12 w-20 items-center justify-center rounded-md bg-muted">
-              <Film size={16} color={ICON_MUTED} />
-            </View>
-          ) : (
-            <Image
-              source={{ uri: thumbnail }}
-              className="h-12 w-20 rounded-md"
-              onError={handleCoverError}
-            />
-          )}
-          {levelLabel && level != null && (
-            <View className={`absolute left-1 top-1 rounded px-1 py-0 ${levelBgClass(level)}`}>
-              <Text className="text-[10px] font-bold text-primary-foreground">{levelLabel}</Text>
-            </View>
-          )}
-        </View>
-        <View className="flex-1">
-          <Text className={`text-xs font-medium ${isActive ? 'text-primary' : 'text-foreground'}`} numberOfLines={1}>
-            {video.title ?? ''}
-          </Text>
-          <View className="mt-0.5 flex-row items-center gap-1.5 overflow-hidden">
-            {duration ? <Text className="shrink-0 text-xs text-muted-foreground">{duration}</Text> : null}
-            {views ? <Text className="shrink-0 text-xs text-muted-foreground">{views}</Text> : null}
-            {categoryLabel ? (
-              <>
-                <Text className="shrink-0 text-xs text-muted-foreground">·</Text>
-                <Text className="text-xs text-muted-foreground" numberOfLines={1}>
-                  {categoryLabel}
-                </Text>
-              </>
-            ) : null}
-            {localeLabel ? (
-              <>
-                <Text className="shrink-0 text-xs text-muted-foreground">·</Text>
-                <Text className="text-xs text-muted-foreground" numberOfLines={1}>
-                  {localeLabel}
-                </Text>
-              </>
-            ) : null}
+      <View className="flex-row items-center">
+        <Pressable
+          onPress={handlePress}
+          accessibilityRole="button"
+          accessibilityState={{ selected: isActive }}
+          className={`min-w-0 flex-1 flex-row items-center gap-3 rounded-xl border px-3 py-2 active:bg-muted ${isActive ? 'border-highlight-foreground/60 bg-highlight/50' : 'border-transparent'}`}
+          {...e2e(testID)}
+        >
+          <View className="relative h-12 w-20">
+            {coverFailed ? (
+              <View className="h-12 w-20 items-center justify-center rounded-md bg-muted">
+                <Film size={16} color={colors.mutedForeground} />
+              </View>
+            ) : (
+              <Image
+                source={{ uri: thumbnail }}
+                className="h-12 w-20 rounded-md"
+                onError={handleCoverError}
+              />
+            )}
+            {levelLabel && level != null && (
+              <View className={`absolute left-1 top-1 rounded px-1 py-0 ${levelBgClass(level)}`}>
+                <Text className="text-[10px] font-bold text-primary-foreground">{levelLabel}</Text>
+              </View>
+            )}
           </View>
-        </View>
-        {showActionsMenu && <ChannelActionsMenu channelId={video.channel_id} video={video} />}
-      </Pressable>
+          <View className="flex-1">
+            <Text className={`text-xs font-medium ${isActive ? 'font-bold text-highlight-foreground' : 'text-foreground'}`} numberOfLines={1}>
+              {video.title ?? ''}
+            </Text>
+            <View className="mt-0.5 flex-row items-center gap-1.5 overflow-hidden">
+              {duration ? <Text className="shrink-0 text-xs text-muted-foreground">{duration}</Text> : null}
+              {views ? <Text className="shrink-0 text-xs text-muted-foreground">{views}</Text> : null}
+              {categoryLabel ? (
+                <>
+                  <Text className="shrink-0 text-xs text-muted-foreground">·</Text>
+                  <Text className="text-xs text-muted-foreground" numberOfLines={1}>
+                    {categoryLabel}
+                  </Text>
+                </>
+              ) : null}
+              {localeLabel ? (
+                <>
+                  <Text className="shrink-0 text-xs text-muted-foreground">·</Text>
+                  <Text className="text-xs text-muted-foreground" numberOfLines={1}>
+                    {localeLabel}
+                  </Text>
+                </>
+              ) : null}
+            </View>
+          </View>
+        </Pressable>
+        {actions}
+      </View>
     );
   }
 
   return (
-    <Pressable
-      onPress={handlePress}
-      className="mb-3 overflow-hidden rounded-lg border border-border bg-card active:bg-muted"
-      {...e2e(testID)}
-    >
-      <View className="relative">
-        {coverFailed ? (
-          <View className="aspect-video w-full items-center justify-center bg-muted">
-            <Film size={28} color={ICON_MUTED} />
-            {coverUnavailable ? (
-              <Text className="mt-1 text-xs text-muted-foreground">{t('label.unavailable')}</Text>
-            ) : null}
-          </View>
-        ) : (
-          <Image
-            source={{ uri: thumbnail }}
-            className="aspect-video w-full"
-            onError={handleCoverError}
-          />
-        )}
-        {levelLabel && level != null && (
-          <View className={`absolute left-2 top-2 rounded px-1.5 py-0.5 ${levelBgClass(level)}`}>
-            <Text className="text-xs font-bold text-primary-foreground">{levelLabel}</Text>
-          </View>
-        )}
-        {duration ? (
-          <View className="absolute bottom-1 right-1 rounded bg-foreground/70 px-1.5 py-0.5">
-            <Text className="text-xs text-background">{duration}</Text>
-          </View>
-        ) : null}
-      </View>
-      <View className="p-2.5">
-        <View className="flex-row items-start justify-between gap-1">
-          <Text className="flex-1 text-sm font-medium text-foreground" numberOfLines={2}>
-            {video.title ?? ''}
-          </Text>
-          {showActionsMenu && <ChannelActionsMenu channelId={video.channel_id} video={video} />}
-        </View>
-        <View className="mt-2 flex-row items-center gap-2">
-          {avatar ? (
-            <Image source={{ uri: avatar }} className="h-8 w-8 rounded-full bg-muted"
-              onError={() => setFailedAvatar(channelId)} />
+    <View className={panel + ' overflow-hidden'}>
+      <Pressable
+        onPress={handlePress}
+        accessibilityRole="button"
+        accessibilityState={{ selected: isActive }}
+        className={cn("active:bg-muted", isActive && "bg-highlight/50")}
+        {...e2e(testID)}
+      >
+        <View className="relative">
+          {coverFailed ? (
+            <View className="aspect-video w-full items-center justify-center bg-muted">
+              <Film size={28} color={colors.mutedForeground} />
+              {coverUnavailable ? (
+                <Text className="mt-1 text-xs text-muted-foreground">{t('label.unavailable')}</Text>
+              ) : null}
+            </View>
+          ) : (
+            <Image
+              source={{ uri: thumbnail }}
+              className="aspect-video w-full"
+              onError={handleCoverError}
+            />
+          )}
+          {levelLabel && level != null && (
+            <View className={`absolute left-2 top-2 rounded px-1.5 py-0.5 ${levelBgClass(level)}`}>
+              <Text className="text-xs font-bold text-primary-foreground">{levelLabel}</Text>
+            </View>
+          )}
+          {duration ? (
+            <View className="absolute bottom-2 right-2 rounded-md bg-foreground/95 px-1.5 py-0.5">
+              <Text className="text-xs font-semibold text-background">{duration}</Text>
+            </View>
           ) : null}
-          <View className="min-w-0 flex-1 gap-0.5">
-            {channelTitle || views ? (
-              <View className="flex-row items-center">
-                {channelTitle ? (
-                  <Text className="shrink text-xs font-medium text-foreground" numberOfLines={1}>
-                    {channelTitle}
-                  </Text>
-                ) : null}
-                {views ? (
-                  <Text className="text-xs text-muted-foreground" numberOfLines={1}>
-                    {channelTitle ? ' · ' : ''}{t('label.views_count', { count: views })}
-                  </Text>
-                ) : null}
-              </View>
+        </View>
+        <View className={cn("min-h-[56px] p-3", showActionsMenu && "pr-12")}>
+          <Text className="text-base font-semibold text-foreground" numberOfLines={2}>
+            {video.title || t('label.untitled_video')}
+          </Text>
+          <View className="mt-2 flex-row items-center gap-2">
+            {avatar ? (
+              <Image source={{ uri: avatar }} className="h-8 w-8 rounded-full bg-muted"
+                onError={() => setFailedAvatar(channelId)} />
             ) : null}
-            {categoryLabel || localeLabel ? (
-              <Text className="text-xs text-muted-foreground" numberOfLines={1}>
-                {[categoryLabel, localeLabel].filter(Boolean).join(' · ')}
-              </Text>
-            ) : null}
+            <View className="min-w-0 flex-1 gap-0.5">
+              {channelTitle || views ? (
+                <View className="flex-row items-center">
+                  {channelTitle ? (
+                    <Text className="shrink text-xs font-medium text-foreground" numberOfLines={1}>
+                      {channelTitle}
+                    </Text>
+                  ) : null}
+                  {views ? (
+                    <Text className="text-xs text-muted-foreground" numberOfLines={1}>
+                      {channelTitle ? ' · ' : ''}{t('label.views_count', { count: views })}
+                    </Text>
+                  ) : null}
+                </View>
+              ) : null}
+              {categoryLabel || localeLabel ? (
+                <Text className="text-xs text-muted-foreground" numberOfLines={1}>
+                  {[categoryLabel, localeLabel].filter(Boolean).join(' · ')}
+                </Text>
+              ) : null}
+            </View>
           </View>
         </View>
-      </View>
-    </Pressable>
+      </Pressable>
+      {actions && <View className="absolute bottom-1.5 right-0.5">{actions}</View>}
+    </View>
   );
 }

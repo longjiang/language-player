@@ -1,4 +1,7 @@
-import { View, Pressable, ScrollView, Text } from 'react-native';
+import { Pressable } from '@/components/ui/pressable';
+import { cn } from '@/lib/utils';
+import { chip } from '@/components/ui/presentation';
+import { View, ScrollView, Text } from 'react-native';
 import { useState } from 'react';
 import { contrastRatio, hslChannelsToRgb, lightSemantic, darkSemantic, DASHBOARD_PREVIEWS, type VisualTheme } from '@langplayer/shared';
 import { useT } from '@/hooks/use-t';
@@ -35,8 +38,8 @@ export function DashboardGallery({ theme }: { theme: VisualTheme }) {
         <ScrollView horizontal key={row}>
           {list.map((label, i) => (
             <Pressable key={i} accessibilityRole="button" accessibilityState={{ selected: (row ? mode : index) === i }}
-              onPress={() => row ? setMode(i) : setIndex(i)} className="mr-2 min-h-11 justify-center rounded-lg bg-card px-3">
-              <Text className={(row ? mode : index) === i ? 'font-bold text-level6-text' : 'text-foreground'}>{label}</Text>
+              onPress={() => row ? setMode(i) : setIndex(i)} className={cn(chip, 'mr-2 min-h-11 justify-center px-3', (row ? mode : index) === i && 'border-highlight-foreground bg-highlight/50')}>
+              <Text className={(row ? mode : index) === i ? 'font-bold text-highlight-foreground' : 'text-foreground'}>{label}</Text>
             </Pressable>
           ))}
         </ScrollView>

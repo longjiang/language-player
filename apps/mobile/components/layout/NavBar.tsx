@@ -1,3 +1,5 @@
+import { useSegments } from 'expo-router';
+import { cn } from '@/lib/utils';
 import React from 'react';
 import { View, Text, Platform } from 'react-native';
 import { MenuView } from '@/components/ui/menu-view';
@@ -6,7 +8,7 @@ import { navigateStudyHref } from '@/lib/study-navigation';
 import { useT } from '@/hooks/use-t';
 import { e2e } from '@/lib/e2e';
 import { ChevronDown, Menu } from 'lucide-react-native';
-import { ICON_MUTED } from '@/lib/theme-colors';
+import { usePalette } from '@/hooks/use-palette';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { hasTextbookForL2 } from '@langplayer/textbooks';
 import { navGroupsFor, type NavRouteId } from '@langplayer/shared';
@@ -40,15 +42,13 @@ const SF_SYMBOLS: Partial<Record<NavRouteId, string>> = {
 };
 
 /**
- * Desktop/tablet navigation bar — each group renders a native UIMenu popover
- * (iOS) / PopupMenu (Android) anchored to the group button. Mirrors web
- * Header's md+ dropdowns.
- *
- * The items are shared with `HamburgerDrawer` through the registry, so the
- * tablet surface cannot fall behind the phone drawer (SPEC-052 Phase 3).
+ * The phone groups destinations in one native menu. Tablets expose each
+ * group separately. Both use the same registry and current route.
  */
 export function NavBar({ compact = false }: { compact?: boolean }) {
   const t = useT();
+  const colors = usePalette();
+  const path = ('/' + useSegments().join('/')).replace(/\/index$/, '');
   const { l2Lang } = useLanguage();
   // Tasks is textbook-only; the gating lives in the shared registry (ADR-0060).
   const navGroups = navGroupsFor({
@@ -75,35 +75,41 @@ export function NavBar({ compact = false }: { compact?: boolean }) {
       id: link.href,
       title: t(link.key),
       image: Platform.OS === 'ios' ? SF_SYMBOLS[link.route] : undefined,
-      imageColor: ICON_MUTED,
+      imageColor: colors.mutedForeground,
+      state: link.href === path ? 'on' as const : 'off' as const,
     })),
   }));
 
   if (compact) return (
     <MenuView actions={groups} onPressAction={({ nativeEvent }) => navigate(nativeEvent.event)}>
-      <Pressable className="h-10 w-10 items-center justify-center rounded-lg active:bg-muted"
+      <Pressable accessibilityRole="button" className="h-10 w-10 items-center justify-center rounded-lg active:bg-muted"
         accessibilityLabel={groups.map(group => group.title).join(', ')} {...e2e('header-hamburger-button')}>
-        <Menu size={22} color={ICON_MUTED} />
+        <Menu size={22} color={colors.foreground} />
       </Pressable>
     </MenuView>
   );
 
   return (
-    <View className="flex-row items-center gap-1">
-      {groups.map((group) => (
-        <MenuView
-          key={group.id}
-          onPressAction={({ nativeEvent }) => navigate(nativeEvent.event)}
-          actions={group.subactions}
-        >
-          <Pressable className="flex-row items-center gap-0.5 rounded-lg px-3 py-1.5 active:bg-muted">
-            <Text className="text-sm text-muted-foreground">
-              {group.title}
-            </Text>
-            <ChevronDown size={14} color={ICON_MUTED} />
-          </Pressable>
-        </MenuView>
-      ))}
+    <View className="shrink flex-row items-center gap-1">
+      {groups.map((group) => {
+        const selected = group.subactions.some(action => action.state === 'on');
+        return (
+          <MenuView
+            key={group.id}
+            style={{ flexShrink: 1 }}
+            onPressAction={({ nativeEvent }) => navigate(nativeEvent.event)}
+            actions={group.subactions}
+          >
+            <Pressable accessibilityRole="button" accessibilityState={{ selected }}
+              className={cn('min-h-10 flex-row items-center gap-1 rounded-xl px-2 active:bg-muted lg:px-3', selected && 'bg-highlight')}>
+              <Text className={cn('shrink text-sm', selected ? 'font-bold text-highlight-foreground' : 'font-medium text-muted-foreground')}>
+                {group.title}
+              </Text>
+              <ChevronDown size={14} color={selected ? colors.highlightForeground : colors.mutedForeground} />
+            </Pressable>
+          </MenuView>
+        );
+      })}
     </View>
   );
 }

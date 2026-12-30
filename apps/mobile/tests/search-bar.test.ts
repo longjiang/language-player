@@ -27,8 +27,10 @@ function children(element: Element): Element[] {
 describe('shared native SearchBar', () => {
   it('nests search, text, and clear within the same bordered control, in physical left-to-right order', () => {
     const wrapper = make({ value: 'comer' });
-    expect(wrapper.props.className).toContain('border-input');
-    expect(wrapper.props.className).toContain('rounded-md');
+    expect(wrapper.props.className).toContain('border-muted-foreground/80');
+    expect(wrapper.props.className).toContain('rounded-lg');
+    expect(wrapper.props.className).toContain('flex-row');
+    expect(wrapper.props.className).toContain('items-center');
     expect(wrapper.props.style).toEqual({ direction: 'ltr' });
     const [leading, input, trailing] = children(wrapper);
     expect(leading?.props.pointerEvents).toBe('none');

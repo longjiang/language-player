@@ -44,7 +44,7 @@ vi.mock('@/contexts/SettingsDialogContext',()=>({useSettingsDialog:()=>({openSet
 vi.mock('@/components/about/AboutDialog',()=>({AboutDialog:()=>null}));
 vi.mock('@/lib/logout-guard',()=>({confirmLogoutIfOffline:vi.fn()}));
 vi.mock('@/lib/e2e',()=>({e2e:()=>({})}));
-vi.mock('@/lib/theme-colors',()=>({ICON_MUTED:'muted'}));
+vi.mock('nativewind', () => ({ useColorScheme: () => ({ colorScheme: 'light' }) }));
 
 import { SavedWordsButton } from '../components/layout/SavedWordsButton';
 import { UserMenu } from '../components/layout/UserMenu';

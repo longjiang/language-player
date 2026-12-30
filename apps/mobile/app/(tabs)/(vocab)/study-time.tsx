@@ -1,7 +1,10 @@
+import { panel } from '@/components/ui/presentation';
+import { cn } from '@/lib/utils';
+import { PageHeading } from '@/components/ui/page-heading';
 import React from 'react';
 import { Platform, ScrollView, Text, View, Linking } from 'react-native';
 import { useLanguage } from '@/contexts/LanguageContext';
-import { Ellipsis, ExternalLink } from 'lucide-react-native';
+import { Clock, Ellipsis, ExternalLink } from 'lucide-react-native';
 import { ICON_MUTED } from '@/lib/theme-colors';
 import { MenuView } from '@/components/ui/menu-view';
 import { useT } from '@/hooks/use-t';
@@ -26,7 +29,7 @@ export default function StudyTimeScreen() {
   return <PageContainer maxWidth="3xl">
     <ScrollView className="flex-1" contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: 40, gap: 16 }}>
       <View className="flex-row items-center justify-between gap-2">
-        <Text accessibilityRole="header" className="flex-1 text-2xl font-bold text-foreground">{t('study_time.detail_title', { language: l2Lang.name })}</Text>
+        <PageHeading icon={Clock} title={t('study_time.detail_title', { language: l2Lang.name })} className="flex-1" />
         {state.signedIn && !state.offline && <MenuView
           actions={[{id:'refresh',title:t('action.refresh'),image:Platform.select({ios:'arrow.clockwise',android:'ic_menu_rotate'})}, ...(reset.canReset('measured')?[{id:'delete',title:t('action.delete'),image:Platform.select({ios:'trash',android:'ic_menu_delete'}),attributes:{destructive:true}}]:[])]}
           onPressAction={({nativeEvent}) => nativeEvent.event==='delete'?reset.open('measured'):state.retry()}>
@@ -38,7 +41,7 @@ export default function StudyTimeScreen() {
       {!summary ? <StudySummaryGate state={state} /> : <>
         <StudyHeadlineMetrics state={state} locale={locale} />
         <StudySummaryCue state={state} locale={locale} />
-        <View className="gap-3 rounded-xl border border-border bg-card p-3">
+        <View className={cn(panel, 'gap-3 p-3')}>
           <Text accessibilityRole="header" className="text-lg font-semibold text-foreground">{t(state.metrics.comparable ? 'study_time.this_week' : 'study_time.saved_period')}</Text>
           <Text className="text-sm text-muted-foreground">{studyDateLabel(summary.range.from, locale)} – {studyDateLabel(studyDatePlus(summary.range.to,-1),locale)} · {summary.timeZone}</Text>
           <Text className="text-2xl font-bold text-foreground">{studyTimeDuration(summary.range.totalMs, locale, t)}</Text>
@@ -55,7 +58,7 @@ export default function StudyTimeScreen() {
             })}
           </View>
         </View>
-        <View className="gap-3 rounded-xl border border-border bg-card p-4">
+        <View className={cn(panel, 'gap-3 p-4')}>
           <Text accessibilityRole="header" className="text-lg font-semibold text-foreground">{t('study_time.activity_breakdown')}</Text>
           {!breakdown.length ? <Text className="text-sm text-muted-foreground">{t('study_time.no_activity')}</Text> :
             breakdown.map(item => <View key={item.activity} className="gap-1">
@@ -69,7 +72,7 @@ export default function StudyTimeScreen() {
               </View>
             </View>)}
         </View>
-        <View className="gap-3 rounded-xl border border-border bg-card p-4">
+        <View className={cn(panel, 'gap-3 p-4')}>
           <Text accessibilityRole="header" className="text-lg font-semibold text-foreground">{t('study_time.by_selected_level')}</Text>
           <Text className="text-sm text-muted-foreground">{t('study_time.selected_level_note')}</Text>
           <View className="flex-row flex-wrap gap-4">
@@ -84,7 +87,7 @@ export default function StudyTimeScreen() {
             </View>)}
           </View>
         </View>
-        {summary.lifetime.legacyEstimatedMs !== null && <View className="gap-2 rounded-xl border border-border bg-card p-4">
+        {summary.lifetime.legacyEstimatedMs !== null && <View className="gap-2 rounded-2xl border border-border/80 bg-card p-4">
           <Text accessibilityRole="header" className="font-semibold text-foreground">{t('study_time.legacy_title')}</Text>
           <Text className="text-xl font-semibold text-foreground">{studyTimeDuration(summary.lifetime.legacyEstimatedMs,locale,t)}</Text>
           <Text className="text-sm text-muted-foreground">{t('study_time.legacy_note')}</Text>

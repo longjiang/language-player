@@ -1,3 +1,7 @@
+import { MediaGridCell, mediaGridInsets } from '@/components/ui/media-grid-cell';
+import { panel } from '@/components/ui/presentation';
+import { usePalette } from '@/hooks/use-palette';
+import { PageHeading } from '@/components/ui/page-heading';
 import React, { useState } from 'react';
 import { View, Text, Image, FlatList, ActivityIndicator, Alert } from 'react-native';
 import { Pressable } from '@/components/ui/pressable';
@@ -22,6 +26,7 @@ export default function PlaylistsScreen() {
   const { l2Lang } = useLanguage();
   const { loaded, isSignedIn, getPlaylists, createPlaylist, deletePlaylist } = useUserLibraryContext();
   const t = useT();
+  const colors = usePalette();
   const { width } = useResponsive();
 
   const l2Code = l2Lang?.code ?? '';
@@ -29,7 +34,6 @@ export default function PlaylistsScreen() {
   const numColumns = width < 640 ? 1 : width < 1024 ? 2 : 3;
 
   const [createOpen, setCreateOpen] = useState(false);
-  const [listWidth, setListWidth] = useState(0);
   const [name, setName] = useState('');
   const [creating, setCreating] = useState(false);
   const [deletingId, setDeletingId] = useState<string | number | null>(null);
@@ -75,16 +79,11 @@ export default function PlaylistsScreen() {
       onPress={openCreate}
       variant="default"
     >
-      <Plus size={16} color="#fff" />
+      <Plus size={16} color={colors.primaryForeground} />
       <Text className={buttonTextClass('default')}>{t('action.new_playlist')}</Text>
     </Button>
   );
 
-  // Exact card width keeps incomplete last rows at normal size (no flex:1 stretch).
-  const cardWidth =
-    numColumns > 1 && listWidth > 0
-      ? Math.floor((listWidth - 32 - 12 * (numColumns - 1)) / numColumns)
-      : undefined;
 
   const createDialog = (
     <Dialog.Root open={createOpen} onOpenChange={setCreateOpen}>
@@ -114,7 +113,7 @@ export default function PlaylistsScreen() {
               variant="default"
             >
               {creating ? (
-                <ActivityIndicator size="small" color="#fff" />
+                <ActivityIndicator size="small" color={colors.primaryForeground} />
               ) : (
                 <Text className={buttonTextClass('default')}>{t('action.create')}</Text>
               )}
@@ -129,7 +128,7 @@ export default function PlaylistsScreen() {
   if (!isSignedIn) {
     return (
       <PageContainer maxWidth="5xl">
-        <Text className="px-4 py-5 mb-4 text-3xl font-bold text-foreground">{t('title.playlists')}</Text>
+        <PageHeading icon={ListVideo} title={t('title.playlists')} className="px-4 py-5" />
         <View className="flex-1 items-center justify-center px-8">
           <ListVideo size={40} color={ICON_MUTED} style={{ marginBottom: 12 }} />
           <Text className="text-center text-base text-muted-foreground">{t('msg.not_authenticated')}</Text>
@@ -143,7 +142,7 @@ export default function PlaylistsScreen() {
   if (!loaded) {
     return (
       <PageContainer maxWidth="5xl">
-        <Text className="px-4 py-5 mb-4 text-3xl font-bold text-foreground">{t('title.playlists')}</Text>
+        <PageHeading icon={ListVideo} title={t('title.playlists')} className="px-4 py-5" />
         <View className="flex-1 items-center justify-center">
           <ActivityIndicator size="large" className="text-primary" />
         </View>
@@ -155,8 +154,8 @@ export default function PlaylistsScreen() {
   if (playlists.length === 0) {
     return (
       <PageContainer maxWidth="5xl">
-        <View className="flex-row items-center justify-between px-4 py-5">
-          <Text className="text-3xl font-bold text-foreground">{t('title.playlists')}</Text>
+        <View className="flex-row flex-wrap items-center justify-between gap-3 px-4 py-4">
+          <PageHeading icon={ListVideo} title={t('title.playlists')} className="min-w-[150px] flex-1" />
           {renderNewButton()}
         </View>
         <View className="flex-1 items-center justify-center px-8">
@@ -172,68 +171,68 @@ export default function PlaylistsScreen() {
   // ── List ──
   return (
     <PageContainer maxWidth="5xl">
-      <View className="flex-row items-center justify-between px-4 py-5">
-        <Text className="text-xl font-bold text-foreground">{t('title.playlists')}</Text>
+      <View className="flex-row flex-wrap items-center justify-between gap-3 px-4 py-4">
+        <PageHeading icon={ListVideo} title={t('title.playlists')} className="min-w-[150px] flex-1" />
         {renderNewButton()}
       </View>
-      <View className="flex-1" onLayout={(e) => setListWidth(e.nativeEvent.layout.width)}>
+      <View className="flex-1">
         <FlatList
           data={playlists}
           keyExtractor={(item) => String(item.id)}
           key={`playlists-${numColumns}`}
           numColumns={numColumns}
-          columnWrapperStyle={numColumns > 1 ? { gap: 12 } : undefined}
-          contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 20 }}
+          contentContainerStyle={{ ...mediaGridInsets, paddingBottom: 20 }}
           renderItem={({ item }) => {
             const first = item.videos[0];
             return (
-            <View
-              key={item.id}
-              className="mb-2 overflow-hidden rounded-xl border border-border bg-card"
-              style={numColumns > 1 ? { width: cardWidth } : undefined}
-            >
-              <Pressable
-                onPress={() => router.push(`/(tabs)/(me)/playlists/${item.id}` as any)}
-                className="active:bg-muted"
-              >
-                {/* Thumbnail or placeholder */}
-                <View className="relative aspect-video w-full bg-muted">
-                  {first?.youtube_id ? (
-                    <Image source={{ uri: youtubeThumbnail(first.youtube_id) }} className="h-full w-full" />
-                  ) : (
-                    <View className="flex-1 items-center justify-center">
-                      <ListVideo size={24} color={ICON_MUTED} style={{ opacity: 0.4 }} />
+              <MediaGridCell columns={numColumns}>
+                <View className={panel + ' overflow-hidden'}>
+                  <Pressable
+                    onPress={() => router.push(`/(tabs)/(me)/playlists/${item.id}` as any)}
+                    accessibilityRole="button"
+                    className="active:bg-muted"
+                  >
+                    {/* Thumbnail or placeholder */}
+                    <View className="relative aspect-video w-full bg-muted">
+                      {first?.youtube_id ? (
+                        <Image source={{ uri: youtubeThumbnail(first.youtube_id) }} className="h-full w-full" />
+                      ) : (
+                        <View className="flex-1 items-center justify-center">
+                          <ListVideo size={24} color={ICON_MUTED} style={{ opacity: 0.4 }} />
+                        </View>
+                      )}
+                      <View className="absolute bottom-2 right-2 rounded-md bg-foreground/95 px-1.5 py-0.5">
+                        <Text className="text-xs font-semibold text-background">
+                          {t('msg.playlist_video_count', { count: item.videos.length })}
+                        </Text>
+                      </View>
                     </View>
-                  )}
-                  <View className="absolute bottom-2 right-2 rounded bg-black/70 px-1.5 py-0.5">
-                    <Text className="text-xs text-white">
-                      {t('msg.playlist_video_count', { count: item.videos.length })}
-                    </Text>
-                  </View>
-                </View>
 
-                {/* Info */}
-                <View className="p-3">
-                  <Text className="text-sm font-medium text-foreground" numberOfLines={2}>
-                    {item.title}
-                  </Text>
-                </View>
-              </Pressable>
+                    {/* Info */}
+                    <View className="p-3">
+                      <Text className="text-sm font-medium text-foreground" numberOfLines={2}>
+                        {item.title}
+                      </Text>
+                    </View>
+                  </Pressable>
 
-              {/* Delete */}
-              <Pressable
-                onPress={() => handleDelete(item)}
-                disabled={deletingId === item.id}
-                className="absolute right-2 top-2 flex h-8 w-8 items-center justify-center rounded-lg bg-black/60 active:bg-destructive/80"
-                hitSlop={8}
-              >
-                {deletingId === item.id ? (
-                  <Loader2 size={16} color="#fff" />
-                ) : (
-                  <Trash2 size={16} color="#fff" />
-                )}
-              </Pressable>
-            </View>
+                  {/* Delete */}
+                  <Pressable
+                    onPress={() => handleDelete(item)}
+                    disabled={deletingId === item.id}
+                    accessibilityRole="button"
+                    accessibilityLabel={t('action.delete_playlist')}
+                    className="absolute right-2 top-2 size-10 items-center justify-center rounded-xl bg-card/95 active:bg-muted"
+                    hitSlop={8}
+                  >
+                    {deletingId === item.id ? (
+                      <Loader2 size={16} color={colors.destructive} />
+                    ) : (
+                      <Trash2 size={16} color={colors.destructive} />
+                    )}
+                  </Pressable>
+                </View>
+              </MediaGridCell>
             );
           }}
         />

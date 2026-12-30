@@ -1,6 +1,7 @@
+import { useUiMotion } from '@/hooks/use-ui-motion';
 import { KeyboardAwareScrollView } from '@/components/ui/keyboard-aware-scroll-view';
 import { KeyboardHeightSpacer } from '@/components/ui/keyboard-height-spacer';
-import React, { useEffect, useRef } from 'react';
+import React from 'react';
 import { View, Text, Pressable, Animated } from 'react-native';
 import * as DialogPrimitive from '@rn-primitives/dialog';
 import { cn } from '@/lib/utils';
@@ -49,20 +50,11 @@ type OverlayProps = DialogPrimitive.OverlayProps & {
 };
 
 export function Overlay({ className, open, forceMount, ...props }: OverlayProps) {
-  const opacity = useRef(new Animated.Value(open ? 1 : 0)).current;
+  const opacity = useUiMotion(open ? 1 : 0, open === false ? 0 : 1, open === false ? 100 : 150);
   const isControlled = open !== undefined;
   // When open is provided (bidirectional mode), the inner primitive needs
   // forceMount to stay mounted during the exit animation.
   const effectiveForceMount = forceMount ?? (isControlled ? true : undefined);
-
-  useEffect(() => {
-    const toValue = isControlled ? (open ? 1 : 0) : 1;
-    Animated.timing(opacity, {
-      toValue,
-      duration: 200,
-      useNativeDriver: true,
-    }).start();
-  }, [open, isControlled, opacity]);
 
   return (
     <Animated.View
@@ -108,7 +100,7 @@ export function Content({ children, className, containerClassName, keyboardAware
     <View className={cn('absolute inset-0 flex items-center justify-center', containerClassName)}>
       <DialogPrimitive.Content
         className={cn(
-          'bg-background border-foreground/25 z-50 w-full max-w-md flex-col gap-4 rounded-lg border p-6 shadow-lg',
+          'bg-card border-border z-50 w-full max-w-md flex-col gap-4 rounded-2xl border p-5 shadow-lg',
           keyboardAware && 'max-h-[90%] overflow-hidden',
           className
         )}
@@ -140,23 +132,8 @@ export function SheetContent({
   onStartShouldSetResponder,
   ...props
 }: SheetContentProps) {
-  const translateY = useRef(new Animated.Value(300)).current;
-  const opacity = useRef(new Animated.Value(0)).current;
-
-  useEffect(() => {
-    Animated.parallel([
-      Animated.timing(translateY, {
-        toValue: 0,
-        duration: 250,
-        useNativeDriver: true,
-      }),
-      Animated.timing(opacity, {
-        toValue: 1,
-        duration: 200,
-        useNativeDriver: true,
-      }),
-    ]).start();
-  }, [translateY, opacity]);
+  const translateY = useUiMotion(36, 0, 200);
+  const opacity = useUiMotion(0, 1, 150);
 
   return (
     <Animated.View
@@ -170,7 +147,7 @@ export function SheetContent({
     >
       <View className="min-h-0 flex-1 justify-end" pointerEvents="box-none">
         <DialogPrimitive.Content
-          className={cn('rounded-t-xl border-t border-foreground/25 bg-background px-4 pb-8 pt-4 max-h-[75%]', avoidKeyboard && 'shrink', className)}
+          className={cn('rounded-t-2xl border-t border-border bg-card px-4 pb-8 pt-4 max-h-[75%]', avoidKeyboard && 'shrink', className)}
           // Same scroll fix as Content (see above): the sheet must never
           // claim the JS responder away from its ScrollView.
           onStartShouldSetResponder={onStartShouldSetResponder ?? (() => false)}
@@ -197,20 +174,12 @@ type DrawerContentProps = DialogPrimitive.ContentProps & {
 };
 
 export function DrawerContent({ children, className, topOffset = 0, open, drawerWidth = 256, forceMount, ...props }: DrawerContentProps) {
-  const translateX = useRef(new Animated.Value(open ? 0 : drawerWidth + 44)).current;
+  const hiddenX = drawerWidth + 44;
+  const translateX = useUiMotion(open ? 0 : hiddenX, open === false ? hiddenX : 0, open === false ? 100 : 200);
   const isControlled = open !== undefined;
   // When open is provided (bidirectional mode), the inner primitive needs
   // forceMount to stay mounted during the exit animation.
   const effectiveForceMount = forceMount ?? (isControlled ? true : undefined);
-
-  useEffect(() => {
-    const toValue = isControlled ? (open ? 0 : drawerWidth + 44) : 0;
-    Animated.timing(translateX, {
-      toValue,
-      duration: 250,
-      useNativeDriver: true,
-    }).start();
-  }, [open, isControlled, translateX, drawerWidth]);
 
   return (
     <Animated.View

@@ -1,3 +1,7 @@
+import { field } from '@/components/ui/presentation';
+import { cn } from '@/lib/utils';
+import { usePalette } from '@/hooks/use-palette';
+import { PageHeading } from '@/components/ui/page-heading';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, Image, FlatList, Alert, ActivityIndicator, Platform, type ViewToken } from 'react-native';
 import { MenuView } from '@/components/ui/menu-view';
@@ -10,7 +14,7 @@ import { useResponsive } from '@/hooks/use-responsive';
 import { baseCode, BOOK_IMPORT_FORMATS } from '@langplayer/utils';
 import { PdfCoverBadge } from "./PdfCoverBadge";
 import { bookBibliographicDisplay, bookBibliographicMatches, bookShelfRows, BOOK_SHELF_SORT_OPTIONS, sortedBookShelfRows, type BookShelfSort, importStatus, isPdfShelfBook, pdfShelfPageCount, bookShelfAvailabilityLine, type BookImport, type ShelfItem } from '@langplayer/shared';
-import { ICON_MUTED, ICON_DESTRUCTIVE, ICON_PRIMARY } from '@/lib/theme-colors';
+import { ICON_MUTED, ICON_DESTRUCTIVE } from '@/lib/theme-colors';
 import { Button, buttonTextClass } from '@/components/ui/button';
 import { SearchBar } from '@/components/ui/search-bar';
 import type { EpubSummary } from '@/lib/epub-store';
@@ -163,6 +167,7 @@ export function EpubBookshelf({
   downloadingSha,
 }: EpubBookshelfProps) {
   const t = useT();
+  const colors = usePalette();
   const { width: windowWidth } = useResponsive();
   // Covers whose file:// URI can't be resolved (e.g. a purged temp cover)
   // fall back to the placeholder icon instead of an empty tile.
@@ -309,14 +314,16 @@ export function EpubBookshelf({
     return (
       <View key={book.id} style={{ width: cardWidth }}>
         <Pressable
-          onPress={() => { if (openingId === null) onOpenBook(book.id); }}
-          className={`rounded-lg p-2 active:bg-muted ${openingId !== null ? 'opacity-70' : ''}`}
+          accessibilityRole="button"
+          disabled={openingId !== null}
+          onPress={() => onOpenBook(book.id)}
+          className={`rounded-xl bg-card p-2 active:bg-muted ${openingId !== null ? 'opacity-70' : ''}`}
         >
           {/* Cover. A book whose stored file can no longer be read is
               badged (warning icon + destructive tint) and never shows a
               cover: the file it came from is gone. */}
           <View
-            className={`relative w-full overflow-hidden rounded-md border bg-muted ${book.unavailable ? 'border-destructive/40 bg-destructive/5' : 'border-border'}`}
+            className={`relative w-full overflow-hidden rounded-lg border bg-muted ${book.unavailable ? 'border-destructive/40 bg-destructive/5' : 'border-border'}`}
             style={{ aspectRatio: 2 / 3 }}
           >
             {book.unavailable ? (
@@ -360,7 +367,7 @@ export function EpubBookshelf({
                 className="absolute bottom-1 right-1 h-5 w-5 items-center justify-center rounded-full bg-background/90"
                 accessibilityLabel={t('msg.available_offline')}
               >
-                <Check size={12} color={ICON_PRIMARY} strokeWidth={3} />
+                <Check size={12} color={colors.highlightForeground} strokeWidth={3} />
               </View>
             )}
           </View>
@@ -370,7 +377,7 @@ export function EpubBookshelf({
               sibling of the opening Pressable (see below). */}
           <View className="mt-2 gap-0.5">
             <Text
-              className={`min-w-0 pr-7 text-sm font-medium ${book.unavailable ? 'text-destructive' : 'text-foreground'}`}
+              className={`min-w-0 pr-8 text-sm font-semibold ${book.unavailable ? 'text-destructive' : 'text-foreground'}`}
               numberOfLines={2}
             >
               {bibliography.title}
@@ -397,7 +404,7 @@ export function EpubBookshelf({
         {failed && !book.unavailable && (
           <Pressable onPress={() => onRetryUpload?.(book.id)} accessibilityRole="button" className="px-2 pb-2">
             <Text className="text-xs text-destructive">{t('msg.sync_failed')}</Text>
-            <Text className="text-xs text-primary">{t('action.retry')}</Text>
+            <Text className="text-xs text-highlight-foreground">{t('action.retry')}</Text>
           </Pressable>
         )}
         {/* "…" action menu — native UIMenu (iOS) / PopupMenu
@@ -407,7 +414,7 @@ export function EpubBookshelf({
             menu can never bubble to the book-open handler. */}
         <View
           className="absolute z-10"
-          style={{ right: 8, top: 16 + (cardWidth - 16) * 1.5 }}
+          style={{ right: 2, top: 10 + (cardWidth - 16) * 1.5 }}
         >
           <MenuView
             onPressAction={({ nativeEvent }) => {
@@ -448,12 +455,12 @@ export function EpubBookshelf({
             ]}
           >
             <Pressable
-              className="rounded p-1 active:bg-muted"
+              className="size-9 items-center justify-center rounded-xl active:bg-muted"
               hitSlop={8}
               accessibilityRole="button"
               accessibilityLabel={t('action.more')}
             >
-              <MoreVertical size={14} color={ICON_MUTED} />
+              <MoreVertical size={17} color={colors.mutedForeground} />
             </Pressable>
           </MenuView>
         </View>
@@ -480,10 +487,10 @@ export function EpubBookshelf({
           disabled={busy}
           accessibilityRole="button"
           accessibilityLabel={[bibliography.title, bibliography.author, bibliography.publicationYear, isPdfShelfBook(item) ? "PDF" : ""].filter(Boolean).join(", ")}
-          className="rounded-lg p-2 active:bg-muted"
+          className="rounded-xl bg-card p-2 active:bg-muted"
         >
           <View
-            className="relative w-full overflow-hidden rounded-md border border-border bg-muted"
+            className="relative w-full overflow-hidden rounded-lg border border-border bg-muted"
             style={{ aspectRatio: 2 / 3 }}
           >
             {!item.coverFileId && <GeneratedBookCover name={bibliography.title} width={cardWidth - 16} />}
@@ -498,7 +505,7 @@ export function EpubBookshelf({
 
           <View className="mt-2 gap-0.5">
             <Text
-              className="min-w-0 pr-7 text-sm font-medium text-foreground"
+              className="min-w-0 pr-8 text-sm font-semibold text-foreground"
               numberOfLines={2}
             >
               {bibliography.title}
@@ -524,7 +531,7 @@ export function EpubBookshelf({
 
         <View
           className="absolute z-10"
-          style={{ right: 8, top: 16 + (cardWidth - 16) * 1.5 }}
+          style={{ right: 2, top: 10 + (cardWidth - 16) * 1.5 }}
         >
           <MenuView
             onPressAction={({ nativeEvent }) => {
@@ -555,12 +562,12 @@ export function EpubBookshelf({
             ]}
           >
             <Pressable
-              className="rounded p-1 active:bg-muted"
+              className="size-9 items-center justify-center rounded-xl active:bg-muted"
               hitSlop={8}
               accessibilityRole="button"
               accessibilityLabel={t('action.more')}
             >
-              <MoreVertical size={14} color={ICON_MUTED} />
+              <MoreVertical size={17} color={colors.mutedForeground} />
             </Pressable>
           </MenuView>
         </View>
@@ -571,7 +578,7 @@ export function EpubBookshelf({
   const header = (
     <>
       {(showEmptyState || showNoLanguage) && (
-        <Text accessibilityRole="header" className="mb-4 text-xl font-bold text-foreground">{t('title.epub_reader')}</Text>
+        <PageHeading compact icon={BookOpen} title={t('title.epub_reader')} className="mb-4" />
       )}
       {error ? (
         <View className="mb-4 rounded-lg border border-destructive/30 bg-destructive/10 p-3">
@@ -598,33 +605,33 @@ export function EpubBookshelf({
           {/* Filter the shelf by book name — full width, larger. Password
               manager autofill is suppressed (this is a book filter, not a
               credential field). */}
-          <View className="mb-3 flex-row items-center gap-2">
-          <SearchBar
-            className="min-w-0 flex-1"
-            size="large"
-            value={filter}
-            onChangeText={setFilter}
-            placeholder={t('placeholder.filter_books_metadata')}
-            inputProps={{
-              autoComplete: 'off',
-              textContentType: 'none',
-              importantForAutofill: 'no',
-              spellCheck: false,
-            }}
-          />
+          <View className="mb-3 flex-row flex-wrap items-center gap-2">
+            <SearchBar
+              className="min-w-[156px] flex-1"
+              size="large"
+              value={filter}
+              onChangeText={setFilter}
+              placeholder={t('placeholder.filter_books_metadata')}
+              inputProps={{
+                autoComplete: 'off',
+                textContentType: 'none',
+                importantForAutofill: 'no',
+                spellCheck: false,
+              }}
+            />
 
-          <MenuView
-            actions={BOOK_SHELF_SORT_OPTIONS.map(option => ({ id: option, title: t('sort.' + option), state: sort === option ? 'on' : 'off' }))}
-            onPressAction={({ nativeEvent }) => {
-              if (BOOK_SHELF_SORT_OPTIONS.includes(nativeEvent.event as BookShelfSort)) setSort(nativeEvent.event as BookShelfSort);
-            }}
-          >
-            <View className="h-11 flex-row items-center justify-center gap-2 rounded-md border border-border px-3" accessibilityRole="button" accessibilityLabel={t('msg.sort_by', { sortBy: t('sort.' + sort) })}>
-              <ArrowDownUp size={16} color={ICON_MUTED} />
-              <Text className="text-sm text-foreground">{t('sort.' + sort)}</Text>
-              <ChevronDown size={16} color={ICON_MUTED} />
-            </View>
-          </MenuView>
+            <MenuView
+              actions={BOOK_SHELF_SORT_OPTIONS.map(option => ({ id: option, title: t('sort.' + option), state: sort === option ? 'on' : 'off' }))}
+              onPressAction={({ nativeEvent }) => {
+                if (BOOK_SHELF_SORT_OPTIONS.includes(nativeEvent.event as BookShelfSort)) setSort(nativeEvent.event as BookShelfSort);
+              }}
+            >
+              <View className={cn(field, "min-h-11 flex-row items-center justify-center gap-2 px-3")} accessibilityRole="button" accessibilityLabel={t('msg.sort_by', { sortBy: t('sort.' + sort) })}>
+                <ArrowDownUp size={16} color={colors.mutedForeground} />
+                <Text className="text-sm text-foreground">{t('sort.' + sort)}</Text>
+                <ChevronDown size={16} color={colors.mutedForeground} />
+              </View>
+            </MenuView>
           </View>
 
           {/* Bulk recovery: a library that lost its bytes can be cleared in one
@@ -689,16 +696,17 @@ function AddBookTile({
   onPress: () => void;
   t: (id: string, values?: Record<string, string | number>) => string;
 }) {
+  const colors = usePalette();
   return (
     <Pressable
       onPress={onPress}
-      className="items-center justify-center rounded-md border-2 border-dashed border-muted-foreground/30 p-3 active:bg-muted"
+      className="items-center justify-center rounded-xl border-2 border-dashed border-muted-foreground/60 bg-card p-3 active:bg-muted"
       style={{ width, aspectRatio: 2 / 3 }}
       accessibilityRole="button"
       accessibilityLabel={`${t('action.browse')}, ${BOOK_IMPORT_FORMATS.join(', ')}`}
     >
-      <Upload size={24} color={ICON_MUTED} style={{ opacity: 0.5 }} />
-      <Text className="my-3 text-center text-xs leading-snug text-muted-foreground">
+      <Upload size={24} color={colors.highlightForeground} />
+      <Text className="my-3 text-center text-sm font-semibold text-foreground">
         {t('msg.add_book')}
       </Text>
       <View className="flex-row flex-wrap justify-center gap-1">

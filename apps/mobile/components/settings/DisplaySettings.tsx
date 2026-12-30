@@ -1,3 +1,5 @@
+import { Sun, Moon, Monitor } from 'lucide-react-native';
+import { usePalette } from '@/hooks/use-palette';
 import {useTranslationDemandActive} from '@/hooks/use-translation-demand-active';
 import { useLayoutEffect } from 'react';
 import { useTranslationAccess } from '@/hooks/use-translation-access';
@@ -19,6 +21,7 @@ import { SliderRow } from '@/components/settings/SliderRow';
 import { SegmentedRow } from '@/components/settings/SegmentedRow';
 
 export function DisplaySettings() {
+  const colors = usePalette();
   const translationFocused=useTranslationDemandActive();
   const { ownerId, fetcher } = useTranslationAccess('ui-label');
   const { l1Lang, l2Lang } = useLanguage();
@@ -58,7 +61,7 @@ export function DisplaySettings() {
   useEffect(() => {
     let cancelled = false;
     loadSampleShort(l2Lang.code)
-      .then((text) => { if (!cancelled) setPreviewText(text); })
+      .then((text) => { if (!cancelled) setPreviewText(text.replace(/^!\[[^\]]*\]\([^)]+\)\s*/, '')); })
       .catch(() => { if (!cancelled) setPreviewText(getSampleSentence(l2Lang.code)); });
     return () => { cancelled = true; };
   }, [l2Lang.code]);
@@ -105,14 +108,15 @@ export function DisplaySettings() {
         {/* Theme */}
         <View className="mb-5">
           <SectionHeader title={t('setting.theme')} />
-          <Text className="text-sm font-medium text-foreground mb-1.5">{t('label.theme')}</Text>
           <SegmentedRow
             options={['light', 'dark', 'system'] as const}
             value={display.theme}
             onChange={(v) => updateDisplay({ theme: v })}
-            renderLabel={(v) =>
-              v === 'light' ? `☀️ ${t('setting.light')}` : v === 'dark' ? `🌙 ${t('setting.dark')}` : `💻 ${t('setting.system')}`
-            }
+            renderLabel={(v) => t(`setting.${v}`)}
+            renderIcon={(v, selected) => {
+              const Icon = v === 'light' ? Sun : v === 'dark' ? Moon : Monitor;
+              return <Icon size={18} color={selected ? colors.highlightForeground : colors.mutedForeground} />;
+            }}
           />
         </View>
 

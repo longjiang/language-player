@@ -1,3 +1,6 @@
+import { MediaGridCell, mediaGridInsets } from '@/components/ui/media-grid-cell';
+import { panel, cardFeedback } from '@/components/ui/presentation';
+import { PageHeading } from '@/components/ui/page-heading';
 import React, { useState, useEffect, useMemo } from 'react';
 import { View, Text, FlatList, Image, ActivityIndicator } from 'react-native';
 import { Pressable } from '@/components/ui/pressable';
@@ -12,7 +15,7 @@ import { localizedError } from '@/lib/errors';
 import { PYTHON_API_URL } from '@/lib/api-url';
 import { useResponsive } from '@/hooks/use-responsive';
 import { gridColumnCount } from '@/lib/constants';
-import { Tv, AlertCircle } from 'lucide-react-native';
+import { Tv, Clapperboard, AlertCircle } from 'lucide-react-native';
 import { PageContainer } from '@/components/layout/PageContainer';
 import { OfflineFeatureNotice } from '@/components/OfflineFeatureNotice';
 
@@ -30,6 +33,17 @@ const SORT_OPTIONS: { key: SortKey; labelKey: string }[] = [
   { key: 'title', labelKey: 'sort.by_title' },
 ];
 
+function Poster({ uri }: { uri?: string | null }) {
+  const [failedUri, setFailedUri] = useState<string>();
+  return uri && failedUri !== uri ? (
+    <Image source={{ uri }} className="h-full w-full" onError={() => setFailedUri(uri)} />
+  ) : (
+    <View className="flex-1 items-center justify-center">
+      <Tv size={32} color={ICON_MUTED} />
+    </View>
+  );
+}
+
 export default function TvShowsScreen() {
   const { l1Lang, l2Lang } = useLanguage();
   const t = useT();
@@ -41,12 +55,6 @@ export default function TvShowsScreen() {
   const [sortKey, setSortKey] = useState<SortKey>('views');
   const [localeFilter, setLocaleFilter] = useState('all');
   const numColumns = gridColumnCount(width);
-  const [gridWidth, setGridWidth] = useState(0);
-  // Exact card width keeps incomplete last rows at normal size (no flex:1 stretch).
-  const cardWidth =
-    numColumns > 1 && gridWidth > 0
-      ? Math.floor((gridWidth - 32 - 12 * (numColumns - 1)) / numColumns)
-      : undefined;
 
   useEffect(() => {
     let cancelled = false;
@@ -119,7 +127,7 @@ export default function TvShowsScreen() {
     return (
       <PageContainer maxWidth="7xl">
         <View className="px-4 py-8 flex-1">
-        <Text className="text-3xl font-bold text-foreground mb-4">{t('title.tv_shows')}</Text>
+        <PageHeading icon={Clapperboard} title={t('title.tv_shows')} className="mb-4" />
         <View className="flex-row items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2">
           <AlertCircle size={16} className="text-destructive" />
           <Text className="text-sm text-destructive">{error}</Text>
@@ -133,10 +141,8 @@ export default function TvShowsScreen() {
     <PageContainer maxWidth="7xl">
       {/* Header */}
       <View className="px-4 pt-5 pb-2">
-        <Text className="text-3xl font-bold text-foreground">{t('title.tv_shows')}</Text>
-        <Text className="mt-1 text-base text-muted-foreground">
-          {t('msg.tv_shows_desc', { l2: t('lang.' + l2Lang.code) })}
-        </Text>
+        <PageHeading icon={Clapperboard} title={t('title.tv_shows')}
+          description={t('msg.tv_shows_desc', { l2: t('lang.' + l2Lang.code) })} />
       </View>
       <OfflineFeatureNotice />
 
@@ -152,7 +158,7 @@ export default function TvShowsScreen() {
       >
         {/* Search */}
         <SearchBar
-          className={isMd ? 'flex-1' : ''}
+          className={isMd ? 'h-10 flex-1' : 'h-10'}
           placeholder={t('action.search') + '...'}
           value={search}
           onChangeText={setSearch}
@@ -190,14 +196,13 @@ export default function TvShowsScreen() {
         </View>
       ) : (
         /* Grid — responsive columns (1/2/3/4 at web breakpoints) */
-        <View className="flex-1" onLayout={(e) => setGridWidth(e.nativeEvent.layout.width)}>
+        <View className="flex-1">
           <FlatList
             data={filtered}
             keyExtractor={(item) => item.id}
             key={`tv-shows-${numColumns}`}
             numColumns={numColumns}
-            contentContainerStyle={{ padding: 16, gap: 12 }}
-            columnWrapperStyle={numColumns > 1 ? { gap: 12 } : undefined}
+            contentContainerStyle={{ ...mediaGridInsets, paddingVertical: 16 }}
             renderItem={({ item }) => {
               const coverUrl =
                 item.poster ??
@@ -206,45 +211,41 @@ export default function TvShowsScreen() {
                   : null);
 
               return (
-                <Pressable
-                  onPress={() => router.push(`/(tabs)/(media)/tv-shows/${item.id}` as any)}
-                  className="overflow-hidden rounded-xl border border-border bg-card"
-                  style={numColumns > 1 ? { width: cardWidth } : undefined}
-                >
-                {/* Poster */}
-                <View className="relative aspect-video bg-muted">
-                  {coverUrl ? (
-                    <Image source={{ uri: coverUrl }} className="h-full w-full" />
-                  ) : (
-                    <View className="flex-1 items-center justify-center">
-                      <Tv size={32} color={ICON_MUTED} />
+                <MediaGridCell columns={numColumns}>
+                  <Pressable
+                    onPress={() => router.push(`/(tabs)/(media)/tv-shows/${item.id}` as any)}
+                    accessibilityRole="button"
+                    className={[panel, cardFeedback, "overflow-hidden"].join(" ")}
+                  >
+                    {/* Poster */}
+                    <View className="relative aspect-video bg-muted">
+                      <Poster uri={coverUrl} />
+                      {/* Views badge */}
+                      {item.avg_views != null && item.avg_views > 0 && (
+                        <View className="absolute bottom-2 right-2 rounded bg-foreground/95 px-2 py-0.5">
+                          <Text className="text-xs text-background">
+                            {item.avg_views.toLocaleString()}
+                          </Text>
+                        </View>
+                      )}
                     </View>
-                  )}
-                  {/* Views badge */}
-                  {item.avg_views != null && item.avg_views > 0 && (
-                    <View className="absolute bottom-2 right-2 rounded bg-foreground/60 px-2 py-0.5">
-                      <Text className="text-xs text-background">
-                        {item.avg_views.toLocaleString()}
-                      </Text>
-                    </View>
-                  )}
-                </View>
 
-                {/* Info */}
-                <View className="p-3">
-                  <Text className="text-sm font-semibold text-foreground" numberOfLines={2}>
-                    {item.title}
-                  </Text>
-                  <View className="mt-1 flex-row items-center gap-2">
-                    {item.year ? (
-                      <Text className="text-xs text-muted-foreground">{item.year}</Text>
-                    ) : null}
-                    {item.locale ? (
-                      <Text className="text-xs text-muted-foreground uppercase">{item.locale}</Text>
-                    ) : null}
-                  </View>
-                </View>
-                </Pressable>
+                    {/* Info */}
+                    <View className="p-3">
+                      <Text className="text-sm font-semibold text-foreground" numberOfLines={2}>
+                        {item.title}
+                      </Text>
+                      <View className="mt-1 flex-row items-center gap-2">
+                        {item.year ? (
+                          <Text className="text-xs text-muted-foreground">{item.year}</Text>
+                        ) : null}
+                        {item.locale ? (
+                          <Text className="text-xs text-muted-foreground uppercase">{item.locale}</Text>
+                        ) : null}
+                      </View>
+                    </View>
+                  </Pressable>
+                </MediaGridCell>
               );
             }}
           />

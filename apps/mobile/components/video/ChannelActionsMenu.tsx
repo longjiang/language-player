@@ -6,7 +6,8 @@ import type { YouTubeVideo } from '@langplayer/shared';
 import { useT } from '@/hooks/use-t';
 import { useChannelPreference } from '@/hooks/use-channel-preference';
 import { Pressable } from '@/components/ui/pressable';
-import { ICON_MUTED, ICON_PRIMARY } from '@/lib/theme-colors';
+import { usePalette } from '@/hooks/use-palette';
+import { ICON_PRIMARY } from '@/lib/theme-colors';
 import { AddToPlaylistDialog } from './AddToPlaylistDialog';
 
 interface ChannelActionsMenuProps {
@@ -31,6 +32,7 @@ interface ChannelActionsMenuProps {
  */
 export function ChannelActionsMenu({ channelId, video }: ChannelActionsMenuProps) {
   const t = useT();
+  const colors = usePalette();
   const { pref, savePref } = useChannelPreference(channelId);
   const [playlistOpen, setPlaylistOpen] = useState(false);
 
@@ -120,11 +122,11 @@ export function ChannelActionsMenu({ channelId, video }: ChannelActionsMenuProps
         actions={actions}
       >
         <Pressable
-          className="h-7 w-7 items-center justify-center rounded-md active:bg-muted"
-          hitSlop={6}
+          className="h-11 w-11 items-center justify-center rounded-xl active:bg-muted"
+          accessibilityLabel={video?.title ? t('action.more') + ' · ' + video.title : t('action.more')}
           accessibilityRole="button"
         >
-          <MoreVertical size={16} color={ICON_MUTED} />
+          <MoreVertical size={18} color={colors.mutedForeground} />
         </Pressable>
       </MenuView>
       <AddToPlaylistDialog

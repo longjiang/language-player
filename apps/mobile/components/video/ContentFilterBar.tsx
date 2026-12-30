@@ -1,3 +1,5 @@
+import { panel } from '@/components/ui/presentation';
+import { cn } from '@/lib/utils';
 import React, { useMemo, useState } from 'react';
 import { View, Text } from 'react-native';
 import { SlidersHorizontal, ChevronDown } from 'lucide-react-native';
@@ -7,7 +9,7 @@ import { DropdownPicker } from '@/components/ui/dropdown-picker';
 import { useT } from '@/hooks/use-t';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { localeDisplayName } from '@langplayer/shared';
-import { ICON_MUTED } from '@/lib/theme-colors';
+import { usePalette } from '@/hooks/use-palette';
 import { e2e } from '@/lib/e2e';
 
 /** Native menu ids are strings; categories are numeric ids on the wire. */
@@ -40,6 +42,7 @@ export function ContentFilterBar({
   onLocaleChange,
 }: ContentFilterBarProps) {
   const t = useT();
+  const colors = usePalette();
   const { l1Lang } = useLanguage();
   const [open, setOpen] = useState(false);
 
@@ -72,13 +75,13 @@ export function ContentFilterBar({
       <Pressable
         onPress={() => setOpen((value) => !value)}
         accessibilityRole="button"
-        accessibilityState={{ expanded: open }}
-        className={`flex-row items-center gap-1.5 rounded-md border px-3 py-1.5 ${
-          open ? 'border-primary bg-primary/10' : 'border-border bg-card'
+        accessibilityState={{ expanded: open, selected: activeCount > 0 }}
+        className={`min-h-10 flex-row items-center gap-1.5 rounded-xl border px-3 py-1.5 active:bg-muted ${
+          open || activeCount > 0 ? 'border-highlight-foreground bg-highlight/50' : 'border-border bg-card'
         }`}
         {...e2e('content-filter-toggle')}
       >
-        <SlidersHorizontal size={14} color={ICON_MUTED} />
+        <SlidersHorizontal size={14} color={colors.mutedForeground} />
         <Text className="text-sm text-foreground">{t('label.filters')}</Text>
         {activeCount > 0 && (
           <Text className="rounded-full bg-primary px-1.5 text-[10px] font-bold text-primary-foreground">
@@ -87,12 +90,12 @@ export function ContentFilterBar({
         )}
         <ChevronDown
           size={14}
-          color={ICON_MUTED}
+          color={colors.mutedForeground}
           style={{ transform: [{ rotate: open ? '180deg' : '0deg' }] }}
         />
       </Pressable>
       {open && (
-        <View className="mt-2 w-full flex-row flex-wrap gap-3 rounded-xl border border-border bg-card p-3">
+        <View className={cn(panel, "mt-1 w-full flex-row flex-wrap gap-3 p-3")}>
           <View className="min-w-[140px] flex-1 gap-1">
             <Text className="text-xs font-medium text-muted-foreground">{t('label.category')}</Text>
             <DropdownPicker

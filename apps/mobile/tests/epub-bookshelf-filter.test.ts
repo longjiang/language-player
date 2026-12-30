@@ -46,10 +46,12 @@ vi.mock('@/components/ui/menu-view', () => ({
 vi.mock('@/components/ui/pressable', () => ({ Pressable: ({children}: {children?: React.ReactNode}) => covers.renderTiles ? React.createElement('div', null, children) : null }));
 vi.mock('@/components/ui/button', () => ({ Button: () => null, buttonTextClass: () => '' }));
 vi.mock('@/hooks/use-t', () => ({ useT: () => (key: string, values?: { count?: number }) => key === 'msg.pdf_page_count' ? `${values?.count} pages` : key }));
+vi.mock('@/contexts/LanguageContext', () => ({ useLanguage: () => ({ l1Lang: { direction: 'ltr' } }) }));
+vi.mock('@/hooks/use-palette', () => ({ usePalette: () => ({ mutedForeground: 'muted', highlightForeground: 'highlight' }) }));
 vi.mock('@/hooks/use-responsive', () => ({ useResponsive: () => ({ width: 820 }) }));
 vi.mock('@langplayer/utils', () => ({ baseCode: (code: string) => code.split('-')[0], BOOK_IMPORT_FORMATS: ['epub', 'pdf'] }));
 vi.mock('@langplayer/shared', () => import('../../../packages/shared/src/ebook-shelf'));
-vi.mock('@/lib/theme-colors', () => ({ ICON_MUTED: 'gray', ICON_DESTRUCTIVE: 'red', ICON_PRIMARY: 'purple' }));
+vi.mock('@/lib/theme-colors', () => ({ ICON_MUTED: 'gray', ICON_DESTRUCTIVE: 'red', ICON_ON_PRIMARY: 'on-primary' }));
 vi.mock('@/lib/book-cover-cache', () => ({ getBookCover: vi.fn(), discardBookCover: vi.fn() }));
 
 import { EpubBookshelf } from '../components/reader/EpubBookshelf';

@@ -1,9 +1,11 @@
+import { cn } from '@/lib/utils';
+import { field } from './presentation';
 import React from 'react';
 import { Text } from 'react-native';
 import { MenuView } from '@/components/ui/menu-view';
 import { ChevronDown } from 'lucide-react-native';
 import { Pressable } from '@/components/ui/pressable';
-import { ICON_MUTED } from '@/lib/theme-colors';
+import { usePalette } from '@/hooks/use-palette';
 
 interface DropdownPickerProps<T extends string> {
   value: T;
@@ -33,6 +35,7 @@ export function DropdownPicker<T extends string>({
   compact = false,
   accessibilityLabel,
 }: DropdownPickerProps<T>) {
+  const colors = usePalette();
   // `state: 'on'` is what makes the native menu show a check mark.
   const actions = options.map((option) => ({
     id: option,
@@ -47,18 +50,14 @@ export function DropdownPicker<T extends string>({
     >
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={accessibilityLabel ?? `${getLabel(value)}, dropdown`}
-        className={
-          compact
-            ? 'flex-row items-center gap-1 rounded-md border border-input bg-background px-2.5'
-            : 'flex-row items-center gap-1 rounded-md border border-input bg-background px-3'
-        }
+        accessibilityLabel={accessibilityLabel ?? getLabel(value)}
+        className={cn(field, 'flex-row items-center gap-1 active:bg-muted', compact ? 'px-2.5' : 'px-3')}
         style={{ height: compact ? 36 : 40 }}
       >
         <Text className="text-sm text-foreground flex-1" numberOfLines={1}>
           {getLabel(value)}
         </Text>
-        <ChevronDown size={14} color={ICON_MUTED} />
+        <ChevronDown size={14} color={colors.mutedForeground} />
       </Pressable>
     </MenuView>
   );

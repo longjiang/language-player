@@ -51,22 +51,24 @@ export function SettingsDialog({
 
   // "Settings saved" confirmation, debounced so a slider drag shows one pill.
   const [savedVisible, setSavedVisible] = useState(false);
-  const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const mountedRef = useRef(false);
+  const previous = useRef({ open, settings, offlineMode });
   useEffect(() => {
-    if (!mountedRef.current) {
-      mountedRef.current = true;
-      return;
-    }
-    if (saveTimer.current) clearTimeout(saveTimer.current);
-    saveTimer.current = setTimeout(() => {
+    const before = previous.current;
+    const editedWhileOpen = open && before.open &&
+      (before.settings !== settings || before.offlineMode !== offlineMode);
+    previous.current = { open, settings, offlineMode };
+    setSavedVisible(false);
+    if (!editedWhileOpen) return;
+    let hide: ReturnType<typeof setTimeout> | undefined;
+    const show = setTimeout(() => {
       setSavedVisible(true);
-      setTimeout(() => setSavedVisible(false), 2000);
+      hide = setTimeout(() => setSavedVisible(false), 2000);
     }, 1200);
     return () => {
-      if (saveTimer.current) clearTimeout(saveTimer.current);
+      clearTimeout(show);
+      clearTimeout(hide);
     };
-  }, [settings, offlineMode]);
+  }, [open, settings, offlineMode]);
 
   const selectCategory = (key: SettingsCategory) => {
     setSelected(key);
@@ -74,7 +76,7 @@ export function SettingsDialog({
   };
 
   const header = (onBack?: () => void) => (
-    <View className="flex-row shrink-0 items-center gap-2 border-b border-border bg-background px-4 py-2"
+    <View className="flex-row shrink-0 items-center gap-2 border-b border-border bg-card px-4 py-2"
       testID="settings-pane-header">
       {onBack && (
         <Pressable onPress={onBack} accessibilityRole="button" accessibilityLabel={t('action.back')}
@@ -85,6 +87,13 @@ export function SettingsDialog({
       <Text accessibilityRole="header" numberOfLines={1} className="flex-1 text-xl font-semibold text-foreground">
         {t(selected ? SETTINGS_TITLE_KEYS[selected] : 'title.settings')}
       </Text>
+      {savedVisible && (
+        <View pointerEvents="none" className="max-w-[45%] rounded-full bg-highlight/50 px-2 py-1">
+          <Text accessibilityLiveRegion="polite" numberOfLines={2} className="text-xs font-semibold text-highlight-foreground">
+            ✓ {t('msg.settings_saved')}
+          </Text>
+        </View>
+      )}
       <CloseButton />
     </View>
   );
@@ -117,7 +126,7 @@ export function SettingsDialog({
         {isMd ? (
           <Dialog.Content
             containerClassName="px-4"
-            className="h-[85%] w-full max-w-5xl gap-0 overflow-hidden rounded-xl border border-border bg-background p-0"
+            className="h-[85%] w-full max-w-5xl gap-0 overflow-hidden rounded-2xl border border-border bg-background p-0"
           >
             <Dialog.Title className="sr-only">{t('title.settings')}</Dialog.Title>
             {pane}
@@ -129,13 +138,6 @@ export function SettingsDialog({
           </Dialog.SheetContent>
         )}
       </Dialog.Portal>
-      {savedVisible && (
-        <View className="absolute top-4 right-4 z-50 rounded-full bg-primary/90 px-3 py-1.5">
-          <Text className="text-xs font-medium text-primary-foreground">
-            ✓ {t('msg.settings_saved')}
-          </Text>
-        </View>
-      )}
     </Dialog.Root>
   );
 }

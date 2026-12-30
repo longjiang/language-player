@@ -1,3 +1,7 @@
+import { field } from '@/components/ui/presentation';
+import { cn } from '@/lib/utils';
+import { Bookmark } from 'lucide-react-native';
+import { PageHeading } from '@/components/ui/page-heading';
 import React, { useMemo, useState, useCallback, useEffect, useRef } from 'react';
 import { View, Text, FlatList, ActivityIndicator, Alert } from 'react-native';
 import { Button, buttonTextClass } from '@/components/ui/button';
@@ -23,7 +27,7 @@ import { fetchSavedWordFilterMetadata, fetchSavedWordMetadataVersion, fetchExact
 import type { SavedWordMeta } from '@/contexts/SavedWordsContext';
 import { useReviewCounts } from '@/hooks/use-review-counts';
 import { BookOpen, Layers, ChevronRight, ChevronDown, Ellipsis, SlidersHorizontal } from 'lucide-react-native';
-import { ICON_MUTED } from '@/lib/theme-colors';
+import { usePalette } from '@/hooks/use-palette';
 import { log, logwarn } from '@/lib/logger';
 import { PageContainer } from '@/components/layout/PageContainer';
 import { OfflineFeatureNotice } from '@/components/OfflineFeatureNotice';
@@ -41,6 +45,7 @@ export default function SavedWordsScreen() {
   const { savedWords, removeWord, clearAll, loaded, refreshEntry, metadataOwnerScope } = useSavedWords(l2Lang.code);
   const router = useRouter();
   const t = useT();
+  const colors = usePalette();
   const { width: screenWidth } = useResponsive();
   // The shared shell SRS store (ADR-0064) supplies every card's status: this
   // page resolves the dots once and passes them down rather than subscribing
@@ -250,7 +255,7 @@ export default function SavedWordsScreen() {
   if (!loaded) {
     return (
       <View className="flex-1 items-center justify-center bg-background">
-        <ActivityIndicator size="large" color={ICON_MUTED} />
+        <ActivityIndicator size="large" color={colors.mutedForeground} />
       </View>
     );
   }
@@ -260,7 +265,7 @@ export default function SavedWordsScreen() {
     return (
       <View className="flex-1 items-center justify-center bg-background px-8">
         <View className="w-full max-w-sm rounded-xl border border-dashed border-border p-12 items-center">
-          <BookOpen size={48} color={ICON_MUTED} style={{ opacity: 0.5 }} />
+          <BookOpen size={48} color={colors.mutedForeground} style={{ opacity: 0.5 }} />
           <Text className="mt-4 text-center text-lg text-muted-foreground">
             {t('msg.no_saved_words')}
           </Text>
@@ -277,16 +282,14 @@ export default function SavedWordsScreen() {
       <OfflineFeatureNotice l2Code={l2Lang.code} requiresDictionary />
       <View className="flex-row flex-wrap items-center justify-between gap-3 px-4 py-5">
         <View className="min-w-[160px] flex-1">
-          <Text className="text-3xl font-bold text-foreground">{t('title.saved_words')}</Text>
-          <Text className="mt-1 text-base text-muted-foreground">
-            {t('msg.saved_words_desc', { count: allWords.length, l2: l2Lang.name })}
-          </Text>
+          <PageHeading icon={Bookmark} title={t('title.saved_words')}
+            description={t('msg.saved_words_desc', { count: allWords.length, l2: l2Lang.name })} />
         </View>
         <Pressable accessibilityRole="link"
           accessibilityLabel={reviewLoaded ? [t('title.review'), t('dashboard.review_total', { count: totalDue }), t('dashboard.review_new') + ' ' + counts.newCount, t('dashboard.review_learning') + ' ' + counts.againCount, t('dashboard.review_review') + ' ' + counts.reviewCount].join(', ') : t('title.review')}
           onPress={() => router.push('/(tabs)/(vocab)/review' as any)}
           className="min-h-12 flex-row items-center gap-3 rounded-xl border border-border bg-card px-3 py-2">
-          <Layers size={20} color={ICON_MUTED} />
+          <Layers size={20} color={colors.highlightForeground} />
           <View>
             <Text className="text-sm font-semibold text-foreground">{reviewLoaded ? t('dashboard.review_total', { count: totalDue }) : t('msg.loading')}</Text>
             {reviewLoaded && <View className="flex-row gap-2">
@@ -295,24 +298,25 @@ export default function SavedWordsScreen() {
               <Text className="text-xs font-semibold text-level7-text">{counts.reviewCount}</Text>
             </View>}
           </View>
-          <ChevronRight size={16} color={ICON_MUTED} />
+          <ChevronRight size={16} color={colors.mutedForeground} />
         </Pressable>
       </View>
 
       <View className="flex-row items-center gap-2 px-4 pb-3">
         <View className="min-w-0 flex-1">
-          <SearchBar value={filterText} onChangeText={setFilterText} placeholder={t('placeholder.filter')} />
+          <SearchBar size="large" value={filterText} onChangeText={setFilterText} placeholder={t('placeholder.filter')} />
         </View>
         <Pressable accessibilityRole="button" accessibilityLabel={t('label.filters')} accessibilityState={{ selected: activeFilters }}
-          onPress={() => setFilterOpen(true)} className={`h-11 w-11 items-center justify-center rounded-md border border-border ${activeFilters ? 'bg-accent' : 'bg-background'}`}>
-          <SlidersHorizontal size={19} color={ICON_MUTED} />
+          onPress={() => setFilterOpen(true)} className={`h-11 w-11 items-center justify-center rounded-xl border ${activeFilters ? 'border-highlight-foreground bg-highlight' : 'border-border bg-card'}`}>
+          <SlidersHorizontal size={19} color={activeFilters ? colors.highlightForeground : colors.mutedForeground} />
+          {activeFilters && <View className="absolute right-1 top-1 size-2 rounded-full bg-highlight-foreground" />}
         </Pressable>
         <MenuView actions={[
           { id: 'export', title: t('action.export'), attributes: { disabled: exporting } },
           { id: 'clear', title: t('action.clear_all'), attributes: { destructive: true } },
         ]} onPressAction={({ nativeEvent }) => nativeEvent.event === 'export' ? void handleExport() : handleClearAll()}>
-          <View accessible accessibilityRole="button" accessibilityLabel={t('action.more')} className="h-11 w-11 items-center justify-center rounded-md border border-border">
-            {exporting ? <ActivityIndicator size="small" color={ICON_MUTED} /> : <Ellipsis size={22} color={ICON_MUTED} />}
+          <View accessible accessibilityRole="button" accessibilityLabel={t('action.more')} className="h-11 w-11 items-center justify-center rounded-xl border border-border bg-card">
+            {exporting ? <ActivityIndicator size="small" color={colors.mutedForeground} /> : <Ellipsis size={22} color={colors.mutedForeground} />}
           </View>
         </MenuView>
       </View>
@@ -335,9 +339,9 @@ export default function SavedWordsScreen() {
                   ...options.map(([value, name]) => ({ id: value, title: name, state: (filters[key] === value ? 'on' : 'off') as 'on' | 'off' })),
                 ]} onPressAction={({ nativeEvent }) => setFilters(prev => ({ ...prev, [key]: nativeEvent.event === '__all__' ? '' : nativeEvent.event }))}>
                   <View accessible accessibilityRole="button" accessibilityLabel={t(label) + ': ' + selected}
-                    className="min-h-11 flex-row items-center justify-between rounded-md border border-border px-3 py-2">
-                    <Text className="text-sm text-foreground">{selected}</Text>
-                    <ChevronDown size={16} color={ICON_MUTED} />
+                    className={cn(field, "min-h-11 flex-row items-center justify-between gap-2 px-3 py-2")}>
+                    <Text className="shrink text-sm text-foreground">{selected}</Text>
+                    <ChevronDown size={16} color={colors.mutedForeground} />
                   </View>
                 </MenuView>
               </View>;
@@ -358,7 +362,7 @@ export default function SavedWordsScreen() {
         onEndReachedThreshold={0.2}
         ListFooterComponent={
           scan.loading ? <View className="flex-row items-center justify-center gap-2 py-4">
-            <ActivityIndicator size="small" color={ICON_MUTED} /><Text className="text-muted-foreground">{t('msg.loading')} {scan.classified.toLocaleString(l1Lang.code)}/{scan.total.toLocaleString(l1Lang.code)}</Text>
+            <ActivityIndicator size="small" color={colors.mutedForeground} /><Text className="text-muted-foreground">{t('msg.loading')} {scan.classified.toLocaleString(l1Lang.code)}/{scan.total.toLocaleString(l1Lang.code)}</Text>
           </View> : scan.error ? <View className="items-center gap-2 py-4">
             <Text className="text-muted-foreground">{t('error.something_went_wrong')}</Text>
             <Button variant="outline" onPress={scan.retry}><Text className={buttonTextClass('outline')}>{t('action.retry')}</Text></Button>

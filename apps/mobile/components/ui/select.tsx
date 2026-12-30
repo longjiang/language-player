@@ -1,3 +1,4 @@
+import { field } from './presentation';
 import React from 'react';
 import { Text } from 'react-native';
 import * as SelectPrimitive from '@rn-primitives/select';
@@ -18,8 +19,6 @@ export function Root({ children, className, ...props }: RootProps) {
 }
 
 // ── Trigger ──
-// Stock react-native-reusables/shadcn trigger (no customizations other than
-// the app's color tokens).
 
 type TriggerProps = SelectPrimitive.TriggerProps & {
   className?: string;
@@ -29,7 +28,7 @@ export function Trigger({ children, className, ...props }: TriggerProps) {
   return (
     <SelectPrimitive.Trigger
       className={cn(
-        'border-input dark:bg-input/30 dark:active:bg-input/50 bg-background flex h-10 flex-row items-center justify-between gap-2 rounded-md border px-3 py-2 shadow-sm shadow-black/5',
+        field, 'h-10 flex-row items-center justify-between gap-2 px-3 py-2 active:bg-muted',
         props.disabled && 'opacity-50',
         className,
       )}
