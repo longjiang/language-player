@@ -1,0 +1,129 @@
+# SPEC-164 — Contextual social link previews, without request-time image generation
+
+## Metadata
+
+- **Status:** Draft for owner review; no implementation or release authorized.
+- **Created:** 2026-12-31
+- **Roadmap:** Cross-cutting public web metadata and invocation budgets (Phase 1 foundation)
+- **Related:** [SPEC-046 — brand design](046-brand-design-primary-color.md), [SPEC-108 — web function invocation budget](108-web-function-invocation-budget.md), [SPEC-144 — Netlify Edge invocation budget](144-netlify-edge-invocation-budget.md), [SPEC-159 — public homepage](159-public-homepage-launch-video.md), [ARCH-010 — video loading pipeline](../arch/010-video-loading-pipeline.md), [ADR-0046 — same-origin media](../adr/0046-china-blocked-third-party-hosts.md).
+
+## Goal
+
+A shared Language Player link should tell the recipient where it goes and why it is useful. This is the **social link preview** (Open Graph and X/Twitter Card metadata), not the operating system's share dialog. The destination and permissions stay the same, whether the link comes from web, iOS, Android, or the extension.
+
+Improve the title, description, cover, and canonical URL for public routes without increasing the cost or latency of normal navigation. Do not collect, fetch, translate, or render personalized material for an unauthenticated crawler.
+
+## Current evidence
+
+Read the [root layout](../../apps/web/src/app/layout.tsx), [watch metadata](../../apps/web/src/app/%5Bl1%5D/%5Bl2%5D/watch/%5BvideoId%5D/layout.tsx), [existing OG renderer](../../apps/web/src/app/og/route.tsx) and [Netlify proxy matcher](../../apps/web/src/proxy.ts). The root currently uses four English video IDs from `og-videos.json`; every new homepage-style image request can call the Node `/og` handler, fetch up to four YouTube thumbnails and composite them with Sharp. Its CDN cache helps repeats, but cold/variant requests still cost compute. The watch route deliberately avoids live metadata I/O (ARCH-010); its title is generic and it already uses a direct same-origin YouTube thumbnail. Dictionary words use a per-word dynamic `/og` URL. TV detail currently fetches show metadata on a miss. Child layouts that only provide a title or Open Graph image can lose inherited nested metadata or keep the unrelated default canonical URL.
+
+Verified **local HTML** using a crawler user agent on December 31 (no image fetch or production cost measurement):
+
+| URL | Current preview |
+| --- | --- |
+| `/?landing=1` | Generic Language Player title/description; four English thumbnails from `/og?videos=...`. |
+| `/en/es/dictionary/word/abastecer` | Correct word-specific title and description; dynamic dictionary emoji cover. No `og:url` present in the probe. |
+| `/en/es/watch/tFoUuFq3vHw` | “Watch Video”, generic description, same-origin thumbnail. No `og:url` present in the probe. |
+| `/docs/vocab/learning-path?l1=en` | The HTML page title is specific, but Open Graph and X Card still advertise the homepage (including homepage URL and English thumbnails). |
+
+The four-video montage is not an appropriate default for a multilingual product. Some previews are already route-specific; the task is to make this consistent, not replace working public thumbnails with generic art.
+
+## Visual direction
+
+Owner preference: **the real circular Language Player mark on the left and the exact homepage “Language Player” wordmark on the right, centred together on a plain dark background.** No unrelated video faces, taglines, emoji, promotional overlays or random art on the default. No localized subtitle in the default brand graphic; localized meaning belongs in the metadata. Use the same actual `Logo` component lockup as the [public header](../../apps/web/src/components/layout/public-header.tsx) and [logo](../../apps/web/src/components/ui/logo.tsx): `/img/logo.png`, vendored Inter Bold (700), nominal 28px mark, 8px gap, 16px wordmark scaled proportionally; confirm measured typography, kerning, optical centering and dark foreground against the rendered header before production export. No substituted Arial wordmark.
+
+![Centered default cover — proposed 1200 x 630 PNG](assets/spec-164-default-cover.png)
+
+Editable [default SVG source](assets/spec-164-default-cover.svg) uses the actual local mark and the vendored Inter Bold glyph outlines. This PNG is a review asset, not yet served by the app.
+
+![Six social link preview concepts](assets/spec-164-social-preview-mockups.svg)
+
+[SVG concept board source](assets/spec-164-social-preview-mockups.svg). The visual examples show how each image and its *separate* title/description may appear in a messaging app. Video and TV names and artwork are illustrative, not claimed catalogue entries. Platforms control their own crop, ordering, fonts and whether they display descriptions; the design cannot promise pixel-identical cards on every platform.
+
+### Cover system
+
+- Standard export: 1200 × 630 PNG, editable vector source. Optimise opaque PNGs (a JPEG may be smaller for photographs). Suggested cap 250 KB for generated feature cards, default target under 75 KB; the draft default is approximately 46 KB. Use PNG/JPEG URLs, not SVG in Open Graph tags, for broad crawler compatibility.
+- Shared static family: default, explore/video, dictionary, TV/live media, reading, study, docs, and apps; high-contrast visual icons using the real brand. No feature text baked into these finite images except the English brand wordmark; title, language and description are localized text beside/below the image.
+- Use content artwork instead of a template when appropriate: the original public video thumbnail; an existing approved, public landscape TV/channel image if it fits. Never stretch a narrow poster, fetch untrusted artwork in a request-time metadata renderer, or promise an image is available when it is not. Compose optional curated poster cards offline; otherwise use the family cover. Avoid a collage on the default.
+- Keep meaningful marks within the central safe area; test 1.91:1, square and small mobile crops. No dense caption bodies or microscopic type in the image. Use the original logo and the product's purple/dark semantic palette. The board's illustrated generic templates can evolve during implementation.
+
+## Route and privacy matrix
+
+The metadata is a public description of the destination, *not* a snapshot of somebody's session, personal reading material or account.
+
+| Route / category | Title | Description | Image |
+| --- | --- | --- | --- |
+| Public landing `/?landing=1`, get-apps, about | Language Player; or “Get Language Player” | Plain product/platform benefit (localized when URL provides a valid locale; stable default otherwise) | Centered default; apps may use static apps cover. |
+| `/[l1]/[l2]/explore`, channels, search, live TV, TV shows list | “Explore Spanish videos”, “Spanish live TV”, etc. | One useful action and the study language; never echo arbitrary search text | Static family cover, not random videos. |
+| `/[l1]/[l2]/watch/[videoId]` | Exact public catalogue title when available; otherwise “Watch a Spanish video” | Interactive subtitle / word-lookup benefit; short verified public excerpt only when available | Existing same-origin public YouTube thumbnail URL constructed from a valid ID. Generic video cover if ID/visibility/art is not eligible; no photo synthesis. |
+| `.../channel/[channelId]`, `.../tv-shows/[id]` | Real public title on snapshot hit; otherwise “Spanish videos / TV show” (not internal ID) | Browse videos or episodes | Approved, public existing artwork or static TV/video cover. |
+| `.../dictionary/word/[word]` | “abastecer · Spanish dictionary” | Look up meanings, examples, pronunciation; do not promise a particular definition exists | Static dictionary cover. No per-word image. |
+| `.../dictionary/entry/[dictionaryId]/[entryId]` | Public headword if verified from an allowlisted local public entry catalogue; otherwise “Spanish dictionary entry” | Definitions / examples / pronunciation where supported | Same dictionary cover; never expose arbitrary internal entry IDs as display titles. |
+| `/docs`, `/docs/[...slug]?l1=<supported>` | Actual localized help title, or Help centre | Short localized article summary derived from the existing public doc catalog during build (strip UI/icon markers and Markdown, never machine translate on request) | Static Help cover. |
+| Public study features (learning path, grammar, word list) | Feature name + study language | Short explanation of the public feature, no personalized level or study statistics | Static study cover. |
+| Generic reading feature/installation | “Read with Language Player” | Read and look up words in the app | Static reading cover. |
+| Auth-required / potentially private routes (review, saved words, saved-source, playlists, profile, settings, history, AI Chat, notes/reader, EPUB/PDF/image library/content, local media) | Generic feature or sign-in title; preserve existing authorization redirects and `noindex` | Generic capability or sign-in prompt, no resource title, book cover, reading text, query text, private media ID, user name, saved context, history or counts | Generic brand/feature image. Never render or fetch private content for a crawler. |
+
+Classify by route AND resource visibility. A route that can show both public and private material is private by default until a public catalogue record establishes eligibility. Explicit links to public videos use the existing public-thumbnail allowlisted relay (ADR-0046); do not use a user-supplied third-party image URL. Unknown IDs must return safe, truthful fallback metadata without network lookup. A user uploading a book or opening a web-reader article does not authorize its cover or content to be used in a public preview.
+
+## Proposed architecture (low compute)
+
+### 1. One pure, bounded metadata resolver
+
+Create a single shared web resolver, e.g. `lib/share-metadata.ts`, with route classification and typed `ShareDescriptor` inputs. Build the full metadata object, including `title`, `description`, `alternates.canonical`, complete `openGraph` (`title, description, url, type, siteName, locale, images[{url,width,height,alt}]`) and complete `twitter` (`card: summary_large_image, title, description, images`). Set real dimensions for third-party thumbnails (existing 480 × 360 JPEG); do not claim 1200 × 630 unless that is actually the exported image. Use absolute HTTP(S) origin URLs from validated deployment configuration (production `https://languageplayer.io`, local/preview origins intentional), never arbitrary request Host/query values. Preserve existing document/browser titles and client updates as needed; explicitly control share tags independently. Next merges top-level metadata but replaces nested objects, so omissions in child routes must not silently inherit stale homepage tags.
+
+Use validated supported URL locale codes and a small build-time localized string registry using existing shared locale catalogs; localize public summaries with authored keys and prefer the source's proper public title instead of translating it at request time. The landing page does not need a new language routing change for this spec. For docs, explicit validated `l1` in the URL selects the localized doc summary; otherwise use a stable default preview, not a private cookie. Retain relevant URL locale/pair/ID semantics in canonical metadata, remove analytics and transient UI parameters, and do not add arbitrary title/description/image query parameters. Safely decode once, normalize whitespace/control characters, limit inputs and preview strings by grapheme (suggest title 65–80, description 120–160); handle malformed route params and unknown IDs without errors. Use framework metadata escaping; never insert raw HTML.
+
+**No request-time `fetch`, LLM, Directus, database lookup, image download, Sharp or browser call in metadata generation.** Read imported bounded JSON and pure URL data only. Preserve the existing watch navigation latency guarantee in ARCH-010. Watch title is still updated in the browser when data loads, but that is not a substitute for the initial crawler metadata.
+
+### 2. Finite public catalogue snapshot, not a per-share job
+
+Extend the existing `scripts/generate-og-cache.mjs` concept: a small precomputed public metadata manifest containing only trusted and authorized public fields (validated IDs, title, optional short description, public image reference, language, visibility). Seed from committed landing/demo/recommendation catalogues and existing approved public show/channel exports. Do not put existing account-specific or authenticated browsing data in the manifest. Suggested initial bound: at most 5,000 public video and 1,000 show/channel records or 2 MiB compressed artifact, whichever is reached first; choose the most useful public items first from existing catalogue data, not a personally identifiable share log. Verify practical size and build latency before raising the limit.
+
+Refresh as part of an already-authorized periodic catalogue generation/publish step or a deliberate maintenance command, with capped fetches, timeouts, and last-good retention on failure. Normal deploys consume checked-in or generated artifacts without requiring network access. No all-language-pair or per-dictionary-word image explosion; the target locale does not multiply the record count. On cache miss use a meaningful route and language fallback immediately, not live retrieval. If arbitrary public media titles are later required, evaluate a separate budgeted public metadata refresh pipeline; do not move the lookup into `generateMetadata`.
+
+### 3. Static image assets, generated once
+
+Store exported assets in the **already excluded static path namespace**, e.g. `apps/web/public/img/share/v1/default.<content-hash>.png` and finite feature variants. Save SVG templates and generation script alongside other versioned design assets. Hash outputs or increment explicit versions when design changes, and configure immutable cache headers on versioned paths only. Generate with existing local SVG→Sharp tooling during build or an explicit asset build command, using vendored logo/fonts and no request-time dependencies. Normal default/card image requests must be served by static CDN, not Next image optimisation, an Edge function or Node handler. Verify static-file matcher tests; `img/` is already excluded in `proxy.ts`.
+
+Use existing same-origin CDN media relay for eligible public YouTube thumbnails; no per-watch PNG composition, no extra thumbnail calls from the server. Preserve mainland-China compatibility (ADR-0046). Do not make the browser load a direct blocked third-party host.
+
+Stop emitting new `/og?emoji=...&title=...`, `/og?head=...&def=...`, and `/og?videos=...` links from metadata. Audit both the exact `/og` pathname and `/og/` matcher behavior (the current negative lookahead contains `og/` but the handler route is `/og`). Old shared previews may retain cached image URLs: preserve compatibility while transitioning, for example with an inexpensive fixed mapping/redirect to an existing static fallback for legacy variants. Keep recognized public artwork where safe. Do not add an unbounded dynamic builder, image generator, image-proxy cache miss, per-link edge worker or bot-specific auth bypass; bound/sanitize legacy requests and never place arbitrary text or private definitions in an image URL.
+
+### 4. Share the same canonical web link across platforms
+
+Reuse the current public destination URL from web/mobile/extension share and copy actions. The native Share sheet passes a link; third-party platforms fetch its HTML. Add no native networking requirement. Only add an explicit user-visible public share URL in the future if genuinely needed; no opaque short links or share database in phase one. Private resources retain authorization and cannot become previewable via a query parameter or crawler user agent.
+
+## Invocation budget and security
+
+| Operation | Expected added request-time cost |
+| --- | --- |
+| Metadata resolver | Zero additional internal/external HTTP calls; small local lookup on existing page render. No new Edge Function. |
+| Static cover | Static CDN asset; zero added runtime image rendering or edge proxy execution when exclusions verified. |
+| Public video thumbnail | Existing CDN media relay and its existing cache behavior; no additional server render or thumbnail composition. |
+| Snapshot refresh / PNG generation | Bounded offline or build-time work, not proportional to shares. |
+
+The original page can still execute existing proxy/auth, Next.js page functions, or locale logic. Do **not** claim all shared URL requests are free or zero-edge overall; specifically target zero *incremental* edge and image-generator invocations. Static assets avoid matcher invocations only when independently verified. Compare usage using SPEC-108/SPEC-144 measurement and report actual counts, not inferred savings from cache headers. Confirm no account-dependent preview, cookies or private data in any cacheable share asset. Never globally cache authenticated HTML, vary private content by crawler user agent, or fetch user-controlled image URLs. Restrict assets to curated public IDs and existing trusted origins; avoid open redirects, SSRF, XML injection, oversized inputs and high-cardinality request variants. No additional third-party content is sent during sharing beyond already authorized public metadata infrastructure.
+
+## Acceptance and rollout
+
+1. **Spec review first.** Approve the default lockup, finite feature cover families, route privacy allowlist, and snapshot size/refresh policy. Build static source images and test them before replacing old routes. No live deploy from this design document.
+2. **Metadata unit tests:** homepage and docs canonical URLs, exact public hit/miss, dictionary safe decoding, valid/invalid IDs, unknown routes, all supported L1 fallback, long RTL/CJK words, control characters, tracking params, untrusted private names/content, and fully populated independent OG/X tags. Assert no network fetch in resolver and no arbitrary dynamic OG URL.
+3. **Crawler HTML tests:** fetch representative routes with default UA and HTML-limited Facebook/Discord/Twitterbot-style UAs; inspect initial HTML without JavaScript, not only browser document.title. Test actual deployed platform preview once approved; use relevant official inspector or fresh test URL because third-party previews cache independently. Retain Next's default bot behavior; do not broaden bot special cases unless measured compatibility requires it. Confirm text and thumbnail match and use public 200 image URL with actual content type/dimensions; private routes never leak data through redirects or tags.
+4. **Visual QA:** PNG file sizes, 1200 × 630 proportions for templates, square crop, mobile readability, real header lockup/font, different platform themes, thumbnail fallback and inaccessible art. Compare against SVG concept board.
+5. **Cost/latency QA:** static-cover route matcher exclusion tests, no Set-Cookie on images, cache headers, cold repeated fetches and existing public thumbnail relay; compare actual page render/Netlify logs and original navigation p75 before/after, target no additional calls and no material p75 regression (suggest ≤100 ms). Do not change authentication, locale routing, production analytics, or Netlify billing rules.
+6. Roll out default + feature + docs first, then public manifest improvements. Validate deployed previews and monitor request patterns (ARCH-029, SPEC-144). Rollback via versioned metadata/cover mapping and previously deployed assets; no migration needed. Keep the legacy /og compatibility path until its real demand is negligible.
+
+## Open questions for owner review
+
+- Approve the simple brand-only default PNG and exact lockup shown here? Should generic feature covers be slightly distinctive, or use the same default for every non-media route? Recommendation: distinctive feature covers without baked-in translated text.
+- Which public catalogue inputs can be exported without authentication or personal context, and how frequently do they already refresh? Start with committed curated manifests, then grow within the bounded snapshot only if preview usefulness warrants it.
+- Confirm how public/unknown video visibility is established. Public thumbnails are useful but user-supplied/unlisted/private destinations must not be automatically exposed by privileged catalogue access.
+- Do we want extra curated feature artwork, or shall we keep the brand-only fallback beyond the eight finite templates? No dynamic per-link cover generation is necessary either way.
+
+## Reference
+
+- [Open Graph protocol](https://ogp.me/) — canonical URL, title, image, description and image alt.
+- [Next.js metadata API](https://nextjs.org/docs/app/api-reference/functions/generate-metadata) — nested field behavior and metadata rendering.
+- [Next.js HTML-limited bots](https://nextjs.org/docs/app/api-reference/config/next-config-js/htmlLimitedBots) — crawler HTML behavior.
+- [Netlify Next.js framework support](https://docs.netlify.com/build/frameworks/framework-setup-guides/nextjs/overview/) — existing adapter uses functions, middleware and caching; measure actual usage.

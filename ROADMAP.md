@@ -21,6 +21,7 @@
 - ✅ Dark mode support (next-themes)
 - ✅ Build pipeline verified
 - ✅ Documentation (AGENTS.md, README, ROADMAP, docs/specs/, docs/adr/, docs/arch/)
+- ⬜ Contextual social link previews, static brand covers and bounded public metadata snapshots — [SPEC-164](docs/specs/164-contextual-social-link-previews.md) (draft).
 
 ## Phase 2: Auth + Core Navigation ✅
 
