@@ -52,6 +52,46 @@ When writing or editing markdown documentation in `packages/docs/content/`, foll
 **Example (avoid):**
 > The interactive subtitle feature enables users to select lexical items, which triggers the display of dictionary entries including definitions and audio pronunciation, with the option to persist selections to a personalized vocabulary collection.
 
+## Cross-platform navigation and icon discoverability
+
+The same help articles are read on the desktop web app, mobile web, tablets,
+and phones running the native app. Do not assume a desktop layout. Verify the
+actual entry points, control labels and icons across wide and narrow layouts,
+and across platforms where the interaction differs.
+
+- **Explain how to reach the control in each layout.** If a desktop top menu
+  becomes the hamburger menu on a smaller display, state both paths in one
+  concise instruction. Example: “From the top menu (or the hamburger menu on a
+  smaller screen), open **Study**, then choose **Learning Path**.” Show the
+  corresponding menu and Learning Path icons next to these references.
+- **Include the actual matching icon alongside its label wherever the UI has
+  one.** This applies to menu items, tabs, buttons, shortcuts, and other
+  actionable controls referenced throughout the help, even when the label is
+  visible on desktop. Use the real product icon, not an approximate emoji or
+  decorative substitute. For controls whose appearance differs by platform,
+  identify the actual corresponding variant and describe the difference if it
+  affects recognition.
+- **Cover icon-only and collapsed states.** If a responsive tab or button hides
+  its text label, show the icon and describe it in ordinary words, so a learner
+  can recognize it without guessing. For example, “Choose **Close**, or tap the
+  X (close) icon on a smaller screen.” Avoid telling a learner to look for a
+  label that is not displayed in the layout they are using.
+- **Keep visual aids and text accessible.** Match the current iconography and
+  theme; retain the translated label and a concise descriptive text alternative.
+  Do not rely on the icon, color, position, or a tooltip alone. Icons are
+  language-independent; protect their stable references in the translation
+  pipeline and verify that they render in the shared web and native help
+  surfaces (including offline native help). If icon rendering is not supported
+  yet, add or propose a minimal reusable, allowlisted inline icon mechanism
+  based on existing product icons, rather than raw HTML, arbitrary images or
+  platform-specific screenshots. A renderer limitation is an audit gap, not
+  a reason to silently omit the requirement.
+- **Check real layouts.** Verify desktop web, narrow web/phone, tablet and
+  native phone where available, covering collapsed menus, tabs, and icon-only
+  controls. Use the existing dev sessions and available test devices, including
+  physical iPad where practical. Distinguish physical verification from code
+  inspection or simulator/component checks; document what remains unverified.
+
 ## Using translation keys in docs
 
 Docs support `{$key}` syntax to reference CSV translation keys. When the page renders in a non-English locale, these keys are resolved to the locale's translation.
@@ -92,6 +132,7 @@ Sidebar category names are translated via the shared `docCategoryTranslationKey`
 Before treating an article audit as complete:
 
 - Every named control maps to a visible, reachable label or an identifiable icon on the described platform, in the applicable UI state. No accessibility-only label is presented as on-screen text.
+- Every referenced control with an associated icon includes the verified matching icon and localized label, with a text alternative for icon-only presentations. Navigation paths describe both full and compact layouts where relevant.
 - Each workflow and platform-specific instruction matches the current product; the prose is plain English, useful, current and free of unnecessary technical detail.
 - Each placeholder is an intentional exact reference to the UI or supported language/level label; every reference resolves and all links lead to the intended article.
 - English source, rendered web help, mobile embedded English and the directory agree. Check the English article in the actual app where practical.
