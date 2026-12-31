@@ -40,6 +40,16 @@ Editable [default SVG source](assets/spec-164-default-cover.svg) uses the actual
 
 Each individual source below is a self-contained **editable layered SVG** (1200 × 630), with Inkscape layer names and the real brand lockup. All illustration icons use the installed `lucide-react` exports, including the exact primary [navigation icon](../../apps/web/src/components/layout/nav-icons.tsx) wherever one exists. [Source generator](assets/spec-164/generate-mockups.cjs) and [icon manifest](assets/spec-164/cover-list.json) preserve the icon provenance and make the concept set reproducible. Drafting uses structured vector markup; Inkscape 1.4.4 renders the review exports. No client receives these design assets until implementation and rollout approval. The previous six-card board is superseded for cover artwork; compact/plain card layout still depends on the receiving app. No localized labels are baked into feature artwork: each recipient sees localized title/description separately.
 
+### Complete social preview mockups
+
+Review the full cards, including domain, title, description, illustrated and image-free modes. These are examples of English UI copy, not a promise of exact app layout or final translations.
+
+- [Brand and Media — rendered cards](assets/spec-164/full-cards-media.png) · [editable Inkscape SVG sheet](assets/spec-164/full-cards-media.svg)
+- [Reading and Study — rendered cards](assets/spec-164/full-cards-reading-study.png) · [editable Inkscape SVG sheet](assets/spec-164/full-cards-reading-study.svg)
+- [Study, Help and ordinary links — rendered cards](assets/spec-164/full-cards-help-utility.png) · [editable Inkscape SVG sheet](assets/spec-164/full-cards-help-utility.svg)
+
+**Explore exception: language-specific public video collage.** Prefer a finite, editorially selected collage of three or four genuinely relevant public video thumbnails matching the target study language, from approved catalogue data. Make the selection varied in topic and difficulty, avoiding near-duplicates, children-only or music-only mixes, ambiguous/low-quality images and unrelated language content. Assemble one cover per supported L2 offline (not per L1 or share), publish a versioned static PNG/JPEG, and retain the last good cover if refresh fails. Reuse approved, existing public video thumbnails; verify language, availability, eligibility and useful composition before release. No extra server, image generation or thumbnail fetching in request-time metadata. If an L2 has insufficient suitable public assets, use the [Lucide Explore cover](assets/spec-164/explore.svg). The [editable Spanish collage sample](assets/spec-164/explore-es-example.svg) uses the four existing Spanish `og-videos.json` recommendation IDs, fetched once for this review; it is explicitly **not** the final curated selection. The sample and fallback share the same localized title and description.
+
 ### Owner-requested cover inventory
 
 The following is an explicit, finite menu-cover allowlist, reconciled with [shared navigation](../../packages/shared/src/nav.ts) and the web profile menu. **Unauthenticated public feature landing pages only.** Existing sign-in, Pro, visibility and guest navigation rules take priority: any destination that requires sign-in or contains account-specific resources is plain even if an illustration exists for its public guide. Do not create new routes or relax auth solely for previews. Before enabling any cover, verify the actual public landing route and locale availability. All dynamic public media entries may use public actual artwork instead of these generic feature illustrations.
@@ -47,7 +57,7 @@ The following is an explicit, finite menu-cover allowlist, reconciled with [shar
 | Menu item | Editable artwork | Route eligibility |
 | --- | --- | --- |
 | Homepage, Apps, About | [Brand lockup](assets/spec-164-default-cover.svg) | Public homepage, `/get-apps`, safe public About deep link; reuse identical brand PNG. |
-| Explore | [Compass](assets/spec-164/explore.svg) | Public feature landing only; use safe real public artwork for eligible detail routes. |
+| Explore | [Compass](assets/spec-164/explore.svg) | Public Explore: prefer static curated collage per study language, falling back to Lucide artwork. |
 | Live TV | [Tv](assets/spec-164/live-tv.svg) | Public feature landing only; use safe real public artwork for eligible detail routes. |
 | TV Shows | [Clapperboard](assets/spec-164/tv-shows.svg) | Public feature landing only; use safe real public artwork for eligible detail routes. |
 | Channels | [Youtube](assets/spec-164/channels.svg) | Public feature landing only; use safe real public artwork for eligible detail routes. |
