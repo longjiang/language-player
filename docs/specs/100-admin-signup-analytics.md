@@ -373,7 +373,7 @@ filter denominators, permission denial and empty/error states.
 ### Implementation and rollout
 
 Local implementation only. Apply `supabase/migrations/202612310001_admin_retention.sql`
-with the migration owner, then integrate Flask change `80b455a` on the current
+with the migration owner, then deploy Flask change `a4076e7` on the current
 backend branch and release Admin. Verify anonymous and ordinary accounts
 are denied, then compare the first admin row with an independent aggregate.
 The function requires the existing verified JWT admin check and reads only
