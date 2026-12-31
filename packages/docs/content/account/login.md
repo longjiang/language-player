@@ -1,47 +1,29 @@
-# Logging In
+# {$action.log_in}
 
-Sign in to your account, reset a forgotten password, and sign out when you're done.
+Use the same email address on the web and in the mobile app to find your saved words, study progress and subscription.
 
-## How to Log In
+## Sign in
 
-1. Go to the **[login page](/login)** by clicking the user icon in the top-right corner and selecting **{$action.log_in}**
-2. Enter your **{$placeholder.email}** and **{$placeholder.password}**
-3. Click **{$action.log_in}**
+1. Open the account menu and choose **{$action.log_in}**.
+2. Enter your email and password. Choose **{$action.log_in}** on the web or **{$action.login}** in the mobile app.
+3. If the app asks you to verify your email, follow the [verification steps](/docs/account/registration).
 
-If your credentials are correct, you'll be redirected to the language selection page (or back to the page you were on before logging in).
+If you haven’t signed up yet, [create an account](/docs/account/registration).
 
-If you enter the wrong email or password, an error message appears — double-check both fields and try again.
+## Forgot your password?
 
-## Don't Have an Account?
+1. On the login screen, choose **{$action.forgot_password}**.
+2. Enter the email you used to register and choose **{$action.send_reset_link}**.
+3. Open the link in the email. Enter a new password of at least eight characters twice.
+4. Choose **{$title.reset_password}** on the web or **{$action.confirm}** in the app. Return to the login screen and use the new password.
 
-Click **{$action.sign_up}** below the login form to create a new account. See [Registration](/docs/account/registration) for the full sign-up walkthrough.
+If you don’t see the email, check your spam folder and the spelling of the address. If the link no longer works, request another one.
 
-## Forgot Your Password?
+## Switch accounts
 
-If you can't remember your password:
-
-1. On the login page, click **{$action.forgot_password}**
-2. Enter your email address and click **{$action.send_reset_link}**
-3. Check your inbox for a password reset email
-4. Follow the link in the email to set a new password
-
-For security, the page always shows a success message after you submit — even if the email isn't registered. This prevents anyone from checking whether a particular email has an account.
-
-> **Note:** The password reset link comes from our server. If you don't see the email within a few minutes, check your spam folder.
-
-## How to Log Out
-
-Click the user icon in the top-right corner (it shows your initial), then click **{$action.log_out}** at the bottom of the menu. You'll be signed out and redirected to the home page.
-
-Logging out clears your local session, but your saved words, watch history, and settings are preserved — they'll be restored next time you sign in.
-
-## Switching Accounts
-
-To switch to a different account, log out first, then log in with the other email address. There's no account switcher — each browser session uses one account at a time.
+Open the account menu and check the name or email at the top. In the mobile app, [check for pending changes](/docs/account/settings) before signing out. Choose **{$action.log_out}**, then sign in with the other address.
 
 ## Tips
 
-- Your login session persists across browser restarts — you won't need to log in every time you visit
-- If you're on a shared device, always log out when you're done
-- The forgot password flow works even if you registered with the same email — it sends a reset link regardless
-- You can manage your account details from your **[{$title.profile}](/docs/account/profile)**
+- If you can’t sign in on your phone, connect to the internet and choose **{$action.turn_off_offline_mode}** if it appears.
+- If you’re signed in but a purchase is missing, check the email on your [{$title.profile}](/docs/account/profile) before you buy again.

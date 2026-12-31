@@ -1,52 +1,34 @@
 # {$title.epub_reader}
 
-Read EPUB e-books with interactive word lookup, per-block translation, and progress that persists across sessions.
+Open **{$nav.reading}** and choose **{$title.epub_reader}** to read an ebook or PDF. Select the language of the book before adding it. Your shelf is organized by language.
 
-## Getting Started
+## Add a book
 
-### Upload an EPUB
+1. Choose **{$action.browse}** or the **{$msg.add_book}** tile. On the web you can also drag books onto the shelf.
+2. Select an EPUB, PDF, FB2, MOBI or AZW3 file without copy protection. Use files up to 128 MB each.
+3. Wait for the cover to appear, then select it. To find a book later, filter the shelf by title, author or year.
 
-1. Navigate to **Reading → {$title.epub_reader}** in the menu
-2. **Drag & drop** an `.epub` file onto the upload zone, or click **Browse** to select one from your device
-3. The cover image appears — tap it to start reading
+If you select more books than will fit, choose fewer files. The [shelf limit](/docs/account/subscription) counts books and images separately.
 
-The file is stored locally in your browser (IndexedDB). Next time you visit, it will load automatically and you'll resume from where you left off.
+## Find a passage
 
-### Navigation
+Use the page arrows to turn pages or select the page number to jump. In text view, you can also swipe left or right in the mobile app or press **Page Down** or **Page Up** on the web.
 
-| Feature | How |
-|---|---|
-| **Next/Previous chapter** | Use the buttons at the top of the sidebar, or click chapter titles in the table of contents |
-| **Collapse/expand sidebar** | Click the `≡` toggle in the top-right corner of the title bar |
-| **Close the book** | Click `✕ Close` in the title bar to return to the upload screen |
-| **Page turn within a chapter** | Use `←` / `→` keys or the page controls at the bottom of the reader |
-| **Table of contents** | Nested TOC items are indented for easy navigation |
+In a book with chapters, open **{$action.contents}** to choose one. Use **{$action.search}** where available to find a phrase, then choose a match to read around it.
 
-### Reading Features
+Select a word to [look it up](/docs/vocab/popup-dictionary). In text view, use **{$action.translation}** to compare the two languages or the play button to [listen continuously](/docs/reading/read-aloud).
 
-- **Click any word** to look up its dictionary definition, pronunciation, and example sentences
-- **Per-block translation** — Click the `Languages` icon in the page nav bar to translate the current page's visible blocks
-- **Auto-translate on page turn** — When translation is enabled, the next page's content is translated automatically
-- **Inline translation display** — On wide screens, original and translation appear side by side. On narrow screens, translation appears below each block.
+## Read a PDF
 
-## Supported Formats
+Start with the original page to see the layout. If you can select text there, try tapping a word. For a scan or a page with small print, choose **{$action.show_text}** and wait for the text to appear. Choose **{$action.show_page}** to check a word, table or illustration against the original.
 
-- **`.epub`** — Standard EPUB files (EPUB 2 and EPUB 3)
-- **`.epub` with furigana/ruby** — {$lang.ja} books with ruby annotations are stripped of furigana, keeping only the base kanji text
-- **Vertical text** — Books with CSS `writing-mode: vertical-rl` are detected (display uses standard horizontal layout for readability)
+## Keep a copy on this device
 
-## Progress Saving
+Sign in with the same account on your devices. For a book marked **{$msg.online_only}**, open the cover’s three-dot menu and choose **{$action.make_available_offline}** while connected. Wait for the download before going offline. Some tools such as online translation still need a connection.
 
-Your reading position is saved automatically in your browser:
+For a synced book, **{$action.make_online_only}** frees space on this device and keeps the book on your shelf. **{$action.remove}** removes a synced book from your account across devices. Keep the original file if you may need it again.
 
-- **Current chapter** is saved when you switch chapters
-- **Text anchor** (the first ~40 characters of the visible page) is saved when you turn pages
-- On your next visit, the book reloads and scrolls to the correct position
+## Tips
 
-**Note:** Progress is stored locally (IndexedDB), not synced to the cloud. Only one book is stored at a time — uploading a new one replaces the previous.
-
-## Getting Free EPUBs
-
-- **[Project Gutenberg](https://www.gutenberg.org/)** — 70,000+ free ebooks in many languages (look for " EPUB with images" or " Plain Text UTF-8")
-- **[Aozora Bunko](https://www.aozora.gr.jp/)** (青空文庫) — {$lang.ja} literature, public domain
-- **[Wikisource](https://wikisource.org/)** — Public domain texts in many languages, downloadable as EPUB
+- If you see **{$title.sync_your_shelf}**, check **{$msg.sync_shelf_will_upload}** and **{$msg.sync_shelf_will_remove}** before deciding. **{$action.upload_all}** can remove files that don’t qualify. Keep separate copies first.
+- If a book fails to sync, check your connection and try **{$action.retry}** before switching devices.

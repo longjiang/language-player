@@ -1,34 +1,23 @@
-# Subtitle Search
+# {$setting.subs_search}
 
-Search for any word or phrase across millions of video subtitles. See how native speakers actually use it — in context, with timestamps, ready to watch.
+Find videos by the words people say. Start with a [dictionary entry](/docs/vocab/dictionary) and choose **{$title.examples_from_videos}**, or choose **{$label.videos}** in the popup. To find a video by title instead, use [{$title.search}](/docs/media/search).
 
-## How It Works
+## Pick a word form
 
-Type a word or phrase in your target language, and Language Player searches every subtitle line in its video database. Results show you exactly where that word appears, in which video, and at what moment.
+When a word has several forms, start with **{$msg.all_forms}**. To focus on one, open the checklist beside it. In **{$label.forms_to_include}**, pick the forms you want and choose **{$action.apply}**. For example, you could focus on “went” instead of searching for every form of “go”.
 
-You can access subtitle search in two ways:
+Choose **{$msg.all_forms}** to broaden the search again. If you don’t see a checklist, the entry may have only one searchable form.
 
-- **From a dictionary entry** — open the **Examples from Videos** tab on any dictionary entry page. It searches for the headword across all subtitles automatically.
-- **From the explore page** — use the search bar on the Explore page to find words or phrases in video subtitles.
+## Narrow the results
 
-## Understanding the Results
+1. Choose **{$action.advanced_search}**.
+2. To supply your own words, enter them under **{$label.search_terms}**, separated by commas. These replace the dictionary forms. Clear this field to use the forms again.
+3. Under **{$label.exclude_terms}**, enter words you want to leave out. Separate them with commas.
+4. Use **{$label.shows_to_include}** or **{$label.categories_to_include}** to limit where you look. Choose **{$action.apply}**.
 
-Each result shows:
-
-- **The subtitle line** containing your search term, with the matching word or phrase highlighted.
-- **The video title** — click it to open that video.
-- **A timestamp link** — click it to jump directly to the moment the line is spoken. The video starts playing from that exact subtitle line.
-
-Results are grouped by video. If a word appears multiple times in the same video, each occurrence gets its own result line. This way you can compare different contexts for the same word in the same video.
-
-## Exact vs. Partial Matching
-
-By default, the search matches inflected and conjugated forms of your word. For example, searching for "食べる" (to eat) also finds "食べた" (ate), "食べます" (eat, polite), and other forms.
-
-Toggle **Exact Match** to restrict results to the exact form you typed. This is useful when you want to see how a specific conjugation or tense is used, rather than all forms of the word.
+Use **{$action.reset}** in the advanced options to start over. Select a result to [play the matching line](/docs/vocab/subs-search).
 
 ## Tips
 
-- **Use it to verify usage** — before using a new word yourself, check how native speakers use it in real conversations.
-- **Jump between examples** — click different timestamps for the same word to hear it in different contexts, accents, and speaking speeds.
-- **Combine with saved words** — save a word from the dictionary, then use the Examples tab to find videos where you can hear it in action.
+- If nothing matches, check whether you’ve deselected every show or category. Try **{$action.select_all}**.
+- A free account shows up to five matches. With Pro, open **{$title.settings}**, choose **{$setting.subs_search}** and turn on **{$setting.expand_subs_search}** for up to 500 instead of 50. A larger search may take longer.

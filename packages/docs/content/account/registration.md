@@ -1,49 +1,23 @@
 # {$title.create_account}
 
-Create your Language Player account in two steps — fill in your details, then verify your email.
+Use an email address you can check now. You’ll need a code from your inbox to finish signing up.
 
-## How Registration Works
+## Fill in the form
 
-Registration has three steps:
+1. Open the account menu and choose **{$action.log_in}**. On the web, select **{$action.sign_up}**. In the mobile app, tap **{$msg.dont_have_account}**.
+2. Enter your name, email and a password of at least eight characters. In the mobile app, enter the password again in **{$placeholder.confirm_password}**.
+3. Choose an answer under **{$title.how_did_you_hear}**. If a text box appears, fill it in.
+4. Select **{$action.create_account}**.
 
-1. **Fill in the form** — enter your name, email, and a password
-2. **Verify your email** — enter the 6-digit code we send you
-3. **Done** — you're signed in and redirected to language selection
+## Verify your email
 
-## Step 1: Create Your Account
+1. Check the address shown on the verification screen. Look in that inbox for an email from {$title.app_name}.
+2. Enter the eight digits in **{$placeholder.verification_code}**. Keep any zero at the beginning.
+3. Choose **{$action.verify_email}** on the web or **{$action.verify}** in the mobile app. If you see the login screen, sign in with the email and password you just used.
 
-Go to the **[registration page](/register)** by clicking **{$action.sign_up}** on the [login page](/docs/account/login).
-
-Fill in the form:
-
-- **{$placeholder.first_name}** and **{$placeholder.last_name}** — your name as you'd like it to appear on your profile
-- **{$placeholder.email}** — the email you'll use to sign in and receive password resets
-- **{$placeholder.password}** — {$placeholder.password_min}
-
-Click **{$action.create_account}** to submit. If the email is already registered, you'll see an error — use the [forgot password](/docs/account/login#forgot-your-password) flow instead.
-
-## Step 2: Verify Your Email
-
-After submitting the form, we send a 6-digit verification code to your email. The page changes to a code entry screen:
-
-- Enter the code in the **{$placeholder.verification_code}** field — it accepts digits only
-- Click **{$action.verify_email}** to confirm
-
-If the code is incorrect, you'll see an error — double-check the email and try again.
-
-Didn't get the code? Click **{$action.resend}** to send a new one. If it still doesn't arrive, check your spam folder.
-
-## Step 3: You're In
-
-Once your email is verified, you're automatically signed in and redirected to the language selection page. From there, pick your native language and the language you want to learn — you're ready to start watching videos.
-
-## Already Have an Account?
-
-If you already registered, click **{$action.log_in}** at the bottom of the registration form to go to the [login page](/docs/account/login) instead.
+You can then [choose your languages](/docs/general/language-switcher). Eligible new accounts get a seven-day Pro trial after email verification. See [{$title.subscription}](/docs/account/subscription) for what you can use after the trial.
 
 ## Tips
 
-- Use a real email address — you'll need it for password resets and account recovery
-- The verification code expires after a short time — if it does, click **{$action.resend}** to get a fresh one
-- Passwords must be at least 8 characters — longer is better for security
-- After registering, set your language level on your **[{$title.profile}](/docs/account/profile)** to get level-matched video recommendations
+- If the email hasn’t arrived, check your spam folder. Use **{$action.resend}** on the web or **{$action.resend_code}** in the mobile app. Enter the most recent code.
+- If the address already belongs to an account, [log in or reset your password](/docs/account/login).

@@ -1,68 +1,28 @@
-# Web Reader
+# {$title.web_reader}
 
-Paste a URL and read any web page in your target language with interactive word lookup and translations. No account needed.
+Open **{$nav.reading}** and choose **{$title.web_reader}** to search for an article or read a page you already know. You can look up words without leaving the article.
 
-## How It Works
+## Search for something to read
 
-Enter the URL of a web page — a news article, a blog post, a Wikipedia page, or any public webpage. The Web Reader fetches the page, strips away navigation and ads, and displays the main content as clean, readable text. Every word becomes clickable for dictionary lookup.
+1. Sign in and choose the language you want to read.
+2. Enter a topic in that language and choose **{$action.search}**. For example, try `jardins de Paris` for articles in {$lang.fr}.
+3. Look through the results and choose **{$action.read}**. A result marked **{$msg.reader_result_visited}** is one you’ve opened before.
 
-The Web Reader is read-only — it doesn't save anything to your account. If you want to keep your text and come back to it later, use the [Notes Reader](/docs/reading/reader) instead.
+To return to a topic, look under **{$title.recent_searches}**. Use **{$title.visited_sites}** to find sites you’ve read.
 
-## Loading a Page
+## Open a link
 
-1. Paste a full URL (starting with `https://`) into the input at the top of the page
-2. Click **{$action.load}**
-3. The page content appears as clean text, ready to read
+Paste a web address in the same field. When the button says **{$action.load}**, choose it. The reader extracts the article, so the layout can differ from the original.
 
-You can also share a link directly. Add `?url=` to the Web Reader URL:
+Some sites block the reader or require a login. If you see **{$action.open_in_browser}**, use it to visit the site directly. You can also copy a passage you have access to and paste it into [{$title.notes_reader}](/docs/reading/reader).
 
-```
-/en/zh/web-reader?url=https://zh.wikipedia.org/wiki/...
-```
+## Read the page
 
-This loads the page when someone opens the link.
+Select a word to open the [popup dictionary](/docs/vocab/popup-dictionary). Use **{$action.translation}** to show translations or the play button to [listen to the article](/docs/reading/read-aloud).
 
-## What Gets Kept
-
-The Web Reader extracts the main content of a page and removes clutter:
-
-- Navigation menus, sidebars, headers, and footers are stripped
-- Wikipedia edit links, reference lists, infoboxes, and metadata are removed
-- The main article body is preserved — paragraphs, headings, lists, and links
-- Relative links are rewritten to point back to the original page
-
-The cleaned content is displayed as formatted text with markdown styling. Headings, bullet lists, blockquotes, and code blocks all render as you'd expect.
-
-## Interactive Words
-
-After the page loads, click **{$action.tokenize}** to make every word interactive. Tap or click any word to open the [Popup Dictionary](/docs/vocab/popup-dictionary). You can see definitions, pronunciations, and example sentences, and save words to your vocabulary.
-
-Words you've previously saved are highlighted — the first definition appears inline next to the word as a quick reminder.
-
-## Translation
-
-Toggle the **Translation** switch to show or hide translations. When enabled, translations appear inline — on wide screens they sit next to the original text, and on narrow screens they appear below each paragraph. Translations load as you navigate between pages.
-
-**Per-block actions** let you interact with each paragraph individually. Hover over any text block to reveal a `⋮` menu with these options:
-
-- **{$action.copy}** — Copy the text to your clipboard
-- **{$action.speak}** — Read the text aloud with text-to-speech
-- **{$action.let_ai_explain}** — Get an AI breakdown of the text's grammar and structure
-- **{$action.translation}** — See a popup translation for just that block
-
-## Page Navigation
-
-The text is paginated to fit your screen. Use the `←` `→` buttons at the bottom to move between pages, or use your keyboard: `←` and `↑` for previous page, `→`, `↓`, and `Space` for next page.
-
-## See Also
-
-- [Notes Reader](/docs/reading/reader) — Write or paste your own text, save notes, and edit content
-- [EPUB Reader](/docs/reading/epub) — Read EPUB books with chapter navigation
-- [Popup Dictionary](/docs/vocab/popup-dictionary) — How clicking words works
+If a page includes pictures, open one to see it more closely. Choose **{$action.open_in_image_reader}** when available to [study text in the picture](/docs/reading/image-reader). For a picture that links to another page, **{$action.follow_link}** opens the destination.
 
 ## Tips
 
-- Wikipedia articles work particularly well — the content extraction is tuned for Wikipedia's layout
-- Use the `?url=` parameter to bookmark specific articles in your target language
-- The Web Reader doesn't save your text — if you want to annotate or come back later, copy the URL and paste it into the Notes Reader instead
-- Long articles benefit from keyboard navigation (`←` `→`) for faster reading
+- If a title search opens the wrong page, paste the full address including `https://`.
+- Use the three-dot menu in the article to choose **{$action.copy_url}** or **{$action.open_in_browser}**.

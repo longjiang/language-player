@@ -1,67 +1,41 @@
 # {$title.review}
 
-{$title.review} your saved vocabulary with spaced repetition flashcards.
+Open **{$nav.study}** and choose **{$title.review}** to practice words you’ve bookmarked. Sign in and [save a word](/docs/vocab/saved-words) first. Saving it from a video or a reader gives you a sentence to practice with.
 
-## How It Works
+## Choose how to practice
 
-Each saved word becomes a flashcard. The front shows the sentence where you saved the word — the word itself is highlighted so you can spot it instantly. Your job is to recall the meaning from context.
+- **{$review.mixed_mode}** starts a new word with a choice of answers. After one review, you arrange letters. On later reviews, you type the word.
+- **{$review.choose_mode}** asks you to pick an answer. If a question doesn’t make sense, try **{$review.regenerate_question}**.
+- **{$review.scrabble_mode}** asks you to arrange the tiles. Placing the last tile submits your answer. For a single character, you may arrange its pronunciation or get a typing question instead.
+- **{$review.spell_mode}** asks you to type the missing word as it appears in the sentence. Choose **{$review.submit}** to check it.
+- **{$review.recall_mode}** lets you think of the meaning first. Choose **{$review.show_definition}** when you’re ready to check.
 
-Press **Show Definition** (or press **Space** / **Enter**) to reveal the back. You'll see the full dictionary entry with definitions, examples, inflections, and an AI explanation. Compare what you recalled with the actual definition, then rate yourself.
+If you see **{$review.start_test}**, choose it to begin. If the app marks a valid typed or arranged answer wrong, use **{$review.mark_correct}** when available.
 
-The next time you see the word depends on your rating. Words you know well appear less often. Words you struggle with come back sooner. This is called spaced repetition — it's the same technique used by Anki.
+## Use the sentence as a clue
 
-## Review Modes
+For a typing or tile question, look for a translation below the sentence. If both of your languages are the same, you may see the sentence phrased another way. For a typing question, check whether the hint gives you the first letter of the spelling or of the pronunciation.
 
-Switch how you're tested with the mode menu at the top of the Review screen (a dropdown on web, a native menu on mobile).
+For a choice or recall question, look for the translation after you answer or reveal the meaning. If the source is a link, select it to return to the passage.
 
-- **{$review.recall_mode}** — Recall the meaning from context. Flip the card to check the definition, then rate yourself.
-- **{$review.choose_mode}** — Answer a multiple-choice question (the meaning, and for some languages the reading) before you can rate the card. It works like a small quiz.
-- **{$review.spell_mode}** — The word is blanked out in the sentence. Type the exact word that's missing, then rate how well you knew it. The translation is shown to help you.
+## Rate your answer
 
-## Rating a Card
+Choose a rating to decide when the word comes back. Use **{$review.again}** if you forgot it, **{$review.hard}** if you remembered with effort, **{$review.good}** if you got it right or **{$review.easy}** for instant recall.
 
-After revealing the back, rate how well you remembered:
+The app may suggest a rating based on your answer. If you choose a different one, confirm your choice. Use **{$action.undo}** right after a mistake to take back the last rating.
 
-| Button | Key | When to use |
-|---|---|---|
-| Again | 1 | You forgot entirely |
-| Hard | 2 | You recalled with difficulty |
-| Good | 3 | You recalled correctly |
-| Easy | 4 | You recalled instantly |
+## Plan your day
 
-A colored toast confirms your choice.
+**{$dashboard.review_new}** counts words you haven’t practiced yet. **{$dashboard.review_learning}** includes words you’re learning or relearning. **{$dashboard.review_review}** counts scheduled reviews. When you’re done, check when the next card is due.
 
-## Card Counts
+Open **{$title.settings}** and choose **{$title.review}**. **{$label.new_cards_per_day}** starts at 20. Choose a smaller number to introduce fewer words, or raise it to as many as 200 with Pro. The limit doesn’t stop you from reviewing older cards. **{$label.next_day_starts_at}** sets the local hour when your next study day begins.
 
-The top of the screen shows three colored indicators:
+## Keyboard shortcuts
 
-- **Blue** — New cards you're seeing for the first time today
-- **Red** — Cards you're relearning after forgetting
-- **Green** — Cards coming back for a scheduled review
-
-The daily limit for new cards is 20 by default. You can change it in [{$title.settings}](/docs/general/settings).
-
-## Context & Translation
-
-Every card shows the sentence where you saved the word. The exact word form is highlighted. Below it you'll see where the word came from (the video title or text name, plus the date).
-
-The card always shows the translation of the sentence — you don't need to turn on a setting. The word is highlighted in the translation so you can match it to the sentence. If no saved translation exists, it fetches one automatically.
-
-The context sentence has a hover menu (the three dots) for copying the text, speaking it aloud, getting an AI explanation, or translating it on the spot.
-
-## Removing a Word
-
-To remove a word from your review deck, unsave it from the dictionary entry on the back of the card. The next card slides into place automatically.
-
-## Keyboard Shortcuts
-
-- **Space** or **Enter** — Reveal the back, or rate Good (when back is shown)
-- **1–4** — Rate Again, Hard, Good, Easy (when back is shown)
+On the web, outside a text box, **Space** or **Enter** reveals the answer. Once it’s visible, the same key accepts the suggested rating, or **{$review.good}** if there’s no suggestion. Use **1**, **2**, **3** or **4** for **{$review.again}**, **{$review.hard}**, **{$review.good}** or **{$review.easy}**. Press **Ctrl+Z** or **Command+Z** to undo.
 
 ## Tips
 
-- {$title.review} daily. Even 5 minutes makes a difference.
-- Be strict with Again. If you couldn't recall it in real life, it counts as a fail.
-- Use the context sentence. Seeing the word in its original sentence is more effective than memorizing in isolation.
-- Tap the three dots on the context sentence to translate or explain the full line before rating.
-- Adjust your daily new card limit in {$title.settings} if 20 feels too many or too few.
+- In the mobile app, [download a dictionary](/docs/account/settings) before reviewing offline. If a card lacks the information for letter tiles, you may get a typing question instead.
+- To practice without typing, choose **{$review.recall_mode}**.
+- Use **{$action.remove_from_saved}** only if you also want the word gone from **{$title.saved_words}**. Choose **{$review.again}** to keep practicing it.

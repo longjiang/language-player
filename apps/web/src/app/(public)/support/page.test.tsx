@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import SupportPage from './page';
 
 const mocks = vi.hoisted(() => ({ acceptLanguage: 'en', translations: vi.fn() }));
+vi.mock('next-auth/react', () => ({ useSession: () => ({ status: 'unauthenticated', data: null }) }));
 vi.mock('@/hooks/use-t', () => ({ useT: () => (key: string) => key }));
 vi.mock('../docs/docs-directory', () => ({ DocsDirectory: ({ l1 }: { l1: string }) => <><input placeholder="docs.search_placeholder"/><a href={`/docs/account/profile?l1=${l1}`}>Profile</a></> }));
 vi.mock('@/components/docs/ask-ai-dialog', () => ({ AskAiButton: () => <button>action.ask_ai</button> }));
@@ -31,6 +32,7 @@ it('renders accessible support links in server HTML with no learning language', 
   expect(html.indexOf('https://discord.gg/D7vKcuKXuA')).toBeLessThan(html.indexOf('/docs/account/profile?l1=fr'));
   expect(html).toContain('sm:grid-cols-2');
   expect(html).toContain('title.documentation');
+  expect(html).toContain('msg.support_feedback_sign_in');
   expect(html).toContain('action.ask_ai');
   expect(html).not.toContain('action.browse');
   expect(html).toContain('placeholder="docs.search_placeholder"');

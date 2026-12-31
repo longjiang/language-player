@@ -1,43 +1,29 @@
-# Saved Words
+# {$title.saved_words}
 
-Your personal vocabulary collection. Every word you bookmark from subtitles, the dictionary, or the popup ends up here.
+Sign in and select the bookmark beside a dictionary entry to save it. Open the account menu and choose **{$title.saved_words}** to see the words you’ve kept for this language, newest first.
 
-## How Words Get Saved
+## Find a word
 
-You can save a word from anywhere:
+1. Type part of the word, a phrase from its sentence or part of a video title in the filter box.
+2. Open **{$label.filters}**. Choose **{$label.part_of_speech}**, **{$label.level}** or **{$title.date}**. Combine them to find, for example, verbs you saved in the last week.
+3. Scroll or use **{$action.load_more}** when it appears. Select a word to open its [dictionary entry](/docs/vocab/dictionary).
 
-- **In a video** — click a word in the subtitles, then hit the bookmark icon in the popup.
-- **In the dictionary** — click the bookmark on any search result or entry page.
-- **From the sidebar** — while browsing one entry, click a saved word in the sidebar to jump to it.
+A word must match all your filters. **{$label.unknown}** means an entry has no assigned value. If the app can’t check an entry’s level or part of speech, a filter for that detail can hide it. Use **{$action.reset}** and clear the text box to see the full list.
 
-When you save a word, the app automatically fetches all its inflected and conjugated forms. This means when you encounter "went" later, it's recognized as the same word you saved as "go."
+## Return to the original sentence
 
-## Browsing Your Collection
+Save a word while reading or watching to keep the sentence with it. On the saved card, look for a source beside the sentence. If the source is a link, select it to return to the video, book or page.
 
-The Saved Words page lists every word you've bookmarked for your current target language. You can:
+You may still see the sentence when the source can’t open. For example, you might need the original file on this device. A word saved directly from a dictionary search may have no sentence.
 
-- **Search** — type in the filter box to find words by their form, the sentence they appeared in, or the video title.
-- **Sort** — switch between newest first or alphabetical order.
-- **Scan by date** — words saved today are grouped separately from older ones.
+## Export or remove words
 
-Each word row shows the head form, its definition, the sentence context, and where it came from (video title, textbook, or dictionary).
+Open the three-dot menu and choose **{$action.export}** for a JSON file. The web browser downloads the file. The mobile app opens sharing options when available. Filters narrow the list on screen but don’t limit the export.
 
-Click any word to open its full dictionary entry.
-
-## Export and Clear
-
-- **Export** — download your entire vocabulary list as a JSON file. Useful for backups or importing into other tools.
-- **Clear all** — remove every saved word for this language. This can't be undone.
-
-## Review and Practice
-
-Saved words feed into the [Review](/docs/vocab/review) system. The app uses spaced repetition to schedule each word for review just before you'd forget it. Words are shown as flashcards — see the word, recall the meaning, and rate how well you remembered.
-
-A colored dot next to each word in your saved list shows its review status: blue for new, amber for due, red for overdue, green for reviewed.
+To remove one entry, select its filled bookmark. It also leaves your [review deck](/docs/vocab/review). **{$action.clear_all}** removes all saved words for this language after confirmation, including words hidden by filters.
 
 ## Tips
 
-- **Save as you watch** — bookmark interesting words during a video, then review them later. You don't need to stop and study mid-video.
-- **Use the filter** to find all words from a specific video or TV show. Type part of the video title in the search box.
-- **Export regularly** as a backup. The JSON file includes every form, definition, and context for each word.
-- **Click through to the entry** for any saved word to see its full conjugation tables, video examples, and AI explanation.
+- To find a word you heard yesterday, try **{$title.date}** and **{$range.last_7_days}**, then type part of the video title.
+- If a word has no definition, check your connection and try looking it up again. On the web, see [how to replace an older saved entry](/docs/vocab/popup-dictionary).
+- If the list looks empty, check your [study language](/docs/general/language-switcher) and account before saving the same words again.

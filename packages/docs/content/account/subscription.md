@@ -1,85 +1,38 @@
 # {$title.subscription}
 
-Choose a plan, manage your subscription, and understand what you get with Pro.
+Open your [{$title.profile}](/docs/account/profile) and find **{$title.subscription}**. Check which account you’re using and whether you already have Pro access.
 
-## Free vs Pro
+## What you can use for free
 
-Language Player is free to use, with an optional Pro upgrade that unlocks the full experience.
+You can watch videos, look up words, save vocabulary and review cards for free. The following limits apply when you don’t have Pro or an active trial.
 
-| Feature | Free | Pro |
+| Activity | {$label.free_user} | {$label.pro} |
 |---|---|---|
-| 600,000+ videos in 110+ languages | ✅ | ✅ |
-| Dictionary with collocations, examples, and verb inflections | ✅ | ✅ |
-| Chinese character decomposition | ✅ | ✅ |
-| Interactive transcripts with translation | First 10 lines | Full transcript |
-| Word examples in videos | 2 per word | Hundreds per word |
-| AI-powered word explanations | — | ✅ |
-| Priority support | — | ✅ |
+| Read an interactive video transcript | First 10 lines per video | Full transcript |
+| Find examples in video subtitles | Up to 5 matches | Up to 50, or 500 with expanded search |
+| Keep books and images on your shelves | 3 books and 3 images per language | 50 books and 50 images per language |
+| Introduce new review cards | Up to 20 per day | Set a limit of up to 200 per day |
 
-## Plans
+You can keep reviewing cards you’ve already studied on either plan. To expand video searches, open [{$title.settings}](/docs/general/settings) and choose **{$setting.subs_search}**. Pro also gives you AI word explanations and [{$title.ai_chat}](/docs/vocab/ai-chat).
 
-| Plan | Price | Billing |
-|---|---|---|
-| **Monthly** | US$10/mo | {$duration.monthly} Cancel anytime. |
-| **Annual** | US$90/yr | {$duration.annual} Save 25% vs monthly. |
-| **Lifetime** | US$169 | {$duration.lifetime} {$msg.pay_once_forever} |
+## Choose a plan
 
-All plans include a {$msg.money_back_guarantee}
+From a free account, choose **{$action.upgrade}** in the subscription section. Review the price, currency and billing period before paying.
 
-## How to Upgrade
+- **On the web**, choose **{$plan.monthly}**, **{$plan.annual}** or **{$plan.lifetime}**. Select one of the payment methods shown for your plan. For an eligible lifetime coupon, enter it under **{$msg.have_coupon}** and choose **{$action.apply}**. Check the discounted total for **{$payment.credit_card}** in US dollars.
+- **In the iOS or Android app**, store purchases are for **{$subscription.lifetime_cap}** only. Choose that plan to see the store payment option. The mobile stores don’t accept website coupon codes.
 
-1. Open your **[{$title.profile}](/docs/account/profile)** from the top-right menu
-2. Scroll to the **Subscription** section
-3. Click **{$title.upgrade_to_pro}** (or **{$action.upgrade}** if you're already on a Pro plan)
-4. Choose a plan — Monthly, Annual, or Lifetime
-5. Pick a payment method and complete checkout
+A lifetime purchase is a single payment. If you already have a plan that renews, stop renewal before buying another plan.
 
-After payment, you'll be redirected to a confirmation page. Your Pro features are active immediately — no need to log out or refresh.
+## Stop automatic renewal
 
-## Payment Methods
+On your profile, look for **{$label.auto_renews}**. When you’re ready to stop future billing, choose **{$action.cancel_auto_renewal}**. Check the end date on your profile. You keep access through the paid period. If the plan has expired, use **{$action.renew}** to see your options.
 
-| Method | Available for | Currency |
-|---|---|---|
-| {$payment.credit_card} | All plans | USD |
-| {$payment.wechat_pay} | All plans | CNY |
-| {$payment.alipay} | All plans | CNY |
-| {$msg.paypal_available} | Lifetime only | USD |
+## Restore a mobile purchase
 
-Credit card payments are processed securely through Stripe. Your card details are never stored on our servers.
-
-## Managing Your Subscription
-
-### Check Your Status
-
-Your current plan, billing cycle, and renewal date are shown on your **[{$title.profile}](/docs/account/profile)** page under the Subscription section.
-
-### Cancel Auto-Renewal
-
-Monthly and Annual plans renew automatically. To stop auto-renewal:
-
-1. Go to your **[{$title.profile}](/docs/account/profile)**
-2. In the Subscription section, click **{$action.cancel_auto_renewal}**
-3. Confirm by clicking **{$action.confirm_cancellation}**
-
-Your Pro access continues until the end of your current billing period. After that, your account returns to Free and you'll keep all your saved words, watch history, and settings.
-
-### Renew an Expired Subscription
-
-If your Pro subscription expired, click **{$action.renew}** on your profile page to subscribe again. All your data is preserved — nothing is lost when a subscription lapses.
-
-### Upgrade Your Plan
-
-You can upgrade from Monthly to Annual or Lifetime at any time:
-
-1. Go to your **[{$title.profile}](/docs/account/profile)**
-2. Click **{$action.upgrade}** in the Subscription section
-3. Choose your new plan and complete payment
-
-When you upgrade, the remaining value of your current plan is credited toward the new one. Your new billing cycle starts immediately.
+Sign in to the account you used for the purchase and use the same store account. On the plan screen, select **{$subscription.lifetime_cap}** and choose **{$action.restore_purchases}** if available. If you paid on the website, check the email on your profile instead.
 
 ## Tips
 
-- The {$title.go_pro} page shows real-time prices — no hidden fees or taxes added at checkout
-- Lifetime is a one-time payment with no recurring charges — {$footnote.lifetime_assumption}
-- Cancelling auto-renewal doesn't delete anything — you keep full Pro access until the period ends
-- If you run into payment issues, contact [{$button.email_support}](mailto:jon.long@zerotohero.ca) and we'll help within 24 hours
+- After checkout, check your profile before retrying a payment.
+- If the plan still looks wrong, open [{$title.support}](/docs/faq). Tell the team which payment method you used. Leave out your password and card details.

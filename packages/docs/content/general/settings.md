@@ -1,100 +1,48 @@
 # {$title.settings}
 
-{$title.settings} controls how {$title.app_name} looks and behaves while you're learning. Open it from your profile menu. {$title.settings} are organized into four tabs — {$setting.display}, {$setting.playback}, {$setting.speech}, and {$setting.review}.
+Sign in, open the account menu and choose **{$title.settings}**. Search for a setting or choose a section. Try searching for “gloss” to find ways to show word meanings.
 
-Your settings save automatically. They sync across devices when you're signed in.
+## Make text easier to read
 
-## {$setting.display}
+Open **{$title.display}**. Under **{$setting.theme}**, choose **{$setting.light}** or **{$setting.dark}**. Choose **{$setting.system}** to follow your device. Turn on **{$label.show_translation}** to see a translation below each caption when available.
 
-Everything that affects how text and subtitles look on screen.
+Turn on **{$label.enable_popup_dictionary}** to look up words and see the text controls. Use **{$label.tokenized_text_preview}** to try **{$label.font}**, **{$label.text_size}**, **{$label.translation_size}** and **{$setting.leading}**. These controls affect text you study. Use **{$label.translation_size}** if you only want to change the size of the translation.
 
-### {$label.theme}
+### Show pronunciation guides
 
-Pick {$setting.light}, {$setting.dark}, or {$setting.system}. {$setting.system} follows your device's appearance setting and switches automatically.
+Where available, use **{$label.show_phonetics}** to choose **{$setting.phonetics_on_top}**, **{$setting.phonetics_replace}** or **{$setting.off}**. With guides above words, use **{$label.phonetics_conditions}** to choose **{$setting.all_words}** or **{$setting.hard_words_only}**. Your [level](/docs/account/profile) helps determine which words count as hard.
 
-### {$action.translation}
+- For {$lang.zh} and {$lang.lzh}, look for pinyin above characters. For {$lang.yue}, look for Jyutping.
+- For {$lang.ja}, look for small hiragana above kanji. Words written entirely in kana don’t need a guide.
+- For {$lang.ko}, {$lang.th} and some other languages, you can see a reading in Latin letters above a word.
 
-{$label.show_translation} adds a line in your language below each subtitle. Turn it off for immersion, on for comprehension. You can also toggle this from the video player with the {$action.translation} pill button.
+Some words have no reading. Languages written in the Latin alphabet, such as {$lang.es}, don’t show these guides.
 
-### Popup Dictionary
+### Show meanings or test yourself
 
-When enabled, tap any word to see its definition, pronunciation, and example sentences. The popup also lets you save words to your [vocabulary list](/docs/vocab/saved-words). When disabled, tapping a word does nothing.
+- **{$label.show_gloss_saved}** adds short meanings above saved words. For PDFs, use **{$setting.pdf_quick_gloss}** to choose a meaning or, when available, a pronunciation guide. Adjust **{$setting.pdf_gloss_offset}** or **{$setting.pdf_underline_offset}** if marks overlap text.
+- **{$label.show_interlinear_gloss}** puts a definition below each word where available. In the mobile app, turn this off before changing **{$label.show_gloss_saved}**.
+- **{$setting.quiz_mode}** hides saved words. Read the sentence, guess the missing word, then select the blank to reveal it.
 
-A live preview below the toggle shows how your text will look — you can adjust font, size, and phonetics and see the result immediately.
+Depending on the language, you may also see **{$label.character_set}** for {$lang.zh}, **{$label.show_hanja}** for {$lang.ko} or **{$label.show_hantu}** for {$lang.vi}.
 
-### {$setting.text_appearance}
+## Follow a video
 
-**{$label.font}** — {$setting.font_default} uses your browser's standard font. {$setting.font_serif} adds small decorative strokes to characters. Sans-serif uses clean, modern letterforms.
+Open **{$title.playback}**. Under **{$label.captions_display_as}**, choose **{$title.transcript}** for a scrollable list or **{$label.subtitles}** to focus on the current caption. With **{$title.transcript}**, you can turn on **{$label.smooth_scroll}**.
 
-**{$label.text_size}** — A slider from smallest to largest. Changes font size everywhere in the app — subtitles, transcripts, and [dictionary](/docs/vocab/dictionary) entries.
+Try **{$label.karaoke}** to follow the words as the line plays. Turn on **{$label.auto_pause}** to stop after each line. To change playback speed, use the [video player](/docs/media/video-player).
 
-### {$setting.phonetics}
+## Choose a voice
 
-{$setting.phonetics} are small pronunciation guides that appear above words. They help when the writing system doesn't tell you how a word sounds — pinyin above Chinese characters, for example, or furigana above Japanese kanji.
+Open **{$title.speech}**. Adjust the speed and select a **{$label.pronunciation_voice}** or leave it on **{$label.auto_best_available}**. Play the sample to hear your choice. The voices you can select depend on your device and language.
 
-You'll see them for languages that don't use the Latin alphabet:
+## Plan your practice
 
-- **{$lang.zh}** — pinyin above each character. This includes Traditional Chinese and Literary Chinese.
-- **{$lang.yue}** — jyutping above each character.
-- **{$lang.ja}** — furigana above the kanji. Kana are left as they are.
-- **{$lang.ko}, {$lang.th}, and other languages written in their own script** — a reading in the Latin alphabet above each word, where one is available.
-
-Languages that use the Latin alphabet, like French, Spanish, or Vietnamese, don't show pronunciation guides. The letters are already readable, so there's nothing to add.
-
-**{$label.show_phonetics}** has three options:
-- **{$setting.phonetics_on_top}** — the pronunciation sits above each word
-- **{$setting.phonetics_replace}** — the pronunciation replaces the original script entirely
-- **{$setting.off}** — no phonetics at all
-
-When "{$setting.phonetics_on_top}" is selected, a second control appears: **Show For**. Choose **{$setting.all_words}** to annotate everything, or **{$setting.hard_words_only}** to only show phonetics on words above your proficiency level. You can set your proficiency level on your [profile page](/profile).
-
-### {$setting.word_level_display}
-
-**{$label.show_gloss_saved}** shows a short translation above words you've saved to your vocabulary list. It's a quick reminder of what the word means without opening the full dictionary.
-
-**{$label.show_interlinear_gloss}** shows the first dictionary definition below every word in the text. Unlike {$label.show_gloss_saved} (saved words only), this applies to all words.
-
-**{$label.character_set}** is for {$lang.zh} learners — choose between Simplified and Traditional characters. For {$lang.ko}, there's a **{$label.show_hanja}** toggle that displays {$lang.zh} characters alongside Hangul. For {$lang.vi}, **{$label.show_hantu}** adds the original {$lang.zh}-based characters.
-
-### {$setting.interaction}
-
-**{$setting.quiz_mode}** hides saved words in the text and replaces them with blanks. Tap a blank to reveal the word. It's a self-testing tool — see if you can recall a word by reading the surrounding sentence, then tap to check.
-
-## {$setting.playback}
-
-{$title.settings} for how videos play and how subtitles behave.
-
-### {$setting.captions}
-
-**{$label.transcript_mode}** shows the full interactive transcript of a video as a scrollable page, instead of syncing one subtitle line at a time to the video. Use it to read ahead, jump to specific lines, or study the entire dialogue at once.
-
-**{$label.smooth_scroll}** keeps the active subtitle line centered in the transcript panel as the video plays. The transcript scrolls gently to follow along.
-
-**{$label.karaoke}** highlights each word in the current subtitle as it's spoken. The highlight moves word by word, matching the audio.
-
-### {$label.auto_pause}
-
-Pauses the video after each subtitle line finishes. Useful when you want time to read, look up words, and process what you heard before moving on.
-
-### {$label.collapse_video}
-
-Collapses the video player to a compact mini-player when you scroll through the transcript. Gives you more room to read while keeping the video visible.
-
-## {$setting.speech}
-
-Choose the text-to-speech voice used when you play word pronunciations. You can pick a voice for your target language, adjust the speech rate, and test it before saving. See [{$label.pronunciation_voice}](/docs/vocab/dictionary#pronunciation) for more on how pronunciation works in the dictionary.
-
-## {$setting.review}
-
-{$title.settings} for your spaced repetition practice.
-
-**{$label.new_cards_per_day}** sets the maximum number of new vocabulary cards introduced each day. Lower numbers mean fewer new words but more manageable daily sessions. Higher numbers ramp you up faster but increase your daily workload. The default is 20.
-
-See [{$title.saved_words} & {$setting.review}](/docs/vocab/saved-words) for how the review system works.
+- **{$title.review}** controls **{$label.new_cards_per_day}** and **{$label.next_day_starts_at}**. See [how to schedule reviews](/docs/vocab/review).
+- **{$setting.subs_search}** lets Pro members expand [video examples](/docs/media/subs-search) from up to 50 matches to 500.
+- **{$title.dashboard}** lets you [choose which panels appear](/docs/general/dashboard) for all your languages.
 
 ## Tips
 
-- Toggle Translation on and off from the video player itself — no need to open {$title.settings} every time
-- If you find yourself looking up every word, try **{$setting.hard_words_only}** for phonetics to reduce visual clutter
-- {$setting.quiz_mode} is most effective with shorter texts — start with a paragraph, not a full article
-- Your per-language settings (phonetics, character set, voice) travel with you when you switch between language pairs
+- Set the language you want to practice before changing its voice or pronunciation guides.
+- In the mobile app, look for **{$title.offline_dictionaries}**, **{$title.offline_mode}** and **{$title.sync_status}** to [prepare for offline study](/docs/account/settings). If you see **{$title.analytics}**, use it to choose whether to share optional usage information.

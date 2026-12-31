@@ -1,49 +1,31 @@
 # Popup Dictionary
 
-Click any word in the subtitles or transcript, and a popup opens with everything you need — definitions, pronunciation, and a quick way to save the word.
+Select a word in a caption or in text you’re studying to look it up without leaving the page. On a phone, tap the word. On the web, click it.
 
-## How It Works
+## Choose the right meaning
 
-While watching a video, every word in the subtitles is clickable. When you tap a word:
+1. Check the word at the top. Use the speaker to hear it or the copy icon to copy it. The dictionary may show a different form below it, such as “run” for “ran”.
+2. If several entries match, move across the row of words and choose one. Look at the part of speech to tell similar entries apart.
+3. Read the numbered meanings. Choose **{$action.show_more}** to expand a long definition or **{$action.show_less}** to shorten it again.
+4. Choose the bookmark on the entry you want. A filled bookmark means it’s in [{$title.saved_words}](/docs/vocab/saved-words). Selecting it again removes the entry.
 
-1. A popup appears next to the word with dictionary entries from our curated dictionaries.
-2. If the word isn't in any dictionary, an AI model generates a definition on the spot.
-3. You can scroll through multiple entries if the word has several meanings.
+If you see **{$label.ai_generated}**, an AI supplied the entry. Compare the meaning with the original sentence.
 
-The popup stays open until you click outside it or press the close button.
+## Look up another word in the sentence
 
-## What's in the Popup
+Open **{$review.context_label}** when a sentence is available. If you see only part of it, choose **{$action.show_more}** to see the whole sentence and its translation when enabled.
 
-Each dictionary entry in the popup is a compact card showing:
+Select another word in that sentence. Its meanings replace the previous ones in the same popup. For a phrase, select several words together and choose **{$action.look_up}** from the selection menu when available.
 
-- **Headword** with pronunciation and alternate scripts
-- **Definitions** ordered by relevance
-- **Part of speech** and proficiency level badges
-- **Save button** — click the bookmark icon to add this word to your vocabulary list
+## Search inside the popup
 
-Below the dictionary entries, an **AI Explanation** section gives you a plain-language breakdown of the word's meaning and usage. This is especially helpful for words with multiple senses or tricky grammar.
+Choose the magnifying glass, type a word and select a result. Use **{$action.all_results}** to return to the matches or the back arrow to leave the search. This is handy if a name or expression was split in the wrong place.
 
-## Saving Words from the Popup
+## If a saved word has no entry
 
-Click the bookmark icon on any entry to save it. The app automatically fetches all inflected and conjugated forms of the word, so every form you encounter in the future will be recognized as saved.
-
-When you save a word from a video, the subtitle line and video title are stored as context. You'll see exactly where you first encountered the word when you browse your [{$title.saved_words}](/docs/vocab/saved-words) list.
-
-## Full {$title.dictionary} Entry
-
-Click any entry card in the popup to jump to the full dictionary page. The full page gives you everything the popup does, plus:
-
-- Conjugation tables for verbs and adjectives
-- Real video examples from our subtitle database
-- Textbook appearances ({$level.exam_hsk} Standard Course and more)
-- A Google Images search link
-
-## Unrecognized {$title.saved_words}
-
-If you have a word saved in your vocabulary but none of the popup's dictionary entries match it, the popup shows an "unrecognized saved word" warning. This can happen when a saved word uses an older ID format that doesn't match the current dictionary. The warning lets you know the word is still in your list — it just couldn't be matched to a specific entry in this popup.
+On the web, **{$msg.unrecognized_saved_word}** means the dictionary can’t match an older saved word. Check the original sentence first. **{$action.remove_and_resave}** removes the old word and its review card. You still need to find the right entry and select its bookmark to save it again.
 
 ## Tips
 
-- **Click the entry card** (not just the bookmark) to open the full dictionary page for more detail.
-- **Save first, read later** — bookmark interesting words as you watch, then review them in your [{$title.saved_words}](/docs/vocab/saved-words) list after the video.
-- **The popup works on any word** — even conjugated verbs, declined nouns, and words with typos. The lemmatizer finds the dictionary form automatically.
+- Choose **{$label.videos}** for [spoken examples](/docs/vocab/subs-search) or **{$action.explain}** for a Pro explanation. Select the linked word to open the full [dictionary entry](/docs/vocab/dictionary).
+- If the popup doesn’t appear, open **{$title.settings}**, choose **{$title.display}** and turn on **{$label.enable_popup_dictionary}**.

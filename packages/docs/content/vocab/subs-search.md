@@ -1,37 +1,20 @@
 # {$title.examples_from_videos}
 
-See how a word is actually used by native speakers — every result is a real subtitle line from a real video, with a timestamp ready to watch.
+Use video examples to hear a word in different sentences. For example, if a dictionary gives two meanings for “light”, listen for examples about weight and examples about brightness.
 
-## How It Works
+## Play an example
 
-Subtitle search is part of the dictionary. Open any word in the [{$title.dictionary}](/docs/vocab/dictionary) and go to the **{$title.examples_from_videos}** tab. The search runs automatically for that word, no typing needed. You can also access it from the [popup dictionary](/docs/vocab/popup-dictionary) when you click a word in subtitles or text.
+1. In a full [dictionary entry](/docs/vocab/dictionary), choose **{$title.examples_from_videos}**. In the [popup dictionary](/docs/vocab/popup-dictionary), choose **{$label.videos}**.
+2. Read the matching subtitle and check the video title. Select the row to open the player at the match.
+3. Listen to the sentence. Use the previous and next controls to compare clips, or close the player to return to the results.
 
-The search runs across millions of subtitle lines and returns every video where the word appears. An embedded mini-player shows the first result immediately, with the search term highlighted in yellow.
+The player starts with the lines around the match. If you move beyond that passage, use **{$action.load_full_subtitles}** when offered. Choose **{$action.watch}** to open the [video player](/docs/media/video-player).
 
-## Navigating Results
+## Compare the words nearby
 
-Use the arrows above the player to move between videos. Each video may contain multiple matches — use the prev/next line buttons to step through them.
-
-The video counter (e.g., "3 / 50") shows your position in the results. Click **Watch** to open any video in the full [Video Player](/docs/media/video-player).
-
-### {$action.list_all}
-
-Click **{$action.list_all}** to see every matched video as a scrollable list. Each item shows:
-
-- The video thumbnail and title
-- The subtitle line containing your word, plus the lines before and after it for context
-- A timestamp — click it to jump straight to that moment
-
-You can sort the list by views, likes, date, or line length. There's also a text filter to narrow results by typing part of a subtitle line.
-
-## Multiple Forms vs. Exact Match
-
-By default, the search looks for the word in all its forms — inflections, conjugations, and script variants. For example, searching the {$lang.ja} verb 食べる also finds 食べた, 食べます, 食べて, and other forms. For {$lang.zh}, it searches both simplified and traditional characters.
-
-Toggle **Exact Match** to restrict results to only the dictionary headword. This shows fewer, more targeted results.
+Choose **{$title.leftContext}** to group similar words before the match or **{$title.rightContext}** to compare what follows. Try **{$sort.most_viewed}** to find popular videos. **{$sort.ai}** asks AI to group examples by pattern.
 
 ## Tips
 
-- Click through different timestamps for the same word to hear varied accents and speaking speeds
-- Save a word first, then browse the Examples tab to find videos where you can hear it in action
-- Use the {$action.list_all} view to compare how a word is used across dozens of videos at a glance
+- Looking for one spelling or one show? Use the [subtitle search filters](/docs/media/subs-search).
+- If you’re offline, you can use a downloaded dictionary in the mobile app. Reconnect to play video examples.

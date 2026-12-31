@@ -1,935 +1,604 @@
 export type DocEntry = { path: string; title: string; category: string; content: string };
 
 export const DOCS: DocEntry[] = [
-  { path: 'account/login', title: 'Logging In', category: 'account', content: `# Logging In
+  { path: 'account/login', title: 'Log In', category: 'account', content: `# Log In
 
-Sign in to your account, reset a forgotten password, and sign out when you're done.
+Use the same email address on the web and in the mobile app to find your saved words, study progress and subscription.
 
-## How to Log In
+## Sign in
 
-1. Go to the **[login page](/login)** by clicking the user icon in the top-right corner and selecting **Log In**
-2. Enter your **Email** and **Password**
-3. Click **Log In**
+1. Open the account menu and choose **Log In**.
+2. Enter your email and password. Choose **Log In** on the web or **Login** in the mobile app.
+3. If the app asks you to verify your email, follow the [verification steps](/docs/account/registration).
 
-If your credentials are correct, you'll be redirected to the language selection page (or back to the page you were on before logging in).
+If you haven’t signed up yet, [create an account](/docs/account/registration).
 
-If you enter the wrong email or password, an error message appears — double-check both fields and try again.
+## Forgot your password?
 
-## Don't Have an Account?
+1. On the login screen, choose **Forgot password?**.
+2. Enter the email you used to register and choose **Send Reset Link**.
+3. Open the link in the email. Enter a new password of at least eight characters twice.
+4. Choose **Reset your password** on the web or **Confirm** in the app. Return to the login screen and use the new password.
 
-Click **Sign up** below the login form to create a new account. See [Registration](/docs/account/registration) for the full sign-up walkthrough.
+If you don’t see the email, check your spam folder and the spelling of the address. If the link no longer works, request another one.
 
-## Forgot Your Password?
+## Switch accounts
 
-If you can't remember your password:
-
-1. On the login page, click **Forgot password?**
-2. Enter your email address and click **Send Reset Link**
-3. Check your inbox for a password reset email
-4. Follow the link in the email to set a new password
-
-For security, the page always shows a success message after you submit — even if the email isn't registered. This prevents anyone from checking whether a particular email has an account.
-
-> **Note:** The password reset link comes from our server. If you don't see the email within a few minutes, check your spam folder.
-
-## How to Log Out
-
-Click the user icon in the top-right corner (it shows your initial), then click **Log Out** at the bottom of the menu. You'll be signed out and redirected to the home page.
-
-Logging out clears your local session, but your saved words, watch history, and settings are preserved — they'll be restored next time you sign in.
-
-## Switching Accounts
-
-To switch to a different account, log out first, then log in with the other email address. There's no account switcher — each browser session uses one account at a time.
+Open the account menu and check the name or email at the top. In the mobile app, [check for pending changes](/docs/account/settings) before signing out. Choose **Log Out**, then sign in with the other address.
 
 ## Tips
 
-- Your login session persists across browser restarts — you won't need to log in every time you visit
-- If you're on a shared device, always log out when you're done
-- The forgot password flow works even if you registered with the same email — it sends a reset link regardless
-- You can manage your account details from your **[Profile](/docs/account/profile)**
+- If you can’t sign in on your phone, connect to the internet and choose **Turn Off Offline Mode** if it appears.
+- If you’re signed in but a purchase is missing, check the email on your [Profile](/docs/account/profile) before you buy again.
 ` },
   { path: 'account/profile', title: 'Profile', category: 'account', content: `# Profile
 
-Your profile page shows account info, language level, subscription status, watch history, and saved words — all in one place.
+Open the account menu and select your name or email. Check the email shown here if you use more than one account.
 
-## Account Info
+## Set your language level
 
-At the top of the page you'll see your display name and email address. This is the information tied to your account — it's what you used when you signed up.
+1. Check the language at the top. [Change languages](/docs/general/language-switcher) first if needed.
+2. Open the level selector on your profile. Choose the level that fits what you understand today. You can change it again later.
+3. If you’re unsure and see **Not sure? Test my level**, choose it to take a [short vocabulary test](/docs/vocab/level-test).
 
-## Language Level
+Your choice helps the app recommend videos and decide which words get pronunciation guides when you select **Hard Words Only**. Choose **Clear level** to remove the level for this language.
 
-The **Settings** section lets you set your proficiency level for the current target language. Choose from the dropdown to match your ability:
+## Find your plan and activity
 
-- **Chinese** shows HSK levels (1 through 7-9)
-- **Japanese** shows JLPT levels (Pre-N5 through N1)
-- **Korean** shows TOPIK levels (Pre-1 through 6)
-- **English** shows IELTS levels (1 through 9)
-- **All other languages** show CEFR levels (Pre-A1 through C2)
+Look under [Subscription](/docs/account/subscription) for your plan and renewal details. Under **My Activity**, open [Watch History](/docs/media/watch-history), [Playlists](/docs/media/playlists), **Liked Videos** or [Saved Words](/docs/vocab/saved-words).
 
-Your level is used to filter video recommendations on the [Explore](/docs/media/explore) page and to color-code difficulty badges on video cards. You can change it anytime — your recommendations update immediately.
+To see recommendations from channels you previously hid, choose **Reset channels marked not interested** and confirm. This clears the list of hidden channels together.
 
-## Subscription
+## Delete your account
 
-The **Subscription** section shows your current plan and lets you manage it.
+Deleting your account permanently removes your account and its data. To leave a shared device, use **Log Out** instead.
 
-### Free Account
-
-If you're on a free account, you'll see a **Free Account** badge and three plan cards — Monthly (\$10/mo), Annual (\$90/yr), and Lifetime (\$169). Click **Upgrade to Pro** to go to the [Go Pro](/docs/account/subscription) page and choose a plan.
-
-### Active Pro Subscription
-
-If you have an active subscription, you'll see:
-
-- A **Monthly**, **Annual**, or **Lifetime** badge
-- Days remaining until renewal (monthly and annual plans)
-- An **Auto-renews** badge if auto-renewal is on
-- The payment method used (Stripe, PayPal, or Apple App Store)
-
-From here you can:
-
-- **Cancel Auto-Renewal** — stops auto-renewal at the end of your current billing period. Your Pro access stays active until then.
-- **Upgrade** — switch from Monthly to Annual, or from any plan to Lifetime
-- **Upgrade to Lifetime** — a one-time \$169 payment for permanent Pro access
-
-### Expired Subscription
-
-If your subscription has ended, you'll see a red expired badge and a **Renew** button. All your saved words, watch history, and settings are preserved — just renew to pick up where you left off.
-
-## Watch History
-
-The **Watch History** section shows the last 5 videos you watched, with thumbnails and durations. Click any video to resume playback from where you left off, with your full watch history loaded as a queue.
-
-Click **See All** to open the full [Watch History](/docs/media/watch-history) page, where you can browse, search, and replay every video you've watched in this language.
-
-## Saved Words
-
-The **Saved Words** section shows your 10 most recently saved words for the current target language. Each entry shows the word and the video it came from — click a word to open its dictionary entry, or click **See All** to browse your full vocabulary on the [Saved Words](/docs/vocab/saved-words) page.
+1. If your subscription renews automatically, [stop renewal](/docs/account/subscription) first.
+2. Find **Delete Account** on your profile and choose **Permanently Delete Account**.
+3. Read the warning. If you want to proceed, type \`DELETE\` exactly as shown and choose **Permanently Delete Account** again.
 
 ## Tips
 
-- Your language level is per-language — setting your Chinese level to HSK 3 won't affect your Japanese level
-- The Watch History and Saved Words sections only show content for the current target language — switch L2 in the header to see other languages
-- 14-day money-back guarantee. Questions? [Contact us](mailto:jon.long@zerotohero.ca)
-- Cancelling auto-renewal keeps your Pro features active until the end of your billing period — nothing is interrupted early
+- Set a level separately for each language you study.
+- To adjust the size of the translations, open [Settings](/docs/general/settings) and choose **Display**.
 ` },
   { path: 'account/registration', title: 'Create your account', category: 'account', content: `# Create your account
 
-Create your Language Player account in two steps — fill in your details, then verify your email.
+Use an email address you can check now. You’ll need a code from your inbox to finish signing up.
 
-## How Registration Works
+## Fill in the form
 
-Registration has three steps:
+1. Open the account menu and choose **Log In**. On the web, select **Sign up**. In the mobile app, tap **Don't have an account?**.
+2. Enter your name, email and a password of at least eight characters. In the mobile app, enter the password again in **Confirm Password**.
+3. Choose an answer under **How did you hear about us?**. If a text box appears, fill it in.
+4. Select **Create Account**.
 
-1. **Fill in the form** — enter your name, email, and a password
-2. **Verify your email** — enter the 6-digit code we send you
-3. **Done** — you're signed in and redirected to language selection
+## Verify your email
 
-## Step 1: Create Your Account
+1. Check the address shown on the verification screen. Look in that inbox for an email from Language Player.
+2. Enter the eight digits in **Verification code**. Keep any zero at the beginning.
+3. Choose **Verify Email** on the web or **Verify** in the mobile app. If you see the login screen, sign in with the email and password you just used.
 
-Go to the **[registration page](/register)** by clicking **Sign up** on the [login page](/docs/account/login).
-
-Fill in the form:
-
-- **First** and **Last** — your name as you'd like it to appear on your profile
-- **Email** — the email you'll use to sign in and receive password resets
-- **Password** — Min. 8 characters
-
-Click **Create Account** to submit. If the email is already registered, you'll see an error — use the [forgot password](/docs/account/login#forgot-your-password) flow instead.
-
-## Step 2: Verify Your Email
-
-After submitting the form, we send a 6-digit verification code to your email. The page changes to a code entry screen:
-
-- Enter the code in the **Verification code** field — it accepts digits only
-- Click **Verify Email** to confirm
-
-If the code is incorrect, you'll see an error — double-check the email and try again.
-
-Didn't get the code? Click **Resend** to send a new one. If it still doesn't arrive, check your spam folder.
-
-## Step 3: You're In
-
-Once your email is verified, you're automatically signed in and redirected to the language selection page. From there, pick your native language and the language you want to learn — you're ready to start watching videos.
-
-## Already Have an Account?
-
-If you already registered, click **Log In** at the bottom of the registration form to go to the [login page](/docs/account/login) instead.
+You can then [choose your languages](/docs/general/language-switcher). Eligible new accounts get a seven-day Pro trial after email verification. See [Subscription](/docs/account/subscription) for what you can use after the trial.
 
 ## Tips
 
-- Use a real email address — you'll need it for password resets and account recovery
-- The verification code expires after a short time — if it does, click **Resend** to get a fresh one
-- Passwords must be at least 8 characters — longer is better for security
-- After registering, set your language level on your **[Profile](/docs/account/profile)** to get level-matched video recommendations
+- If the email hasn’t arrived, check your spam folder. Use **Resend** on the web or **Resend Code** in the mobile app. Enter the most recent code.
+- If the address already belongs to an account, [log in or reset your password](/docs/account/login).
+` },
+  { path: 'account/settings', title: 'Study offline and sync your work', category: 'account', content: `# Study offline and sync your work
+
+If you plan to study without a connection, download a dictionary in the mobile app before you leave. You can also check which changes still need to reach your account.
+
+## Download a dictionary
+
+1. Connect to the internet and sign in. In the mobile app, open **Settings** from the account menu.
+2. Choose **Offline Dictionaries**. Search for the language you study and choose **Download**.
+3. Wait for **Downloaded**. Try looking up a familiar word in [Dictionary](/docs/vocab/dictionary).
+
+Offline definitions are in English. For some languages you can look up a word you type, but the app can’t make every word in a passage tappable offline.
+
+## Work without a connection
+
+In **Settings**, turn on **Offline Mode** to stop the mobile app from using the network. This choice stays on this device. You still need a connection for streaming video, opening new web pages and getting online translations.
+
+To use a book while traveling, open it on this device before you leave. Try opening it again with **Offline Mode** on.
+
+## Check your changes
+
+1. Turn off **Offline Mode** and reconnect. Check that you’re signed in to the same account on both devices.
+2. In the mobile app, open **Settings** and choose **Sync Status**. Look for pending changes or items that need attention.
+3. If a change failed, read the message and use **Retry** when available. Wait for **Synced** before checking the other device.
+
+## Tips
+
+- Download the dictionary separately on each phone or tablet you use.
+- If changes appear to be missing on another device, check the [study language](/docs/general/language-switcher) there too.
+- To adjust text, speech or playback, see [Settings](/docs/general/settings).
 ` },
   { path: 'account/subscription', title: 'Subscription', category: 'account', content: `# Subscription
 
-Choose a plan, manage your subscription, and understand what you get with Pro.
+Open your [Profile](/docs/account/profile) and find **Subscription**. Check which account you’re using and whether you already have Pro access.
 
-## Free vs Pro
+## What you can use for free
 
-Language Player is free to use, with an optional Pro upgrade that unlocks the full experience.
+You can watch videos, look up words, save vocabulary and review cards for free. The following limits apply when you don’t have Pro or an active trial.
 
-| Feature | Free | Pro |
+| Activity | Free | Pro |
 |---|---|---|
-| 600,000+ videos in 110+ languages | ✅ | ✅ |
-| Dictionary with collocations, examples, and verb inflections | ✅ | ✅ |
-| Chinese character decomposition | ✅ | ✅ |
-| Interactive transcripts with translation | First 10 lines | Full transcript |
-| Word examples in videos | 2 per word | Hundreds per word |
-| AI-powered word explanations | — | ✅ |
-| Priority support | — | ✅ |
+| Read an interactive video transcript | First 10 lines per video | Full transcript |
+| Find examples in video subtitles | Up to 5 matches | Up to 50, or 500 with expanded search |
+| Keep books and images on your shelves | 3 books and 3 images per language | 50 books and 50 images per language |
+| Introduce new review cards | Up to 20 per day | Set a limit of up to 200 per day |
 
-## Plans
+You can keep reviewing cards you’ve already studied on either plan. To expand video searches, open [Settings](/docs/general/settings) and choose **Subtitles Search**. Pro also gives you AI word explanations and [AI Chat](/docs/vocab/ai-chat).
 
-| Plan | Price | Billing |
-|---|---|---|
-| **Monthly** | US\$10/mo | Billed each month. Cancel anytime. |
-| **Annual** | US\$90/yr | Billed annually. Save 25% vs monthly. |
-| **Lifetime** | US\$169 | Never Expires. Pay once, access forever. |
+## Choose a plan
 
-All plans include a 14-day money-back guarantee. Questions?
+From a free account, choose **Upgrade** in the subscription section. Review the price, currency and billing period before paying.
 
-## How to Upgrade
+- **On the web**, choose **Monthly**, **Annual** or **Lifetime**. Select one of the payment methods shown for your plan. For an eligible lifetime coupon, enter it under **Have a coupon?** and choose **Apply**. Check the discounted total for **Credit Card** in US dollars.
+- **In the iOS or Android app**, store purchases are for **Lifetime** only. Choose that plan to see the store payment option. The mobile stores don’t accept website coupon codes.
 
-1. Open your **[Profile](/docs/account/profile)** from the top-right menu
-2. Scroll to the **Subscription** section
-3. Click **Upgrade to Pro** (or **Upgrade** if you're already on a Pro plan)
-4. Choose a plan — Monthly, Annual, or Lifetime
-5. Pick a payment method and complete checkout
+A lifetime purchase is a single payment. If you already have a plan that renews, stop renewal before buying another plan.
 
-After payment, you'll be redirected to a confirmation page. Your Pro features are active immediately — no need to log out or refresh.
+## Stop automatic renewal
 
-## Payment Methods
+On your profile, look for **Auto-renews**. When you’re ready to stop future billing, choose **Cancel Auto-Renewal**. Check the end date on your profile. You keep access through the paid period. If the plan has expired, use **Renew** to see your options.
 
-| Method | Available for | Currency |
-|---|---|---|
-| Credit Card | All plans | USD |
-| WeChat Pay | All plans | CNY |
-| Alipay | All plans | CNY |
-| PayPal is also available for lifetime purchases. | Lifetime only | USD |
+## Restore a mobile purchase
 
-Credit card payments are processed securely through Stripe. Your card details are never stored on our servers.
-
-## Managing Your Subscription
-
-### Check Your Status
-
-Your current plan, billing cycle, and renewal date are shown on your **[Profile](/docs/account/profile)** page under the Subscription section.
-
-### Cancel Auto-Renewal
-
-Monthly and Annual plans renew automatically. To stop auto-renewal:
-
-1. Go to your **[Profile](/docs/account/profile)**
-2. In the Subscription section, click **Cancel Auto-Renewal**
-3. Confirm by clicking **Confirm Cancellation**
-
-Your Pro access continues until the end of your current billing period. After that, your account returns to Free and you'll keep all your saved words, watch history, and settings.
-
-### Renew an Expired Subscription
-
-If your Pro subscription expired, click **Renew** on your profile page to subscribe again. All your data is preserved — nothing is lost when a subscription lapses.
-
-### Upgrade Your Plan
-
-You can upgrade from Monthly to Annual or Lifetime at any time:
-
-1. Go to your **[Profile](/docs/account/profile)**
-2. Click **Upgrade** in the Subscription section
-3. Choose your new plan and complete payment
-
-When you upgrade, the remaining value of your current plan is credited toward the new one. Your new billing cycle starts immediately.
+Sign in to the account you used for the purchase and use the same store account. On the plan screen, select **Lifetime** and choose **Restore Purchases** if available. If you paid on the website, check the email on your profile instead.
 
 ## Tips
 
-- The Go Pro page shows real-time prices — no hidden fees or taxes added at checkout
-- Lifetime is a one-time payment with no recurring charges — 1. Assuming you will live longer than 2.4 years.
-- Cancelling auto-renewal doesn't delete anything — you keep full Pro access until the period ends
-- If you run into payment issues, contact [Email Support](mailto:jon.long@zerotohero.ca) and we'll help within 24 hours
+- After checkout, check your profile before retrying a payment.
+- If the plan still looks wrong, open [Support](/docs/faq). Tell the team which payment method you used. Leave out your password and card details.
+` },
+  { path: 'faq', title: 'Help and common questions', category: '', content: `# Help and common questions
+
+Open **Support** from the account menu. Under **Documentation**, search for a word from the screen you’re using, such as “transcript”, or try **Ask AI** for a question about using the app.
+
+Open an article and use **Table of contents** to find another topic. On a small screen, look for the list icon. Clear your search to see all the articles again.
+
+If you’re just starting, [try your first video](/docs/getting-started).
+
+## Why can’t I tap words?
+
+Sign in, open **Settings**, choose **Display** and turn on **Enable Popup Dictionary**. Try a word in a [note](/docs/reading/reader). If it works there but not in a photo, check the [text in the image](/docs/reading/image-reader).
+
+## Where did my words go?
+
+Check the language at the top and the email on your [Profile](/docs/account/profile). Clear any filters in [Saved Words](/docs/vocab/saved-words). On a phone or tablet, check [Sync Status](/docs/account/settings).
+
+## Why does the transcript stop?
+
+A free account shows the first ten lines of the interactive transcript. If you have Pro, [check your subscription](/docs/account/subscription). If you see no lines at all, try another video with captions.
+
+## Contact the team
+
+1. Sign in and open **Support**. Under **Feedback**, choose **Report a bug** or **Request a feature**.
+2. Fill in **Summary** and **Description**. For a problem, include the steps you tried, what you expected and what happened.
+3. If you see **Add screenshots**, you can attach up to three images. Check them for private information. Review **Included app context** and choose **Send**.
+
+## Tips
+
+- To ask other learners, open **Discord server** from **Support**.
+- If you can’t sign in, use **Email support** from **Support**.
+- Include the language you’re studying and whether you’re using the website, iOS or Android. Never include a password, verification code or payment details.
+` },
+  { path: 'general/chrome-extension', title: 'Chrome Extension', category: 'general', content: `# Chrome Extension
+
+Use the extension in Chrome on your computer to look up words while you watch a video or read a web page. For the installation link, open **Study** and choose **Apps** in Language Player.
+
+## Follow a video
+
+1. Start a video on YouTube, Netflix, Prime Video or Disney+. Open the extension’s side panel with the Language Player icon or **Alt+T**.
+2. Use the language selector at the top. Choose the language you speak and the language of the captions you want to study.
+3. Choose **Subtitles**. Click a line away from the words to replay it. Click a word to see its meaning and hear it.
+4. To compare the two languages, sign in and turn on **Translation** at the bottom of the panel.
+
+If no lines appear, start playback, check that the video has captions in the language you chose and select **Retry** when available. Support for Hulu and Max is experimental.
+
+## Read a page
+
+Open an article in the language you’re studying. If you see two tabs in the side panel, choose the one for translating the page. Sign in and choose two different languages to see translations beside the original page.
+
+Click a word on the page to open its dictionary entry there. Look in the side panel for the translation of the passage. Close the panel to return to ordinary browsing.
+
+## Tips
+
+- Use the account menu in the panel to open **Settings** or **Docs**.
+- Sign in with the same account you use on the web or in the mobile app. Bookmark a word in the extension, then open [Review](/docs/vocab/review) on the web or in the app to practice it.
+` },
+  { path: 'general/dashboard', title: 'Dashboard', category: 'general', content: `# Dashboard
+
+Open **Media** and choose **Dashboard** to continue a video, reopen a book or start a review. Each panel gives you a shortcut for the language you’re studying.
+
+## Continue an activity
+
+- For a live broadcast, select a station in [Live TV](/docs/media/live-tv).
+- In **Continue Watching**, select a thumbnail to return to a video. To find an older one, open [Watch History](/docs/media/watch-history) from the account menu.
+- Choose a cover in **Books** to return to a [book or PDF](/docs/reading/epub). For a photo, look in [Image Reader](/docs/reading/image-reader).
+- Select a note in **Notes** or a recent page in [Web Reader](/docs/reading/web-reader).
+- Check [Review](/docs/vocab/review) for cards to practice or [Study Time](/docs/vocab/study-time) to see how you spent your study time.
+
+If a panel has no recent items, open the activity and try it once. Log in to see items saved to your account.
+
+## Choose which panels appear
+
+1. Choose **Customize** on the dashboard, or open **Settings** and choose **Dashboard**.
+2. Turn on the panels you want to see. Turn off the ones you rarely use.
+3. Return to the dashboard. The panels fit the space on your screen.
+
+These choices apply to every language you study. Hiding a panel keeps your books, words and other saved items.
+
+## Tips
+
+- If you turn everything off, choose **Open Dashboard settings** to bring a panel back.
+- For a reading session, keep **Books**, **Notes** and **Saved Words** visible together.
 ` },
   { path: 'general/language-switcher', title: 'Language Switcher', category: 'general', content: `# Language Switcher
 
-Language Player works with a language pair — the language you speak and the language you're learning. Everything in the app is built around this pair: the interface appears in your language, videos and dictionary entries are in your learning language, and translations go between the two.
+Choose the language name at the top of the screen to change what you study or the language you use for menus.
 
-You pick your pair when you first sign up, and you can change it any time from the header.
+## Change one or both languages
 
-## Your Language Pair
+1. Open **I speak** to choose the language for menus and translations. For example, choose **English** if you want to read explanations in English.
+2. Open **I'm learning** to choose what you study. On a small screen, use **Next** to move from the first list to the second.
+3. Search for a language or scroll past **Popular** to see more choices. Select the language, then confirm with the button that names it.
 
-Language Player uses two languages at all times:
+You can study more languages than you can use for menus. If you want to reverse the two languages, choose each one again in the other list. Both must be available in their new roles.
 
-- **L1** — Your native language. This is what the interface, menus, and buttons appear in. It's also the language translations go into.
-- **L2** — The language you're learning. Videos, subtitles, and dictionary results are all in this language.
+## Choose a writing system
 
-For example, if you speak English and you're learning Japanese, your pair is English → Japanese. The interface is in English, videos play in Japanese, and translations go from Japanese to English.
+For **Chinese**, choose **简体 Simplified** or **繁體 Traditional**. To change this later, open **Settings**, then **Display** and look for **Character set**. Enable **Enable Popup Dictionary** if the text controls are hidden.
 
-## First Visit — Onboarding
+## Pick up where you left off
 
-The first time you open Language Player, you'll see the language picker. It has two columns side by side:
+Each language you study has its own level and saved words. When you choose a language without a level, you may see a question about your level. Choose a level or use **Skip**. If you see **Not sure? Test my level**, you can take a [vocabulary test](/docs/vocab/level-test).
 
-- **Left column** — **I speak**. Pick the language you're most comfortable with. This becomes your L1.
-- **Right column** — **I'm learning**. Pick the language you want to learn. This becomes your L2.
-
-Each column has a search bar at the top. Start typing to find your language, or scroll through the list. Popular languages are shown first, followed by all available languages in alphabetical order.
-
-Click a language to select it. Your choice is highlighted — blue for L1, orange for L2. Once you've picked both, a **Continue** button appears at the bottom. Click it to start using Language Player with your chosen pair.
-
-### Chinese Script Choice
-
-If you pick Chinese as your L2, a script toggle appears between the two columns after you select it. Choose between:
-
-- **简体 Simplified** — Characters used in mainland China and Singapore
-- **繁體 Traditional** — Characters used in Taiwan, Hong Kong, and Macau
-
-You can change this preference later in [Settings](/docs/general/settings), under the **Character set** option in the Display tab.
-
-## Changing Languages — The Header Switcher
-
-Once you're past onboarding, your current language pair is shown in the header at the top of every page. It looks like two language labels with a swap button between them.
-
-Click either language label to open a dropdown. The dropdown has a search bar and a scrollable list — same Popular and All Languages sections as the onboarding page. Click a new language to switch. The page reloads with your new pair, and everything updates: the interface language, the videos shown, the dictionary, and your saved words.
-
-### Swapping Languages
-
-Between the two language labels there's a swap button (two arrows, ↔). Click it to flip your pair — your L1 becomes your L2, and your L2 becomes your L1. This only works if your L2 is also available as an interface language (one of the 31 supported UI languages). If it isn't, the button has no effect.
-
-Swapping is useful when you want to see the app from the other perspective — for example, if you're a Japanese speaker learning English, swap to see the interface in Japanese and dictionary entries in English.
-
-## What Changes When You Switch
-
-Changing your language pair affects almost everything in the app:
-
-| What changes | Details |
-|---|---|
-| **Interface language** | All menus, buttons, and labels switch to your new L1 |
-| **Videos** | Explore, TV Shows, and Live TV show content in your new L2 |
-| **Dictionary** | The dictionary switches to your new L2 ↔ L1 pair. Definitions appear in your new L1 |
-| **Saved words** | Vocabulary lists are per-language. Switching to a different L2 shows that language's saved words |
-| **Settings** | Per-language settings (like phonetics and voice) change to match your new L2 |
-| **Search** | Video search and dictionary search target your new L2 |
-
-Your watch history, saved words, and settings are all saved per language — nothing is lost when you switch.
-
-## Searching for Languages
-
-Both the onboarding picker and the header dropdown have a search bar. Type to filter the language list instantly. The search matches against:
-
-- The language's name in its own script (e.g., 日本語, Español)
-- The localized name in your current interface language
-- The English name
-- The ISO language code (e.g., \`ja\`, \`es\`, \`zh\`)
-
-Clear the search to see the full list again with Popular languages at the top.
+When you change study languages on a page like **Explore**, you can keep browsing in the other language. If you have a specific video or word open, the app can take you back to [Dashboard](/docs/general/dashboard).
 
 ## Tips
 
-- Pick your **actual strongest language** as L1, not the one you're "supposed" to speak. Accurate translations depend on it.
-- Use the swap button to check how the app looks in your L2 — it's a quick way to test your reading comprehension.
-- If you're learning multiple languages, switch between them from the header. Your progress for each is kept separate.
-- The script toggle for Chinese remembers your choice, so you only need to set it once.
-- Your last-used language pair is saved in your browser. Next time you visit, you'll go straight to your content — no need to pick again.` },
+- To change only the translation language, change **I speak** and keep the same choice under **I'm learning**.
+- If your saved words look unfamiliar, check the language name at the top before you start saving words again.
+` },
   { path: 'general/settings', title: 'Settings', category: 'general', content: `# Settings
 
-Settings controls how Language Player looks and behaves while you're learning. Open it from your profile menu. Settings are organized into four tabs — Display, Playback, Speech, and Review.
+Sign in, open the account menu and choose **Settings**. Search for a setting or choose a section. Try searching for “gloss” to find ways to show word meanings.
 
-Your settings save automatically. They sync across devices when you're signed in.
+## Make text easier to read
 
-## Display
+Open **Display**. Under **Theme**, choose **Light** or **Dark**. Choose **System** to follow your device. Turn on **Show Translation** to see a translation below each caption when available.
 
-Everything that affects how text and subtitles look on screen.
+Turn on **Enable Popup Dictionary** to look up words and see the text controls. Use **Preview** to try **Font**, **Text Size**, **Translation Size** and **Line Spacing**. These controls affect text you study. Use **Translation Size** if you only want to change the size of the translation.
 
-### Theme
+### Show pronunciation guides
 
-Pick Light, Dark, or System. System follows your device's appearance setting and switches automatically.
+Where available, use **Show Phonetics** to choose **On top of word**, **Replacing word** or **Off**. With guides above words, use **Show for** to choose **All Words** or **Hard Words Only**. Your [level](/docs/account/profile) helps determine which words count as hard.
 
-### Translation
+- For Chinese and Classical Chinese, look for pinyin above characters. For Cantonese, look for Jyutping.
+- For Japanese, look for small hiragana above kanji. Words written entirely in kana don’t need a guide.
+- For Korean, Thai and some other languages, you can see a reading in Latin letters above a word.
 
-Show Translation adds a line in your language below each subtitle. Turn it off for immersion, on for comprehension. You can also toggle this from the video player with the Translation pill button.
+Some words have no reading. Languages written in the Latin alphabet, such as Spanish, don’t show these guides.
 
-### Popup Dictionary
+### Show meanings or test yourself
 
-When enabled, tap any word to see its definition, pronunciation, and example sentences. The popup also lets you save words to your [vocabulary list](/docs/vocab/saved-words). When disabled, tapping a word does nothing.
+- **Show Quick Gloss** adds short meanings above saved words. For PDFs, use **Quick Gloss on PDFs** to choose a meaning or, when available, a pronunciation guide. Adjust **Quick Gloss Offset** or **PDF Underline Offset** if marks overlap text.
+- **Show Interlinear Gloss** puts a definition below each word where available. In the mobile app, turn this off before changing **Show Quick Gloss**.
+- **Quiz Mode** hides saved words. Read the sentence, guess the missing word, then select the blank to reveal it.
 
-A live preview below the toggle shows how your text will look — you can adjust font, size, and phonetics and see the result immediately.
+Depending on the language, you may also see **Character set** for Chinese, **Show Hanja** for Korean or **Show Hán Tự** for Vietnamese.
 
-### Text Appearance
+## Follow a video
 
-**Font** — Default uses your browser's standard font. Serif adds small decorative strokes to characters. Sans-serif uses clean, modern letterforms.
+Open **Playback**. Under **Captions are displayed as**, choose **Transcript** for a scrollable list or **Subtitles** to focus on the current caption. With **Transcript**, you can turn on **Smooth Scroll**.
 
-**Text Size** — A slider from smallest to largest. Changes font size everywhere in the app — subtitles, transcripts, and [dictionary](/docs/vocab/dictionary) entries.
+Try **Karaoke Mode** to follow the words as the line plays. Turn on **Auto-Pause** to stop after each line. To change playback speed, use the [video player](/docs/media/video-player).
 
-### Phonetics
+## Choose a voice
 
-Phonetics are small pronunciation guides that appear above words. They help when the writing system doesn't tell you how a word sounds — pinyin above Chinese characters, for example, or furigana above Japanese kanji.
+Open **Speech**. Adjust the speed and select a **Pronunciation Voice** or leave it on **Auto (best available)**. Play the sample to hear your choice. The voices you can select depend on your device and language.
 
-You'll see them for languages that don't use the Latin alphabet:
+## Plan your practice
 
-- **Chinese** — pinyin above each character. This includes Traditional Chinese and Literary Chinese.
-- **Cantonese** — jyutping above each character.
-- **Japanese** — furigana above the kanji. Kana are left as they are.
-- **Korean, Thai, and other languages written in their own script** — a reading in the Latin alphabet above each word, where one is available.
-
-Languages that use the Latin alphabet, like French, Spanish, or Vietnamese, don't show pronunciation guides. The letters are already readable, so there's nothing to add.
-
-**Show Phonetics** has three options:
-- **On top of word** — the pronunciation sits above each word
-- **Replacing word** — the pronunciation replaces the original script entirely
-- **Off** — no phonetics at all
-
-When "On top of word" is selected, a second control appears: **Show For**. Choose **All Words** to annotate everything, or **Hard Words Only** to only show phonetics on words above your proficiency level. You can set your proficiency level on your [profile page](/profile).
-
-### Word-Level Display
-
-**Show Quick Gloss** shows a short translation above words you've saved to your vocabulary list. It's a quick reminder of what the word means without opening the full dictionary.
-
-**Show Interlinear Gloss** shows the first dictionary definition below every word in the text. Unlike Show Quick Gloss (saved words only), this applies to all words.
-
-**Character set** is for Chinese learners — choose between Simplified and Traditional characters. For Korean, there's a **Show Hanja** toggle that displays Chinese characters alongside Hangul. For Vietnamese, **Show Hán Tự** adds the original Chinese-based characters.
-
-### Interaction
-
-**Quiz Mode** hides saved words in the text and replaces them with blanks. Tap a blank to reveal the word. It's a self-testing tool — see if you can recall a word by reading the surrounding sentence, then tap to check.
-
-## Playback
-
-Settings for how videos play and how subtitles behave.
-
-### Captions
-
-**Transcript Mode** shows the full interactive transcript of a video as a scrollable page, instead of syncing one subtitle line at a time to the video. Use it to read ahead, jump to specific lines, or study the entire dialogue at once.
-
-**Smooth Scroll** keeps the active subtitle line centered in the transcript panel as the video plays. The transcript scrolls gently to follow along.
-
-**Karaoke Mode** highlights each word in the current subtitle as it's spoken. The highlight moves word by word, matching the audio.
-
-### Auto-Pause
-
-Pauses the video after each subtitle line finishes. Useful when you want time to read, look up words, and process what you heard before moving on.
-
-### Collapse Video
-
-Collapses the video player to a compact mini-player when you scroll through the transcript. Gives you more room to read while keeping the video visible.
-
-## Speech
-
-Choose the text-to-speech voice used when you play word pronunciations. You can pick a voice for your target language, adjust the speech rate, and test it before saving. See [Pronunciation Voice](/docs/vocab/dictionary#pronunciation) for more on how pronunciation works in the dictionary.
-
-## Review
-
-Settings for your spaced repetition practice.
-
-**New cards per day** sets the maximum number of new vocabulary cards introduced each day. Lower numbers mean fewer new words but more manageable daily sessions. Higher numbers ramp you up faster but increase your daily workload. The default is 20.
-
-See [Saved Words & Review](/docs/vocab/saved-words) for how the review system works.
+- **Review** controls **New cards per day** and **Next day starts at**. See [how to schedule reviews](/docs/vocab/review).
+- **Subtitles Search** lets Pro members expand [video examples](/docs/media/subs-search) from up to 50 matches to 500.
+- **Dashboard** lets you [choose which panels appear](/docs/general/dashboard) for all your languages.
 
 ## Tips
 
-- Toggle Translation on and off from the video player itself — no need to open Settings every time
-- If you find yourself looking up every word, try **Hard Words Only** for phonetics to reduce visual clutter
-- Quiz Mode is most effective with shorter texts — start with a paragraph, not a full article
-- Your per-language settings (phonetics, character set, voice) travel with you when you switch between language pairs
+- Set the language you want to practice before changing its voice or pronunciation guides.
+- In the mobile app, look for **Offline Dictionaries**, **Offline Mode** and **Sync Status** to [prepare for offline study](/docs/account/settings). If you see **Analytics**, use it to choose whether to share optional usage information.
 ` },
   { path: 'getting-started', title: 'Getting Started', category: '', content: `# Getting Started
 
-Welcome to Language Player — learn any language by watching real videos with interactive subtitles. Click any word to see its definition, save it to your vocabulary, and let the app schedule reviews so you never forget.
+Try learning one word from a video. You can hear it in a sentence, check its meaning and come back to it tomorrow.
 
-This guide walks you through everything from creating an account to watching your first video.
+## Choose your languages
 
-## Create a Free Account
+1. Under **I speak**, choose the language you want for menus and translations.
+2. Under **I'm learning**, choose the language you want to study. Confirm with the button that names that language.
+3. If the app asks for your level, choose the closest match. You can also use **Skip** and set it later in [Profile](/docs/account/profile).
 
-You can browse Language Player without an account, but signing up lets you save words, track your watch history, and sync your progress across devices.
+On a small screen, open the menu to find **Media**, **Reading** and **Study**. On a wider screen, look for them in the top bar.
 
-1. Click **Sign up** in the top-right corner
-2. Enter your email and a password
-3. Check your inbox for a verification code — enter it to confirm your email
-4. You're in! Your account is free and stays free
+## Watch and save a word
 
-A Free Account gives you access to 600,000+ videos across 110+ languages, the full dictionary, and spaced repetition review. See [Subscription](/docs/account/subscription) for what's included and how to upgrade if you want more.
+1. Open **Media** and choose [Explore](/docs/media/explore). Pick a short video about something you know.
+2. Play it until you hear a word you want to remember. Pause and select the word in the captions.
+3. Read the definition in the [popup dictionary](/docs/vocab/popup-dictionary). To save the word, [log in](/docs/account/login) or [create an account](/docs/account/registration), then select the bookmark beside the definition.
+4. Play the sentence again. Can you hear where the word starts and ends?
 
-## Choose Your Languages
+Open the account menu and choose [Saved Words](/docs/vocab/saved-words) to find the word again. To practice, open **Study** and choose [Review](/docs/vocab/review).
 
-Language Player works with a **language pair** — your native language (L1) and the language you're learning (L2). Pick both to get started.
+## Try something else
 
-### First Time
-
-When you sign up, you'll see the language selection page with two columns:
-
-- **Left column** — Choose your languages to get started (your native language). This sets the app's interface language.
-- **Right column** — your target language (the one you want to learn).
-
-Type to search. You can search by the language's **native name**, its **English name**, or its **ISO code**. For example, to find Japanese, you can type \`日本語\`, \`Japanese\`, or \`ja\`.
-
-If you're learning Chinese, a toggle appears below the search bar to switch between Simplified and Traditional characters.
-
-Click a language in each column, then click **Start Learning** at the bottom. Your choices are saved in the URL and remembered across sessions.
-
-### Switching Later
-
-You can change either language at any time from the header. Click the language name in the top bar to open a dropdown, or use the **swap button** between the two language labels to flip your pair (L1 ↔ L2). See [{\$title.language_switcher}](/docs/general/language-switcher) for all the ways to switch.
-
-## Watch Your First Video
-
-The fastest way to get started:
-
-1. Go to **Explore** from the sidebar or navigation menu
-2. You'll see a grid of video cards — each one has a thumbnail, a difficulty badge (like CEFR A1 or HSK 3), and a view count
-3. Use the **level filter pills** at the top to find videos at your proficiency level
-4. Click any video to open the [Reading](/docs/media/video-player)
-
-The video player shows interactive subtitles beside the video. Every word is clickable — tap a word to see its definition, pronunciation, and a bookmark button to save it to your vocabulary list. Translations appear below each subtitle line in your native language.
-
-See [Explore](/docs/media/explore) for details on filtering, channel subscriptions, and difficulty scoring.
-
-## What You Can Do
-
-Language Player has more than just videos. Here's what's available:
-
-| Feature | What it does | Where |
-|---|---|---|
-| **Interactive video player** | Watch with dual subtitles and clickable words | [Explore](/docs/media/explore) → click any video |
-| **Dictionary** | Look up any word, see conjugations, get AI explanations | **Vocab** → [Dictionary](/docs/vocab/dictionary) |
-| **Saved Words** | Build your personal vocabulary list | Click the bookmark icon on any word |
-| **Review** | Spaced repetition flashcards for your saved words | **Vocab** → [Review](/docs/vocab/review) |
-| **Reader** | Paste or write text, read with interactive word lookup | **Reading** → [Reader](/docs/reading/reader) |
-| **TV Shows** | Browse TV series with full episode queues | **Notes** → [TV Shows](/docs/media/tv-shows) |
-| **Live TV** | Stream live broadcasts in your target language | [Live TV](/docs/media/live-tv) |
-| **Music & Entertainment** | Music videos and entertainment content | [Music & Entertainment](/docs/media/music) |
-| **Search** | Find videos by title or paste any YouTube URL | [Search](/docs/media/search) |
-
-## Build Your Vocabulary
-
-As you watch, click unfamiliar words and click the bookmark icon to save them. Over time, you'll build a personal vocabulary list organized by the date you saved each word.
-
-Your saved words feed into the [Review](/docs/vocab/review) system — the app schedules flashcards so you review each word just before you'd forget it. Each card shows the original sentence where you found the word, so you're always learning in context.
-
-See [Popup Dictionary](/docs/vocab/popup-dictionary) for how word lookup works, and [Saved Words](/docs/vocab/saved-words) for managing your vocabulary list.
-
-## Free vs Pro
-
-Language Player is free to use. The Pro upgrade unlocks:
-
-- Full interactive transcripts with translation (free accounts see the first 10 lines)
-- Hundreds of video examples per word (free accounts see 2)
-- AI-powered word explanations
-- Priority support
-
-Plans start at US\$10/mo with a 14-day money-back guarantee. Questions?. See [Subscription](/docs/account/subscription) for all plans, payment methods, and what's included.
-
-## Customize Your Experience
-
-Open [Settings](/docs/general/settings) from your profile menu to adjust:
-
-- **Display** — Theme, translation toggle, pronunciation guides (pinyin, furigana, romanization), font size, character set
-- **Playback** — Playback speed, auto-pause, karaoke animation, smooth scrolling
-- **Speech** — Text-to-speech voice and rate for word pronunciation
-- **Review** — How many new vocabulary cards to introduce per day (default: 20)
-
-Settings save automatically and sync across your devices when you're signed in.
+- Have a paragraph you want to understand? Open [Notes Reader](/docs/reading/reader) under **Reading** and paste it in.
+- Want to look up a word you heard? Open [Dictionary](/docs/vocab/dictionary) under **Study**.
+- Looking for a place to start tomorrow? Open [Dashboard](/docs/general/dashboard) under **Media** to see your recent activities.
+- Watching a video on another site? Use the [Chrome Extension](/docs/general/chrome-extension) on your computer.
 
 ## Tips
 
-- **Click everything.** Words in subtitles, words in the dictionary, words in your saved list — they're all interactive.
-- **Set your proficiency level** on your [Profile](/docs/account/profile) so Explore starts with the right level filter.
-- **Save words as you watch**, not after. The bookmark button is one click and keeps you in the flow.
-- **Use keyboard shortcuts** in the video player — Space for play/pause, ←/→ to jump between subtitle lines, R to rewind 2 seconds.
-- **Switch languages anytime** from the header. Your settings, saved words, and watch history are tracked per language pair.
-- **Read the docs** — each feature page ends with a Tips section that covers shortcuts and workflows you might miss otherwise.
+- Choose the language name at the top to [change languages](/docs/general/language-switcher).
+- If tapping a word does nothing, check **Enable Popup Dictionary** in [Settings](/docs/general/settings).
+- If you can read only the start of a transcript, check [what your plan includes](/docs/account/subscription).
+` },
+  { path: 'media/channels', title: 'Channels', category: 'media', content: `# Channels
+
+If you like a presenter, open the channel to find more videos from the same source.
+
+## Find a channel
+
+1. Open **Media** and choose **Channels**.
+2. Type part of the channel name. Use **Filters** to narrow the list by **Category** or **Locale** when available.
+3. Select a channel, then a video. To follow the channel, open its three-dot menu and choose **Subscribe**.
+
+The filters here apply to the channel directory. You can keep a different set of filters in [Explore](/docs/media/explore).
+
+## Change your choices
+
+Open the account menu and choose **My Channels**.
+
+- Under **Subscribed**, open a channel to watch its videos. Use **Unsubscribe** in the channel menu to stop following it.
+- Under **Not Interested**, find a channel you hid and choose **Remove Not Interested** from its menu to allow it in recommendations again.
+
+## Tips
+
+- If you want to see more from a video you’re watching, look for the channel name in the video details.
+- To keep just one video, [add it to a playlist](/docs/media/playlists).
 ` },
   { path: 'media/explore', title: 'Explore', category: 'media', content: `# Explore
 
-Discover videos in your target language, matched to your level.
+Open **Media** and choose **Explore** to browse videos in the language you’re studying. Select a thumbnail to [watch with captions](/docs/media/video-player).
 
-## How It Works
+## Find a comfortable level
 
-The Explore page shows recommended videos for your language pair. Each video is sourced from YouTube and selected for language learning. By default the feed includes music and entertainment content; use the **Exclude music & entertainment** toggle below the pills if you'd rather see only other kinds of videos.
+Select a level above the videos. Try one level lower if you’re pausing at every sentence. **All** removes the level restriction. **Kids** shows videos made for children across levels.
 
-Videos are sorted by popularity and filtered by difficulty when you select a level. The recommendation engine learns from your watch history, so videos you've already watched won't appear again.
+Your [profile level](/docs/account/profile) helps set the starting choice. You can try a different level here without changing your profile.
 
-## Level Filter
+## Choose a topic or region
 
-The pills at the top let you filter by proficiency level. The labels adapt to your target language:
+1. Open **Filters**. Use **Category** to choose a topic and **Locale** to narrow the region when available.
+2. To leave out music and entertainment across topics, choose **All categories** and turn on **Exclude music & entertainment**. Choosing a specific category disables this switch.
+3. If you get no results, try **All Locales**, then **All categories**. Check the level and music switch too.
 
-| L2 | Pills show |
-|---|---|
-| Chinese | HSK 1 → HSK 7-9 |
-| Japanese | JLPT Pre-N5 → N1 |
-| Korean | TOPIK Pre-1 → 6 |
-| English | IELTS 1 → 9 |
-| Others | CEFR Pre-A1 → C2 |
+The app remembers these choices for the language you’re studying. Closing the filter panel leaves your choices in effect.
 
-Click a pill to filter videos at that level. Click **All** to see videos at every level. Click **Kids** to see recommended kids videos across all levels — the Kids pill and the level pills are mutually exclusive, so picking one clears the other. Kids videos are only shown when the Kids pill is selected; the default feed excludes them. The filter remembers your choice as you browse, and resets to your saved proficiency level when you return.
+## Choose channels to follow
 
-## Video Cards
-
-Each card shows a color-coded **level badge** in the top-left corner. See [How Difficulty Is Calculated](#how-difficulty-is-calculated) for how these levels are determined.
-
-Click any card to open the video player. When you return to Explore, your place in the list is preserved exactly where you left it.
-
-### Channel Actions
-
-Each video card has a **…** menu in the top-right corner with two options:
-
-- **Subscribe** — Videos from this channel will appear first in your recommendations. About 25% of each page is reserved for subscribed channels, so you'll always see their newest content near the top. This is useful for channels you want to follow regularly — news outlets, educational creators, or your favorite vloggers.
-
-- **Not interested** — Videos from this channel will be hidden from your recommendations entirely. This is useful for channels that consistently show up but aren't a good fit — maybe the content is too advanced, too easy, or just not relevant to your learning goals.
-
-Your channel preferences are saved per language, so subscribing to a Japanese news channel won't affect your Korean recommendations. You can manage all your subscriptions and hidden channels from your profile.
-
-## How Difficulty Is Calculated
-
-Every video is assigned a difficulty score based on the frequency of words in its subtitles. The system uses per-language Zipf frequency lists — large tables that rank how common each word is in real-world text. A word like "the" has a high frequency (common), while "sesquipedalian" has a low frequency (rare).
-
-The scores are bucketed into 7 levels using exponential thresholds: the top 1/127 most frequent words are level 1, the next 2/127 are level 2, the next 4/127 are level 3, and so on — doubling each step. Level 7 covers the rarest 64/127 of words.
-
-Because word frequency distributions differ between languages, the thresholds are **language-specific**. A difficulty score of 0.008 in Japanese maps to JLPT N1 (level 6), while the same score in Korean maps to TOPIK 3 (level 4). The frontend fetches these thresholds once from the backend and uses them to label every video card.
-
-Your channel preferences are saved per language, so subscribing to a Japanese news channel won't affect your Korean recommendations. You can manage all your subscriptions and hidden channels from your profile.
+Open the three-dot menu on a video. Choose **Subscribe** to follow the channel in Language Player, or **Not Interested** to hide that channel from recommendations. Manage both lists in [My Channels](/docs/media/channels).
 
 ## Tips
 
-- Set your proficiency level on your [profile page](/docs/account/profile) so Explore starts with the right filter
-- Switch levels to find easier or harder content — switching back is instant
-- Toggle **Exclude music & entertainment** to keep music and entertainment videos out of the feed
-- Your watch history is private and only used to avoid showing the same video twice
+- To find a specific title or topic tag, use [Search](/docs/media/search).
+- To keep a video for later, choose **Add to Playlist** in its menu and [pick a list](/docs/media/playlists).
 ` },
   { path: 'media/live-tv', title: 'Live TV', category: 'media', content: `# Live TV
 
-watch live television broadcasts in your target language. No subtitles, no dubbing — just real TV as it airs.
+Open **Media** and choose **Live TV** to listen to a live broadcast in the language you study. The available stations depend on the language.
 
-## How It Works
+## Tune in
 
-Language Player streams live broadcasts from free-to-air channels around the world. The video player uses HLS streaming, which works in all modern browsers. Pick a channel from the list on the right and it starts playing immediately.
+1. Choose a country or category to narrow the station list. In the mobile app, you can also search by channel name.
+2. Select a station to open the stream. Use the player controls to start playback or turn on sound if needed.
+3. Select another station to change channels.
 
-Channels are tested automatically every few hours. Dead channels or streams that time out are removed from the list, so you only see channels that are actually broadcasting right now.
+Live streams don’t have the interactive transcript you see on recorded videos. To pause on a sentence and look up its words, choose a captioned video in [Explore](/docs/media/explore).
 
-## Browsing Channels
+## If a stream won’t play
 
-The channel list shows every available channel for your target language, sorted by connection speed. The fastest channels appear at the top.
-
-Use the dropdowns at the top of the list to narrow things down:
-
-- **Country** — filter by the channel's country of origin
-- **Category** — filter by content type (News, Entertainment, Music, Sports, etc.)
-
-Each channel shows a signal indicator. Green means a fast connection to that channel's server. Yellow and orange mean moderate latency. A grey crossed-out icon means the channel couldn't be reached during the last check and has been removed.
-
-Click any channel to switch to it. The URL updates automatically, so you can bookmark or share a link to a specific channel.
+Check your connection. In the mobile app, make sure **Offline Mode** is off. A station can go offline even if it still appears in the list. Try a second station to check whether the problem affects just one stream.
 
 ## Tips
 
-- News channels tend to have the most reliable, lowest-latency streams
-- If a stream stops working, refreshing the page will re-fetch the channel list with fresh health checks
-- Live TV is pure immersion — there are no subtitles or translations. Use the [Video Player](/docs/media/video-player) if you want interactive captions
-- Try channels from different countries that speak the same language (e.g., France, Belgium, and Switzerland for French) to hear different accents and vocabulary
+- Choose **All Countries** and **All Categories** to widen the list. Clear any search text too.
+- In the [dashboard](/docs/general/dashboard) preview, choose a station logo to change the stream. Use the sound control to hear the muted preview.
+` },
+  { path: 'media/local-media', title: 'Local Media', category: 'media', content: `# Local Media
+
+Open your own video or audio file and follow it with a matching subtitle file. For example, you can listen to a recorded interview and stop at each line to check a word.
+
+## Open the recording
+
+1. Choose the language spoken in the recording at the top of the screen.
+2. Open **Media**, then **Local Media**.
+3. Choose **Browse** and select a video or audio file. On the web you can also drag the file onto the page.
+4. Start playback. If the file won’t play, try a format your device supports, such as an MP4 video or MP3 audio file.
+
+## Add subtitles
+
+Use the caption button beside the file name to choose an SRT or WebVTT file. Look for a file ending in \`.srt\` or \`.vtt\`. The app uses the times in that file to match the lines to the recording.
+
+Select a line to jump to it. On the web, you can also select a word to open the [popup dictionary](/docs/vocab/popup-dictionary). In the mobile app, tapping anywhere on the line moves playback. To check a word there, type it in [Dictionary](/docs/vocab/dictionary).
+
+## Move through the recording
+
+Use the previous and next controls to move between lines. In the mobile app, tap the progress bar to jump farther. Without a caption file, you can still play the recording.
+
+## Tips
+
+- If the words sound right but the timing is off, check that the subtitles match the same cut of the recording.
+- If your browser asks for permission to reopen a file, grant access to the recording you want to study.
+- Keep the original files. If you move to another device or the app can no longer open the file, choose it again.
+` },
+  { path: 'media/playlists', title: 'Playlists', category: 'media', content: `# Playlists
+
+Sign in to keep videos for later. Use the heart for a quick favorite or make separate playlists for topics like travel and cooking.
+
+## Add a video
+
+1. Open the three-dot menu on a video card or use the playlist control in the player. Choose **Add to Playlist**.
+2. Select the lists you want. To start one, choose **New Playlist** and enter a name.
+3. Choose **Add**. Open the account menu and choose **Playlists** to find it.
+
+You can also start with an empty list. On the playlists page, choose **New Playlist**, enter a name and choose **Create**.
+
+## Manage a list
+
+Open a playlist and select a video to play it. Choose **Rename Playlist** to change the name, then **Save**. To take out one video, choose **Remove from playlist** and confirm. **Delete Playlist** removes the whole list after confirmation.
+
+## Keep favorites
+
+Use the heart in the player when available. Find those videos under **Liked Videos** in the account menu. To remove a favorite, select the filled heart again.
+
+## Tips
+
+- To find a video you forgot to save, check [Watch History](/docs/media/watch-history).
+- If the heart is unavailable, check that you’re signed in. A link you imported may open a video outside the library.
 ` },
   { path: 'media/search', title: 'Search', category: 'media', content: `# Search
 
-Find videos and channels in your target language, or jump straight to any YouTube video.
+Choose the magnifying glass in the top bar to find a video by title, browse a topic or open a YouTube link. The search uses the language you’re studying.
 
-## What You Can Do
+## Search for a title
 
-The search page is the fastest way to find content in your target language (L2). You can:
+Enter a few words from the title and choose **Search**. For example, when studying Spanish, try \`receta de pan\` to find bread recipes. Select a thumbnail to watch.
 
-- **Search... title** — Type what you want to watch and get matching videos
-- **Open any YouTube video** — Paste a YouTube URL to watch it instantly with interactive subtitles
-- **Search by tag** — Start your search with \`#\` to find videos tagged with a topic
-- **browse popular tags** — Explore trending topics in your target language
+If you remember a line someone said but don’t know the title, try [searching subtitles](/docs/media/subs-search).
 
-## How to Search
+## Browse tags
 
-Type a keyword into the search bar and click **Search... Language Player looks through all available videos and returns matches by title. You'll see video cards with thumbnails, titles, difficulty levels, and view counts.
+Choose a topic under **Tags**. Use **Show more** to see additional tags. You can also type a tag starting with \`#\`, such as \`#news\`.
 
-Search... your target language for the best results. For example, if you're learning Japanese, search \`料理\` (cooking) instead of "cooking."
+Searching for \`news\` looks in video titles. Searching for \`#news\` looks for that tag. A tag in a video’s details also takes you to videos with that tag.
 
-Put a \`#\` in front of your search to look at tags instead of titles. For example, \`#news\` finds videos tagged news, while \`news\` searches the words in video titles.
+## Open a video link
 
-The search updates the page URL, so you can bookmark or share your search results.
+1. Copy a YouTube video link and paste it into the search field. A regular watch link or a short \`youtu.be\` link works.
+2. When the button changes to **Import**, select it to open the [video player](/docs/media/video-player).
 
-## Opening Any YouTube Video
-
-You don't need to search for a video that's already in our database. You can paste **any YouTube URL** directly into the search bar and Language Player will open it with full interactive subtitles and dictionary lookup.
-
-Paste any of these:
-
-- A full YouTube URL: \`https://www.youtube.com/watch?v=dQw4w9WgXcQ\`
-- A short YouTube link: \`https://youtu.be/dQw4w9WgXcQ\`
-- An embedded link: \`https://www.youtube.com/embed/dQw4w9WgXcQ\`
-
-As soon as Language Player recognizes a YouTube link, it takes you straight to the watch page where you can see the video with synced subtitles, click any word for its definition, and save words to your vocabulary list.
-
-See [watch Page](/docs/media/watch) for details on the video player.
-
-## popular tags
-
-When you first open the search page, you'll see a tag cloud of popular topics in your target language. These tags come from the videos themselves, so they reflect how creators actually label their content. Click any tag to see every video with that tag — a great way to find content when you're not sure what to look for.
-
-Clicking a tag puts a \`#\` in front of it in the search field, like \`#ニュース\`. That \`#\` is what tells Language Player to match tags instead of titles. You can type tags yourself the same way. The tag lands in the page URL, so you can bookmark or share a tag search just like any other search.
-
-tags vary by language. A Japanese learner might see \`ニュース\` (news), \`アニメ\` (anime), and \`料理\` (cooking), while a Spanish learner might see \`música\`, \`noticias\`, and \`cocina\`.
-
-## Search Results
-
-Each result shows a video card with:
-
-- **Thumbnail** — A preview image from the video
-- **title** — The video title in your target language
-- **Difficulty** — CEFR level or equivalent (A1–C2, JLPT N5–N1, HSK 1–6)
-- **View count** — How many times the video has been watched on YouTube
-
-Click any video to open it in the watch page with interactive dual subtitles.
+Some videos can’t play outside YouTube. A playable video may still have no captions in the language you selected.
 
 ## Tips
 
-- Use **target language keywords** — you'll get more relevant results than searching in your native language
-- **Paste YouTube links** instead of searching when you already know which video you want to watch — it's faster and works for any video on YouTube
-- browse **popular tags** when you want inspiration — they're a window into what other learners are watching
-- The search bar **detects YouTube URLs in real time**, so you don't even need to press Enter
-
+- If **Import** doesn’t appear, check that you pasted a link to one video without any extra text.
+- To look for a creator by name, open [Channels](/docs/media/channels). For a series, try [TV Shows](/docs/media/tv-shows).
 ` },
-  { path: 'media/subs-search', title: 'Subtitle Search', category: 'media', content: `# Subtitle Search
+  { path: 'media/subs-search', title: 'Subtitles Search', category: 'media', content: `# Subtitles Search
 
-Search for any word or phrase across millions of video subtitles. See how native speakers actually use it — in context, with timestamps, ready to watch.
+Find videos by the words people say. Start with a [dictionary entry](/docs/vocab/dictionary) and choose **Examples from Videos**, or choose **Videos** in the popup. To find a video by title instead, use [Search](/docs/media/search).
 
-## How It Works
+## Pick a word form
 
-Type a word or phrase in your target language, and Language Player searches every subtitle line in its video database. Results show you exactly where that word appears, in which video, and at what moment.
+When a word has several forms, start with **All forms**. To focus on one, open the checklist beside it. In **Forms to include**, pick the forms you want and choose **Apply**. For example, you could focus on “went” instead of searching for every form of “go”.
 
-You can access subtitle search in two ways:
+Choose **All forms** to broaden the search again. If you don’t see a checklist, the entry may have only one searchable form.
 
-- **From a dictionary entry** — open the **Examples from Videos** tab on any dictionary entry page. It searches for the headword across all subtitles automatically.
-- **From the explore page** — use the search bar on the Explore page to find words or phrases in video subtitles.
+## Narrow the results
 
-## Understanding the Results
+1. Choose **Advanced**.
+2. To supply your own words, enter them under **Search terms**, separated by commas. These replace the dictionary forms. Clear this field to use the forms again.
+3. Under **Exclude terms**, enter words you want to leave out. Separate them with commas.
+4. Use **Shows to include** or **Categories to include** to limit where you look. Choose **Apply**.
 
-Each result shows:
-
-- **The subtitle line** containing your search term, with the matching word or phrase highlighted.
-- **The video title** — click it to open that video.
-- **A timestamp link** — click it to jump directly to the moment the line is spoken. The video starts playing from that exact subtitle line.
-
-Results are grouped by video. If a word appears multiple times in the same video, each occurrence gets its own result line. This way you can compare different contexts for the same word in the same video.
-
-## Exact vs. Partial Matching
-
-By default, the search matches inflected and conjugated forms of your word. For example, searching for "食べる" (to eat) also finds "食べた" (ate), "食べます" (eat, polite), and other forms.
-
-Toggle **Exact Match** to restrict results to the exact form you typed. This is useful when you want to see how a specific conjugation or tense is used, rather than all forms of the word.
+Use **Reset** in the advanced options to start over. Select a result to [play the matching line](/docs/vocab/subs-search).
 
 ## Tips
 
-- **Use it to verify usage** — before using a new word yourself, check how native speakers use it in real conversations.
-- **Jump between examples** — click different timestamps for the same word to hear it in different contexts, accents, and speaking speeds.
-- **Combine with saved words** — save a word from the dictionary, then use the Examples tab to find videos where you can hear it in action.
+- If nothing matches, check whether you’ve deselected every show or category. Try **Select all**.
+- A free account shows up to five matches. With Pro, open **Settings**, choose **Subtitles Search** and turn on **Expand subtitles search results to 500 hits** for up to 500 instead of 50. A larger search may take longer.
 ` },
   { path: 'media/tv-shows', title: 'TV Shows', category: 'media', content: `# TV Shows
 
-Browse TV series in your target language and watch full episodes with interactive dual subtitles.
+Open **Media** and choose **TV Shows** to find a series and watch the available episodes together.
 
-## How It Works
+## Find a show
 
-The TV Shows page lists every TV series available in your target language. Each show is a card with a cover image, the show's title, release year, and country of origin. Click any show to see its episodes.
+1. Type part of the show’s title or browse the covers.
+2. Choose **Sort by Views** for popular shows or **Sort by Title** to browse by name.
+3. If a region filter appears, choose a region to narrow the list. Clear the search and region choice if a show is missing.
 
-Episodes are organized by series and numbered in order. Click any episode to open it in the [Video Player](/docs/media/video-player) — every episode gets interactive subtitles and dictionary lookup, just like any other video.
+## Watch episodes
 
-When you play an episode, the entire series is queued up automatically. Use the **Previous** and **Next** buttons to move between episodes without going back to the list.
+Select a show to open **Episodes**. Check the titles for an episode number, then select the one you want. The player puts the available episodes in **Queue**. Open the queue to check the order or jump to a different episode.
 
-## Finding Shows
-
-### Search
-
-Use the search bar at the top of the page to find a show by name. Type a keyword in your target language and the list filters instantly — no need to press Enter.
-
-### Sort
-
-Sort the list three ways:
-
-- **Most Viewed** — shows with the most-watched episodes first. Good for finding popular series.
-- **Title** — alphabetical by show title. Good when you know the name.
-- **Year** — newest shows first. Good for discovering recent series.
-
-### Locale Filter
-
-Some languages are spoken in multiple countries. For example, French TV comes from France, Belgium, Switzerland, and Canada. The **FILTER BY LOCALE** dropdown lets you narrow the list to shows from a specific country. It only appears when more than one locale is available.
-
-## Episode View
-
-After clicking a show, you'll see:
-
-- The **show title** and country of origin at the top
-- A list of **all episodes**, numbered and sorted by title
-- Each episode row shows a thumbnail, title, duration, and view count
-
-Click any episode to start watching. The video player opens with the full series queued — you can skip between episodes with the Previous/Next controls in the player.
-
-A **Back** button at the top returns you to the show list. Your place in the list is preserved, so you can quickly pick another show without starting over.
+If you’re viewing one caption at a time, switch back to the [transcript view](/docs/media/video-player) to see the queue.
 
 ## Tips
 
-- Sort by **Most Viewed** when exploring a new language — popular shows tend to have better subtitle quality
-- Bookmark a show's page to jump straight to its episodes without searching
-- The whole series queues up when you play an episode, so you can binge-watch without interruptions
-- Use the [Explore](/docs/media/explore) page for individual videos, not full TV series
-- If a show has episodes in multiple languages, filter by locale to see only the ones in your target language
+- To get back to a series with the episode list in the player, open the episode from the show page.
+- To collect favorite episodes from different shows, create a [playlist](/docs/media/playlists).
 ` },
   { path: 'media/video-player', title: 'Video Player', category: 'media', content: `# Video Player
 
-Watch videos with interactive dual subtitles — click any word to see its definition and save it to your vocabulary list.
+Open a video in [Explore](/docs/media/explore), [Search](/docs/media/search) or a playlist. Start playback and use the captions to return to a sentence or look up a word.
 
-## How It Works
+## Follow the captions
 
-The video player opens when you click any video card on the [Explore](/docs/media/explore) page, from your [Watch History](/docs/media/watch-history), from the [TV Shows](/docs/media/tv-shows) page, or the [Search](/docs/media/search) page.
+Sign in, open **Settings** and choose **Playback**. Under **Captions are displayed as**, choose a view.
 
-The page embeds the YouTube video and displays interactive subtitles in a separate transcript panel beside or below the video. The player synchronizes with the transcript — as the video plays, the current subtitle line is highlighted and the transcript scrolls automatically to follow along.
+- **Transcript** shows a scrollable list beside or below the video. Select a line away from the words to jump to that point.
+- **Subtitles** shows the current line. Use the previous and next line controls to move one sentence at a time. Return to the transcript view to see the other tabs.
 
-### Page Layout
+Try **Auto-Pause** to stop at the end of each line. Use **Karaoke Mode** to highlight words as the line plays. To slow down a YouTube video, use its own playback controls when available.
 
-The layout adapts to your screen size:
+## Check a word or translation
 
-- **Wide screens** (≥1024px) — A two-column layout: the video, controls, and video info on the left; the transcript and queue in a panel on the right. Each side scrolls independently.
-- **Narrow screens** — A single column: the video sticks to the top as you scroll through the controls, video info, and transcript below.
+Select a word to open the [popup dictionary](/docs/vocab/popup-dictionary). Hear it, read the definition or bookmark the entry. To request a translation, sign in and open **Settings**, choose **Display** and turn on **Show Translation**.
 
-### Video Info
+For pronunciation guides, look for **Show Phonetics**. You can see pinyin for Chinese, Jyutping for Cantonese, hiragana above kanji for Japanese and readings in Latin letters for languages such as Korean and Thai. See [display options](/docs/general/settings) if a guide is missing.
 
-Above the controls, the page shows the video's title, view count, likes, comments, and publish date. A color-coded difficulty badge shows the CEFR level (or language-specific equivalent like HSK, JLPT, or TOPIK). The video's locale, category, and YouTube channel are shown as well.
+## Find the next video
 
-Next to the category, you'll see the video's tags. The first three are visible — click the \`…\` button to show the rest. Click any tag to jump to a search for every video with that tag.
+In transcript view, open **Queue** to choose another video. The list depends on where you started. For example, opening a [show](/docs/media/tv-shows) gives you its available episodes. Open **Info** for video details, or **Ask AI** to ask about the video when available.
 
-See [Search](/docs/media/search) for details on tag searches.
+## Keyboard shortcuts
 
-## Transcript Panel
-
-The right sidebar (or the section below the video on narrow screens) has two tabs:
-
-- **Transcript** — The interactive subtitles with clickable words
-- **Queue** — Upcoming videos when watching from a list or TV show
-
-### Interactive Words
-
-Every word in the transcript is clickable. When you click a word, a dictionary popup appears with definitions, pronunciation, example sentences, conjugations, and more. See [Dictionary](/docs/vocab/dictionary) for details on what each entry contains.
-
-Words you've already saved to your vocabulary list appear with a subtle yellow highlight.
-
-Click a subtitle line (outside of any word) to seek the video to that timestamp.
-
-### Translation
-
-The translation toggle above the transcript switches between showing and hiding L1 translations below each L2 line. When off, you see only the L2 text.
-
-Translations are generated automatically. A progress counter shows how many lines have been translated so far.
-
-### Phonetics
-
-The phonetics toggle shows small pronunciation guides above the words:
-
-- **Chinese** — pinyin above each character (Traditional Chinese and Literary Chinese included)
-- **Cantonese** — jyutping above each character
-- **Japanese** — furigana above the kanji (kana are left as they are)
-- **Korean, Thai, and other languages written in their own script** — a reading in the Latin alphabet above each word, where one is available
-- **Languages written in the Latin alphabet** — no guides, because the words are already readable
-
-Toggle it off to read without pronunciation aids.
-
-## Player Controls
-
-The control bar sits below the video with these buttons:
-
-| Control | What it does |
-|---|---|
-| **Play / Pause** | Toggle playback |
-| **Previous line** | Jump to the previous subtitle line |
-| **Next line** | Jump to the next subtitle line |
-| **Rewind** | Go back 2 seconds |
-| **Speed** | Cycle through playback speeds: 1× → 0.75× → 0.5× |
-| **Seek bar** | Click anywhere on the bar to jump to that point in the video |
-| **Previous video** | Go to the previous video in your queue |
-| **Next video** | Go to the next video in your queue |
-
-The previous/next video buttons only appear when you have a queue, such as from [Explore](/docs/media/explore) or [TV Shows](/docs/media/tv-shows).
-
-## Keyboard Shortcuts
-
-You can control the player from your keyboard:
-
-| Key | Action |
-|---|---|
-| **Space** | Play / Pause |
-| **←** (left arrow) | Previous subtitle line |
-| **→** (right arrow) | Next subtitle line |
-| **Shift + ←** | Previous video in queue |
-| **Shift + →** | Next video in queue |
-| **R** | Rewind 2 seconds |
-
-Shortcuts only work when the page has focus — they won't work while typing in a text field or when the YouTube player has captured your keyboard input. Click outside the video to return focus to the page.
-
-## Queue
-
-When you start watching from Explore, TV Shows, or another list, a queue is created automatically. The **Queue** tab (next to the transcript) shows all upcoming videos as compact cards. Click any video to jump to it, or let autoplay take you through in order.
-
-TV show episodes are numbered and grouped by series.
-
-## Resume Playback
-
-Your playback position is saved automatically in your browser and whenever you close the tab. When you return to a video, it picks up right where you left off. If you're logged in, your position syncs across devices.
+On the web, with the page focused, use **Space** to play or pause. Press **R** to replay the current line. **Left Arrow** and **Right Arrow** move to the previous and next lines. Hold **Shift** with either arrow to move between videos when the queue has another item in that direction.
 
 ## Tips
 
-- Click words you don't know and save them to your vocabulary list
-- Click a subtitle line to jump the video to that moment
-- Use ← and → to replay lines
-- Slow down playback with the speed toggle when needed
-- Use the queue to watch through a TV show or channel in order
+- If a shortcut doesn’t work, move focus out of the search box, tabs or embedded player and try again.
+- A free account shows the first ten lines of the interactive transcript. If you see no captions at all, check your [study language](/docs/general/language-switcher) and try another video.
+- Have a recording and a separate subtitle file? Open [Local Media](/docs/media/local-media).
+- To keep a video, use the heart or [add it to a playlist](/docs/media/playlists).
 ` },
   { path: 'media/watch-history', title: 'Watch History', category: 'media', content: `# Watch History
 
-Every video you watch is saved to your history. Pick up where you left off, replay favorites, and track what you've been watching.
+Sign in, open the account menu and choose **Watch History** to find a video you watched in the current language. You can also open the list from **My Activity** on your [profile](/docs/account/profile).
 
-## How It Works
+## Return to a video
 
-Language Player saves your watch history automatically. Every 15 seconds while you're watching a video, your current playback position is recorded. When you return to a video later, you can resume from where you left off.
+1. Look for the title or thumbnail. Check the date and progress indicator to find a video you didn’t finish.
+2. Select the video to reopen it. The player can resume from a position it saved on this device.
+3. If playback starts somewhere else, use the timeline or select a line in **Transcript** to find your place.
 
-Your history is per-language — switching from Japanese to Korean shows a different list. It's also tied to your account, so it follows you across devices.
+For recent videos, try **Continue Watching** on your [dashboard](/docs/general/dashboard).
 
-## Viewing Your History
+## Clear history in the mobile app
 
-Open **Watch History** from the main navigation menu. You'll see a list of every video you've watched in your current target language, most recent first.
-
-Each item shows:
-
-- A **thumbnail** with a play button that appears on hover
-- The **video title**
-- The **duration** and the **date** you watched it
-- A **progress bar** on the thumbnail — a colored line at the bottom shows how much you've watched
-- A **percentage** like "{pct} watched" so you know your place at a glance
-
-Click any video to resume watching. The entire history becomes your queue, so you can skip between recently watched videos with the Previous/Next controls in the player.
-
-## Where History Appears
-
-Your watch history shows up in two places:
-
-- **The Watch History page** — your full history for the current language, with every video you've watched
-- **Your [Profile](/docs/account/profile)** — the last 5 videos you watched, with a link to see the full list
-
-## Resume Playback
-
-When you reopen a video you've watched before, the player restores your saved position. The progress bar on the seek bar and the percentage in your history list both reflect where you left off.
-
-Position is saved even if you close the tab mid-video. As long as you were watching for at least a few seconds, your place is preserved.
-
-## Privacy
-
-Your watch history is private. It's only visible to you when you're signed in. It's used to:
-
-- Show your recently watched videos for easy access
-- Avoid recommending videos you've already seen on the [Explore](/docs/media/explore) page
+Check the language at the top first. In **Watch History**, tap **Clear All** and confirm only if you want to remove the entries in that list. The web history page doesn’t offer this control.
 
 ## Tips
 
-- Use your history as a quick way to replay a video you didn't finish
-- The progress bar on each thumbnail gives you an instant sense of where you left off
-- Switch languages to see separate histories for each language you're learning
-- Your history is scoped to your current L2 — you won't see Japanese videos when you're in Korean mode
+- If the list is empty, check the email on your profile and [which language you’re studying](/docs/general/language-switcher).
+- To watch a group of videos in sequence, open a [playlist](/docs/media/playlists). Opening one video from history doesn’t turn the history list into a queue.
 ` },
   { path: 'privacy-policy', title: 'Privacy Policy', category: '', content: `# Privacy Policy
 
@@ -1077,472 +746,470 @@ If you would like to: access, correct, amend or delete any personal information 
 ` },
   { path: 'reading/epub', title: 'EBook Reader', category: 'reading', content: `# EBook Reader
 
-Read EPUB e-books with interactive word lookup, per-block translation, and progress that persists across sessions.
+Open **Reading** and choose **EBook Reader** to read an ebook or PDF. Select the language of the book before adding it. Your shelf is organized by language.
 
-## Getting Started
+## Add a book
 
-### Upload an EPUB
+1. Choose **Browse** or the **Add book** tile. On the web you can also drag books onto the shelf.
+2. Select an EPUB, PDF, FB2, MOBI or AZW3 file without copy protection. Use files up to 128 MB each.
+3. Wait for the cover to appear, then select it. To find a book later, filter the shelf by title, author or year.
 
-1. Navigate to **Reading → EBook Reader** in the menu
-2. **Drag & drop** an \`.epub\` file onto the upload zone, or click **Browse** to select one from your device
-3. The cover image appears — tap it to start reading
+If you select more books than will fit, choose fewer files. The [shelf limit](/docs/account/subscription) counts books and images separately.
 
-The file is stored locally in your browser (IndexedDB). Next time you visit, it will load automatically and you'll resume from where you left off.
+## Find a passage
 
-### Navigation
+Use the page arrows to turn pages or select the page number to jump. In text view, you can also swipe left or right in the mobile app or press **Page Down** or **Page Up** on the web.
 
-| Feature | How |
-|---|---|
-| **Next/Previous chapter** | Use the buttons at the top of the sidebar, or click chapter titles in the table of contents |
-| **Collapse/expand sidebar** | Click the \`≡\` toggle in the top-right corner of the title bar |
-| **Close the book** | Click \`✕ Close\` in the title bar to return to the upload screen |
-| **Page turn within a chapter** | Use \`←\` / \`→\` keys or the page controls at the bottom of the reader |
-| **Table of contents** | Nested TOC items are indented for easy navigation |
+In a book with chapters, open **Contents** to choose one. Use **Search** where available to find a phrase, then choose a match to read around it.
 
-### Reading Features
+Select a word to [look it up](/docs/vocab/popup-dictionary). In text view, use **Translation** to compare the two languages or the play button to [listen continuously](/docs/reading/read-aloud).
 
-- **Click any word** to look up its dictionary definition, pronunciation, and example sentences
-- **Per-block translation** — Click the \`Languages\` icon in the page nav bar to translate the current page's visible blocks
-- **Auto-translate on page turn** — When translation is enabled, the next page's content is translated automatically
-- **Inline translation display** — On wide screens, original and translation appear side by side. On narrow screens, translation appears below each block.
+## Read a PDF
 
-## Supported Formats
+Start with the original page to see the layout. If you can select text there, try tapping a word. For a scan or a page with small print, choose **Show clean text** and wait for the text to appear. Choose **Show page** to check a word, table or illustration against the original.
 
-- **\`.epub\`** — Standard EPUB files (EPUB 2 and EPUB 3)
-- **\`.epub\` with furigana/ruby** — Japanese books with ruby annotations are stripped of furigana, keeping only the base kanji text
-- **Vertical text** — Books with CSS \`writing-mode: vertical-rl\` are detected (display uses standard horizontal layout for readability)
+## Keep a copy on this device
 
-## Progress Saving
+Sign in with the same account on your devices. For a book marked **Online only**, open the cover’s three-dot menu and choose **Make available offline** while connected. Wait for the download before going offline. Some tools such as online translation still need a connection.
 
-Your reading position is saved automatically in your browser:
+For a synced book, **Make online only** frees space on this device and keeps the book on your shelf. **Remove** removes a synced book from your account across devices. Keep the original file if you may need it again.
 
-- **Current chapter** is saved when you switch chapters
-- **Text anchor** (the first ~40 characters of the visible page) is saved when you turn pages
-- On your next visit, the book reloads and scrolls to the correct position
+## Tips
 
-**Note:** Progress is stored locally (IndexedDB), not synced to the cloud. Only one book is stored at a time — uploading a new one replaces the previous.
+- If you see **Sync your shelf**, check **Will be uploaded** and **Will be removed** before deciding. **Upload all** can remove files that don’t qualify. Keep separate copies first.
+- If a book fails to sync, check your connection and try **Retry** before switching devices.
+` },
+  { path: 'reading/image-reader', title: 'Image Reader', category: 'reading', content: `# Image Reader
 
-## Getting Free EPUBs
+Use a photo of a menu, a sign or a page to look up unfamiliar words. Select the language in the picture, then open **Reading** and choose **Image Reader**.
 
-- **[Project Gutenberg](https://www.gutenberg.org/)** — 70,000+ free ebooks in many languages (look for " EPUB with images" or " Plain Text UTF-8")
-- **[Aozora Bunko](https://www.aozora.gr.jp/)** (青空文庫) — Japanese literature, public domain
-- **[Wikisource](https://wikisource.org/)** — Public domain texts in many languages, downloadable as EPUB
+## Add a picture
+
+- **On the web**, drag an image onto the page, choose **Browse** or use **Paste** for a screenshot you’ve copied.
+- **In the mobile app**, tap **Browse**. Choose **Take Photo**, **Photo Library** or **Choose Files**. Allow camera access if you want to take a photo.
+
+If the app warns that the text is hard to read, try a closer, sharper photo. Choose **Use it anyway** if this is the only copy you have.
+
+## Read and check the words
+
+1. Open the picture. Choose **Show clean text** to see the words the app recognizes.
+2. Select a word to open the [popup dictionary](/docs/vocab/popup-dictionary). Sign in and choose **Translation** to check the passage.
+3. Choose **Show image** to compare the recognized words with the original picture.
+
+If a line is missing, try **Recognize text again** in the three-dot menu in text view. You can try this up to three times per image on this device.
+
+## Find a saved picture
+
+Open the image shelf in the same study language. A picture marked **Online only** needs a connection the first time you open it on this device. If a picture fails to sync, choose **Retry** when connected.
+
+Check **Will be removed** carefully if the app asks you to sync an existing image collection. Keep a separate copy of any picture you want to keep. Removing a synced image from the shelf removes it across devices.
+
+## Tips
+
+- Crop away unrelated text and keep the lines level before importing a photo.
+- For a document with several scanned pages, open the PDF in [EBook Reader](/docs/reading/epub).
+` },
+  { path: 'reading/read-aloud', title: 'Continuous reading', category: 'reading', content: `# Continuous reading
+
+Listen to a note, article or book while you follow the highlighted sentence. Try a short paragraph in [Notes Reader](/docs/reading/reader) first.
+
+## Choose where to start
+
+- **From the top of a page**, choose the play button beside **Translation** in the reader toolbar.
+- **From a particular sentence**, select a few words and choose **Read from here** when available. Playback starts at the beginning of that sentence and continues through the passage.
+- **For just a few words**, select them and choose **Read aloud**. Playback stops at the end of the selection.
+
+For a PDF or photo, switch to **Show clean text** first. The play button needs readable text on the page.
+
+## Follow along
+
+Use **Previous** and **Next** on the floating playback bar to move between sentences. Choose **Pause** to stop for a moment, **Play** to resume or **Close** to end the session.
+
+The reader follows the sentence and turns pages as it goes. After ten pages of uninterrupted reading, it pauses. Choose **Play** to keep listening.
+
+## Change the reading voice
+
+Choose the voice icon on the playback bar. Adjust the speed or preview another voice. Where enhanced voices are available, use **Search voices** or **Filter voices** to narrow the list.
+
+Online voices have usage limits. Check **Cloud speech usage** when available. If you’re offline or a limit is reached, the reader can use a device voice instead.
+
+## Tips
+
+- If a sentence goes by too quickly, use **Previous** on the playback bar and reduce the speed.
+- To change how a single dictionary word sounds, use **Speech** in [Settings](/docs/general/settings).
 ` },
   { path: 'reading/reader', title: 'Notes Reader', category: 'reading', content: `# Notes Reader
 
-Paste or write text in your target language and read it with interactive word lookup, per-block translations, and a built-in note-taking system.
+Turn a paragraph, a message or a draft you’re writing into text you can study. Open **Reading** and choose **Notes Reader**. Sign in to keep your notes with your account.
 
-## How It Works
+## Start a note
 
-The Notes Reader lets you bring your own text — paste an article, type a journal entry, or load a web page. The reader tokenizes the text so every word becomes clickable. You can look up words in the dictionary, see translations, and save everything as a note that you can return to later.
+- **From the clipboard**, copy some text, then choose **Paste** on the notes screen. The note opens for reading.
+- **From a file**, choose **Browse** on the web or **Import Files** in the app. Select plain text or Markdown files ending in \`.txt\`, \`.md\` or \`.markdown\`. On the web you can also drop files onto the page.
+- **From scratch**, choose **New Note** on the web or **New** in the app. Type your text or try **Add Sample Text**.
 
-## Getting Text In
+Have a link instead? Open [Web Reader](/docs/reading/web-reader).
 
-There are three ways to add text:
+## Read and edit
 
-- **Write or paste** — Switch to the Edit tab and type or paste directly into the text area. Markdown formatting is supported (headings, lists, blockquotes, code, tables).
-- **Load a URL** — Paste a web page URL into the URL input at the top. The reader fetches the page and converts it to readable text.
-- **Fill with sample** — Click "Fill with sample" to load a short example text in your target language, useful for exploring the reader's features.
+1. Choose **Read**. Select a word to [check its meaning](/docs/vocab/popup-dictionary).
+2. Sign in and use **Translation** to compare the passage with a translation. Choose the play button beside it to [listen as you read](/docs/reading/read-aloud).
+3. Choose **Edit** to change the text, then **Read** to study it again.
 
-Each piece of text you work with is saved as a **note**. All your notes appear in the sidebar on the left. Click any note to load it back — your text, translations, and reading position are remembered.
+For Chinese, look for pinyin above characters. For Japanese, look for hiragana above kanji. Other supported languages have their own [pronunciation guides](/docs/general/settings).
 
-## Reading
+## Check your writing
 
-### Edit Mode
+Write a few sentences, switch to **Read** and choose **Corrective feedback**. Review the comments on grammar and word choice. A long note may get feedback on only the first part.
 
-The **Edit** tab is where you add or edit text. Type directly into the text area, or paste from an external source. When you're ready to read, click **Tokenize** to make every word interactive.
-
-Markdown is fully supported. Use \`#\` for headings, \`*\` or \`-\` for lists, \`>\` for blockquotes, and backticks for code. The reader preserves your formatting in the Read tab.
-
-### Read Mode
-
-The **Read** tab shows your text paginated to fit the screen. Each page shows as much text as fits without scrolling.
-
-**Navigate pages** with the \`←\` \`→\` buttons at the bottom, or use your keyboard: \`←\` and \`↑\` for previous page, \`→\`, \`↓\`, and \`Space\` for next page.
-
-## Interactive Words
-
-After tokenization, every word is clickable. Tap or click any word to open the [Popup Dictionary](/docs/vocab/popup-dictionary). You can see definitions, pronunciations, example sentences, and save the word to your vocabulary.
-
-Words you've previously saved are shown with a quick gloss — the first definition appears inline next to the word.
-
-## Pronunciation Guides
-
-Words in the reader can show a small pronunciation guide above them. For Chinese and Cantonese, you get pinyin or jyutping above each character. For Japanese, it's furigana above the kanji. Korean, Thai, and other languages written in their own script show a reading in the Latin alphabet. Languages written in the Latin alphabet don't show guides — the words are already readable.
-
-Turn guides on or off for each language in [Settings](/docs/general/settings) → Display → Phonetics.
-
-## Translation
-
-Toggle the **Translation** switch in the page navigation bar to show or hide translations. This setting is remembered across sessions.
-
-When enabled, translations appear inline — on wide screens they sit next to the original text, and on narrow screens they appear below each paragraph. Translations are fetched per page and appear as you navigate.
-
-**Per-block actions** let you interact with each paragraph individually. Hover over any text block to reveal a \`⋮\` menu with these options:
-
-- **Copy** — Copy the text to your clipboard
-- **Speak** — Read the text aloud with text-to-speech
-- **Let DeepSeek Explain** — Get an AI breakdown of the text's grammar and structure
-- **Translation** — See a popup translation for just that block
-
-## Managing Notes
-
-All your notes appear in the sidebar. You can:
-
-- **Create a new note** — Click "New Note" to start with a blank text area
-- **Rename a note** — Click the \`⋮\` next to a note and choose Rename
-- **Delete a note** — Click the \`⋮\` next to a note and choose Delete
-
-Your note is saved as you type. There's no save button — changes are saved to your account after a brief pause. When you switch between notes or close the reader, your latest changes are always preserved.
-
-## See Also
-
-- [Web Reader](/docs/reading/web-reader) — Read web articles by URL without saving notes
-- [EBook Reader](/docs/reading/epub) — Read EPUB books with chapter navigation
-- [Popup Dictionary](/docs/vocab/popup-dictionary) — How clicking words works
-- [Dictionary](/docs/vocab/dictionary) — Full dictionary features
+The suggestions come from AI. Check that they keep your intended meaning, then use **Edit** to make any changes you want.
 
 ## Tips
 
-- Use markdown headings to organize longer texts — they help break content into readable sections
-- The \`⋮\` menu on each block is a quick way to look up a single word or phrase without switching tabs
-- Keyboard navigation (\`←\` \`→\`) is faster than clicking page buttons for extended reading
-- Rename your notes to something descriptive — "Chapter 3 notes" is easier to find later than "Untitled"
+- In the notes list, open the three-dot menu beside a note to choose **Rename** or **Delete**.
+- Try writing about your day. After editing, listen again to hear how the revised sentence sounds.
 ` },
   { path: 'reading/web-reader', title: 'Web Reader', category: 'reading', content: `# Web Reader
 
-Paste a URL and read any web page in your target language with interactive word lookup and translations. No account needed.
+Open **Reading** and choose **Web Reader** to search for an article or read a page you already know. You can look up words without leaving the article.
 
-## How It Works
+## Search for something to read
 
-Enter the URL of a web page — a news article, a blog post, a Wikipedia page, or any public webpage. The Web Reader fetches the page, strips away navigation and ads, and displays the main content as clean, readable text. Every word becomes clickable for dictionary lookup.
+1. Sign in and choose the language you want to read.
+2. Enter a topic in that language and choose **Search**. For example, try \`jardins de Paris\` for articles in French.
+3. Look through the results and choose **Read**. A result marked **Visited** is one you’ve opened before.
 
-The Web Reader is read-only — it doesn't save anything to your account. If you want to keep your text and come back to it later, use the [Notes Reader](/docs/reading/reader) instead.
+To return to a topic, look under **Recent Searches**. Use **Visited Sites** to find sites you’ve read.
 
-## Loading a Page
+## Open a link
 
-1. Paste a full URL (starting with \`https://\`) into the input at the top of the page
-2. Click **Load**
-3. The page content appears as clean text, ready to read
+Paste a web address in the same field. When the button says **Load**, choose it. The reader extracts the article, so the layout can differ from the original.
 
-You can also share a link directly. Add \`?url=\` to the Web Reader URL:
+Some sites block the reader or require a login. If you see **Open in Browser**, use it to visit the site directly. You can also copy a passage you have access to and paste it into [Notes Reader](/docs/reading/reader).
 
-\`\`\`
-/en/zh/web-reader?url=https://zh.wikipedia.org/wiki/...
-\`\`\`
+## Read the page
 
-This loads the page when someone opens the link.
+Select a word to open the [popup dictionary](/docs/vocab/popup-dictionary). Use **Translation** to show translations or the play button to [listen to the article](/docs/reading/read-aloud).
 
-## What Gets Kept
-
-The Web Reader extracts the main content of a page and removes clutter:
-
-- Navigation menus, sidebars, headers, and footers are stripped
-- Wikipedia edit links, reference lists, infoboxes, and metadata are removed
-- The main article body is preserved — paragraphs, headings, lists, and links
-- Relative links are rewritten to point back to the original page
-
-The cleaned content is displayed as formatted text with markdown styling. Headings, bullet lists, blockquotes, and code blocks all render as you'd expect.
-
-## Interactive Words
-
-After the page loads, click **Tokenize** to make every word interactive. Tap or click any word to open the [Popup Dictionary](/docs/vocab/popup-dictionary). You can see definitions, pronunciations, and example sentences, and save words to your vocabulary.
-
-Words you've previously saved are highlighted — the first definition appears inline next to the word as a quick reminder.
-
-## Translation
-
-Toggle the **Translation** switch to show or hide translations. When enabled, translations appear inline — on wide screens they sit next to the original text, and on narrow screens they appear below each paragraph. Translations load as you navigate between pages.
-
-**Per-block actions** let you interact with each paragraph individually. Hover over any text block to reveal a \`⋮\` menu with these options:
-
-- **Copy** — Copy the text to your clipboard
-- **Speak** — Read the text aloud with text-to-speech
-- **Let DeepSeek Explain** — Get an AI breakdown of the text's grammar and structure
-- **Translation** — See a popup translation for just that block
-
-## Page Navigation
-
-The text is paginated to fit your screen. Use the \`←\` \`→\` buttons at the bottom to move between pages, or use your keyboard: \`←\` and \`↑\` for previous page, \`→\`, \`↓\`, and \`Space\` for next page.
-
-## See Also
-
-- [Notes Reader](/docs/reading/reader) — Write or paste your own text, save notes, and edit content
-- [EPUB Reader](/docs/reading/epub) — Read EPUB books with chapter navigation
-- [Popup Dictionary](/docs/vocab/popup-dictionary) — How clicking words works
+If a page includes pictures, open one to see it more closely. Choose **Open in Image Reader** when available to [study text in the picture](/docs/reading/image-reader). For a picture that links to another page, **Follow link** opens the destination.
 
 ## Tips
 
-- Wikipedia articles work particularly well — the content extraction is tuned for Wikipedia's layout
-- Use the \`?url=\` parameter to bookmark specific articles in your target language
-- The Web Reader doesn't save your text — if you want to annotate or come back later, copy the URL and paste it into the Notes Reader instead
-- Long articles benefit from keyboard navigation (\`←\` \`→\`) for faster reading` },
+- If a title search opens the wrong page, paste the full address including \`https://\`.
+- Use the three-dot menu in the article to choose **Copy URL** or **Open in Browser**.
+` },
+  { path: 'vocab/ai-chat', title: 'AI Chat', category: 'vocab', content: `# AI Chat
+
+Practice a conversation in the language you’re studying. You choose a situation and two roles. You’ll need an internet connection and a [Pro account](/docs/account/subscription).
+
+## Set the scene
+
+1. Open **Study**, choose **AI Chat** and select **New chat**.
+2. Under **Situation**, describe a concrete goal. For example, “I need to change a train ticket because I missed my connection.”
+3. Under **You play**, enter “passenger”. Under **The AI plays**, enter “ticket agent”. Use **Auto-fill more details** if you’d like help filling in the scene.
+4. Check the roles, then choose **Start chat**. Your conversation partner speaks first.
+
+## Reply or describe an action
+
+Choose **Say** to speak in character. For example, ask when the next train leaves. Choose **Do** to describe an action, such as showing the agent your ticket. Type your message and choose **Send**.
+
+Select a word in a reply to check its [meaning](/docs/vocab/popup-dictionary). If you leave, search the conversation list and select the chat to continue.
+
+## Tips
+
+- On the setup screen, use **Swap roles** to practice the other side of the conversation.
+- To try the same scene from the beginning, open the chat’s three-dot menu and choose **New chat with these details**. This keeps the first conversation.
+- **Delete conversation** removes a conversation permanently after confirmation.
+` },
   { path: 'vocab/dictionary', title: 'Dictionary', category: 'vocab', content: `# Dictionary
 
-The dictionary is your instant word lookup tool. It works everywhere — in subtitles, in search, and on its own dedicated page.
+Open **Study** and choose **Dictionary** to check a word, hear it spoken or see how people use it.
 
-## Looking Up Words
+## Find an entry
 
-You can look up a word in three ways:
+1. Type a word in the language you’re learning. Choose a suggestion or submit the search.
+2. If you see several results, compare the words and their parts of speech. For example, “book” can be a thing you read or an action you take when planning a trip.
+3. Open the entry that fits. Use **Show more** if the definitions are cut short.
 
-- **Tap any word** in the subtitles or transcript while watching a video. A popup opens with the definition, pronunciation, and a bookmark button. See [Popup Dictionary](/docs/vocab/popup-dictionary) for details.
-- **Use the search bar** at the top of the Dictionary page. Type a word in your target language and press Enter.
-- **Click a saved word** in your vocabulary list to jump straight to its full entry.
+To repeat a search, choose a word under **Recent Searches**. **Clear** removes that search history. Your [saved words](/docs/vocab/saved-words) stay in your list.
 
-The search bar is always there — it never moves. Whether you're browsing results or reading a full entry, the search bar stays at the top so you can look up another word instantly.
+## Pronunciation
 
-## What You Get
+Select the speaker beside the word to hear it. Some entries also show a pronunciation guide, another spelling or a second writing system. To try a different voice, open [Settings](/docs/general/settings) and choose **Speech**.
 
-Every entry gives you the essentials up front:
+## Explore a word
 
-- **Definitions** in your native language, ordered by relevance
-- **Pronunciation** — tap the speaker icon to hear it aloud, plus a phonetic guide (Pinyin, Romaji, or IPA)
-- **Part of speech** — noun, verb, adjective, and so on
-- **Proficiency level** — where the word falls on scales like CEFR (A1–C2), HSK (1–6), or JLPT (N5–N1)
+The tools depend on the language and the entry.
 
-Depending on the language and the word, you might also see:
-
-- **Alternate scripts** — for Chinese, see the word in both simplified and traditional. For Vietnamese, see the Chữ Hán form. For Korean, see the Hanja. You control which scripts appear in [Settings](/settings).
-- **Classifiers** — for Chinese, see which measure words go with the noun (like 个, 本, 张). For French or German, see the grammatical gender.
-- **Textbook coverage** — if the word appears in a textbook like the HSK Standard Course, you'll see exactly which book, lesson, and dialog it's from.
-
-### Tabs
-
-The entry page has tabs next to the definitions panel:
-
-- **Examples from Videos** — see real subtitle lines from YouTube videos that contain this word. Great for hearing how it's actually used. Learn more in [Subtitle Search](/docs/vocab/subs-search).
-- **Conjugations** — full conjugation or declension tables for verbs and adjectives. Available for Japanese, Korean, Russian, Ukrainian, English, French, German, Spanish, Italian, and Dutch.
-- **AI Explanation** — a plain-English breakdown of the word's meaning, usage, and nuances. Generated on the fly by DeepSeek.
-
-## Where Dictionary Entries Come From
-
-Language Player uses curated, versioned dictionaries built from open data:
-
-| Language | Dictionary | Entries |
-|---|---|---|
-| Chinese | HSK CEDICT | 120,000+ |
-| Cantonese | CC-Canto | 50,000+ |
-| Japanese | EDICT | 170,000+ |
-| Korean | Kengdic | 120,000+ |
-| Klingon | Klingonska | 3,000+ |
-| 60+ other languages | Wiktionary | varies by language |
-
-If a word isn't in any dictionary — like a rare dialect word or a new slang term — the app asks an AI model to generate a definition on the spot. These AI-generated entries are marked so you know they're not from a curated source.
-
-## Saving Words
-
-Click the bookmark icon on any dictionary entry to save the word to your personal vocabulary list. Your saved words appear in the sidebar while you're browsing the dictionary, so you can quickly jump between them.
-
-Saved words sync across devices if you're logged in. You can browse and manage them on the [Saved Words](/docs/vocab/saved-words) page. Use the [Review](/docs/vocab/review) feature to practice your saved words with spaced repetition — the app schedules reviews so you see each word just before you'd forget it.
+- [Examples from Videos](/docs/vocab/subs-search) lets you hear the word in a sentence.
+- **Conjugations** shows other forms when a table is available. Look here if you recognize a verb but can’t place the ending.
+- **Corpus** shows patterns from collections of texts. Open **Collocations** to find words often used together, **Examples** for sentences, **Related** for similar words or **Mistakes** to compare learner errors and corrections.
+- **Let DeepSeek Explain** gives Pro members an AI explanation. Check it against the examples if the meaning seems unusual.
+- **External Search** offers links to other places to look up the word.
 
 ## Tips
 
-- **Click the speaker icon** next to any word to hear its pronunciation. This works in the popup, the search results, and the full entry page.
-- **Use the sidebar toggle** (the panel icon in the search bar) to show or hide your saved words list while browsing entries.
-- **Search Google Images** from any entry page — the link is at the bottom of the definitions panel. Useful for concrete nouns when a picture is worth a thousand words.
-- **If a word's definition seems off**, check the AI Explanation tab. The AI sometimes catches nuances that dictionary definitions miss.
-- **Switch scripts** in [Settings](/settings) if you prefer traditional Chinese characters or want to see Hanja alongside Korean Hangul.
+- If the word came from a sentence, [look it up there](/docs/vocab/popup-dictionary) to keep the sentence when you save it.
+- If a search gives no useful results, try the basic form, such as “go” for “went”.
+- On a phone or tablet, [download an offline dictionary](/docs/account/settings) before you lose your connection.
+` },
+  { path: 'vocab/grammar', title: 'Grammar', category: 'vocab', content: `# Grammar
 
+When you study Chinese, open **Study** and choose **Grammar** to find a sentence pattern and see it in use.
+
+## Find a pattern
+
+1. Choose the HSK **Syllabus** and **Level** you want to browse.
+2. Type part of the pattern under **Keyword**. Try \`把\` to find patterns with that character.
+3. To find a lesson with a video, open **Advanced** and set **Lecture** to **Has lecture**.
+4. Open a result. Read **Examples** and select unfamiliar words to [look them up](/docs/vocab/popup-dictionary). Choose **Watch Video Lecture** if it appears.
+
+To browse by topic, choose the 2025 syllabus, clear the other filters and open **Categories**. Expand a category to find individual patterns.
+
+## Keep track of what you study
+
+Choose **Mark as complete** on a grammar point to record that you’ve studied it. Use **Unmark complete** if you want to revisit it. Sign in to keep completion marks across devices.
+
+## Tips
+
+- If you can’t find a pattern, try **Clear filters** and search with just one part of it.
+- Write your own example in [Notes Reader](/docs/reading/reader) and use **Corrective feedback** to check it.
+` },
+  { path: 'vocab/learning-path', title: 'Learning Path', category: 'vocab', content: `# Learning Path
+
+Open **Study** and choose **Learning Path** to see what you might practice at each level. The path is a planning guide. You can use the study tools in any order.
+
+## Find your starting point
+
+Look for **You are here**. It marks the level you selected for this language. If you haven’t chosen one, set it on your [profile](/docs/account/profile) or take the [Level Test](/docs/vocab/level-test) where available.
+
+For Chinese, use **Syllabus** to compare the 2010 and 2025 HSK syllabuses. The advanced 7–9 level comes from the 2025 syllabus.
+
+## Plan a week
+
+Read **Milestone** for a goal and **Time investment** for an estimate. Look at the suggested mix of vocabulary, listening, reading and conversation.
+
+For example, choose a topic in [Explore](/docs/media/explore), save five words from a video and use them in a conversation. Compare the time you spent with [Study Time](/docs/vocab/study-time).
+
+## Tips
+
+- If you see [Tasks](/docs/vocab/tasks) in **Study**, try a textbook lesson at your level. For Chinese, you can also choose a pattern in [Grammar](/docs/vocab/grammar).
+- The hours are rough estimates. Reaching an hour total doesn’t move your level.
+- When a goal feels easy, read the next level’s milestone and decide whether to update your profile.
+` },
+  { path: 'vocab/level-test', title: 'Level Test', category: 'vocab', content: `# Level Test
+
+Take a short vocabulary test if you’re unsure which level to choose. The result estimates how well you recognize words. It doesn’t measure speaking or give you an official exam score.
+
+## Take the test
+
+1. Open **Study** and choose **Level Test**. You can also use **Not sure? Test my level** on your [profile](/docs/account/profile). The test is available for selected languages.
+2. Choose **Start the test**. Allow about four minutes for 24 questions.
+3. Read each word and choose the meaning that fits. If a question can’t load, try **Retry** or **Skip** when offered.
+
+If you leave partway through, return to the test and choose **Continue your test**. **Start over** begins a fresh attempt.
+
+## Use the result
+
+Read the suggested level and the range around it. Choose **Show answers** to see the correct meanings. Follow the link to [Word List](/docs/vocab/word-list) to see more words at that level.
+
+To change your profile, choose the button offering to use the suggested level. You can also keep your current level. If you see **Already your level**, the two levels already match.
+
+## Tips
+
+- Open **Past scores** to compare attempts for this language. If you tested before signing in, look for **Import results from this device** on that device.
+- Choose **Retake test** to try again. To change your level without a test, use your profile.
 ` },
   { path: 'vocab/popup-dictionary', title: 'Popup Dictionary', category: 'vocab', content: `# Popup Dictionary
 
-Click any word in the subtitles or transcript, and a popup opens with everything you need — definitions, pronunciation, and a quick way to save the word.
+Select a word in a caption or in text you’re studying to look it up without leaving the page. On a phone, tap the word. On the web, click it.
 
-## How It Works
+## Choose the right meaning
 
-While watching a video, every word in the subtitles is clickable. When you tap a word:
+1. Check the word at the top. Use the speaker to hear it or the copy icon to copy it. The dictionary may show a different form below it, such as “run” for “ran”.
+2. If several entries match, move across the row of words and choose one. Look at the part of speech to tell similar entries apart.
+3. Read the numbered meanings. Choose **Show more** to expand a long definition or **Show less** to shorten it again.
+4. Choose the bookmark on the entry you want. A filled bookmark means it’s in [Saved Words](/docs/vocab/saved-words). Selecting it again removes the entry.
 
-1. A popup appears next to the word with dictionary entries from our curated dictionaries.
-2. If the word isn't in any dictionary, an AI model generates a definition on the spot.
-3. You can scroll through multiple entries if the word has several meanings.
+If you see **AI-Generated**, an AI supplied the entry. Compare the meaning with the original sentence.
 
-The popup stays open until you click outside it or press the close button.
+## Look up another word in the sentence
 
-## What's in the Popup
+Open **Context** when a sentence is available. If you see only part of it, choose **Show more** to see the whole sentence and its translation when enabled.
 
-Each dictionary entry in the popup is a compact card showing:
+Select another word in that sentence. Its meanings replace the previous ones in the same popup. For a phrase, select several words together and choose **Look up** from the selection menu when available.
 
-- **Headword** with pronunciation and alternate scripts
-- **Definitions** ordered by relevance
-- **Part of speech** and proficiency level badges
-- **Save button** — click the bookmark icon to add this word to your vocabulary list
+## Search inside the popup
 
-Below the dictionary entries, an **AI Explanation** section gives you a plain-language breakdown of the word's meaning and usage. This is especially helpful for words with multiple senses or tricky grammar.
+Choose the magnifying glass, type a word and select a result. Use **All Results** to return to the matches or the back arrow to leave the search. This is handy if a name or expression was split in the wrong place.
 
-## Saving Words from the Popup
+## If a saved word has no entry
 
-Click the bookmark icon on any entry to save it. The app automatically fetches all inflected and conjugated forms of the word, so every form you encounter in the future will be recognized as saved.
-
-When you save a word from a video, the subtitle line and video title are stored as context. You'll see exactly where you first encountered the word when you browse your [Saved Words](/docs/vocab/saved-words) list.
-
-## Full Dictionary Entry
-
-Click any entry card in the popup to jump to the full dictionary page. The full page gives you everything the popup does, plus:
-
-- Conjugation tables for verbs and adjectives
-- Real video examples from our subtitle database
-- Textbook appearances (HSK Standard Course and more)
-- A Google Images search link
-
-## Unrecognized Saved Words
-
-If you have a word saved in your vocabulary but none of the popup's dictionary entries match it, the popup shows an "unrecognized saved word" warning. This can happen when a saved word uses an older ID format that doesn't match the current dictionary. The warning lets you know the word is still in your list — it just couldn't be matched to a specific entry in this popup.
+On the web, **Unrecognized saved word** means the dictionary can’t match an older saved word. Check the original sentence first. **Remove & re-save** removes the old word and its review card. You still need to find the right entry and select its bookmark to save it again.
 
 ## Tips
 
-- **Click the entry card** (not just the bookmark) to open the full dictionary page for more detail.
-- **Save first, read later** — bookmark interesting words as you watch, then review them in your [Saved Words](/docs/vocab/saved-words) list after the video.
-- **The popup works on any word** — even conjugated verbs, declined nouns, and words with typos. The lemmatizer finds the dictionary form automatically.
+- Choose **Videos** for [spoken examples](/docs/vocab/subs-search) or **Explain** for a Pro explanation. Select the linked word to open the full [dictionary entry](/docs/vocab/dictionary).
+- If the popup doesn’t appear, open **Settings**, choose **Display** and turn on **Enable Popup Dictionary**.
 ` },
   { path: 'vocab/review', title: 'Review', category: 'vocab', content: `# Review
 
-Review your saved vocabulary with spaced repetition flashcards.
+Open **Study** and choose **Review** to practice words you’ve bookmarked. Sign in and [save a word](/docs/vocab/saved-words) first. Saving it from a video or a reader gives you a sentence to practice with.
 
-## How It Works
+## Choose how to practice
 
-Each saved word becomes a flashcard. The front shows the sentence where you saved the word — the word itself is highlighted so you can spot it instantly. Your job is to recall the meaning from context.
+- **Mixed mode** starts a new word with a choice of answers. After one review, you arrange letters. On later reviews, you type the word.
+- **Choose mode** asks you to pick an answer. If a question doesn’t make sense, try **Regenerate question**.
+- **Scrabble mode** asks you to arrange the tiles. Placing the last tile submits your answer. For a single character, you may arrange its pronunciation or get a typing question instead.
+- **Spell mode** asks you to type the missing word as it appears in the sentence. Choose **Submit** to check it.
+- **Recall mode** lets you think of the meaning first. Choose **Show Definition** when you’re ready to check.
 
-Press **Show Definition** (or press **Space** / **Enter**) to reveal the back. You'll see the full dictionary entry with definitions, examples, inflections, and an AI explanation. Compare what you recalled with the actual definition, then rate yourself.
+If you see **Start test**, choose it to begin. If the app marks a valid typed or arranged answer wrong, use **Mark as correct** when available.
 
-The next time you see the word depends on your rating. Words you know well appear less often. Words you struggle with come back sooner. This is called spaced repetition — it's the same technique used by Anki.
+## Use the sentence as a clue
 
-## Review Modes
+For a typing or tile question, look for a translation below the sentence. If both of your languages are the same, you may see the sentence phrased another way. For a typing question, check whether the hint gives you the first letter of the spelling or of the pronunciation.
 
-Switch how you're tested with the mode menu at the top of the Review screen (a dropdown on web, a native menu on mobile).
+For a choice or recall question, look for the translation after you answer or reveal the meaning. If the source is a link, select it to return to the passage.
 
-- **Recall mode** — Recall the meaning from context. Flip the card to check the definition, then rate yourself.
-- **Choose mode** — Answer a multiple-choice question (the meaning, and for some languages the reading) before you can rate the card. It works like a small quiz.
-- **Spell mode** — The word is blanked out in the sentence. Type the exact word that's missing, then rate how well you knew it. The translation is shown to help you.
+## Rate your answer
 
-## Rating a Card
+Choose a rating to decide when the word comes back. Use **Again** if you forgot it, **Hard** if you remembered with effort, **Good** if you got it right or **Easy** for instant recall.
 
-After revealing the back, rate how well you remembered:
+The app may suggest a rating based on your answer. If you choose a different one, confirm your choice. Use **Undo** right after a mistake to take back the last rating.
 
-| Button | Key | When to use |
-|---|---|---|
-| Again | 1 | You forgot entirely |
-| Hard | 2 | You recalled with difficulty |
-| Good | 3 | You recalled correctly |
-| Easy | 4 | You recalled instantly |
+## Plan your day
 
-A colored toast confirms your choice.
+**New** counts words you haven’t practiced yet. **Learning** includes words you’re learning or relearning. **Review** counts scheduled reviews. When you’re done, check when the next card is due.
 
-## Card Counts
+Open **Settings** and choose **Review**. **New cards per day** starts at 20. Choose a smaller number to introduce fewer words, or raise it to as many as 200 with Pro. The limit doesn’t stop you from reviewing older cards. **Next day starts at** sets the local hour when your next study day begins.
 
-The top of the screen shows three colored indicators:
+## Keyboard shortcuts
 
-- **Blue** — New cards you're seeing for the first time today
-- **Red** — Cards you're relearning after forgetting
-- **Green** — Cards coming back for a scheduled review
-
-The daily limit for new cards is 20 by default. You can change it in [Settings](/docs/general/settings).
-
-## Context & Translation
-
-Every card shows the sentence where you saved the word. The exact word form is highlighted. Below it you'll see where the word came from (the video title or text name, plus the date).
-
-The card always shows the translation of the sentence — you don't need to turn on a setting. The word is highlighted in the translation so you can match it to the sentence. If no saved translation exists, it fetches one automatically.
-
-The context sentence has a hover menu (the three dots) for copying the text, speaking it aloud, getting an AI explanation, or translating it on the spot.
-
-## Removing a Word
-
-To remove a word from your review deck, unsave it from the dictionary entry on the back of the card. The next card slides into place automatically.
-
-## Keyboard Shortcuts
-
-- **Space** or **Enter** — Reveal the back, or rate Good (when back is shown)
-- **1–4** — Rate Again, Hard, Good, Easy (when back is shown)
+On the web, outside a text box, **Space** or **Enter** reveals the answer. Once it’s visible, the same key accepts the suggested rating, or **Good** if there’s no suggestion. Use **1**, **2**, **3** or **4** for **Again**, **Hard**, **Good** or **Easy**. Press **Ctrl+Z** or **Command+Z** to undo.
 
 ## Tips
 
-- Review daily. Even 5 minutes makes a difference.
-- Be strict with Again. If you couldn't recall it in real life, it counts as a fail.
-- Use the context sentence. Seeing the word in its original sentence is more effective than memorizing in isolation.
-- Tap the three dots on the context sentence to translate or explain the full line before rating.
-- Adjust your daily new card limit in Settings if 20 feels too many or too few.
+- In the mobile app, [download a dictionary](/docs/account/settings) before reviewing offline. If a card lacks the information for letter tiles, you may get a typing question instead.
+- To practice without typing, choose **Recall mode**.
+- Use **Remove from saved words** only if you also want the word gone from **Saved Words**. Choose **Again** to keep practicing it.
 ` },
   { path: 'vocab/saved-words', title: 'Saved Words', category: 'vocab', content: `# Saved Words
 
-Your personal vocabulary collection. Every word you bookmark from subtitles, the dictionary, or the popup ends up here.
+Sign in and select the bookmark beside a dictionary entry to save it. Open the account menu and choose **Saved Words** to see the words you’ve kept for this language, newest first.
 
-## How Words Get Saved
+## Find a word
 
-You can save a word from anywhere:
+1. Type part of the word, a phrase from its sentence or part of a video title in the filter box.
+2. Open **Filters**. Choose **Part of speech**, **Level** or **Date**. Combine them to find, for example, verbs you saved in the last week.
+3. Scroll or use **Load More** when it appears. Select a word to open its [dictionary entry](/docs/vocab/dictionary).
 
-- **In a video** — click a word in the subtitles, then hit the bookmark icon in the popup.
-- **In the dictionary** — click the bookmark on any search result or entry page.
-- **From the sidebar** — while browsing one entry, click a saved word in the sidebar to jump to it.
+A word must match all your filters. **Unknown** means an entry has no assigned value. If the app can’t check an entry’s level or part of speech, a filter for that detail can hide it. Use **Reset** and clear the text box to see the full list.
 
-When you save a word, the app automatically fetches all its inflected and conjugated forms. This means when you encounter "went" later, it's recognized as the same word you saved as "go."
+## Return to the original sentence
 
-## Browsing Your Collection
+Save a word while reading or watching to keep the sentence with it. On the saved card, look for a source beside the sentence. If the source is a link, select it to return to the video, book or page.
 
-The Saved Words page lists every word you've bookmarked for your current target language. You can:
+You may still see the sentence when the source can’t open. For example, you might need the original file on this device. A word saved directly from a dictionary search may have no sentence.
 
-- **Search** — type in the filter box to find words by their form, the sentence they appeared in, or the video title.
-- **Sort** — switch between newest first or alphabetical order.
-- **Scan by date** — words saved today are grouped separately from older ones.
+## Export or remove words
 
-Each word row shows the head form, its definition, the sentence context, and where it came from (video title, textbook, or dictionary).
+Open the three-dot menu and choose **Export** for a JSON file. The web browser downloads the file. The mobile app opens sharing options when available. Filters narrow the list on screen but don’t limit the export.
 
-Click any word to open its full dictionary entry.
-
-## Export and Clear
-
-- **Export** — download your entire vocabulary list as a JSON file. Useful for backups or importing into other tools.
-- **Clear all** — remove every saved word for this language. This can't be undone.
-
-## Review and Practice
-
-Saved words feed into the [Review](/docs/vocab/review) system. The app uses spaced repetition to schedule each word for review just before you'd forget it. Words are shown as flashcards — see the word, recall the meaning, and rate how well you remembered.
-
-A colored dot next to each word in your saved list shows its review status: blue for new, amber for due, red for overdue, green for reviewed.
+To remove one entry, select its filled bookmark. It also leaves your [review deck](/docs/vocab/review). **Clear All** removes all saved words for this language after confirmation, including words hidden by filters.
 
 ## Tips
 
-- **Save as you watch** — bookmark interesting words during a video, then review them later. You don't need to stop and study mid-video.
-- **Use the filter** to find all words from a specific video or TV show. Type part of the video title in the search box.
-- **Export regularly** as a backup. The JSON file includes every form, definition, and context for each word.
-- **Click through to the entry** for any saved word to see its full conjugation tables, video examples, and AI explanation.
+- To find a word you heard yesterday, try **Date** and **Last 7 days**, then type part of the video title.
+- If a word has no definition, check your connection and try looking it up again. On the web, see [how to replace an older saved entry](/docs/vocab/popup-dictionary).
+- If the list looks empty, check your [study language](/docs/general/language-switcher) and account before saving the same words again.
+` },
+  { path: 'vocab/study-time', title: 'Study Time', category: 'vocab', content: `# Study Time
+
+Sign in and open **Study**, then **Study Time**, to see how much time you’ve spent studying the selected language. You can also check the summary on [Dashboard](/docs/general/dashboard).
+
+## Read your totals
+
+- **This week** shows daily totals. Check the dates and time zone, especially if you’ve been traveling.
+- **Activity breakdown** shows how you spent your time, such as reading, watching videos or reviewing words.
+- **Study time by selected level** groups time by the level you had selected while studying. Changing your level doesn’t reassign earlier hours.
+
+If you used the older version of Language Player, you may see a separate estimate for that activity. Those hours have no individual dates.
+
+## What counts
+
+Playing a video, listening to a passage, reading, looking up words and answering questions can all count. You can pause a video to study the captions. If you leave a page idle, the timer stops counting after a short time. Browsing the dashboard or adjusting settings doesn’t count.
+
+If two study sessions overlap, the same minute counts once. Use the totals to compare your practice from week to week.
+
+## Tips
+
+- To plan what to practice next, open [Learning Path](/docs/vocab/learning-path).
+- If the report shows a saved period or pending changes, reconnect and choose **Refresh**. Check the dates again.
+- Be careful with **Delete** in the three-dot menu. Confirming removes measured study time for this language across devices, including earlier weeks. It leaves the older estimate separate.
 ` },
   { path: 'vocab/subs-search', title: 'Examples from Videos', category: 'vocab', content: `# Examples from Videos
 
-See how a word is actually used by native speakers — every result is a real subtitle line from a real video, with a timestamp ready to watch.
+Use video examples to hear a word in different sentences. For example, if a dictionary gives two meanings for “light”, listen for examples about weight and examples about brightness.
 
-## How It Works
+## Play an example
 
-Subtitle search is part of the dictionary. Open any word in the [Dictionary](/docs/vocab/dictionary) and go to the **Examples from Videos** tab. The search runs automatically for that word, no typing needed. You can also access it from the [popup dictionary](/docs/vocab/popup-dictionary) when you click a word in subtitles or text.
+1. In a full [dictionary entry](/docs/vocab/dictionary), choose **Examples from Videos**. In the [popup dictionary](/docs/vocab/popup-dictionary), choose **Videos**.
+2. Read the matching subtitle and check the video title. Select the row to open the player at the match.
+3. Listen to the sentence. Use the previous and next controls to compare clips, or close the player to return to the results.
 
-The search runs across millions of subtitle lines and returns every video where the word appears. An embedded mini-player shows the first result immediately, with the search term highlighted in yellow.
+The player starts with the lines around the match. If you move beyond that passage, use **Load Full Subtitles** when offered. Choose **Watch** to open the [video player](/docs/media/video-player).
 
-## Navigating Results
+## Compare the words nearby
 
-Use the arrows above the player to move between videos. Each video may contain multiple matches — use the prev/next line buttons to step through them.
-
-The video counter (e.g., "3 / 50") shows your position in the results. Click **Watch** to open any video in the full [Video Player](/docs/media/video-player).
-
-### List All
-
-Click **List All** to see every matched video as a scrollable list. Each item shows:
-
-- The video thumbnail and title
-- The subtitle line containing your word, plus the lines before and after it for context
-- A timestamp — click it to jump straight to that moment
-
-You can sort the list by views, likes, date, or line length. There's also a text filter to narrow results by typing part of a subtitle line.
-
-## Multiple Forms vs. Exact Match
-
-By default, the search looks for the word in all its forms — inflections, conjugations, and script variants. For example, searching the Japanese verb 食べる also finds 食べた, 食べます, 食べて, and other forms. For Chinese, it searches both simplified and traditional characters.
-
-Toggle **Exact Match** to restrict results to only the dictionary headword. This shows fewer, more targeted results.
+Choose **Left Context** to group similar words before the match or **Right Context** to compare what follows. Try **Most Viewed** to find popular videos. **AI** asks AI to group examples by pattern.
 
 ## Tips
 
-- Click through different timestamps for the same word to hear varied accents and speaking speeds
-- Save a word first, then browse the Examples tab to find videos where you can hear it in action
-- Use the List All view to compare how a word is used across dozens of videos at a glance
+- Looking for one spelling or one show? Use the [subtitle search filters](/docs/media/subs-search).
+- If you’re offline, you can use a downloaded dictionary in the mobile app. Reconnect to play video examples.
+` },
+  { path: 'vocab/tasks', title: 'Tasks', category: 'vocab', content: `# Tasks
+
+Open **Study** and choose **Tasks** to practice with an interactive textbook. This option appears when a textbook is available for the language you’re studying.
+
+## Work through a lesson
+
+1. Choose a textbook. Open a unit and lesson, then select a task from the contents.
+2. Read the instructions. Depending on the task, play a recording, choose a picture, fill in blanks, put items in order or write a response.
+3. Choose **Check answers** when offered. Read the feedback. For an activity you assess yourself, use **Mark as complete** when you finish.
+4. Choose **Next** to move on. If it’s unavailable, check whether the task still needs an answer, a recording or a completion mark.
+
+**Save** keeps your draft. If the activity also has a button to check your answers or mark it complete, use that button to finish.
+
+## Record a spoken answer
+
+Sign in if you want to keep the recording with your account. Choose **Record** and allow microphone access. Keep the screen open as you speak. Choose **Stop** when you finish.
+
+Listen back and use **Record again** if you want another take. Wait for **Saved to your account**. If saving fails, reconnect and use **Retry saving** when available.
+
+## Tips
+
+- If a task offers **Transcript**, listen once before reading along.
+- Look for **Focus on Form** to study a pattern from the lesson. For a role-play with an AI partner, see [AI Chat](/docs/vocab/ai-chat).
+` },
+  { path: 'vocab/word-list', title: 'Word List', category: 'vocab', content: `# Word List
+
+Browse words at a particular level, even if you haven’t saved them yet. Open **Study** and choose **Word List** when it’s available for your language.
+
+## Find words to practice
+
+1. Choose a level. If you see **Syllabus**, choose the list you want to study. For example, Chinese learners can browse HSK vocabulary.
+2. Enter part of a word under **Keyword**. For a narrower search, choose **Advanced** and set **Keyword in field** or **Part of speech**.
+3. Use **List** to browse individual words or **Categories** to open groups by part of speech when available.
+4. Select a word with a dictionary entry to see its meanings. Choose the bookmark to add it to [Saved Words](/docs/vocab/saved-words).
+
+A level can come from a syllabus or from how often words appear in real material. Use it as a guide when choosing what to practice.
+
+## Tips
+
+- If the list looks empty, clear the keyword and check the level and advanced filters.
+- In the mobile app, if the offline list needs an update, reconnect and open **Settings**, then **Offline Dictionaries**. Choose **Update** for that language when offered.
 ` },
 ];
 
@@ -4548,1030 +4215,605 @@ Schalten Sie **Exakte Übereinstimmung** um, um die Ergebnisse nur auf das Wört
 - Verwenden Sie die Alle auflisten-Ansicht, um auf einen Blick zu vergleichen, wie ein Wort in Dutzenden von Videos verwendet wird` }
   ],
   'en': [
-    { path: 'account/login', title: 'Logging In', category: 'account', content: `# Logging In
+    { path: 'account/login', title: 'Log In', category: 'account', content: `# Log In
 
-Sign in to your account, reset a forgotten password, and sign out when you're done.
+Use the same email address on the web and in the mobile app to find your saved words, study progress and subscription.
 
-## How to Log In
+## Sign in
 
-1. Go to the **[login page](/login)** by clicking the user icon in the top-right corner and selecting **Log In**
-2. Enter your **Email** and **Password**
-3. Click **Log In**
+1. Open the account menu and choose **Log In**.
+2. Enter your email and password. Choose **Log In** on the web or **Login** in the mobile app.
+3. If the app asks you to verify your email, follow the [verification steps](/docs/account/registration).
 
-If your credentials are correct, you'll be redirected to the language selection page (or back to the page you were on before logging in).
+If you haven’t signed up yet, [create an account](/docs/account/registration).
 
-If you enter the wrong email or password, an error message appears — double-check both fields and try again.
+## Forgot your password?
 
-## Don't Have an Account?
+1. On the login screen, choose **Forgot password?**.
+2. Enter the email you used to register and choose **Send Reset Link**.
+3. Open the link in the email. Enter a new password of at least eight characters twice.
+4. Choose **Reset your password** on the web or **Confirm** in the app. Return to the login screen and use the new password.
 
-Click **Sign up** below the login form to create a new account. See [Registration](/docs/account/registration) for the full sign-up walkthrough.
+If you don’t see the email, check your spam folder and the spelling of the address. If the link no longer works, request another one.
 
-## Forgot Your Password?
+## Switch accounts
 
-If you can't remember your password:
-
-1. On the login page, click **Forgot password?**
-2. Enter your email address and click **Send Reset Link**
-3. Check your inbox for a password reset email
-4. Follow the link in the email to set a new password
-
-For security, the page always shows a success message after you submit — even if the email isn't registered. This prevents anyone from checking whether a particular email has an account.
-
-> **Note:** The password reset link comes from our server. If you don't see the email within a few minutes, check your spam folder.
-
-## How to Log Out
-
-Click the user icon in the top-right corner (it shows your initial), then click **Log Out** at the bottom of the menu. You'll be signed out and redirected to the home page.
-
-Logging out clears your local session, but your saved words, watch history, and settings are preserved — they'll be restored next time you sign in.
-
-## Switching Accounts
-
-To switch to a different account, log out first, then log in with the other email address. There's no account switcher — each browser session uses one account at a time.
+Open the account menu and check the name or email at the top. In the mobile app, [check for pending changes](/docs/account/settings) before signing out. Choose **Log Out**, then sign in with the other address.
 
 ## Tips
 
-- Your login session persists across browser restarts — you won't need to log in every time you visit
-- If you're on a shared device, always log out when you're done
-- The forgot password flow works even if you registered with the same email — it sends a reset link regardless
-- You can manage your account details from your **[Profile](/docs/account/profile)**
+- If you can’t sign in on your phone, connect to the internet and choose **Turn Off Offline Mode** if it appears.
+- If you’re signed in but a purchase is missing, check the email on your [Profile](/docs/account/profile) before you buy again.
 ` },
     { path: 'account/profile', title: 'Profile', category: 'account', content: `# Profile
 
-Your profile page shows account info, language level, subscription status, watch history, and saved words — all in one place.
+Open the account menu and select your name or email. Check the email shown here if you use more than one account.
 
-## Account Info
+## Set your language level
 
-At the top of the page you'll see your display name and email address. This is the information tied to your account — it's what you used when you signed up.
+1. Check the language at the top. [Change languages](/docs/general/language-switcher) first if needed.
+2. Open the level selector on your profile. Choose the level that fits what you understand today. You can change it again later.
+3. If you’re unsure and see **Not sure? Test my level**, choose it to take a [short vocabulary test](/docs/vocab/level-test).
 
-## Language Level
+Your choice helps the app recommend videos and decide which words get pronunciation guides when you select **Hard Words Only**. Choose **Clear level** to remove the level for this language.
 
-The **Settings** section lets you set your proficiency level for the current target language. Choose from the dropdown to match your ability:
+## Find your plan and activity
 
-- **Chinese** shows HSK levels (1 through 7-9)
-- **Japanese** shows JLPT levels (Pre-N5 through N1)
-- **Korean** shows TOPIK levels (Pre-1 through 6)
-- **English** shows IELTS levels (1 through 9)
-- **All other languages** show CEFR levels (Pre-A1 through C2)
+Look under [Subscription](/docs/account/subscription) for your plan and renewal details. Under **My Activity**, open [Watch History](/docs/media/watch-history), [Playlists](/docs/media/playlists), **Liked Videos** or [Saved Words](/docs/vocab/saved-words).
 
-Your level is used to filter video recommendations on the [Explore](/docs/media/explore) page and to color-code difficulty badges on video cards. You can change it anytime — your recommendations update immediately.
+To see recommendations from channels you previously hid, choose **Reset channels marked not interested** and confirm. This clears the list of hidden channels together.
 
-## Subscription
+## Delete your account
 
-The **Subscription** section shows your current plan and lets you manage it.
+Deleting your account permanently removes your account and its data. To leave a shared device, use **Log Out** instead.
 
-### Free Account
-
-If you're on a free account, you'll see a **Free Account** badge and three plan cards — Monthly (\$10/mo), Annual (\$90/yr), and Lifetime (\$169). Click **Upgrade to Pro** to go to the [Go Pro](/docs/account/subscription) page and choose a plan.
-
-### Active Pro Subscription
-
-If you have an active subscription, you'll see:
-
-- A **Monthly**, **Annual**, or **Lifetime** badge
-- Days remaining until renewal (monthly and annual plans)
-- An **Auto-renews** badge if auto-renewal is on
-- The payment method used (Stripe, PayPal, or Apple App Store)
-
-From here you can:
-
-- **Cancel Auto-Renewal** — stops auto-renewal at the end of your current billing period. Your Pro access stays active until then.
-- **Upgrade** — switch from Monthly to Annual, or from any plan to Lifetime
-- **Upgrade to Lifetime** — a one-time \$169 payment for permanent Pro access
-
-### Expired Subscription
-
-If your subscription has ended, you'll see a red expired badge and a **Renew** button. All your saved words, watch history, and settings are preserved — just renew to pick up where you left off.
-
-## Watch History
-
-The **Watch History** section shows the last 5 videos you watched, with thumbnails and durations. Click any video to resume playback from where you left off, with your full watch history loaded as a queue.
-
-Click **See All** to open the full [Watch History](/docs/media/watch-history) page, where you can browse, search, and replay every video you've watched in this language.
-
-## Saved Words
-
-The **Saved Words** section shows your 10 most recently saved words for the current target language. Each entry shows the word and the video it came from — click a word to open its dictionary entry, or click **See All** to browse your full vocabulary on the [Saved Words](/docs/vocab/saved-words) page.
+1. If your subscription renews automatically, [stop renewal](/docs/account/subscription) first.
+2. Find **Delete Account** on your profile and choose **Permanently Delete Account**.
+3. Read the warning. If you want to proceed, type \`DELETE\` exactly as shown and choose **Permanently Delete Account** again.
 
 ## Tips
 
-- Your language level is per-language — setting your Chinese level to HSK 3 won't affect your Japanese level
-- The Watch History and Saved Words sections only show content for the current target language — switch L2 in the header to see other languages
-- 14-day money-back guarantee. Questions? [Contact us](mailto:jon.long@zerotohero.ca)
-- Cancelling auto-renewal keeps your Pro features active until the end of your billing period — nothing is interrupted early
+- Set a level separately for each language you study.
+- To adjust the size of the translations, open [Settings](/docs/general/settings) and choose **Display**.
 ` },
     { path: 'account/registration', title: 'Create your account', category: 'account', content: `# Create your account
 
-Create your Language Player account in two steps — fill in your details, then verify your email.
+Use an email address you can check now. You’ll need a code from your inbox to finish signing up.
 
-## How Registration Works
+## Fill in the form
 
-Registration has three steps:
+1. Open the account menu and choose **Log In**. On the web, select **Sign up**. In the mobile app, tap **Don't have an account?**.
+2. Enter your name, email and a password of at least eight characters. In the mobile app, enter the password again in **Confirm Password**.
+3. Choose an answer under **How did you hear about us?**. If a text box appears, fill it in.
+4. Select **Create Account**.
 
-1. **Fill in the form** — enter your name, email, and a password
-2. **Verify your email** — enter the 6-digit code we send you
-3. **Done** — you're signed in and redirected to language selection
+## Verify your email
 
-## Step 1: Create Your Account
+1. Check the address shown on the verification screen. Look in that inbox for an email from Language Player.
+2. Enter the eight digits in **Verification code**. Keep any zero at the beginning.
+3. Choose **Verify Email** on the web or **Verify** in the mobile app. If you see the login screen, sign in with the email and password you just used.
 
-Go to the **[registration page](/register)** by clicking **Sign up** on the [login page](/docs/account/login).
-
-Fill in the form:
-
-- **First** and **Last** — your name as you'd like it to appear on your profile
-- **Email** — the email you'll use to sign in and receive password resets
-- **Password** — Min. 8 characters
-
-Click **Create Account** to submit. If the email is already registered, you'll see an error — use the [forgot password](/docs/account/login#forgot-your-password) flow instead.
-
-## Step 2: Verify Your Email
-
-After submitting the form, we send a 6-digit verification code to your email. The page changes to a code entry screen:
-
-- Enter the code in the **Verification code** field — it accepts digits only
-- Click **Verify Email** to confirm
-
-If the code is incorrect, you'll see an error — double-check the email and try again.
-
-Didn't get the code? Click **Resend** to send a new one. If it still doesn't arrive, check your spam folder.
-
-## Step 3: You're In
-
-Once your email is verified, you're automatically signed in and redirected to the language selection page. From there, pick your native language and the language you want to learn — you're ready to start watching videos.
-
-## Already Have an Account?
-
-If you already registered, click **Log In** at the bottom of the registration form to go to the [login page](/docs/account/login) instead.
+You can then [choose your languages](/docs/general/language-switcher). Eligible new accounts get a seven-day Pro trial after email verification. See [Subscription](/docs/account/subscription) for what you can use after the trial.
 
 ## Tips
 
-- Use a real email address — you'll need it for password resets and account recovery
-- The verification code expires after a short time — if it does, click **Resend** to get a fresh one
-- Passwords must be at least 8 characters — longer is better for security
-- After registering, set your language level on your **[Profile](/docs/account/profile)** to get level-matched video recommendations
+- If the email hasn’t arrived, check your spam folder. Use **Resend** on the web or **Resend Code** in the mobile app. Enter the most recent code.
+- If the address already belongs to an account, [log in or reset your password](/docs/account/login).
 ` },
-    { path: 'account/settings', title: 'Settings', category: 'account', content: `# Settings
+    { path: 'account/settings', title: 'Study offline and sync your work', category: 'account', content: `# Study offline and sync your work
 
-Settings controls how Language Player looks and behaves while you're learning. Open it from your profile menu. Settings are organized into four tabs — Display, Playback, Speech, and Review.
+If you plan to study without a connection, download a dictionary in the mobile app before you leave. You can also check which changes still need to reach your account.
 
-Your settings save automatically. They sync across devices when you're signed in.
+## Download a dictionary
 
-## Display
+1. Connect to the internet and sign in. In the mobile app, open **Settings** from the account menu.
+2. Choose **Offline Dictionaries**. Search for the language you study and choose **Download**.
+3. Wait for **Downloaded**. Try looking up a familiar word in [Dictionary](/docs/vocab/dictionary).
 
-Everything that affects how text and subtitles look on screen.
+Offline definitions are in English. For some languages you can look up a word you type, but the app can’t make every word in a passage tappable offline.
 
-### Theme
+## Work without a connection
 
-Pick Light, Dark, or System. System follows your device's appearance setting and switches automatically.
+In **Settings**, turn on **Offline Mode** to stop the mobile app from using the network. This choice stays on this device. You still need a connection for streaming video, opening new web pages and getting online translations.
 
-### Translation
+To use a book while traveling, open it on this device before you leave. Try opening it again with **Offline Mode** on.
 
-Show Translation adds a line in your language below each subtitle. Turn it off for immersion, on for comprehension. You can also toggle this from the video player with the Translation pill button.
+## Check your changes
 
-### Popup Dictionary
-
-When enabled, tap any word to see its definition, pronunciation, and example sentences. The popup also lets you save words to your [vocabulary list](/docs/vocab/saved-words). When disabled, tapping a word does nothing.
-
-A live preview below the toggle shows how your text will look — you can adjust font, size, and phonetics and see the result immediately.
-
-### Text Appearance
-
-**Font** — Default uses your browser's standard font. Serif adds small decorative strokes to characters. Sans-serif uses clean, modern letterforms.
-
-**Text Size** — A slider from smallest to largest. Changes font size everywhere in the app — subtitles, transcripts, and [dictionary](/docs/vocab/dictionary) entries.
-
-### Phonetics
-
-Phonetics are pronunciation guides that appear with the text. For Chinese, this is Pinyin above characters. For Japanese, it's Furigana. For other languages, it's a romanized reading.
-
-**Show Phonetics** has three options:
-- **On top of word** — the pronunciation sits above each word
-- **Replacing word** — the pronunciation replaces the original script entirely
-- **Off** — no phonetics at all
-
-When "On top of word" is selected, a second control appears: **Show For**. Choose **All Words** to annotate everything, or **Hard Words Only** to only show phonetics on words above your proficiency level. You can set your proficiency level on your [profile page](/profile).
-
-### Word-Level Display
-
-**Quick Gloss** shows a short translation above words you've saved to your vocabulary list. It's a quick reminder of what the word means without opening the full dictionary.
-
-**Interlinear Gloss** shows the first dictionary definition below every word in the text. Unlike Quick Gloss (saved words only), this applies to all words.
-
-**Character Set** is for Chinese learners — choose between Simplified and Traditional characters. For Korean, there's a **Show Hanja** toggle that displays Chinese characters alongside Hangul. For Vietnamese, **Show Hán Tự** adds the original Chinese-based characters.
-
-### Interaction
-
-**Quiz Mode** hides saved words in the text and replaces them with blanks. Tap a blank to reveal the word. It's a self-testing tool — see if you can recall a word by reading the surrounding sentence, then tap to check.
-
-## Playback
-
-Settings for how videos play and how subtitles behave.
-
-### Captions
-
-**Transcript Mode** shows the full interactive transcript of a video as a scrollable page, instead of syncing one subtitle line at a time to the video. Use it to read ahead, jump to specific lines, or study the entire dialogue at once.
-
-**Smooth Scroll** keeps the active subtitle line centered in the transcript panel as the video plays. The transcript scrolls gently to follow along.
-
-**Karaoke Mode** highlights each word in the current subtitle as it's spoken. The highlight moves word by word, matching the audio.
-
-### Auto-Pause
-
-Pauses the video after each subtitle line finishes. Useful when you want time to read, look up words, and process what you heard before moving on.
-
-### Collapse Video
-
-Collapses the video player to a compact mini-player when you scroll through the transcript. Gives you more room to read while keeping the video visible.
-
-## Speech
-
-Choose the text-to-speech voice used when you play word pronunciations. You can pick a voice for your target language, adjust the speech rate, and test it before saving. See [Pronunciation Voice](/docs/vocab/dictionary#pronunciation) for more on how pronunciation works in the dictionary.
-
-## Review
-
-Settings for your spaced repetition practice.
-
-**New Cards Per Day** sets the maximum number of new vocabulary cards introduced each day. Lower numbers mean fewer new words but more manageable daily sessions. Higher numbers ramp you up faster but increase your daily workload. The default is 20.
-
-See [Saved Words & Review](/docs/vocab/saved-words) for how the review system works.
+1. Turn off **Offline Mode** and reconnect. Check that you’re signed in to the same account on both devices.
+2. In the mobile app, open **Settings** and choose **Sync Status**. Look for pending changes or items that need attention.
+3. If a change failed, read the message and use **Retry** when available. Wait for **Synced** before checking the other device.
 
 ## Tips
 
-- Toggle Translation on and off from the video player itself — no need to open Settings every time
-- If you find yourself looking up every word, try **Hard Words Only** for phonetics to reduce visual clutter
-- Quiz Mode is most effective with shorter texts — start with a paragraph, not a full article
-- Your per-language settings (phonetics, character set, voice) travel with you when you switch between language pairs
+- Download the dictionary separately on each phone or tablet you use.
+- If changes appear to be missing on another device, check the [study language](/docs/general/language-switcher) there too.
+- To adjust text, speech or playback, see [Settings](/docs/general/settings).
 ` },
     { path: 'account/subscription', title: 'Subscription', category: 'account', content: `# Subscription
 
-Choose a plan, manage your subscription, and understand what you get with Pro.
+Open your [Profile](/docs/account/profile) and find **Subscription**. Check which account you’re using and whether you already have Pro access.
 
-## Free vs Pro
+## What you can use for free
 
-Language Player is free to use, with an optional Pro upgrade that unlocks the full experience.
+You can watch videos, look up words, save vocabulary and review cards for free. The following limits apply when you don’t have Pro or an active trial.
 
-| Feature | Free | Pro |
+| Activity | Free | Pro |
 |---|---|---|
-| 600,000+ videos in 110+ languages | ✅ | ✅ |
-| Dictionary with collocations, examples, and verb inflections | ✅ | ✅ |
-| Chinese character decomposition | ✅ | ✅ |
-| Interactive transcripts with translation | First 10 lines | Full transcript |
-| Word examples in videos | 2 per word | Hundreds per word |
-| AI-powered word explanations | — | ✅ |
-| Priority support | — | ✅ |
+| Read an interactive video transcript | First 10 lines per video | Full transcript |
+| Find examples in video subtitles | Up to 5 matches | Up to 50, or 500 with expanded search |
+| Keep books and images on your shelves | 3 books and 3 images per language | 50 books and 50 images per language |
+| Introduce new review cards | Up to 20 per day | Set a limit of up to 200 per day |
 
-## Plans
+You can keep reviewing cards you’ve already studied on either plan. To expand video searches, open [Settings](/docs/general/settings) and choose **Subtitles Search**. Pro also gives you AI word explanations and [AI Chat](/docs/vocab/ai-chat).
 
-| Plan | Price | Billing |
-|---|---|---|
-| **Monthly** | US\$10/mo | Billed each month. Cancel anytime. |
-| **Annual** | US\$90/yr | Billed annually. Save 25% vs monthly. |
-| **Lifetime** | US\$169 | Never Expires. Pay once, access forever. |
+## Choose a plan
 
-All plans include a 14-day money-back guarantee. Questions?
+From a free account, choose **Upgrade** in the subscription section. Review the price, currency and billing period before paying.
 
-## How to Upgrade
+- **On the web**, choose **Monthly**, **Annual** or **Lifetime**. Select one of the payment methods shown for your plan. For an eligible lifetime coupon, enter it under **Have a coupon?** and choose **Apply**. Check the discounted total for **Credit Card** in US dollars.
+- **In the iOS or Android app**, store purchases are for **Lifetime** only. Choose that plan to see the store payment option. The mobile stores don’t accept website coupon codes.
 
-1. Open your **[Profile](/docs/account/profile)** from the top-right menu
-2. Scroll to the **Subscription** section
-3. Click **Upgrade to Pro** (or **Upgrade** if you're already on a Pro plan)
-4. Choose a plan — Monthly, Annual, or Lifetime
-5. Pick a payment method and complete checkout
+A lifetime purchase is a single payment. If you already have a plan that renews, stop renewal before buying another plan.
 
-After payment, you'll be redirected to a confirmation page. Your Pro features are active immediately — no need to log out or refresh.
+## Stop automatic renewal
 
-## Payment Methods
+On your profile, look for **Auto-renews**. When you’re ready to stop future billing, choose **Cancel Auto-Renewal**. Check the end date on your profile. You keep access through the paid period. If the plan has expired, use **Renew** to see your options.
 
-| Method | Available for | Currency |
-|---|---|---|
-| Credit Card | All plans | USD |
-| WeChat Pay | All plans | CNY |
-| Alipay | All plans | CNY |
-| PayPal is also available for lifetime purchases. | Lifetime only | USD |
+## Restore a mobile purchase
 
-Credit card payments are processed securely through Stripe. Your card details are never stored on our servers.
-
-## Managing Your Subscription
-
-### Check Your Status
-
-Your current plan, billing cycle, and renewal date are shown on your **[Profile](/docs/account/profile)** page under the Subscription section.
-
-### Cancel Auto-Renewal
-
-Monthly and Annual plans renew automatically. To stop auto-renewal:
-
-1. Go to your **[Profile](/docs/account/profile)**
-2. In the Subscription section, click **Cancel Auto-Renewal**
-3. Confirm by clicking **Confirm Cancellation**
-
-Your Pro access continues until the end of your current billing period. After that, your account returns to Free and you'll keep all your saved words, watch history, and settings.
-
-### Renew an Expired Subscription
-
-If your Pro subscription expired, click **Renew** on your profile page to subscribe again. All your data is preserved — nothing is lost when a subscription lapses.
-
-### Upgrade Your Plan
-
-You can upgrade from Monthly to Annual or Lifetime at any time:
-
-1. Go to your **[Profile](/docs/account/profile)**
-2. Click **Upgrade** in the Subscription section
-3. Choose your new plan and complete payment
-
-When you upgrade, the remaining value of your current plan is credited toward the new one. Your new billing cycle starts immediately.
+Sign in to the account you used for the purchase and use the same store account. On the plan screen, select **Lifetime** and choose **Restore Purchases** if available. If you paid on the website, check the email on your profile instead.
 
 ## Tips
 
-- The Go Pro page shows real-time prices — no hidden fees or taxes added at checkout
-- Lifetime is a one-time payment with no recurring charges — 1. Assuming you will live longer than 2.4 years.
-- Cancelling auto-renewal doesn't delete anything — you keep full Pro access until the period ends
-- If you run into payment issues, contact [Email Support](mailto:jon.long@zerotohero.ca) and we'll help within 24 hours
+- After checkout, check your profile before retrying a payment.
+- If the plan still looks wrong, open [Support](/docs/faq). Tell the team which payment method you used. Leave out your password and card details.
 ` },
-    { path: 'faq', title: 'faq', category: 'faq', content: `` },
+    { path: 'faq', title: 'Help and common questions', category: 'faq', content: `# Help and common questions
+
+Open **Support** from the account menu. Under **Documentation**, search for a word from the screen you’re using, such as “transcript”, or try **Ask AI** for a question about using the app.
+
+Open an article and use **Table of contents** to find another topic. On a small screen, look for the list icon. Clear your search to see all the articles again.
+
+If you’re just starting, [try your first video](/docs/getting-started).
+
+## Why can’t I tap words?
+
+Sign in, open **Settings**, choose **Display** and turn on **Enable Popup Dictionary**. Try a word in a [note](/docs/reading/reader). If it works there but not in a photo, check the [text in the image](/docs/reading/image-reader).
+
+## Where did my words go?
+
+Check the language at the top and the email on your [Profile](/docs/account/profile). Clear any filters in [Saved Words](/docs/vocab/saved-words). On a phone or tablet, check [Sync Status](/docs/account/settings).
+
+## Why does the transcript stop?
+
+A free account shows the first ten lines of the interactive transcript. If you have Pro, [check your subscription](/docs/account/subscription). If you see no lines at all, try another video with captions.
+
+## Contact the team
+
+1. Sign in and open **Support**. Under **Feedback**, choose **Report a bug** or **Request a feature**.
+2. Fill in **Summary** and **Description**. For a problem, include the steps you tried, what you expected and what happened.
+3. If you see **Add screenshots**, you can attach up to three images. Check them for private information. Review **Included app context** and choose **Send**.
+
+## Tips
+
+- To ask other learners, open **Discord server** from **Support**.
+- If you can’t sign in, use **Email support** from **Support**.
+- Include the language you’re studying and whether you’re using the website, iOS or Android. Never include a password, verification code or payment details.
+` },
+    { path: 'general/chrome-extension', title: 'Chrome Extension', category: 'general', content: `# Chrome Extension
+
+Use the extension in Chrome on your computer to look up words while you watch a video or read a web page. For the installation link, open **Study** and choose **Apps** in Language Player.
+
+## Follow a video
+
+1. Start a video on YouTube, Netflix, Prime Video or Disney+. Open the extension’s side panel with the Language Player icon or **Alt+T**.
+2. Use the language selector at the top. Choose the language you speak and the language of the captions you want to study.
+3. Choose **Subtitles**. Click a line away from the words to replay it. Click a word to see its meaning and hear it.
+4. To compare the two languages, sign in and turn on **Translation** at the bottom of the panel.
+
+If no lines appear, start playback, check that the video has captions in the language you chose and select **Retry** when available. Support for Hulu and Max is experimental.
+
+## Read a page
+
+Open an article in the language you’re studying. If you see two tabs in the side panel, choose the one for translating the page. Sign in and choose two different languages to see translations beside the original page.
+
+Click a word on the page to open its dictionary entry there. Look in the side panel for the translation of the passage. Close the panel to return to ordinary browsing.
+
+## Tips
+
+- Use the account menu in the panel to open **Settings** or **Docs**.
+- Sign in with the same account you use on the web or in the mobile app. Bookmark a word in the extension, then open [Review](/docs/vocab/review) on the web or in the app to practice it.
+` },
+    { path: 'general/dashboard', title: 'Dashboard', category: 'general', content: `# Dashboard
+
+Open **Media** and choose **Dashboard** to continue a video, reopen a book or start a review. Each panel gives you a shortcut for the language you’re studying.
+
+## Continue an activity
+
+- For a live broadcast, select a station in [Live TV](/docs/media/live-tv).
+- In **Continue Watching**, select a thumbnail to return to a video. To find an older one, open [Watch History](/docs/media/watch-history) from the account menu.
+- Choose a cover in **Books** to return to a [book or PDF](/docs/reading/epub). For a photo, look in [Image Reader](/docs/reading/image-reader).
+- Select a note in **Notes** or a recent page in [Web Reader](/docs/reading/web-reader).
+- Check [Review](/docs/vocab/review) for cards to practice or [Study Time](/docs/vocab/study-time) to see how you spent your study time.
+
+If a panel has no recent items, open the activity and try it once. Log in to see items saved to your account.
+
+## Choose which panels appear
+
+1. Choose **Customize** on the dashboard, or open **Settings** and choose **Dashboard**.
+2. Turn on the panels you want to see. Turn off the ones you rarely use.
+3. Return to the dashboard. The panels fit the space on your screen.
+
+These choices apply to every language you study. Hiding a panel keeps your books, words and other saved items.
+
+## Tips
+
+- If you turn everything off, choose **Open Dashboard settings** to bring a panel back.
+- For a reading session, keep **Books**, **Notes** and **Saved Words** visible together.
+` },
     { path: 'general/language-switcher', title: 'Language Switcher', category: 'general', content: `# Language Switcher
 
-Language Player works with a language pair — the language you speak and the language you're learning. Everything in the app is built around this pair: the interface appears in your language, videos and dictionary entries are in your learning language, and translations go between the two.
+Choose the language name at the top of the screen to change what you study or the language you use for menus.
 
-You pick your pair when you first sign up, and you can change it any time from the header.
+## Change one or both languages
 
-## Your Language Pair
+1. Open **I speak** to choose the language for menus and translations. For example, choose **English** if you want to read explanations in English.
+2. Open **I'm learning** to choose what you study. On a small screen, use **Next** to move from the first list to the second.
+3. Search for a language or scroll past **Popular** to see more choices. Select the language, then confirm with the button that names it.
 
-Language Player uses two languages at all times:
+You can study more languages than you can use for menus. If you want to reverse the two languages, choose each one again in the other list. Both must be available in their new roles.
 
-- **L1** — Your native language. This is what the interface, menus, and buttons appear in. It's also the language translations go into.
-- **L2** — The language you're learning. Videos, subtitles, and dictionary results are all in this language.
+## Choose a writing system
 
-For example, if you speak English and you're learning Japanese, your pair is English → Japanese. The interface is in English, videos play in Japanese, and translations go from Japanese to English.
+For **Chinese**, choose **简体 Simplified** or **繁體 Traditional**. To change this later, open **Settings**, then **Display** and look for **Character set**. Enable **Enable Popup Dictionary** if the text controls are hidden.
 
-## First Visit — Onboarding
+## Pick up where you left off
 
-The first time you open Language Player, you'll see the language picker. It has two columns side by side:
+Each language you study has its own level and saved words. When you choose a language without a level, you may see a question about your level. Choose a level or use **Skip**. If you see **Not sure? Test my level**, you can take a [vocabulary test](/docs/vocab/level-test).
 
-- **Left column** — **I speak**. Pick the language you're most comfortable with. This becomes your L1.
-- **Right column** — **I'm learning**. Pick the language you want to learn. This becomes your L2.
-
-Each column has a search bar at the top. Start typing to find your language, or scroll through the list. Popular languages are shown first, followed by all available languages in alphabetical order.
-
-Click a language to select it. Your choice is highlighted — blue for L1, orange for L2. Once you've picked both, a **Continue** button appears at the bottom. Click it to start using Language Player with your chosen pair.
-
-### Chinese Script Choice
-
-If you pick Chinese as your L2, a script toggle appears between the two columns after you select it. Choose between:
-
-- **简体 Simplified** — Characters used in mainland China and Singapore
-- **繁體 Traditional** — Characters used in Taiwan, Hong Kong, and Macau
-
-You can change this preference later in [Settings](/docs/general/settings), under the **Character set** option in the Display tab.
-
-## Changing Languages — The Header Switcher
-
-Once you're past onboarding, your current language pair is shown in the header at the top of every page. It looks like two language labels with a swap button between them.
-
-Click either language label to open a dropdown. The dropdown has a search bar and a scrollable list — same Popular and All Languages sections as the onboarding page. Click a new language to switch. The page reloads with your new pair, and everything updates: the interface language, the videos shown, the dictionary, and your saved words.
-
-### Swapping Languages
-
-Between the two language labels there's a swap button (two arrows, ↔). Click it to flip your pair — your L1 becomes your L2, and your L2 becomes your L1. This only works if your L2 is also available as an interface language (one of the 31 supported UI languages). If it isn't, the button has no effect.
-
-Swapping is useful when you want to see the app from the other perspective — for example, if you're a Japanese speaker learning English, swap to see the interface in Japanese and dictionary entries in English.
-
-## What Changes When You Switch
-
-Changing your language pair affects almost everything in the app:
-
-| What changes | Details |
-|---|---|
-| **Interface language** | All menus, buttons, and labels switch to your new L1 |
-| **Videos** | Explore, TV Shows, and Live TV show content in your new L2 |
-| **Dictionary** | The dictionary switches to your new L2 ↔ L1 pair. Definitions appear in your new L1 |
-| **Saved words** | Vocabulary lists are per-language. Switching to a different L2 shows that language's saved words |
-| **Settings** | Per-language settings (like phonetics and voice) change to match your new L2 |
-| **Search** | Video search and dictionary search target your new L2 |
-
-Your watch history, saved words, and settings are all saved per language — nothing is lost when you switch.
-
-## Searching for Languages
-
-Both the onboarding picker and the header dropdown have a search bar. Type to filter the language list instantly. The search matches against:
-
-- The language's name in its own script (e.g., 日本語, Español)
-- The localized name in your current interface language
-- The English name
-- The ISO language code (e.g., \`ja\`, \`es\`, \`zh\`)
-
-Clear the search to see the full list again with Popular languages at the top.
+When you change study languages on a page like **Explore**, you can keep browsing in the other language. If you have a specific video or word open, the app can take you back to [Dashboard](/docs/general/dashboard).
 
 ## Tips
 
-- Pick your **actual strongest language** as L1, not the one you're "supposed" to speak. Accurate translations depend on it.
-- Use the swap button to check how the app looks in your L2 — it's a quick way to test your reading comprehension.
-- If you're learning multiple languages, switch between them from the header. Your progress for each is kept separate.
-- The script toggle for Chinese remembers your choice, so you only need to set it once.
-- Your last-used language pair is saved in your browser. Next time you visit, you'll go straight to your content — no need to pick again.` },
+- To change only the translation language, change **I speak** and keep the same choice under **I'm learning**.
+- If your saved words look unfamiliar, check the language name at the top before you start saving words again.
+` },
     { path: 'general/settings', title: 'Settings', category: 'general', content: `# Settings
 
-Settings controls how Language Player looks and behaves while you're learning. Open it from your profile menu. Settings are organized into four tabs — Display, Playback, Speech, and Review.
+Sign in, open the account menu and choose **Settings**. Search for a setting or choose a section. Try searching for “gloss” to find ways to show word meanings.
 
-Your settings save automatically. They sync across devices when you're signed in.
+## Make text easier to read
 
-## Display
+Open **Display**. Under **Theme**, choose **Light** or **Dark**. Choose **System** to follow your device. Turn on **Show Translation** to see a translation below each caption when available.
 
-Everything that affects how text and subtitles look on screen.
+Turn on **Enable Popup Dictionary** to look up words and see the text controls. Use **Preview** to try **Font**, **Text Size**, **Translation Size** and **Line Spacing**. These controls affect text you study. Use **Translation Size** if you only want to change the size of the translation.
 
-### Theme
+### Show pronunciation guides
 
-Pick Light, Dark, or System. System follows your device's appearance setting and switches automatically.
+Where available, use **Show Phonetics** to choose **On top of word**, **Replacing word** or **Off**. With guides above words, use **Show for** to choose **All Words** or **Hard Words Only**. Your [level](/docs/account/profile) helps determine which words count as hard.
 
-### Translation
+- For Chinese and Classical Chinese, look for pinyin above characters. For Cantonese, look for Jyutping.
+- For Japanese, look for small hiragana above kanji. Words written entirely in kana don’t need a guide.
+- For Korean, Thai and some other languages, you can see a reading in Latin letters above a word.
 
-Show Translation adds a line in your language below each subtitle. Turn it off for immersion, on for comprehension. You can also toggle this from the video player with the Translation pill button.
+Some words have no reading. Languages written in the Latin alphabet, such as Spanish, don’t show these guides.
 
-### Popup Dictionary
+### Show meanings or test yourself
 
-When enabled, tap any word to see its definition, pronunciation, and example sentences. The popup also lets you save words to your [vocabulary list](/docs/vocab/saved-words). When disabled, tapping a word does nothing.
+- **Show Quick Gloss** adds short meanings above saved words. For PDFs, use **Quick Gloss on PDFs** to choose a meaning or, when available, a pronunciation guide. Adjust **Quick Gloss Offset** or **PDF Underline Offset** if marks overlap text.
+- **Show Interlinear Gloss** puts a definition below each word where available. In the mobile app, turn this off before changing **Show Quick Gloss**.
+- **Quiz Mode** hides saved words. Read the sentence, guess the missing word, then select the blank to reveal it.
 
-A live preview below the toggle shows how your text will look — you can adjust font, size, and phonetics and see the result immediately.
+Depending on the language, you may also see **Character set** for Chinese, **Show Hanja** for Korean or **Show Hán Tự** for Vietnamese.
 
-### Text Appearance
+## Follow a video
 
-**Font** — Default uses your browser's standard font. Serif adds small decorative strokes to characters. Sans-serif uses clean, modern letterforms.
+Open **Playback**. Under **Captions are displayed as**, choose **Transcript** for a scrollable list or **Subtitles** to focus on the current caption. With **Transcript**, you can turn on **Smooth Scroll**.
 
-**Text Size** — A slider from smallest to largest. Changes font size everywhere in the app — subtitles, transcripts, and [dictionary](/docs/vocab/dictionary) entries.
+Try **Karaoke Mode** to follow the words as the line plays. Turn on **Auto-Pause** to stop after each line. To change playback speed, use the [video player](/docs/media/video-player).
 
-### Phonetics
+## Choose a voice
 
-Phonetics are small pronunciation guides that appear above words. They help when the writing system doesn't tell you how a word sounds — pinyin above Chinese characters, for example, or furigana above Japanese kanji.
+Open **Speech**. Adjust the speed and select a **Pronunciation Voice** or leave it on **Auto (best available)**. Play the sample to hear your choice. The voices you can select depend on your device and language.
 
-You'll see them for languages that don't use the Latin alphabet:
+## Plan your practice
 
-- **Chinese** — pinyin above each character. This includes Traditional Chinese and Literary Chinese.
-- **Cantonese** — jyutping above each character.
-- **Japanese** — furigana above the kanji. Kana are left as they are.
-- **Korean, Thai, and other languages written in their own script** — a reading in the Latin alphabet above each word, where one is available.
-
-Languages that use the Latin alphabet, like French, Spanish, or Vietnamese, don't show pronunciation guides. The letters are already readable, so there's nothing to add.
-
-**Show Phonetics** has three options:
-- **On top of word** — the pronunciation sits above each word
-- **Replacing word** — the pronunciation replaces the original script entirely
-- **Off** — no phonetics at all
-
-When "On top of word" is selected, a second control appears: **Show For**. Choose **All Words** to annotate everything, or **Hard Words Only** to only show phonetics on words above your proficiency level. You can set your proficiency level on your [profile page](/profile).
-
-### Word-Level Display
-
-**Show Quick Gloss** shows a short translation above words you've saved to your vocabulary list. It's a quick reminder of what the word means without opening the full dictionary.
-
-**Show Interlinear Gloss** shows the first dictionary definition below every word in the text. Unlike Show Quick Gloss (saved words only), this applies to all words.
-
-**Character set** is for Chinese learners — choose between Simplified and Traditional characters. For Korean, there's a **Show Hanja** toggle that displays Chinese characters alongside Hangul. For Vietnamese, **Show Hán Tự** adds the original Chinese-based characters.
-
-### Interaction
-
-**Quiz Mode** hides saved words in the text and replaces them with blanks. Tap a blank to reveal the word. It's a self-testing tool — see if you can recall a word by reading the surrounding sentence, then tap to check.
-
-## Playback
-
-Settings for how videos play and how subtitles behave.
-
-### Captions
-
-**Transcript Mode** shows the full interactive transcript of a video as a scrollable page, instead of syncing one subtitle line at a time to the video. Use it to read ahead, jump to specific lines, or study the entire dialogue at once.
-
-**Smooth Scroll** keeps the active subtitle line centered in the transcript panel as the video plays. The transcript scrolls gently to follow along.
-
-**Karaoke Mode** highlights each word in the current subtitle as it's spoken. The highlight moves word by word, matching the audio.
-
-### Auto-Pause
-
-Pauses the video after each subtitle line finishes. Useful when you want time to read, look up words, and process what you heard before moving on.
-
-### Collapse Video
-
-Collapses the video player to a compact mini-player when you scroll through the transcript. Gives you more room to read while keeping the video visible.
-
-## Speech
-
-Choose the text-to-speech voice used when you play word pronunciations. You can pick a voice for your target language, adjust the speech rate, and test it before saving. See [Pronunciation Voice](/docs/vocab/dictionary#pronunciation) for more on how pronunciation works in the dictionary.
-
-## Review
-
-Settings for your spaced repetition practice.
-
-**New cards per day** sets the maximum number of new vocabulary cards introduced each day. Lower numbers mean fewer new words but more manageable daily sessions. Higher numbers ramp you up faster but increase your daily workload. The default is 20.
-
-See [Saved Words & Review](/docs/vocab/saved-words) for how the review system works.
+- **Review** controls **New cards per day** and **Next day starts at**. See [how to schedule reviews](/docs/vocab/review).
+- **Subtitles Search** lets Pro members expand [video examples](/docs/media/subs-search) from up to 50 matches to 500.
+- **Dashboard** lets you [choose which panels appear](/docs/general/dashboard) for all your languages.
 
 ## Tips
 
-- Toggle Translation on and off from the video player itself — no need to open Settings every time
-- If you find yourself looking up every word, try **Hard Words Only** for phonetics to reduce visual clutter
-- Quiz Mode is most effective with shorter texts — start with a paragraph, not a full article
-- Your per-language settings (phonetics, character set, voice) travel with you when you switch between language pairs
+- Set the language you want to practice before changing its voice or pronunciation guides.
+- In the mobile app, look for **Offline Dictionaries**, **Offline Mode** and **Sync Status** to [prepare for offline study](/docs/account/settings). If you see **Analytics**, use it to choose whether to share optional usage information.
 ` },
     { path: 'getting-started', title: 'Getting Started', category: 'getting-started', content: `# Getting Started
 
-Welcome to Language Player — learn any language by watching real videos with interactive subtitles. Click any word to see its definition, save it to your vocabulary, and let the app schedule reviews so you never forget.
+Try learning one word from a video. You can hear it in a sentence, check its meaning and come back to it tomorrow.
 
-This guide walks you through everything from creating an account to watching your first video.
+## Choose your languages
 
-## Create a Free Account
+1. Under **I speak**, choose the language you want for menus and translations.
+2. Under **I'm learning**, choose the language you want to study. Confirm with the button that names that language.
+3. If the app asks for your level, choose the closest match. You can also use **Skip** and set it later in [Profile](/docs/account/profile).
 
-You can browse Language Player without an account, but signing up lets you save words, track your watch history, and sync your progress across devices.
+On a small screen, open the menu to find **Media**, **Reading** and **Study**. On a wider screen, look for them in the top bar.
 
-1. Click **Sign up** in the top-right corner
-2. Enter your email and a password
-3. Check your inbox for a verification code — enter it to confirm your email
-4. You're in! Your account is free and stays free
+## Watch and save a word
 
-A Free Account gives you access to 600,000+ videos across 110+ languages, the full dictionary, and spaced repetition review. See [Subscription](/docs/account/subscription) for what's included and how to upgrade if you want more.
+1. Open **Media** and choose [Explore](/docs/media/explore). Pick a short video about something you know.
+2. Play it until you hear a word you want to remember. Pause and select the word in the captions.
+3. Read the definition in the [popup dictionary](/docs/vocab/popup-dictionary). To save the word, [log in](/docs/account/login) or [create an account](/docs/account/registration), then select the bookmark beside the definition.
+4. Play the sentence again. Can you hear where the word starts and ends?
 
-## Choose Your Languages
+Open the account menu and choose [Saved Words](/docs/vocab/saved-words) to find the word again. To practice, open **Study** and choose [Review](/docs/vocab/review).
 
-Language Player works with a **language pair** — your native language (L1) and the language you're learning (L2). Pick both to get started.
+## Try something else
 
-### First Time
-
-When you sign up, you'll see the language selection page with two columns:
-
-- **Left column** — Choose your languages to get started (your native language). This sets the app's interface language.
-- **Right column** — your target language (the one you want to learn).
-
-Type to search. You can search by the language's **native name**, its **English name**, or its **ISO code**. For example, to find Japanese, you can type \`日本語\`, \`Japanese\`, or \`ja\`.
-
-If you're learning Chinese, a toggle appears below the search bar to switch between Simplified and Traditional characters.
-
-Click a language in each column, then click **Start Learning** at the bottom. Your choices are saved in the URL and remembered across sessions.
-
-### Switching Later
-
-You can change either language at any time from the header. Click the language name in the top bar to open a dropdown, or use the **swap button** between the two language labels to flip your pair (L1 ↔ L2). See [[?title.language_switcher]](/docs/general/language-switcher) for all the ways to switch.
-
-## Watch Your First Video
-
-The fastest way to get started:
-
-1. Go to **Explore** from the sidebar or navigation menu
-2. You'll see a grid of video cards — each one has a thumbnail, a difficulty badge (like CEFR A1 or HSK 3), and a view count
-3. Use the **level filter pills** at the top to find videos at your proficiency level
-4. Click any video to open the [Reading](/docs/media/video-player)
-
-The video player shows interactive subtitles beside the video. Every word is clickable — tap a word to see its definition, pronunciation, and a bookmark button to save it to your vocabulary list. Translations appear below each subtitle line in your native language.
-
-See [Explore](/docs/media/explore) for details on filtering, channel subscriptions, and difficulty scoring.
-
-## What You Can Do
-
-Language Player has more than just videos. Here's what's available:
-
-| Feature | What it does | Where |
-|---|---|---|
-| **Interactive video player** | Watch with dual subtitles and clickable words | [Explore](/docs/media/explore) → click any video |
-| **Dictionary** | Look up any word, see conjugations, get AI explanations | **Vocab** → [Dictionary](/docs/vocab/dictionary) |
-| **Saved Words** | Build your personal vocabulary list | Click the bookmark icon on any word |
-| **Review** | Spaced repetition flashcards for your saved words | **Vocab** → [Review](/docs/vocab/review) |
-| **Reader** | Paste or write text, read with interactive word lookup | **Reading** → [Reader](/docs/reading/reader) |
-| **TV Shows** | Browse TV series with full episode queues | **Notes** → [TV Shows](/docs/media/tv-shows) |
-| **Live TV** | Stream live broadcasts in your target language | [Live TV](/docs/media/live-tv) |
-| **Music & Entertainment** | Music videos and entertainment content | [Music & Entertainment](/docs/media/music) |
-| **Search** | Find videos by title or paste any YouTube URL | [Search](/docs/media/search) |
-
-## Build Your Vocabulary
-
-As you watch, click unfamiliar words and click the bookmark icon to save them. Over time, you'll build a personal vocabulary list organized by the date you saved each word.
-
-Your saved words feed into the [Review](/docs/vocab/review) system — the app schedules flashcards so you review each word just before you'd forget it. Each card shows the original sentence where you found the word, so you're always learning in context.
-
-See [Popup Dictionary](/docs/vocab/popup-dictionary) for how word lookup works, and [Saved Words](/docs/vocab/saved-words) for managing your vocabulary list.
-
-## Free vs Pro
-
-Language Player is free to use. The Pro upgrade unlocks:
-
-- Full interactive transcripts with translation (free accounts see the first 10 lines)
-- Hundreds of video examples per word (free accounts see 2)
-- AI-powered word explanations
-- Priority support
-
-Plans start at US\$10/mo with a 14-day money-back guarantee. Questions?. See [Subscription](/docs/account/subscription) for all plans, payment methods, and what's included.
-
-## Customize Your Experience
-
-Open [Settings](/docs/general/settings) from your profile menu to adjust:
-
-- **Display** — Theme, translation toggle, pronunciation guides (pinyin, furigana, romanization), font size, character set
-- **Playback** — Playback speed, auto-pause, karaoke animation, smooth scrolling
-- **Speech** — Text-to-speech voice and rate for word pronunciation
-- **Review** — How many new vocabulary cards to introduce per day (default: 20)
-
-Settings save automatically and sync across your devices when you're signed in.
+- Have a paragraph you want to understand? Open [Notes Reader](/docs/reading/reader) under **Reading** and paste it in.
+- Want to look up a word you heard? Open [Dictionary](/docs/vocab/dictionary) under **Study**.
+- Looking for a place to start tomorrow? Open [Dashboard](/docs/general/dashboard) under **Media** to see your recent activities.
+- Watching a video on another site? Use the [Chrome Extension](/docs/general/chrome-extension) on your computer.
 
 ## Tips
 
-- **Click everything.** Words in subtitles, words in the dictionary, words in your saved list — they're all interactive.
-- **Set your proficiency level** on your [Profile](/docs/account/profile) so Explore starts with the right level filter.
-- **Save words as you watch**, not after. The bookmark button is one click and keeps you in the flow.
-- **Use keyboard shortcuts** in the video player — Space for play/pause, ←/→ to jump between subtitle lines, R to rewind 2 seconds.
-- **Switch languages anytime** from the header. Your settings, saved words, and watch history are tracked per language pair.
-- **Read the docs** — each feature page ends with a Tips section that covers shortcuts and workflows you might miss otherwise.
+- Choose the language name at the top to [change languages](/docs/general/language-switcher).
+- If tapping a word does nothing, check **Enable Popup Dictionary** in [Settings](/docs/general/settings).
+- If you can read only the start of a transcript, check [what your plan includes](/docs/account/subscription).
+` },
+    { path: 'media/channels', title: 'Channels', category: 'media', content: `# Channels
+
+If you like a presenter, open the channel to find more videos from the same source.
+
+## Find a channel
+
+1. Open **Media** and choose **Channels**.
+2. Type part of the channel name. Use **Filters** to narrow the list by **Category** or **Locale** when available.
+3. Select a channel, then a video. To follow the channel, open its three-dot menu and choose **Subscribe**.
+
+The filters here apply to the channel directory. You can keep a different set of filters in [Explore](/docs/media/explore).
+
+## Change your choices
+
+Open the account menu and choose **My Channels**.
+
+- Under **Subscribed**, open a channel to watch its videos. Use **Unsubscribe** in the channel menu to stop following it.
+- Under **Not Interested**, find a channel you hid and choose **Remove Not Interested** from its menu to allow it in recommendations again.
+
+## Tips
+
+- If you want to see more from a video you’re watching, look for the channel name in the video details.
+- To keep just one video, [add it to a playlist](/docs/media/playlists).
 ` },
     { path: 'media/explore', title: 'Explore', category: 'media', content: `# Explore
 
-Discover videos in your target language, matched to your level.
+Open **Media** and choose **Explore** to browse videos in the language you’re studying. Select a thumbnail to [watch with captions](/docs/media/video-player).
 
-## How It Works
+## Find a comfortable level
 
-The Explore page shows recommended videos for your language pair. Each video is sourced from YouTube and selected for language learning. By default the feed includes music and entertainment content; use the **Exclude music & entertainment** toggle below the pills if you'd rather see only other kinds of videos.
+Select a level above the videos. Try one level lower if you’re pausing at every sentence. **All** removes the level restriction. **Kids** shows videos made for children across levels.
 
-Videos are sorted by popularity and filtered by difficulty when you select a level. The recommendation engine learns from your watch history, so videos you've already watched won't appear again.
+Your [profile level](/docs/account/profile) helps set the starting choice. You can try a different level here without changing your profile.
 
-## Level Filter
+## Choose a topic or region
 
-The pills at the top let you filter by proficiency level. The labels adapt to your target language:
+1. Open **Filters**. Use **Category** to choose a topic and **Locale** to narrow the region when available.
+2. To leave out music and entertainment across topics, choose **All categories** and turn on **Exclude music & entertainment**. Choosing a specific category disables this switch.
+3. If you get no results, try **All Locales**, then **All categories**. Check the level and music switch too.
 
-| L2 | Pills show |
-|---|---|
-| Chinese | HSK 1 → HSK 7-9 |
-| Japanese | JLPT Pre-N5 → N1 |
-| Korean | TOPIK Pre-1 → 6 |
-| English | IELTS 1 → 9 |
-| Others | CEFR Pre-A1 → C2 |
+The app remembers these choices for the language you’re studying. Closing the filter panel leaves your choices in effect.
 
-Click a pill to filter videos at that level. Click **All** to see videos at every level. Click **Kids** to see recommended kids videos across all levels — the Kids pill and the level pills are mutually exclusive, so picking one clears the other. Kids videos are only shown when the Kids pill is selected; the default feed excludes them. The filter remembers your choice as you browse, and resets to your saved proficiency level when you return.
+## Choose channels to follow
 
-## Video Cards
-
-Each card shows a color-coded **level badge** in the top-left corner. See [How Difficulty Is Calculated](#how-difficulty-is-calculated) for how these levels are determined.
-
-Click any card to open the video player. When you return to Explore, your place in the list is preserved exactly where you left it.
-
-### Channel Actions
-
-Each video card has a **…** menu in the top-right corner with two options:
-
-- **Subscribe** — Videos from this channel will appear first in your recommendations. About 25% of each page is reserved for subscribed channels, so you'll always see their newest content near the top. This is useful for channels you want to follow regularly — news outlets, educational creators, or your favorite vloggers.
-
-- **Not interested** — Videos from this channel will be hidden from your recommendations entirely. This is useful for channels that consistently show up but aren't a good fit — maybe the content is too advanced, too easy, or just not relevant to your learning goals.
-
-Your channel preferences are saved per language, so subscribing to a Japanese news channel won't affect your Korean recommendations. You can manage all your subscriptions and hidden channels from your profile.
-
-## How Difficulty Is Calculated
-
-Every video is assigned a difficulty score based on the frequency of words in its subtitles. The system uses per-language Zipf frequency lists — large tables that rank how common each word is in real-world text. A word like "the" has a high frequency (common), while "sesquipedalian" has a low frequency (rare).
-
-The scores are bucketed into 7 levels using exponential thresholds: the top 1/127 most frequent words are level 1, the next 2/127 are level 2, the next 4/127 are level 3, and so on — doubling each step. Level 7 covers the rarest 64/127 of words.
-
-Because word frequency distributions differ between languages, the thresholds are **language-specific**. A difficulty score of 0.008 in Japanese maps to JLPT N1 (level 6), while the same score in Korean maps to TOPIK 3 (level 4). The frontend fetches these thresholds once from the backend and uses them to label every video card.
-
-Your channel preferences are saved per language, so subscribing to a Japanese news channel won't affect your Korean recommendations. You can manage all your subscriptions and hidden channels from your profile.
+Open the three-dot menu on a video. Choose **Subscribe** to follow the channel in Language Player, or **Not Interested** to hide that channel from recommendations. Manage both lists in [My Channels](/docs/media/channels).
 
 ## Tips
 
-- Set your proficiency level on your [profile page](/docs/account/profile) so Explore starts with the right filter
-- Switch levels to find easier or harder content — switching back is instant
-- Toggle **Exclude music & entertainment** to keep music and entertainment videos out of the feed
-- Your watch history is private and only used to avoid showing the same video twice
+- To find a specific title or topic tag, use [Search](/docs/media/search).
+- To keep a video for later, choose **Add to Playlist** in its menu and [pick a list](/docs/media/playlists).
 ` },
     { path: 'media/live-tv', title: 'Live TV', category: 'media', content: `# Live TV
 
-watch live television broadcasts in your target language. No subtitles, no dubbing — just real TV as it airs.
+Open **Media** and choose **Live TV** to listen to a live broadcast in the language you study. The available stations depend on the language.
 
-## How It Works
+## Tune in
 
-Language Player streams live broadcasts from free-to-air channels around the world. The video player uses HLS streaming, which works in all modern browsers. Pick a channel from the list on the right and it starts playing immediately.
+1. Choose a country or category to narrow the station list. In the mobile app, you can also search by channel name.
+2. Select a station to open the stream. Use the player controls to start playback or turn on sound if needed.
+3. Select another station to change channels.
 
-Channels are tested automatically every few hours. Dead channels or streams that time out are removed from the list, so you only see channels that are actually broadcasting right now.
+Live streams don’t have the interactive transcript you see on recorded videos. To pause on a sentence and look up its words, choose a captioned video in [Explore](/docs/media/explore).
 
-## Browsing Channels
+## If a stream won’t play
 
-The channel list shows every available channel for your target language, sorted by connection speed. The fastest channels appear at the top.
-
-Use the dropdowns at the top of the list to narrow things down:
-
-- **Country** — filter by the channel's country of origin
-- **Category** — filter by content type (News, Entertainment, Music, Sports, etc.)
-
-Each channel shows a signal indicator. Green means a fast connection to that channel's server. Yellow and orange mean moderate latency. A grey crossed-out icon means the channel couldn't be reached during the last check and has been removed.
-
-Click any channel to switch to it. The URL updates automatically, so you can bookmark or share a link to a specific channel.
+Check your connection. In the mobile app, make sure **Offline Mode** is off. A station can go offline even if it still appears in the list. Try a second station to check whether the problem affects just one stream.
 
 ## Tips
 
-- News channels tend to have the most reliable, lowest-latency streams
-- If a stream stops working, refreshing the page will re-fetch the channel list with fresh health checks
-- Live TV is pure immersion — there are no subtitles or translations. Use the [Video Player](/docs/media/video-player) if you want interactive captions
-- Try channels from different countries that speak the same language (e.g., France, Belgium, and Switzerland for French) to hear different accents and vocabulary
+- Choose **All Countries** and **All Categories** to widen the list. Clear any search text too.
+- In the [dashboard](/docs/general/dashboard) preview, choose a station logo to change the stream. Use the sound control to hear the muted preview.
+` },
+    { path: 'media/local-media', title: 'Local Media', category: 'media', content: `# Local Media
+
+Open your own video or audio file and follow it with a matching subtitle file. For example, you can listen to a recorded interview and stop at each line to check a word.
+
+## Open the recording
+
+1. Choose the language spoken in the recording at the top of the screen.
+2. Open **Media**, then **Local Media**.
+3. Choose **Browse** and select a video or audio file. On the web you can also drag the file onto the page.
+4. Start playback. If the file won’t play, try a format your device supports, such as an MP4 video or MP3 audio file.
+
+## Add subtitles
+
+Use the caption button beside the file name to choose an SRT or WebVTT file. Look for a file ending in \`.srt\` or \`.vtt\`. The app uses the times in that file to match the lines to the recording.
+
+Select a line to jump to it. On the web, you can also select a word to open the [popup dictionary](/docs/vocab/popup-dictionary). In the mobile app, tapping anywhere on the line moves playback. To check a word there, type it in [Dictionary](/docs/vocab/dictionary).
+
+## Move through the recording
+
+Use the previous and next controls to move between lines. In the mobile app, tap the progress bar to jump farther. Without a caption file, you can still play the recording.
+
+## Tips
+
+- If the words sound right but the timing is off, check that the subtitles match the same cut of the recording.
+- If your browser asks for permission to reopen a file, grant access to the recording you want to study.
+- Keep the original files. If you move to another device or the app can no longer open the file, choose it again.
+` },
+    { path: 'media/playlists', title: 'Playlists', category: 'media', content: `# Playlists
+
+Sign in to keep videos for later. Use the heart for a quick favorite or make separate playlists for topics like travel and cooking.
+
+## Add a video
+
+1. Open the three-dot menu on a video card or use the playlist control in the player. Choose **Add to Playlist**.
+2. Select the lists you want. To start one, choose **New Playlist** and enter a name.
+3. Choose **Add**. Open the account menu and choose **Playlists** to find it.
+
+You can also start with an empty list. On the playlists page, choose **New Playlist**, enter a name and choose **Create**.
+
+## Manage a list
+
+Open a playlist and select a video to play it. Choose **Rename Playlist** to change the name, then **Save**. To take out one video, choose **Remove from playlist** and confirm. **Delete Playlist** removes the whole list after confirmation.
+
+## Keep favorites
+
+Use the heart in the player when available. Find those videos under **Liked Videos** in the account menu. To remove a favorite, select the filled heart again.
+
+## Tips
+
+- To find a video you forgot to save, check [Watch History](/docs/media/watch-history).
+- If the heart is unavailable, check that you’re signed in. A link you imported may open a video outside the library.
 ` },
     { path: 'media/search', title: 'Search', category: 'media', content: `# Search
 
-Find videos and channels in your target language, or jump straight to any YouTube video.
+Choose the magnifying glass in the top bar to find a video by title, browse a topic or open a YouTube link. The search uses the language you’re studying.
 
-## What You Can Do
+## Search for a title
 
-The search page is the fastest way to find content in your target language (L2). You can:
+Enter a few words from the title and choose **Search**. For example, when studying Spanish, try \`receta de pan\` to find bread recipes. Select a thumbnail to watch.
 
-- **Search... title** — Type what you want to watch and get matching videos
-- **Open any YouTube video** — Paste a YouTube URL to watch it instantly with interactive subtitles
-- **Search by tag** — Start your search with \`#\` to find videos tagged with a topic
-- **browse popular tags** — Explore trending topics in your target language
+If you remember a line someone said but don’t know the title, try [searching subtitles](/docs/media/subs-search).
 
-## How to Search
+## Browse tags
 
-Type a keyword into the search bar and click **Search... Language Player looks through all available videos and returns matches by title. You'll see video cards with thumbnails, titles, difficulty levels, and view counts.
+Choose a topic under **Tags**. Use **Show more** to see additional tags. You can also type a tag starting with \`#\`, such as \`#news\`.
 
-Search... your target language for the best results. For example, if you're learning Japanese, search \`料理\` (cooking) instead of "cooking."
+Searching for \`news\` looks in video titles. Searching for \`#news\` looks for that tag. A tag in a video’s details also takes you to videos with that tag.
 
-Put a \`#\` in front of your search to look at tags instead of titles. For example, \`#news\` finds videos tagged news, while \`news\` searches the words in video titles.
+## Open a video link
 
-The search updates the page URL, so you can bookmark or share your search results.
+1. Copy a YouTube video link and paste it into the search field. A regular watch link or a short \`youtu.be\` link works.
+2. When the button changes to **Import**, select it to open the [video player](/docs/media/video-player).
 
-## Opening Any YouTube Video
-
-You don't need to search for a video that's already in our database. You can paste **any YouTube URL** directly into the search bar and Language Player will open it with full interactive subtitles and dictionary lookup.
-
-Paste any of these:
-
-- A full YouTube URL: \`https://www.youtube.com/watch?v=dQw4w9WgXcQ\`
-- A short YouTube link: \`https://youtu.be/dQw4w9WgXcQ\`
-- An embedded link: \`https://www.youtube.com/embed/dQw4w9WgXcQ\`
-
-As soon as Language Player recognizes a YouTube link, it takes you straight to the watch page where you can see the video with synced subtitles, click any word for its definition, and save words to your vocabulary list.
-
-See [watch Page](/docs/media/watch) for details on the video player.
-
-## popular tags
-
-When you first open the search page, you'll see a tag cloud of popular topics in your target language. These tags come from the videos themselves, so they reflect how creators actually label their content. Click any tag to see every video with that tag — a great way to find content when you're not sure what to look for.
-
-Clicking a tag puts a \`#\` in front of it in the search field, like \`#ニュース\`. That \`#\` is what tells Language Player to match tags instead of titles. You can type tags yourself the same way. The tag lands in the page URL, so you can bookmark or share a tag search just like any other search.
-
-tags vary by language. A Japanese learner might see \`ニュース\` (news), \`アニメ\` (anime), and \`料理\` (cooking), while a Spanish learner might see \`música\`, \`noticias\`, and \`cocina\`.
-
-## Search Results
-
-Each result shows a video card with:
-
-- **Thumbnail** — A preview image from the video
-- **title** — The video title in your target language
-- **Difficulty** — CEFR level or equivalent (A1–C2, JLPT N5–N1, HSK 1–6)
-- **View count** — How many times the video has been watched on YouTube
-
-Click any video to open it in the watch page with interactive dual subtitles.
+Some videos can’t play outside YouTube. A playable video may still have no captions in the language you selected.
 
 ## Tips
 
-- Use **target language keywords** — you'll get more relevant results than searching in your native language
-- **Paste YouTube links** instead of searching when you already know which video you want to watch — it's faster and works for any video on YouTube
-- browse **popular tags** when you want inspiration — they're a window into what other learners are watching
-- The search bar **detects YouTube URLs in real time**, so you don't even need to press Enter
-
+- If **Import** doesn’t appear, check that you pasted a link to one video without any extra text.
+- To look for a creator by name, open [Channels](/docs/media/channels). For a series, try [TV Shows](/docs/media/tv-shows).
 ` },
-    { path: 'media/subs-search', title: 'Subtitle Search', category: 'media', content: `# Subtitle Search
+    { path: 'media/subs-search', title: 'Subtitles Search', category: 'media', content: `# Subtitles Search
 
-Search for any word or phrase across millions of video subtitles. See how native speakers actually use it — in context, with timestamps, ready to watch.
+Find videos by the words people say. Start with a [dictionary entry](/docs/vocab/dictionary) and choose **Examples from Videos**, or choose **Videos** in the popup. To find a video by title instead, use [Search](/docs/media/search).
 
-## How It Works
+## Pick a word form
 
-Type a word or phrase in your target language, and Language Player searches every subtitle line in its video database. Results show you exactly where that word appears, in which video, and at what moment.
+When a word has several forms, start with **All forms**. To focus on one, open the checklist beside it. In **Forms to include**, pick the forms you want and choose **Apply**. For example, you could focus on “went” instead of searching for every form of “go”.
 
-You can access subtitle search in two ways:
+Choose **All forms** to broaden the search again. If you don’t see a checklist, the entry may have only one searchable form.
 
-- **From a dictionary entry** — open the **Examples from Videos** tab on any dictionary entry page. It searches for the headword across all subtitles automatically.
-- **From the explore page** — use the search bar on the Explore page to find words or phrases in video subtitles.
+## Narrow the results
 
-## Understanding the Results
+1. Choose **Advanced**.
+2. To supply your own words, enter them under **Search terms**, separated by commas. These replace the dictionary forms. Clear this field to use the forms again.
+3. Under **Exclude terms**, enter words you want to leave out. Separate them with commas.
+4. Use **Shows to include** or **Categories to include** to limit where you look. Choose **Apply**.
 
-Each result shows:
-
-- **The subtitle line** containing your search term, with the matching word or phrase highlighted.
-- **The video title** — click it to open that video.
-- **A timestamp link** — click it to jump directly to the moment the line is spoken. The video starts playing from that exact subtitle line.
-
-Results are grouped by video. If a word appears multiple times in the same video, each occurrence gets its own result line. This way you can compare different contexts for the same word in the same video.
-
-## Exact vs. Partial Matching
-
-By default, the search matches inflected and conjugated forms of your word. For example, searching for "食べる" (to eat) also finds "食べた" (ate), "食べます" (eat, polite), and other forms.
-
-Toggle **Exact Match** to restrict results to the exact form you typed. This is useful when you want to see how a specific conjugation or tense is used, rather than all forms of the word.
+Use **Reset** in the advanced options to start over. Select a result to [play the matching line](/docs/vocab/subs-search).
 
 ## Tips
 
-- **Use it to verify usage** — before using a new word yourself, check how native speakers use it in real conversations.
-- **Jump between examples** — click different timestamps for the same word to hear it in different contexts, accents, and speaking speeds.
-- **Combine with saved words** — save a word from the dictionary, then use the Examples tab to find videos where you can hear it in action.
+- If nothing matches, check whether you’ve deselected every show or category. Try **Select all**.
+- A free account shows up to five matches. With Pro, open **Settings**, choose **Subtitles Search** and turn on **Expand subtitles search results to 500 hits** for up to 500 instead of 50. A larger search may take longer.
 ` },
     { path: 'media/tv-shows', title: 'TV Shows', category: 'media', content: `# TV Shows
 
-Browse TV series in your target language and watch full episodes with interactive dual subtitles.
+Open **Media** and choose **TV Shows** to find a series and watch the available episodes together.
 
-## How It Works
+## Find a show
 
-The TV Shows page lists every TV series available in your target language. Each show is a card with a cover image, the show's title, release year, and country of origin. Click any show to see its episodes.
+1. Type part of the show’s title or browse the covers.
+2. Choose **Sort by Views** for popular shows or **Sort by Title** to browse by name.
+3. If a region filter appears, choose a region to narrow the list. Clear the search and region choice if a show is missing.
 
-Episodes are organized by series and numbered in order. Click any episode to open it in the [Video Player](/docs/media/video-player) — every episode gets interactive subtitles and dictionary lookup, just like any other video.
+## Watch episodes
 
-When you play an episode, the entire series is queued up automatically. Use the **Previous** and **Next** buttons to move between episodes without going back to the list.
+Select a show to open **Episodes**. Check the titles for an episode number, then select the one you want. The player puts the available episodes in **Queue**. Open the queue to check the order or jump to a different episode.
 
-## Finding Shows
-
-### Search
-
-Use the search bar at the top of the page to find a show by name. Type a keyword in your target language and the list filters instantly — no need to press Enter.
-
-### Sort
-
-Sort the list three ways:
-
-- **Most Viewed** — shows with the most-watched episodes first. Good for finding popular series.
-- **Title** — alphabetical by show title. Good when you know the name.
-- **Year** — newest shows first. Good for discovering recent series.
-
-### Locale Filter
-
-Some languages are spoken in multiple countries. For example, French TV comes from France, Belgium, Switzerland, and Canada. The **FILTER BY LOCALE** dropdown lets you narrow the list to shows from a specific country. It only appears when more than one locale is available.
-
-## Episode View
-
-After clicking a show, you'll see:
-
-- The **show title** and country of origin at the top
-- A list of **all episodes**, numbered and sorted by title
-- Each episode row shows a thumbnail, title, duration, and view count
-
-Click any episode to start watching. The video player opens with the full series queued — you can skip between episodes with the Previous/Next controls in the player.
-
-A **Back** button at the top returns you to the show list. Your place in the list is preserved, so you can quickly pick another show without starting over.
+If you’re viewing one caption at a time, switch back to the [transcript view](/docs/media/video-player) to see the queue.
 
 ## Tips
 
-- Sort by **Most Viewed** when exploring a new language — popular shows tend to have better subtitle quality
-- Bookmark a show's page to jump straight to its episodes without searching
-- The whole series queues up when you play an episode, so you can binge-watch without interruptions
-- Use the [Explore](/docs/media/explore) page for individual videos, not full TV series
-- If a show has episodes in multiple languages, filter by locale to see only the ones in your target language
+- To get back to a series with the episode list in the player, open the episode from the show page.
+- To collect favorite episodes from different shows, create a [playlist](/docs/media/playlists).
 ` },
     { path: 'media/video-player', title: 'Video Player', category: 'media', content: `# Video Player
 
-Watch videos with interactive dual subtitles — click any word to see its definition and save it to your vocabulary list.
+Open a video in [Explore](/docs/media/explore), [Search](/docs/media/search) or a playlist. Start playback and use the captions to return to a sentence or look up a word.
 
-## How It Works
+## Follow the captions
 
-The video player opens when you click any video card on the [Explore](/docs/media/explore) page, from your [Watch History](/docs/media/watch-history), from the [TV Shows](/docs/media/tv-shows) page, or the [Search](/docs/media/search) page.
+Sign in, open **Settings** and choose **Playback**. Under **Captions are displayed as**, choose a view.
 
-The page embeds the YouTube video and displays interactive subtitles in a separate transcript panel beside or below the video. The player synchronizes with the transcript — as the video plays, the current subtitle line is highlighted and the transcript scrolls automatically to follow along.
+- **Transcript** shows a scrollable list beside or below the video. Select a line away from the words to jump to that point.
+- **Subtitles** shows the current line. Use the previous and next line controls to move one sentence at a time. Return to the transcript view to see the other tabs.
 
-### Page Layout
+Try **Auto-Pause** to stop at the end of each line. Use **Karaoke Mode** to highlight words as the line plays. To slow down a YouTube video, use its own playback controls when available.
 
-The layout adapts to your screen size:
+## Check a word or translation
 
-- **Wide screens** (≥1024px) — A two-column layout: the video, controls, and video info on the left; the transcript and queue in a panel on the right. Each side scrolls independently.
-- **Narrow screens** — A single column: the video sticks to the top as you scroll through the controls, video info, and transcript below.
+Select a word to open the [popup dictionary](/docs/vocab/popup-dictionary). Hear it, read the definition or bookmark the entry. To request a translation, sign in and open **Settings**, choose **Display** and turn on **Show Translation**.
 
-### Video Info
+For pronunciation guides, look for **Show Phonetics**. You can see pinyin for Chinese, Jyutping for Cantonese, hiragana above kanji for Japanese and readings in Latin letters for languages such as Korean and Thai. See [display options](/docs/general/settings) if a guide is missing.
 
-Above the controls, the page shows the video's title, view count, likes, comments, and publish date. A color-coded difficulty badge shows the CEFR level (or language-specific equivalent like HSK, JLPT, or TOPIK). The video's locale, category, and YouTube channel are shown as well.
+## Find the next video
 
-Next to the category, you'll see the video's tags. The first three are visible — click the \`…\` button to show the rest. Click any tag to jump to a search for every video with that tag.
+In transcript view, open **Queue** to choose another video. The list depends on where you started. For example, opening a [show](/docs/media/tv-shows) gives you its available episodes. Open **Info** for video details, or **Ask AI** to ask about the video when available.
 
-See [Search](/docs/media/search) for details on tag searches.
+## Keyboard shortcuts
 
-## Transcript Panel
-
-The right sidebar (or the section below the video on narrow screens) has two tabs:
-
-- **Transcript** — The interactive subtitles with clickable words
-- **Queue** — Upcoming videos when watching from a list or TV show
-
-### Interactive Words
-
-Every word in the transcript is clickable. When you click a word, a dictionary popup appears with definitions, pronunciation, example sentences, conjugations, and more. See [Dictionary](/docs/vocab/dictionary) for details on what each entry contains.
-
-Words you've already saved to your vocabulary list appear with a subtle yellow highlight.
-
-Click a subtitle line (outside of any word) to seek the video to that timestamp.
-
-### Translation
-
-The translation toggle above the transcript switches between showing and hiding L1 translations below each L2 line. When off, you see only the L2 text.
-
-Translations are generated automatically. A progress counter shows how many lines have been translated so far.
-
-### Phonetics
-
-The phonetics toggle shows small pronunciation guides above the words:
-
-- **Chinese** — pinyin above each character (Traditional Chinese and Literary Chinese included)
-- **Cantonese** — jyutping above each character
-- **Japanese** — furigana above the kanji (kana are left as they are)
-- **Korean, Thai, and other languages written in their own script** — a reading in the Latin alphabet above each word, where one is available
-- **Languages written in the Latin alphabet** — no guides, because the words are already readable
-
-Toggle it off to read without pronunciation aids.
-
-## Player Controls
-
-The control bar sits below the video with these buttons:
-
-| Control | What it does |
-|---|---|
-| **Play / Pause** | Toggle playback |
-| **Previous line** | Jump to the previous subtitle line |
-| **Next line** | Jump to the next subtitle line |
-| **Rewind** | Go back 2 seconds |
-| **Speed** | Cycle through playback speeds: 1× → 0.75× → 0.5× |
-| **Seek bar** | Click anywhere on the bar to jump to that point in the video |
-| **Previous video** | Go to the previous video in your queue |
-| **Next video** | Go to the next video in your queue |
-
-The previous/next video buttons only appear when you have a queue, such as from [Explore](/docs/media/explore) or [TV Shows](/docs/media/tv-shows).
-
-## Keyboard Shortcuts
-
-You can control the player from your keyboard:
-
-| Key | Action |
-|---|---|
-| **Space** | Play / Pause |
-| **←** (left arrow) | Previous subtitle line |
-| **→** (right arrow) | Next subtitle line |
-| **Shift + ←** | Previous video in queue |
-| **Shift + →** | Next video in queue |
-| **R** | Rewind 2 seconds |
-
-Shortcuts only work when the page has focus — they won't work while typing in a text field or when the YouTube player has captured your keyboard input. Click outside the video to return focus to the page.
-
-## Queue
-
-When you start watching from Explore, TV Shows, or another list, a queue is created automatically. The **Queue** tab (next to the transcript) shows all upcoming videos as compact cards. Click any video to jump to it, or let autoplay take you through in order.
-
-TV show episodes are numbered and grouped by series.
-
-## Resume Playback
-
-Your playback position is saved automatically in your browser and whenever you close the tab. When you return to a video, it picks up right where you left off. If you're logged in, your position syncs across devices.
+On the web, with the page focused, use **Space** to play or pause. Press **R** to replay the current line. **Left Arrow** and **Right Arrow** move to the previous and next lines. Hold **Shift** with either arrow to move between videos when the queue has another item in that direction.
 
 ## Tips
 
-- Click words you don't know and save them to your vocabulary list
-- Click a subtitle line to jump the video to that moment
-- Use ← and → to replay lines
-- Slow down playback with the speed toggle when needed
-- Use the queue to watch through a TV show or channel in order
+- If a shortcut doesn’t work, move focus out of the search box, tabs or embedded player and try again.
+- A free account shows the first ten lines of the interactive transcript. If you see no captions at all, check your [study language](/docs/general/language-switcher) and try another video.
+- Have a recording and a separate subtitle file? Open [Local Media](/docs/media/local-media).
+- To keep a video, use the heart or [add it to a playlist](/docs/media/playlists).
 ` },
     { path: 'media/watch-history', title: 'Watch History', category: 'media', content: `# Watch History
 
-Every video you watch is saved to your history. Pick up where you left off, replay favorites, and track what you've been watching.
+Sign in, open the account menu and choose **Watch History** to find a video you watched in the current language. You can also open the list from **My Activity** on your [profile](/docs/account/profile).
 
-## How It Works
+## Return to a video
 
-Language Player saves your watch history automatically. Every 15 seconds while you're watching a video, your current playback position is recorded. When you return to a video later, you can resume from where you left off.
+1. Look for the title or thumbnail. Check the date and progress indicator to find a video you didn’t finish.
+2. Select the video to reopen it. The player can resume from a position it saved on this device.
+3. If playback starts somewhere else, use the timeline or select a line in **Transcript** to find your place.
 
-Your history is per-language — switching from Japanese to Korean shows a different list. It's also tied to your account, so it follows you across devices.
+For recent videos, try **Continue Watching** on your [dashboard](/docs/general/dashboard).
 
-## Viewing Your History
+## Clear history in the mobile app
 
-Open **Watch History** from the main navigation menu. You'll see a list of every video you've watched in your current target language, most recent first.
-
-Each item shows:
-
-- A **thumbnail** with a play button that appears on hover
-- The **video title**
-- The **duration** and the **date** you watched it
-- A **progress bar** on the thumbnail — a colored line at the bottom shows how much you've watched
-- A **percentage** like "{pct} watched" so you know your place at a glance
-
-Click any video to resume watching. The entire history becomes your queue, so you can skip between recently watched videos with the Previous/Next controls in the player.
-
-## Where History Appears
-
-Your watch history shows up in two places:
-
-- **The Watch History page** — your full history for the current language, with every video you've watched
-- **Your [Profile](/docs/account/profile)** — the last 5 videos you watched, with a link to see the full list
-
-## Resume Playback
-
-When you reopen a video you've watched before, the player restores your saved position. The progress bar on the seek bar and the percentage in your history list both reflect where you left off.
-
-Position is saved even if you close the tab mid-video. As long as you were watching for at least a few seconds, your place is preserved.
-
-## Privacy
-
-Your watch history is private. It's only visible to you when you're signed in. It's used to:
-
-- Show your recently watched videos for easy access
-- Avoid recommending videos you've already seen on the [Explore](/docs/media/explore) page
+Check the language at the top first. In **Watch History**, tap **Clear All** and confirm only if you want to remove the entries in that list. The web history page doesn’t offer this control.
 
 ## Tips
 
-- Use your history as a quick way to replay a video you didn't finish
-- The progress bar on each thumbnail gives you an instant sense of where you left off
-- Switch languages to see separate histories for each language you're learning
-- Your history is scoped to your current L2 — you won't see Japanese videos when you're in Korean mode
+- If the list is empty, check the email on your profile and [which language you’re studying](/docs/general/language-switcher).
+- To watch a group of videos in sequence, open a [playlist](/docs/media/playlists). Opening one video from history doesn’t turn the history list into a queue.
 ` },
-    { path: 'navigation/language-switcher', title: 'language-switcher', category: 'navigation', content: `` },
     { path: 'privacy-policy', title: 'Privacy Policy', category: 'privacy-policy', content: `# Privacy Policy
 
 This web page represents a legal document that serves as our Terms of Use and Privacy Policy and it governs the use of our website: [https://languageplayer.io](https://languageplayer.io), including pages found thereon, all sub-domains, our mobile apps for iOS and Android, and our browser extensions for Chrome and other Chromium-based browsers (collectively, "Website"), as owned and operated by us, Zero to Hero Education, Canada. ("Zero to Hero").
@@ -5718,472 +4960,470 @@ If you would like to: access, correct, amend or delete any personal information 
 ` },
     { path: 'reading/epub', title: 'EBook Reader', category: 'reading', content: `# EBook Reader
 
-Read EPUB e-books with interactive word lookup, per-block translation, and progress that persists across sessions.
+Open **Reading** and choose **EBook Reader** to read an ebook or PDF. Select the language of the book before adding it. Your shelf is organized by language.
 
-## Getting Started
+## Add a book
 
-### Upload an EPUB
+1. Choose **Browse** or the **Add book** tile. On the web you can also drag books onto the shelf.
+2. Select an EPUB, PDF, FB2, MOBI or AZW3 file without copy protection. Use files up to 128 MB each.
+3. Wait for the cover to appear, then select it. To find a book later, filter the shelf by title, author or year.
 
-1. Navigate to **Reading → EBook Reader** in the menu
-2. **Drag & drop** an \`.epub\` file onto the upload zone, or click **Browse** to select one from your device
-3. The cover image appears — tap it to start reading
+If you select more books than will fit, choose fewer files. The [shelf limit](/docs/account/subscription) counts books and images separately.
 
-The file is stored locally in your browser (IndexedDB). Next time you visit, it will load automatically and you'll resume from where you left off.
+## Find a passage
 
-### Navigation
+Use the page arrows to turn pages or select the page number to jump. In text view, you can also swipe left or right in the mobile app or press **Page Down** or **Page Up** on the web.
 
-| Feature | How |
-|---|---|
-| **Next/Previous chapter** | Use the buttons at the top of the sidebar, or click chapter titles in the table of contents |
-| **Collapse/expand sidebar** | Click the \`≡\` toggle in the top-right corner of the title bar |
-| **Close the book** | Click \`✕ Close\` in the title bar to return to the upload screen |
-| **Page turn within a chapter** | Use \`←\` / \`→\` keys or the page controls at the bottom of the reader |
-| **Table of contents** | Nested TOC items are indented for easy navigation |
+In a book with chapters, open **Contents** to choose one. Use **Search** where available to find a phrase, then choose a match to read around it.
 
-### Reading Features
+Select a word to [look it up](/docs/vocab/popup-dictionary). In text view, use **Translation** to compare the two languages or the play button to [listen continuously](/docs/reading/read-aloud).
 
-- **Click any word** to look up its dictionary definition, pronunciation, and example sentences
-- **Per-block translation** — Click the \`Languages\` icon in the page nav bar to translate the current page's visible blocks
-- **Auto-translate on page turn** — When translation is enabled, the next page's content is translated automatically
-- **Inline translation display** — On wide screens, original and translation appear side by side. On narrow screens, translation appears below each block.
+## Read a PDF
 
-## Supported Formats
+Start with the original page to see the layout. If you can select text there, try tapping a word. For a scan or a page with small print, choose **Show clean text** and wait for the text to appear. Choose **Show page** to check a word, table or illustration against the original.
 
-- **\`.epub\`** — Standard EPUB files (EPUB 2 and EPUB 3)
-- **\`.epub\` with furigana/ruby** — Japanese books with ruby annotations are stripped of furigana, keeping only the base kanji text
-- **Vertical text** — Books with CSS \`writing-mode: vertical-rl\` are detected (display uses standard horizontal layout for readability)
+## Keep a copy on this device
 
-## Progress Saving
+Sign in with the same account on your devices. For a book marked **Online only**, open the cover’s three-dot menu and choose **Make available offline** while connected. Wait for the download before going offline. Some tools such as online translation still need a connection.
 
-Your reading position is saved automatically in your browser:
+For a synced book, **Make online only** frees space on this device and keeps the book on your shelf. **Remove** removes a synced book from your account across devices. Keep the original file if you may need it again.
 
-- **Current chapter** is saved when you switch chapters
-- **Text anchor** (the first ~40 characters of the visible page) is saved when you turn pages
-- On your next visit, the book reloads and scrolls to the correct position
+## Tips
 
-**Note:** Progress is stored locally (IndexedDB), not synced to the cloud. Only one book is stored at a time — uploading a new one replaces the previous.
+- If you see **Sync your shelf**, check **Will be uploaded** and **Will be removed** before deciding. **Upload all** can remove files that don’t qualify. Keep separate copies first.
+- If a book fails to sync, check your connection and try **Retry** before switching devices.
+` },
+    { path: 'reading/image-reader', title: 'Image Reader', category: 'reading', content: `# Image Reader
 
-## Getting Free EPUBs
+Use a photo of a menu, a sign or a page to look up unfamiliar words. Select the language in the picture, then open **Reading** and choose **Image Reader**.
 
-- **[Project Gutenberg](https://www.gutenberg.org/)** — 70,000+ free ebooks in many languages (look for " EPUB with images" or " Plain Text UTF-8")
-- **[Aozora Bunko](https://www.aozora.gr.jp/)** (青空文庫) — Japanese literature, public domain
-- **[Wikisource](https://wikisource.org/)** — Public domain texts in many languages, downloadable as EPUB
+## Add a picture
+
+- **On the web**, drag an image onto the page, choose **Browse** or use **Paste** for a screenshot you’ve copied.
+- **In the mobile app**, tap **Browse**. Choose **Take Photo**, **Photo Library** or **Choose Files**. Allow camera access if you want to take a photo.
+
+If the app warns that the text is hard to read, try a closer, sharper photo. Choose **Use it anyway** if this is the only copy you have.
+
+## Read and check the words
+
+1. Open the picture. Choose **Show clean text** to see the words the app recognizes.
+2. Select a word to open the [popup dictionary](/docs/vocab/popup-dictionary). Sign in and choose **Translation** to check the passage.
+3. Choose **Show image** to compare the recognized words with the original picture.
+
+If a line is missing, try **Recognize text again** in the three-dot menu in text view. You can try this up to three times per image on this device.
+
+## Find a saved picture
+
+Open the image shelf in the same study language. A picture marked **Online only** needs a connection the first time you open it on this device. If a picture fails to sync, choose **Retry** when connected.
+
+Check **Will be removed** carefully if the app asks you to sync an existing image collection. Keep a separate copy of any picture you want to keep. Removing a synced image from the shelf removes it across devices.
+
+## Tips
+
+- Crop away unrelated text and keep the lines level before importing a photo.
+- For a document with several scanned pages, open the PDF in [EBook Reader](/docs/reading/epub).
+` },
+    { path: 'reading/read-aloud', title: 'Continuous reading', category: 'reading', content: `# Continuous reading
+
+Listen to a note, article or book while you follow the highlighted sentence. Try a short paragraph in [Notes Reader](/docs/reading/reader) first.
+
+## Choose where to start
+
+- **From the top of a page**, choose the play button beside **Translation** in the reader toolbar.
+- **From a particular sentence**, select a few words and choose **Read from here** when available. Playback starts at the beginning of that sentence and continues through the passage.
+- **For just a few words**, select them and choose **Read aloud**. Playback stops at the end of the selection.
+
+For a PDF or photo, switch to **Show clean text** first. The play button needs readable text on the page.
+
+## Follow along
+
+Use **Previous** and **Next** on the floating playback bar to move between sentences. Choose **Pause** to stop for a moment, **Play** to resume or **Close** to end the session.
+
+The reader follows the sentence and turns pages as it goes. After ten pages of uninterrupted reading, it pauses. Choose **Play** to keep listening.
+
+## Change the reading voice
+
+Choose the voice icon on the playback bar. Adjust the speed or preview another voice. Where enhanced voices are available, use **Search voices** or **Filter voices** to narrow the list.
+
+Online voices have usage limits. Check **Cloud speech usage** when available. If you’re offline or a limit is reached, the reader can use a device voice instead.
+
+## Tips
+
+- If a sentence goes by too quickly, use **Previous** on the playback bar and reduce the speed.
+- To change how a single dictionary word sounds, use **Speech** in [Settings](/docs/general/settings).
 ` },
     { path: 'reading/reader', title: 'Notes Reader', category: 'reading', content: `# Notes Reader
 
-Paste or write text in your target language and read it with interactive word lookup, per-block translations, and a built-in note-taking system.
+Turn a paragraph, a message or a draft you’re writing into text you can study. Open **Reading** and choose **Notes Reader**. Sign in to keep your notes with your account.
 
-## How It Works
+## Start a note
 
-The Notes Reader lets you bring your own text — paste an article, type a journal entry, or load a web page. The reader tokenizes the text so every word becomes clickable. You can look up words in the dictionary, see translations, and save everything as a note that you can return to later.
+- **From the clipboard**, copy some text, then choose **Paste** on the notes screen. The note opens for reading.
+- **From a file**, choose **Browse** on the web or **Import Files** in the app. Select plain text or Markdown files ending in \`.txt\`, \`.md\` or \`.markdown\`. On the web you can also drop files onto the page.
+- **From scratch**, choose **New Note** on the web or **New** in the app. Type your text or try **Add Sample Text**.
 
-## Getting Text In
+Have a link instead? Open [Web Reader](/docs/reading/web-reader).
 
-There are three ways to add text:
+## Read and edit
 
-- **Write or paste** — Switch to the Edit tab and type or paste directly into the text area. Markdown formatting is supported (headings, lists, blockquotes, code, tables).
-- **Load a URL** — Paste a web page URL into the URL input at the top. The reader fetches the page and converts it to readable text.
-- **Fill with sample** — Click "Fill with sample" to load a short example text in your target language, useful for exploring the reader's features.
+1. Choose **Read**. Select a word to [check its meaning](/docs/vocab/popup-dictionary).
+2. Sign in and use **Translation** to compare the passage with a translation. Choose the play button beside it to [listen as you read](/docs/reading/read-aloud).
+3. Choose **Edit** to change the text, then **Read** to study it again.
 
-Each piece of text you work with is saved as a **note**. All your notes appear in the sidebar on the left. Click any note to load it back — your text, translations, and reading position are remembered.
+For Chinese, look for pinyin above characters. For Japanese, look for hiragana above kanji. Other supported languages have their own [pronunciation guides](/docs/general/settings).
 
-## Reading
+## Check your writing
 
-### Edit Mode
+Write a few sentences, switch to **Read** and choose **Corrective feedback**. Review the comments on grammar and word choice. A long note may get feedback on only the first part.
 
-The **Edit** tab is where you add or edit text. Type directly into the text area, or paste from an external source. When you're ready to read, click **Tokenize** to make every word interactive.
-
-Markdown is fully supported. Use \`#\` for headings, \`*\` or \`-\` for lists, \`>\` for blockquotes, and backticks for code. The reader preserves your formatting in the Read tab.
-
-### Read Mode
-
-The **Read** tab shows your text paginated to fit the screen. Each page shows as much text as fits without scrolling.
-
-**Navigate pages** with the \`←\` \`→\` buttons at the bottom, or use your keyboard: \`←\` and \`↑\` for previous page, \`→\`, \`↓\`, and \`Space\` for next page.
-
-## Interactive Words
-
-After tokenization, every word is clickable. Tap or click any word to open the [Popup Dictionary](/docs/vocab/popup-dictionary). You can see definitions, pronunciations, example sentences, and save the word to your vocabulary.
-
-Words you've previously saved are shown with a quick gloss — the first definition appears inline next to the word.
-
-## Pronunciation Guides
-
-Words in the reader can show a small pronunciation guide above them. For Chinese and Cantonese, you get pinyin or jyutping above each character. For Japanese, it's furigana above the kanji. Korean, Thai, and other languages written in their own script show a reading in the Latin alphabet. Languages written in the Latin alphabet don't show guides — the words are already readable.
-
-Turn guides on or off for each language in [Settings](/docs/general/settings) → Display → Phonetics.
-
-## Translation
-
-Toggle the **Translation** switch in the page navigation bar to show or hide translations. This setting is remembered across sessions.
-
-When enabled, translations appear inline — on wide screens they sit next to the original text, and on narrow screens they appear below each paragraph. Translations are fetched per page and appear as you navigate.
-
-**Per-block actions** let you interact with each paragraph individually. Hover over any text block to reveal a \`⋮\` menu with these options:
-
-- **Copy** — Copy the text to your clipboard
-- **Speak** — Read the text aloud with text-to-speech
-- **Let DeepSeek Explain** — Get an AI breakdown of the text's grammar and structure
-- **Translation** — See a popup translation for just that block
-
-## Managing Notes
-
-All your notes appear in the sidebar. You can:
-
-- **Create a new note** — Click "New Note" to start with a blank text area
-- **Rename a note** — Click the \`⋮\` next to a note and choose Rename
-- **Delete a note** — Click the \`⋮\` next to a note and choose Delete
-
-Your note is saved as you type. There's no save button — changes are saved to your account after a brief pause. When you switch between notes or close the reader, your latest changes are always preserved.
-
-## See Also
-
-- [Web Reader](/docs/reading/web-reader) — Read web articles by URL without saving notes
-- [EBook Reader](/docs/reading/epub) — Read EPUB books with chapter navigation
-- [Popup Dictionary](/docs/vocab/popup-dictionary) — How clicking words works
-- [Dictionary](/docs/vocab/dictionary) — Full dictionary features
+The suggestions come from AI. Check that they keep your intended meaning, then use **Edit** to make any changes you want.
 
 ## Tips
 
-- Use markdown headings to organize longer texts — they help break content into readable sections
-- The \`⋮\` menu on each block is a quick way to look up a single word or phrase without switching tabs
-- Keyboard navigation (\`←\` \`→\`) is faster than clicking page buttons for extended reading
-- Rename your notes to something descriptive — "Chapter 3 notes" is easier to find later than "Untitled"
+- In the notes list, open the three-dot menu beside a note to choose **Rename** or **Delete**.
+- Try writing about your day. After editing, listen again to hear how the revised sentence sounds.
 ` },
     { path: 'reading/web-reader', title: 'Web Reader', category: 'reading', content: `# Web Reader
 
-Paste a URL and read any web page in your target language with interactive word lookup and translations. No account needed.
+Open **Reading** and choose **Web Reader** to search for an article or read a page you already know. You can look up words without leaving the article.
 
-## How It Works
+## Search for something to read
 
-Enter the URL of a web page — a news article, a blog post, a Wikipedia page, or any public webpage. The Web Reader fetches the page, strips away navigation and ads, and displays the main content as clean, readable text. Every word becomes clickable for dictionary lookup.
+1. Sign in and choose the language you want to read.
+2. Enter a topic in that language and choose **Search**. For example, try \`jardins de Paris\` for articles in French.
+3. Look through the results and choose **Read**. A result marked **Visited** is one you’ve opened before.
 
-The Web Reader is read-only — it doesn't save anything to your account. If you want to keep your text and come back to it later, use the [Notes Reader](/docs/reading/reader) instead.
+To return to a topic, look under **Recent Searches**. Use **Visited Sites** to find sites you’ve read.
 
-## Loading a Page
+## Open a link
 
-1. Paste a full URL (starting with \`https://\`) into the input at the top of the page
-2. Click **Load**
-3. The page content appears as clean text, ready to read
+Paste a web address in the same field. When the button says **Load**, choose it. The reader extracts the article, so the layout can differ from the original.
 
-You can also share a link directly. Add \`?url=\` to the Web Reader URL:
+Some sites block the reader or require a login. If you see **Open in Browser**, use it to visit the site directly. You can also copy a passage you have access to and paste it into [Notes Reader](/docs/reading/reader).
 
-\`\`\`
-/en/zh/web-reader?url=https://zh.wikipedia.org/wiki/...
-\`\`\`
+## Read the page
 
-This loads the page when someone opens the link.
+Select a word to open the [popup dictionary](/docs/vocab/popup-dictionary). Use **Translation** to show translations or the play button to [listen to the article](/docs/reading/read-aloud).
 
-## What Gets Kept
-
-The Web Reader extracts the main content of a page and removes clutter:
-
-- Navigation menus, sidebars, headers, and footers are stripped
-- Wikipedia edit links, reference lists, infoboxes, and metadata are removed
-- The main article body is preserved — paragraphs, headings, lists, and links
-- Relative links are rewritten to point back to the original page
-
-The cleaned content is displayed as formatted text with markdown styling. Headings, bullet lists, blockquotes, and code blocks all render as you'd expect.
-
-## Interactive Words
-
-After the page loads, click **Tokenize** to make every word interactive. Tap or click any word to open the [Popup Dictionary](/docs/vocab/popup-dictionary). You can see definitions, pronunciations, and example sentences, and save words to your vocabulary.
-
-Words you've previously saved are highlighted — the first definition appears inline next to the word as a quick reminder.
-
-## Translation
-
-Toggle the **Translation** switch to show or hide translations. When enabled, translations appear inline — on wide screens they sit next to the original text, and on narrow screens they appear below each paragraph. Translations load as you navigate between pages.
-
-**Per-block actions** let you interact with each paragraph individually. Hover over any text block to reveal a \`⋮\` menu with these options:
-
-- **Copy** — Copy the text to your clipboard
-- **Speak** — Read the text aloud with text-to-speech
-- **Let DeepSeek Explain** — Get an AI breakdown of the text's grammar and structure
-- **Translation** — See a popup translation for just that block
-
-## Page Navigation
-
-The text is paginated to fit your screen. Use the \`←\` \`→\` buttons at the bottom to move between pages, or use your keyboard: \`←\` and \`↑\` for previous page, \`→\`, \`↓\`, and \`Space\` for next page.
-
-## See Also
-
-- [Notes Reader](/docs/reading/reader) — Write or paste your own text, save notes, and edit content
-- [EPUB Reader](/docs/reading/epub) — Read EPUB books with chapter navigation
-- [Popup Dictionary](/docs/vocab/popup-dictionary) — How clicking words works
+If a page includes pictures, open one to see it more closely. Choose **Open in Image Reader** when available to [study text in the picture](/docs/reading/image-reader). For a picture that links to another page, **Follow link** opens the destination.
 
 ## Tips
 
-- Wikipedia articles work particularly well — the content extraction is tuned for Wikipedia's layout
-- Use the \`?url=\` parameter to bookmark specific articles in your target language
-- The Web Reader doesn't save your text — if you want to annotate or come back later, copy the URL and paste it into the Notes Reader instead
-- Long articles benefit from keyboard navigation (\`←\` \`→\`) for faster reading` },
+- If a title search opens the wrong page, paste the full address including \`https://\`.
+- Use the three-dot menu in the article to choose **Copy URL** or **Open in Browser**.
+` },
+    { path: 'vocab/ai-chat', title: 'AI Chat', category: 'vocab', content: `# AI Chat
+
+Practice a conversation in the language you’re studying. You choose a situation and two roles. You’ll need an internet connection and a [Pro account](/docs/account/subscription).
+
+## Set the scene
+
+1. Open **Study**, choose **AI Chat** and select **New chat**.
+2. Under **Situation**, describe a concrete goal. For example, “I need to change a train ticket because I missed my connection.”
+3. Under **You play**, enter “passenger”. Under **The AI plays**, enter “ticket agent”. Use **Auto-fill more details** if you’d like help filling in the scene.
+4. Check the roles, then choose **Start chat**. Your conversation partner speaks first.
+
+## Reply or describe an action
+
+Choose **Say** to speak in character. For example, ask when the next train leaves. Choose **Do** to describe an action, such as showing the agent your ticket. Type your message and choose **Send**.
+
+Select a word in a reply to check its [meaning](/docs/vocab/popup-dictionary). If you leave, search the conversation list and select the chat to continue.
+
+## Tips
+
+- On the setup screen, use **Swap roles** to practice the other side of the conversation.
+- To try the same scene from the beginning, open the chat’s three-dot menu and choose **New chat with these details**. This keeps the first conversation.
+- **Delete conversation** removes a conversation permanently after confirmation.
+` },
     { path: 'vocab/dictionary', title: 'Dictionary', category: 'vocab', content: `# Dictionary
 
-The dictionary is your instant word lookup tool. It works everywhere — in subtitles, in search, and on its own dedicated page.
+Open **Study** and choose **Dictionary** to check a word, hear it spoken or see how people use it.
 
-## Looking Up Words
+## Find an entry
 
-You can look up a word in three ways:
+1. Type a word in the language you’re learning. Choose a suggestion or submit the search.
+2. If you see several results, compare the words and their parts of speech. For example, “book” can be a thing you read or an action you take when planning a trip.
+3. Open the entry that fits. Use **Show more** if the definitions are cut short.
 
-- **Tap any word** in the subtitles or transcript while watching a video. A popup opens with the definition, pronunciation, and a bookmark button. See [Popup Dictionary](/docs/vocab/popup-dictionary) for details.
-- **Use the search bar** at the top of the Dictionary page. Type a word in your target language and press Enter.
-- **Click a saved word** in your vocabulary list to jump straight to its full entry.
+To repeat a search, choose a word under **Recent Searches**. **Clear** removes that search history. Your [saved words](/docs/vocab/saved-words) stay in your list.
 
-The search bar is always there — it never moves. Whether you're browsing results or reading a full entry, the search bar stays at the top so you can look up another word instantly.
+## Pronunciation
 
-## What You Get
+Select the speaker beside the word to hear it. Some entries also show a pronunciation guide, another spelling or a second writing system. To try a different voice, open [Settings](/docs/general/settings) and choose **Speech**.
 
-Every entry gives you the essentials up front:
+## Explore a word
 
-- **Definitions** in your native language, ordered by relevance
-- **Pronunciation** — tap the speaker icon to hear it aloud, plus a phonetic guide (Pinyin, Romaji, or IPA)
-- **Part of speech** — noun, verb, adjective, and so on
-- **Proficiency level** — where the word falls on scales like CEFR (A1–C2), HSK (1–6), or JLPT (N5–N1)
+The tools depend on the language and the entry.
 
-Depending on the language and the word, you might also see:
-
-- **Alternate scripts** — for Chinese, see the word in both simplified and traditional. For Vietnamese, see the Chữ Hán form. For Korean, see the Hanja. You control which scripts appear in [Settings](/settings).
-- **Classifiers** — for Chinese, see which measure words go with the noun (like 个, 本, 张). For French or German, see the grammatical gender.
-- **Textbook coverage** — if the word appears in a textbook like the HSK Standard Course, you'll see exactly which book, lesson, and dialog it's from.
-
-### Tabs
-
-The entry page has tabs next to the definitions panel:
-
-- **Examples from Videos** — see real subtitle lines from YouTube videos that contain this word. Great for hearing how it's actually used. Learn more in [Subtitle Search](/docs/vocab/subs-search).
-- **Conjugations** — full conjugation or declension tables for verbs and adjectives. Available for Japanese, Korean, Russian, Ukrainian, English, French, German, Spanish, Italian, and Dutch.
-- **AI Explanation** — a plain-English breakdown of the word's meaning, usage, and nuances. Generated on the fly by DeepSeek.
-
-## Where Dictionary Entries Come From
-
-Language Player uses curated, versioned dictionaries built from open data:
-
-| Language | Dictionary | Entries |
-|---|---|---|
-| Chinese | HSK CEDICT | 120,000+ |
-| Cantonese | CC-Canto | 50,000+ |
-| Japanese | EDICT | 170,000+ |
-| Korean | Kengdic | 120,000+ |
-| Klingon | Klingonska | 3,000+ |
-| 60+ other languages | Wiktionary | varies by language |
-
-If a word isn't in any dictionary — like a rare dialect word or a new slang term — the app asks an AI model to generate a definition on the spot. These AI-generated entries are marked so you know they're not from a curated source.
-
-## Saving Words
-
-Click the bookmark icon on any dictionary entry to save the word to your personal vocabulary list. Your saved words appear in the sidebar while you're browsing the dictionary, so you can quickly jump between them.
-
-Saved words sync across devices if you're logged in. You can browse and manage them on the [Saved Words](/docs/vocab/saved-words) page. Use the [Review](/docs/vocab/review) feature to practice your saved words with spaced repetition — the app schedules reviews so you see each word just before you'd forget it.
+- [Examples from Videos](/docs/vocab/subs-search) lets you hear the word in a sentence.
+- **Conjugations** shows other forms when a table is available. Look here if you recognize a verb but can’t place the ending.
+- **Corpus** shows patterns from collections of texts. Open **Collocations** to find words often used together, **Examples** for sentences, **Related** for similar words or **Mistakes** to compare learner errors and corrections.
+- **Let DeepSeek Explain** gives Pro members an AI explanation. Check it against the examples if the meaning seems unusual.
+- **External Search** offers links to other places to look up the word.
 
 ## Tips
 
-- **Click the speaker icon** next to any word to hear its pronunciation. This works in the popup, the search results, and the full entry page.
-- **Use the sidebar toggle** (the panel icon in the search bar) to show or hide your saved words list while browsing entries.
-- **Search Google Images** from any entry page — the link is at the bottom of the definitions panel. Useful for concrete nouns when a picture is worth a thousand words.
-- **If a word's definition seems off**, check the AI Explanation tab. The AI sometimes catches nuances that dictionary definitions miss.
-- **Switch scripts** in [Settings](/settings) if you prefer traditional Chinese characters or want to see Hanja alongside Korean Hangul.
+- If the word came from a sentence, [look it up there](/docs/vocab/popup-dictionary) to keep the sentence when you save it.
+- If a search gives no useful results, try the basic form, such as “go” for “went”.
+- On a phone or tablet, [download an offline dictionary](/docs/account/settings) before you lose your connection.
+` },
+    { path: 'vocab/grammar', title: 'Grammar', category: 'vocab', content: `# Grammar
 
+When you study Chinese, open **Study** and choose **Grammar** to find a sentence pattern and see it in use.
+
+## Find a pattern
+
+1. Choose the HSK **Syllabus** and **Level** you want to browse.
+2. Type part of the pattern under **Keyword**. Try \`把\` to find patterns with that character.
+3. To find a lesson with a video, open **Advanced** and set **Lecture** to **Has lecture**.
+4. Open a result. Read **Examples** and select unfamiliar words to [look them up](/docs/vocab/popup-dictionary). Choose **Watch Video Lecture** if it appears.
+
+To browse by topic, choose the 2025 syllabus, clear the other filters and open **Categories**. Expand a category to find individual patterns.
+
+## Keep track of what you study
+
+Choose **Mark as complete** on a grammar point to record that you’ve studied it. Use **Unmark complete** if you want to revisit it. Sign in to keep completion marks across devices.
+
+## Tips
+
+- If you can’t find a pattern, try **Clear filters** and search with just one part of it.
+- Write your own example in [Notes Reader](/docs/reading/reader) and use **Corrective feedback** to check it.
+` },
+    { path: 'vocab/learning-path', title: 'Learning Path', category: 'vocab', content: `# Learning Path
+
+Open **Study** and choose **Learning Path** to see what you might practice at each level. The path is a planning guide. You can use the study tools in any order.
+
+## Find your starting point
+
+Look for **You are here**. It marks the level you selected for this language. If you haven’t chosen one, set it on your [profile](/docs/account/profile) or take the [Level Test](/docs/vocab/level-test) where available.
+
+For Chinese, use **Syllabus** to compare the 2010 and 2025 HSK syllabuses. The advanced 7–9 level comes from the 2025 syllabus.
+
+## Plan a week
+
+Read **Milestone** for a goal and **Time investment** for an estimate. Look at the suggested mix of vocabulary, listening, reading and conversation.
+
+For example, choose a topic in [Explore](/docs/media/explore), save five words from a video and use them in a conversation. Compare the time you spent with [Study Time](/docs/vocab/study-time).
+
+## Tips
+
+- If you see [Tasks](/docs/vocab/tasks) in **Study**, try a textbook lesson at your level. For Chinese, you can also choose a pattern in [Grammar](/docs/vocab/grammar).
+- The hours are rough estimates. Reaching an hour total doesn’t move your level.
+- When a goal feels easy, read the next level’s milestone and decide whether to update your profile.
+` },
+    { path: 'vocab/level-test', title: 'Level Test', category: 'vocab', content: `# Level Test
+
+Take a short vocabulary test if you’re unsure which level to choose. The result estimates how well you recognize words. It doesn’t measure speaking or give you an official exam score.
+
+## Take the test
+
+1. Open **Study** and choose **Level Test**. You can also use **Not sure? Test my level** on your [profile](/docs/account/profile). The test is available for selected languages.
+2. Choose **Start the test**. Allow about four minutes for 24 questions.
+3. Read each word and choose the meaning that fits. If a question can’t load, try **Retry** or **Skip** when offered.
+
+If you leave partway through, return to the test and choose **Continue your test**. **Start over** begins a fresh attempt.
+
+## Use the result
+
+Read the suggested level and the range around it. Choose **Show answers** to see the correct meanings. Follow the link to [Word List](/docs/vocab/word-list) to see more words at that level.
+
+To change your profile, choose the button offering to use the suggested level. You can also keep your current level. If you see **Already your level**, the two levels already match.
+
+## Tips
+
+- Open **Past scores** to compare attempts for this language. If you tested before signing in, look for **Import results from this device** on that device.
+- Choose **Retake test** to try again. To change your level without a test, use your profile.
 ` },
     { path: 'vocab/popup-dictionary', title: 'Popup Dictionary', category: 'vocab', content: `# Popup Dictionary
 
-Click any word in the subtitles or transcript, and a popup opens with everything you need — definitions, pronunciation, and a quick way to save the word.
+Select a word in a caption or in text you’re studying to look it up without leaving the page. On a phone, tap the word. On the web, click it.
 
-## How It Works
+## Choose the right meaning
 
-While watching a video, every word in the subtitles is clickable. When you tap a word:
+1. Check the word at the top. Use the speaker to hear it or the copy icon to copy it. The dictionary may show a different form below it, such as “run” for “ran”.
+2. If several entries match, move across the row of words and choose one. Look at the part of speech to tell similar entries apart.
+3. Read the numbered meanings. Choose **Show more** to expand a long definition or **Show less** to shorten it again.
+4. Choose the bookmark on the entry you want. A filled bookmark means it’s in [Saved Words](/docs/vocab/saved-words). Selecting it again removes the entry.
 
-1. A popup appears next to the word with dictionary entries from our curated dictionaries.
-2. If the word isn't in any dictionary, an AI model generates a definition on the spot.
-3. You can scroll through multiple entries if the word has several meanings.
+If you see **AI-Generated**, an AI supplied the entry. Compare the meaning with the original sentence.
 
-The popup stays open until you click outside it or press the close button.
+## Look up another word in the sentence
 
-## What's in the Popup
+Open **Context** when a sentence is available. If you see only part of it, choose **Show more** to see the whole sentence and its translation when enabled.
 
-Each dictionary entry in the popup is a compact card showing:
+Select another word in that sentence. Its meanings replace the previous ones in the same popup. For a phrase, select several words together and choose **Look up** from the selection menu when available.
 
-- **Headword** with pronunciation and alternate scripts
-- **Definitions** ordered by relevance
-- **Part of speech** and proficiency level badges
-- **Save button** — click the bookmark icon to add this word to your vocabulary list
+## Search inside the popup
 
-Below the dictionary entries, an **AI Explanation** section gives you a plain-language breakdown of the word's meaning and usage. This is especially helpful for words with multiple senses or tricky grammar.
+Choose the magnifying glass, type a word and select a result. Use **All Results** to return to the matches or the back arrow to leave the search. This is handy if a name or expression was split in the wrong place.
 
-## Saving Words from the Popup
+## If a saved word has no entry
 
-Click the bookmark icon on any entry to save it. The app automatically fetches all inflected and conjugated forms of the word, so every form you encounter in the future will be recognized as saved.
-
-When you save a word from a video, the subtitle line and video title are stored as context. You'll see exactly where you first encountered the word when you browse your [Saved Words](/docs/vocab/saved-words) list.
-
-## Full Dictionary Entry
-
-Click any entry card in the popup to jump to the full dictionary page. The full page gives you everything the popup does, plus:
-
-- Conjugation tables for verbs and adjectives
-- Real video examples from our subtitle database
-- Textbook appearances (HSK Standard Course and more)
-- A Google Images search link
-
-## Unrecognized Saved Words
-
-If you have a word saved in your vocabulary but none of the popup's dictionary entries match it, the popup shows an "unrecognized saved word" warning. This can happen when a saved word uses an older ID format that doesn't match the current dictionary. The warning lets you know the word is still in your list — it just couldn't be matched to a specific entry in this popup.
+On the web, **Unrecognized saved word** means the dictionary can’t match an older saved word. Check the original sentence first. **Remove & re-save** removes the old word and its review card. You still need to find the right entry and select its bookmark to save it again.
 
 ## Tips
 
-- **Click the entry card** (not just the bookmark) to open the full dictionary page for more detail.
-- **Save first, read later** — bookmark interesting words as you watch, then review them in your [Saved Words](/docs/vocab/saved-words) list after the video.
-- **The popup works on any word** — even conjugated verbs, declined nouns, and words with typos. The lemmatizer finds the dictionary form automatically.
+- Choose **Videos** for [spoken examples](/docs/vocab/subs-search) or **Explain** for a Pro explanation. Select the linked word to open the full [dictionary entry](/docs/vocab/dictionary).
+- If the popup doesn’t appear, open **Settings**, choose **Display** and turn on **Enable Popup Dictionary**.
 ` },
     { path: 'vocab/review', title: 'Review', category: 'vocab', content: `# Review
 
-Review your saved vocabulary with spaced repetition flashcards.
+Open **Study** and choose **Review** to practice words you’ve bookmarked. Sign in and [save a word](/docs/vocab/saved-words) first. Saving it from a video or a reader gives you a sentence to practice with.
 
-## How It Works
+## Choose how to practice
 
-Each saved word becomes a flashcard. The front shows the sentence where you saved the word — the word itself is highlighted so you can spot it instantly. Your job is to recall the meaning from context.
+- **Mixed mode** starts a new word with a choice of answers. After one review, you arrange letters. On later reviews, you type the word.
+- **Choose mode** asks you to pick an answer. If a question doesn’t make sense, try **Regenerate question**.
+- **Scrabble mode** asks you to arrange the tiles. Placing the last tile submits your answer. For a single character, you may arrange its pronunciation or get a typing question instead.
+- **Spell mode** asks you to type the missing word as it appears in the sentence. Choose **Submit** to check it.
+- **Recall mode** lets you think of the meaning first. Choose **Show Definition** when you’re ready to check.
 
-Press **Show Definition** (or press **Space** / **Enter**) to reveal the back. You'll see the full dictionary entry with definitions, examples, inflections, and an AI explanation. Compare what you recalled with the actual definition, then rate yourself.
+If you see **Start test**, choose it to begin. If the app marks a valid typed or arranged answer wrong, use **Mark as correct** when available.
 
-The next time you see the word depends on your rating. Words you know well appear less often. Words you struggle with come back sooner. This is called spaced repetition — it's the same technique used by Anki.
+## Use the sentence as a clue
 
-## Review Modes
+For a typing or tile question, look for a translation below the sentence. If both of your languages are the same, you may see the sentence phrased another way. For a typing question, check whether the hint gives you the first letter of the spelling or of the pronunciation.
 
-Switch how you're tested with the mode menu at the top of the Review screen (a dropdown on web, a native menu on mobile).
+For a choice or recall question, look for the translation after you answer or reveal the meaning. If the source is a link, select it to return to the passage.
 
-- **Recall mode** — Recall the meaning from context. Flip the card to check the definition, then rate yourself.
-- **Choose mode** — Answer a multiple-choice question (the meaning, and for some languages the reading) before you can rate the card. It works like a small quiz.
-- **Spell mode** — The word is blanked out in the sentence. Type the exact word that's missing, then rate how well you knew it. The translation is shown to help you.
+## Rate your answer
 
-## Rating a Card
+Choose a rating to decide when the word comes back. Use **Again** if you forgot it, **Hard** if you remembered with effort, **Good** if you got it right or **Easy** for instant recall.
 
-After revealing the back, rate how well you remembered:
+The app may suggest a rating based on your answer. If you choose a different one, confirm your choice. Use **Undo** right after a mistake to take back the last rating.
 
-| Button | Key | When to use |
-|---|---|---|
-| Again | 1 | You forgot entirely |
-| Hard | 2 | You recalled with difficulty |
-| Good | 3 | You recalled correctly |
-| Easy | 4 | You recalled instantly |
+## Plan your day
 
-A colored toast confirms your choice.
+**New** counts words you haven’t practiced yet. **Learning** includes words you’re learning or relearning. **Review** counts scheduled reviews. When you’re done, check when the next card is due.
 
-## Card Counts
+Open **Settings** and choose **Review**. **New cards per day** starts at 20. Choose a smaller number to introduce fewer words, or raise it to as many as 200 with Pro. The limit doesn’t stop you from reviewing older cards. **Next day starts at** sets the local hour when your next study day begins.
 
-The top of the screen shows three colored indicators:
+## Keyboard shortcuts
 
-- **Blue** — New cards you're seeing for the first time today
-- **Red** — Cards you're relearning after forgetting
-- **Green** — Cards coming back for a scheduled review
-
-The daily limit for new cards is 20 by default. You can change it in [Settings](/docs/general/settings).
-
-## Context & Translation
-
-Every card shows the sentence where you saved the word. The exact word form is highlighted. Below it you'll see where the word came from (the video title or text name, plus the date).
-
-The card always shows the translation of the sentence — you don't need to turn on a setting. The word is highlighted in the translation so you can match it to the sentence. If no saved translation exists, it fetches one automatically.
-
-The context sentence has a hover menu (the three dots) for copying the text, speaking it aloud, getting an AI explanation, or translating it on the spot.
-
-## Removing a Word
-
-To remove a word from your review deck, unsave it from the dictionary entry on the back of the card. The next card slides into place automatically.
-
-## Keyboard Shortcuts
-
-- **Space** or **Enter** — Reveal the back, or rate Good (when back is shown)
-- **1–4** — Rate Again, Hard, Good, Easy (when back is shown)
+On the web, outside a text box, **Space** or **Enter** reveals the answer. Once it’s visible, the same key accepts the suggested rating, or **Good** if there’s no suggestion. Use **1**, **2**, **3** or **4** for **Again**, **Hard**, **Good** or **Easy**. Press **Ctrl+Z** or **Command+Z** to undo.
 
 ## Tips
 
-- Review daily. Even 5 minutes makes a difference.
-- Be strict with Again. If you couldn't recall it in real life, it counts as a fail.
-- Use the context sentence. Seeing the word in its original sentence is more effective than memorizing in isolation.
-- Tap the three dots on the context sentence to translate or explain the full line before rating.
-- Adjust your daily new card limit in Settings if 20 feels too many or too few.
+- In the mobile app, [download a dictionary](/docs/account/settings) before reviewing offline. If a card lacks the information for letter tiles, you may get a typing question instead.
+- To practice without typing, choose **Recall mode**.
+- Use **Remove from saved words** only if you also want the word gone from **Saved Words**. Choose **Again** to keep practicing it.
 ` },
     { path: 'vocab/saved-words', title: 'Saved Words', category: 'vocab', content: `# Saved Words
 
-Your personal vocabulary collection. Every word you bookmark from subtitles, the dictionary, or the popup ends up here.
+Sign in and select the bookmark beside a dictionary entry to save it. Open the account menu and choose **Saved Words** to see the words you’ve kept for this language, newest first.
 
-## How Words Get Saved
+## Find a word
 
-You can save a word from anywhere:
+1. Type part of the word, a phrase from its sentence or part of a video title in the filter box.
+2. Open **Filters**. Choose **Part of speech**, **Level** or **Date**. Combine them to find, for example, verbs you saved in the last week.
+3. Scroll or use **Load More** when it appears. Select a word to open its [dictionary entry](/docs/vocab/dictionary).
 
-- **In a video** — click a word in the subtitles, then hit the bookmark icon in the popup.
-- **In the dictionary** — click the bookmark on any search result or entry page.
-- **From the sidebar** — while browsing one entry, click a saved word in the sidebar to jump to it.
+A word must match all your filters. **Unknown** means an entry has no assigned value. If the app can’t check an entry’s level or part of speech, a filter for that detail can hide it. Use **Reset** and clear the text box to see the full list.
 
-When you save a word, the app automatically fetches all its inflected and conjugated forms. This means when you encounter "went" later, it's recognized as the same word you saved as "go."
+## Return to the original sentence
 
-## Browsing Your Collection
+Save a word while reading or watching to keep the sentence with it. On the saved card, look for a source beside the sentence. If the source is a link, select it to return to the video, book or page.
 
-The Saved Words page lists every word you've bookmarked for your current target language. You can:
+You may still see the sentence when the source can’t open. For example, you might need the original file on this device. A word saved directly from a dictionary search may have no sentence.
 
-- **Search** — type in the filter box to find words by their form, the sentence they appeared in, or the video title.
-- **Sort** — switch between newest first or alphabetical order.
-- **Scan by date** — words saved today are grouped separately from older ones.
+## Export or remove words
 
-Each word row shows the head form, its definition, the sentence context, and where it came from (video title, textbook, or dictionary).
+Open the three-dot menu and choose **Export** for a JSON file. The web browser downloads the file. The mobile app opens sharing options when available. Filters narrow the list on screen but don’t limit the export.
 
-Click any word to open its full dictionary entry.
-
-## Export and Clear
-
-- **Export** — download your entire vocabulary list as a JSON file. Useful for backups or importing into other tools.
-- **Clear all** — remove every saved word for this language. This can't be undone.
-
-## Review and Practice
-
-Saved words feed into the [Review](/docs/vocab/review) system. The app uses spaced repetition to schedule each word for review just before you'd forget it. Words are shown as flashcards — see the word, recall the meaning, and rate how well you remembered.
-
-A colored dot next to each word in your saved list shows its review status: blue for new, amber for due, red for overdue, green for reviewed.
+To remove one entry, select its filled bookmark. It also leaves your [review deck](/docs/vocab/review). **Clear All** removes all saved words for this language after confirmation, including words hidden by filters.
 
 ## Tips
 
-- **Save as you watch** — bookmark interesting words during a video, then review them later. You don't need to stop and study mid-video.
-- **Use the filter** to find all words from a specific video or TV show. Type part of the video title in the search box.
-- **Export regularly** as a backup. The JSON file includes every form, definition, and context for each word.
-- **Click through to the entry** for any saved word to see its full conjugation tables, video examples, and AI explanation.
+- To find a word you heard yesterday, try **Date** and **Last 7 days**, then type part of the video title.
+- If a word has no definition, check your connection and try looking it up again. On the web, see [how to replace an older saved entry](/docs/vocab/popup-dictionary).
+- If the list looks empty, check your [study language](/docs/general/language-switcher) and account before saving the same words again.
+` },
+    { path: 'vocab/study-time', title: 'Study Time', category: 'vocab', content: `# Study Time
+
+Sign in and open **Study**, then **Study Time**, to see how much time you’ve spent studying the selected language. You can also check the summary on [Dashboard](/docs/general/dashboard).
+
+## Read your totals
+
+- **This week** shows daily totals. Check the dates and time zone, especially if you’ve been traveling.
+- **Activity breakdown** shows how you spent your time, such as reading, watching videos or reviewing words.
+- **Study time by selected level** groups time by the level you had selected while studying. Changing your level doesn’t reassign earlier hours.
+
+If you used the older version of Language Player, you may see a separate estimate for that activity. Those hours have no individual dates.
+
+## What counts
+
+Playing a video, listening to a passage, reading, looking up words and answering questions can all count. You can pause a video to study the captions. If you leave a page idle, the timer stops counting after a short time. Browsing the dashboard or adjusting settings doesn’t count.
+
+If two study sessions overlap, the same minute counts once. Use the totals to compare your practice from week to week.
+
+## Tips
+
+- To plan what to practice next, open [Learning Path](/docs/vocab/learning-path).
+- If the report shows a saved period or pending changes, reconnect and choose **Refresh**. Check the dates again.
+- Be careful with **Delete** in the three-dot menu. Confirming removes measured study time for this language across devices, including earlier weeks. It leaves the older estimate separate.
 ` },
     { path: 'vocab/subs-search', title: 'Examples from Videos', category: 'vocab', content: `# Examples from Videos
 
-See how a word is actually used by native speakers — every result is a real subtitle line from a real video, with a timestamp ready to watch.
+Use video examples to hear a word in different sentences. For example, if a dictionary gives two meanings for “light”, listen for examples about weight and examples about brightness.
 
-## How It Works
+## Play an example
 
-Subtitle search is part of the dictionary. Open any word in the [Dictionary](/docs/vocab/dictionary) and go to the **Examples from Videos** tab. The search runs automatically for that word, no typing needed. You can also access it from the [popup dictionary](/docs/vocab/popup-dictionary) when you click a word in subtitles or text.
+1. In a full [dictionary entry](/docs/vocab/dictionary), choose **Examples from Videos**. In the [popup dictionary](/docs/vocab/popup-dictionary), choose **Videos**.
+2. Read the matching subtitle and check the video title. Select the row to open the player at the match.
+3. Listen to the sentence. Use the previous and next controls to compare clips, or close the player to return to the results.
 
-The search runs across millions of subtitle lines and returns every video where the word appears. An embedded mini-player shows the first result immediately, with the search term highlighted in yellow.
+The player starts with the lines around the match. If you move beyond that passage, use **Load Full Subtitles** when offered. Choose **Watch** to open the [video player](/docs/media/video-player).
 
-## Navigating Results
+## Compare the words nearby
 
-Use the arrows above the player to move between videos. Each video may contain multiple matches — use the prev/next line buttons to step through them.
-
-The video counter (e.g., "3 / 50") shows your position in the results. Click **Watch** to open any video in the full [Video Player](/docs/media/video-player).
-
-### List All
-
-Click **List All** to see every matched video as a scrollable list. Each item shows:
-
-- The video thumbnail and title
-- The subtitle line containing your word, plus the lines before and after it for context
-- A timestamp — click it to jump straight to that moment
-
-You can sort the list by views, likes, date, or line length. There's also a text filter to narrow results by typing part of a subtitle line.
-
-## Multiple Forms vs. Exact Match
-
-By default, the search looks for the word in all its forms — inflections, conjugations, and script variants. For example, searching the Japanese verb 食べる also finds 食べた, 食べます, 食べて, and other forms. For Chinese, it searches both simplified and traditional characters.
-
-Toggle **Exact Match** to restrict results to only the dictionary headword. This shows fewer, more targeted results.
+Choose **Left Context** to group similar words before the match or **Right Context** to compare what follows. Try **Most Viewed** to find popular videos. **AI** asks AI to group examples by pattern.
 
 ## Tips
 
-- Click through different timestamps for the same word to hear varied accents and speaking speeds
-- Save a word first, then browse the Examples tab to find videos where you can hear it in action
-- Use the List All view to compare how a word is used across dozens of videos at a glance
+- Looking for one spelling or one show? Use the [subtitle search filters](/docs/media/subs-search).
+- If you’re offline, you can use a downloaded dictionary in the mobile app. Reconnect to play video examples.
+` },
+    { path: 'vocab/tasks', title: 'Tasks', category: 'vocab', content: `# Tasks
+
+Open **Study** and choose **Tasks** to practice with an interactive textbook. This option appears when a textbook is available for the language you’re studying.
+
+## Work through a lesson
+
+1. Choose a textbook. Open a unit and lesson, then select a task from the contents.
+2. Read the instructions. Depending on the task, play a recording, choose a picture, fill in blanks, put items in order or write a response.
+3. Choose **Check answers** when offered. Read the feedback. For an activity you assess yourself, use **Mark as complete** when you finish.
+4. Choose **Next** to move on. If it’s unavailable, check whether the task still needs an answer, a recording or a completion mark.
+
+**Save** keeps your draft. If the activity also has a button to check your answers or mark it complete, use that button to finish.
+
+## Record a spoken answer
+
+Sign in if you want to keep the recording with your account. Choose **Record** and allow microphone access. Keep the screen open as you speak. Choose **Stop** when you finish.
+
+Listen back and use **Record again** if you want another take. Wait for **Saved to your account**. If saving fails, reconnect and use **Retry saving** when available.
+
+## Tips
+
+- If a task offers **Transcript**, listen once before reading along.
+- Look for **Focus on Form** to study a pattern from the lesson. For a role-play with an AI partner, see [AI Chat](/docs/vocab/ai-chat).
+` },
+    { path: 'vocab/word-list', title: 'Word List', category: 'vocab', content: `# Word List
+
+Browse words at a particular level, even if you haven’t saved them yet. Open **Study** and choose **Word List** when it’s available for your language.
+
+## Find words to practice
+
+1. Choose a level. If you see **Syllabus**, choose the list you want to study. For example, Chinese learners can browse HSK vocabulary.
+2. Enter part of a word under **Keyword**. For a narrower search, choose **Advanced** and set **Keyword in field** or **Part of speech**.
+3. Use **List** to browse individual words or **Categories** to open groups by part of speech when available.
+4. Select a word with a dictionary entry to see its meanings. Choose the bookmark to add it to [Saved Words](/docs/vocab/saved-words).
+
+A level can come from a syllabus or from how often words appear in real material. Use it as a guide when choosing what to practice.
+
+## Tips
+
+- If the list looks empty, clear the keyword and check the level and advanced filters.
+- In the mobile app, if the offline list needs an update, reconnect and open **Settings**, then **Offline Dictionaries**. Choose **Update** for that language when offered.
 ` }
   ],
   'es': [
