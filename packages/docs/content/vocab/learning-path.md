@@ -1,21 +1,21 @@
 # {$title.learning_path}
 
-Open **{$nav.study}** and choose **{$title.learning_path}** to see what you might practice at each level. The path is a planning guide. You can use the study tools in any order.
+See what to practice at each level and how much time to allow. Open **{@down}{$nav.study}** in the top bar (or the **{@menu}three-line menu** on a small screen) and choose **{@learning-path}{$title.learning_path}**. You can use the study tools in any order.
 
 ## Find your starting point
 
-Look for **{$path.you_are_here}**. It marks the level you selected for this language. If you haven’t chosen one, set it on your [profile](/docs/account/profile) or take the [{$title.level_test}](/docs/vocab/level-test) where available.
+Look for **{$path.you_are_here}** beside your chosen level. If you haven’t picked one, choose **{@right}{$path.set_level}** when it appears. You can also use your [profile](/docs/account/profile) or take the [{@level-test}{$title.level_test}](/docs/vocab/level-test) where available.
 
-For {$lang.zh}, use **{$label.scale}** to compare the 2010 and 2025 {$level.exam_hsk} syllabuses. The advanced 7–9 level comes from the 2025 syllabus.
+With “{$lang.zh}” selected, choose **{$level.exam_hsk} 2025** or **{$level.exam_hsk} 2010** at the top. Both paths use the 2025 plan for levels 7–9.
 
 ## Plan a week
 
-Read **{$path.milestone}** for a goal and **{$path.time_investment}** for an estimate. Look at the suggested mix of vocabulary, listening, reading and conversation.
+Read **{@milestone}{$path.milestone}** for a goal. **{$path.time_investment}** gives a range of hours for that level. Use the suggested hours for vocabulary, listening and reading, and conversation to plan your week.
 
-For example, choose a topic in [{$title.explore}](/docs/media/explore), save five words from a video and use them in a conversation. Compare the time you spent with [{$title.study_time}](/docs/vocab/study-time).
+For example, choose a topic in [{@explore}{$title.explore}](/docs/media/explore), save five words from a video and use them in a conversation. Compare the time you spent with [{@study-time}{$title.study_time}](/docs/vocab/study-time).
 
 ## Tips
 
-- If you see [{$title.tasks}](/docs/vocab/tasks) in **{$nav.study}**, try a textbook lesson at your level. For {$lang.zh}, you can also choose a pattern in [{$title.grammar}](/docs/vocab/grammar).
-- The hours are rough estimates. Reaching an hour total doesn’t move your level.
+- If you see [{@tasks}{$title.tasks}](/docs/vocab/tasks) in **{@down}{$nav.study}**, try a textbook lesson at your level. With “{$lang.zh}” selected, try a pattern in [{@grammar}{$title.grammar}](/docs/vocab/grammar).
+- The hours are estimates. Even if you reach the suggested total, your level stays the same until you change it.
 - When a goal feels easy, read the next level’s milestone and decide whether to update your profile.

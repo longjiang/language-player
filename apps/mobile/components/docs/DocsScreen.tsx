@@ -4,11 +4,12 @@ import { Button, buttonTextClass } from '@/components/ui/button';
 import { Pressable } from '@/components/ui/pressable';
 import { SearchBar } from '@/components/ui/search-bar';
 import { useLocalSearchParams } from 'expo-router';
-import { DOCS, DOCS_BY_LOCALE, docCategoryTranslationKey, docNavigationCategory, compareDocCategories, compareDocArticles, type DocEntry } from '@langplayer/shared';
+import { stripDocIcons, DOCS, DOCS_BY_LOCALE, docCategoryTranslationKey, docNavigationCategory, compareDocCategories, compareDocArticles, type DocEntry } from '@langplayer/shared';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useT } from '@/hooks/use-t';
 import { useResponsive } from '@/hooks/use-responsive';
 import { ICON_MUTED, ICON_PRIMARY } from '@/lib/theme-colors';
+import { DocLabel } from './DocLabel';
 import { MarkdownText } from '@/components/MarkdownText';
 import { ArrowUpRight, BookOpen, List, Mail, MessageCircle, X } from 'lucide-react-native';
 import { PageContainer } from '@/components/layout/PageContainer';
@@ -16,7 +17,7 @@ import { SupportFeedbackForm } from '@/components/support/SupportFeedbackForm';
 import { AskAiButton } from '@/components/docs/AskAiButton';
 
 function stripMarkdown(text: string): string {
-  return text
+  return stripDocIcons(text)
     .replace(/^#{1,6} /gm, '')
     .replace(/\*\*(.+?)\*\*/g, '$1')
     .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
@@ -75,7 +76,7 @@ export function DocsScreen({ support = false }: { support?: boolean }) {
   const filtered = useMemo(() => {
     if (!query.trim()) return localeDocs;
     const q = query.toLowerCase();
-    return localeDocs.filter((d) => d.title.toLowerCase().includes(q) || d.content.toLowerCase().includes(q));
+    return localeDocs.filter((d) => d.title.toLowerCase().includes(q) || stripDocIcons(d.content).toLowerCase().includes(q));
   }, [query, localeDocs]);
 
   // Split into root-level (no / in path) and categorized docs
@@ -105,6 +106,7 @@ export function DocsScreen({ support = false }: { support?: boolean }) {
 
   const handleSelectDoc = (doc: DocEntry) => {
     Keyboard.dismiss();
+    scrollRef.current?.scrollTo?.({ y: 0, animated: false });
     setSelectedDoc(doc);
     setTocOpen(false);
     headingOffsets.current = {};
@@ -246,8 +248,18 @@ export function DocsScreen({ support = false }: { support?: boolean }) {
         )}
 
         {/* ── Markdown content — web-style prose, no card panel ── */}
-        <View onLayout={(e) => setMarkdownY(e.nativeEvent.layout.y)}>
+        <View key={selectedDoc.path} onLayout={(e) => setMarkdownY(e.nativeEvent.layout.y)}>
           <MarkdownText
+            renderLabel={text => <DocLabel text={text} />}
+            onOpenLink={href => {
+              const slug = /^\/docs\/([^?#]+)/.exec(href)?.[1];
+              if (slug) {
+                const target = localeDocs.find(d => d.path === slug) ?? DOCS.find(d => d.path === slug);
+                if (target) handleSelectDoc(target);
+              } else if (/^(https?:\/\/|mailto:)/i.test(href)) {
+                void Linking.openURL(href).catch(() => Alert.alert(href));
+              }
+            }}
             rules={{
               heading2: makeHeadingRule(2),
               heading3: makeHeadingRule(3),

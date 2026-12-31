@@ -16,6 +16,7 @@
  *   3. Merges the result into the existing docs-i18n/{locale}.json files.
  */
 
+import { verifyDocIcons } from './lib/doc-icons.mjs';
 import { readFileSync, writeFileSync, mkdirSync } from 'fs';
 import { resolve, relative, dirname, basename } from 'path';
 import { fileURLToPath } from 'url';
@@ -159,6 +160,7 @@ for (const locale of locales) {
     }
   }
 
+  verifyDocIcons(md, content);
   // Resolve {$key} with CSV translations
   const entry = {
     slug,

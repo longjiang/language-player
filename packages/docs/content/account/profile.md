@@ -1,6 +1,6 @@
 # {$title.profile}
 
-Open the account menu and select your name or email. Check the email shown here if you use more than one account.
+Sign in, select your initial at the top, then choose **{@profile}your name or email**. Check the email shown here if you use more than one account.
 
 ## Set your language level
 
@@ -12,19 +12,19 @@ Your choice helps the app recommend videos and decide which words get pronunciat
 
 ## Find your plan and activity
 
-Look under [{$title.subscription}](/docs/account/subscription) for your plan and renewal details. Under **{$title.my_activity}**, open [{$title.watch_history}](/docs/media/watch-history), [{$title.playlists}](/docs/media/playlists), **{$title.liked_videos}** or [{$title.saved_words}](/docs/vocab/saved-words).
+Look under [{@crown}{$title.subscription}](/docs/account/subscription) for your plan and renewal details. Under **{@clock}{$title.my_activity}**, open [{@clock}{$title.watch_history}](/docs/media/watch-history), [{@queue}{$title.playlists}](/docs/media/playlists), **{@heart}{$title.liked_videos}** or [{@bookmark}{$title.saved_words}](/docs/vocab/saved-words).
 
-To see recommendations from channels you previously hid, choose **{$action.reset_not_interested}** and confirm. This clears the list of hidden channels together.
+To see recommendations from channels you previously hid, choose **{@reset}{$action.reset_not_interested}** and confirm. This clears the list of hidden channels together.
 
 ## Delete your account
 
-Deleting your account permanently removes your account and its data. To leave a shared device, use **{$action.log_out}** instead.
+Deleting your account permanently erases your data. To leave a shared device, use **{@logout}{$action.log_out}** instead.
 
 1. If your subscription renews automatically, [stop renewal](/docs/account/subscription) first.
-2. Find **{$title.delete_account}** on your profile and choose **{$action.delete_account_permanently}**.
-3. Read the warning. If you want to proceed, type `DELETE` exactly as shown and choose **{$action.delete_account_permanently}** again.
+2. Find **{@trash}{$title.delete_account}** on your profile and choose **{@trash}{$action.delete_account_permanently}**.
+3. Read the warning. If you want to proceed, type `DELETE` exactly as shown and choose **{@trash}{$action.delete_account_permanently}** again.
 
 ## Tips
 
 - Set a level separately for each language you study.
-- To adjust the size of the translations, open [{$title.settings}](/docs/general/settings) and choose **{$title.display}**.
+- To adjust the size of the translations, open [{@settings}{$title.settings}](/docs/general/settings) and choose **{@display}{$title.display}**.

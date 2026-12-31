@@ -11,6 +11,7 @@ import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
 import { resolveDocsL1 } from '@/lib/docs-locale';
 import { loadTranslationMap, resolveTitlePlaceholders } from '@/lib/docs-titles';
+import { DocLabel } from '@/components/docs/doc-label';
 import { DocSidebar } from '../doc-sidebar';
 import { CookiePreferencesButton } from '@/components/consent/cookie-consent';
 
@@ -300,6 +301,7 @@ export default async function DocPage(props0: Props) {
           remarkPlugins={[remarkGfm]}
           rehypePlugins={[rehypeSlug]}
           components={{
+            strong: ({ children }) => <strong><DocLabel>{children}</DocLabel></strong>,
             a: ({ href, children, ...props }) => {
               // Rewrite /docs/... links to carry the ?l1= query
               let resolved = href;
@@ -319,7 +321,7 @@ export default async function DocPage(props0: Props) {
               if (external) {
                 return <a href={resolved} target="_blank" rel="noopener noreferrer" {...props}>{children}</a>;
               }
-              return <Link href={resolved ?? '#'} {...props}>{children}</Link>;
+              return <Link href={resolved ?? '#'} {...props}><DocLabel>{children}</DocLabel></Link>;
             },
           }}
         >

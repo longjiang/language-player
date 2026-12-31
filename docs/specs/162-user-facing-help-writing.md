@@ -138,3 +138,24 @@ Before treating an article audit as complete:
 - English source, rendered web help, mobile embedded English and the directory agree. Check the English article in the actual app where practical.
 - For approved translated output, validate all references against the localization files and check the surrounding prose for language-specific grammar, accuracy and readability. Never accept incorrect meaning merely because all keys survived. Preserve valid existing translations if a request fails.
 - Report the articles checked, evidence, unverified states, and remaining questions. Keep any requested follow-up audit and translation run separate from releasing changes.
+
+## Inline controls and contextual help
+
+- In an article body put a stable icon reference inside the bold text or link,
+  e.g. **{@learning-path}{$title.learning_path}**. Keep headings, slugs and
+  search excerpts free of icon codes. Use only the reviewed icon list. The
+  adjacent label or description conveys the action to screen readers. Show
+  Lucide controls on web and native, the menu's SF Symbol on iOS, and just
+  the label for Android text-only menu actions. Do not load images or markup
+  supplied by an article. Verify the references survive translation before
+  writing output. See ARCH-008.
+- For a learner task, offer one localized Docs shortcut to the relevant guide
+  in the header or an existing menu, including when signed out. A modal or
+  immersive view that hides this entry needs its own reachable path where
+  help is useful. Keep Support, About, directory search and article links.
+  Avoid duplicate entries on the same surface or a self-link on help pages.
+  Preserve language, history and the ability to read linked guides offline
+  on mobile. Never change a learner's access to a feature by opening help.
+- Keep the separately published privacy policy unchanged. Extension help
+  uses its own message keys and local icons. Do not regenerate other languages
+  as part of an English pass.

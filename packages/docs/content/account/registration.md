@@ -4,7 +4,7 @@ Use an email address you can check now. You’ll need a code from your inbox to 
 
 ## Fill in the form
 
-1. Open the account menu and choose **{$action.log_in}**. On the web, select **{$action.sign_up}**. In the mobile app, tap **{$msg.dont_have_account}**.
+1. At the top, select the **{@user}person** on the web or the **?** in a circle in the app. Choose **{@login}{$action.log_in}**. On the web, select **{$action.sign_up}**. In the mobile app, tap **{$msg.dont_have_account}**.
 2. Enter your name, email and a password of at least eight characters. In the mobile app, enter the password again in **{$placeholder.confirm_password}**.
 3. Choose an answer under **{$title.how_did_you_hear}**. If a text box appears, fill it in.
 4. Select **{$action.create_account}**.
@@ -15,7 +15,7 @@ Use an email address you can check now. You’ll need a code from your inbox to 
 2. Enter the eight digits in **{$placeholder.verification_code}**. Keep any zero at the beginning.
 3. Choose **{$action.verify_email}** on the web or **{$action.verify}** in the mobile app. If you see the login screen, sign in with the email and password you just used.
 
-You can then [choose your languages](/docs/general/language-switcher). Eligible new accounts get a seven-day Pro trial after email verification. See [{$title.subscription}](/docs/account/subscription) for what you can use after the trial.
+You can then [choose your languages](/docs/general/language-switcher). Eligible new accounts get a seven-day Pro trial after email verification. See [{@crown}{$title.subscription}](/docs/account/subscription) for what you can use after the trial.
 
 ## Tips
 

@@ -11,35 +11,14 @@ import { ChevronDown, Menu } from 'lucide-react-native';
 import { usePalette } from '@/hooks/use-palette';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { hasTextbookForL2 } from '@langplayer/textbooks';
-import { navGroupsFor, type NavRouteId } from '@langplayer/shared';
+import { navGroupsFor } from '@langplayer/shared';
 
 /**
  * SF Symbol per nav route. Android's PopupMenu renders text only, so this map is
  * used on iOS exclusively. The list itself, its gating and the mobile paths come
  * from `@langplayer/shared` (ADR-0060) — there is no local copy to drift.
  */
-const SF_SYMBOLS: Partial<Record<NavRouteId, string>> = {
-  dashboard: 'rectangle.grid.2x2',
-  explore: 'safari',
-  'live-tv': 'tv',
-  'tv-shows': 'play.rectangle',
-  channels: 'play.tv',
-  'local-media': 'arrow.up.doc',
-  reader: 'doc.text',
-  'web-reader': 'globe',
-  epub: 'book',
-  'image-reader': 'photo',
-  dictionary: 'book.closed',
-  grammar: 'text.book.closed',
-  'word-list': 'list.bullet.rectangle',
-  'level-test': 'gauge',
-  'learning-path': 'map',
-  'study-time': 'clock',
-  review: 'arrow.clockwise',
-  tasks: 'checklist',
-  'ai-chat': 'bubble.left',
-  apps: 'square.grid.2x2',
-};
+import { SF_SYMBOLS } from './nav-symbols';
 
 /**
  * The phone groups destinations in one native menu. Tablets expose each

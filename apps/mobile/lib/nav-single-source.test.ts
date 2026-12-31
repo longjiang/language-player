@@ -24,7 +24,7 @@ describe('mobile nav surfaces', () => {
 
     it(`${file} only maps icons, keyed by the shared route id`, () => {
       const src = source(file);
-      expect(src).toMatch(/NavRouteId/);
+      expect(file === 'NavBar.tsx' ? source('nav-symbols.ts') : src).toMatch(/NavRouteId/);
       expect(src).toMatch(/link\.route/);
     });
   }

@@ -1,6 +1,6 @@
 'use client';
 
-import { docCategoryTranslationKey } from '@langplayer/shared';
+import { docCategoryTranslationKey, docSearchEntry } from '@langplayer/shared';
 
 import { useState, useMemo } from 'react';
 import Link from 'next/link';
@@ -112,7 +112,7 @@ export function DocSidebar({ toc, docs, l1, currentSlug, searchIndex, categoryTi
   const t = useT();
 
   const fuse = useMemo(
-    () => new Fuse(searchIndex, { keys: ['title', 'content'], threshold: 0.4, ignoreLocation: true, includeScore: true }),
+    () => new Fuse(searchIndex.map(docSearchEntry), { keys: ['title', 'content'], threshold: 0.4, ignoreLocation: true, includeScore: true }),
     [searchIndex],
   );
 

@@ -14,12 +14,12 @@ vi.mock('react-native', () => ({
   Linking: {openURL: vi.fn()},
   Alert: {alert: vi.fn()},
 }));
-vi.mock('@langplayer/shared', () => {
+vi.mock('@langplayer/shared', async (importOriginal) => {
   const docs = [
     {path:'getting-started',title:'Getting Started',category:'general',content:'# Getting Started\n\nRead your first book.'},
     {path:'no-heading',title:'Fallback title',category:'general',content:'A document without a top heading.'},
   ];
-  return {DOCS:docs, DOCS_BY_LOCALE:{en:docs}};
+  return {...await importOriginal<typeof import('@langplayer/shared')>(), DOCS:docs, DOCS_BY_LOCALE:{en:docs}};
 });
 vi.mock('expo-router', () => ({useLocalSearchParams: () => ({path: state.path})}));
 vi.mock('@/contexts/LanguageContext', () => ({useLanguage: () => ({l1Lang: {code: 'en'}})}));
@@ -41,6 +41,7 @@ vi.mock('@/components/docs/AskAiButton', () => ({AskAiButton: () => h('button',{
 // Support-form behavior has its own fixtures; the article/TOC harness has no
 // native Auth, Expo constants or token transport.
 vi.mock('@/components/support/SupportFeedbackForm', () => ({SupportFeedbackForm: () => h('section',{},'support feedback fixture')}));
+vi.mock('@/components/docs/DocLabel', () => ({ DocLabel: () => null }));
 vi.mock('@/components/MarkdownText', () => ({
   MarkdownText: ({children}: {children: string}) =>
     h('article',{},...children.split('\n').map((line,i) =>
