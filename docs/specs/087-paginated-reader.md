@@ -471,3 +471,23 @@ took about 0.07 ms at the beginning, 1.18 ms in the middle and 1.82 ms at
 the end (eight samples per position). Reusing the page start and
 computing all row positions in one pass yielded the same indices in about
 0.005 ms at each position. This measures lookup work only.
+
+#### Mounted page layout
+
+Native block rectangles, translation line grids, sentence maps and per-row
+handlers belong to the mounted page. Release them on a page remount, including
+a change of illustrated source revision. Ignore late layout events from the
+previous mount. Recollect visibility on return even for identical geometry.
+Keep measurements used to calculate pagination separate. In scroll mode the
+whole document is mounted. Web already uses row keys and DOM measurements
+scoped to the rendered content.
+
+In an isolated iPad debug Hermes probe the previous native layout update
+retained 1,024 rectangles and 1,024 grids on page 256 (four blocks per page).
+Median time for a rectangle plus grid update over the final 32 updates was
+1.21 ms.
+With mount-scoped data the same probe held four rectangles and four grids
+at pages 1, 32, 128 and 256. Median update time over the final 32 updates
+was 0.013 ms. The probe excludes React redraws and native measurement.
+A separate hook test covers 256 mounts, backtracking, OCR replacement and
+late events from the original page.
