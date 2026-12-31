@@ -392,3 +392,33 @@ when the translation is temporarily absent. Disable the side column only
 when translation is off or the reader uses the narrow stacked layout. Actual
 translation length and baseline alignment may still change block height; do
 not artificially truncate translated text to match a skeleton.
+
+### Long reading sessions (2026-12-31)
+
+Check the large-book cache requirement in [SPEC-032 § Edge cases](032-epub-reader-re-engineering.md#edge-cases)
+on both clients. Measure retained tokenized blocks separately from the book
+model, text metrics and dictionary cache. Compare early and late page turns,
+a return to a recent page and an older page, and a change of document. Preserve
+the visible page, even if it is unusually large. Keep the viewport gate and
+offline tokenization fallback in [SPEC-019 O2](019-mobile-tokenization-batch-lookup-completion.md).
+
+On a physical device, also check reading with repeated dictionary saves,
+closing and reopening the book, reviewing a few cards and returning to the
+reader. Record JS stalls and memory separately from transport and automation
+time. Fixture counts alone cannot establish device latency or process memory.
+
+#### Baseline on committed master `059bb83ea`
+
+- Brave, 1534 × 923, translated EPUB text page. Sixteen separate separators
+  had a transparent resting line. The first measured 16 × 43 CSS pixels and
+  had a tab index of −1. There was no keyboard adjustment.
+- Vitest, Node 22, real pagination hooks with synthetic text, mocked batches,
+  four measured paragraphs per page and 32 tokens per paragraph. Both clients
+  kept 4, 128, 512 and 1,024 token arrays after pages 1, 32, 128 and 256
+  respectively. Each issued 256 batches across the run. A successful batch
+  copied the entire accumulated record. The last page needed four arrays
+  but retained 32,768 token objects through this cache. This measures
+  references held by each hook, without accounting for any other owners.
+- The fixture uses full measurement to isolate the shared batch path from
+  EPUB I/O, native layout and networking. It does not measure app frame rate,
+  dictionary save time or the iPad’s memory footprint.
