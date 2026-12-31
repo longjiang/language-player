@@ -1,5 +1,5 @@
 /**
- * Typed client for the SPEC-100 analytics route.
+ * Typed client for SPEC-100 daily analytics and SPEC-163 retention.
  *
  * Uses `authenticatedFetch`, so the Supabase access token mirrored by
  * `SessionTokenMirror` is attached and Flask's blueprint-level admin guard

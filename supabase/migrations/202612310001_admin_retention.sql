@@ -1,4 +1,4 @@
--- SPEC-100. Run as migration owner. Never grant cross-owner table access.
+-- SPEC-163. Run as migration owner. Never grant cross-owner table access.
 begin;
 create or replace function security.admin_retention(
   platform text default null, language_code text default null, acquisition text default null

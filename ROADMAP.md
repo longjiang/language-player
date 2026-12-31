@@ -171,7 +171,7 @@ targets the current Language Player.
 - ⬜ Monitoring + error tracking
 
 ## Phase 10: Admin Console
-- V3 activation and retention cohorts — SPEC-100, implemented locally pending migration and rollout.
+- V3 activation and retention cohorts — [SPEC-163](docs/specs/163-admin-activation-and-retention.md), implemented locally pending migration and rollout.
 
 - ✅ Admin console app (`apps/admin`) — separate Next.js 16 app, admin-or-affiliate
   NextAuth login, proxy route guard (SPEC-060, ADR-0032, SPEC-102)
