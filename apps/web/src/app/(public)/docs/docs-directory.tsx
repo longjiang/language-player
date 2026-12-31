@@ -1,3 +1,4 @@
+import { docCategoryTranslationKey, orderDocTree } from '@langplayer/shared';
 import Link from 'next/link';
 import { readdirSync, readFileSync, statSync } from 'fs';
 import { resolve, join } from 'path';
@@ -18,7 +19,7 @@ function categoryLabel(slug: string): string {
   const labels: Record<string, string> = {
     media: 'Media',
     reading: 'Reading',
-    vocab: 'Vocab',
+    vocab: 'Study',
     account: 'Account',
     general: 'General',
   };
@@ -43,7 +44,7 @@ function readDocsTree(
     if (stat.isDirectory()) {
       const children = readDocsTree(fullPath, entry, titleMap, trans);
       if (children.length > 0) {
-        const localized = trans?.get(`title.${entry}`);
+        const localized = trans?.get(docCategoryTranslationKey(entry));
         dirs.push({ slug: entry, title: resolveTitle(localized ?? categoryLabel(entry)), children });
       }
     } else if (entry.endsWith('.md')) {
@@ -73,7 +74,7 @@ function getDocs(l1: string): DocMeta[] {
     resolve(process.cwd(), '../../packages/docs/content'),
   ];
   for (const docsDir of possibleDirs) {
-    try { return readDocsTree(docsDir, '', titleMap, trans); } catch { /* try next */ }
+    try { return orderDocTree(readDocsTree(docsDir, '', titleMap, trans)); } catch { /* try next */ }
   }
   return [];
 }
@@ -141,7 +142,7 @@ export function DocsDirectory({ l1 }: { l1: string }) {
   const trans = loadTranslationMap(l1);
   const categoryTitles: Record<string, string> = {};
   for (const slug of ['media', 'reading', 'vocab', 'account', 'general']) {
-    categoryTitles[slug] = trans.get(`title.${slug}`) ?? categoryLabel(slug);
+    categoryTitles[slug] = trans.get(docCategoryTranslationKey(slug)) ?? categoryLabel(slug);
   }
   return docs.length === 0 ? <DocEmptyState /> : (
     <DocSearch docs={searchIndex} l1={l1}>

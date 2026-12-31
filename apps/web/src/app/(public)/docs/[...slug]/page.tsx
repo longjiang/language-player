@@ -1,3 +1,4 @@
+import { docCategoryTranslationKey, orderDocTree } from '@langplayer/shared';
 import { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { headers } from 'next/headers';
@@ -88,7 +89,7 @@ function readDocsTree(
       if (children.length > 0) {
         // Category label respects the ?l1= query: the l1's `title.{slug}`
         // translation when it exists, else the English fallback.
-        const localized = trans?.get(`title.${entry}`);
+        const localized = trans?.get(docCategoryTranslationKey(entry));
         dirs.push({ slug: entry, title: resolveTitle(localized ?? categoryLabel(entry)), children });
       }
     } else if (entry.endsWith('.md')) {
@@ -115,7 +116,7 @@ function categoryLabel(slug: string): string {
   const labels: Record<string, string> = {
     media: 'Media',
     reading: 'Reading',
-    vocab: 'Vocab',
+    vocab: 'Study',
     account: 'Account',
     general: 'General',
   };
@@ -131,7 +132,7 @@ function getAllDocs(l1: string): DocMeta[] {
   ];
   for (const docsDir of possibleDirs) {
     try {
-      return readDocsTree(docsDir, '', titleMap, trans);
+      return orderDocTree(readDocsTree(docsDir, '', titleMap, trans));
     } catch { /* try next */ }
   }
   return [];
@@ -143,7 +144,7 @@ function getCategoryTitles(l1: string): Record<string, string> {
   const trans = loadTranslationMap(l1);
   const labels: Record<string, string> = {};
   for (const slug of ['media', 'reading', 'vocab', 'account', 'general']) {
-    labels[slug] = trans.get(`title.${slug}`) ?? categoryLabel(slug);
+    labels[slug] = trans.get(docCategoryTranslationKey(slug)) ?? categoryLabel(slug);
   }
   return labels;
 }

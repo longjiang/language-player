@@ -11,6 +11,7 @@ export * from './visual-states';
 export * from './version';
 export * from './word-id-resolver';
 export * from './docs';
+export * from './doc-category';
 export * from './sample-sentences';
 export * from './sample-content';
 export * from './settings-search-keys';

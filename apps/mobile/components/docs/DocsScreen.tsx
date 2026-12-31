@@ -4,7 +4,7 @@ import { Button, buttonTextClass } from '@/components/ui/button';
 import { Pressable } from '@/components/ui/pressable';
 import { SearchBar } from '@/components/ui/search-bar';
 import { useLocalSearchParams } from 'expo-router';
-import { DOCS, DOCS_BY_LOCALE, type DocEntry } from '@langplayer/shared';
+import { DOCS, DOCS_BY_LOCALE, docCategoryTranslationKey, docNavigationCategory, compareDocCategories, compareDocArticles, type DocEntry } from '@langplayer/shared';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useT } from '@/hooks/use-t';
 import { useResponsive } from '@/hooks/use-responsive';
@@ -44,11 +44,6 @@ function extractToc(content: string): { level: number; text: string; id: string 
     headings.push({ level, text, id: slugify(text) });
   }
   return headings;
-}
-
-/** Map a category slug to its translation key — matches Next.js CategoryTitle pattern. */
-function categoryKey(slug: string): string {
-  return `title.${slug}`;
 }
 
 export function DocsScreen({ support = false }: { support?: boolean }) {
@@ -94,18 +89,18 @@ export function DocsScreen({ support = false }: { support?: boolean }) {
         roots.push(doc);
       }
     }
-    return { rootDocs: roots, categorizedDocs: cats };
+    return { rootDocs: roots.sort(compareDocArticles), categorizedDocs: cats };
   }, [filtered]);
 
   // Group categorized docs by category
   const grouped = useMemo(() => {
     const map: Record<string, DocEntry[]> = {};
     for (const doc of categorizedDocs) {
-      const cat = doc.category || 'general';
+      const cat = docNavigationCategory(doc.path) || 'general';
       if (!map[cat]) map[cat] = [];
       map[cat]!.push(doc);
     }
-    return map;
+    return Object.fromEntries(Object.entries(map).sort(([a], [b]) => compareDocCategories(a, b)).map(([cat, docs]) => [cat, docs.sort(compareDocArticles)]));
   }, [categorizedDocs]);
 
   const handleSelectDoc = (doc: DocEntry) => {
@@ -176,7 +171,7 @@ export function DocsScreen({ support = false }: { support?: boolean }) {
           {Object.entries(grouped).map(([cat, catDocs]) => (
             <View key={cat} className="mt-3">
               <Text className="mb-1 text-xs font-bold uppercase text-muted-foreground">
-                {t(categoryKey(cat))}
+                {t(docCategoryTranslationKey(cat))}
               </Text>
               {catDocs.map((doc) => (
                 <Pressable key={doc.path} onPress={() => handleSelectDoc(doc)} className="py-1.5 active:bg-muted">
@@ -246,7 +241,7 @@ export function DocsScreen({ support = false }: { support?: boolean }) {
         )}
         {!isRootDoc && (
           <Text className="text-xs font-bold text-primary uppercase mb-4">
-            {t(categoryKey(selectedDoc.category || 'general'))}
+            {t(docCategoryTranslationKey(docNavigationCategory(selectedDoc.path) || 'general'))}
           </Text>
         )}
 
@@ -396,7 +391,7 @@ export function DocsScreen({ support = false }: { support?: boolean }) {
           {Object.entries(grouped).map(([cat, catDocs]) => (
             <View key={cat} className="mb-5">
               <Text className="text-sm font-bold text-primary uppercase mb-1.5">
-                {t(categoryKey(cat))}
+                {t(docCategoryTranslationKey(cat))}
               </Text>
               {catDocs.map((doc) => (
                 <Pressable

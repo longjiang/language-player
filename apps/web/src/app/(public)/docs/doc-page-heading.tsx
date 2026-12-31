@@ -6,12 +6,14 @@ import { useT } from '@/hooks/use-t';
 export function DocPageHeading() {
   const t = useT();
   return (
-    <div className="mb-8 text-center">
-      <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/10">
-        <BookOpen className="h-7 w-7 text-primary" />
+    <div className="min-w-0 text-start">
+      <div className="flex items-center gap-3">
+        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10">
+          <BookOpen className="h-5 w-5 text-primary" aria-hidden="true" />
+        </div>
+        <h1 className="min-w-0 text-2xl font-bold tracking-tight sm:text-3xl">{t('title.documentation')}</h1>
       </div>
-      <h1 className="text-2xl font-bold">{t('title.documentation')}</h1>
-      <p className="mt-1 text-sm text-muted-foreground">
+      <p className="mt-3 text-sm text-muted-foreground">
         {t('docs.guides_reference')}
       </p>
     </div>

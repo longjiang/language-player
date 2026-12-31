@@ -7,13 +7,13 @@
 - **Type**: as-built
 - **Status**: accepted
 - **Created**: 2026-07-23
-- **Last Updated**: 2026-10-18
+- **Last Updated**: 2026-12-30
 - **ROADMAP Phase**: Cross-cutting (i18n)
 - **Scope**: Web (Next.js), Mobile (React Native/Expo), docs content
 
 ## Context
 
-The docs system (`packages/docs/content/`) contains 23 markdown files across 5 categories (general, account, media, reading, vocab). These need to be served in all 18 supported UI locales. The docs contain two types of translatable content:
+The docs system (`packages/docs/content/`) contains Markdown articles across 5 categories (general, account, media, reading, vocab). These need to be served in all 18 supported UI locales. The docs contain two types of translatable content:
 
 1. **UI labels** referenced in docs — button names, tab titles, language names, proficiency levels — which have existing CSV translation keys
 2. **Body text** — freeform English prose that needs machine translation
@@ -94,7 +94,22 @@ Without `ignoreLocation: true`, Fuse.js heavily penalizes matches deep in long d
 
 ## Category titles
 
-Category folder names (media, reading, vocab, account, general) are translated via `title.{folderName}` CSV keys. The key is derived dynamically from the folder slug — adding a new folder (e.g., `grammar/`) automatically looks up `title.grammar`. Both the sidebar (`DocSidebar`) and TOC page (`DocList`) use this pattern via the `CategoryTitle` client component.
+Category folder names (media, reading, vocab, account, general) are translated via `title.{folderName}` CSV keys. The key is derived dynamically from the folder slug — adding a new folder (e.g., `grammar/`) automatically looks up `title.grammar`. Both the sidebar (`DocSidebar`) and TOC page (`DocList`) use this pattern via the `CategoryTitle` client component. The existing `vocab` folder is displayed as **Study** using `nav.study` on web and native, matching the app navigation without changing article URLs.
+
+## Documentation directory and heading
+
+The public Docs and Support directories derive their article links from the
+current Markdown tree, not a manually maintained table of contents. Web and
+native order the main categories and articles from the shared product navigation
+(`NAV_GROUPS`): General first, Media, Reading, Study, and Account last. Dashboard
+is displayed under Media while its existing `general/dashboard` URL stays valid.
+Related supplementary articles follow their menu item, and any unlisted articles
+remain visible in alphabetical order after the known routes. English
+resolved titles, search content and embedded mobile articles must cover the
+same source slugs. The Docs page uses a start-aligned heading and subtitle
+within the same content column as search and the directory. Ask AI sits at the
+opposite edge on wide screens and wraps below the heading on narrow screens.
+The heading and controls follow the selected `l1` locale, including RTL layout.
 
 ## Doc H1 titles
 

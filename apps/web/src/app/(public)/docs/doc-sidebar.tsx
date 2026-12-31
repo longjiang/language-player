@@ -1,5 +1,7 @@
 'use client';
 
+import { docCategoryTranslationKey } from '@langplayer/shared';
+
 import { useState, useMemo } from 'react';
 import Link from 'next/link';
 import Fuse from 'fuse.js';
@@ -25,11 +27,6 @@ interface DocEntry {
   slug: string;
   title: string;
   content: string;
-}
-
-/** Derives the translation key for a category folder slug. */
-function categoryKey(slug: string): string {
-  return `title.${slug}`;
 }
 
 /** Renders a doc link (leaf node) with optional active highlight. */
@@ -62,7 +59,7 @@ function DocCategory({ category, l1, currentSlug, onClick, categoryTitles }: {
     c => c.slug === currentSlug || c.children?.some(cc => cc.slug === currentSlug)
   );
   const [expanded, setExpanded] = useState(!!hasActiveChild);
-  const key = categoryKey(category.slug);
+  const key = docCategoryTranslationKey(category.slug);
   const translated = t(key);
   // Category labels respect the ?l1= query (server-resolved for that l1),
   // falling back to the app-locale translation, then the server title.
