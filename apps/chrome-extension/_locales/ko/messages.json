@@ -527,70 +527,70 @@
     "message": "On this page"
   },
   "helpWatchingTitle": {
-    "message": "Watching Videos"
+    "message": "동영상 시청"
   },
   "helpWatchingBody": {
-    "message": "Open the side panel on Prime Video, YouTube, Netflix, or Disney Plus. Hulu and Max are experimental. Subtitles, tokenization, and translation load as needed."
+    "message": "비디오를 한 줄씩 따라가세요. 재생을 시작하고 macOS에서는 Option+T, Windows, Linux 및 ChromeOS에서는 Alt+T로 사이드 패널을 여세요. 또는 macOS에서는 Command+Shift+Y, 다른 시스템에서는 Ctrl+Shift+Y을 사용하세요. chrome://extensions/shortcuts에서 단축키를 확인하거나 변경하세요.\n\n{#iSpeak}에서 메뉴 언어를, {#iLearning}에서 자막 언어를 선택하세요. 처음에는 {#continue}을 선택하세요. 나중에 전환하려면 상단의 {@down}언어 이름을 선택하고 변경한 후 {#confirm}을 선택하세요.\n\n{#subtitles}이 나타나면 선택하세요. 단어 옆의 줄을 클릭하면 해당 줄을 다시 재생합니다. 로그인하고 하단의 {#translate}을 사용하여 번역을 표시하거나 숨기세요."
   },
   "helpSupportedServices": {
-    "message": "Supported services"
+    "message": "지원 서비스"
   },
   "helpSupportedServicesBody": {
-    "message": "Prime Video, YouTube, Netflix, and Disney Plus are supported. Other services may work experimentally."
+    "message": "YouTube, Netflix, Prime Video 또는 Disney+를 사용해 보세요. Hulu와 Max 지원은 실험적입니다. 줄이 보이지 않으면 학습 언어의 자막이 있는지 확인하세요. 메시지가 표시되면 {#retry} 또는 {#refresh}을(를) 선택하세요."
   },
   "helpWordLookup": {
-    "message": "Word lookup"
+    "message": "단어 조회"
   },
   "helpWordLookupBody": {
-    "message": "Click a word to look it up, save it, hear it, or open its dictionary entry in Language Player."
+    "message": "단어를 클릭하여 뜻을 확인하세요. {@speaker}스피커를 선택하여 소리를 들어보세요. 로그인한 후 원하는 뜻 옆의 {@bookmark}북마크를 선택하세요.\n\n## 팁\n다음 줄로 스크롤하여 단어와 번역이 나타날 때까지 잠시 기다리세요. 줄을 다시 재생하여 단어를 다시 들어보세요."
   },
   "helpReadingTitle": {
-    "message": "Reading Web Pages"
+    "message": "웹 페이지 읽기"
   },
   "helpReadingBody": {
-    "message": "Use Page Translation on an ordinary web page. The extension translates readable blocks progressively without changing the page unless you enable interactivity."
+    "message": "옆에 번역이 있는 웹 기사를 읽으세요. 기사에서 측면 패널을 열고, 로그인한 뒤 서로 다른 두 언어를 선택하세요. 탭이 보이면 {#pageTranslation}을 선택하세요."
   },
   "helpInteractivity": {
     "message": "Page interactivity"
   },
   "helpInteractivityBody": {
-    "message": "Enable interactivity when you want clickable words and phonetics on the page. It remains opt-in."
+    "message": "읽는 동안 패널을 열어 두세요. 번역을 더 보려면 패널 안에서 스크롤하세요. 다시 정상적으로 탐색하려면 상단의 ×로 패널을 닫으세요."
   },
   "helpPageDictionary": {
-    "message": "Popup dictionary"
+    "message": "팝업 사전"
   },
   "helpPageDictionaryBody": {
-    "message": "Click an interactive word to open its dictionary details in the side panel."
+    "message": "원문에서 단어를 클릭하세요. 정의 옆의 {@bookmark}북마크를 사용하여 저장하세요. 단어가 링크의 일부인 경우 사전에서 {#followLink} → 를 선택하여 링크를 여세요.\n\n## 팁\n텍스트가 보이지 않으면 {#retry}를 선택하거나 단어를 선택할 수 있는 글을 시도해 보세요. 페이지 사진은 텍스트처럼 보일 수 있지만 선택할 수 있는 단어가 없을 수 있습니다."
   },
   "helpSettingsTitle": {
-    "message": "Adjusting Settings"
+    "message": "설정 조정"
   },
   "helpSettingsBody": {
-    "message": "Open Settings from the profile menu. Changes apply immediately and persist between side-panel openings."
+    "message": "캡션을 더 읽기 쉽게 만드세요. 상단에서 내 프로필 또는 {@user} 사람을 선택한 다음 {#settings}을(를) 선택하세요. 설정을 검색하거나 {#display}을(를) 선택하세요. 변경할 때마다 샘플을 확인하세요."
   },
   "helpDisplayControls": {
-    "message": "Display controls"
+    "message": "표시 제어"
   },
   "helpDisplayControlsBody": {
-    "message": "Choose a theme, text size, translation size, leading, typeface, phonetics mode, and whether to show difficult-word phonetics."
+    "message": "주 텍스트에는 {#textSize}을(를) 사용하고 번역에는 {#translationSize}을(를) 사용하세요. 줄이 겹치면 {#leading}을(를) 늘리세요.\n\n{#phonetics}에서 원래 철자를 유지하려면 {#above}을(를), 대신 발음을 보려면 {#replace}을(를), 숨기려면 {#off}을(를) 선택하세요. 가이드가 켜져 있으면 {#allWords} 또는 {#hardWords}을(를) 선택하세요.\n\n## 팁\n패널을 닫았다가 다시 열면 다른 비디오에서도 같은 설정을 사용할 수 있습니다."
   },
   "helpAccountTitle": {
-    "message": "Managing Your Account"
+    "message": "계정 관리"
   },
   "helpAccountBody": {
-    "message": "Use the profile menu to log in, view your level and subscription, open activities, or log out."
+    "message": "상단에서 {@user}person을(를) 선택하고 {#login}을(를) 선택하세요. 웹이나 앱에서 사용한 것과 동일한 이메일을 사용하세요. 웹사이트에서 비밀번호를 재설정하려면 {#forgotPassword}을(를) 선택하세요. 로그아웃하려면 이니셜을 선택하고 {#logout}을(를) 선택하세요."
   },
   "helpProfile": {
-    "message": "Profile"
+    "message": "프로필"
   },
   "helpProfileBody": {
-    "message": "Your profile shows your name, email, learning level, and subscription status. Web-only actions open Language Player."
+    "message": "이니셜을 선택한 다음 이름이나 이메일을 선택하세요. 학습 중인 언어에 대한 {#learningLevel}을(를) 선택하세요. {#subscription}에서 요금제를 확인하세요. {#myActivities}을(를) 선택하여 웹에서 시청 기록을 여세요."
   },
   "helpDeletion": {
-    "message": "Delete account"
+    "message": "계정 삭제"
   },
   "helpDeletionBody": {
-    "message": "Account deletion requires typing DELETE. Active auto-renewing monthly or annual subscriptions must be cancelled first."
+    "message": "계정을 삭제하면 모든 기기에서 데이터가 영구적으로 제거됩니다. 먼저 자동 갱신을 중지하세요. {#deleteAccount}을(를) 선택하고 경고를 읽은 다음 {#deleteConfirmation}을(를) 입력하고 {#deleteAccount}을(를) 다시 선택하세요.\n\n## 팁\n공용 컴퓨터에서는 {#logout}을(를) 사용하여 계정을 삭제하지 않고 로그아웃하세요."
   },
   "aboutDescription": {
     "message": "Learn languages with interactive subtitles, page translation, and instant dictionary lookups."
@@ -925,7 +925,7 @@
     "message": "Language Player 다른 플랫폼"
   },
   "helpElsewhereBody": {
-    "message": "저장한 단어, 복습, 구독은 웹 앱, iOS 및 Android 앱, 그리고 이 확장 프로그램에서 작동합니다. 다른 곳에 설치할 링크는 \"어디서 공부할까요\"에 있습니다."
+    "message": "어휘를 어디서나 함께하세요. 로그인하고 상단에서 이니셜을 선택하세요. 웹에서 목록을 보려면 {#savedWords}을 선택하세요.\n\n## 팁\n앱 링크를 보려면 {#whereToStudy}을 선택하세요. 여기서 저장한 단어를 연습하려면 같은 계정과 학습 언어를 사용하세요."
   },
   "saveReviewAnywhere": {
     "message": "저장한 단어는 <web>웹</web>이나 <mobile>모바일 앱</mobile>에서 복습할 수 있습니다."

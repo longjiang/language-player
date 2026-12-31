@@ -82,6 +82,10 @@ Each web script merges into `packages/docs/i18n/{locale}.json` — existing entr
 
 The braced `{@id}` markers in SPEC-162 use the translator’s placeholder protection and bypass CSV substitution. Both translation commands check the returned icons before writing. Only help renders these tokens. Each app supplies its own static icon map (ADR-0003, ADR-0060), hides decorative artwork from screen readers and retains the text. Native article links select other embedded entries, including offline. Search removes markers before matching and truncation.
 
+## Extension help translations
+
+The extension’s separate learner-help bodies use its Chrome locale catalogs. Keep the reviewed translated help bodies and headings per help key in `apps/chrome-extension/scripts/help-translations.json`, keyed by the shared locale codes, so running the extension locale generator preserves reviewed prose. Keep `{#key}` and `{@icon}` markers intact and use the existing localized UI labels. Do not replace a failed translation with English prose. Where the app itself displays an English fallback because a CSV UI key lacks a localized value, the help uses that exact visible fallback label rather than inventing a different label.
+
 ## Search
 
 The search index is built at request time from the locale JSON files via `getSearchIndex(l1)`. For any locale (including `en`), it loads `packages/docs/i18n/{locale}.json` and passes the array to Fuse.js on the client.

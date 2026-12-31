@@ -527,70 +527,70 @@
     "message": "On this page"
   },
   "helpWatchingTitle": {
-    "message": "Watching Videos"
+    "message": "Просмотр видео"
   },
   "helpWatchingBody": {
-    "message": "Open the side panel on Prime Video, YouTube, Netflix, or Disney Plus. Hulu and Max are experimental. Subtitles, tokenization, and translation load as needed."
+    "message": "Следите за видео строка за строкой. Запустите воспроизведение и откройте боковую панель с помощью Option+T в macOS или Alt+T в Windows, Linux и ChromeOS. Либо используйте Command+Shift+Y в macOS или Ctrl+Shift+Y в других системах. Проверьте или измените сочетания клавиш в разделе chrome://extensions/shortcuts.\n\nВыберите язык меню в разделе {#iSpeak}, а язык субтитров — в разделе {#iLearning}. При первом запуске выберите {#continue}. Чтобы переключиться позже, выберите {@down}название языка вверху и нажмите {#confirm} после внесения изменений.\n\nВыберите {#subtitles}, когда он появится. Щёлкните по строке рядом со словами, чтобы воспроизвести её повторно. Войдите в систему и используйте {#translate} внизу, чтобы показывать или скрывать переводы."
   },
   "helpSupportedServices": {
-    "message": "Supported services"
+    "message": "Поддерживаемые сервисы"
   },
   "helpSupportedServicesBody": {
-    "message": "Prime Video, YouTube, Netflix, and Disney Plus are supported. Other services may work experimentally."
+    "message": "Попробуйте YouTube, Netflix, Prime Video или Disney+. Поддержка Hulu и Max экспериментальная. Если вы не видите строк, проверьте наличие субтитров на изучаемом языке. Выберите {#retry} или {#refresh}, если появится запрос."
   },
   "helpWordLookup": {
-    "message": "Word lookup"
+    "message": "Поиск слов"
   },
   "helpWordLookupBody": {
-    "message": "Click a word to look it up, save it, hear it, or open its dictionary entry in Language Player."
+    "message": "Нажмите на слово, чтобы проверить его значение. Выберите {@speaker}динамик, чтобы услышать его. Войдите и выберите {@bookmark}закладку рядом с нужным значением.\n\n## Советы\nПрокрутите до следующих строк и дайте словам и переводам немного времени, чтобы появиться. Воспроизведите строку снова, чтобы услышать ваше слово ещё раз."
   },
   "helpReadingTitle": {
-    "message": "Reading Web Pages"
+    "message": "Чтение веб-страниц"
   },
   "helpReadingBody": {
-    "message": "Use Page Translation on an ordinary web page. The extension translates readable blocks progressively without changing the page unless you enable interactivity."
+    "message": "Прочитайте веб-статью с переводом рядом с ней. Откройте боковую панель на статье, войдите в систему и выберите два разных языка. Выберите {#pageTranslation}, если видите вкладки."
   },
   "helpInteractivity": {
     "message": "Page interactivity"
   },
   "helpInteractivityBody": {
-    "message": "Enable interactivity when you want clickable words and phonetics on the page. It remains opt-in."
+    "message": "Держите панель открытой, пока читаете. Прокручивайте панель, чтобы увидеть больше перевода. Чтобы снова обычным образом просматривать страницу, закройте панель с помощью × вверху."
   },
   "helpPageDictionary": {
-    "message": "Popup dictionary"
+    "message": "Всплывающий словарь"
   },
   "helpPageDictionaryBody": {
-    "message": "Click an interactive word to open its dictionary details in the side panel."
+    "message": "Нажмите на слово в исходном тексте. Используйте {@bookmark}закладку рядом с определением, чтобы сохранить его. Если слово является частью ссылки, выберите {#followLink} → в словаре, чтобы открыть ссылку.\n\n## Советы\nЕсли вы не видите текст, выберите {#retry} или попробуйте статью, в которой можно выделять слова. Изображение страницы может выглядеть как текст, но не содержать слов, которые можно выделить."
   },
   "helpSettingsTitle": {
-    "message": "Adjusting Settings"
+    "message": "Настройка параметров"
   },
   "helpSettingsBody": {
-    "message": "Open Settings from the profile menu. Changes apply immediately and persist between side-panel openings."
+    "message": "Сделайте субтитры удобнее для чтения. Выберите свой инициал или {@user}человека вверху, затем {#settings}. Найдите настройку или выберите {#display}. Проверяйте образец по мере внесения изменений."
   },
   "helpDisplayControls": {
-    "message": "Display controls"
+    "message": "Элементы управления отображением"
   },
   "helpDisplayControlsBody": {
-    "message": "Choose a theme, text size, translation size, leading, typeface, phonetics mode, and whether to show difficult-word phonetics."
+    "message": "Используйте {#textSize} для основного текста и {#translationSize} для перевода. Увеличьте {#leading}, если строки перекрываются.\n\nВ разделе {#phonetics} выберите {#above}, чтобы сохранить оригинальное написание, {#replace}, чтобы вместо этого видеть произношение, или {#off}, чтобы скрыть его. Когда подсказки включены, выберите {#allWords} или {#hardWords}.\n\n## Советы\nЗакройте и снова откройте панель, чтобы использовать те же настройки с другим видео."
   },
   "helpAccountTitle": {
-    "message": "Managing Your Account"
+    "message": "Управление аккаунтом"
   },
   "helpAccountBody": {
-    "message": "Use the profile menu to log in, view your level and subscription, open activities, or log out."
+    "message": "Выберите {@user} человека вверху и нажмите {#login}. Используйте тот же адрес электронной почты, что и на сайте или в приложении. Нажмите {#forgotPassword}, чтобы сбросить пароль на сайте. Чтобы выйти, выберите свою инициал и нажмите {#logout}."
   },
   "helpProfile": {
-    "message": "Profile"
+    "message": "Профиль"
   },
   "helpProfileBody": {
-    "message": "Your profile shows your name, email, learning level, and subscription status. Web-only actions open Language Player."
+    "message": "Выберите инициал, затем ваше имя или email. Выберите {#learningLevel} для языка, который вы изучаете. Проверьте свой план в разделе {#subscription}. Выберите {#myActivities}, чтобы открыть историю просмотров в веб-версии."
   },
   "helpDeletion": {
-    "message": "Delete account"
+    "message": "Удалить аккаунт"
   },
   "helpDeletionBody": {
-    "message": "Account deletion requires typing DELETE. Active auto-renewing monthly or annual subscriptions must be cancelled first."
+    "message": "Удаление аккаунта навсегда удаляет ваши данные на всех устройствах. Сначала остановите любое автоматическое продление. Выберите {#deleteAccount}, прочитайте предупреждение, введите {#deleteConfirmation} и снова выберите {#deleteAccount}.\n\n## Советы\nНа общем компьютере используйте {#logout}, чтобы выйти из аккаунта без его удаления."
   },
   "aboutDescription": {
     "message": "Learn languages with interactive subtitles, page translation, and instant dictionary lookups."
@@ -925,7 +925,7 @@
     "message": "Language Player на других платформах"
   },
   "helpElsewhereBody": {
-    "message": "Сохранённые слова, повторения и подписка работают в веб-приложении, приложениях iOS и Android и в этом расширении. Ссылки для установки другого — в разделе «Где учиться»."
+    "message": "Возьмите свой словарный запас с собой. Войдите в систему и выберите свой инициал вверху. Выберите {#savedWords}, чтобы увидеть свой список в интернете.\n\n## Советы\nВыберите {#whereToStudy}, чтобы получить ссылки на приложения. Используйте ту же учетную запись и тот же изучаемый язык, чтобы практиковать слова, сохраненные здесь."
   },
   "saveReviewAnywhere": {
     "message": "Вы можете повторять сохранённые слова в <web>вебе</web> или в <mobile>мобильном приложении</mobile>."

@@ -1129,7 +1129,7 @@ const CSV_LOOKUP = {
 1. Generator iterates over flat keys in en/messages.json
 2. For each key, checks CSV_LOOKUP for a mapping
 3. If mapped: pulls the translation from CSV (the dotted CSV key)
-4. If not mapped: falls back to MANUAL built-in translations
+4. If not mapped: for reviewed help bodies and headings use the dedicated scripts/help-translations.json map; otherwise use MANUAL built-in translations
 5. If neither: falls back to English from en/messages.json
 6. All {name} placeholders from CSV are converted to $name$ (Chrome format)
 7. Writes the translated value into _locales/{locale}/messages.json

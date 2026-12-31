@@ -37,12 +37,18 @@ it('opens the reading topic, searches visible labels and keeps all five guides r
   expect(close).toHaveBeenCalledWith(false);
 });
 
-it('uses the current control label and leaves existing plain-text catalogs intact', () => {
+it('resolves translated control labels and still supports plain-text catalogs', () => {
   messages = { ...english, translate: { message: 'Test translation control' } };
   const { rerender } = render(<HelpModal open onOpenChange={vi.fn()} />);
   expect(screen.getByText('Test translation control').tagName).toBe('STRONG');
   messages = french;
   rerender(<HelpModal open onOpenChange={vi.fn()} />);
-  expect(screen.getByRole('article').textContent).toContain(french.helpWatchingBody.message);
-  expect(screen.getByRole('article').textContent).not.toContain('[missing]');
+  const article = screen.getByRole('article');
+  expect(article.textContent).toContain(french.helpWatchingBody.message.split('\n\n')[0]);
+  expect(within(article).getByText(french.iSpeak.message).tagName).toBe('STRONG');
+  expect(within(article).getByText(french.translate.message).tagName).toBe('STRONG');
+  expect(article.textContent).not.toMatch(/\{[#@]|\[missing\]/);
+  messages = { ...french, helpWatchingBody: { message: 'Texte sans marqueurs.' } };
+  rerender(<HelpModal open onOpenChange={vi.fn()} />);
+  expect(screen.getByRole('article').textContent).toContain('Texte sans marqueurs.');
 });

@@ -527,70 +527,70 @@
     "message": "On this page"
   },
   "helpWatchingTitle": {
-    "message": "Watching Videos"
+    "message": "Xem video"
   },
   "helpWatchingBody": {
-    "message": "Open the side panel on Prime Video, YouTube, Netflix, or Disney Plus. Hulu and Max are experimental. Subtitles, tokenization, and translation load as needed."
+    "message": "Theo dõi video từng dòng một. Bắt đầu phát và mở bảng bên cạnh bằng Option+T trên macOS hoặc Alt+T trên Windows, Linux và ChromeOS. Ngoài ra, hãy dùng Command+Shift+Y trên macOS hoặc Ctrl+Shift+Y trên các hệ thống khác. Kiểm tra hoặc thay đổi phím tắt của bạn tại chrome://extensions/shortcuts.\n\nChọn ngôn ngữ menu của bạn trong {#iSpeak} và ngôn ngữ phụ đề trong {#iLearning}. Chọn {#continue} trong lần đầu tiên. Để chuyển đổi sau này, hãy chọn tên ngôn ngữ {@down} ở trên cùng và chọn {#confirm} sau khi thực hiện các thay đổi của bạn.\n\nChọn {#subtitles} khi nó xuất hiện. Nhấp vào một dòng bên cạnh các từ để phát lại dòng đó. Đăng nhập và sử dụng {#translate} ở phía dưới để hiển thị hoặc ẩn bản dịch."
   },
   "helpSupportedServices": {
-    "message": "Supported services"
+    "message": "Dịch vụ được hỗ trợ"
   },
   "helpSupportedServicesBody": {
-    "message": "Prime Video, YouTube, Netflix, and Disney Plus are supported. Other services may work experimentally."
+    "message": "Hãy thử YouTube, Netflix, Prime Video hoặc Disney+. Hỗ trợ cho Hulu và Max đang ở giai đoạn thử nghiệm. Nếu bạn không thấy dòng nào, hãy kiểm tra phụ đề bằng ngôn ngữ bạn đang học. Chọn {#retry} hoặc {#refresh} nếu được nhắc."
   },
   "helpWordLookup": {
-    "message": "Word lookup"
+    "message": "Tra từ"
   },
   "helpWordLookupBody": {
-    "message": "Click a word to look it up, save it, hear it, or open its dictionary entry in Language Player."
+    "message": "Nhấp vào một từ để kiểm tra nghĩa của nó. Chọn {@speaker}người nói để nghe từ đó. Đăng nhập và chọn {@bookmark}dấu trang bên cạnh nghĩa bạn muốn.\n\n## Mẹo\nCuộn xuống các dòng tiếp theo và đợi một chút để các từ và bản dịch hiển thị. Phát lại dòng để nghe lại từ của bạn."
   },
   "helpReadingTitle": {
-    "message": "Reading Web Pages"
+    "message": "Đọc trang web"
   },
   "helpReadingBody": {
-    "message": "Use Page Translation on an ordinary web page. The extension translates readable blocks progressively without changing the page unless you enable interactivity."
+    "message": "Đọc một bài viết trên web với bản dịch bên cạnh. Mở bảng điều khiển bên trên bài viết, đăng nhập và chọn hai ngôn ngữ khác nhau. Chọn {#pageTranslation} nếu bạn thấy các thẻ."
   },
   "helpInteractivity": {
     "message": "Page interactivity"
   },
   "helpInteractivityBody": {
-    "message": "Enable interactivity when you want clickable words and phonetics on the page. It remains opt-in."
+    "message": "Giữ bảng mở trong khi bạn đọc. Cuộn trong bảng để xem thêm bản dịch. Để duyệt bình thường trở lại, hãy đóng bảng bằng × ở trên cùng."
   },
   "helpPageDictionary": {
-    "message": "Popup dictionary"
+    "message": "Từ điển bật lên"
   },
   "helpPageDictionaryBody": {
-    "message": "Click an interactive word to open its dictionary details in the side panel."
+    "message": "Nhấp vào một từ trong văn bản gốc. Dùng {@bookmark}dấu trang bên cạnh định nghĩa để lưu lại. Nếu từ đó là một phần của liên kết, hãy chọn {#followLink} → trong từ điển để mở liên kết.\n\n## Mẹo\nNếu bạn không thấy văn bản nào, hãy chọn {#retry} hoặc thử một bài viết mà bạn có thể chọn từ. Ảnh chụp một trang có thể trông giống văn bản nhưng không có từ nào bạn có thể chọn."
   },
   "helpSettingsTitle": {
-    "message": "Adjusting Settings"
+    "message": "Điều chỉnh cài đặt"
   },
   "helpSettingsBody": {
-    "message": "Open Settings from the profile menu. Changes apply immediately and persist between side-panel openings."
+    "message": "Làm cho phụ đề dễ đọc hơn. Chọn chữ cái đầu hoặc {@user}người ở phía trên, sau đó {#settings}. Tìm kiếm một cài đặt hoặc chọn {#display}. Kiểm tra mẫu khi bạn thực hiện thay đổi."
   },
   "helpDisplayControls": {
-    "message": "Display controls"
+    "message": "Điều khiển hiển thị"
   },
   "helpDisplayControlsBody": {
-    "message": "Choose a theme, text size, translation size, leading, typeface, phonetics mode, and whether to show difficult-word phonetics."
+    "message": "Dùng {#textSize} cho văn bản chính và {#translationSize} cho bản dịch. Tăng {#leading} nếu các dòng bị chồng lên nhau.\n\nTrong {#phonetics}, chọn {#above} để giữ nguyên chính tả gốc, {#replace} để xem cách phát âm thay thế hoặc {#off} để ẩn nó. Khi hướng dẫn được bật, chọn {#allWords} hoặc {#hardWords}.\n\n## Mẹo\nĐóng và mở lại bảng điều khiển để dùng cùng cài đặt với một video khác."
   },
   "helpAccountTitle": {
-    "message": "Managing Your Account"
+    "message": "Quản lý tài khoản"
   },
   "helpAccountBody": {
-    "message": "Use the profile menu to log in, view your level and subscription, open activities, or log out."
+    "message": "Chọn {@user}người ở trên cùng và chọn {#login}. Dùng cùng email như trên web hoặc trong ứng dụng. Chọn {#forgotPassword} để đặt lại mật khẩu trên trang web. Để đăng xuất, chọn chữ cái đầu của bạn và chọn {#logout}."
   },
   "helpProfile": {
-    "message": "Profile"
+    "message": "Hồ sơ"
   },
   "helpProfileBody": {
-    "message": "Your profile shows your name, email, learning level, and subscription status. Web-only actions open Language Player."
+    "message": "Chọn chữ cái đầu của bạn, sau đó chọn tên hoặc email của bạn. Chọn {#learningLevel} cho ngôn ngữ bạn đang học. Kiểm tra gói của bạn trong {#subscription}. Chọn {#myActivities} để mở lịch sử xem trên web."
   },
   "helpDeletion": {
-    "message": "Delete account"
+    "message": "Xóa tài khoản"
   },
   "helpDeletionBody": {
-    "message": "Account deletion requires typing DELETE. Active auto-renewing monthly or annual subscriptions must be cancelled first."
+    "message": "Xóa tài khoản của bạn sẽ xóa vĩnh viễn dữ liệu của bạn trên mọi thiết bị. Hãy dừng mọi gia hạn tự động trước. Chọn {#deleteAccount}, đọc cảnh báo, nhập {#deleteConfirmation} và chọn {#deleteAccount} lần nữa.\n\n## Mẹo\nTrên máy tính dùng chung, hãy dùng {#logout} để rời khỏi tài khoản mà không xóa nó."
   },
   "aboutDescription": {
     "message": "Learn languages with interactive subtitles, page translation, and instant dictionary lookups."
@@ -925,7 +925,7 @@
     "message": "Language Player ở nơi khác"
   },
   "helpElsewhereBody": {
-    "message": "Từ đã lưu, ôn tập và gói đăng ký hoạt động trên ứng dụng web, ứng dụng iOS và Android, và tiện ích này. Liên kết cài đặt nền tảng khác nằm trong \"Học ở đâu\"."
+    "message": "Mang theo vốn từ vựng của bạn. Đăng nhập và chọn chữ cái đầu của bạn ở trên cùng. Chọn {#savedWords} để xem danh sách của bạn trên web.\n\n## Mẹo\nChọn {#whereToStudy} để có liên kết đến các ứng dụng. Dùng cùng tài khoản và ngôn ngữ học để luyện tập những từ bạn đã lưu ở đây."
   },
   "saveReviewAnywhere": {
     "message": "Bạn có thể ôn từ đã lưu trên <web>web</web> hoặc trong <mobile>ứng dụng di động</mobile>."

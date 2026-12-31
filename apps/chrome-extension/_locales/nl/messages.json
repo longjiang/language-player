@@ -527,70 +527,70 @@
     "message": "On this page"
   },
   "helpWatchingTitle": {
-    "message": "Watching Videos"
+    "message": "Video's kijken"
   },
   "helpWatchingBody": {
-    "message": "Open the side panel on Prime Video, YouTube, Netflix, or Disney Plus. Hulu and Max are experimental. Subtitles, tokenization, and translation load as needed."
+    "message": "Volg een video regel voor regel. Start het afspelen en open het zijpaneel met Option+T op macOS of Alt+T op Windows, Linux en ChromeOS. Gebruik anders Command+Shift+Y op macOS of Ctrl+Shift+Y op de andere systemen. Controleer of wijzig je sneltoetsen bij chrome://extensions/shortcuts.\n\nKies je menutaal onder {#iSpeak} en de taal van de ondertitels onder {#iLearning}. Selecteer {#continue} de eerste keer. Om later te wisselen, selecteer je de taalnaam {@down} bovenaan en kies je {#confirm} nadat je je wijzigingen hebt aangebracht.\n\nKies {#subtitles} wanneer het verschijnt. Klik op een regel naast de woorden om deze opnieuw af te spelen. Meld je aan en gebruik {#translate} onderaan om vertalingen te tonen of te verbergen."
   },
   "helpSupportedServices": {
-    "message": "Supported services"
+    "message": "Ondersteunde diensten"
   },
   "helpSupportedServicesBody": {
-    "message": "Prime Video, YouTube, Netflix, and Disney Plus are supported. Other services may work experimentally."
+    "message": "Probeer YouTube, Netflix, Prime Video of Disney+. Ondersteuning voor Hulu en Max is experimenteel. Als je geen regels ziet, controleer dan of er ondertitels in je studietaal zijn. Kies {#retry} of {#refresh} als je daarom wordt gevraagd."
   },
   "helpWordLookup": {
-    "message": "Word lookup"
+    "message": "Woorden opzoeken"
   },
   "helpWordLookupBody": {
-    "message": "Click a word to look it up, save it, hear it, or open its dictionary entry in Language Player."
+    "message": "Klik op een woord om de betekenis te controleren. Kies de {@speaker}spreker om het te horen. Meld je aan en selecteer de {@bookmark}bladwijzer naast de betekenis die je wilt.\n\n## Tips\nScroll naar de volgende regels en geef de woorden en vertalingen even de tijd om te verschijnen. Speel de regel opnieuw af om je woord nog eens te horen."
   },
   "helpReadingTitle": {
-    "message": "Reading Web Pages"
+    "message": "Webpagina's lezen"
   },
   "helpReadingBody": {
-    "message": "Use Page Translation on an ordinary web page. The extension translates readable blocks progressively without changing the page unless you enable interactivity."
+    "message": "Lees een webartikel met een vertaling ernaast. Open het zijpaneel op het artikel, meld je aan en kies twee verschillende talen. Selecteer {#pageTranslation} als je tabbladen ziet."
   },
   "helpInteractivity": {
     "message": "Page interactivity"
   },
   "helpInteractivityBody": {
-    "message": "Enable interactivity when you want clickable words and phonetics on the page. It remains opt-in."
+    "message": "Houd het paneel open terwijl je leest. Scroll in het paneel om meer van de vertaling te zien. Om weer normaal te bladeren, sluit je het paneel met de × bovenaan."
   },
   "helpPageDictionary": {
-    "message": "Popup dictionary"
+    "message": "Pop-upwoordenboek"
   },
   "helpPageDictionaryBody": {
-    "message": "Click an interactive word to open its dictionary details in the side panel."
+    "message": "Klik op een woord in de originele tekst. Gebruik de {@bookmark}bladwijzer naast een definitie om deze op te slaan. Als het woord deel uitmaakt van een link, kies dan {#followLink} → in het woordenboek om de link te openen.\n\n## Tips\nAls je geen tekst ziet, kies dan {#retry} of probeer een artikel waarin je de woorden kunt selecteren. Een afbeelding van een pagina kan eruitzien als tekst, maar bevat geen woorden die je kunt selecteren."
   },
   "helpSettingsTitle": {
-    "message": "Adjusting Settings"
+    "message": "Instellingen aanpassen"
   },
   "helpSettingsBody": {
-    "message": "Open Settings from the profile menu. Changes apply immediately and persist between side-panel openings."
+    "message": "Maak de ondertitels gemakkelijker leesbaar. Selecteer je beginletter of de {@user}persoon bovenaan en dan {#settings}. Zoek een instelling of kies {#display}. Controleer het voorbeeld terwijl je wijzigingen aanbrengt."
   },
   "helpDisplayControls": {
-    "message": "Display controls"
+    "message": "Weergaveopties"
   },
   "helpDisplayControlsBody": {
-    "message": "Choose a theme, text size, translation size, leading, typeface, phonetics mode, and whether to show difficult-word phonetics."
+    "message": "Gebruik {#textSize} voor de hoofdtekst en {#translationSize} voor de vertaling. Verhoog {#leading} als regels overlappen.\n\nKies onder {#phonetics} voor {#above} om de oorspronkelijke spelling te behouden, {#replace} om in plaats daarvan de uitspraak te zien of {#off} om deze te verbergen. Als hulplijnen aan staan, kies dan {#allWords} of {#hardWords}.\n\n## Tips\nSluit en heropen het paneel om dezelfde instellingen met een andere video te gebruiken."
   },
   "helpAccountTitle": {
-    "message": "Managing Your Account"
+    "message": "Uw account beheren"
   },
   "helpAccountBody": {
-    "message": "Use the profile menu to log in, view your level and subscription, open activities, or log out."
+    "message": "Selecteer de {@user}persoon bovenaan en kies {#login}. Gebruik hetzelfde e-mailadres als op de website of in de app. Kies {#forgotPassword} om je wachtwoord op de website opnieuw in te stellen. Om je af te melden, selecteer je je initiaal en kies je {#logout}."
   },
   "helpProfile": {
-    "message": "Profile"
+    "message": "Profiel"
   },
   "helpProfileBody": {
-    "message": "Your profile shows your name, email, learning level, and subscription status. Web-only actions open Language Player."
+    "message": "Selecteer je initiaal en vervolgens je naam of e-mailadres. Kies je {#learningLevel} voor de taal die je bestudeert. Controleer je abonnement onder {#subscription}. Kies {#myActivities} om je kijkgeschiedenis op het web te openen."
   },
   "helpDeletion": {
-    "message": "Delete account"
+    "message": "Account verwijderen"
   },
   "helpDeletionBody": {
-    "message": "Account deletion requires typing DELETE. Active auto-renewing monthly or annual subscriptions must be cancelled first."
+    "message": "Het verwijderen van je account verwijdert je gegevens permanent op alle apparaten. Stop eerst eventuele automatische verlenging. Kies {#deleteAccount}, lees de waarschuwing, typ {#deleteConfirmation} en kies opnieuw {#deleteAccount}.\n\n## Tips\nGebruik op een gedeelde computer {#logout} om je account te verlaten zonder het te verwijderen."
   },
   "aboutDescription": {
     "message": "Learn languages with interactive subtitles, page translation, and instant dictionary lookups."
@@ -925,7 +925,7 @@
     "message": "Language Player elders"
   },
   "helpElsewhereBody": {
-    "message": "Opgeslagen woorden, herhalingen en je abonnement werken in de web-app, de iOS- en Android-apps en in deze extensie. Onder \"Waar je kunt leren\" staan de links om er nog een te installeren."
+    "message": "Neem je woordenschat met je mee. Meld je aan en selecteer je initiaal bovenaan. Kies {#savedWords} om je lijst op het web te zien.\n\n## Tips\nSelecteer {#whereToStudy} voor links naar de apps. Gebruik hetzelfde account en dezelfde studietaal om de woorden die je hier hebt opgeslagen te oefenen."
   },
   "saveReviewAnywhere": {
     "message": "Je kunt je opgeslagen woorden herhalen op het <web>web</web> of in de <mobile>mobiele app</mobile>."

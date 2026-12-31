@@ -14,6 +14,7 @@ const Papa = require('papaparse');
 
 const CSV_PATH = path.resolve(__dirname, '../../../translations.csv');
 const LOCALES_DIR = path.resolve(__dirname, '../_locales');
+const HELP_TRANSLATIONS = JSON.parse(fs.readFileSync(path.resolve(__dirname, 'help-translations.json'), 'utf-8'));
 
 // CSV → Chrome locale code mapping (zh-Hans → zh_CN, etc.)
 const CSV_TO_CHROME = {
@@ -1128,6 +1129,11 @@ function main() {
           val = val; // Just use "All" for now — most languages this is fine
         }
         if (val) translated = val;
+      }
+
+      // Reviewed documentation prose is translated separately (ARCH-008).
+      if (!translated && HELP_TRANSLATIONS[key]?.[csvCol]) {
+        translated = HELP_TRANSLATIONS[key][csvCol];
       }
 
       // 2. Try manual translation map

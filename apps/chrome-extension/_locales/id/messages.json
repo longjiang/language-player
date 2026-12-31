@@ -527,70 +527,70 @@
     "message": "On this page"
   },
   "helpWatchingTitle": {
-    "message": "Watching Videos"
+    "message": "Menonton Video"
   },
   "helpWatchingBody": {
-    "message": "Open the side panel on Prime Video, YouTube, Netflix, or Disney Plus. Hulu and Max are experimental. Subtitles, tokenization, and translation load as needed."
+    "message": "Ikuti video satu baris demi satu baris. Mulai pemutaran dan buka panel samping dengan Option+T di macOS atau Alt+T di Windows, Linux, dan ChromeOS. Atau, gunakan Command+Shift+Y di macOS atau Ctrl+Shift+Y di sistem lain. Periksa atau ubah pintasan Anda di chrome://extensions/shortcuts.\n\nPilih bahasa menu Anda di bawah {#iSpeak} dan bahasa takarir di bawah {#iLearning}. Pilih {#continue} saat pertama kali. Untuk beralih nanti, pilih nama bahasa {@down} di bagian atas dan pilih {#confirm} setelah melakukan perubahan Anda.\n\nPilih {#subtitles} saat muncul. Klik baris di samping kata-kata untuk memutarnya ulang. Masuk dan gunakan {#translate} di bagian bawah untuk menampilkan atau menyembunyikan terjemahan."
   },
   "helpSupportedServices": {
-    "message": "Supported services"
+    "message": "Layanan yang didukung"
   },
   "helpSupportedServicesBody": {
-    "message": "Prime Video, YouTube, Netflix, and Disney Plus are supported. Other services may work experimentally."
+    "message": "Coba YouTube, Netflix, Prime Video, atau Disney+. Dukungan untuk Hulu dan Max masih eksperimental. Jika Anda tidak melihat baris apa pun, periksa apakah ada takarir dalam bahasa yang Anda pelajari. Pilih {#retry} atau {#refresh} jika diminta."
   },
   "helpWordLookup": {
-    "message": "Word lookup"
+    "message": "Pencarian kata"
   },
   "helpWordLookupBody": {
-    "message": "Click a word to look it up, save it, hear it, or open its dictionary entry in Language Player."
+    "message": "Klik sebuah kata untuk memeriksa artinya. Pilih {@speaker}pembicara untuk mendengarkannya. Masuk dan pilih {@bookmark}penanda di samping arti yang Anda inginkan.\n\n## Tips\nGulir ke baris berikutnya dan beri waktu sebentar agar kata dan terjemahan muncul. Putar ulang baris untuk mendengar kata Anda lagi."
   },
   "helpReadingTitle": {
-    "message": "Reading Web Pages"
+    "message": "Membaca Halaman Web"
   },
   "helpReadingBody": {
-    "message": "Use Page Translation on an ordinary web page. The extension translates readable blocks progressively without changing the page unless you enable interactivity."
+    "message": "Baca artikel web dengan terjemahan di sampingnya. Buka panel samping pada artikel, masuk dan pilih dua bahasa yang berbeda. Pilih {#pageTranslation} jika Anda melihat tab."
   },
   "helpInteractivity": {
     "message": "Page interactivity"
   },
   "helpInteractivityBody": {
-    "message": "Enable interactivity when you want clickable words and phonetics on the page. It remains opt-in."
+    "message": "Biarkan panel tetap terbuka saat Anda membaca. Gulir di panel untuk melihat lebih banyak terjemahan. Untuk menjelajah seperti biasa lagi, tutup panel dengan × di bagian atas."
   },
   "helpPageDictionary": {
-    "message": "Popup dictionary"
+    "message": "Kamus popup"
   },
   "helpPageDictionaryBody": {
-    "message": "Click an interactive word to open its dictionary details in the side panel."
+    "message": "Klik sebuah kata di teks asli. Gunakan {@bookmark}penanda di samping definisi untuk menyimpannya. Jika kata tersebut bagian dari sebuah tautan, pilih {#followLink} → di kamus untuk membuka tautan tersebut.\n\n## Tips\nJika Anda tidak melihat teks, pilih {#retry} atau coba artikel yang kata-katanya dapat Anda pilih. Gambar sebuah halaman mungkin terlihat seperti teks tetapi tidak memiliki kata yang dapat Anda pilih."
   },
   "helpSettingsTitle": {
-    "message": "Adjusting Settings"
+    "message": "Menyesuaikan Pengaturan"
   },
   "helpSettingsBody": {
-    "message": "Open Settings from the profile menu. Changes apply immediately and persist between side-panel openings."
+    "message": "Buat takarir lebih mudah dibaca. Pilih bahasa awal Anda atau orang {@user} di bagian atas, lalu {#settings}. Cari pengaturan atau pilih {#display}. Periksa contoh saat Anda melakukan perubahan."
   },
   "helpDisplayControls": {
-    "message": "Display controls"
+    "message": "Kontrol tampilan"
   },
   "helpDisplayControlsBody": {
-    "message": "Choose a theme, text size, translation size, leading, typeface, phonetics mode, and whether to show difficult-word phonetics."
+    "message": "Gunakan {#textSize} untuk teks utama dan {#translationSize} untuk terjemahan. Tingkatkan {#leading} jika baris tumpang tindih.\n\nDi bagian {#phonetics}, pilih {#above} untuk mempertahankan ejaan asli, {#replace} untuk melihat pengucapannya, atau {#off} untuk menyembunyikannya. Saat panduan aktif, pilih {#allWords} atau {#hardWords}.\n\n## Tips\nTutup dan buka kembali panel untuk menggunakan pengaturan yang sama dengan video lain."
   },
   "helpAccountTitle": {
-    "message": "Managing Your Account"
+    "message": "Mengelola Akun Anda"
   },
   "helpAccountBody": {
-    "message": "Use the profile menu to log in, view your level and subscription, open activities, or log out."
+    "message": "Pilih {@user}orang di bagian atas dan pilih {#login}. Gunakan email yang sama seperti di web atau di aplikasi. Pilih {#forgotPassword} untuk mengatur ulang kata sandi Anda di situs web. Untuk keluar, pilih inisial Anda dan pilih {#logout}."
   },
   "helpProfile": {
-    "message": "Profile"
+    "message": "Profil"
   },
   "helpProfileBody": {
-    "message": "Your profile shows your name, email, learning level, and subscription status. Web-only actions open Language Player."
+    "message": "Pilih inisial Anda, lalu nama atau email Anda. Pilih {#learningLevel} Anda untuk bahasa yang sedang Anda pelajari. Periksa paket Anda di bawah {#subscription}. Pilih {#myActivities} untuk membuka riwayat tontonan Anda di web."
   },
   "helpDeletion": {
-    "message": "Delete account"
+    "message": "Hapus akun"
   },
   "helpDeletionBody": {
-    "message": "Account deletion requires typing DELETE. Active auto-renewing monthly or annual subscriptions must be cancelled first."
+    "message": "Menghapus akun Anda akan menghapus data Anda secara permanen di semua perangkat. Hentikan perpanjangan otomatis terlebih dahulu. Pilih {#deleteAccount}, baca peringatannya, ketik {#deleteConfirmation}, dan pilih {#deleteAccount} lagi.\n\n## Tips\nDi komputer bersama, gunakan {#logout} untuk keluar dari akun Anda tanpa menghapusnya."
   },
   "aboutDescription": {
     "message": "Learn languages with interactive subtitles, page translation, and instant dictionary lookups."
@@ -925,7 +925,7 @@
     "message": "Language Player di tempat lain"
   },
   "helpElsewhereBody": {
-    "message": "Kata tersimpan, ulangan, dan langganan Anda berfungsi di aplikasi web, aplikasi iOS dan Android, serta ekstensi ini. Di \"Di mana belajar\" ada tautan untuk memasang yang lain."
+    "message": "Bawa kosakata Anda ke mana saja. Masuk dan pilih inisial Anda di bagian atas. Pilih {#savedWords} untuk melihat daftar Anda di web.\n\n## Tips\nPilih {#whereToStudy} untuk tautan ke aplikasi. Gunakan akun dan bahasa belajar yang sama untuk berlatih kata-kata yang Anda simpan di sini."
   },
   "saveReviewAnywhere": {
     "message": "Anda bisa mengulang kata tersimpan di <web>web</web> atau dari <mobile>aplikasi seluler</mobile>."

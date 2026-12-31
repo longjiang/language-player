@@ -527,70 +527,70 @@
     "message": "On this page"
   },
   "helpWatchingTitle": {
-    "message": "Watching Videos"
+    "message": "Video İzleme"
   },
   "helpWatchingBody": {
-    "message": "Open the side panel on Prime Video, YouTube, Netflix, or Disney Plus. Hulu and Max are experimental. Subtitles, tokenization, and translation load as needed."
+    "message": "Bir videoyu satır satır takip edin. Oynatmayı başlatın ve yan paneli macOS'ta Option+T veya Windows, Linux ve ChromeOS'ta Alt+T ile açın. Alternatif olarak macOS'ta Command+Shift+Y veya diğer sistemlerde Ctrl+Shift+Y kullanın. Kısayollarınızı chrome://extensions/shortcuts adresinden kontrol edin veya değiştirin.\n\nMenü dilinizi {#iSpeak} altında ve altyazı dilini {#iLearning} altında seçin. İlk seferde {#continue} seçeneğini seçin. Daha sonra değiştirmek için üstteki {@down}dil adını seçin ve değişikliklerinizi yaptıktan sonra {#confirm} seçeneğini seçin.\n\nGöründüğünde {#subtitles} seçeneğini seçin. Tekrar oynatmak için kelimelerin yanındaki bir satıra tıklayın. Oturum açın ve çevirileri göstermek veya gizlemek için alttaki {#translate} seçeneğini kullanın."
   },
   "helpSupportedServices": {
-    "message": "Supported services"
+    "message": "Desteklenen hizmetler"
   },
   "helpSupportedServicesBody": {
-    "message": "Prime Video, YouTube, Netflix, and Disney Plus are supported. Other services may work experimentally."
+    "message": "YouTube, Netflix, Prime Video veya Disney+ deneyin. Hulu ve Max desteği deneyseldir. Hiç satır görmüyorsanız, çalışma dilinizde altyazı olup olmadığını kontrol edin. İstenirse {#retry} veya {#refresh} seçin."
   },
   "helpWordLookup": {
-    "message": "Word lookup"
+    "message": "Kelime arama"
   },
   "helpWordLookupBody": {
-    "message": "Click a word to look it up, save it, hear it, or open its dictionary entry in Language Player."
+    "message": "Bir kelimenin anlamını kontrol etmek için tıklayın. Duyabilmeniz için {@speaker}konuşmacıyı seçin. Oturum açın ve istediğiniz anlamın yanındaki {@bookmark}yer imini seçin.\n\n## İpuçları\nSonraki satırlara kaydırın ve kelimelerin ve çevirilerin görünmesi için bir dakika bekleyin. Kelimenizi tekrar duymak için satırı yeniden oynatın."
   },
   "helpReadingTitle": {
-    "message": "Reading Web Pages"
+    "message": "Web Sayfalarını Okuma"
   },
   "helpReadingBody": {
-    "message": "Use Page Translation on an ordinary web page. The extension translates readable blocks progressively without changing the page unless you enable interactivity."
+    "message": "Yanında çevirisi olan bir web makalesi okuyun. Makalede yan paneli açın, oturum açın ve iki farklı dil seçin. Sekmeler görürseniz {#pageTranslation} seçin."
   },
   "helpInteractivity": {
     "message": "Page interactivity"
   },
   "helpInteractivityBody": {
-    "message": "Enable interactivity when you want clickable words and phonetics on the page. It remains opt-in."
+    "message": "Okurken paneli açık tutun. Çevirinin daha fazlasını görmek için panelde kaydırın. Normal şekilde gezinmeye dönmek için paneli üstteki × ile kapatın."
   },
   "helpPageDictionary": {
-    "message": "Popup dictionary"
+    "message": "Açılır sözlük"
   },
   "helpPageDictionaryBody": {
-    "message": "Click an interactive word to open its dictionary details in the side panel."
+    "message": "Orijinal metindeki bir sözcüğe tıklayın. Kaydetmek için tanımın yanındaki {@bookmark} yer imini kullanın. Sözcük bir bağlantının parçasıysa, bağlantıyı açmak için sözlükte {#followLink} → seçeneğini seçin.\n\n## İpuçları\nHiç metin görmüyorsanız {#retry} seçeneğini seçin veya sözcükleri seçebileceğiniz bir makale deneyin. Bir sayfanın resmi metin gibi görünebilir ancak seçebileceğiniz sözcükler içermeyebilir."
   },
   "helpSettingsTitle": {
-    "message": "Adjusting Settings"
+    "message": "Ayarları Düzenleme"
   },
   "helpSettingsBody": {
-    "message": "Open Settings from the profile menu. Changes apply immediately and persist between side-panel openings."
+    "message": "Altyazıları okumayı kolaylaştırın. Üstte başlangıç veya {@user}kişi seçeneğini belirleyin, ardından {#settings}. Bir ayar arayın veya {#display} seçin. Değişiklik yaparken örneği kontrol edin."
   },
   "helpDisplayControls": {
-    "message": "Display controls"
+    "message": "Görüntüleme kontrolleri"
   },
   "helpDisplayControlsBody": {
-    "message": "Choose a theme, text size, translation size, leading, typeface, phonetics mode, and whether to show difficult-word phonetics."
+    "message": "Ana metin için {#textSize} ve çeviri için {#translationSize} kullanın. Satırlar üst üste binerse {#leading} değerini artırın.\n\n{#phonetics} altında, orijinal yazımı korumak için {#above}, bunun yerine telaffuzu görmek için {#replace} veya gizlemek için {#off} seçeneğini seçin. Kılavuzlar açıkken {#allWords} veya {#hardWords} seçeneğini seçin.\n\n## İpuçları\nAynı ayarları farklı bir videoyla kullanmak için paneli kapatıp yeniden açın."
   },
   "helpAccountTitle": {
-    "message": "Managing Your Account"
+    "message": "Hesabınızı Yönetme"
   },
   "helpAccountBody": {
-    "message": "Use the profile menu to log in, view your level and subscription, open activities, or log out."
+    "message": "Üstteki {@user}kişiyi seçin ve {#login} seçeneğini belirleyin. Web'de veya uygulamada kullandığınız aynı e-posta adresini kullanın. Web sitesinde parolanızı sıfırlamak için {#forgotPassword} seçeneğini belirleyin. Oturumu kapatmak için baş harfinizi seçin ve {#logout} seçeneğini belirleyin."
   },
   "helpProfile": {
-    "message": "Profile"
+    "message": "Profil"
   },
   "helpProfileBody": {
-    "message": "Your profile shows your name, email, learning level, and subscription status. Web-only actions open Language Player."
+    "message": "Baş harfinizi seçin, ardından adınızı veya e-postanızı seçin. Öğrendiğiniz dil için {#learningLevel} seçin. Planınızı {#subscription} altında kontrol edin. İzleme geçmişinizi web'de açmak için {#myActivities} seçin."
   },
   "helpDeletion": {
-    "message": "Delete account"
+    "message": "Hesabı sil"
   },
   "helpDeletionBody": {
-    "message": "Account deletion requires typing DELETE. Active auto-renewing monthly or annual subscriptions must be cancelled first."
+    "message": "Hesabınızı silmek, verilerinizi tüm cihazlardan kalıcı olarak kaldırır. Önce otomatik yenilemeyi durdurun. {#deleteAccount} seçeneğini seçin, uyarıyı okuyun, {#deleteConfirmation} yazın ve {#deleteAccount} seçeneğini yeniden seçin.\n\n## İpuçları\nPaylaşılan bir bilgisayarda hesabınızı silmeden çıkmak için {#logout} kullanın."
   },
   "aboutDescription": {
     "message": "Learn languages with interactive subtitles, page translation, and instant dictionary lookups."
@@ -925,7 +925,7 @@
     "message": "Language Player başka yerlerde"
   },
   "helpElsewhereBody": {
-    "message": "Kaydedilen kelimeler, tekrarlar ve aboneliğiniz web uygulamasında, iOS ve Android uygulamalarında ve bu uzantıda çalışır. Başka birini kurmak için bağlantılar \"Nerede çalışmalı\" bölümünde."
+    "message": "Kelimelerini yanında taşı. Oturum aç ve üstteki baş harfini seç. Listenizi web'de görmek için {#savedWords} seçeneğini seçin.\n\n## İpuçları\nUygulamalara bağlantılar için {#whereToStudy} seçeneğini seçin. Burada kaydettiğiniz kelimeleri çalışmak için aynı hesabı ve çalışma dilini kullanın."
   },
   "saveReviewAnywhere": {
     "message": "Kaydedilen kelimeleri <web>web</web> üzerinde veya <mobile>mobil uygulamada</mobile> tekrar edebilirsiniz."

@@ -527,70 +527,70 @@
     "message": "On this page"
   },
   "helpWatchingTitle": {
-    "message": "Watching Videos"
+    "message": "Videos ansehen"
   },
   "helpWatchingBody": {
-    "message": "Open the side panel on Prime Video, YouTube, Netflix, or Disney Plus. Hulu and Max are experimental. Subtitles, tokenization, and translation load as needed."
+    "message": "Folge einem Video Zeile für Zeile. Starte die Wiedergabe und öffne das Seitenpanel mit Option+T unter macOS oder Alt+T unter Windows, Linux und ChromeOS. Alternativ verwende Command+Shift+Y unter macOS oder Ctrl+Shift+Y auf den anderen Systemen. Prüfe oder ändere deine Tastenkürzel unter chrome://extensions/shortcuts.\n\nWähle deine Menüsprache unter {#iSpeak} und die Sprache der Untertitel unter {#iLearning}. Wähle beim ersten Mal {#continue}. Um später zu wechseln, wähle oben den Sprachnamen {@down} und wähle nach deinen Änderungen {#confirm}.\n\nWähle {#subtitles}, wenn es erscheint. Klicke auf eine Zeile neben den Wörtern, um sie erneut abzuspielen. Melde dich an und verwende {#translate} unten, um Übersetzungen ein- oder auszublenden."
   },
   "helpSupportedServices": {
-    "message": "Supported services"
+    "message": "Unterstützte Dienste"
   },
   "helpSupportedServicesBody": {
-    "message": "Prime Video, YouTube, Netflix, and Disney Plus are supported. Other services may work experimentally."
+    "message": "Probiere YouTube, Netflix, Prime Video oder Disney+. Die Unterstützung für Hulu und Max ist experimentell. Wenn du keine Zeilen siehst, prüfe, ob Untertitel in deiner Lernsprache verfügbar sind. Wähle {#retry} oder {#refresh}, wenn du dazu aufgefordert wirst."
   },
   "helpWordLookup": {
-    "message": "Word lookup"
+    "message": "Wortnachschlag"
   },
   "helpWordLookupBody": {
-    "message": "Click a word to look it up, save it, hear it, or open its dictionary entry in Language Player."
+    "message": "Klicke auf ein Wort, um seine Bedeutung zu prüfen. Wähle den {@speaker}Lautsprecher, um es zu hören. Melde dich an und wähle das {@bookmark}Lesezeichen neben der gewünschten Bedeutung.\n\n## Tipps\nScrolle zu den nächsten Zeilen und gib den Wörtern und Übersetzungen einen Moment, um zu erscheinen. Spiele die Zeile erneut ab, um dein Wort noch einmal zu hören."
   },
   "helpReadingTitle": {
-    "message": "Reading Web Pages"
+    "message": "Webseiten lesen"
   },
   "helpReadingBody": {
-    "message": "Use Page Translation on an ordinary web page. The extension translates readable blocks progressively without changing the page unless you enable interactivity."
+    "message": "Lies einen Webartikel mit einer Übersetzung daneben. Öffne das Seitenpanel im Artikel, melde dich an und wähle zwei verschiedene Sprachen. Wähle {#pageTranslation}, wenn du Tabs siehst."
   },
   "helpInteractivity": {
     "message": "Page interactivity"
   },
   "helpInteractivityBody": {
-    "message": "Enable interactivity when you want clickable words and phonetics on the page. It remains opt-in."
+    "message": "Lass das Panel geöffnet, während du liest. Scrolle im Panel, um mehr von der Übersetzung zu sehen. Um wieder normal zu browsen, schließe das Panel mit dem × oben."
   },
   "helpPageDictionary": {
-    "message": "Popup dictionary"
+    "message": "Popup-Wörterbuch"
   },
   "helpPageDictionaryBody": {
-    "message": "Click an interactive word to open its dictionary details in the side panel."
+    "message": "Klicke auf ein Wort im Originaltext. Verwende das {@bookmark}Lesezeichen neben einer Definition, um sie zu speichern. Wenn das Wort Teil eines Links ist, wähle {#followLink} → im Wörterbuch, um den Link zu öffnen.\n\n## Tipps\nWenn du keinen Text siehst, wähle {#retry} oder versuche einen Artikel, in dem du die Wörter auswählen kannst. Ein Bild einer Seite kann wie Text aussehen, aber keine Wörter enthalten, die du auswählen kannst."
   },
   "helpSettingsTitle": {
-    "message": "Adjusting Settings"
+    "message": "Einstellungen anpassen"
   },
   "helpSettingsBody": {
-    "message": "Open Settings from the profile menu. Changes apply immediately and persist between side-panel openings."
+    "message": "Mach die Untertitel leichter lesbar. Wähle oben deine Ausgangssprache oder die {@user}Person aus und dann {#settings}. Suche nach einer Einstellung oder wähle {#display}. Prüfe die Vorschau, während du Änderungen vornimmst."
   },
   "helpDisplayControls": {
-    "message": "Display controls"
+    "message": "Anzeigesteuerung"
   },
   "helpDisplayControlsBody": {
-    "message": "Choose a theme, text size, translation size, leading, typeface, phonetics mode, and whether to show difficult-word phonetics."
+    "message": "Verwende {#textSize} für den Haupttext und {#translationSize} für die Übersetzung. Erhöhe {#leading}, wenn sich Zeilen überlappen.\n\nWähle unter {#phonetics} {#above}, um die ursprüngliche Schreibweise beizubehalten, {#replace}, um stattdessen die Aussprache zu sehen, oder {#off}, um sie auszublenden. Wenn Hilfslinien aktiviert sind, wähle {#allWords} oder {#hardWords}.\n\n## Tipps\nSchließe das Panel und öffne es erneut, um dieselben Einstellungen mit einem anderen Video zu verwenden."
   },
   "helpAccountTitle": {
-    "message": "Managing Your Account"
+    "message": "Ihr Konto verwalten"
   },
   "helpAccountBody": {
-    "message": "Use the profile menu to log in, view your level and subscription, open activities, or log out."
+    "message": "Wähle oben die {@user}Person aus und wähle {#login}. Verwende dieselbe E-Mail-Adresse wie im Web oder in der App. Wähle {#forgotPassword}, um dein Passwort auf der Website zurückzusetzen. Um dich abzumelden, wähle deinen Anfangsbuchstaben aus und wähle {#logout}."
   },
   "helpProfile": {
-    "message": "Profile"
+    "message": "Profil"
   },
   "helpProfileBody": {
-    "message": "Your profile shows your name, email, learning level, and subscription status. Web-only actions open Language Player."
+    "message": "Wählen Sie Ihre Initiale und dann Ihren Namen oder Ihre E-Mail-Adresse. Wählen Sie Ihre {#learningLevel} für die Sprache, die Sie lernen. Prüfen Sie Ihren Tarif unter {#subscription}. Wählen Sie {#myActivities}, um Ihren Wiedergabeverlauf im Web zu öffnen."
   },
   "helpDeletion": {
-    "message": "Delete account"
+    "message": "Konto löschen"
   },
   "helpDeletionBody": {
-    "message": "Account deletion requires typing DELETE. Active auto-renewing monthly or annual subscriptions must be cancelled first."
+    "message": "Das Löschen deines Kontos entfernt deine Daten dauerhaft auf allen Geräten. Beende zuerst alle automatischen Verlängerungen. Wähle {#deleteAccount}, lies die Warnung, gib {#deleteConfirmation} ein und wähle erneut {#deleteAccount}.\n\n## Tipps\nAuf einem gemeinsam genutzten Computer kannst du mit {#logout} dein Konto verlassen, ohne es zu löschen."
   },
   "aboutDescription": {
     "message": "Learn languages with interactive subtitles, page translation, and instant dictionary lookups."
@@ -925,7 +925,7 @@
     "message": "Language Player anderswo"
   },
   "helpElsewhereBody": {
-    "message": "Gespeicherte Wörter, Wiederholungen und dein Abonnement funktionieren in der Web-App, den iOS- und Android-Apps und in dieser Erweiterung. Unter „Wo du lernst\" findest du die Links zum Installieren einer weiteren."
+    "message": "Nimm deinen Wortschatz mit. Melde dich an und wähle oben deinen Anfangsbuchstaben aus. Wähle {#savedWords}, um deine Liste im Web zu sehen.\n\n## Tipps\nWähle {#whereToStudy} für Links zu den Apps. Verwende dasselbe Konto und dieselbe Lernsprache, um die Wörter zu üben, die du hier gespeichert hast."
   },
   "saveReviewAnywhere": {
     "message": "Du kannst deine gespeicherten Wörter im <web>Web</web> oder in der <mobile>Handy-App</mobile> wiederholen."

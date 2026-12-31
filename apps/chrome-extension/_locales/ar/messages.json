@@ -527,70 +527,70 @@
     "message": "On this page"
   },
   "helpWatchingTitle": {
-    "message": "Watching Videos"
+    "message": "مشاهدة مقاطع الفيديو"
   },
   "helpWatchingBody": {
-    "message": "Open the side panel on Prime Video, YouTube, Netflix, or Disney Plus. Hulu and Max are experimental. Subtitles, tokenization, and translation load as needed."
+    "message": "تابع فيديو سطرًا واحدًا في كل مرة. ابدأ التشغيل وافتح اللوحة الجانبية باستخدام Option+T على macOS أو Alt+T على Windows وLinux وChromeOS. بدلاً من ذلك، استخدم Command+Shift+Y على macOS أو Ctrl+Shift+Y على الأنظمة الأخرى. تحقق من اختصاراتك أو غيّرها في chrome://extensions/shortcuts.\n\nاختر لغة القائمة ضمن {#iSpeak} ولغة الترجمة ضمن {#iLearning}. اختر {#continue} في المرة الأولى. للتبديل لاحقًا، اختر {@down}اسم اللغة في الأعلى واختر {#confirm} بعد إجراء تغييراتك.\n\nاختر {#subtitles} عندما يظهر. انقر على سطر بجانب الكلمات لإعادة تشغيله. سجّل الدخول واستخدم {#translate} في الأسفل لإظهار الترجمات أو إخفائها."
   },
   "helpSupportedServices": {
-    "message": "Supported services"
+    "message": "الخدمات المدعومة"
   },
   "helpSupportedServicesBody": {
-    "message": "Prime Video, YouTube, Netflix, and Disney Plus are supported. Other services may work experimentally."
+    "message": "جرّب YouTube أو Netflix أو Prime Video أو Disney+. دعم Hulu وMax تجريبي. إذا لم تظهر أي أسطر، فتحقق من وجود ترجمات بلغة دراستك. اختر {#retry} أو {#refresh} إذا طُلب منك ذلك."
   },
   "helpWordLookup": {
-    "message": "Word lookup"
+    "message": "البحث عن الكلمات"
   },
   "helpWordLookupBody": {
-    "message": "Click a word to look it up, save it, hear it, or open its dictionary entry in Language Player."
+    "message": "انقر على كلمة للتحقق من معناها. اختر {@speaker}المتحدث لسماعها. سجّل الدخول وحدد {@bookmark}الإشارة المرجعية بجانب المعنى الذي تريده.\n\n## نصائح\nمرّر إلى الأسطر التالية وامنح الكلمات والترجمات لحظة لتظهر. أعد تشغيل السطر لسماع كلمتك مرة أخرى."
   },
   "helpReadingTitle": {
-    "message": "Reading Web Pages"
+    "message": "قراءة صفحات الويب"
   },
   "helpReadingBody": {
-    "message": "Use Page Translation on an ordinary web page. The extension translates readable blocks progressively without changing the page unless you enable interactivity."
+    "message": "اقرأ مقالة ويب مع ترجمة بجانبها. افتح اللوحة الجانبية على المقالة، وسجّل الدخول واختر لغتين مختلفتين. حدّد {#pageTranslation} إذا رأيت علامات تبويب."
   },
   "helpInteractivity": {
     "message": "Page interactivity"
   },
   "helpInteractivityBody": {
-    "message": "Enable interactivity when you want clickable words and phonetics on the page. It remains opt-in."
+    "message": "أبقِ اللوحة مفتوحة أثناء القراءة. مرّر داخل اللوحة لرؤية المزيد من الترجمة. للعودة إلى التصفح العادي، أغلق اللوحة باستخدام × في الأعلى."
   },
   "helpPageDictionary": {
-    "message": "Popup dictionary"
+    "message": "قاموس منبثق"
   },
   "helpPageDictionaryBody": {
-    "message": "Click an interactive word to open its dictionary details in the side panel."
+    "message": "انقر على كلمة في النص الأصلي. استخدم {@bookmark} الإشارة المرجعية بجوار التعريف لحفظه. إذا كانت الكلمة جزءًا من رابط، فاختر {#followLink} → في القاموس لفتح الرابط.\n\n## نصائح\nإذا لم ترَ أي نص، فاختر {#retry} أو جرّب مقالًا يمكنك تحديد الكلمات فيه. قد تبدو صورة الصفحة كنص لكنها لا تحتوي على كلمات يمكنك تحديدها."
   },
   "helpSettingsTitle": {
-    "message": "Adjusting Settings"
+    "message": "ضبط الإعدادات"
   },
   "helpSettingsBody": {
-    "message": "Open Settings from the profile menu. Changes apply immediately and persist between side-panel openings."
+    "message": "اجعل التسميات التوضيحية أسهل في القراءة. اختر لغتك الأولية أو {@user} الشخص في الأعلى، ثم {#settings}. ابحث عن إعداد أو اختر {#display}. تحقق من العيّنة أثناء إجراء التغييرات."
   },
   "helpDisplayControls": {
-    "message": "Display controls"
+    "message": "عناصر التحكم في العرض"
   },
   "helpDisplayControlsBody": {
-    "message": "Choose a theme, text size, translation size, leading, typeface, phonetics mode, and whether to show difficult-word phonetics."
+    "message": "استخدم {#textSize} للنص الرئيسي و{#translationSize} للترجمة. زد {#leading} إذا تداخلت الأسطر.\n\nضمن {#phonetics}، اختر {#above} للإبقاء على الإملاء الأصلي، أو {#replace} لعرض النطق بدلاً منه، أو {#off} لإخفائه. عند تفعيل الأدلة، اختر {#allWords} أو {#hardWords}.\n\n## نصائح\nأغلق اللوحة وأعد فتحها لاستخدام الإعدادات نفسها مع فيديو مختلف."
   },
   "helpAccountTitle": {
-    "message": "Managing Your Account"
+    "message": "إدارة حسابك"
   },
   "helpAccountBody": {
-    "message": "Use the profile menu to log in, view your level and subscription, open activities, or log out."
+    "message": "اختر {@user}الشخص في الأعلى ثم اختر {#login}. استخدم نفس البريد الإلكتروني المستخدم على الويب أو في التطبيق. اختر {#forgotPassword} لإعادة تعيين كلمة المرور على الموقع. لتسجيل الخروج، اختر الحرف الأول من اسمك ثم اختر {#logout}."
   },
   "helpProfile": {
-    "message": "Profile"
+    "message": "الملف الشخصي"
   },
   "helpProfileBody": {
-    "message": "Your profile shows your name, email, learning level, and subscription status. Web-only actions open Language Player."
+    "message": "اختر الحرف الأول من اسمك، ثم اسمك أو بريدك الإلكتروني. اختر {#learningLevel} للغة التي تدرسها. تحقق من خطتك ضمن {#subscription}. اختر {#myActivities} لفتح سجل المشاهدة على الويب."
   },
   "helpDeletion": {
-    "message": "Delete account"
+    "message": "حذف الحساب"
   },
   "helpDeletionBody": {
-    "message": "Account deletion requires typing DELETE. Active auto-renewing monthly or annual subscriptions must be cancelled first."
+    "message": "يؤدي حذف حسابك إلى إزالة بياناتك نهائيًا عبر جميع الأجهزة. أوقف أي تجديد تلقائي أولًا. اختر {#deleteAccount}، واقرأ التحذير، واكتب {#deleteConfirmation}، ثم اختر {#deleteAccount} مرة أخرى.\n\n## نصائح\nعلى جهاز مشترك، استخدم {#logout} لمغادرة حسابك دون حذفه."
   },
   "aboutDescription": {
     "message": "Learn languages with interactive subtitles, page translation, and instant dictionary lookups."
@@ -925,7 +925,7 @@
     "message": "Language Player على منصات أخرى"
   },
   "helpElsewhereBody": {
-    "message": "تعمل الكلمات المحفوظة والمراجعات واشتراكك في تطبيق الويب وتطبيقي iOS وAndroid وفي هذه الإضافة. تجد روابط تثبيت منصة أخرى في \"أين تتعلم\"."
+    "message": "خذ مفرداتك معك. سجّل الدخول واختر الحرف الأول من اسمك في الأعلى. اختر {#savedWords} لرؤية قائمتك على الويب.\n\n## نصائح\nاختر {#whereToStudy} للحصول على روابط التطبيقات. استخدم الحساب نفسه ولغة الدراسة نفسها لممارسة الكلمات التي حفظتها هنا."
   },
   "saveReviewAnywhere": {
     "message": "يمكنك مراجعة كلماتك المحفوظة على <web>الويب</web> أو من <mobile>تطبيق الجوال</mobile>."

@@ -527,70 +527,70 @@
     "message": "On this page"
   },
   "helpWatchingTitle": {
-    "message": "Watching Videos"
+    "message": "观看视频"
   },
   "helpWatchingBody": {
-    "message": "Open the side panel on Prime Video, YouTube, Netflix, or Disney Plus. Hulu and Max are experimental. Subtitles, tokenization, and translation load as needed."
+    "message": "逐行跟随视频。开始播放，并在 macOS 上使用 Option+T 或在 Windows、Linux 和 ChromeOS 上使用 Alt+T 打开侧边面板。或者，在 macOS 上使用 Command+Shift+Y，在其他系统上使用 Ctrl+Shift+Y。在 chrome://extensions/shortcuts 查看或更改你的快捷键。\n\n在 {#iSpeak} 下选择菜单语言，在 {#iLearning} 下选择字幕语言。首次使用时选择 {#continue}。之后要切换，请在顶部选择 {@down}语言名称，并在更改后选择 {#confirm}。\n\n当 {#subtitles} 出现时选择它。点击某行文字旁边的区域即可重播该行。登录后使用底部的 {#translate} 显示或隐藏翻译。"
   },
   "helpSupportedServices": {
-    "message": "Supported services"
+    "message": "支持的服务"
   },
   "helpSupportedServicesBody": {
-    "message": "Prime Video, YouTube, Netflix, and Disney Plus are supported. Other services may work experimentally."
+    "message": "试试 YouTube、Netflix、Prime Video 或 Disney+。对 Hulu 和 Max 的支持是实验性的。如果看不到任何台词，请检查是否有你学习语言的字幕。如果出现提示，请选择 {#retry} 或 {#refresh}。"
   },
   "helpWordLookup": {
-    "message": "Word lookup"
+    "message": "单词查询"
   },
   "helpWordLookupBody": {
-    "message": "Click a word to look it up, save it, hear it, or open its dictionary entry in Language Player."
+    "message": "点击一个单词以查看其含义。选择{@speaker}扬声器即可听到发音。登录并选择所需含义旁边的{@bookmark}书签。\n\n## 提示\n滚动到接下来的行，稍等片刻让单词和翻译显示出来。重放该行以再次听到你的单词。"
   },
   "helpReadingTitle": {
-    "message": "Reading Web Pages"
+    "message": "阅读网页"
   },
   "helpReadingBody": {
-    "message": "Use Page Translation on an ordinary web page. The extension translates readable blocks progressively without changing the page unless you enable interactivity."
+    "message": "阅读一篇旁边带有译文的网页文章。在文章上打开侧边面板，登录并选择两种不同的语言。如果看到标签页，请选择 {#pageTranslation}。"
   },
   "helpInteractivity": {
     "message": "Page interactivity"
   },
   "helpInteractivityBody": {
-    "message": "Enable interactivity when you want clickable words and phonetics on the page. It remains opt-in."
+    "message": "阅读时保持面板打开。在面板中滚动可查看更多翻译内容。要恢复正常浏览，请点击顶部的 × 关闭面板。"
   },
   "helpPageDictionary": {
-    "message": "Popup dictionary"
+    "message": "弹出式词典"
   },
   "helpPageDictionaryBody": {
-    "message": "Click an interactive word to open its dictionary details in the side panel."
+    "message": "点击原文中的一个单词。使用释义旁的 {@bookmark}书签将其保存。如果该单词是链接的一部分，请在词典中选择 {#followLink} → 以打开该链接。\n\n## 提示\n如果您看不到任何文本，请选择 {#retry}，或尝试一篇可以选择单词的文章。页面的图片可能看起来像文本，但没有可供选择的单词。"
   },
   "helpSettingsTitle": {
-    "message": "Adjusting Settings"
+    "message": "调整设置"
   },
   "helpSettingsBody": {
-    "message": "Open Settings from the profile menu. Changes apply immediately and persist between side-panel openings."
+    "message": "让字幕更易阅读。在顶部选择你的初始设置或{@user}人，然后选择{#settings}。搜索一项设置或选择{#display}。进行更改时查看示例。"
   },
   "helpDisplayControls": {
-    "message": "Display controls"
+    "message": "显示控制"
   },
   "helpDisplayControlsBody": {
-    "message": "Choose a theme, text size, translation size, leading, typeface, phonetics mode, and whether to show difficult-word phonetics."
+    "message": "将 {#textSize} 用于主要文本，将 {#translationSize} 用于翻译。如果行重叠，请增大 {#leading}。\n\n在 {#phonetics} 下，选择 {#above} 以保留原始拼写，选择 {#replace} 以改为显示发音，或选择 {#off} 将其隐藏。开启引导时，请选择 {#allWords} 或 {#hardWords}。\n\n## 提示\n关闭并重新打开面板，即可对不同的视频使用相同的设置。"
   },
   "helpAccountTitle": {
-    "message": "Managing Your Account"
+    "message": "管理账户"
   },
   "helpAccountBody": {
-    "message": "Use the profile menu to log in, view your level and subscription, open activities, or log out."
+    "message": "在顶部选择 {@user}person 并选择 {#login}。使用与网页或应用上相同的邮箱。选择 {#forgotPassword} 在网站上重置密码。要退出登录，请选择你的首字母并选择 {#logout}。"
   },
   "helpProfile": {
-    "message": "Profile"
+    "message": "个人资料"
   },
   "helpProfileBody": {
-    "message": "Your profile shows your name, email, learning level, and subscription status. Web-only actions open Language Player."
+    "message": "选择你的姓名首字母，然后选择你的名字或邮箱。为你正在学习的语言选择你的{#learningLevel}。在{#subscription}下查看你的方案。选择{#myActivities}以在网页上打开你的观看历史记录。"
   },
   "helpDeletion": {
-    "message": "Delete account"
+    "message": "删除账户"
   },
   "helpDeletionBody": {
-    "message": "Account deletion requires typing DELETE. Active auto-renewing monthly or annual subscriptions must be cancelled first."
+    "message": "删除账户会永久移除你在各设备上的数据。请先停止任何自动续订。选择 {#deleteAccount}，阅读警告，输入 {#deleteConfirmation}，然后再次选择 {#deleteAccount}。\n\n## 提示\n在共享电脑上，使用 {#logout} 退出你的账户而不删除它。"
   },
   "aboutDescription": {
     "message": "Learn languages with interactive subtitles, page translation, and instant dictionary lookups."
@@ -925,7 +925,7 @@
     "message": "Language Player 的其他平台"
   },
   "helpElsewhereBody": {
-    "message": "收藏的单词、复习和订阅可在网页应用、iOS 与 Android 应用以及此扩展程序中使用。「在哪里学习」中有安装其他平台的链接。"
+    "message": "随身携带你的词汇。登录并在顶部选择你的首字母。选择 {#savedWords} 在网页上查看你的列表。\n\n## 提示\n选择 {#whereToStudy} 获取应用链接。使用相同的账户和学习语言来练习你在这里保存的单词。"
   },
   "saveReviewAnywhere": {
     "message": "你可以在<web>网页</web>或<mobile>手机应用</mobile>中复习收藏的单词。"

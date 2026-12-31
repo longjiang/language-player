@@ -527,70 +527,70 @@
     "message": "On this page"
   },
   "helpWatchingTitle": {
-    "message": "Watching Videos"
+    "message": "動画を見る"
   },
   "helpWatchingBody": {
-    "message": "Open the side panel on Prime Video, YouTube, Netflix, or Disney Plus. Hulu and Max are experimental. Subtitles, tokenization, and translation load as needed."
+    "message": "動画を1行ずつ追いかけましょう。再生を開始し、macOSではOption+T、Windows、Linux、ChromeOSではAlt+Tでサイドパネルを開きます。または、macOSではCommand+Shift+Y、その他のシステムではCtrl+Shift+Yを使用します。ショートカットの確認や変更はchrome://extensions/shortcutsで行えます。\n\nメニューの言語は{#iSpeak}で、字幕の言語は{#iLearning}で選択します。初回は{#continue}を選択してください。後から切り替えるには、上部の{@down}言語名を選択し、変更後に{#confirm}を選択します。\n\n{#subtitles}が表示されたら選択してください。単語の横にある行をクリックすると、その行を再生できます。サインインして、下部の{#translate}で翻訳の表示・非表示を切り替えます。"
   },
   "helpSupportedServices": {
-    "message": "Supported services"
+    "message": "対応サービス"
   },
   "helpSupportedServicesBody": {
-    "message": "Prime Video, YouTube, Netflix, and Disney Plus are supported. Other services may work experimentally."
+    "message": "YouTube、Netflix、Prime Video、Disney+をお試しください。HuluとMaxのサポートは試験的です。行が表示されない場合は、学習言語の字幕があるか確認してください。プロンプトが表示されたら、{#retry}または{#refresh}を選択してください。"
   },
   "helpWordLookup": {
-    "message": "Word lookup"
+    "message": "単語検索"
   },
   "helpWordLookupBody": {
-    "message": "Click a word to look it up, save it, hear it, or open its dictionary entry in Language Player."
+    "message": "単語をクリックして意味を確認します。{@speaker}スピーカーを選択すると発音を聞けます。サインインして、意味の横にある{@bookmark}ブックマークを選択してください。\n\n## ヒント\n次の行までスクロールし、単語と翻訳が表示されるまで少し待ってください。行を再生して、単語をもう一度聞くことができます。"
   },
   "helpReadingTitle": {
-    "message": "Reading Web Pages"
+    "message": "ウェブページを読む"
   },
   "helpReadingBody": {
-    "message": "Use Page Translation on an ordinary web page. The extension translates readable blocks progressively without changing the page unless you enable interactivity."
+    "message": "横に翻訳を表示しながらウェブ記事を読めます。記事上でサイドパネルを開き、サインインして2つの異なる言語を選択します。タブが表示されている場合は{#pageTranslation}を選択します。"
   },
   "helpInteractivity": {
     "message": "Page interactivity"
   },
   "helpInteractivityBody": {
-    "message": "Enable interactivity when you want clickable words and phonetics on the page. It remains opt-in."
+    "message": "パネルを開いたまま読んでください。パネル内をスクロールすると、翻訳の続きを確認できます。通常の閲覧に戻るには、上部の×でパネルを閉じてください。"
   },
   "helpPageDictionary": {
-    "message": "Popup dictionary"
+    "message": "ポップアップ辞書"
   },
   "helpPageDictionaryBody": {
-    "message": "Click an interactive word to open its dictionary details in the side panel."
+    "message": "原文のテキスト内の単語をクリックします。定義の横にある{@bookmark}ブックマークを使って保存します。単語がリンクの一部である場合は、辞書の{#followLink} → を選んでリンクを開きます。\n\n## ヒント\nテキストが表示されない場合は、{#retry}を選ぶか、単語を選択できる記事を試してください。ページの画像はテキストのように見えても、選択できる単語がない場合があります。"
   },
   "helpSettingsTitle": {
-    "message": "Adjusting Settings"
+    "message": "設定の調整"
   },
   "helpSettingsBody": {
-    "message": "Open Settings from the profile menu. Changes apply immediately and persist between side-panel openings."
+    "message": "キャプションを読みやすくします。上部で自分のイニシャルまたは{@user}の人を選択し、次に{#settings}を選択します。設定を検索するか、{#display}を選択します。変更しながらサンプルを確認してください。"
   },
   "helpDisplayControls": {
-    "message": "Display controls"
+    "message": "表示コントロール"
   },
   "helpDisplayControlsBody": {
-    "message": "Choose a theme, text size, translation size, leading, typeface, phonetics mode, and whether to show difficult-word phonetics."
+    "message": "メインテキストには{#textSize}を、翻訳には{#translationSize}を使用します。行が重なる場合は{#leading}を増やしてください。\n\n{#phonetics}で、元の綴りを維持するには{#above}を、代わりに発音を表示するには{#replace}を、非表示にするには{#off}を選択します。ガイドがオンのときは、{#allWords}または{#hardWords}を選択してください。\n\n## ヒント\nパネルを閉じて再度開くと、同じ設定を別の動画で使用できます。"
   },
   "helpAccountTitle": {
-    "message": "Managing Your Account"
+    "message": "アカウントの管理"
   },
   "helpAccountBody": {
-    "message": "Use the profile menu to log in, view your level and subscription, open activities, or log out."
+    "message": "上部で{@user}人を選択し、{#login}を選びます。ウェブまたはアプリと同じメールアドレスを使用してください。{#forgotPassword}を選択して、ウェブサイトでパスワードをリセットします。サインアウトするには、イニシャルを選択して{#logout}を選びます。"
   },
   "helpProfile": {
-    "message": "Profile"
+    "message": "プロフィール"
   },
   "helpProfileBody": {
-    "message": "Your profile shows your name, email, learning level, and subscription status. Web-only actions open Language Player."
+    "message": "イニシャルを選択し、次に名前またはメールアドレスを選択します。学習中の言語の{#learningLevel}を選択します。{#subscription}でプランを確認します。{#myActivities}を選択して、ウェブで視聴履歴を開きます。"
   },
   "helpDeletion": {
-    "message": "Delete account"
+    "message": "アカウントの削除"
   },
   "helpDeletionBody": {
-    "message": "Account deletion requires typing DELETE. Active auto-renewing monthly or annual subscriptions must be cancelled first."
+    "message": "アカウントを削除すると、デバイス間であなたのデータが完全に削除されます。先に自動更新を停止してください。{#deleteAccount}を選択し、警告を読んで{#deleteConfirmation}と入力し、再度{#deleteAccount}を選択してください。\n\n## ヒント\n共有コンピューターでは、アカウントを削除せずに離れるために{#logout}を使用してください。"
   },
   "aboutDescription": {
     "message": "Learn languages with interactive subtitles, page translation, and instant dictionary lookups."
@@ -925,7 +925,7 @@
     "message": "Language Player をもっと使う"
   },
   "helpElsewhereBody": {
-    "message": "保存した単語、復習、サブスクリプションは、ウェブアプリ、iOS・Androidアプリ、そしてこの拡張機能で使えます。他の端末へのインストール用リンクは「どこで学ぶか」にあります。"
+    "message": "語彙をどこへでも持ち歩けます。サインインして、上部でイニシャルを選択してください。{#savedWords}を選ぶと、ウェブ上でリストを確認できます。\n\n## ヒント\n{#whereToStudy}を選択すると、アプリへのリンクが表示されます。ここで保存した単語を練習するには、同じアカウントと同じ学習言語を使用してください。"
   },
   "saveReviewAnywhere": {
     "message": "保存した単語は<web>ウェブ</web>でも<mobile>モバイルアプリ</mobile>でも復習できます。"

@@ -527,70 +527,70 @@
     "message": "On this page"
   },
   "helpWatchingTitle": {
-    "message": "Watching Videos"
+    "message": "การดูวิดีโอ"
   },
   "helpWatchingBody": {
-    "message": "Open the side panel on Prime Video, YouTube, Netflix, or Disney Plus. Hulu and Max are experimental. Subtitles, tokenization, and translation load as needed."
+    "message": "ติดตามวิดีโอทีละบรรทัด เริ่มเล่นและเปิดแผงด้านข้างด้วย Option+T บน macOS หรือ Alt+T บน Windows, Linux และ ChromeOS หรืออีกวิธีหนึ่ง ใช้ Command+Shift+Y บน macOS หรือ Ctrl+Shift+Y บนระบบอื่น ตรวจสอบหรือเปลี่ยนทางลัดของคุณได้ที่ chrome://extensions/shortcuts\n\nเลือกภาษาของเมนูภายใต้ {#iSpeak} และภาษาของคำบรรยายภายใต้ {#iLearning} เลือก {#continue} ในครั้งแรก หากต้องการเปลี่ยนภายหลัง ให้เลือกชื่อภาษา {@down} ที่ด้านบนแล้วเลือก {#confirm} หลังจากทำการเปลี่ยนแปลงแล้ว\n\nเลือก {#subtitles} เมื่อปรากฏขึ้น คลิกบรรทัดข้างคำเพื่อเล่นซ้ำ ลงชื่อเข้าใช้และใช้ {#translate} ที่ด้านล่างเพื่อแสดงหรือซ่อนคำแปล"
   },
   "helpSupportedServices": {
-    "message": "Supported services"
+    "message": "บริการที่รองรับ"
   },
   "helpSupportedServicesBody": {
-    "message": "Prime Video, YouTube, Netflix, and Disney Plus are supported. Other services may work experimentally."
+    "message": "ลองใช้ YouTube, Netflix, Prime Video หรือ Disney+ การรองรับ Hulu และ Max ยังอยู่ในขั้นทดลอง หากคุณไม่เห็นบรรทัดใดๆ ให้ตรวจสอบคำบรรยายในภาษาที่คุณกำลังเรียนอยู่ เลือก {#retry} หรือ {#refresh} หากมีระบบถาม"
   },
   "helpWordLookup": {
-    "message": "Word lookup"
+    "message": "ค้นหาคำศัพท์"
   },
   "helpWordLookupBody": {
-    "message": "Click a word to look it up, save it, hear it, or open its dictionary entry in Language Player."
+    "message": "คลิกที่คำเพื่อดูความหมาย เลือก{@speaker}ลำโพงเพื่อฟังเสียง ลงชื่อเข้าใช้และเลือก{@bookmark}บุ๊กมาร์กข้างความหมายที่คุณต้องการ\n\n## เคล็ดลับ\nเลื่อนไปยังบรรทัดถัดไปและรอสักครู่ให้คำและคำแปลปรากฏขึ้น เล่นบรรทัดซ้ำเพื่อฟังคำของคุณอีกครั้ง"
   },
   "helpReadingTitle": {
-    "message": "Reading Web Pages"
+    "message": "การอ่านหน้าเว็บ"
   },
   "helpReadingBody": {
-    "message": "Use Page Translation on an ordinary web page. The extension translates readable blocks progressively without changing the page unless you enable interactivity."
+    "message": "อ่านบทความบนเว็บพร้อมคำแปลข้าง ๆ เปิดแผงด้านข้างบนบทความ ลงชื่อเข้าใช้และเลือกสองภาษาที่แตกต่างกัน เลือก {#pageTranslation} หากคุณเห็นแท็บ"
   },
   "helpInteractivity": {
     "message": "Page interactivity"
   },
   "helpInteractivityBody": {
-    "message": "Enable interactivity when you want clickable words and phonetics on the page. It remains opt-in."
+    "message": "เปิดแผงค้างไว้ขณะที่คุณอ่าน เลื่อนในแผงเพื่อดูคำแปลเพิ่มเติม หากต้องการเรียกดูตามปกติอีกครั้ง ให้ปิดแผงด้วย × ที่ด้านบน"
   },
   "helpPageDictionary": {
-    "message": "Popup dictionary"
+    "message": "พจนานุกรมป๊อปอัป"
   },
   "helpPageDictionaryBody": {
-    "message": "Click an interactive word to open its dictionary details in the side panel."
+    "message": "คลิกที่คำในข้อความต้นฉบับ ใช้ {@bookmark}บุ๊กมาร์กข้างคำนิยามเพื่อบันทึกคำนั้น หากคำนั้นเป็นส่วนหนึ่งของลิงก์ ให้เลือก {#followLink} → ในพจนานุกรมเพื่อเปิดลิงก์\n\n## เคล็ดลับ\nหากคุณไม่เห็นข้อความ ให้เลือก {#retry} หรือลองใช้บทความที่คุณสามารถเลือกคำได้ รูปภาพของหน้าอาจดูเหมือนข้อความแต่ไม่มีคำที่คุณสามารถเลือกได้"
   },
   "helpSettingsTitle": {
-    "message": "Adjusting Settings"
+    "message": "การปรับการตั้งค่า"
   },
   "helpSettingsBody": {
-    "message": "Open Settings from the profile menu. Changes apply immediately and persist between side-panel openings."
+    "message": "ทำให้คำบรรยายอ่านง่ายขึ้น เลือกชื่อย่อหรือ {@user}บุคคลที่ด้านบน จากนั้น {#settings} ค้นหาการตั้งค่าหรือเลือก {#display} ตรวจสอบตัวอย่างขณะที่คุณเปลี่ยนแปลง"
   },
   "helpDisplayControls": {
-    "message": "Display controls"
+    "message": "การควบคุมการแสดงผล"
   },
   "helpDisplayControlsBody": {
-    "message": "Choose a theme, text size, translation size, leading, typeface, phonetics mode, and whether to show difficult-word phonetics."
+    "message": "ใช้ {#textSize} สำหรับข้อความหลัก และ {#translationSize} สำหรับคำแปล เพิ่ม {#leading} หากบรรทัดซ้อนทับกัน\n\nภายใต้ {#phonetics} เลือก {#above} เพื่อคงการสะกดเดิม เลือก {#replace} เพื่อดูการออกเสียงแทน หรือเลือก {#off} เพื่อซ่อน เมื่อเปิดใช้งานไกด์ ให้เลือก {#allWords} หรือ {#hardWords}\n\n## เคล็ดลับ\nปิดและเปิดแผงอีกครั้งเพื่อใช้การตั้งค่าเดียวกันกับวิดีโออื่น"
   },
   "helpAccountTitle": {
-    "message": "Managing Your Account"
+    "message": "การจัดการบัญชีของคุณ"
   },
   "helpAccountBody": {
-    "message": "Use the profile menu to log in, view your level and subscription, open activities, or log out."
+    "message": "เลือก {@user}person ที่ด้านบน แล้วเลือก {#login} ใช้อีเมลเดียวกับที่ใช้บนเว็บหรือในแอป เลือก {#forgotPassword} เพื่อรีเซ็ตรหัสผ่านบนเว็บไซต์ หากต้องการออกจากระบบ ให้เลือกอักษรย่อของคุณแล้วเลือก {#logout}"
   },
   "helpProfile": {
-    "message": "Profile"
+    "message": "โปรไฟล์"
   },
   "helpProfileBody": {
-    "message": "Your profile shows your name, email, learning level, and subscription status. Web-only actions open Language Player."
+    "message": "เลือกอักษรย่อของคุณ จากนั้นเลือกชื่อหรืออีเมลของคุณ เลือก {#learningLevel} สำหรับภาษาที่คุณกำลังศึกษา ตรวจสอบแผนของคุณภายใต้ {#subscription} เลือก {#myActivities} เพื่อเปิดประวัติการรับชมของคุณบนเว็บ"
   },
   "helpDeletion": {
-    "message": "Delete account"
+    "message": "ลบบัญชี"
   },
   "helpDeletionBody": {
-    "message": "Account deletion requires typing DELETE. Active auto-renewing monthly or annual subscriptions must be cancelled first."
+    "message": "การลบบัญชีของคุณจะลบข้อมูลของคุณอย่างถาวรในทุกอุปกรณ์ หยุดการต่ออายุอัตโนมัติก่อน เลือก {#deleteAccount} อ่านคำเตือน พิมพ์ {#deleteConfirmation} แล้วเลือก {#deleteAccount} อีกครั้ง\n\n## เคล็ดลับ\nบนคอมพิวเตอร์ที่ใช้ร่วมกัน ให้ใช้ {#logout} เพื่อออกจากบัญชีโดยไม่ลบบัญชี"
   },
   "aboutDescription": {
     "message": "Learn languages with interactive subtitles, page translation, and instant dictionary lookups."
@@ -925,7 +925,7 @@
     "message": "Language Player ที่อื่น"
   },
   "helpElsewhereBody": {
-    "message": "คำที่บันทึก การทบทวน และการสมัครสมาชิกใช้งานได้บนเว็บแอป แอป iOS และ Android และส่วนขยายนี้ ลิงก์ติดตั้งแพลตฟอร์มอื่นอยู่ใน \"เรียนที่ไหน\""
+    "message": "พาคำศัพท์ของคุณไปด้วยกัน ลงชื่อเข้าใช้และเลือกอักษรนำหน้าของคุณที่ด้านบน เลือก {#savedWords} เพื่อดูรายการของคุณบนเว็บ\n\n## เคล็ดลับ\nเลือก {#whereToStudy} สำหรับลิงก์ไปยังแอป ใช้บัญชีและภาษาที่เรียนเดียวกันเพื่อฝึกคำที่คุณบันทึกไว้ที่นี่"
   },
   "saveReviewAnywhere": {
     "message": "คุณสามารถทบทวนคำที่บันทึกไว้ได้บน<web>เว็บ</web>หรือใน<mobile>แอปมือถือ</mobile>"
