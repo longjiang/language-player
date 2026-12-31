@@ -183,9 +183,100 @@ it('stops automatic retries after three attempts for an unresolved page target',
    for(let i=0;i<12;i++)await act(async()=>{await vi.advanceTimersByTimeAsync(1000);});
    expect(send.mock.calls.filter(c=>c[0].endsWith('/translate_array'))).toHaveLength(3);
    expect(result.current.isTranslating).toBe(false);
+   expect(result.current.translationIncomplete).toBe(true);
    expect(result.current.blockTranslations).toEqual({});
    await act(async()=>{await vi.advanceTimersByTimeAsync(60000);});
    expect(send.mock.calls.filter(c=>c[0].endsWith('/translate_array'))).toHaveLength(3);
    unmount();
  }finally{vi.useRealTimers();vi.unstubAllGlobals();}
+});
+
+it('accepts short Chinese translations of sentence fragments at a PDF page boundary', async () => {
+  const texts = [
+    'El escritor siempre trabajaba en la pequeña biblioteca de su ciudad y pensaba que',
+    'La biblioteca ofrecía clases gratuitas para todos los vecinos.',
+  ];
+  const translations = ['作家一直在城里的小图书馆工作，想着', '图书馆为居民提供免费课程'];
+  const send = vi.fn(async (url: string, init: RequestInit) => {
+    const body = JSON.parse(String(init.body ?? '{}'));
+    return url.endsWith('/translate_array')
+      ? Response.json({ translated_texts: body.texts.map((text: string) => translations[texts.indexOf(text)]) })
+      : Response.json({ results: [] });
+  });
+  vi.stubGlobal('fetch', send);
+  const blocks = texts.map(paragraph);
+  try {
+    const { result, unmount } = renderHook(() => useEpubPagination({
+      text: '', resetKey: 'zh-page-tail', preParsedBlocks: blocks, singlePage: true,
+      l1Code: 'zh-Hans', l2Code: 'es', showTranslation: true,
+    }));
+    await waitFor(() => expect(result.current.blockTranslations).toEqual({ 0: translations[0], 1: translations[1] }), { timeout: 2000 });
+    expect(send.mock.calls.filter(c => c[0].endsWith('/translate_array'))).toHaveLength(1);
+    unmount();
+  } finally { vi.unstubAllGlobals(); }
+});
+
+it('shows unresolved status after retries and retries only missing paragraphs on demand', async () => {
+  vi.useFakeTimers();
+  const requests: string[][] = [];
+  let allowTail = false;
+  const send = vi.fn(async (url: string, init: RequestInit) => {
+    if (!url.endsWith('/translate_array')) return Response.json({ results: [] });
+    const { texts } = JSON.parse(String(init.body));
+    requests.push(texts);
+    return Response.json({ translated_texts: texts.map((text: string) => text === 'uno' ? 'one' : allowTail ? 'two' : '') });
+  });
+  vi.stubGlobal('fetch', send);
+  const blocks = [paragraph('uno'), paragraph('dos')];
+  try {
+    const { result, unmount } = renderHook(() => useEpubPagination({
+      text: '', resetKey: 'partial-translation', preParsedBlocks: blocks, singlePage: true,
+      l1Code: 'en', l2Code: 'es', showTranslation: true,
+    }));
+    for (let i = 0; i < 12; i++) await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+    expect(result.current.blockTranslations).toEqual({ 0: 'one' });
+    expect(result.current.translationIncomplete).toBe(true);
+    expect(result.current.isTranslating).toBe(false);
+    expect(requests).toEqual([['uno', 'dos'], ['dos'], ['dos']]);
+    allowTail = true;
+    await act(async () => { result.current.retryTranslations(); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+    expect(requests).toEqual([['uno', 'dos'], ['dos'], ['dos'], ['dos']]);
+    expect(result.current.blockTranslations).toEqual({ 0: 'one', 1: 'two' });
+    expect(result.current.translationIncomplete).toBe(false);
+    unmount();
+  } finally { vi.useRealTimers(); vi.unstubAllGlobals(); }
+});
+
+it('repairs a mostly copied Latin paragraph with an authenticated single-text retry', async () => {
+  vi.useFakeTimers();
+  const source = 'La bibliotecaria explicó que los visitantes podían consultar todos los libros de la colección sin pagar una entrada ni pedir permiso antes de';
+  const translated = '图书管理员解释说，访客可以免费查阅馆藏的所有书籍，而不必先征得';
+  const calls: {url: string; body: {texts?: string[]; text?: string}}[] = [];
+  const send = vi.fn(async (url: string, init: RequestInit) => {
+    const body = JSON.parse(String(init.body ?? '{}'));
+    if (url.endsWith('/translate_array')) {
+      calls.push({url, body});
+      return Response.json({translated_texts: ['第一段。', '图书管理员' + source.slice(14)]});
+    }
+    if (url.endsWith('/translate')) {
+      calls.push({url, body});
+      return Response.json({translated_text: translated});
+    }
+    return Response.json({results: []});
+  });
+  vi.stubGlobal('fetch', send);
+  const blocks = [paragraph('Primera parte.'), paragraph(source)];
+  try {
+    const { result, unmount } = renderHook(() => useEpubPagination({
+      text: '', resetKey: 'source-echo', preParsedBlocks: blocks, singlePage: true,
+      l1Code: 'zh-Hans', l2Code: 'es', showTranslation: true,
+    }));
+    for (let i = 0; i < 5; i++) await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+    expect(result.current.blockTranslations).toEqual({0: '第一段。', 1: translated});
+    expect(calls.map(c => c.url)).toEqual(['/translate_array', '/translate']);
+    expect(calls[1]?.body.text).toBe(source);
+    expect(result.current.translationIncomplete).toBe(false);
+    unmount();
+  } finally { vi.useRealTimers(); vi.unstubAllGlobals(); }
 });

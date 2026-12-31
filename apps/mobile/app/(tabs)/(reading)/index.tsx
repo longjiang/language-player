@@ -706,6 +706,8 @@ export default function ReaderScreen() {
                 loadingTokens={pagination.loadingTokens}
                 tokenCache={pagination.tokenCache}
                 blockTranslations={pagination.blockTranslations}
+                translationIncomplete={pagination.translationIncomplete}
+                onRetryTranslations={pagination.retryTranslations}
                 prevPage={pagination.prevPage}
                 nextPage={pagination.nextPage}
                 goToPage={pagination.goToPage}

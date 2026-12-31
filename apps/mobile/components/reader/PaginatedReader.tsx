@@ -103,6 +103,8 @@ interface PaginatedReaderProps {
   loadingTokens?: boolean;
   tokenCache?: Record<number, LemmatizedToken[]>;
   blockTranslations?: Record<number, string>;
+  translationIncomplete?: boolean;
+  onRetryTranslations?: () => void;
   prevPage?: () => void;
   nextPage?: () => void;
   goToPage?: (page: number) => void;
@@ -218,7 +220,7 @@ export function PaginatedReader({
   nextPageFirstSentences,
   blocks, visibleBlocks: visibleBlocksProp, page = 0, totalPages = 1,
   hasMeasured: hasMeasuredProp, loadingTokens: loadingTokensProp,
-  tokenCache = {}, blockTranslations = {}, isTranslating = false,
+  tokenCache = {}, blockTranslations = {}, isTranslating = false, translationIncomplete = false, onRetryTranslations,
   prevPage, nextPage, goToPage, handleMeasureBlock,
   contentWidth: contentWidthProp = 300,
   hasPrev: hasPrevProp,
@@ -963,6 +965,15 @@ export function PaginatedReader({
   // the chrome is hidden. Pure overlay — pagination never changes. ──
   const barTranslateY = useUiMotion(0, immersive && !chromeVisible ? 180 : 0, 250, { curve: 'native' });
 
+  const translationRetryNotice = showTranslation && translationIncomplete && onRetryTranslations ? (
+    <View className="my-3 flex-row flex-wrap items-center gap-2 rounded-lg border border-border bg-muted/30 px-3 py-2" testID="reader-translation-incomplete">
+      <Text className="flex-1 text-sm text-muted-foreground">{t('msg.translation_failed')}</Text>
+      <Pressable accessibilityRole="button" onPress={onRetryTranslations} className="min-h-11 justify-center px-2" testID="reader-retry-translations">
+        <Text className="text-sm font-medium text-primary">{t('action.retry')}</Text>
+      </Pressable>
+    </View>
+  ) : null;
+
   // ── Scroll mode: simple block list ──
   if (scrollMode) {
     if (!blocks) return null;
@@ -972,6 +983,7 @@ export function PaginatedReader({
           {blocks.map((block, bi) =>
               renderBlock(block, bi, blocks, blocks, tokenCache, blockTranslations, isTranslating, showTranslation, l2Code, l1Code, contentWidth, showTextActions, onOpenLink, highlight, textScale, zoomRem, translationSideBySide, undefined, false, translationFactor, appliedSplit, onSplitChange, onSplitCommit, activeSentence, sentenceMapFor, getTokenPressHandler, lineGrids, getLineGridHandler, firstLineIndent, false, undefined, hideSplitHandle, selectionDictionary, translationLeading, phonetics.show, debugFontFamily, debugRubyFontFamily, debugRubyMetrics, maxImageHeight, ctxForBlock?.(blocks.indexOf(block)) ?? ctx, showTextActions ? (offset?: number) => playback.startBlock(String(bi), offset) : undefined, bi === activeSpeechIndex ? activeSpeechRange : undefined),
           )}
+          {translationRetryNotice}
         </View>
         {speechControls}
         {(onToggleTranslation || startPageSpeech) && (
@@ -1050,6 +1062,7 @@ export function PaginatedReader({
                       {visibleBlocks.map((block, bi) =>
                         renderBlock(block, bi, blocks, visibleBlocks, tokenCache, blockTranslations, isTranslating, showTranslation, l2Code, l1Code, contentWidth, showTextActions, onOpenLink, highlight, textScale, zoomRem, translationSideBySide, handleBlockLayout, true, translationFactor, appliedSplit, onSplitChange, onSplitCommit, activeSentence, sentenceMapFor, getTokenPressHandler, lineGrids, getLineGridHandler, firstLineIndent, flipping, lazyPagination ? upgradedBlocks : undefined, hideSplitHandle, selectionDictionary, translationLeading, phonetics.show, debugFontFamily, debugRubyFontFamily, debugRubyMetrics, maxImageHeight, ctxForBlock?.(blocks.indexOf(block)) ?? ctx, showTextActions ? (offset?: number) => playback.startBlock(String(bi), offset) : undefined, bi === activeSpeechIndex ? activeSpeechRange : undefined),
                       )}
+                      {translationRetryNotice}
                     </View>
                     {speechTail > 0 && <View pointerEvents="none" style={{ height: speechTail }} />}
                   </ScrollView>

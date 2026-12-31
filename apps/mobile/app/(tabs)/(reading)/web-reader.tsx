@@ -598,6 +598,8 @@ export default function WebReaderScreen() {
               loadingTokens={pagination.loadingTokens}
               tokenCache={pagination.tokenCache}
               blockTranslations={pagination.blockTranslations}
+              translationIncomplete={pagination.translationIncomplete}
+              onRetryTranslations={pagination.retryTranslations}
               isTranslating={pagination.isTranslating}
               prevPage={pagination.prevPage}
               nextPage={pagination.nextPage}

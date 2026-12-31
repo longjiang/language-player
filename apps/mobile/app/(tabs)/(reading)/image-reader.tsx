@@ -2034,6 +2034,8 @@ export default function ImageReaderScreen() {
                 loadingTokens={pagination.loadingTokens}
                 tokenCache={pagination.tokenCache}
                 blockTranslations={pagination.blockTranslations}
+                translationIncomplete={pagination.translationIncomplete}
+                onRetryTranslations={pagination.retryTranslations}
                 isTranslating={pagination.isTranslating || showTranslation !== savedTranslation}
                 prevPage={() => selectSource(sourceIndex - 1)}
                 nextPage={() => selectSource(sourceIndex + 1)}

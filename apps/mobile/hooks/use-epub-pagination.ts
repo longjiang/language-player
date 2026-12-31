@@ -96,12 +96,31 @@ const TERMINAL_PUNCTUATION = /[。．.！？!?…"”』」"')\]]$/;
  * sentence-final punctuation. Purely a signal for logging/retry — a short
  * legitimate translation can match it, which is why retries are capped.
  */
-function isSuspectedTruncated(source: string, translation: string): boolean {
+function isSuspectedTruncated(source: string, translation: string, l1: string, l2: string): boolean {
   const src = source.trim();
   const tr = translation.trim();
   if (src.length < 30 || tr.length === 0) return false;
+  // A fixed PDF page may end mid-sentence. A compact-script translation can
+  // also be much shorter than its source without losing any meaning. Neither
+  // case is evidence of an output-token cutoff. Structural checks still apply.
+  const compact = /^(?:zh|ja|ko|th|yue|lzh)(?:[-_]|$)/i;
+  if (!TERMINAL_PUNCTUATION.test(src) || compact.test(l1) || compact.test(l2)) return false;
   if (tr.length / src.length >= 0.5) return false;
   return !TERMINAL_PUNCTUATION.test(tr);
+}
+
+/** Reject only a high-confidence source echo: a long literal tail of a Latin-script
+ * source copied into an expected CJK translation. Names and short borrowed terms
+ * are legitimate unchanged text; treat this narrowly as an unresolved result. */
+function isMostlySourceEcho(source: string, translation: string, l1: string, l2: string): boolean {
+  if (!/^(?:zh|ja|ko|yue|lzh)(?:[-_]|$)/i.test(l1) || /^(?:zh|ja|ko|yue|lzh)(?:[-_]|$)/i.test(l2)) return false;
+  const normalize = (text: string) => text.normalize('NFKC').toLowerCase().replace(/\s+/g, ' ').trim();
+  const src = normalize(source);
+  if (src.length < 90 || (src.match(/[a-z]/g)?.length ?? 0) < src.length * 0.55) return false;
+  // Ignore the first third (e.g. a translated name) and look for the remaining
+  // long source tail, not a few individually borrowed words.
+  const tail = src.slice(Math.ceil(src.length / 3)).trim();
+  return tail.length >= 60 && normalize(translation).includes(tail);
 }
 
 /** Rough block height estimate used for non-blocking EPUB pagination. */
@@ -296,6 +315,8 @@ interface UseEpubPaginationReturn {
   tokenCache: Record<number, LemmatizedToken[]>;
   blockTranslations: Record<number, string>;
   isTranslating: boolean;
+  translationIncomplete: boolean;
+  retryTranslations: () => void;
   prevPage: () => void;
   nextPage: () => void;
   goToPage: (page: number) => void;
@@ -360,6 +381,7 @@ export function useEpubPagination({
   const [loadingTokens, setLoadingTokens] = useState(false);
   const [blockTranslations, setBlockTranslations] = useState<Record<number, string>>({});
   const [isTranslating, setIsTranslating] = useState(false);
+  const [translationIncomplete, setTranslationIncomplete] = useState(false);
   /** Global block indices currently near the reader viewport (lazy loading). */
   const [visibleIndices, setVisibleIndices] = useState<number[]>([]);
   const visibleIndicesKeyRef = useRef('');
@@ -417,6 +439,7 @@ export function useEpubPagination({
   const translateStartedRef = useRef(0);
   const translationTerminalRef = useRef(false);
   const translateDoneRef = useRef<Set<number>>(new Set());
+  const translateEchoRef = useRef<Set<number>>(new Set());
   const translateAttemptsRef = useRef<Map<number, number>>(new Map());
   const translateInFlightRef = useRef(false);
   const pageTextKeyRef = useRef('');
@@ -583,6 +606,7 @@ export function useEpubPagination({
     setMeasuring(false);
     translateInFlightRef.current = false;
     translateDoneRef.current = new Set();
+    translateEchoRef.current = new Set();
     translateAttemptsRef.current = new Map();
     translateRetryDelayRef.current = 1000;
     if (translateRetryTimerRef.current) {
@@ -595,6 +619,7 @@ export function useEpubPagination({
     setPage(pageNumber - 1);
     setHasMeasured(true);
     setBlockTranslations({});
+    setTranslationIncomplete(false);
     setIsTranslating(false);
     boundariesExactRef.current = exact;
     noteInteraction();
@@ -651,6 +676,7 @@ export function useEpubPagination({
     setMetricsVersion(0);
     setTokenCache({});
     setBlockTranslations({});
+    setTranslationIncomplete(false);
     setVisibleIndices([]);
     visibleIndicesKeyRef.current = '';
     blockHeightsRef.current = [];
@@ -1305,10 +1331,12 @@ export function useEpubPagination({
     translateInFlightRef.current = false;
     pageTextKeyRef.current = '';
     translateDoneRef.current = new Set();
+    translateEchoRef.current = new Set();
     translateAttemptsRef.current = new Map();
     if (translateRetryTimerRef.current) clearTimeout(translateRetryTimerRef.current);
     translateRetryTimerRef.current = null;
     setBlockTranslations({});
+    setTranslationIncomplete(false);
     setIsTranslating(false);
   }, [ownerId]);
 
@@ -1323,6 +1351,7 @@ export function useEpubPagination({
     translateAttemptsRef.current=new Map();
     translateStartedRef.current=0;
     translationTerminalRef.current=false;
+    setTranslationIncomplete(false);
     setIsTranslating(false);
   },[showTranslation,demandActive]);
 
@@ -1352,6 +1381,7 @@ export function useEpubPagination({
       translateGenRef.current++;
       translateInFlightRef.current = false;
       translateDoneRef.current = new Set();
+      translateEchoRef.current = new Set();
       translateAttemptsRef.current = new Map();
       translateRetryDelayRef.current = 1000;
       if (translateRetryTimerRef.current) {
@@ -1359,6 +1389,7 @@ export function useEpubPagination({
         translateRetryTimerRef.current = null;
       }
       setBlockTranslations({});
+      setTranslationIncomplete(false);
     }
 
     const pending: { localIdx: number; globalIdx: number; text: string }[] = [];
@@ -1369,10 +1400,18 @@ export function useEpubPagination({
     if (pending.length === 0 || translateInFlightRef.current || translationTerminalRef.current) return;
     if (!translateStartedRef.current) translateStartedRef.current=Date.now();
     const remaining=TRANSLATE_BUDGET_MS-(Date.now()-translateStartedRef.current);
-    if(remaining<=0){setIsTranslating(false);return;}
+    if(remaining<=0){
+      translationTerminalRef.current=true;
+      setIsTranslating(false);
+      setTranslationIncomplete(true);
+      return;
+    }
 
-    let chunk = pending.slice(0, TRANSLATE_CHUNK_SIZE);
-    const canonical = process.env.EXPO_PUBLIC_LP_PARAGRAPH_CACHE_ENABLED === '1' && canonicalTranslation && !singlePage
+    // A bad numbered-array result may be cached. Use the existing distinct
+    // authenticated single-text request only for a confirmed one-line echo.
+    const echo = pending.find(p => translateEchoRef.current.has(p.localIdx) && !/[\r\n]/.test(p.text));
+    let chunk = echo ? [echo] : pending.slice(0, TRANSLATE_CHUNK_SIZE);
+    const canonical = !echo && process.env.EXPO_PUBLIC_LP_PARAGRAPH_CACHE_ENABLED === '1' && canonicalTranslation && !singlePage
       ? canonicalParagraphGroups(
           blocks.flatMap((block,i)=>block.kind==='text'&&block.text.trim()? [{id:String(i),text:block.text}]:[]),
           chunk.map(p=>String(p.globalIdx)),
@@ -1382,6 +1421,7 @@ export function useEpubPagination({
     chunk.forEach(p=>translateAttemptsRef.current.set(p.localIdx,(translateAttemptsRef.current.get(p.localIdx)??0)+1));
     const gen = ++translateGenRef.current;
     translateInFlightRef.current = true;
+    setTranslationIncomplete(false);
     setIsTranslating(true);
     const queuedAt = Date.now();
     let madeProgress = false;
@@ -1394,21 +1434,21 @@ export function useEpubPagination({
     const controller = new AbortController();
     translateAbortRef.current = controller;
     const timeout = setTimeout(() => controller.abort(), remaining);
-    fetcher(`${PYTHON_API_URL}/translate_array`, {
+    fetcher(`${PYTHON_API_URL}/${echo ? 'translate' : 'translate_array'}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ texts: chunk.map(p => p.text), l1: l1Code, l2: l2Code, ...(canonical?{paragraph_context:canonical.paragraph_context}:{}) }),
+      body: JSON.stringify(echo ? { text: echo.text, l1: l1Code, l2: l2Code } : { texts: chunk.map(p => p.text), l1: l1Code, l2: l2Code, ...(canonical?{paragraph_context:canonical.paragraph_context}:{}) }),
       signal: controller.signal,
     })
       .then(async res => {
         if (res.status === 401) authorizationFailed = true;
         if (!res.ok) throw new Error(`translate_array HTTP ${res.status}`);
-        return res.json() as Promise<{ translated_texts?: unknown }>;
+        return res.json() as Promise<{ translated_texts?: unknown; translated_text?: unknown }>;
       })
       .then(data => {
         if (translateGenRef.current !== gen) return;
         const receivedAt = Date.now();
-        const translated = Array.isArray(data?.translated_texts) && data.translated_texts.length===chunk.length ? data.translated_texts : [];
+        const translated = echo ? [data?.translated_text] : Array.isArray(data?.translated_texts) && data.translated_texts.length===chunk.length ? data.translated_texts : [];
         const additions: Record<number, string> = {};
         const missing: { localIdx: number; globalIdx: number; text: string }[] = [];
         const suspected: { localIdx: number; globalIdx: number; text: string; attempts?: number; acceptedAfter?: number }[] = [];
@@ -1419,7 +1459,13 @@ export function useEpubPagination({
             translationLogger.log(`reject block=${p.globalIdx} local=${p.localIdx} reason=empty_response`);
             return;
           }
-          if (isSuspectedTruncated(p.text, tr)) {
+          if (isMostlySourceEcho(p.text, tr, l1Code, l2Code)) {
+            translateEchoRef.current.add(p.localIdx);
+            missing.push(p);
+            translationLogger.log(`reject block=${p.globalIdx} local=${p.localIdx} reason=source_echo`);
+            return;
+          }
+          if (isSuspectedTruncated(p.text, tr, l1Code, l2Code)) {
             const attempts = translateAttemptsRef.current.get(p.localIdx) ?? 0;
             suspected.push({ ...p, attempts });
             translationLogger.log(`suspect block=${p.globalIdx} local=${p.localIdx} attempt=${attempts} srcChars=${p.text.length} trChars=${tr.length}`);
@@ -1427,6 +1473,7 @@ export function useEpubPagination({
           }
           additions[p.localIdx] = tr;
           translateDoneRef.current.add(p.localIdx);
+          translateEchoRef.current.delete(p.localIdx);
           const srcLines = Math.max(1, Math.ceil(p.text.length / 50));
           const trLines = Math.max(1, Math.ceil(tr.length / 50));
           translationLogger.log(
@@ -1460,6 +1507,7 @@ export function useEpubPagination({
         if (authorizationFailed) {
           translationTerminalRef.current=true;
           setIsTranslating(false);
+          setTranslationIncomplete(translateDoneRef.current.size < textBlocks.length);
           return;
         }
         const unfinished=textBlocks.some((_,i)=>!translateDoneRef.current.has(i)&&(translateAttemptsRef.current.get(i)??0)<MAX_TRUNCATED_ATTEMPTS);
@@ -1482,10 +1530,26 @@ export function useEpubPagination({
           setIsTranslating(true);
         } else {
           setIsTranslating(false);
-          translationLogger.log(`complete — all ${textBlocks.length} visible paragraphs translated`);
+          const missingCount = textBlocks.length - translateDoneRef.current.size;
+          translationTerminalRef.current = missingCount > 0;
+          setTranslationIncomplete(missingCount > 0);
+          translationLogger.log(missingCount > 0
+            ? `incomplete — ${missingCount} of ${textBlocks.length} visible paragraphs unresolved`
+            : `complete — all ${textBlocks.length} visible paragraphs translated`);
         }
       });
   }, [interactionSettled, visibleBlocks, hasMeasured, showTranslation, blocks, l1Code, l2Code, translateRetry, ownerId, fetcher, demandActive, canonicalTranslation, singlePage]);
+
+  // An explicit user retry renews demand only for missing paragraphs.
+  const retryTranslations = useCallback(() => {
+    if (!ownerId || !showTranslation || !demandActive || !translationIncomplete || translateInFlightRef.current) return;
+    translateAttemptsRef.current = new Map();
+    translateStartedRef.current = 0;
+    translateRetryDelayRef.current = 1000;
+    translationTerminalRef.current = false;
+    setTranslationIncomplete(false);
+    setTranslateRetry(c => c + 1);
+  }, [ownerId, showTranslation, demandActive, translationIncomplete]);
 
   // Clear the retry timer if the hook unmounts.
   useEffect(() => {
@@ -1519,6 +1583,7 @@ export function useEpubPagination({
     if (page <= 0) return;
     setPage(p => p - 1);
     setBlockTranslations({});
+    setTranslationIncomplete(false);
   }, [estimate, blocks, lazyPageStart, page, applyEstimatedPage]);
 
   const nextPage = useCallback(() => {
@@ -1531,6 +1596,7 @@ export function useEpubPagination({
     if (page >= totalPages - 1) return;
     setPage(p => p + 1);
     setBlockTranslations({});
+    setTranslationIncomplete(false);
   }, [estimate, blocks, lazyPageEnd, page, totalPages, applyEstimatedPage]);
 
   const goToPage = useCallback((target: number) => {
@@ -1558,6 +1624,7 @@ export function useEpubPagination({
     if (clamped === page) return;
     setPage(clamped);
     setBlockTranslations({});
+    setTranslationIncomplete(false);
   }, [estimate, blocks, page, totalPages, applyEstimatedPage]);
 
   // ── Map a global block index to the page that contains it (in-book search) ──
@@ -1583,6 +1650,7 @@ export function useEpubPagination({
   const goToBlock = useCallback((blockIndex: number) => {
     if (!blocks || blockIndex < 0 || blockIndex >= blocks.length) return;
     setBlockTranslations({});
+    setTranslationIncomplete(false);
     if (estimate) {
       paginationLog(`[Pagination] 🎯 goToBlock block=${blockIndex} estimatedPage=${lazyPageForBlock(blockIndex)} t=${Date.now()}`);
       applyEstimatedPage('forward', blockIndex, lazyPageForBlock(blockIndex));
@@ -1628,6 +1696,7 @@ export function useEpubPagination({
   return {
     blocks, visibleBlocks, page, totalPages, hasMeasured, nextPageFirstSentences,
     loadingTokens, tokenCache, blockTranslations: ownerId ? blockTranslations : {}, isTranslating: !!ownerId && isTranslating,
+    translationIncomplete: !!ownerId && showTranslation && demandActive && translationIncomplete, retryTranslations,
     prevPage, nextPage, goToPage, goToBlock, blockPage, handleMeasureBlock,
     onVisibleBlocksChange, handleViewportLayout, contentWidth,
     measuredWindow, measureStart, measureEnd, measureNonce,
