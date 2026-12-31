@@ -497,6 +497,15 @@ export function classicRouteAction(
   pair: LanguagePair,
   search: URLSearchParams = new URLSearchParams(),
 ): RouteAction {
+  // Classic uses category/tag/level. A lone numeric segment is a web show ID.
+  if (
+    pathname.includes('/tv-shows/') &&
+    (matchPattern('/:l1/:l2/tv-shows/all', pathname) ||
+      matchPattern('/:l1/:l2/tv-shows/:category/:tag/:level?', pathname))
+  ) {
+    return { kind: 'v2' };
+  }
+
   for (const pattern of WEB_ROUTE_PATTERNS) {
     if (matchPattern(pattern, pathname)) return { kind: 'pass' };
   }

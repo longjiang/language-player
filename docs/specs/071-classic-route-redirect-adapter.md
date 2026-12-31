@@ -232,6 +232,7 @@ its `/chinese/` and `/explore/` variants.
 | `/resource/list` (+ `:topic?` `:type?`) | |
 | `/set-content-preferences` | |
 | `/set-language-level` | |
+| `/tv-shows/all`, `/tv-shows/:category/:tag/:level?` | Keep Classic filters on v2. The bare directory and single numeric show IDs stay on web. |
 | `/talks` (+ `:category?` `:tag?` `:level?`) | |
 | `/transcription` | |
 | `/tutoring` (+ `:level?`), `/tutoring/lesson/:id` | |

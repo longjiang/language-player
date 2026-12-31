@@ -240,6 +240,23 @@ describe('classicRouteAction', () => {
     });
   });
 
+  it.each([
+    '/en/zh/tv-shows/all/all/3',
+    '/en/zh/tv-shows/all',
+    '/en/ja/tv-shows/12/all',
+    '/en/ja/tv-shows/all/4/2',
+  ])('preserves Classic TV filters on v2 for %s', (path) => {
+    expectV2(path);
+    expect(v2RedirectPath(path)).toBe(path);
+  });
+
+  it('leaves web TV routes and unrelated paths alone', () => {
+    expectPass('/en/zh/tv-shows');
+    expectPass('/en/zh/tv-shows/42');
+    expectPass('/en/zh/tv-shows/all/all/3/extra');
+    expectPass('/invalid/zh/tv-shows/all/all/3');
+  });
+
   describe('classic-only routes redirect to v2', () => {
     it.each([
       '/language-map',
