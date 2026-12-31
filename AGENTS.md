@@ -348,78 +348,7 @@ See `docs/arch/019-chrome-extension-architecture.md#i18n--translation-pipeline` 
 
 ### Writing User-Facing Documentation
 
-When writing or editing markdown documentation in `apps/web/content/docs/`, follow these guidelines:
-
-**Tone & Voice**
-- **Informal and friendly** — write like you're explaining to a friend, not writing a textbook
-- **Second person ("you")** — address the reader directly; never use third person or passive voice
-- **Short sentences** — break up long sentences; aim for one idea per sentence
-- **Active voice** — "Click any word to see its definition" not "Words can be clicked to view definitions"
-
-**Structure**
-- Each doc starts with an `# H1` title (used as the page title and sidebar label)
-- Use `## H2` for main sections and `### H3` for subsections (these appear in the "On this page" sidebar)
-- Keep paragraphs short (2-4 sentences max)
-- Use bullet lists for features and tips; tables for reference data
-- Every doc ends with a **Tips** section
-
-**Content Guidelines**
-- **Lead with "what" and "why"** — explain what the feature does and why it's useful before diving into how
-- **Show don't tell** — describe actual use cases, not abstract capabilities
-- **Assume zero prior knowledge** — explain terminology; don't assume the reader knows what "L1/L2" or "tokenization" means
-- **Be concise** — cut filler words; every sentence should add value
-- **Cross-link** — reference other docs when mentioning related features (e.g., "See [Dictionary](/docs/vocab/dictionary) for details")
-
-**What to Cut**
-- **Filler clauses** — drop "— useful for X", "so you can Y", "making it easy to Z". If the feature's value isn't self-evident from what it does, you haven't described it well enough.
-- **Implementation details** — don't mention APIs, storage mechanisms, sync intervals, batch sizes, or other internals. Describe what the user sees and does, not how the code works under the hood.
-- **Meta advice** — don't justify features with generic learning theory ("builds listening comprehension", "for languages with fast speech"). If a tip doesn't reference a specific button, shortcut, or workflow in the app, it doesn't belong in the docs.
-- **"Automatically" + "in the background"** — pick one. If something happens without user action, "automatically" is enough.
-
-**Verify Before Writing**
-- **Read the code** — before describing how a feature works, read the actual implementation. Don't guess. Incorrect descriptions (e.g., "overlays subtitles on top" when they're in a separate panel) are worse than no description.
-- **Open the page** — verify the doc renders correctly and appears in the sidebar after creating it.
-
-**Example (good):**
-> Click any word in the subtitles to see its definition and save it to your vocabulary list.
-
-**Example (avoid):**
-> The interactive subtitle feature enables users to select lexical items, which triggers the display of dictionary entries including definitions and audio pronunciation, with the option to persist selections to a personalized vocabulary collection.
-
-#### Using Translation Keys in Docs
-
-Docs support `{$key}` syntax to reference CSV translation keys. When the page renders in a non-English locale, these keys are resolved to the locale's translation.
-
-##### Where to Use Keys
-
-- **UI labels** — button names, tab titles, menu items (e.g., `{$action.search}`, `{$title.dictionary}`, `{$label.show_translation}`)
-- **Language names** — always use `{$lang.zh}`, `{$lang.ja}`, etc. (never hardcode "Chinese", "Japanese")
-- **Proficiency levels** — `{$level.exam_cefr}`, `{$level.exam_hsk}`, `{$level.exam_jlpt}`
-
-##### Where NOT to Use Keys
-
-- **Doc H1 titles** — if no exact key exists, use plain English. A hybrid like "Popup {$title.dictionary}" produces "Popup 词典" in zh-Hans. Use a single pure key (e.g., `# {$title.explore}`) or plain text (e.g., `# Popup Dictionary`).
-- **Common English words** — "video", "watch", "min", "new" are not UI labels. Programmatic replacement can match these by accident — always manually verify.
-- **Descriptive phrases** — "See [Dictionary](/docs/vocab/dictionary) for details" does not need a key unless referring to the UI element.
-
-##### Workflow
-
-1. Read the doc and identify UI labels, language names, and level names that have CSV keys
-2. Replace them with `{$key}` syntax (case-sensitive — match the CSV English value exactly)
-3. Manually verify — check for false positives like `{$action.translation}s` (partial word matches)
-4. Regenerate translations:
-
-```bash
-nvm use 22 && node scripts/translate-doc.mjs packages/docs/content/<path>.md
-```
-
-This resolves `{$key}` and machine-translates the body via the Python `/translate` server (if running), merging into **`packages/docs/i18n/{locale}.json`**. That directory is the only docs-i18n output location — `apps/web/src/data/docs-i18n/` exists but is an **empty directory** and is not a merge target. Docs i18n currently covers **18 locales** (`packages/docs/i18n/*.json`: en, zh-Hans, zh-Hant, ar, de, es, fr, id, it, ja, ko, nl, pl, pt, ru, th, tr, vi) — the same 18 as `SUPPORTED_L1S` and `translations.csv`, not a subset of a larger set. Requires Node ≥ 20 for translation; falls back to key-only resolution on older Node.
-
-Mobile does not read `packages/docs/i18n/` at runtime — `scripts/build-docs-data.cjs` inlines every locale into `packages/shared/src/docs.ts` (a ~2.1 MB generated file) which mobile imports via the `@langplayer/shared` barrel. Web instead reads `packages/docs/i18n/*.json` from disk at request time. Regenerating that blob after editing docs is a separate manual step: the docs scripts have no npm-script wiring.
-
-##### Dynamic Category Titles
-
-Sidebar category names (Media, Reading, Vocab, etc.) are translated via `title.{folderName}` keys. Adding a new doc folder (e.g., `grammar/`) automatically looks up `title.grammar` — just create the CSV key and it works.
+Follow [SPEC-162 — User-facing help writing and localization standards](docs/specs/162-user-facing-help-writing.md) for plain-language writing, visible UI label verification, translation keys, article structure and audit acceptance criteria. [ARCH-008](docs/arch/008-docs-i18n-pipeline.md) documents the generation and translation pipeline.
 
 ### When You Make Changes
 

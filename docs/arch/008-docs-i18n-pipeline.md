@@ -13,6 +13,8 @@
 
 ## Context
 
+For help writing and visible-label verification requirements, follow [SPEC-162](../specs/162-user-facing-help-writing.md). This architecture document describes the generation and translation pipeline.
+
 The docs system (`packages/docs/content/`) contains Markdown articles across 5 categories (general, account, media, reading, vocab). These need to be served in all 18 supported UI locales. The docs contain two types of translatable content:
 
 1. **UI labels** referenced in docs — button names, tab titles, language names, proficiency levels — which have existing CSV translation keys

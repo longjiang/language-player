@@ -173,6 +173,8 @@ docs/
 | 157 | [Measured V3 study time](specs/157-study-time-intervals.md) | — | 🔄 In progress |
 | 158 | [Saved Words filtering and loading performance](specs/158-saved-words-filtering-performance.md) | — | 🔄 Metadata index implemented locally; physical QA recorded; release pending |
 
+| 162 | [User-facing help writing and localization standards](specs/162-user-facing-help-writing.md) | — | ✅ Complete |
+
 ## ADRs
 
 | 0001 | [Monorepo Tooling — Turborepo + npm Workspaces](adr/0001-monorepo-tooling.md) | accepted | 2026-07-12 |
