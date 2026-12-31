@@ -34,7 +34,7 @@ Owner preference: **the real circular Language Player mark on the left and the e
 
 ![Centered default cover — proposed 1200 x 630 PNG](assets/spec-164-default-cover.png)
 
-Editable [default SVG source](assets/spec-164-default-cover.svg) uses the actual local mark and the vendored Inter Bold glyph outlines. This PNG is a review asset, not yet served by the app.
+Editable [default SVG source](assets/spec-164-default-cover.svg) uses the actual local mark and the vendored Inter Bold glyph outlines. The glyph viewport includes full ascenders and descenders, with the visible wordmark vertically centred against the mark; never clip the bottoms of letters such as g or y. This PNG is a review asset, not yet served by the app.
 
 ![Six social link preview concepts](assets/spec-164-social-preview-mockups.svg)
 
@@ -42,7 +42,7 @@ Editable [default SVG source](assets/spec-164-default-cover.svg) uses the actual
 
 ### Cover system
 
-- Standard export: 1200 × 630 PNG, editable vector source. Optimise opaque PNGs (a JPEG may be smaller for photographs). Suggested cap 250 KB for generated feature cards, default target under 75 KB; the draft default is approximately 46 KB. Use PNG/JPEG URLs, not SVG in Open Graph tags, for broad crawler compatibility.
+- Standard export: 1200 × 630 PNG, editable vector source. Optimise opaque PNGs (a JPEG may be smaller for photographs). Suggested cap 250 KB for generated feature cards, default target under 75 KB; the draft default is approximately 36 KB. Use PNG/JPEG URLs, not SVG in Open Graph tags, for broad crawler compatibility.
 - Shared static family: default, explore/video, dictionary, TV/live media, reading, study, docs, and apps; high-contrast visual icons using the real brand. No feature text baked into these finite images except the English brand wordmark; title, language and description are localized text beside/below the image.
 - Use content artwork instead of a template when appropriate: the original public video thumbnail; an existing approved, public landscape TV/channel image if it fits. Never stretch a narrow poster, fetch untrusted artwork in a request-time metadata renderer, or promise an image is available when it is not. Compose optional curated poster cards offline; otherwise use the family cover. Avoid a collage on the default.
 - Keep meaningful marks within the central safe area; test 1.91:1, square and small mobile crops. No dense caption bodies or microscopic type in the image. Use the original logo and the product's purple/dark semantic palette. The board's illustrated generic templates can evolve during implementation.
@@ -110,13 +110,13 @@ The original page can still execute existing proxy/auth, Next.js page functions,
 1. **Spec review first.** Approve the default lockup, finite feature cover families, route privacy allowlist, and snapshot size/refresh policy. Build static source images and test them before replacing old routes. No live deploy from this design document.
 2. **Metadata unit tests:** homepage and docs canonical URLs, exact public hit/miss, dictionary safe decoding, valid/invalid IDs, unknown routes, all supported L1 fallback, long RTL/CJK words, control characters, tracking params, untrusted private names/content, and fully populated independent OG/X tags. Assert no network fetch in resolver and no arbitrary dynamic OG URL.
 3. **Crawler HTML tests:** fetch representative routes with default UA and HTML-limited Facebook/Discord/Twitterbot-style UAs; inspect initial HTML without JavaScript, not only browser document.title. Test actual deployed platform preview once approved; use relevant official inspector or fresh test URL because third-party previews cache independently. Retain Next's default bot behavior; do not broaden bot special cases unless measured compatibility requires it. Confirm text and thumbnail match and use public 200 image URL with actual content type/dimensions; private routes never leak data through redirects or tags.
-4. **Visual QA:** PNG file sizes, 1200 × 630 proportions for templates, square crop, mobile readability, real header lockup/font, different platform themes, thumbnail fallback and inaccessible art. Compare against SVG concept board.
+4. **Visual QA:** PNG file sizes, 1200 × 630 proportions for templates, square crop, mobile readability, real header lockup/font, inspect full glyph bounds (especially g and y descenders) at full and thumbnail sizes, different platform themes, thumbnail fallback and inaccessible art. Compare against SVG concept board.
 5. **Cost/latency QA:** static-cover route matcher exclusion tests, no Set-Cookie on images, cache headers, cold repeated fetches and existing public thumbnail relay; compare actual page render/Netlify logs and original navigation p75 before/after, target no additional calls and no material p75 regression (suggest ≤100 ms). Do not change authentication, locale routing, production analytics, or Netlify billing rules.
 6. Roll out default + feature + docs first, then public manifest improvements. Validate deployed previews and monitor request patterns (ARCH-029, SPEC-144). Rollback via versioned metadata/cover mapping and previously deployed assets; no migration needed. Keep the legacy /og compatibility path until its real demand is negligible.
 
 ## Open questions for owner review
 
-- Approve the simple brand-only default PNG and exact lockup shown here? Should generic feature covers be slightly distinctive, or use the same default for every non-media route? Recommendation: distinctive feature covers without baked-in translated text.
+- Owner approved the simple brand-only default and requested uncropped lettering; the review assets now include the full descenders. Should generic feature covers be slightly distinctive, or use the same default for every non-media route? Recommendation: distinctive feature covers without baked-in translated text.
 - Which public catalogue inputs can be exported without authentication or personal context, and how frequently do they already refresh? Start with committed curated manifests, then grow within the bounded snapshot only if preview usefulness warrants it.
 - Confirm how public/unknown video visibility is established. Public thumbnails are useful but user-supplied/unlisted/private destinations must not be automatically exposed by privileged catalogue access.
 - Do we want extra curated feature artwork, or shall we keep the brand-only fallback beyond the eight finite templates? No dynamic per-link cover generation is necessary either way.
