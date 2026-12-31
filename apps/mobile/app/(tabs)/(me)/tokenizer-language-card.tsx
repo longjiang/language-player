@@ -86,6 +86,7 @@ showTranslationOverride?: boolean }) {
           <PaginatedReader
             blocks={samplePagination.blocks}
             visibleBlocks={samplePagination.visibleBlocks}
+            visibleStartIdx={samplePagination.visibleStartIdx}
             page={samplePagination.page}
             totalPages={samplePagination.totalPages}
             hasMeasured={samplePagination.hasMeasured}

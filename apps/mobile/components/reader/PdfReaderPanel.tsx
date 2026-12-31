@@ -645,6 +645,7 @@ export function PdfReaderPanel({
           nextPageFirstSentences={nextPageFirstSentences}
           blocks={pagination.blocks}
           visibleBlocks={pagination.visibleBlocks}
+          visibleStartIdx={pagination.visibleStartIdx}
           page={sourceIndex}
           totalPages={pageCount}
           hasMeasured={pagination.hasMeasured}

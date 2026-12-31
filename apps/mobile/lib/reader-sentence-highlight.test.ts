@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ContentBlock, TextBlock } from '@/lib/parse-markdown';
-import { isReaderTextBlock, localTextBlockIndex } from './reader-sentence-highlight';
+import { isReaderTextBlock, localTextBlockIndex, readerRowPositions } from './reader-sentence-highlight';
 
 function textBlock(id: string, type: TextBlock['type'] = 'paragraph'): TextBlock {
   return { kind: 'text', type, text: `block-${id}`, formats: [] };
@@ -83,4 +83,18 @@ it('slices both aligned translation highlights at rendered line boundaries while
  const segments=splitReaderTranslationHighlights(line,ranges,2);
  expect(segments.map(p=>p.text).join('')).toBe(line);
  expect(segments.filter(p=>p.highlighted).map(p=>p.text)).toEqual(['o.','Tre']);
+});
+
+it('keeps book offsets distinct from translation positions even for repeated rows', () => {
+  const repeat = textBlock('repeat');
+  const page: ContentBlock[] = [
+    imageBlock(), repeat, { kind: 'code', text: 'x' }, textBlock('h', 'heading'),
+    { kind: 'table', header: [], rows: [] }, repeat,
+  ];
+  expect(readerRowPositions(page, 29984)).toEqual([
+    { globalIdx: 29984, localIdx: -1 }, { globalIdx: 29985, localIdx: 0 },
+    { globalIdx: 29986, localIdx: -1 }, { globalIdx: 29987, localIdx: 1 },
+    { globalIdx: 29988, localIdx: -1 }, { globalIdx: 29989, localIdx: 2 },
+  ]);
+  expect(readerRowPositions([], 0)).toEqual([]);
 });

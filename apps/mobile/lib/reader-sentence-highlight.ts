@@ -24,6 +24,20 @@ export function isReaderTextBlock(b: ContentBlock): b is TextBlock {
   );
 }
 
+export interface ReaderRowPosition {
+  globalIdx: number;
+  localIdx: number;
+}
+
+/** The mounted page is contiguous. Only text rows occupy translation slots. */
+export function readerRowPositions(blocks: readonly ContentBlock[], start: number): ReaderRowPosition[] {
+  let slot = 0;
+  return blocks.map((block, index) => ({
+    globalIdx: start + index,
+    localIdx: isReaderTextBlock(block) ? slot++ : -1,
+  }));
+}
+
 /** Local index of `blk` within the current page's text blocks — the keying
  *  of `blockTranslations`. Returns -1 when the block is not a text block or
  *  is not on the current page. */

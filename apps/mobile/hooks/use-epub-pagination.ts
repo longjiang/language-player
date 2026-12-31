@@ -3,6 +3,7 @@ import { useLayoutEffect } from 'react';
 import { useTranslationAccess } from '@/hooks/use-translation-access';
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { useWindowDimensions } from 'react-native';
+import { isReaderTextBlock } from '@/lib/reader-sentence-highlight';
 import { parseMarkdownBlocks } from '@/lib/parse-markdown';
 import type { ContentBlock, TextBlock } from '@/lib/parse-markdown';
 import { PYTHON_API_URL } from '@/lib/api-url';
@@ -287,6 +288,7 @@ function sampleCharsPerPage(
 interface UseEpubPaginationReturn {
   blocks: ContentBlock[] | null;
   visibleBlocks: ContentBlock[] | null;
+  visibleStartIdx: number;
   /** Exact first sentence of the already measured immediate next page. */
   nextPageFirstSentences?: readonly string[];
   page: number;
@@ -840,18 +842,20 @@ export function useEpubPagination({
   }, [measuredBlockCount, measuredWindow, measureChunkSize, blocks]);
 
   // ── Compute visible blocks for the current page ──
+  const visibleStartIdx = estimate ? lazyPageStart ?? 0 : pageBreaks[page - 1] ?? 0;
   const visibleBlocks = useMemo(() => {
     if (!blocks) return null;
-    if (estimate) {
-      if (lazyPageStart == null) return null;
-      const end = lazyPageEnd ?? blocks.length;
-      return blocks.slice(lazyPageStart, end);
-    }
-    if (pageBreaks.length === 0) return blocks;
-    const start = page === 0 ? 0 : pageBreaks[page - 1]!;
-    const end = page < pageBreaks.length ? pageBreaks[page]! : blocks.length;
-    return blocks.slice(start, end);
-  }, [blocks, pageBreaks, page, estimate, lazyPageStart, lazyPageEnd]);
+    if (estimate && lazyPageStart == null) return null;
+    if (!estimate && pageBreaks.length === 0) return blocks;
+    const end = estimate ? lazyPageEnd ?? blocks.length : pageBreaks[page] ?? blocks.length;
+    return blocks.slice(visibleStartIdx, end);
+  }, [blocks, pageBreaks, page, estimate, lazyPageStart, lazyPageEnd, visibleStartIdx]);
+
+  // Keep the original offsets through filtering. Array positions in this
+  // list are the local translation slots, including on mixed-media pages.
+  const textBlocks = useMemo(() => (visibleBlocks ?? []).flatMap((block, i) =>
+    isReaderTextBlock(block) ? [{ globalIdx: visibleStartIdx + i, text: block.text }] : []
+  ), [visibleBlocks, visibleStartIdx]);
 
   const totalPages = estimate ? Math.max(1, totalPagesEstimate) : Math.max(1, pageBreaks.length + 1);
 
@@ -1214,18 +1218,14 @@ export function useEpubPagination({
       setLoadingTokens(false);
       return;
     }
-    const textBlocks = visibleBlocks.filter(
-      (b): b is TextBlock => b.kind === 'text' && (b.type === 'paragraph' || b.type === 'blockquote' || b.type === 'list-item' || b.type === 'heading'),
-    );
     const pageKeys: number[] = [];
     const missing: { idx: number; text: string }[] = [];
-    for (const tb of textBlocks) {
-      const globalIdx = blocks.indexOf(tb);
+    for (const { globalIdx, text } of textBlocks) {
       pageKeys.push(globalIdx);
       // Visibility-based lazy loading: only tokenize blocks near the viewport;
       // the rest are tokenized as the user scrolls (SPEC-019 O2).
       if (!visibleSet.has(globalIdx)) continue;
-      if (!tokenCache.has(globalIdx)) missing.push({ idx: globalIdx, text: tb.text });
+      if (!tokenCache.has(globalIdx)) missing.push({ idx: globalIdx, text });
     }
     if (missing.length === 0) {
       setLoadingTokens(false);
@@ -1294,7 +1294,7 @@ export function useEpubPagination({
         clearTimeout(timeout);
         if (tokenLoadGenRef.current === gen) setLoadingTokens(false);
       });
-  }, [interactionSettled, hasMeasured, page, blocks, pageBreaks, visibleBlocks, tokenCache, l2Code, visibleSet]);
+  }, [interactionSettled, hasMeasured, page, blocks, visibleBlocks, textBlocks, tokenCache, l2Code, visibleSet]);
 
   useLayoutEffect(() => {
     translateGenRef.current++;
@@ -1333,14 +1333,11 @@ export function useEpubPagination({
     if (!interactionSettled) return;
     if (!demandActive || !showTranslation || !hasMeasured || !blocks || !visibleBlocks) return;
     // Translation consumes raw text and can proceed independently of tokenization.
-    const textBlocks = visibleBlocks.filter(
-      (b): b is TextBlock => b.kind === 'text' && (b.type === 'paragraph' || b.type === 'blockquote' || b.type === 'list-item' || b.type === 'heading'),
-    );
     if (textBlocks.length === 0) return;
 
     // Local indices repeat on every page, so reset per-page progress whenever
     // the page's text-block set changes (navigation, seek, chapter change).
-    const pageKey = JSON.stringify([l1Code, l2Code, textBlocks.map(b => [blocks.indexOf(b), b.text])]);
+    const pageKey = JSON.stringify([l1Code, l2Code, textBlocks.map(b => [b.globalIdx, b.text])]);
     if (pageTextKeyRef.current !== pageKey) {
       translationLogger.log(`textBlocks=${textBlocks.length} — decision: reset per-page translation state`);
       pageTextKeyRef.current = pageKey;
@@ -1361,7 +1358,7 @@ export function useEpubPagination({
     const pending: { localIdx: number; globalIdx: number; text: string }[] = [];
     for (let i = 0; i < textBlocks.length; i++) {
       if (translateDoneRef.current.has(i) || (translateAttemptsRef.current.get(i)??0)>=MAX_TRUNCATED_ATTEMPTS) continue;
-      pending.push({ localIdx: i, globalIdx: blocks.indexOf(textBlocks[i]), text: textBlocks[i].text });
+      pending.push({ localIdx: i, ...textBlocks[i]! });
     }
     if (pending.length === 0 || translateInFlightRef.current || translationTerminalRef.current) return;
     if (!translateStartedRef.current) translateStartedRef.current=Date.now();
@@ -1482,7 +1479,7 @@ export function useEpubPagination({
           translationLogger.log(`complete — all ${textBlocks.length} visible paragraphs translated`);
         }
       });
-  }, [interactionSettled, visibleBlocks, hasMeasured, showTranslation, blocks, l1Code, l2Code, translateRetry, ownerId, fetcher, demandActive, canonicalTranslation, singlePage]);
+  }, [interactionSettled, visibleBlocks, textBlocks, hasMeasured, showTranslation, blocks, l1Code, l2Code, translateRetry, ownerId, fetcher, demandActive, canonicalTranslation, singlePage]);
 
   // Clear the retry timer if the hook unmounts.
   useEffect(() => {
@@ -1593,17 +1590,12 @@ export function useEpubPagination({
   useEffect(() => {
     if (prevPageRef.current === page || (!onAnchorChange && !onBlockChange)) return;
     prevPageRef.current = page;
-    const first = visibleBlocks?.find(
-      (b): b is TextBlock => b.kind === 'text' && (b.type === 'paragraph' || b.type === 'blockquote' || b.type === 'list-item' || b.type === 'heading'),
-    );
+    const first = textBlocks[0];
     if (!first) return;
     onAnchorChange?.(first.text.slice(0, 40));
-    const globalIdx = blocks?.indexOf(first) ?? -1;
-    if (globalIdx >= 0) {
-      anchorBlockRef.current = globalIdx;
-      onBlockChange?.(globalIdx);
-    }
-  }, [page, visibleBlocks, onAnchorChange, onBlockChange, blocks]);
+    anchorBlockRef.current = first.globalIdx;
+    onBlockChange?.(first.globalIdx);
+  }, [page, textBlocks, onAnchorChange, onBlockChange]);
 
   // Reuse the measurements already available to normal navigation; never
   // mount another measuring window or request OCR/tokenization for prefetch.
@@ -1623,7 +1615,7 @@ export function useEpubPagination({
     metricsVersion, measuredBlockCount]);
 
   return {
-    blocks, visibleBlocks, page, totalPages, hasMeasured, nextPageFirstSentences,
+    blocks, visibleBlocks, visibleStartIdx, page, totalPages, hasMeasured, nextPageFirstSentences,
     loadingTokens, tokenCache, blockTranslations: ownerId ? blockTranslations : {}, isTranslating: !!ownerId && isTranslating,
     prevPage, nextPage, goToPage, goToBlock, blockPage, handleMeasureBlock,
     onVisibleBlocksChange, handleViewportLayout, contentWidth,

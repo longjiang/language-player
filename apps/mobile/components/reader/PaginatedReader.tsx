@@ -33,14 +33,14 @@ import { ReaderListItemLayout, readerListItemMarker } from '@/components/reader/
 import { isRtlTokenLanguage } from '@/lib/ruby-layout';
 import { Root as Switch } from '@/components/ui/switch';
 import { useSettingsContext } from '@/contexts/SettingsContext';
-import type { ContentBlock, TextBlock } from '@/lib/parse-markdown';
+import type { ContentBlock } from '@/lib/parse-markdown';
 import type { GridLine } from '@/lib/aligned-translation';
 import { ChevronDown, ChevronLeft, ChevronRight, X, Copy, ExternalLink, FilePenLine, History, Languages, List, Loader2, Ellipsis, Play, Search, Sparkles } from 'lucide-react-native';
 import { ICON_MUTED } from '@/lib/theme-colors';
 import { ZOOM_TO_REM } from '@/lib/text-scale';
 import { readerLeadingPx, readerHorizontalPadding } from '@/lib/reader-layout';
 import { resolveReaderImageSource } from '@/lib/reader-assets';
-import { isReaderTextBlock, localTextBlockIndex, readerTranslationHighlightRanges, splitReaderTranslationHighlights } from '@/lib/reader-sentence-highlight';
+import { type ReaderRowPosition, readerRowPositions, localTextBlockIndex, readerTranslationHighlightRanges, splitReaderTranslationHighlights } from '@/lib/reader-sentence-highlight';
 import { readerLogger, translationLogger, log as appLog } from '@/lib/logger';
 import { stackedTranslationHeight } from '@/lib/stacked-translation';
 import { computeRubyLayout, typeFaceFontFamily } from '@/lib/ruby-layout';
@@ -93,6 +93,7 @@ interface PaginatedReaderProps {
 
   // ── Pagination mode props (ignored in scrollMode) ──
   visibleBlocks?: ContentBlock[] | null;
+  visibleStartIdx: number;
   page?: number;
   totalPages?: number;
   hasMeasured?: boolean;
@@ -212,7 +213,7 @@ export function PaginatedReader({
   playback: externalPlayback, mediaMetadata,
   prepareSpeechPage,
   nextPageFirstSentences,
-  blocks, visibleBlocks: visibleBlocksProp, page = 0, totalPages = 1,
+  blocks, visibleBlocks: visibleBlocksProp, visibleStartIdx: pageStart, page = 0, totalPages = 1,
   hasMeasured: hasMeasuredProp, loadingTokens: loadingTokensProp,
   tokenCache = new Map(), blockTranslations = {}, isTranslating = false,
   prevPage, nextPage, goToPage, handleMeasureBlock,
@@ -419,14 +420,10 @@ export function PaginatedReader({
     if (activeSentenceRef.current) setActiveSentence(null);
   }, []);
 
-  // The visible page is a contiguous slice of `blocks`; resolve its global
-  // offset once so per-scroll visibility math is O(page) instead of
-  // O(page × book).
-  const visibleStartIdx = useMemo(() => {
-    if (scrollMode || !blocks || !visibleBlocksProp || visibleBlocksProp.length === 0) return 0;
-    const idx = blocks.indexOf(visibleBlocksProp[0]);
-    return idx >= 0 ? idx : 0;
-  }, [scrollMode, blocks, visibleBlocksProp]);
+  const visibleStartIdx = scrollMode ? 0 : pageStart;
+  const visibleBlocks = scrollMode ? blocks : visibleBlocksProp;
+  const positions = useMemo(() => readerRowPositions(visibleBlocks ?? [], visibleStartIdx),
+    [visibleBlocks, visibleStartIdx]);
 
   const computeVisibleIndices = useCallback(() => {
     const list = scrollMode ? blocks : visibleBlocksProp;
@@ -534,7 +531,6 @@ export function PaginatedReader({
       );
     }
   }, [goToPage, t]);
-  const visibleBlocks = scrollMode ? blocks : visibleBlocksProp;
   visibleBlocksRef.current = visibleBlocks;
 
   // Report the current page's joined text so the reader can scope its
@@ -606,8 +602,7 @@ export function PaginatedReader({
     ? readerSpeechHighlightRange(playback.state,playback.waiting,page,playback.state.blockId)
     : undefined;
   const activeSpeechIndex = activeSpeechRange ? Number(playback.state?.blockId) : -1;
-  const activeSpeechGlobalIndex = blocks && visibleBlocks && activeSpeechIndex >= 0
-    ? blocks.indexOf(visibleBlocks[activeSpeechIndex]!) : -1;
+  const activeSpeechGlobalIndex = positions[activeSpeechIndex]?.globalIdx ?? -1;
   const lastSpeechFollowRef = useRef<string | null>(null);
   useEffect(() => {
     if (!playback.state) { lastSpeechFollowRef.current = null; return; }
@@ -867,8 +862,8 @@ export function PaginatedReader({
     // leading so an unusually large inter-paragraph gap can be traced to either
     // an unexpected block kind (empty/heading/table) or an oversized leading /
     // ruby line pitch. Fires once per page (keyed above).
-    const visLayout = visibleBlocksProp.map((b) => {
-      const idx = blocks?.indexOf(b) ?? -1;
+    const visLayout = visibleBlocksProp.map((b, i) => {
+      const idx = visibleStartIdx + i;
       const rect = blockLayoutsRef.current[idx];
       return {
         idx,
@@ -902,7 +897,7 @@ export function PaginatedReader({
       blocks: visLayout,
       interBlockGaps: gaps,
     });
-  }, [hasMeasured, page, visibleBlocksProp]);
+  }, [hasMeasured, page, visibleBlocksProp, visibleStartIdx]);
 
   // ── Progressive tokenized upgrade after the user stops flipping ──
   // While flipping, visible pages render as plain text. Once the user commits
@@ -919,9 +914,7 @@ export function PaginatedReader({
       setUpgradedBlocks(new Set());
       return;
     }
-    const queue = visibleBlocksProp
-      .map((b) => blocks.indexOf(b))
-      .filter((i) => i >= 0);
+    const queue = positions.map(({ globalIdx }) => globalIdx);
     appLog(`[Reader] 🔄 upgrade start flipping=${flipping} queue=[${queue.join(',')}] t=${Date.now()}`);
     if (queue.length === 0) { setUpgradedBlocks(new Set()); return; }
     setUpgradedBlocks(new Set());
@@ -941,7 +934,7 @@ export function PaginatedReader({
       appLog(`[Reader] 🔄 upgrade +${idx} t=${Date.now()}`);
     }, 48);
     return () => clearInterval(timer);
-  }, [flipping, visibleBlocksProp, blocks]);
+  }, [flipping, visibleBlocksProp, blocks, positions, lazyPagination]);
 
   useEffect(() => {
     if (loadingTokens && tokenLoadStartRef.current === 0) {
@@ -965,7 +958,7 @@ export function PaginatedReader({
       <View className="flex-1">
         <View style={{ paddingLeft: readerPad.left, paddingRight: readerPad.right }}>
           {blocks.map((block, bi) =>
-              renderBlock(block, bi, blocks, blocks, tokenCache, blockTranslations, isTranslating, showTranslation, l2Code, l1Code, contentWidth, showTextActions, onOpenLink, highlight, textScale, zoomRem, translationSideBySide, undefined, false, translationFactor, appliedSplit, onSplitChange, onSplitCommit, activeSentence, sentenceMapFor, getTokenPressHandler, lineGrids, getLineGridHandler, firstLineIndent, false, undefined, undefined, selectionDictionary, translationLeading, phonetics.show, debugFontFamily, debugRubyFontFamily, debugRubyMetrics, maxImageHeight, ctxForBlock?.(blocks.indexOf(block)) ?? ctx, showTextActions ? (offset?: number) => playback.startBlock(String(bi), offset) : undefined, bi === activeSpeechIndex ? activeSpeechRange : undefined),
+              renderBlock(block, bi, blocks, positions[bi]!, tokenCache, blockTranslations, isTranslating, showTranslation, l2Code, l1Code, contentWidth, showTextActions, onOpenLink, highlight, textScale, zoomRem, translationSideBySide, undefined, false, translationFactor, appliedSplit, onSplitChange, onSplitCommit, activeSentence, sentenceMapFor, getTokenPressHandler, lineGrids, getLineGridHandler, firstLineIndent, false, undefined, undefined, selectionDictionary, translationLeading, phonetics.show, debugFontFamily, debugRubyFontFamily, debugRubyMetrics, maxImageHeight, ctxForBlock?.(positions[bi]!.globalIdx) ?? ctx, showTextActions ? (offset?: number) => playback.startBlock(String(bi), offset) : undefined, bi === activeSpeechIndex ? activeSpeechRange : undefined),
           )}
         </View>
         {speechControls}
@@ -1043,7 +1036,7 @@ export function PaginatedReader({
                         contentWidth + the hidden measuring mirror). */}
                     <View style={{ width: contentWidth, alignSelf: 'center' }} onLayout={e => { speechColumnTopRef.current = e.nativeEvent.layout.y; setSpeechColumnHeight(e.nativeEvent.layout.height); }}>
                       {visibleBlocks.map((block, bi) =>
-                        renderBlock(block, bi, blocks, visibleBlocks, tokenCache, blockTranslations, isTranslating, showTranslation, l2Code, l1Code, contentWidth, showTextActions, onOpenLink, highlight, textScale, zoomRem, translationSideBySide, handleBlockLayout, true, translationFactor, appliedSplit, onSplitChange, onSplitCommit, activeSentence, sentenceMapFor, getTokenPressHandler, lineGrids, getLineGridHandler, firstLineIndent, flipping, lazyPagination ? upgradedBlocks : undefined, panGesture, selectionDictionary, translationLeading, phonetics.show, debugFontFamily, debugRubyFontFamily, debugRubyMetrics, maxImageHeight, ctxForBlock?.(blocks.indexOf(block)) ?? ctx, showTextActions ? (offset?: number) => playback.startBlock(String(bi), offset) : undefined, bi === activeSpeechIndex ? activeSpeechRange : undefined),
+                        renderBlock(block, bi, blocks, positions[bi]!, tokenCache, blockTranslations, isTranslating, showTranslation, l2Code, l1Code, contentWidth, showTextActions, onOpenLink, highlight, textScale, zoomRem, translationSideBySide, handleBlockLayout, true, translationFactor, appliedSplit, onSplitChange, onSplitCommit, activeSentence, sentenceMapFor, getTokenPressHandler, lineGrids, getLineGridHandler, firstLineIndent, flipping, lazyPagination ? upgradedBlocks : undefined, panGesture, selectionDictionary, translationLeading, phonetics.show, debugFontFamily, debugRubyFontFamily, debugRubyMetrics, maxImageHeight, ctxForBlock?.(positions[bi]!.globalIdx) ?? ctx, showTextActions ? (offset?: number) => playback.startBlock(String(bi), offset) : undefined, bi === activeSpeechIndex ? activeSpeechRange : undefined),
                       )}
                     </View>
                     {speechTail > 0 && <View pointerEvents="none" style={{ height: speechTail }} />}
@@ -1518,7 +1511,7 @@ function ReaderImage({
 
 function renderBlock(
   block: ContentBlock, bi: number, allBlocks: ContentBlock[],
-  visibleBlocks: ContentBlock[], tokenCache: ReaderTokenWindow<number>,
+  { globalIdx, localIdx }: ReaderRowPosition, tokenCache: ReaderTokenWindow<number>,
   blockTranslations: Record<number, string>, isTranslating: boolean, showTranslation: boolean,
   l2Code: string, l1Code: string, contentWidth: number,
   showTextActions: boolean, onOpenLink?: (href: string) => void,
@@ -1555,7 +1548,6 @@ function renderBlock(
 ) {
   const scale = textScale ?? 1;
   const blockScale = scale * zoomRem;
-  const globalIdx = allBlocks.indexOf(block);
   // A block renders plain while flipping, or (lazy reader) until its slot in
   // the progressive tokenized upgrade has been reached.
   const isPlain = plainText || (upgradedBlocks !== undefined && !upgradedBlocks.has(globalIdx));
@@ -1641,8 +1633,6 @@ function renderBlock(
     );
   }
 
-  const visibleTextBlocks = visibleBlocks.filter(isReaderTextBlock);
-  const localIdx = visibleTextBlocks.indexOf(block as TextBlock);
   const translation = localIdx >= 0 ? blockTranslations[localIdx] : undefined;
   const cachedTokens = tokenCache.get(globalIdx);
 

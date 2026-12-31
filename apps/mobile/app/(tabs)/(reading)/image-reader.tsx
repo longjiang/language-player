@@ -2028,6 +2028,7 @@ export default function ImageReaderScreen() {
                 pendingContent={pendingContent}
                 blocks={pagination.blocks}
                 visibleBlocks={pagination.visibleBlocks}
+                visibleStartIdx={pagination.visibleStartIdx}
                 page={sourceIndex}
                 totalPages={railRows.length}
                 hasMeasured={pagination.hasMeasured}

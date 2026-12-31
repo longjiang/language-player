@@ -455,3 +455,19 @@ needed for a missing sample. Garbage collection made whole-heap deltas
 inconsistent. These timings include debug overhead and exclude rendering,
 networking and storage. They establish neither a frame-rate improvement nor
 the cause of delays when saving a word.
+
+#### Page positions
+
+For a contiguous page slice, use its start and row offsets for book positions.
+Count only translatable text blocks for local translation positions. Preserve
+both positions across images, code, tables and repeated text. Tokenization,
+the first progress anchor, saved-word context, translation, speech and
+progressive rendering must continue to use the appropriate position.
+
+Web already resolves positions by row key. On an iPad running debug
+Hermes, a 16-row render pass searching 30,000 generated blocks
+twice per row for book positions and filtering the page for local positions
+took about 0.07 ms at the beginning, 1.18 ms in the middle and 1.82 ms at
+the end (eight samples per position). Reusing the page start and
+computing all row positions in one pass yielded the same indices in about
+0.005 ms at each position. This measures lookup work only.

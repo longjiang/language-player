@@ -252,3 +252,37 @@ it('ignores a delayed batch after navigating back to a cached page', async () =>
     expect(send).toHaveBeenCalledTimes(2);
   } finally { unmount(); vi.unstubAllGlobals(); }
 });
+
+it('keeps the progress anchor and tokens on the second occurrence after an image', async () => {
+  const repeated = paragraph('uno');
+  const blocks = [repeated, paragraph('dos'), paragraph('tres'), paragraph('cuatro'),
+    image, repeated, paragraph('seis')];
+  const onBlockChange = vi.fn();
+  vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+    const { texts } = JSON.parse(String(init.body));
+    return Response.json(url.endsWith('/translate_array')
+      ? { translated_texts: texts.map((text: string) => 'translation ' + text) }
+      : { results: texts.map((text: string) => [{ text, lemmas: [] }]) });
+  });
+  const { result, unmount } = renderHook(() => useEpubPagination({
+    text: '', resetKey: 'mixed', preParsedBlocks: blocks, l1Code: 'en', l2Code: 'es',
+    showTranslation: true, onBlockChange,
+  }));
+  try {
+    await waitFor(() => expect(result.current.blocks).toBe(blocks));
+    act(() => blocks.forEach((_, i) => result.current.handleMeasureBlock(i, 180, 180 * i, 0)));
+    await waitFor(() => expect(result.current.hasMeasured).toBe(true));
+    act(() => result.current.goToPage(1));
+    await waitFor(() => expect(result.current.visibleStartIdx).toBe(4));
+    act(() => result.current.onVisibleBlocksChange([4, 5, 6]));
+    await waitFor(() => expect(result.current.tokenCache.get(5)?.[0]?.text).toBe('uno'));
+    expect(result.current.tokenCache.has(4)).toBe(false);
+    await waitFor(() => expect(result.current.blockTranslations).toEqual({
+      0: 'translation uno', 1: 'translation seis',
+    }));
+    expect(onBlockChange).toHaveBeenLastCalledWith(5);
+  } finally {
+    unmount();
+    vi.unstubAllGlobals();
+  }
+});
