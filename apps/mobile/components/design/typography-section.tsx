@@ -44,14 +44,14 @@ export function TypographySection() {
 
   return (
     <View>
-      <Text className="text-xl font-semibold text-foreground">
+      <Text className="self-start text-xl font-bold text-foreground">
         {t('label.typography')}
       </Text>
       <View className="mt-4 gap-3">
         {TYPE_SCALE.map((step) => (
           <View
             key={step.id}
-            className="rounded-md border border-border px-3 py-2"
+            className="rounded-xl border border-border bg-card p-4"
           >
             <View className="flex-row flex-wrap items-baseline justify-between gap-2">
               <Text
@@ -59,20 +59,21 @@ export function TypographySection() {
               >
                 {VISUAL_SAMPLE_SENTENCES[0].text}
               </Text>
-              <Text className="text-xs text-muted-foreground">
+              <Text className="rounded-md bg-highlight/40 px-2 py-1 text-xs font-semibold text-highlight-foreground">
                 {step.className}
               </Text>
             </View>
-            <Text className="mt-1 font-mono text-[11px] text-muted-foreground">
+            <Text className="mt-2 font-mono text-xs text-muted-foreground">
               font-size: {remToPx(typography.fontSize[step.id])}px ·{' '}
               {t('label.line_height')}:{' '}
-              {remToPx(typography.lineHeightForStep[step.id])}px
+              {remToPx(typography.lineHeightForStep[step.id])}px{' '}
+              (×{(remToPx(typography.lineHeightForStep[step.id]) / remToPx(typography.fontSize[step.id])).toFixed(2)})
             </Text>
           </View>
         ))}
       </View>
 
-      <View className="mt-6">
+      <View className="mt-6 rounded-xl border border-border bg-card p-4">
         <Text className="text-sm font-semibold text-foreground">
           {t('label.sample')}
         </Text>

@@ -1,9 +1,9 @@
 'use client';
 
 import { useEffect, useState, type ReactNode } from 'react';
-import { Blocks, CaseSensitive, LayoutDashboard, Moon, Palette, SlidersHorizontal, Sun, Type } from 'lucide-react';
+import { Blocks, Moon, Sun } from 'lucide-react';
 import { PageHeading } from '@/components/ui/page-heading';
-import { feedback, focusRing, panel } from '@/components/ui/presentation';
+import { panel } from '@/components/ui/presentation';
 import { useTheme } from 'next-themes';
 import { useT } from '@/hooks/use-t';
 import { useSettingsContext } from '@/providers/settings-provider';
@@ -13,6 +13,7 @@ import {
   type DesignWorkbenchSectionId,
   type VisualTheme,
 } from '@langplayer/shared';
+import { SectionLinks } from './section-links';
 import { DashboardGallery } from './dashboard-gallery';
 import { ColorSection } from './color-section';
 import { TextStatesSection } from './text-states-section';
@@ -45,18 +46,11 @@ export function DesignWorkbench() {
   };
 
   const sections: Record<DesignWorkbenchSectionId, ReactNode> = {
+    dashboard: <DashboardGallery theme={mode} />,
     color: <ColorSection theme={mode} />,
     'text-states': <TextStatesSection />,
     typography: <TypographySection />,
     controls: <ControlsSection />,
-  };
-
-  const links = {
-    dashboard: { label: t('title.dashboard'), icon: LayoutDashboard },
-    color: { label: t('label.color'), icon: Palette },
-    'text-states': { label: t('label.text_states'), icon: CaseSensitive },
-    typography: { label: t('label.typography'), icon: Type },
-    controls: { label: t('label.controls'), icon: SlidersHorizontal },
   };
 
   return (
@@ -76,21 +70,9 @@ export function DesignWorkbench() {
               aria-label={t('label.theme')}
             />
           </div>
-          <nav aria-label={t('title.design_workbench')} className="flex flex-wrap gap-1 lg:flex-col">
-            {(['dashboard', ...DESIGN_WORKBENCH_SECTIONS] as const).map(id => {
-              const { icon: Icon, label } = links[id];
-              return (
-                <a key={id} href={`#design-${id}`}
-                  className={`flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm font-medium hover:bg-muted hover:text-highlight-foreground ${feedback} ${focusRing}`}>
-                  <Icon className="size-4 shrink-0 text-highlight-foreground" aria-hidden />
-                  {label}
-                </a>
-              );
-            })}
-          </nav>
+          <SectionLinks />
         </div>
         <div className="min-w-0 space-y-10 pb-16 [&_h2]:scroll-mt-20">
-          <DashboardGallery theme={mode} />
           {DESIGN_WORKBENCH_SECTIONS.map(section => (
             <div key={section}>{sections[section]}</div>
           ))}

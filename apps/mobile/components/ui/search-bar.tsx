@@ -21,6 +21,8 @@ export interface SearchBarProps {
   size?: 'default' | 'compact' | 'large';
   /** Outer layout classes, e.g. flex-1 or mb-3. */
   className?: string;
+  /** Match icons and placeholder when the surrounding palette is scoped. */
+  mutedColor?: string;
   /** Extra props for the actual native input (autoFocus, testID, IME…). */
   inputProps?: Partial<TextInputProps>;
 }
@@ -39,11 +41,13 @@ export const SearchBar = forwardRef<TextInput, SearchBarProps>(function SearchBa
   loading,
   size = 'default',
   className,
+  mutedColor,
   inputProps,
 }, ref) {
   const t = useT();
   const { l2Lang } = useLanguage();
-  const muted = usePalette().mutedForeground;
+  const colors = usePalette();
+  const muted = mutedColor ?? colors.mutedForeground;
   const label = placeholder ?? t('placeholder.dictionary_search', { language: t(`lang.${l2Lang.code}`) });
   const disabled = inputProps?.editable === false;
   const { style: inputStyle, className: inputClassName, ...restInputProps } = inputProps ?? {};

@@ -3,7 +3,8 @@
 import { useState } from 'react';
 import { Moon, Plus, RotateCcw, Sun } from 'lucide-react';
 import { useT } from '@/hooks/use-t';
-import { panel } from '@/components/ui/presentation';
+import { feedback, focusRing, interactivePanel, panel, segment } from '@/components/ui/presentation';
+import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { SearchField } from '@/components/ui/search-field';
 import { Switch } from '@/components/ui/switch';
@@ -76,6 +77,7 @@ export function ControlsSection() {
   const t = useT();
   const [checked, setChecked] = useState(true);
   const [search, setSearch] = useState('');
+  const [step, setStep] = useState(0);
   const [tab, setTab] = useState<'notes' | 'sample'>('notes');
   const sample = t('label.sample');
 
@@ -112,9 +114,22 @@ export function ControlsSection() {
           </div>
         </div>
 
+        <div className="grid gap-3">
+          <button type="button" className={`p-4 text-start active:bg-muted ${interactivePanel} ${focusRing}`}>
+            <span className="block font-semibold">{sample}</span>
+            <span className="text-sm text-muted-foreground">{t('label.controls')}</span>
+          </button>
+          <button type="button"
+            className={`min-h-11 rounded-lg border border-muted-foreground/80 px-4 text-sm font-semibold text-highlight-foreground hover:bg-muted active:bg-highlight ${feedback} ${focusRing}`}>
+            {sample}
+          </button>
+        </div>
+
         <div>
           <h3 className="text-sm font-semibold">{t('label.inputs')}</h3>
           <div className="mt-2 grid gap-3 sm:grid-cols-2">
+            <Input placeholder={sample} aria-label={sample} />
+            <Input placeholder={sample} aria-label={sample} disabled />
             <SearchField
               value={search}
               onChange={e => setSearch(e.target.value)}
@@ -140,6 +155,15 @@ export function ControlsSection() {
 
         <div>
           <h3 className="text-sm font-semibold">{t('label.tabs')}</h3>
+          <div className="mt-2 flex rounded-lg bg-muted p-1">
+            {[t('title.i_speak'), t('title.i_learning')].map((label, index) => (
+              <button key={index} type="button" aria-pressed={step === index}
+                onClick={() => setStep(index)}
+                className={`min-h-11 flex-1 rounded-md px-2 text-sm ${segment(step === index)}`}>
+                {label}
+              </button>
+            ))}
+          </div>
           <TabbedPanel
             tabs={[
               { key: 'notes', label: t('label.notes') },

@@ -1,6 +1,7 @@
 import { Pressable } from '@/components/ui/pressable';
 import { cn } from '@/lib/utils';
-import { chip } from '@/components/ui/presentation';
+import { panel, segment, segmentLabel } from '@/components/ui/presentation';
+import { DropdownPicker } from '@/components/ui/dropdown-picker';
 import { View, ScrollView, Text } from 'react-native';
 import { useState } from 'react';
 import { contrastRatio, hslChannelsToRgb, lightSemantic, darkSemantic, DASHBOARD_PREVIEWS, type VisualTheme } from '@langplayer/shared';
@@ -34,22 +35,35 @@ export function DashboardGallery({ theme }: { theme: VisualTheme }) {
     </DashboardWidgetShell>
   );
   return (
-    <View className="mb-6 gap-3 bg-background py-3">
-      <Text className={cn('text-xl font-semibold text-foreground', rtl && 'text-right')}>{t('title.dashboard')}</Text>
-      <Text className={cn('text-sm text-muted-foreground', rtl && 'text-right')}>{t('label.contrast_ratio')} · {ratio.toFixed(2)}:1</Text>
-      {[DASHBOARD_PREVIEWS.map(p => t(p.widget.titleKey) + ' ' + p.label), labels].map((list, row) => (
-        <ScrollView horizontal key={row} style={{ direction: l1Lang.direction }}
-          contentContainerStyle={{ flexGrow: 1, gap: 8 }}>
-          {list.map((label, i) => (
-            <Pressable key={i} accessibilityRole="button" accessibilityState={{ selected: (row ? mode : index) === i }}
-              onPress={() => row ? setMode(i) : setIndex(i)} className={cn(chip, 'min-h-11 justify-center px-3', (row ? mode : index) === i && 'border-highlight-foreground bg-highlight/50')}>
-              <Text className={(row ? mode : index) === i ? 'font-bold text-highlight-foreground' : 'text-foreground'}>{label}</Text>
+    <View className={cn(panel, 'overflow-hidden')}>
+      <View className="gap-3 p-4">
+        <Text className="self-start text-xl font-bold text-foreground">{t('title.dashboard')}</Text>
+        <DropdownPicker large value={String(index)} options={DASHBOARD_PREVIEWS.map((_, i) => String(i))}
+          getLabel={value => {
+            const item = DASHBOARD_PREVIEWS[Number(value)]!;
+            return t(item.widget.titleKey) + ' ' + item.label;
+          }}
+          onChange={value => setIndex(Number(value))} />
+        <View className="flex-row flex-wrap gap-1 rounded-xl bg-muted p-1">
+          {labels.map((label, i) => (
+            <Pressable key={i} accessibilityRole="button" accessibilityState={{ selected: mode === i }}
+              onPress={() => setMode(i)}
+              className={cn('min-h-11 grow items-center justify-center rounded-lg px-2 py-1', segment(mode === i))}>
+              <Text className={cn('text-center text-sm', segmentLabel(mode === i))}>{label}</Text>
             </Pressable>
           ))}
-        </ScrollView>
-      ))}
-      <ScrollView horizontal contentContainerStyle={{ flexGrow: 1, justifyContent: rtl ? 'flex-end' : 'flex-start' }}>
-        <View style={{ width, height }}>{preview}</View>
+        </View>
+        <View className="flex-row flex-wrap items-center gap-2">
+          <View className="size-4 rounded border border-border bg-background" />
+          <View className="size-4 rounded border border-border bg-card" />
+          <Text className="text-xs text-muted-foreground">{t('label.contrast_ratio')}</Text>
+          <Text className="text-xs font-semibold text-foreground">{ratio.toFixed(2)}:1</Text>
+        </View>
+      </View>
+      <ScrollView horizontal className="border-t border-border bg-background"
+        style={{ direction: rtl ? 'rtl' : 'ltr' }}
+        contentContainerStyle={{ flexGrow: 1, padding: 12 }}>
+        <View style={{ width, height, marginHorizontal: 'auto' }}>{preview}</View>
       </ScrollView>
     </View>
   );

@@ -365,11 +365,28 @@ state beside the live preview on wide screens and above it on small screens.
 Confine any overflow of a fixed-size preview to the preview itself. Keep the
 surface comparison separate from the AA results for text. Show the two
 existing text palettes together and keep computed values readable on narrow
-screens. Include an additional web-only comparison with both palettes visible
+screens. Include a control comparison with both palettes visible
 at once. Stack the two panels on phones. Use the real controls with local
 demo state, including keyboard focus, search, clearing and selection. Neither
 panel writes preferences or initiates a search. Only the page-level theme
 switch changes the actual theme (SPEC-143). Keep the production gate intact.
+
+#### Workbench navigation and controls · 2026-12-30
+
+The owner requested equivalent navigation and examples on native. The web
+sidebar links to five headings in one document. Mark the current destination
+as the reader moves through the page. On native, show one section at a time
+with a persistent tablet sidebar or a checked native menu on narrow screens.
+Keep the existing navigation stack, swipe back, theme preference and dev
+gates. Preserve local selections while switching sections.
+
+| Destination | What to compare on both platforms |
+| --- | --- |
+| Dashboard | All shared widget and size combinations, live, loading and empty states, surface ratio and independent scrolling for oversized previews |
+| Color | Every platform pair, resolved swatches, class hints, thresholds and AA verdict for the current scheme |
+| Text states | Both scoped palettes, tokens, translations, playback, collocation widths, note badges and level treatments |
+| Typography | Nine size steps, script samples and Japanese ruby. Use browser metrics on web and the applied token mapping on native |
+| Controls | Independent light and dark search, clear, levels, Kids, exclusion switch and reset. Show button variants and sizes, pressable cards, plain and search inputs, language segments, tabs, badges, and enabled and disabled switches in the current scheme |
 
 ### Task 3 — Design Workbench (mobile)
 
@@ -397,7 +414,9 @@ side by side.
 - Route `apps/mobile/app/(tabs)/(me)/design-workbench.tsx`, registered in the
   `(tabs)/(me)/_layout.tsx` stack. Guard with `__DEV__`; in non-dev it must not
   render or be linked.
-- Same four sections and the same specimen order as Task 2, from the shared list.
+- Use the same Dashboard gallery and four diagnostic sections as Task 2.
+  The shared order and translation keys drive the navigation on both platforms.
+  See the navigation amendment in Task 2.
 - Real mobile components: `TokenizedText`/span rendering, translation styles, level
   badges, note badges, existing `@rn-primitives`-based controls.
 - Color ratios from the Task 1 function; typography shows the applied line-height and
@@ -1031,9 +1050,9 @@ test pages are unaffected.
    roles, and shared specimens and their order. Retain the mobile tab label
    adaptation and native controls from Task 7. The approved web exception
    covers surface layers, icon treatments, control shapes, spacing, pointer
-   and focus states, elevation and motion per SPEC-046 §4. The web Workbench
-   additionally includes in-page navigation and the interactive paired theme
-   comparison in Task 2. The approved SPEC-160 mobile follow-up adapts the
+   and focus states, elevation and motion per SPEC-046 §4. Both Workbenches provide
+   category navigation and the interactive paired theme comparison in
+   Task 2 under the 2026-12-30 amendment. The approved SPEC-160 mobile follow-up adapts the
    visual hierarchy, cards, field and control states, icons and motion to
    NativeWind. Keep native gestures, menus and controls. Verify the active
    scheme in the native Workbench and real screens in both themes.

@@ -31,7 +31,7 @@ export function ColorSection({ theme }: { theme: VisualTheme }) {
 
   return (
     <View style={{ direction: l1Lang.direction }}>
-      <Text className="self-start text-xl font-semibold text-foreground">{t('label.color')}</Text>
+      <Text className="self-start text-xl font-bold text-foreground">{t('label.color')}</Text>
       <Text className="mt-1 self-start text-xs text-muted-foreground">
         {t('label.contrast_ratio')} · WCAG 2.1 AA (4.5:1 / 3:1)
       </Text>
@@ -52,7 +52,7 @@ export function ColorSection({ theme }: { theme: VisualTheme }) {
                   return (
                     <View
                       key={pair.id}
-                      className="flex-row flex-wrap items-center gap-2 rounded-md border border-border px-3 py-2"
+                      className="flex-row flex-wrap items-center gap-2 rounded-lg border border-border bg-card px-3 py-2"
                     >
                       <View
                         className="h-8 w-16 items-center justify-center rounded px-2"
@@ -66,13 +66,10 @@ export function ColorSection({ theme }: { theme: VisualTheme }) {
                         </Text>
                       </View>
                       <View className="min-w-0 flex-1">
-                        <Text className="self-start text-xs text-muted-foreground">
+                        <Text className="self-start text-sm font-medium text-foreground">
                           {pair.label}
                         </Text>
-                        <Text
-                          className="self-start text-xs text-foreground"
-                          numberOfLines={1}
-                        >
+                        <Text className="self-start text-xs text-muted-foreground">
                           {classHint(pair)}
                         </Text>
                       </View>

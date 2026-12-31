@@ -90,8 +90,10 @@ The approved differences remain in force.
   hover, focus, elevation and timing. Native retains touch feedback,
   native menus and adaptive tab labels. Web timings are comparison points.
 - Both Workbenches retain the shared specimen order and the read-only text
-  palettes. Web adds section links and paired interactive controls. Native
-  follows the active scheme and does not write settings from the gallery.
+  palettes. Both have five destinations and paired interactive controls
+  per the 2026-12-30 amendment to SPEC-142. Web uses fragment links. Native
+  displays one section with a sidebar or a compact checked menu and follows
+  the active scheme without writing settings from the gallery.
   [Cross-tab synchronization](143-cross-tab-theme-sync.md) is web-only.
 - [SPEC-146](146-dashboard-widgets.md#dashboard-design-refinement) now shows
   the localized Dashboard title beside Customize on both platforms. Retain swipe paging,
@@ -110,7 +112,7 @@ required by this pass.
 
 | Cases | Implemented behavior |
 |---|---|
-| A | `ui/page-heading.tsx` pairs a localized, wrapping title with a purple Lucide tile and follows L1 direction. `ui/presentation.ts` and `hooks/use-palette.ts` supply shared treatments and theme-aware native colors. The Workbench uses real controls with local search, level, switch and reset state in the active scheme. |
+| A | `ui/page-heading.tsx` pairs a localized, wrapping title with a purple Lucide tile and follows L1 direction. `ui/presentation.ts` and `hooks/use-palette.ts` supply shared treatments and theme-aware native colors. The Workbench uses a tablet sidebar or compact menu and independent light and dark search, level, switch and reset examples. |
 | B–C | The phone and tablet header menus use the same route registry. Active groups, native checkmarks and shortcut states identify the current destination. Dashboard shows its compact heading beside Customize and reserves packed cells while preferences load. |
 | D–F | Level pills have a checkmark and selected state. Video, channel, TV and playlist grids use percentage widths with 16 pt outer gutters and 12 pt gaps. Static video placeholders reserve thumbnail space. Search retains the submitted term with the matching results and ignores superseded replies. Media menus and Unlike are siblings of playback targets. |
 | G–I | The shelf retains its empty-only heading. Its filter and sort controls can wrap. Saved Words shows an active filter indicator. Study Time groups details in panels. Settings uses labeled theme icons, selected category cues and a stationary header. The sample omits the leading Markdown image before display and translation. Save feedback is scoped to changes while the dialog is open. |
@@ -200,8 +202,8 @@ and ended the Appium session. No widget settings or filters were changed.
 **Approved differences.** The design rules above allow native menus, larger
 touch controls, swipe paging, checkmarks, a scrolling level row and mobile
 offline and sync settings. Chinese Kids wrapped on web. The extension
-promotion, hover effects and paired Workbench controls are web-specific.
-Native previews follow the active theme. The physical slider endpoints and
+promotion and hover effects are web-specific.
+The 2026-12-30 amendment extends paired Workbench controls to native. The physical slider endpoints and
 search icon placement stay stable. The web and native renderers still use
 their own type metrics, surface treatment and preview controls.
 
@@ -341,6 +343,23 @@ the book upload target and Workbench controls. Review on web required
 sign-in. The shared contrast matrix checks both themes and both platforms,
 including selection edges, field outlines and the shaded destructive fill.
 
+### Workbench comparison · 2026-12-30
+
+The [SPEC-142 navigation amendment](142-visual-usability-diagnostics.md#workbench-navigation-and-controls--2026-12-30)
+covers five shared destinations. Dashboard was nested in Color on native.
+All 26 widget and size combinations now use the shared order in the web
+select and native checked menu. Paired controls were missing on native.
+Web lacked the plain input and pressable card examples. Both now also
+show the language steps independently of the real picker.
+
+Verified each category in Brave and on the physical iPad 10, including
+loading, empty and live Dashboard examples, independent palette state,
+selection and reset. On iPad a horizontal swipe scrolled the oversized
+4×2 widget alone, and an edge swipe returned from Workbench to Dashboard.
+Checked 320, 390 and 820 px web widths and desktop. Compact native menu
+selection and resizing were exercised in component tests. Native phone,
+Android hardware, split view and a production binary remain unverified.
+
 ## Mobile audit plan
 
 ### 1. Establish comparable conditions
@@ -384,7 +403,7 @@ start at `apps/mobile/components/`.
 
 | ID | Web reference → native entry | What to verify on device |
 |---|---|---|
-| A | `design` → About → `(me)/design-workbench.tsx`, `design/`, `ui/` | Compare color, text states, typography and controls in order. Check widget sizes and states. Isolate fixed-width scrolling to the preview. Confirm theme changes outside the gallery apply and the development gate hides both entry and content in production. |
+| A | `design` → About → `(me)/design-workbench.tsx`, `design/`, `ui/` | Compare Dashboard, Color, Text states, Typography and Controls in order. Check category selection and independent preview state. Check widget sizes and states. Isolate fixed-width scrolling to the preview. Confirm theme changes outside the gallery apply and the development gate hides both entry and content in production. |
 | B | App header → `layout/Header.tsx`, compact and expanded `NavBar.tsx` | Match eligible destinations against `packages/shared/src/nav.ts`. Open language and account menus. Dismiss by gesture or Android Back. Check safe areas, direction, selected destination and return focus. |
 | C | `dashboard` → `(media)/dashboard.tsx`, `dashboard/` | Check each registered widget size in the gallery. On the real grid, resume, swipe, rotate, open Customize, toggle and restore one widget. Verify repacking, focus, accessible heading, counts and empty actions. |
 | D | `explore`, `channels`, `tv-shows` → `(media)/index.tsx`, `channels.tsx`, `tv-shows.tsx` | Change level and content filters, return and verify per-language persistence. Check wrapping, sort, badges, metadata, unavailable covers and stable grid geometry under [SPEC-140](140-explore-and-channel-content-filters.md) and [SPEC-138](138-video-unavailability.md). |

@@ -27,9 +27,23 @@ describe('Design Workbench', () => {
     render(<DesignWorkbench />);
     const links = within(screen.getByRole('navigation')).getAllByRole('link');
     expect(links.map(link => link.getAttribute('href'))).toEqual(
-      ['dashboard', ...DESIGN_WORKBENCH_SECTIONS].map(id => '#design-' + id),
+      DESIGN_WORKBENCH_SECTIONS.map(id => '#design-' + id),
     );
+    expect(links[0]?.getAttribute('aria-current')).toBe('location');
+    expect(links.map(link => link.textContent)).toEqual([
+      'title.dashboard', 'label.color', 'label.text_states', 'label.typography', 'label.controls',
+    ]);
     for (const link of links) expect(document.querySelector(link.getAttribute('href')!)?.tagName).toBe('H2');
+  });
+
+  it('tracks a scrolled section even when its first control takes focus', () => {
+    render(<DesignWorkbench />);
+    const heading = screen.getByRole('heading', { level: 2, name: 'label.controls' });
+    const rect = heading.getBoundingClientRect();
+    vi.spyOn(heading, 'getBoundingClientRect').mockReturnValue({ ...rect, top: 168, height: 28 });
+    fireEvent.scroll(window);
+    const current = within(screen.getByRole('navigation')).getByRole('link', { current: 'location' });
+    expect(current.textContent).toBe('label.controls');
   });
 
   it('updates both theme sources and recalculates every web contrast pair', () => {
@@ -79,6 +93,11 @@ describe('Design Workbench', () => {
   it('keeps live control demonstrations independent of learner preferences', () => {
     render(<DesignWorkbench />);
     const controls = within(screen.getByRole('region', { name: 'label.controls' }));
+    const learning = controls.getByRole('button', { name: 'title.i_learning' });
+    expect(learning.getAttribute('aria-pressed')).toBe('false');
+    fireEvent.click(learning);
+    expect(learning.getAttribute('aria-pressed')).toBe('true');
+    expect(controls.getByRole('button', { name: 'title.i_speak' }).getAttribute('aria-pressed')).toBe('false');
     const inputs = controls.getAllByRole('textbox') as HTMLInputElement[];
     const input = inputs.at(-2)!;
     const disabled = inputs.at(-1)!;

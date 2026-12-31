@@ -31,6 +31,7 @@ export type VisualStatePlatform = 'web' | 'mobile';
  * Tasks 2/3). The section components differ per platform; the order does not.
  */
 export const DESIGN_WORKBENCH_SECTIONS = [
+  'dashboard',
   'color',
   'text-states',
   'typography',
@@ -39,6 +40,14 @@ export const DESIGN_WORKBENCH_SECTIONS = [
 
 export type DesignWorkbenchSectionId =
   (typeof DESIGN_WORKBENCH_SECTIONS)[number];
+
+export const DESIGN_WORKBENCH_LABELS = {
+  dashboard: 'title.dashboard',
+  color: 'label.color',
+  'text-states': 'label.text_states',
+  typography: 'label.typography',
+  controls: 'label.controls',
+} as const satisfies Record<DesignWorkbenchSectionId, string>;
 
 /** Button specimen order for the Workbench Controls section (SPEC-142 Task 7). */
 export const DESIGN_WORKBENCH_BUTTON_VARIANTS = [

@@ -14,6 +14,8 @@ interface DropdownPickerProps<T extends string> {
   onChange: (option: T) => void;
   /** Tighter trigger used inside dense toolbars. */
   compact?: boolean;
+  /** Larger touch target for standalone selectors. */
+  large?: boolean;
   /** Accessibility label for the trigger (defaults to the current value). */
   accessibilityLabel?: string;
 }
@@ -33,6 +35,7 @@ export function DropdownPicker<T extends string>({
   getLabel,
   onChange,
   compact = false,
+  large = false,
   accessibilityLabel,
 }: DropdownPickerProps<T>) {
   const colors = usePalette();
@@ -52,7 +55,7 @@ export function DropdownPicker<T extends string>({
         accessibilityRole="button"
         accessibilityLabel={accessibilityLabel ?? getLabel(value)}
         className={cn(field, 'flex-row items-center justify-between gap-1 active:bg-muted', compact ? 'px-2.5' : 'px-3')}
-        style={{ height: compact ? 36 : 40 }}
+        style={{ height: compact ? 36 : large ? 44 : 40 }}
       >
         <Text className="shrink text-sm text-foreground" numberOfLines={1}>
           {getLabel(value)}
