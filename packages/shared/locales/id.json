@@ -2159,6 +2159,17 @@
         "unavailable": "Suara cloud tidak tersedia.",
         "usage_limit": "Batas penggunaan suara cloud tercapai. Coba lagi nanti."
     },
+    "retention": {
+        "activated": "Aktif",
+        "cohort": "Minggu pendaftaran",
+        "month": "Bulan 1",
+        "platform": "Platform belajar",
+        "rule": "Minimal satu menit tercatat per periode setelah mendaftar. Tanda pisah berarti periode belum selesai atau tidak ada akun yang memenuhi syarat.",
+        "scope": "Platform dan bahasa hanya menyaring waktu belajar. Aktivitas tak tercatat tidak terlihat.",
+        "title": "Aktivasi dan retensi",
+        "week": "Minggu 1",
+        "window": "Hanya akun baru · 13 minggu pendaftaran terakhir sejak 29 Desember 2026"
+    },
     "review": {
         "again": "Lagi",
         "again_hint": "Sepenuhnya lupa",

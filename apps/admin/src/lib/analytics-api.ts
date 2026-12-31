@@ -58,3 +58,33 @@ export async function fetchAnalytics(
   });
   return data;
 }
+
+export interface RetentionCohort {
+  start: string;
+  finish: string;
+  signups: number;
+  activated: number | null;
+  week: number | null;
+  month: number | null;
+  week_active: number | null;
+  month_active: number | null;
+}
+
+export interface RetentionReport {
+  asOf: string;
+  rows: RetentionCohort[];
+  languages: string[];
+  channels: string[];
+}
+
+export async function fetchRetention(
+  filters: { platform: string; language: string; acquisition: string },
+  signal: AbortSignal,
+): Promise<RetentionReport> {
+  const query = new URLSearchParams(filters);
+  const res = await authenticatedFetch(`${PYTHON_API_URL}/admin/analytics/retention?${query}`, {
+    signal, cache: 'no-store',
+  });
+  if (!res.ok) throw new Error(await readError(res));
+  return res.json();
+}

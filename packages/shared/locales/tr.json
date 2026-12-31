@@ -2159,6 +2159,17 @@
         "unavailable": "Bulut sesleri kullanılamıyor.",
         "usage_limit": "Bulut ses kullanım sınırına ulaşıldı. Daha sonra tekrar deneyin."
     },
+    "retention": {
+        "activated": "Etkinleştirilenler",
+        "cohort": "Kayıt haftası",
+        "month": "1. ay",
+        "platform": "Öğrenme platformu",
+        "rule": "Kayıt sonrası dönem başına en az bir dakika. Çizgi eksik dönem veya uygun hesap olmadığını gösterir.",
+        "scope": "Platform ve dil yalnız çalışma süresini filtreler. Ölçülmeyen etkinlik görünmez.",
+        "title": "Etkinleştirme ve elde tutma",
+        "week": "1. hafta",
+        "window": "Yalnızca yeni hesaplar · 29 Aralık 2026 itibarıyla son 13 kayıt haftası"
+    },
     "review": {
         "again": "Tekrar",
         "again_hint": "Tamamen unuttum",

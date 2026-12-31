@@ -2159,6 +2159,17 @@
         "unavailable": "Las voces en la nube no están disponibles.",
         "usage_limit": "Se alcanzó el límite de uso de la voz en la nube. Inténtalo más tarde."
     },
+    "retention": {
+        "activated": "Activados",
+        "cohort": "Semana de registro",
+        "month": "Mes 1",
+        "platform": "Plataforma de estudio",
+        "rule": "Al menos un minuto medido por período tras registrarse. Un guion indica período incompleto o sin cuentas válidas.",
+        "scope": "Plataforma e idioma solo filtran el tiempo de estudio. Se omite la actividad no medida.",
+        "title": "Activación y retención",
+        "week": "Semana 1",
+        "window": "Solo cuentas nuevas · Últimas 13 semanas de registro desde el 29/12/2026"
+    },
     "review": {
         "again": "Otra vez",
         "again_hint": "Olvidé por completo",

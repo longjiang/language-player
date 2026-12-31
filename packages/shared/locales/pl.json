@@ -2159,6 +2159,17 @@
         "unavailable": "Głosy w chmurze są niedostępne.",
         "usage_limit": "Osiągnięto limit użycia głosu w chmurze. Spróbuj ponownie później."
     },
+    "retention": {
+        "activated": "Aktywowani",
+        "cohort": "Tydzień rejestracji",
+        "month": "Miesiąc 1",
+        "platform": "Platforma nauki",
+        "rule": "Minimum jedna zmierzona minuta na okres od rejestracji. Kreska oznacza niepełny okres lub brak kont.",
+        "scope": "Platforma i język filtrują tylko czas nauki. Niezmierzona aktywność jest niewidoczna.",
+        "title": "Aktywacja i retencja",
+        "week": "Tydzień 1",
+        "window": "Tylko nowe konta · 13 ostatnich tygodni rejestracji od 29.12.2026"
+    },
     "review": {
         "again": "Ponownie",
         "again_hint": "Całkowicie zapomniałem",

@@ -2159,6 +2159,17 @@
         "unavailable": "Le voci cloud non sono disponibili.",
         "usage_limit": "Limite di utilizzo delle voci cloud raggiunto. Riprova più tardi."
     },
+    "retention": {
+        "activated": "Attivati",
+        "cohort": "Settimana di iscrizione",
+        "month": "Mese 1",
+        "platform": "Piattaforma di studio",
+        "rule": "Almeno un minuto misurato per periodo dopo l’iscrizione. Il trattino indica un periodo incompleto o nessun account idoneo.",
+        "scope": "Piattaforma e lingua filtrano solo il tempo di studio. Le attività non misurate sono invisibili.",
+        "title": "Attivazione e fidelizzazione",
+        "week": "Settimana 1",
+        "window": "Solo nuovi account · Ultime 13 settimane di iscrizione dal 29/12/2026"
+    },
     "review": {
         "again": "Di nuovo",
         "again_hint": "Dimenticato del tutto",

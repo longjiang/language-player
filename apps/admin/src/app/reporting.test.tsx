@@ -13,6 +13,11 @@ import AnalyticsPage from './analytics/page';
 import TransactionsPage from './transactions/page';
 
 vi.mock('next/navigation', () => ({ redirect: vi.fn() }));
+// The cohort table loads independently of the daily chart's request sequence.
+vi.mock('@/lib/analytics-api', async importOriginal => ({
+  ...await importOriginal<object>(),
+  fetchRetention: async () => ({ rows: [], languages: [], channels: [], asOf: '2027-01-01' }),
+}));
 vi.mock('@/lib/authenticated-fetch', () => ({ authenticatedFetch: vi.fn() }));
 vi.mock('@/hooks/use-auth-ready', () => ({ useAuthReady: () => true }));
 vi.mock('@/hooks/use-t', () => {

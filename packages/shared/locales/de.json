@@ -2159,6 +2159,17 @@
         "unavailable": "Cloud-Stimmen sind nicht verfügbar.",
         "usage_limit": "Das Nutzungslimit für Cloud-Stimmen ist erreicht. Versuche es später erneut."
     },
+    "retention": {
+        "activated": "Aktiviert",
+        "cohort": "Anmeldewoche",
+        "month": "Monat 1",
+        "platform": "Lernplattform",
+        "rule": "Mindestens eine gemessene Minute je Zeitraum nach Anmeldung. Ein Strich bedeutet unvollständigen Zeitraum oder keine passenden Konten.",
+        "scope": "Plattform und Sprache filtern nur Lernzeit. Ungemessene Aktivitäten fehlen.",
+        "title": "Aktivierung und Bindung",
+        "week": "Woche 1",
+        "window": "Nur neue Konten · Letzte 13 Anmeldewochen seit 29.12.2026"
+    },
     "review": {
         "again": "Erneut",
         "again_hint": "Völlig vergessen",

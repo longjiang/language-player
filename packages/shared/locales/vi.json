@@ -2159,6 +2159,17 @@
         "unavailable": "Giọng đám mây không khả dụng.",
         "usage_limit": "Đã đạt giới hạn sử dụng giọng nói đám mây. Vui lòng thử lại sau."
     },
+    "retention": {
+        "activated": "Đã kích hoạt",
+        "cohort": "Tuần đăng ký",
+        "month": "Tháng 1",
+        "platform": "Nền tảng học",
+        "rule": "Ít nhất một phút được ghi mỗi kỳ sau đăng ký. Dấu gạch chỉ kỳ chưa đủ hoặc không có tài khoản phù hợp.",
+        "scope": "Nền tảng và ngôn ngữ chỉ lọc thời gian học. Hoạt động chưa đo không hiển thị.",
+        "title": "Kích hoạt và duy trì",
+        "week": "Tuần 1",
+        "window": "Chỉ tài khoản mới · 13 tuần đăng ký gần nhất kể từ 29/12/2026"
+    },
     "review": {
         "again": "Lại nữa",
         "again_hint": "Quên hoàn toàn",

@@ -2,6 +2,7 @@
 
 import { LedgerSummary } from '@/components/analytics/ledger-summary';
 import { MetricChart } from '@/components/analytics/metric-chart';
+import { Retention } from '@/components/analytics/retention';
 import { AdminShell } from '@/components/layout/admin-shell';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -283,6 +284,7 @@ export default function AnalyticsPage() {
           {t('msg.signups_timezone', { timezone: data.timezone })}
         </p>
       )}
+      {authReady && <Retention />}
     </AdminShell>
   );
 }

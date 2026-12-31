@@ -18,7 +18,8 @@ it('opens the left hamburger drawer with all groups and closes after following a
   const dialog = await screen.findByRole('dialog');
   expect(dialog.className).toContain('left-0');
   expect(within(dialog).getByRole('link', { name: 'title.analytics' }).getAttribute('aria-current')).toBe('page');
-  expect(within(dialog).getAllByRole('link')).toHaveLength(13);
+  expect(within(dialog).getByRole('link', { name: 'title.support_feedback' }).getAttribute('href')).toBe('/support-feedback');
+  expect(within(dialog).getAllByRole('link')).toHaveLength(14);
   fireEvent.click(within(dialog).getByRole('link', { name: 'title.transactions' }));
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 });

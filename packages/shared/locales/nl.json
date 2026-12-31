@@ -2159,6 +2159,17 @@
         "unavailable": "Cloudstemmen zijn niet beschikbaar.",
         "usage_limit": "Gebruikslimiet voor cloudspraak bereikt. Probeer het later opnieuw."
     },
+    "retention": {
+        "activated": "Geactiveerd",
+        "cohort": "Aanmeldweek",
+        "month": "Maand 1",
+        "platform": "Leerplatform",
+        "rule": "Minstens één gemeten minuut per periode na aanmelding. Een streepje betekent onvolledige periode of geen geschikte accounts.",
+        "scope": "Platform en taal filteren alleen studietijd. Ongemeten activiteit ontbreekt.",
+        "title": "Activering en behoud",
+        "week": "Week 1",
+        "window": "Alleen nieuwe accounts · Laatste 13 aanmeldweken sinds 29-12-2026"
+    },
     "review": {
         "again": "Opnieuw",
         "again_hint": "Volledig vergeten",

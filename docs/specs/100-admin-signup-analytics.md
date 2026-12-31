@@ -334,3 +334,53 @@ Analytics and Transactions share a browser-persisted preset, default Last 7 days
 Both signup and revenue charts shade the 24 documented lifetime-only promotion windows in ARCH-015 (advertised/configured dates, not assumed deployment logs). The 2026 Black Friday overlay uses the confirmed redemption interval, not the unknown exact featured interval. Bands clip to the selected range; labels read Sale; tapping reveals campaign name, dates, product, discount, native offered prices and evidence caveats. View period sets the shared custom From/To window for both Analytics and Transactions. Annotations do not change any financial or signup calculations. The read-only chart calendar in historical-promotions.ts mirrors ARCH-015 and must be updated when its source changes.
 
 2026-12-25 production verification: custom-date Flask commit `941e0b3` deployed; HTTP 200, unauthenticated reporting HTTP 401. A real read-only single-day Vancouver custom query for 2026-09-14 returned net USD −$422 (four events) and 41 post-cutover signups. Admin frontend commit `65efc3dbe` published as exact verified Netlify admin deploy `6b2e1066954e1ccb82971f8e`. Draft and live login passed HTTP 200, protected Transactions and Analytics HTTP 302, credentials-only provider, and the production static chart asset contains the campaign data and View period action. Nine admin tests, typecheck, 41 backend tests passed. No payment or subscription data changes; public web and mobile untouched.
+
+## V3 activation and retention · December 30, 2026
+
+Admin Analytics gets a separate rolling table for the current UTC signup week
+and 12 prior weeks. Its range is independent of the daily revenue/signup chart.
+Week starts Monday. Begin Dec 29 UTC, the first full day after general
+collection (SPEC-157 §13). Label the shortened first cohort by its actual start.
+Include undeleted auth signups without a legacy mapping, including accounts
+with no study. This measures recorded activity across the signup population.
+There is no reliable compatibility flag for silent clients. Never infer churn
+from missing coverage. Resets, deletions and delayed sync can revise history.
+
+For each account, clip disjoint SPEC-157 study-day segments to elapsed 24-hour
+windows from creation. Count at least 60,000 ms total within each window.
+Activation is [0,7), week one [7,14), month one [28,35). Show counts and rates
+among all signups (later windows include late starters), plus the intersection
+with activated accounts divided by activated accounts. Withhold each column
+until the entire cohort has that follow-up, conservatively using the next
+Monday plus 7, 14 or 35 days. Zero denominators and pending windows display
+a dash. A mature zero numerator displays 0%. Current signup counts are partial.
+
+Platform and target language filter study segments in every window, never
+signups. Acquisition filters signups by recorded survey category, including
+unknown. Offer only observed categories. No content, user identifiers, free
+text, new telemetry or GA joins. ADR-0032 and SPEC-161 remain unchanged.
+GET /admin/analytics/retention accepts optional platform, language, acquisition.
+Return aggregate JSON only through the existing verified-admin Flask blueprint
+and a restricted, admin-checked SQL function. Deploy migration before Flask,
+then admin. No change to owner RLS. Failure must show retry, never false zeros.
+
+Check activation and week one weekly, month one monthly. Establish six to
+eight weeks of baseline before setting targets. Compare mature weeks around
+releases with identical filters and coverage. Verify exact thresholds, midnight
+and window crossings, no-study accounts, import exclusion, partial follow-up,
+filter denominators, permission denial and empty/error states.
+
+### Implementation and rollout
+
+Local implementation only. Apply `supabase/migrations/202612310001_admin_retention.sql`
+with the migration owner, then integrate Flask change `80b455a` on the current
+backend branch and release Admin. Verify anonymous and ordinary accounts
+are denied, then compare the first admin row with an independent aggregate.
+The function requires the existing verified JWT admin check and reads only
+the study-day projection. Test in isolation with the commands at the top of
+`supabase/tests/admin_retention.mjs`. Never run the fixture SQL against live data.
+
+For the Dec 29–Jan 3 cohort the three columns mature Jan 11, Jan 18 and
+Feb 8, 2027 UTC. The first full signup week starts Jan 4 and matures one
+week later for each measure. Review changes in coverage before comparing
+to the historical watch/save proxy, which uses a different event definition.

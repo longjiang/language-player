@@ -2207,6 +2207,17 @@
         "unavailable": "Cloud voices are unavailable.",
         "usage_limit": "Cloud speech usage limit reached. Try again later."
     },
+    "retention": {
+        "activated": "Activated",
+        "cohort": "Signup week",
+        "month": "Month 1",
+        "platform": "Study platform",
+        "rule": "At least one measured minute per window after signup. A dash means incomplete follow-up or no eligible accounts.",
+        "scope": "Platform and language filter study time only. Unmeasured activity is invisible.",
+        "title": "Activation and retention",
+        "week": "Week 1",
+        "window": "New accounts only · Last 13 signup weeks since Dec 29, 2026"
+    },
     "review": {
         "again": "Again",
         "again_hint": "Forgot entirely",
