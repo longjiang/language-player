@@ -32,5 +32,6 @@ For a synced book, **{@online}{$action.make_online_only}** frees space on this d
 
 ## Tips
 
+- To bring back the top bar, select the **{@show-header}up arrow in a box**. Choose the **{@help}question mark** for help with your book.
 - If you see **{$title.sync_your_shelf}**, check **{$msg.sync_shelf_will_upload}** and **{$msg.sync_shelf_will_remove}** before deciding. **{$action.upload_all}** can remove files that don’t qualify. Keep separate copies first.
 - If a book fails to sync, check your connection and try **{$action.retry}** before switching devices.

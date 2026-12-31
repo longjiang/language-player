@@ -1,3 +1,4 @@
+import { ContextHelp } from '@/components/docs/ContextHelp';
 import { useTranslationAccess } from '@/hooks/use-translation-access';
 import { toggleAllSubsSearchOptions, isSubsSearchOptionChecked, toggleSubsSearchOption, subsSearchAdvancedScope, mergeSubsSearchCategories, uniqueSubsSearchForms, subsSearchFormOptions, subsSearchFormGroupChecked, toggleSubsSearchFormGroup, commitSubsSearchForms, type SubsSearchFormOption, type SubsSearchHanForms, type SubsSearchSelection, type SubsSearchCategoryOption } from '@langplayer/utils';
 import { KeyboardHeightSpacer } from '@/components/ui/keyboard-height-spacer';
@@ -927,10 +928,11 @@ export function SubsSearchResults({
     <>
       {/* Header */}
       <View className="flex-row items-center justify-between border-b border-border px-4 py-3">
-        <View className="flex-row items-center gap-2">
+        <View className="flex-1 flex-row items-center gap-2">
           <SlidersHorizontal size={16} color={ICON_PRIMARY} />
-          <Text className="text-base font-bold text-foreground">{t('action.advanced_search')}</Text>
+          <Text className="shrink text-base font-bold text-foreground">{t('action.advanced_search')}</Text>
         </View>
+        <ContextHelp article="media/subs-search" />
         <Dialog.Close className="rounded-full bg-muted p-2">
           <X size={16} color={ICON_MUTED} />
         </Dialog.Close>

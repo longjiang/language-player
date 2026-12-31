@@ -4,7 +4,7 @@ import { Button, buttonTextClass } from '@/components/ui/button';
 import { Pressable } from '@/components/ui/pressable';
 import { SearchBar } from '@/components/ui/search-bar';
 import { useLocalSearchParams } from 'expo-router';
-import { stripDocIcons, DOCS, DOCS_BY_LOCALE, docCategoryTranslationKey, docNavigationCategory, compareDocCategories, compareDocArticles, type DocEntry } from '@langplayer/shared';
+import { guidesWithFallback, stripDocIcons, DOCS, DOCS_BY_LOCALE, docCategoryTranslationKey, docNavigationCategory, compareDocCategories, compareDocArticles, type HelpArticle, type DocEntry } from '@langplayer/shared';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useT } from '@/hooks/use-t';
 import { useResponsive } from '@/hooks/use-responsive';
@@ -47,31 +47,29 @@ function extractToc(content: string): { level: number; text: string; id: string 
   return headings;
 }
 
-export function DocsScreen({ support = false }: { support?: boolean }) {
+export function DocsScreen({ support = false, article, onClose }: { support?: boolean; article?: HelpArticle; onClose?: () => void }) {
   const t = useT();
   const { l1Lang, l2Lang } = useLanguage();
-  const { path: pathParam } = useLocalSearchParams<{ path?: string }>();
+  const { path } = useLocalSearchParams<{ path?: string }>();
+  const pathParam = article ?? path;
   const { isSm, isXl } = useResponsive();
   const [query, setQuery] = useState('');
-  const [selectedDoc, setSelectedDoc] = useState<DocEntry | null>(null);
+  const [selectedPath, setSelectedPath] = useState<string | undefined>(pathParam);
+  const localeDocs = useMemo(() => guidesWithFallback(
+    DOCS_BY_LOCALE[l1Lang.code] ?? [], DOCS, d => d.path,
+  ), [l1Lang.code]);
+  const selectedDoc = localeDocs.find(doc => doc.path === selectedPath);
   const [tocOpen, setTocOpen] = useState(false);
   const scrollRef = useRef<ScrollView>(null);
   const headingOffsets = useRef<Record<string, number>>({});
   const [markdownY, setMarkdownY] = useState(0);
 
-  const localeDocs = useMemo(() => DOCS_BY_LOCALE[l1Lang.code] ?? DOCS, [l1Lang.code]);
-
-  // Web /docs/[...slug] links (SPEC-069) open the matching doc directly.
+  // Web deep links and contextual shortcuts use the same embedded directory.
   useEffect(() => {
-    const p = typeof pathParam === 'string' ? pathParam : '';
-    if (!p) return;
-    const doc = (DOCS_BY_LOCALE[l1Lang.code] ?? DOCS).find((d) => d.path === p);
-    if (doc) {
-      setSelectedDoc(doc);
-      setTocOpen(false);
-      headingOffsets.current = {};
-    }
-  }, [pathParam, l1Lang.code]);
+    setSelectedPath(pathParam);
+    setTocOpen(false);
+    headingOffsets.current = {};
+  }, [pathParam]);
 
   const filtered = useMemo(() => {
     if (!query.trim()) return localeDocs;
@@ -107,7 +105,7 @@ export function DocsScreen({ support = false }: { support?: boolean }) {
   const handleSelectDoc = (doc: DocEntry) => {
     Keyboard.dismiss();
     scrollRef.current?.scrollTo?.({ y: 0, animated: false });
-    setSelectedDoc(doc);
+    setSelectedPath(doc.path);
     setTocOpen(false);
     headingOffsets.current = {};
   };
@@ -214,8 +212,9 @@ export function DocsScreen({ support = false }: { support?: boolean }) {
 
     const docToolbar = (
       <View className="flex-row flex-wrap items-center justify-between gap-2">
-        <Button variant="link" onPress={() => setSelectedDoc(null)} className="self-start">
-          <Text className={buttonTextClass('link')}>← {t('action.back')}</Text>
+        <Button variant="link" onPress={onClose ?? (() => setSelectedPath(undefined))} className="self-start">
+          {onClose ? <><X size={18} color={ICON_PRIMARY} /><Text className={buttonTextClass('link')}>{t('action.close')}</Text></>
+            : <Text className={buttonTextClass('link')}>← {t('action.back')}</Text>}
         </Button>
         <View className="flex-row flex-wrap items-center gap-2">
           <AskAiButton />
@@ -254,7 +253,7 @@ export function DocsScreen({ support = false }: { support?: boolean }) {
             onOpenLink={href => {
               const slug = /^\/docs\/([^?#]+)/.exec(href)?.[1];
               if (slug) {
-                const target = localeDocs.find(d => d.path === slug) ?? DOCS.find(d => d.path === slug);
+                const target = localeDocs.find(d => d.path === slug);
                 if (target) handleSelectDoc(target);
               } else if (/^(https?:\/\/|mailto:)/i.test(href)) {
                 void Linking.openURL(href).catch(() => Alert.alert(href));

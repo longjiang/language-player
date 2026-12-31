@@ -7,7 +7,7 @@ Use the same email address on the web and in the mobile app to find your saved w
 
 ## Sign in
 
-1. Open the account menu at the top. Look for the **{@user}person** on the web or the **?** in a circle in the app. Choose **{@login}Log In**.
+1. Open the account menu at the top. Look for the **{@user}person** on the web or the **?** in the filled account circle in the app. Choose **{@login}Log In**.
 2. Enter your email and password. Choose **Log In** on the web or **Login** in the mobile app.
 3. If the app asks you to verify your email, follow the [verification steps](/docs/account/registration).
 
@@ -68,7 +68,7 @@ Use an email address you can check now. You’ll need a code from your inbox to 
 
 ## Fill in the form
 
-1. At the top, select the **{@user}person** on the web or the **?** in a circle in the app. Choose **{@login}Log In**. On the web, select **Sign up**. In the mobile app, tap **Don't have an account?**.
+1. At the top, select the **{@user}person** on the web or the **?** in the filled account circle in the app. Choose **{@login}Log In**. On the web, select **Sign up**. In the mobile app, tap **Don't have an account?**.
 2. Enter your name, email and a password of at least eight characters. In the mobile app, enter the password again in **Confirm Password**.
 3. Choose an answer under **How did you hear about us?**. If a text box appears, fill it in.
 4. Select **Create Account**.
@@ -157,7 +157,9 @@ Sign in to the account you used for the purchase and use the same store account.
 ` },
   { path: 'faq', title: 'Frequently Asked Questions (FAQ)', category: '', content: `# Frequently Asked Questions (FAQ)
 
-At the top, select your initial. If you’re signed out, choose the **{@user}person** on the web or the **?** in a circle in the app. Open **{@support}Support**. Search the articles under **Documentation** for a word from the screen you’re using, such as “transcript”, or try **{@sparkles}Ask AI** for a question about using the app.
+Choose the **{@help}outlined question mark** at the top of a screen or next to a dialog title for help with that task. On the web the guide opens in a new tab. In the app, choose **{@close}Close** to return.
+
+To browse all guides, select your initial at the top. If you’re signed out, choose the **{@user}person** on the web or the **?** in the filled account circle in the app. Open **{@support}Support**. Search the articles under **Documentation** for a word from the screen you’re using, such as “transcript”, or try **{@sparkles}Ask AI** for a question about using the app.
 
 Open an article. Use **Table of contents** beside it or open the **{@list}list icon** above the article. The **{@close}X** closes the list on smaller screens. Clear your search to see all the articles again.
 
@@ -344,6 +346,7 @@ Select your initial at the top and choose [{@saved}Saved Words](/docs/vocab/save
 
 ## Tips
 
+- Need [help with a task](/docs/faq)? Choose the **{@help}outlined question mark** at the top when you see it.
 - Choose the **{@down}language name** at the top to [change languages](/docs/general/language-switcher).
 - If tapping a word does nothing, check **Enable Popup Dictionary** in [{@settings}Settings](/docs/general/settings).
 - If you can read only the start of a transcript, check [what your plan includes](/docs/account/subscription).
@@ -783,6 +786,7 @@ For a synced book, **{@online}Make online only** frees space on this device and 
 
 ## Tips
 
+- To bring back the top bar, select the **{@show-header}up arrow in a box**. Choose the **{@help}question mark** for help with your book.
 - If you see **Sync your shelf**, check **Will be uploaded** and **Will be removed** before deciding. **Upload all** can remove files that don’t qualify. Keep separate copies first.
 - If a book fails to sync, check your connection and try **Retry** before switching devices.
 ` },
@@ -4230,7 +4234,7 @@ Use the same email address on the web and in the mobile app to find your saved w
 
 ## Sign in
 
-1. Open the account menu at the top. Look for the **{@user}person** on the web or the **?** in a circle in the app. Choose **{@login}Log In**.
+1. Open the account menu at the top. Look for the **{@user}person** on the web or the **?** in the filled account circle in the app. Choose **{@login}Log In**.
 2. Enter your email and password. Choose **Log In** on the web or **Login** in the mobile app.
 3. If the app asks you to verify your email, follow the [verification steps](/docs/account/registration).
 
@@ -4291,7 +4295,7 @@ Use an email address you can check now. You’ll need a code from your inbox to 
 
 ## Fill in the form
 
-1. At the top, select the **{@user}person** on the web or the **?** in a circle in the app. Choose **{@login}Log In**. On the web, select **Sign up**. In the mobile app, tap **Don't have an account?**.
+1. At the top, select the **{@user}person** on the web or the **?** in the filled account circle in the app. Choose **{@login}Log In**. On the web, select **Sign up**. In the mobile app, tap **Don't have an account?**.
 2. Enter your name, email and a password of at least eight characters. In the mobile app, enter the password again in **Confirm Password**.
 3. Choose an answer under **How did you hear about us?**. If a text box appears, fill it in.
 4. Select **Create Account**.
@@ -4380,7 +4384,9 @@ Sign in to the account you used for the purchase and use the same store account.
 ` },
     { path: 'faq', title: 'Frequently Asked Questions (FAQ)', category: 'faq', content: `# Frequently Asked Questions (FAQ)
 
-At the top, select your initial. If you’re signed out, choose the **{@user}person** on the web or the **?** in a circle in the app. Open **{@support}Support**. Search the articles under **Documentation** for a word from the screen you’re using, such as “transcript”, or try **{@sparkles}Ask AI** for a question about using the app.
+Choose the **{@help}outlined question mark** at the top of a screen or next to a dialog title for help with that task. On the web the guide opens in a new tab. In the app, choose **{@close}Close** to return.
+
+To browse all guides, select your initial at the top. If you’re signed out, choose the **{@user}person** on the web or the **?** in the filled account circle in the app. Open **{@support}Support**. Search the articles under **Documentation** for a word from the screen you’re using, such as “transcript”, or try **{@sparkles}Ask AI** for a question about using the app.
 
 Open an article. Use **Table of contents** beside it or open the **{@list}list icon** above the article. The **{@close}X** closes the list on smaller screens. Clear your search to see all the articles again.
 
@@ -4567,6 +4573,7 @@ Select your initial at the top and choose [{@saved}Saved Words](/docs/vocab/save
 
 ## Tips
 
+- Need [help with a task](/docs/faq)? Choose the **{@help}outlined question mark** at the top when you see it.
 - Choose the **{@down}language name** at the top to [change languages](/docs/general/language-switcher).
 - If tapping a word does nothing, check **Enable Popup Dictionary** in [{@settings}Settings](/docs/general/settings).
 - If you can read only the start of a transcript, check [what your plan includes](/docs/account/subscription).
@@ -5006,6 +5013,7 @@ For a synced book, **{@online}Make online only** frees space on this device and 
 
 ## Tips
 
+- To bring back the top bar, select the **{@show-header}up arrow in a box**. Choose the **{@help}question mark** for help with your book.
 - If you see **Sync your shelf**, check **Will be uploaded** and **Will be removed** before deciding. **Upload all** can remove files that don’t qualify. Keep separate copies first.
 - If a book fails to sync, check your connection and try **Retry** before switching devices.
 ` },

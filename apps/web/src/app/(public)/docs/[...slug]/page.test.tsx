@@ -40,3 +40,14 @@ it('renders every guide with local artwork, clean search text and language-prese
 it('keeps the label and ignores unrecognized icon names', () => {
   expect(renderToStaticMarkup(<DocLabel>{'{@constructor}Example'}</DocLabel>)).toBe('Example');
 });
+
+it('opens resolved English for an untranslated article without losing the requested language', async () => {
+  vi.spyOn(process, 'cwd').mockReturnValue(resolve(__dirname, '../../../../..'));
+  const page = await DocPage({
+    params: Promise.resolve({ slug: ['vocab', 'learning-path'] }),
+    searchParams: Promise.resolve({ l1: 'zh-Hans' }),
+  });
+  const html = renderToStaticMarkup(page).split('</article>')[0]!;
+  expect(html).not.toMatch(/\{@|\{\$/);
+  expect(html).toContain('href="/docs/vocab/level-test?l1=zh-Hans"');
+});

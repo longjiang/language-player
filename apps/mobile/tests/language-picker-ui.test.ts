@@ -11,6 +11,7 @@ const { dismiss } = vi.hoisted(() => ({ dismiss: vi.fn() }));
 // Browser-render the real picker components with small RN host shims. The
 // external keyboard itself isn't simulated: the test checks that choosing a
 // row invokes dismiss, while the confirmation remains a separate action.
+vi.mock('@/components/docs/ContextHelp', () => ({ ContextHelp: () => h('button', {}, 'title.docs') }));
 vi.mock('react-native', () => ({
   View: ({children}: any) => h('div', {}, children),
   Text: ({children}: any) => h('span', {}, children),

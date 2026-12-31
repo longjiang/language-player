@@ -10,6 +10,7 @@ import { deferReaderBlankTap, suppressReaderTap } from '../lib/reader-tap-guard'
 // The DOM harness cannot simulate UIKit/Android hit-testing; the hierarchy
 // regression below independently checks that the pill is not a descendant
 // of the full-page blank Pressable (the original failure path).
+vi.mock('@/components/docs/ContextHelp', () => ({ ContextHelp: () => null }));
 vi.mock('react-native',()=>({
   View: ({children,pointerEvents,collapsable,onStartShouldSetResponder,onTouchStart,onTouchEnd,onTouchCancel}: any) =>
     React.createElement('div',{'data-testid':'speech-pill','data-pointer-events':pointerEvents,'data-materialized':String(collapsable===false),

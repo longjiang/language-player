@@ -132,3 +132,19 @@ Doc H1s should use a pure `{$key}` (e.g., `# {$title.explore}`) when a matching 
 - `packages/shared/src/docs.ts` is a generated, ~28,500-line (~2.1 MB) file committed to the repo and imported by mobile
 - Cross-references between docs use absolute paths (`/docs/vocab/dictionary`) and must be updated when files are renamed
 - Category titles use `title.{folderName}` CSV keys dynamically — adding a new folder automatically picks up the translation
+
+### Contextual entry and partial catalogs (SPEC-162)
+
+`packages/shared/src/context-help.ts` maps an active task to an article.
+Web uses the current interface locale on a normal Docs URL in a new tab.
+Mobile presents that same path in the embedded reader over the current task.
+Both platforms keep existing localized entries and fill missing paths from
+resolved English at read time. Search, the directory, cross-links and deep
+links see the same list. This does not translate or write to any catalog.
+
+The generation scripts can also refresh unrelated policy text. For an
+English-only review compare the generated diff against the starting revision
+and keep only the requested English entries in both embedded lists. Keep the
+published policy and all other language sections unchanged.
+
+See the [surface inventory and verification notes](../audits/2026-12-31-learner-help.md).

@@ -1,3 +1,4 @@
+import { ScreenHelp } from '@/components/docs/ContextHelp';
 import { useEffect, useState } from 'react';
 import { View, Text } from 'react-native';
 import { Button, buttonTextClass } from '@/components/ui/button';
@@ -83,6 +84,7 @@ export default function GoProSuccessPage() {
   return (
     <View className="flex-1 items-center justify-center bg-background px-4 py-16">
       <View className="w-full items-center self-center" style={{ maxWidth: 512 }}>
+        <View className="self-end"><ScreenHelp /></View>
         {isPro ? (
           <>
             <CheckCircle size={64} color="#22c55e" />

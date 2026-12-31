@@ -1,6 +1,6 @@
 import { docControl } from '@langplayer/shared';
 import {
-  type LucideIcon,
+  type LucideIcon, CircleHelp, PanelTopOpen,
   AlignLeft, ArrowLeft, ArrowUpDown, Bell, BellOff, Binary, Blocks,
   BookOpen, Bookmark, Brain, Camera, BarChart2, Check, ChevronDown,
   ChevronLeft, ChevronRight, ChevronUp, Clipboard, Clock, Cloud, CloudDownload,
@@ -19,6 +19,8 @@ import type { ReactNode } from 'react';
 import { NAV_ICONS } from '@/components/layout/nav-icons';
 
 const controls: Record<string, LucideIcon> = {
+  help: CircleHelp,
+  'show-header': PanelTopOpen,
   down: ChevronDown,
   menu: Menu,
   up: ChevronUp,

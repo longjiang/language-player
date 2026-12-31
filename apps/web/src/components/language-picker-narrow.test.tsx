@@ -4,6 +4,7 @@ import { cleanup, render, screen, fireEvent } from '@testing-library/react';
 import { LanguagePickerNarrow } from './language-picker-narrow';
 import { LanguagePickerWide } from './language-picker-wide';
 
+vi.mock('next-intl', () => ({ useLocale: () => 'zh-Hans' }));
 vi.mock('@/hooks/use-t', () => ({ useT: () => (key: string) => key }));
 
 const picker = {

@@ -4,7 +4,7 @@ Use the same email address on the web and in the mobile app to find your saved w
 
 ## Sign in
 
-1. Open the account menu at the top. Look for the **{@user}person** on the web or the **?** in a circle in the app. Choose **{@login}{$action.log_in}**.
+1. Open the account menu at the top. Look for the **{@user}person** on the web or the **?** in the filled account circle in the app. Choose **{@login}{$action.log_in}**.
 2. Enter your email and password. Choose **{$action.log_in}** on the web or **{$action.login}** in the mobile app.
 3. If the app asks you to verify your email, follow the [verification steps](/docs/account/registration).
 

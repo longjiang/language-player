@@ -4,7 +4,7 @@ Use an email address you can check now. You’ll need a code from your inbox to 
 
 ## Fill in the form
 
-1. At the top, select the **{@user}person** on the web or the **?** in a circle in the app. Choose **{@login}{$action.log_in}**. On the web, select **{$action.sign_up}**. In the mobile app, tap **{$msg.dont_have_account}**.
+1. At the top, select the **{@user}person** on the web or the **?** in the filled account circle in the app. Choose **{@login}{$action.log_in}**. On the web, select **{$action.sign_up}**. In the mobile app, tap **{$msg.dont_have_account}**.
 2. Enter your name, email and a password of at least eight characters. In the mobile app, enter the password again in **{$placeholder.confirm_password}**.
 3. Choose an answer under **{$title.how_did_you_hear}**. If a text box appears, fill it in.
 4. Select **{$action.create_account}**.

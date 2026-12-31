@@ -1,7 +1,7 @@
 import React from 'react';
 import { docControl } from '@langplayer/shared';
 import {
-  type LucideIcon,
+  type LucideIcon, CircleHelp, PanelTopOpen,
   AlignLeft, ArrowLeft, ArrowUpDown, Binary, Blocks, BookOpen, Bookmark,
   Brain, Camera, ChartNoAxesColumn, Check, ChevronDown, ChevronLeft, ChevronRight,
   ChevronUp, Clipboard, Clock, Cloud, CloudDownload, Copy, CreditCard,
@@ -50,6 +50,8 @@ const menu: Record<string, SFSymbol> = {
 };
 
 const controls: Record<string, LucideIcon> = {
+  help: CircleHelp,
+  'show-header': PanelTopOpen,
   down: ChevronDown,
   menu: Menu,
   up: ChevronUp,

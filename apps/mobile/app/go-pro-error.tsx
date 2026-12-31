@@ -1,3 +1,4 @@
+import { ScreenHelp } from '@/components/docs/ContextHelp';
 import { View, Text, Linking } from 'react-native';
 import { Button, buttonTextClass } from '@/components/ui/button';
 import { router } from 'expo-router';
@@ -21,6 +22,7 @@ export default function GoProErrorPage() {
   return (
     <View className="flex-1 items-center justify-center bg-background px-4 py-16">
       <View className="w-full items-center self-center" style={{ maxWidth: 512 }}>
+        <View className="self-end"><ScreenHelp /></View>
         <AlertTriangle size={64} color="#f59e0b" />
         <Text className="mt-4 text-2xl font-bold text-foreground text-center">
           {t('title.payment_issue')}

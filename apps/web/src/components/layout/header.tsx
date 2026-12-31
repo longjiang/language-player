@@ -1,5 +1,6 @@
 'use client';
 
+import { ContextHelp } from '@/components/docs/context-help';
 import { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -17,7 +18,7 @@ import { Sheet, SheetTrigger, SheetContent, SheetTitle } from '@/components/ui/s
 import { Logo } from '@/components/ui/logo';
 import { countSavedWordsToday, useLocalDayWindow } from '@langplayer/utils';
 import { hasTextbookForL2 } from '@langplayer/textbooks';
-import { navGroupsFor, webNavHref, type NavGroupResolved } from '@langplayer/shared';
+import { contextHelp, navGroupsFor, webNavHref, type NavGroupResolved } from '@langplayer/shared';
 import { ChevronDown, Menu, Search } from 'lucide-react';
 import { NAV_ICONS } from './nav-icons';
 
@@ -230,6 +231,7 @@ export function Header() {
         <div className="flex-1" />
 
         {/* Saved Words quick access — numeric badge mirrors the shared due count (SPEC-066) */}
+        <ContextHelp article={contextHelp(activePath.split('/').slice(3))} />
         <SavedWordsButton />
 
         {/* Search icon — use Link for automatic prefetch */}

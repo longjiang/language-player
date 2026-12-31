@@ -112,8 +112,8 @@ export function LaunchHomePage() {
       <footer className={wrap + ' flex flex-wrap items-center gap-x-6 gap-y-3 border-t border-border py-6 text-sm text-muted-foreground'}>
         <Logo linkHref="#home" l1={locale} showText size={30} />
         <div className="flex-1" />
-        <Link prefetch={false} href="/docs">{t('title.docs')}</Link>
-        <Link prefetch={false} href="/support">{t('title.support')}</Link>
+        <Link prefetch={false} href={`/docs?l1=${encodeURIComponent(locale)}`}>{t('title.docs')}</Link>
+        <Link prefetch={false} href={`/support?l1=${encodeURIComponent(locale)}`}>{t('title.support')}</Link>
         <a href="#home" className="flex min-h-11 items-center gap-1"><ArrowUp className="h-4 w-4" aria-hidden="true" />{t('landing.back_to_top')}</a>
       </footer>
     </main>

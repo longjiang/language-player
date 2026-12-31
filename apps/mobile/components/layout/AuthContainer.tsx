@@ -1,3 +1,4 @@
+import { ScreenHelp } from '@/components/docs/ContextHelp';
 import { View } from 'react-native';
 import { KeyboardAwareScrollView } from '@/components/ui/keyboard-aware-scroll-view';
 
@@ -14,6 +15,7 @@ export function AuthContainer({ children }: { children: React.ReactNode }) {
       keyboardShouldPersistTaps="handled"
     >
       <View className="w-full self-center" style={{ maxWidth: 448 }}>
+        <View className="self-end"><ScreenHelp /></View>
         {children}
       </View>
     </KeyboardAwareScrollView>

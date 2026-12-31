@@ -13,6 +13,7 @@ export * from './word-id-resolver';
 export * from './docs';
 export * from './doc-category';
 export * from './doc-icons';
+export * from './context-help';
 export * from './sample-sentences';
 export * from './sample-content';
 export * from './settings-search-keys';

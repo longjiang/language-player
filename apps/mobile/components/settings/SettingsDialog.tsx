@@ -1,3 +1,5 @@
+import { ContextHelp } from '@/components/docs/ContextHelp';
+import { settingsHelp } from '@langplayer/shared';
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, useWindowDimensions } from 'react-native';
 import { ArrowLeft, ArrowRight, X } from 'lucide-react-native';
@@ -102,6 +104,7 @@ export function SettingsDialog({
           </Text>
         </View>
       )}
+      <ContextHelp article={settingsHelp(selected)} />
       <CloseButton />
     </View>
   );

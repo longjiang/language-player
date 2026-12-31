@@ -28,6 +28,7 @@ Select your initial at the top and choose [{@saved}{$title.saved_words}](/docs/v
 
 ## Tips
 
+- Need [help with a task](/docs/faq)? Choose the **{@help}outlined question mark** at the top when you see it.
 - Choose the **{@down}language name** at the top to [change languages](/docs/general/language-switcher).
 - If tapping a word does nothing, check **{$label.enable_popup_dictionary}** in [{@settings}{$title.settings}](/docs/general/settings).
 - If you can read only the start of a transcript, check [what your plan includes](/docs/account/subscription).

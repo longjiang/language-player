@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   speak: vi.fn(), stop: vi.fn(), goToPage: vi.fn(),
 }));
 vi.mock('@/hooks/use-translation-owner',()=>({useTranslationOwner:()=> 'fixture-owner'}));
+vi.mock('next-intl', () => ({ useLocale: () => 'en' }));
 vi.mock('@/hooks/use-t', () => ({ useT: () => (key: string) => key }));
 vi.mock('@/hooks/use-glyph-lang', () => ({ useGlyphLang: () => 'es' }));
 vi.mock('@/hooks/use-speech', () => ({ useSpeech: () => ({ speak: mocks.speak, stop: mocks.stop }) }));

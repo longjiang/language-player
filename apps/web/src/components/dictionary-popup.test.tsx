@@ -15,6 +15,7 @@ const cache = vi.hoisted(() => ({
 }));
 vi.mock('@/hooks/use-translation-owner',()=>({useTranslationOwner:()=> 'fixture-owner'}));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock('next-intl', () => ({ useLocale: () => 'zh-Hans' }));
 vi.mock('@/hooks/use-t', () => ({ useT: () => (key: string) => key }));
 vi.mock('@/hooks/use-glyph-lang', () => ({ useGlyphLang: () => 'es' }));
 vi.mock('@/providers/settings-provider', () => ({

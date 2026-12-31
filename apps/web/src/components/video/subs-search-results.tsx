@@ -1,5 +1,6 @@
 'use client';
 
+import { ContextHelp } from '@/components/docs/context-help';
 import { SearchField } from '@/components/ui/search-field';
 
 import { toggleAllSubsSearchOptions, isSubsSearchOptionChecked, toggleSubsSearchOption, subsSearchAdvancedScope, mergeSubsSearchCategories, uniqueSubsSearchForms, subsSearchFormOptions, subsSearchFormGroupChecked, toggleSubsSearchFormGroup, commitSubsSearchForms, type SubsSearchFormOption, type SubsSearchHanForms, type SubsSearchSelection, type SubsSearchCategoryOption } from '@langplayer/utils';
@@ -1319,11 +1320,12 @@ export function SubsSearchResults({
   const advancedDialog = (
     <Dialog open={advancedOpen} onOpenChange={setAdvancedOpen}>
       <DialogContent className="max-h-[85vh] overflow-y-auto overflow-x-hidden p-4">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2 text-base">
+        <DialogHeader className="flex-row items-center gap-1 pe-9">
+          <DialogTitle className="flex min-w-0 flex-1 items-center gap-2 text-base">
             <Settings2 className="h-4 w-4" />
             {t('action.advanced_search')}
           </DialogTitle>
+          <ContextHelp article="media/subs-search" />
         </DialogHeader>
 
         <div className="min-w-0 space-y-4">

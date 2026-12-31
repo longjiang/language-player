@@ -1,3 +1,4 @@
+import { ScreenHelp } from '@/components/docs/ContextHelp';
 import React from 'react';
 import { View, Text, Image } from 'react-native';
 import { Button } from '@/components/ui/button';
@@ -72,6 +73,7 @@ export function Header() {
           <View className="flex-1" />
 
           {/* Saved Words quick access — numeric badge mirrors the shared due count (SPEC-066) */}
+          <ScreenHelp />
           <SavedWordsButton />
 
           {/* Search icon */}

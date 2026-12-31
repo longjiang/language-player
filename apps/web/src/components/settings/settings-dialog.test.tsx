@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { SettingsDialog } from './settings-dialog';
 
+vi.mock('next-intl', () => ({ useLocale: () => 'zh-Hans' }));
 vi.mock('@/hooks/use-t', () => ({ useT: () => (key: string) => key }));
 vi.mock('@/lib/logger', () => ({ settingsLogger: { log: vi.fn() } }));
 vi.mock('@/components/settings/settings-list', () => ({

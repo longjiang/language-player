@@ -1,3 +1,4 @@
+import { getSearchIndex } from '@/lib/docs-search-index';
 import { docCategoryTranslationKey, orderDocTree } from '@langplayer/shared';
 import { Metadata } from 'next';
 import { notFound } from 'next/navigation';
@@ -24,43 +25,11 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
   const [params, searchParams] = await Promise.all([props.params, props.searchParams]);
   const headerList = await headers();
   const l1 = resolveDocsL1(searchParams.l1, headerList.get('accept-language'));
-  const doc = getDoc(l1, params.slug);
+  const doc = getSearchIndex(l1).find(entry => entry.slug === params.slug.join('/'));
   if (!doc) return { title: 'Not Found' };
   const match = doc.content.match(/^# (.+)$/m);
   const title = match?.[1] ?? 'Documentation';
   return { title };
-}
-
-/** Read a doc from the i18n JSON cache, falling back to raw .md with on-the-fly key resolution. */
-function getDoc(l1: string, slug: string[]): { content: string } | null {
-  const relativePath = slug.join('/');
-
-  // 1. Try locale JSON (in data/docs-i18n/)
-  const dataDirs = [
-    resolve(process.cwd(), '../../packages/docs/i18n'),
-    resolve(process.cwd(), '../../packages/docs/i18n'),
-  ];
-  for (const dataDir of dataDirs) {
-    try {
-      const jsonPath = resolve(dataDir, `${l1}.json`);
-      const entries = JSON.parse(readFileSync(jsonPath, 'utf-8'));
-      const entry = entries.find((e: any) => e.slug === relativePath);
-      if (entry) return { content: entry.content };
-    } catch { /* try next */ }
-  }
-
-  // 2. Fall back to raw .md
-  const possibleDirs = [
-    resolve(process.cwd(), '../../packages/docs/content'),
-    resolve(process.cwd(), '../../packages/docs/content'),
-  ];
-  for (const docsDir of possibleDirs) {
-    try {
-      const filePath = resolve(docsDir, `${relativePath}.md`);
-      return { content: readFileSync(filePath, 'utf-8') };
-    } catch { /* try next */ }
-  }
-  return null;
 }
 
 interface DocMeta {
@@ -124,8 +93,8 @@ function categoryLabel(slug: string): string {
   return labels[slug] ?? slug.replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
 }
 
-function getAllDocs(l1: string): DocMeta[] {
-  const titleMap = loadTitleMap(l1);
+function getAllDocs(l1: string, index: ReturnType<typeof getSearchIndex>): DocMeta[] {
+  const titleMap = new Map(index.map(entry => [entry.slug, entry.title]));
   const trans = loadTranslationMap(l1);
   const possibleDirs = [
     resolve(process.cwd(), '../../packages/docs/content'),
@@ -148,92 +117,6 @@ function getCategoryTitles(l1: string): Record<string, string> {
     labels[slug] = trans.get(docCategoryTranslationKey(slug)) ?? categoryLabel(slug);
   }
   return labels;
-}
-
-/** Load slug→resolved-title map from the locale JSON if available. */
-function loadTitleMap(l1: string): Map<string, string> | undefined {
-  // Always try locale JSON — en.json has resolved {$key} titles
-  const dataDirs = [
-    resolve(process.cwd(), '../../packages/docs/i18n'),
-    resolve(process.cwd(), '../../packages/docs/i18n'),
-  ];
-  for (const dataDir of dataDirs) {
-    try {
-      const entries = JSON.parse(readFileSync(resolve(dataDir, `${l1}.json`), 'utf-8'));
-      const map = new Map<string, string>();
-      for (const e of entries) {
-        map.set(e.slug, e.title);
-      }
-      return map;
-    } catch { /* try next */ }
-  }
-  return undefined;
-}
-
-interface DocEntry {
-  slug: string;
-  title: string;
-  content: string;
-}
-
-function getSearchIndex(l1: string): DocEntry[] {
-  const trans = loadTranslationMap(l1);
-  const resolveTitle = (title: string) => resolveTitlePlaceholders(title, trans);
-  // Prefer translated locale JSON if available
-  const localeEntries = loadLocaleEntries(l1);
-  if (localeEntries) {
-    return localeEntries.map((e) => ({ ...e, title: resolveTitle(e.title) }));
-  }
-  // Fall back to raw .md files (English)
-  const possibleDirs = [
-    resolve(process.cwd(), '../../packages/docs/content'),
-    resolve(process.cwd(), '../../packages/docs/content'),
-  ];
-  for (const docsDir of possibleDirs) {
-    const entries: DocEntry[] = [];
-    try { walkDocs(docsDir, '', entries, resolveTitle); } catch { continue; }
-    return entries;
-  }
-  return [];
-}
-
-/** Load translated entries from docs-i18n/{l1}.json if available. */
-function loadLocaleEntries(l1: string): DocEntry[] | null {
-  const dataDirs = [
-    resolve(process.cwd(), '../../packages/docs/i18n'),
-    resolve(process.cwd(), '../../packages/docs/i18n'),
-  ];
-  for (const dataDir of dataDirs) {
-    try {
-      const entries = JSON.parse(readFileSync(resolve(dataDir, `${l1}.json`), 'utf-8'));
-      return entries.map((e: { slug: string; title: string; content: string }) => ({
-        slug: e.slug,
-        title: e.title,
-        content: e.content,
-      }));
-    } catch { /* try next */ }
-  }
-  return null;
-}
-
-function walkDocs(
-  dir: string,
-  basePath: string,
-  out: DocEntry[],
-  resolveTitle: (title: string) => string = (t) => t,
-) {
-  for (const item of readdirSync(dir)) {
-    const fullPath = join(dir, item);
-    if (statSync(fullPath).isDirectory()) {
-      walkDocs(fullPath, basePath ? `${basePath}/${item}` : item, out, resolveTitle);
-    } else if (item.endsWith('.md')) {
-      const content = readFileSync(fullPath, 'utf-8');
-      const match = content.match(/^# (.+)$/m);
-      const slug = basePath ? `${basePath}/${item.replace(/\.md$/, '')}` : item.replace(/\.md$/, '');
-      const title: string = match?.[1] ?? item.replace(/\.md$/, '').replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
-      out.push({ slug, title: resolveTitle(title), content });
-    }
-  }
 }
 
 /** Slugify a heading for use as an anchor ID (matches rehype-slug behaviour). */
@@ -275,9 +158,9 @@ export default async function DocPage(props0: Props) {
   // Resolved after `l1`: passing it explicitly is the only way next-intl's
   // request config sees the docs locale (SPEC-108 Phase 2 follow-up).
   const t = await getTranslations({ locale: l1 });
-  const doc = getDoc(l1, slug);
-  const docs = getAllDocs(l1);
   const searchIndex = getSearchIndex(l1);
+  const doc = searchIndex.find(entry => entry.slug === slug.join('/'));
+  const docs = getAllDocs(l1, searchIndex);
   const categoryTitles = getCategoryTitles(l1);
   const currentSlug = slug.join('/');
 
