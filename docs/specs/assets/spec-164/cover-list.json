@@ -1,0 +1,138 @@
+[
+  {
+    "id": "explore",
+    "title": "Explore",
+    "group": "media",
+    "primary": "Compass",
+    "left": "Play",
+    "right": "Search"
+  },
+  {
+    "id": "live-tv",
+    "title": "Live TV",
+    "group": "media",
+    "primary": "Tv",
+    "left": "Radio",
+    "right": "Globe"
+  },
+  {
+    "id": "tv-shows",
+    "title": "TV Shows",
+    "group": "media",
+    "primary": "Clapperboard",
+    "left": "Film",
+    "right": "Play"
+  },
+  {
+    "id": "channels",
+    "title": "Channels",
+    "group": "media",
+    "primary": "Youtube",
+    "left": "Users",
+    "right": "ListVideo"
+  },
+  {
+    "id": "notes-reader",
+    "title": "Notes Reader",
+    "group": "reading",
+    "primary": "FileText",
+    "left": "PenLine",
+    "right": "Languages"
+  },
+  {
+    "id": "web-reader",
+    "title": "Web Reader",
+    "group": "reading",
+    "primary": "Globe",
+    "left": "BookOpen",
+    "right": "Languages"
+  },
+  {
+    "id": "ebook-reader",
+    "title": "Ebook Reader",
+    "group": "reading",
+    "primary": "BookOpen",
+    "left": "Bookmark",
+    "right": "Library"
+  },
+  {
+    "id": "image-reader",
+    "title": "Image Reader",
+    "group": "reading",
+    "primary": "ImageIcon",
+    "left": "ScanText",
+    "right": "Languages"
+  },
+  {
+    "id": "dictionary",
+    "title": "Dictionary",
+    "group": "study",
+    "primary": "BookMarked",
+    "left": "Search",
+    "right": "Volume2"
+  },
+  {
+    "id": "grammar",
+    "title": "Grammar",
+    "group": "study",
+    "primary": "Languages",
+    "left": "TextCursor",
+    "right": "BookOpen"
+  },
+  {
+    "id": "word-list",
+    "title": "Word List",
+    "group": "study",
+    "primary": "BookText",
+    "left": "ListChecks",
+    "right": "Bookmark"
+  },
+  {
+    "id": "level-test",
+    "title": "Level Test",
+    "group": "study",
+    "primary": "Gauge",
+    "left": "CheckCircle",
+    "right": "BarChart3"
+  },
+  {
+    "id": "learning-path",
+    "title": "Learning Path",
+    "group": "study",
+    "primary": "Route",
+    "left": "Flag",
+    "right": "GraduationCap"
+  },
+  {
+    "id": "tasks",
+    "title": "Tasks",
+    "group": "study",
+    "primary": "ClipboardCheck",
+    "left": "BookOpen",
+    "right": "CheckCircle"
+  },
+  {
+    "id": "review-guide",
+    "title": "Review (public guide only)",
+    "group": "study",
+    "primary": "RotateCcw",
+    "left": "Layers",
+    "right": "CheckCircle"
+  },
+  {
+    "id": "ai-chat-guide",
+    "title": "AI Chat (public guide only)",
+    "group": "study",
+    "primary": "MessageCircle",
+    "left": "Sparkles",
+    "right": "MessagesSquare"
+  },
+  {
+    "id": "documentation",
+    "title": "Documentation / Support",
+    "group": "help",
+    "primary": "BookOpen",
+    "left": "LifeBuoy",
+    "right": "CircleHelp"
+  }
+]
