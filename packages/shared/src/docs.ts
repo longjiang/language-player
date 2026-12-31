@@ -155,7 +155,7 @@ Sign in to the account you used for the purchase and use the same store account.
 - After checkout, check your profile before retrying a payment.
 - If the plan still looks wrong, open [Support](/docs/faq). Tell the team which payment method you used. Leave out your password and card details.
 ` },
-  { path: 'faq', title: 'Help and common questions', category: '', content: `# Help and common questions
+  { path: 'faq', title: 'Frequently Asked Questions (FAQ)', category: '', content: `# Frequently Asked Questions (FAQ)
 
 Open **Support** from the account menu. Under **Documentation**, search for a word from the screen you’re using, such as “transcript”, or try **Ask AI** for a question about using the app.
 
@@ -4369,7 +4369,7 @@ Sign in to the account you used for the purchase and use the same store account.
 - After checkout, check your profile before retrying a payment.
 - If the plan still looks wrong, open [Support](/docs/faq). Tell the team which payment method you used. Leave out your password and card details.
 ` },
-    { path: 'faq', title: 'Help and common questions', category: 'faq', content: `# Help and common questions
+    { path: 'faq', title: 'Frequently Asked Questions (FAQ)', category: 'faq', content: `# Frequently Asked Questions (FAQ)
 
 Open **Support** from the account menu. Under **Documentation**, search for a word from the screen you’re using, such as “transcript”, or try **Ask AI** for a question about using the app.
 

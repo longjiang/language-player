@@ -1,4 +1,4 @@
-# Help and common questions
+# Frequently Asked Questions (FAQ)
 
 Open **{$title.support}** from the account menu. Under **{$title.documentation}**, search for a word from the screen you’re using, such as “transcript”, or try **{$action.ask_ai}** for a question about using the app.
 
