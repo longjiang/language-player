@@ -530,67 +530,67 @@
     "message": "Watching Videos"
   },
   "helpWatchingBody": {
-    "message": "Open the side panel on Prime Video, YouTube, Netflix, or Disney Plus. Hulu and Max are experimental. Subtitles, tokenization, and translation load as needed."
+    "message": "Start a video and open the Language Player side panel. Choose the language of the captions at the top, then select Subtitles. Click a line beside the words to replay it. Sign in and turn on Translation to see both languages."
   },
   "helpSupportedServices": {
     "message": "Supported services"
   },
   "helpSupportedServicesBody": {
-    "message": "Prime Video, YouTube, Netflix, and Disney Plus are supported. Other services may work experimentally."
+    "message": "Try YouTube, Netflix, Prime Video or Disney+. Support for Hulu and Max is experimental. If you see no lines, check that the video has captions in your study language. Choose Retry or reload the video page if prompted."
   },
   "helpWordLookup": {
     "message": "Word lookup"
   },
   "helpWordLookupBody": {
-    "message": "Click a word to look it up, save it, hear it, or open its dictionary entry in Language Player."
+    "message": "Click a word in the transcript to see its meanings. Use the speaker to hear it. Sign in and select the bookmark beside the meaning you want to keep."
   },
   "helpReadingTitle": {
     "message": "Reading Web Pages"
   },
   "helpReadingBody": {
-    "message": "Use Page Translation on an ordinary web page. The extension translates readable blocks progressively without changing the page unless you enable interactivity."
+    "message": "Open an article in the language you’re studying. In the side panel, select Page Translation if you see a choice of tabs. Sign in and choose two different languages to see the translation beside the page."
   },
   "helpInteractivity": {
-    "message": "Page interactivity"
+    "message": "Read on the original page"
   },
   "helpInteractivityBody": {
-    "message": "Enable interactivity when you want clickable words and phonetics on the page. It remains opt-in."
+    "message": "Keep the panel open while you read. Scroll through the translation in the panel to see more of it. Close the panel to return to ordinary browsing."
   },
   "helpPageDictionary": {
     "message": "Popup dictionary"
   },
   "helpPageDictionaryBody": {
-    "message": "Click an interactive word to open its dictionary details in the side panel."
+    "message": "Click a word in the original text to open the dictionary on the page. Look in the side panel for the matching passage in translation."
   },
   "helpSettingsTitle": {
     "message": "Adjusting Settings"
   },
   "helpSettingsBody": {
-    "message": "Open Settings from the profile menu. Changes apply immediately and persist between side-panel openings."
+    "message": "Open the account menu and choose Settings. Search for a setting or open Display to adjust how the text looks. Check the sample as you make changes."
   },
   "helpDisplayControls": {
     "message": "Display controls"
   },
   "helpDisplayControlsBody": {
-    "message": "Choose a theme, text size, translation size, leading, typeface, phonetics mode, and whether to show difficult-word phonetics."
+    "message": "Use Text Size to make the words larger or Translation Size to adjust just the translation. Increase Line Spacing if lines overlap. Under Phonetics, choose how you want to see pronunciation guides."
   },
   "helpAccountTitle": {
     "message": "Managing Your Account"
   },
   "helpAccountBody": {
-    "message": "Use the profile menu to log in, view your level and subscription, open activities, or log out."
+    "message": "Open the account menu and choose Log In. Use the same email as on the website or mobile app. On a shared computer, choose Log Out when you finish."
   },
   "helpProfile": {
     "message": "Profile"
   },
   "helpProfileBody": {
-    "message": "Your profile shows your name, email, learning level, and subscription status. Web-only actions open Language Player."
+    "message": "Select your name or email in the account menu. Set your Level for the language you’re studying and check your plan under Subscription. Choose My Activity to open your watch history on the web."
   },
   "helpDeletion": {
     "message": "Delete account"
   },
   "helpDeletionBody": {
-    "message": "Account deletion requires typing DELETE. Active auto-renewing monthly or annual subscriptions must be cancelled first."
+    "message": "Deleting your account permanently removes your data across devices. Stop any automatic renewal first. To proceed, choose Delete Account, read the warning, type DELETE and choose Delete Account again."
   },
   "aboutDescription": {
     "message": "Learn languages with interactive subtitles, page translation, and instant dictionary lookups."
@@ -925,7 +925,7 @@
     "message": "Language Player elsewhere"
   },
   "helpElsewhereBody": {
-    "message": "Saved words, reviews and your subscription work on the web app, the iOS and Android apps, and in this extension. Where to study has the links to install another one."
+    "message": "Choose Saved Words in the account menu to open your list on the web. Practice the words you bookmark here on the website or in the iOS or Android app. Select Where to study for links to the apps."
   },
   "saveReviewAnywhere": {
     "message": "You can review your saved words on the <web>web</web> or from our <mobile>mobile app</mobile>."
