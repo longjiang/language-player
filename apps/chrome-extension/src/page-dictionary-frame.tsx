@@ -14,7 +14,7 @@ import type { AuthState } from './auth';
 import { AccountModal } from './components/AccountModal';
 import { AboutModal } from './components/AboutModal';
 import DictionaryModal from './components/DictionaryModal';
-import { HelpModal } from './components/HelpModal';
+import { HelpModal, type HelpTopic } from './components/HelpModal';
 import { LanguagePicker } from './components/LanguagePicker';
 import { ProBanner } from './components/ProBanner';
 import { SavedWordsProvider } from './components/SavedWordsProvider';
@@ -81,7 +81,7 @@ interface LineExplanationRequest {
 type ModalPayload =
   | { kind: 'language'; l1Code: string; l2Code: string }
   | { kind: 'settings'; l2Code: string }
-  | { kind: 'help' }
+  | { kind: 'help'; topic?: HelpTopic }
   | { kind: 'about' }
   | { kind: 'login' }
   | { kind: 'dictionary'; token: LemmatizedToken; l1Code: string; l2Code: string; contextText?: string; cueStartTime?: number; cueEndTime?: number; videoContext?: boolean; videoTitle?: string; pageUrl?: string; pageTitle?: string; cachedEntries?: LookupCacheGroup[]; cachedL1Entries?: DictionaryEntry[] }
@@ -368,7 +368,7 @@ function PageDictionaryFrame() {
         : modal?.kind === 'settings'
           ? <SettingsModal open l2Code={modal.l2Code} onOpenChange={(open) => { if (!open) close(); }} onThemeChange={(theme) => { applyTheme(theme); postModalEvent({ action: 'themeChange', theme }); }} />
           : modal?.kind === 'help'
-            ? <HelpModal open onOpenChange={(open) => { if (!open) close(); }} />
+            ? <HelpModal key={modal.topic} open initialTopic={modal.topic} onOpenChange={(open) => { if (!open) close(); }} />
             : modal?.kind === 'about'
               ? <AboutModal open onOpenChange={(open) => { if (!open) close(); }} />
               : modal?.kind === 'login'

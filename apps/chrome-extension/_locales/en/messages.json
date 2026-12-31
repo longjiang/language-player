@@ -530,67 +530,67 @@
     "message": "Watching Videos"
   },
   "helpWatchingBody": {
-    "message": "Start a video and open the Language Player side panel. Choose the language of the captions at the top, then select Subtitles. Click a line beside the words to replay it. Sign in and turn on Translation to see both languages."
+    "message": "Follow a video one line at a time. Start playback and open the side panel with Alt+T if the shortcut is available.\n\nChoose your menu language under {#iSpeak} and the language of the captions under {#iLearning}. Select {#continue} the first time. To switch later, select the {@down}language name at the top and choose {#confirm} after making your changes.\n\nChoose {#subtitles} when it appears. Click a line beside the words to replay it. Sign in and use {#translate} at the bottom to show or hide translations."
   },
   "helpSupportedServices": {
     "message": "Supported services"
   },
   "helpSupportedServicesBody": {
-    "message": "Try YouTube, Netflix, Prime Video or Disney+. Support for Hulu and Max is experimental. If you see no lines, check that the video has captions in your study language. Choose Retry or reload the video page if prompted."
+    "message": "Try YouTube, Netflix, Prime Video or Disney+. Support for Hulu and Max is experimental. If you see no lines, check for captions in your study language. Choose {#retry} or {#refresh} if prompted."
   },
   "helpWordLookup": {
     "message": "Word lookup"
   },
   "helpWordLookupBody": {
-    "message": "Click a word in the transcript to see its meanings. Use the speaker to hear it. Sign in and select the bookmark beside the meaning you want to keep."
+    "message": "Click a word to check its meaning. Choose the {@speaker}speaker to hear it. Sign in and select the {@bookmark}bookmark beside the meaning you want.\n\n## Tips\nScroll to the next lines and give the words and translations a moment to appear. Replay the line to hear your word again."
   },
   "helpReadingTitle": {
     "message": "Reading Web Pages"
   },
   "helpReadingBody": {
-    "message": "Open an article in the language you’re studying. In the side panel, select Page Translation if you see a choice of tabs. Sign in and choose two different languages to see the translation beside the page."
+    "message": "Read a web article with a translation beside it. Open the side panel on the article, sign in and choose two different languages. Select {#pageTranslation} if you see tabs."
   },
   "helpInteractivity": {
     "message": "Read on the original page"
   },
   "helpInteractivityBody": {
-    "message": "Keep the panel open while you read. Scroll through the translation in the panel to see more of it. Close the panel to return to ordinary browsing."
+    "message": "Keep the panel open while you read. Scroll in the panel to see more of the translation. To browse normally again, close the panel with the × at the top."
   },
   "helpPageDictionary": {
     "message": "Popup dictionary"
   },
   "helpPageDictionaryBody": {
-    "message": "Click a word in the original text to open the dictionary on the page. Look in the side panel for the matching passage in translation."
+    "message": "Click a word in the original text. Use the {@bookmark}bookmark beside a definition to save it. If the word is part of a link, choose {#followLink} → in the dictionary to open the link.\n\n## Tips\nIf you see no text, choose {#retry} or try an article where you can select the words. A picture of a page may look like text but have no words you can select."
   },
   "helpSettingsTitle": {
     "message": "Adjusting Settings"
   },
   "helpSettingsBody": {
-    "message": "Open the account menu and choose Settings. Search for a setting or open Display to adjust how the text looks. Check the sample as you make changes."
+    "message": "Make the captions easier to read. Select your initial or the {@user}person at the top, then {#settings}. Search for a setting or choose {#display}. Check the sample as you make changes."
   },
   "helpDisplayControls": {
     "message": "Display controls"
   },
   "helpDisplayControlsBody": {
-    "message": "Use Text Size to make the words larger or Translation Size to adjust just the translation. Increase Line Spacing if lines overlap. Under Phonetics, choose how you want to see pronunciation guides."
+    "message": "Use {#textSize} for the main text and {#translationSize} for the translation. Increase {#leading} if lines overlap.\n\nUnder {#phonetics}, choose {#above} to keep the original spelling, {#replace} to see the pronunciation instead or {#off} to hide it. When guides are on, choose {#allWords} or {#hardWords}.\n\n## Tips\nClose and reopen the panel to use the same settings with a different video."
   },
   "helpAccountTitle": {
     "message": "Managing Your Account"
   },
   "helpAccountBody": {
-    "message": "Open the account menu and choose Log In. Use the same email as on the website or mobile app. On a shared computer, choose Log Out when you finish."
+    "message": "Select the {@user}person at the top and choose {#login}. Use the same email as on the web or in the app. Choose {#forgotPassword} to reset your password on the website. To sign out, select your initial and choose {#logout}."
   },
   "helpProfile": {
     "message": "Profile"
   },
   "helpProfileBody": {
-    "message": "Select your name or email in the account menu. Set your Level for the language you’re studying and check your plan under Subscription. Choose My Activity to open your watch history on the web."
+    "message": "Select your initial, then your name or email. Choose your {#learningLevel} for the language you’re studying. Check your plan under {#subscription}. Choose {#myActivities} to open your watch history on the web."
   },
   "helpDeletion": {
     "message": "Delete account"
   },
   "helpDeletionBody": {
-    "message": "Deleting your account permanently removes your data across devices. Stop any automatic renewal first. To proceed, choose Delete Account, read the warning, type DELETE and choose Delete Account again."
+    "message": "Deleting your account permanently removes your data across devices. Stop any automatic renewal first. Choose {#deleteAccount}, read the warning, type {#deleteConfirmation} and choose {#deleteAccount} again.\n\n## Tips\nOn a shared computer, use {#logout} to leave your account without deleting it."
   },
   "aboutDescription": {
     "message": "Learn languages with interactive subtitles, page translation, and instant dictionary lookups."
@@ -925,7 +925,7 @@
     "message": "Language Player elsewhere"
   },
   "helpElsewhereBody": {
-    "message": "Choose Saved Words in the account menu to open your list on the web. Practice the words you bookmark here on the website or in the iOS or Android app. Select Where to study for links to the apps."
+    "message": "Take your vocabulary with you. Sign in and select your initial at the top. Choose {#savedWords} to see your list on the web.\n\n## Tips\nSelect {#whereToStudy} for links to the apps. Use the same account and study language to practice the words you saved here."
   },
   "saveReviewAnywhere": {
     "message": "You can review your saved words on the <web>web</web> or from our <mobile>mobile app</mobile>."

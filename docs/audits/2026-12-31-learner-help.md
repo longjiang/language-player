@@ -60,6 +60,7 @@ subscription checks and language restrictions are unchanged.
 | Web `about`, app About, account menu | Keep existing About links and user-menu Support. No duplicate Docs row. | Directory and Support |
 | `support`, `docs`, web `docs/[...slug]`, app Docs article parameter | Keep existing directory, search, article list, feedback and Ask AI where offered. No self-link. | Selected article |
 | Web `design`, `tokenizer`, app `design-workbench`, `tokenizer-test`, `tokenizer-language-card`, `pdf-spike` | Development tools or supporting code outside learner navigation | — |
+| Extension first language selection and unavailable page | First-run Docs button or local reader from the account menu while the page cannot host the dialog | Watching Videos includes language setup |
 | Extension side panel, watching and reading | Existing account menu → Docs. Start with the active panel’s topic. | Watching Videos or Reading Web Pages |
 | Extension settings, profile, sign-in and other platforms | Keep the searchable topic list in Docs and existing feedback and app links. | Adjusting Settings, Managing Your Account, Language Player elsewhere |
 
@@ -86,6 +87,15 @@ subscription checks and language restrictions are unchanged.
   this branch’s Metro, Chinese interface and Spanish study. Dashboard opened
   the missing article in English. The hamburger → Explore → help opened the
   existing Chinese guide. Retested safe area placement and Close on the phone.
+- The unpacked extension ran in a temporary offline Chromium profile. Opened
+  the built side-panel page, selected Docs before setup, chose a language
+  pair, and opened Docs from the signed-out menu. Checked the five topics
+  at 365 and 1080 pixels, search by a visible control, Escape and Close.
+  A local article fixture received the Reading and Watching topic messages
+  through the extension’s page bridge. The matching guide opened each time.
+  Verified that the frame exposes the dialog while visible and hides it
+  after Close. No live provider, translation service or signed-in extension
+  account was used.
 - Component and source checks cover the other rows. Tests render all English
   guides on web and through native Markdown with iOS and Android host shims.
   Tests check article paths, existing translations, localized links, icons,
@@ -94,6 +104,15 @@ subscription checks and language restrictions are unchanged.
   screen readers, cold airplane-mode startup and every language, subscription
   and sign-in combination remain unverified on devices. No purchases,
   deletion, form submissions or changes to account preferences were tested.
+
+## Consistency checks
+
+The English source has 631 UI references (342 distinct keys), 411 inline
+icon references (135 identifiers) and 142 links to existing guides. All
+141 original links remain. The extension’s 12 English body messages use
+34 label references and six inline icons. Compared to the starting commit,
+all 17 other catalogs on each platform, all embedded non-English sections,
+the policy source, its English JSON entry and its 19 embedded copies match.
 
 ## Decisions and follow-up
 
@@ -104,6 +123,12 @@ SPEC-156 remains in force. SPEC-052, SPEC-069, SPEC-083, SPEC-129 and
 ADR-0060 informed responsive menus, paths, Markdown, HSK and route eligibility.
 SPEC-086, SPEC-135 and ARCH-019 cover the extension. No new service, stored
 preference or architecture decision was needed.
+
+The iOS signed-out menu requests `person.crop.circle.badge.check`, which
+the installed symbol definitions do not include. The guide keeps the Log In
+label. The physical checks were signed in, so the icon on that row still
+needs confirmation. No substitute symbol was introduced. Android text-only
+menu actions likewise retain the visible label.
 
 The 17 existing non-English catalogs each have 23 entries at this baseline.
 Keep their approved text and use English for missing paths until translation

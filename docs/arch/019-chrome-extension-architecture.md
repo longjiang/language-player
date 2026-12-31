@@ -1437,3 +1437,18 @@ gap register, acceptance criteria and commit history; this is the as-built.
 ## Watch access migration (ADR-0067)
 
 The extension receives platform cues locally. The transcript panel limits translation, prefetch and rendering to the first ten until a verified Pro result. Account changes invalidate pending plan checks and translation batches. The upgrade banner requires a confirmed free or guest result and a longer track. Generic page translation stays independent. This client-side cap cannot provide Flask verification of third-party cue order.
+
+### Contextual Docs (SPEC-162)
+
+The first-run top bar opens the bundled help reader before a language pair
+exists. After setup the account menu opens the same reader. The side panel
+passes only a topic id to the existing help dialog in the page frame.
+Page Translation selects Reading Web Pages. Subtitles selects Watching Videos.
+If the tab needs refreshing or has no resolved mode, the side panel hosts the
+reader itself. Search includes headings, descriptions and resolved controls.
+
+Use the flat Chrome message keys in `{#key}` and the extension’s own local
+icons in `{@name}` within English help bodies. The renderer accepts a small
+list of controls and never interprets HTML. Existing plain messages still
+work. A final Tips heading and its text live in the same message as the
+last section. No remote article fetch or website account is required.

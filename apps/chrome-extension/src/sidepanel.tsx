@@ -19,6 +19,7 @@ import { TranscriptAppInner, type DictionaryModalRequest, type LineExplanationRe
 import { PageTranslationPanel } from './components/PageTranslationPanel';
 import { LanguagePicker, LanguageSetupGate } from './components/LanguagePicker';
 import { browserSuggestedL1, hasChosenLanguagePair, isSupportedL1 } from './language-pair';
+import { HelpModal, type HelpTopic } from './components/HelpModal';
 import { UserMenu } from './components/UserMenu';
 import { Button } from './components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './components/ui/tabs';
@@ -35,7 +36,7 @@ type SubtitleStatus = 'idle' | 'detecting' | 'ready' | 'empty' | 'error';
 type PageModal =
   | { kind: 'language'; l1Code: string; l2Code: string }
   | { kind: 'settings'; l2Code: string }
-  | { kind: 'help' }
+  | { kind: 'help'; topic: HelpTopic }
   | { kind: 'about' }
   | { kind: 'login' }
   | ({ kind: 'dictionary' } & DictionaryModalRequest)
@@ -161,6 +162,7 @@ function SidePanelApp() {
   }, []);
   const [theme, setTheme] = useState<Theme>('system');
   const [subtitleRequesting, setSubtitleRequesting] = useState(false);
+  const [panelHelp, setPanelHelp] = useState<HelpTopic | null>(null);
   const [languagePickerOpen, setLanguagePickerOpen] = useState(false);
   /** True while we're still resolving the active tab's mode (video/page) so the
    *  panel shows a clear loading state instead of a blank/empty surface. */
@@ -743,6 +745,11 @@ function SidePanelApp() {
   // which are both useless there and read as contradictory (the learner is
   // being told to refresh and to retry at the same time).
   const refreshOnly = reloadHintShown;
+  const openHelp = () => {
+    const topic = activeTab === 'page-translation' ? 'reading' : 'watching';
+    if (refreshOnly || mode === null) setPanelHelp(topic);
+    else openPageModal({ kind: 'help', topic });
+  };
   // Mode still resolving right after the language gate: show the loading state
   // alone; the tab bar appears once we know which tabs are meaningful.
   const resolvingOnly = languageReady && !refreshOnly && panelLoading && mode === null && !panelError;
@@ -995,11 +1002,14 @@ function SidePanelApp() {
           {needsLanguageSetup === false && (
             <UserMenu
               onSettings={() => openPageModal({ kind: 'settings', l2Code: currentL2Code })}
-              onHelp={() => openPageModal({ kind: 'help' })}
+              onHelp={openHelp}
               onAbout={() => openPageModal({ kind: 'about' })}
               onLogin={() => openPageModal({ kind: 'login' })}
               onAccount={(auth) => openPageModal({ kind: 'account', auth, l1Code, l2Code: currentL2Code })}
             />
+          )}
+          {needsLanguageSetup === true && (
+            <Button variant="ghost" size="sm" onClick={() => setPanelHelp('watching')}>{t('help')}</Button>
           )}
           <Button variant="ghost" size="icon" aria-label={t('closePanel')} onClick={closePanel}>
             <span aria-hidden="true">×</span>
@@ -1070,6 +1080,7 @@ function SidePanelApp() {
       </Tabs>
       )}
 
+      {panelHelp && <HelpModal open initialTopic={panelHelp} onOpenChange={open => { if (!open) setPanelHelp(null); }} />}
       <LanguagePicker
         open={languagePickerOpen}
         l1Code={l1Code}

@@ -8,7 +8,7 @@
  */
 
 import { markLpvInjected, isLpvInjected } from './injection-marker';
-import { log } from './i18n';
+import { log, t } from './i18n';
 
 const MESSAGE_SOURCE = 'language-player-page-dictionary';
 const FRAME_ID = 'lpv-page-dictionary-frame';
@@ -23,6 +23,7 @@ let frameReady = false;
 
 function setFrameInteractive(interactive: boolean) {
   if (!frame) return;
+  frame.setAttribute('aria-hidden', String(!interactive));
   frame.style.setProperty('pointer-events', interactive ? 'auto' : 'none', 'important');
   frame.style.setProperty('visibility', interactive ? 'visible' : 'hidden', 'important');
 }
@@ -36,7 +37,9 @@ function ensureFrame() {
   if (frame) return frame;
   frame = document.createElement('iframe');
   frame.id = FRAME_ID;
-  frame.title = 'Language Player dictionary';
+  // This frame also hosts Docs, Settings and account dialogs. Each dialog
+  // announces its own localized heading inside the app frame.
+  frame.title = t('appName');
   frame.src = frameUrl;
   frame.setAttribute('aria-hidden', 'true');
   frame.style.cssText = [

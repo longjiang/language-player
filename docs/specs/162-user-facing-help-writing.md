@@ -159,3 +159,17 @@ Before treating an article audit as complete:
 - Keep the separately published privacy policy unchanged. Extension help
   uses its own message keys and local icons. Do not regenerate other languages
   as part of an English pass.
+
+### Extension entry and labels
+
+Keep the extension’s five bundled topics (SPEC-086 §5). Open Docs to the
+topic for the active tab. Offer the same local reader during first-run
+language setup and when a page must be refreshed before it can host a
+dialog. The first-run entry must work without an account or a language
+pair. Do not send browsing context to a help service.
+
+Extension message bodies use `{#flatKey}` for a visible control, `{@name}`
+for an adjacent local icon and a final `## Tips` section. Use a fixed list
+of allowed keys and icons. Chrome reserves dollar signs for substitutions.
+Render existing plain-text messages as written. The English pass does not
+rewrite the other locale files.
