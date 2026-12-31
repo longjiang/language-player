@@ -4,7 +4,7 @@ Use the extension in Chrome on your computer to look up words while you watch a 
 
 ## Follow a video
 
-1. Start a video on {$option.youtube}, Netflix, Prime Video or Disney+. Open the extension’s side panel with **Alt+T** if that shortcut is available.
+1. Start a video on {$option.youtube}, Netflix, Prime Video or Disney+. Open the extension’s side panel with **Option+T** on macOS or **Alt+T** on Windows, Linux and ChromeOS. The alternate shortcut is **Command+Shift+Y** on macOS or **Ctrl+Shift+Y** on the other systems. If neither works, check or change your shortcuts at `chrome://extensions/shortcuts`.
 2. Use the **{@down}language selector** at the top. Choose the language you speak and the language of the captions you want to study.
 3. Choose **{$label.subtitles}**. Click a line away from the words to replay it. Click a word to see its meaning and hear it.
 4. To compare the two languages, sign in and turn on **{$action.translation}** at the bottom of the panel.

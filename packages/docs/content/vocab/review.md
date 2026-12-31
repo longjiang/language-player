@@ -34,7 +34,7 @@ Open **{@settings}{$title.settings}** and choose **{@review-settings}{$title.rev
 
 ## Keyboard shortcuts
 
-On the web, outside a text box, **Space** or **Enter** reveals the answer. Once it’s visible, the same key accepts the suggested rating, or **{$review.good}** if there’s no suggestion. Use **1**, **2**, **3** or **4** for **{$review.again}**, **{$review.hard}**, **{$review.good}** or **{$review.easy}**. Press **Ctrl+Z** or **Command+Z** to undo.
+On the web, outside a text box, **Space** or **Enter** (**Return** on Mac keyboards) reveals the answer. Once it’s visible, the same key accepts the suggested rating, or **{$review.good}** if there’s no suggestion. Use **1**, **2**, **3** or **4** for **{$review.again}**, **{$review.hard}**, **{$review.good}** or **{$review.easy}**. To undo, press **Command+Z** on macOS or **Ctrl+Z** on Windows, Linux and ChromeOS.
 
 ## Tips
 

@@ -530,7 +530,7 @@
     "message": "Watching Videos"
   },
   "helpWatchingBody": {
-    "message": "Follow a video one line at a time. Start playback and open the side panel with Alt+T if the shortcut is available.\n\nChoose your menu language under {#iSpeak} and the language of the captions under {#iLearning}. Select {#continue} the first time. To switch later, select the {@down}language name at the top and choose {#confirm} after making your changes.\n\nChoose {#subtitles} when it appears. Click a line beside the words to replay it. Sign in and use {#translate} at the bottom to show or hide translations."
+    "message": "Follow a video one line at a time. Start playback and open the side panel with Option+T on macOS or Alt+T on Windows, Linux and ChromeOS. Alternatively, use Command+Shift+Y on macOS or Ctrl+Shift+Y on the other systems. Check or change your shortcuts at chrome://extensions/shortcuts.\n\nChoose your menu language under {#iSpeak} and the language of the captions under {#iLearning}. Select {#continue} the first time. To switch later, select the {@down}language name at the top and choose {#confirm} after making your changes.\n\nChoose {#subtitles} when it appears. Click a line beside the words to replay it. Sign in and use {#translate} at the bottom to show or hide translations."
   },
   "helpSupportedServices": {
     "message": "Supported services"

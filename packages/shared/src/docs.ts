@@ -195,7 +195,7 @@ Use the extension in Chrome on your computer to look up words while you watch a 
 
 ## Follow a video
 
-1. Start a video on YouTube, Netflix, Prime Video or Disney+. Open the extension’s side panel with **Alt+T** if that shortcut is available.
+1. Start a video on YouTube, Netflix, Prime Video or Disney+. Open the extension’s side panel with **Option+T** on macOS or **Alt+T** on Windows, Linux and ChromeOS. The alternate shortcut is **Command+Shift+Y** on macOS or **Ctrl+Shift+Y** on the other systems. If neither works, check or change your shortcuts at \`chrome://extensions/shortcuts\`.
 2. Use the **{@down}language selector** at the top. Choose the language you speak and the language of the captions you want to study.
 3. Choose **Subtitles**. Click a line away from the words to replay it. Click a word to see its meaning and hear it.
 4. To compare the two languages, sign in and turn on **Translation** at the bottom of the panel.
@@ -1099,7 +1099,7 @@ Open **{@settings}Settings** and choose **{@review-settings}Review**. **New card
 
 ## Keyboard shortcuts
 
-On the web, outside a text box, **Space** or **Enter** reveals the answer. Once it’s visible, the same key accepts the suggested rating, or **Good** if there’s no suggestion. Use **1**, **2**, **3** or **4** for **Again**, **Hard**, **Good** or **Easy**. Press **Ctrl+Z** or **Command+Z** to undo.
+On the web, outside a text box, **Space** or **Enter** (**Return** on Mac keyboards) reveals the answer. Once it’s visible, the same key accepts the suggested rating, or **Good** if there’s no suggestion. Use **1**, **2**, **3** or **4** for **Again**, **Hard**, **Good** or **Easy**. To undo, press **Command+Z** on macOS or **Ctrl+Z** on Windows, Linux and ChromeOS.
 
 ## Tips
 
@@ -4422,7 +4422,7 @@ Use the extension in Chrome on your computer to look up words while you watch a 
 
 ## Follow a video
 
-1. Start a video on YouTube, Netflix, Prime Video or Disney+. Open the extension’s side panel with **Alt+T** if that shortcut is available.
+1. Start a video on YouTube, Netflix, Prime Video or Disney+. Open the extension’s side panel with **Option+T** on macOS or **Alt+T** on Windows, Linux and ChromeOS. The alternate shortcut is **Command+Shift+Y** on macOS or **Ctrl+Shift+Y** on the other systems. If neither works, check or change your shortcuts at \`chrome://extensions/shortcuts\`.
 2. Use the **{@down}language selector** at the top. Choose the language you speak and the language of the captions you want to study.
 3. Choose **Subtitles**. Click a line away from the words to replay it. Click a word to see its meaning and hear it.
 4. To compare the two languages, sign in and turn on **Translation** at the bottom of the panel.
@@ -5326,7 +5326,7 @@ Open **{@settings}Settings** and choose **{@review-settings}Review**. **New card
 
 ## Keyboard shortcuts
 
-On the web, outside a text box, **Space** or **Enter** reveals the answer. Once it’s visible, the same key accepts the suggested rating, or **Good** if there’s no suggestion. Use **1**, **2**, **3** or **4** for **Again**, **Hard**, **Good** or **Easy**. Press **Ctrl+Z** or **Command+Z** to undo.
+On the web, outside a text box, **Space** or **Enter** (**Return** on Mac keyboards) reveals the answer. Once it’s visible, the same key accepts the suggested rating, or **Good** if there’s no suggestion. Use **1**, **2**, **3** or **4** for **Again**, **Hard**, **Good** or **Easy**. To undo, press **Command+Z** on macOS or **Ctrl+Z** on Windows, Linux and ChromeOS.
 
 ## Tips
 
