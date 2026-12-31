@@ -46,6 +46,7 @@ export interface ReaderTextBlockProps {
     tokens?: LemmatizedToken[];
     translation?: string;
     isTranslating?: boolean;
+    showSplitGrip?: boolean;
   };
   /** Saved-word context passed to TokenizedText. */
   ctx?: Partial<SavedWordContext>;
@@ -129,6 +130,7 @@ export function ReaderTextBlock({
           translationClass={translationClass(block)}
           translationFontSize={translationFontSizeRem(block, textZoom, tokenizedText.translationSize)}
           translationSplit={translationSplit}
+          showSplitGrip={rctx.showSplitGrip}
           onTranslationSplitChange={onTranslationSplitChange}
           onTranslationSplitCommit={onTranslationSplitCommit}
           sideBySideBreakpoint="md"

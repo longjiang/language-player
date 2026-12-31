@@ -2110,6 +2110,7 @@
         "this_year": "Năm nay"
     },
     "reader": {
+        "original_column_width": "Chiều rộng cột văn bản gốc",
         "site_navigation": "Điều hướng trang web"
     },
     "reader_voice": {

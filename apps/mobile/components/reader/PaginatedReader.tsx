@@ -82,10 +82,6 @@ interface PaginatedReaderProps {
    *  opens the dictionary popup with the selected text (SPEC-084 Task 6,
    *  web SPEC-033 parity). */
   selectionDictionary?: boolean;
-  /** Hide the text|translation split handle's visible grip while keeping it
-   *  draggable (EPUB reader — the affordance is hidden until we design a
-   *  discoverable way to surface it). Default false (visible grip). */
-  hideSplitHandle?: boolean;
   /** Show L1 translation below each body block. Default false. */
   showTranslation?: boolean;
   /** Called when the translate toggle button is pressed. Parent controls the state. */
@@ -237,7 +233,6 @@ export function PaginatedReader({
   illustratedSourceRevision,
   l2Code, l1Code, showTranslation = false, onToggleTranslation,
   showTextActions = false, translationSideBySide = false, scrollMode = false, t,
-  hideSplitHandle = false,
   selectionDictionary = false,
   firstLineIndent = false,
   debugFontFamily,
@@ -970,7 +965,7 @@ export function PaginatedReader({
       <View className="flex-1">
         <View style={{ paddingLeft: readerPad.left, paddingRight: readerPad.right }}>
           {blocks.map((block, bi) =>
-              renderBlock(block, bi, blocks, blocks, tokenCache, blockTranslations, isTranslating, showTranslation, l2Code, l1Code, contentWidth, showTextActions, onOpenLink, highlight, textScale, zoomRem, translationSideBySide, undefined, false, translationFactor, appliedSplit, onSplitChange, onSplitCommit, activeSentence, sentenceMapFor, getTokenPressHandler, lineGrids, getLineGridHandler, firstLineIndent, false, undefined, hideSplitHandle, selectionDictionary, translationLeading, phonetics.show, debugFontFamily, debugRubyFontFamily, debugRubyMetrics, maxImageHeight, ctxForBlock?.(blocks.indexOf(block)) ?? ctx, showTextActions ? (offset?: number) => playback.startBlock(String(bi), offset) : undefined, bi === activeSpeechIndex ? activeSpeechRange : undefined),
+              renderBlock(block, bi, blocks, blocks, tokenCache, blockTranslations, isTranslating, showTranslation, l2Code, l1Code, contentWidth, showTextActions, onOpenLink, highlight, textScale, zoomRem, translationSideBySide, undefined, false, translationFactor, appliedSplit, onSplitChange, onSplitCommit, activeSentence, sentenceMapFor, getTokenPressHandler, lineGrids, getLineGridHandler, firstLineIndent, false, undefined, undefined, selectionDictionary, translationLeading, phonetics.show, debugFontFamily, debugRubyFontFamily, debugRubyMetrics, maxImageHeight, ctxForBlock?.(blocks.indexOf(block)) ?? ctx, showTextActions ? (offset?: number) => playback.startBlock(String(bi), offset) : undefined, bi === activeSpeechIndex ? activeSpeechRange : undefined),
           )}
         </View>
         {speechControls}
@@ -1048,7 +1043,7 @@ export function PaginatedReader({
                         contentWidth + the hidden measuring mirror). */}
                     <View style={{ width: contentWidth, alignSelf: 'center' }} onLayout={e => { speechColumnTopRef.current = e.nativeEvent.layout.y; setSpeechColumnHeight(e.nativeEvent.layout.height); }}>
                       {visibleBlocks.map((block, bi) =>
-                        renderBlock(block, bi, blocks, visibleBlocks, tokenCache, blockTranslations, isTranslating, showTranslation, l2Code, l1Code, contentWidth, showTextActions, onOpenLink, highlight, textScale, zoomRem, translationSideBySide, handleBlockLayout, true, translationFactor, appliedSplit, onSplitChange, onSplitCommit, activeSentence, sentenceMapFor, getTokenPressHandler, lineGrids, getLineGridHandler, firstLineIndent, flipping, lazyPagination ? upgradedBlocks : undefined, hideSplitHandle, selectionDictionary, translationLeading, phonetics.show, debugFontFamily, debugRubyFontFamily, debugRubyMetrics, maxImageHeight, ctxForBlock?.(blocks.indexOf(block)) ?? ctx, showTextActions ? (offset?: number) => playback.startBlock(String(bi), offset) : undefined, bi === activeSpeechIndex ? activeSpeechRange : undefined),
+                        renderBlock(block, bi, blocks, visibleBlocks, tokenCache, blockTranslations, isTranslating, showTranslation, l2Code, l1Code, contentWidth, showTextActions, onOpenLink, highlight, textScale, zoomRem, translationSideBySide, handleBlockLayout, true, translationFactor, appliedSplit, onSplitChange, onSplitCommit, activeSentence, sentenceMapFor, getTokenPressHandler, lineGrids, getLineGridHandler, firstLineIndent, flipping, lazyPagination ? upgradedBlocks : undefined, panGesture, selectionDictionary, translationLeading, phonetics.show, debugFontFamily, debugRubyFontFamily, debugRubyMetrics, maxImageHeight, ctxForBlock?.(blocks.indexOf(block)) ?? ctx, showTextActions ? (offset?: number) => playback.startBlock(String(bi), offset) : undefined, bi === activeSpeechIndex ? activeSpeechRange : undefined),
                       )}
                     </View>
                     {speechTail > 0 && <View pointerEvents="none" style={{ height: speechTail }} />}
@@ -1545,7 +1540,7 @@ function renderBlock(
   firstLineIndent = false,
   plainText = false,
   upgradedBlocks?: ReadonlySet<number>,
-  hideSplitHandle = false,
+  pagePan?: ReturnType<typeof Gesture.Pan>,
   selectionDictionary = false,
   translationLeading = 1.625,
   phoneticsShow: string | false = false,
@@ -1787,25 +1782,27 @@ function renderBlock(
     const sideBySide = translationSideBySide && showTranslation;
     // SPEC-082 Task 3: resizable text|translation split. The handle renders
     // between the columns when a change handler is wired (side-by-side active).
+    const rowLeadingPx = Math.round(16 * blockScale * headingFactor * translationLeading);
     const splitHandle = sideBySide && onSplitChange ? (
       <TranslationSplitHandle
         ratio={translationSplit}
         direction={isRtlTokenLanguage(l2Code) ? 'rtl' : 'ltr'}
-        rowWidth={Math.max(1, contentWidth - (showTextActions ? ACTION_TRIGGER_SIZE_PX + 4 : 0) - Math.round(16 * blockScale * headingFactor * translationLeading) - (type === 'blockquote' ? 14 : 0))}
+        rowWidth={Math.max(1, contentWidth - (showTextActions ? ACTION_TRIGGER_SIZE_PX + 4 : 0) - rowLeadingPx - (type === 'blockquote' ? 14 : 0))}
         onChange={onSplitChange}
         onCommit={onSplitCommit}
-        hidden={hideSplitHandle}
+        gap={rowLeadingPx}
+        showGrip={localIdx === 0}
+        pagePan={pagePan}
       />
     ) : null;
     const l2Style = { flex: translationSplit } as const;
     const trStyle = { flex: 1 - translationSplit, direction: isRtlTokenLanguage(l1Code) ? 'rtl' : 'ltr' } as const;
     // Reader layout rule: the side-by-side gap equals this row's text leading
     // (the row's own rendered line-height). With the split handle between the
-    // columns (16px bar with −4px margins → 8px net inside the row gaps), the
+    // columns (8px net inside the row gaps), the
     // visible text|translation distance is 2×gap + 8, so solve the gap for
     // that distance to equal the leading. Without a handle the gap is the
     // leading directly.
-    const rowLeadingPx = Math.round(16 * blockScale * headingFactor * translationLeading);
     const sideGap = splitHandle ? Math.max(0, (rowLeadingPx - 8) / 2) : rowLeadingPx;
 
     switch (type) {

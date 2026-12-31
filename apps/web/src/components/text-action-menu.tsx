@@ -103,6 +103,7 @@ interface TextActionMenuProps {
    *  with `onTranslationSplitChange`, renders the draggable splitter handle on
    *  wide screens (readers only); otherwise uses the default 3:2 split. */
   translationSplit?: number;
+  showSplitGrip?: boolean;
   /** Called with a new L2-column fraction while the splitter is dragged. */
   onTranslationSplitChange?: (ratio: number) => void;
   /** Called ONCE with the final fraction when a splitter drag ends. */
@@ -138,6 +139,7 @@ export function TextActionMenu({
   reserveTranslationColumn = false,
   translationAligned = null,
   translationSplit,
+  showSplitGrip,
   onTranslationSplitChange,
   onTranslationSplitCommit,
   sideBySideBreakpoint = 'lg',
@@ -311,6 +313,8 @@ export function TextActionMenu({
         {resizable && hasSideColumn && !translationBelow && (
           <TranslationSplitHandle
             ratio={translationSplit!}
+            showGrip={showSplitGrip}
+            gap={sideBySideGapPx}
             direction={sourceDir}
             onChange={onTranslationSplitChange!}
             onCommit={onTranslationSplitCommit}

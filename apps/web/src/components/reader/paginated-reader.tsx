@@ -398,7 +398,7 @@ export function PaginatedReader({
     if (disableKeyboardPaging || speechSettingsOpen) return;
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
-      if (target?.closest?.('input, textarea, select, [contenteditable="true"]')) return;
+      if (target?.closest?.('input, textarea, select, [contenteditable="true"], [data-reader-translation-divider]')) return;
       if (e.key === 'ArrowLeft' || e.key === 'ArrowUp' || e.key === 'PageUp') prevPage();
       if (e.key === 'ArrowRight' || e.key === 'ArrowDown' || e.key === 'PageDown') {
         e.preventDefault();
@@ -419,7 +419,7 @@ export function PaginatedReader({
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== ' ') return;
       const target = e.target as HTMLElement | null;
-      if (target?.closest?.('input, textarea, select, [contenteditable="true"]')) return;
+      if (target?.closest?.('input, textarea, select, [contenteditable="true"], [data-reader-translation-divider]')) return;
       const vp = pager.viewportRef.current;
       if (!vp) return;
       e.preventDefault();
@@ -815,6 +815,7 @@ export function PaginatedReader({
 
   const dir = l2.direction === 'rtl' ? 'rtl' : 'ltr';
 
+  const firstText = pager.pageBlocks.findIndex(item => item.kind === 'text');
   return (
     <div
       ref={tapSurfaceRef}
@@ -856,6 +857,7 @@ export function PaginatedReader({
               } : null;
               return <ReaderPlaybackBlockContext.Provider key={item.key} value={value}>
               {renderBlock(item, {
+                showSplitGrip: index === firstText,
                 tokens: pager.tokenCache[item.key],
                 translation: showTranslation ? pager.blockTranslations[item.key] : undefined,
                 isTranslating: pager.isTranslating && !pager.blockTranslations[item.key],

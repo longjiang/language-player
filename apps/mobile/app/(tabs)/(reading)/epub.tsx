@@ -1177,7 +1177,6 @@ export default function EpubReaderScreen() {
           }}
           showTextActions
           translationSideBySide={isMd}
-          hideSplitHandle
           selectionDictionary
           firstLineIndent
           onOpenLink={handleOpenLink}

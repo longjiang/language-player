@@ -2089,6 +2089,7 @@
         "this_year": "今年"
     },
     "reader": {
+        "original_column_width": "原文栏宽度",
         "site_navigation": "站点导航"
     },
     "reader_voice": {

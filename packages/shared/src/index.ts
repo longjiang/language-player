@@ -68,3 +68,4 @@ export * from './support-feedback';
 export * from './study-time';
 
 export * from './study-time-presentation';
+export * from './reader-split';

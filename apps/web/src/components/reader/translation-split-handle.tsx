@@ -1,6 +1,8 @@
 'use client';
 
-import { useRef, useState, type PointerEvent, type MouseEvent } from 'react';
+import { useRef, useState, type KeyboardEvent, type PointerEvent, type MouseEvent } from 'react';
+import { readerSplitTarget, stepReaderSplit } from '@langplayer/shared';
+import { useT } from '@/hooks/use-t';
 
 /**
  * Draggable vertical handle for the readers' text|translation splitter.
@@ -14,13 +16,13 @@ import { useRef, useState, type PointerEvent, type MouseEvent } from 'react';
  * Its sign follows the L2 direction, so grabbing the gutter does not jump and
  * subsequent movement tracks the pointer without accumulated deltas.
  *
- * The handle is deliberately slim and neutral — a faint highlight on hover /
- * drag plus a col-resize cursor — so per-block rows stay visually quiet until
- * the user interacts. Pointer capture keeps the drag tracking even when the
- * pointer leaves the small hit area.
+ * Only the first text row shows a grip and exposes the shared setting to
+ * assistive technology. Every row still accepts a drag.
  */
 export function TranslationSplitHandle({
   ratio,
+  showGrip = true,
+  gap = 24,
   direction = 'ltr',
   onChange,
   onCommit,
@@ -31,6 +33,8 @@ export function TranslationSplitHandle({
   direction?: 'ltr' | 'rtl';
   /** Current L2 fraction, 0–1. */
   ratio: number;
+  showGrip?: boolean;
+  gap?: number;
   /** Called with a new L2 fraction on each pointer move. */
   onChange: (ratio: number) => void;
   /** Called ONCE with the final fraction when the drag ends. */
@@ -40,10 +44,32 @@ export function TranslationSplitHandle({
   max?: number;
   className?: string;
 }) {
+  const t = useT();
+  const label = t('reader.original_column_width');
+  const { width, margin } = readerSplitTarget(gap);
   const [active, setActive] = useState(false);
   const dragRef = useRef<{ id: number; x: number; start: number; width: number; latest: number } | null>(null);
 
   const clamp = (r: number) => Math.min(max, Math.max(min, r));
+
+  const adjust = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.altKey || e.metaKey || e.ctrlKey || dragRef.current) return;
+    let next: number;
+    switch (e.key) {
+      case 'Home': next = min; break;
+      case 'End': next = max; break;
+      case 'ArrowLeft':
+      case 'ArrowRight':
+        next = stepReaderSplit(ratio, (e.key === 'ArrowRight') !== (direction === 'rtl'), min, max);
+        break;
+      default: return;
+    }
+    e.preventDefault();
+    e.stopPropagation();
+    if (next === ratio) return;
+    onChange(next);
+    onCommit?.(next);
+  };
 
   const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
     if (dragRef.current || (e.pointerType === 'mouse' && e.button !== 0)) return;
@@ -79,7 +105,7 @@ export function TranslationSplitHandle({
     if (e.currentTarget.hasPointerCapture(e.pointerId)) {
       e.currentTarget.releasePointerCapture(e.pointerId);
     }
-    onCommit?.(drag.latest);
+    if (drag.latest !== drag.start) onCommit?.(drag.latest);
   };
 
   const onPointerUp = (e: PointerEvent<HTMLDivElement>) => stop(e);
@@ -90,9 +116,19 @@ export function TranslationSplitHandle({
   return (
     <div
       data-reader-translation-divider
-      role="separator"
-      aria-label="Language text and translation divider"
-      className={`group/divider relative hidden md:block self-stretch w-4 -mx-1 flex-none cursor-col-resize select-none touch-none transition-colors  ${className}`}
+      role={showGrip ? 'separator' : undefined}
+      aria-hidden={!showGrip || undefined}
+      aria-label={showGrip ? label : undefined}
+      aria-orientation={showGrip ? 'vertical' : undefined}
+      aria-valuemin={showGrip ? Math.round(min * 100) : undefined}
+      aria-valuemax={showGrip ? Math.round(max * 100) : undefined}
+      aria-valuenow={showGrip ? Math.round(ratio * 100) : undefined}
+      aria-valuetext={showGrip ? `${Math.round(ratio * 100)}%` : undefined}
+      title={label}
+      tabIndex={showGrip ? 0 : undefined}
+      onKeyDown={showGrip ? adjust : undefined}
+      style={{ width, marginInline: margin }}
+      className={`group/divider relative hidden md:block self-stretch flex-none cursor-col-resize select-none touch-none rounded-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring ${className}`}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
@@ -101,9 +137,16 @@ export function TranslationSplitHandle({
       onContextMenu={preventClickDefault}
     >
       <span
-        className={`pointer-events-none absolute inset-y-0 left-1 right-1 rounded-sm transition-colors ${active ? 'bg-primary/40' : 'group-hover/divider:bg-primary/20'}`}
+        className={`pointer-events-none absolute inset-y-0 left-1/2 w-0.5 -translate-x-1/2 rounded-full ${active ? 'bg-primary' : 'group-hover/divider:bg-primary/40 group-focus-visible/divider:bg-primary/40'}`}
         aria-hidden="true"
       />
+      {showGrip && (
+        <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 flex h-full max-h-11 items-center justify-center">
+          <span className={`grid grid-cols-2 gap-0.5 rounded-full px-[3px] py-1 ${active ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground group-hover/divider:text-primary group-focus-visible/divider:text-primary'}`}>
+            {[0, 1, 2, 3, 4, 5].map(dot => <span key={dot} className="size-[3px] rounded-full bg-current" />)}
+          </span>
+        </span>
+      )}
     </div>
   );
 }

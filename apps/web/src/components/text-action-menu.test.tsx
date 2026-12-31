@@ -5,6 +5,7 @@ import type { ReaderSpeechCallbacks } from '@langplayer/utils';
 import { TextActionMenu } from './text-action-menu';
 
 const mocks = vi.hoisted(() => ({ speak: vi.fn(), stop: vi.fn(), cancel: vi.fn(), pause: vi.fn(() => true), resume: vi.fn(() => true) }));
+vi.mock('next-intl', () => ({ useLocale: () => 'en' }));
 vi.mock('@/hooks/use-t', () => ({ useT: () => (key: string) => key }));
 vi.mock('@/providers/language-provider', () => ({ useLanguage: () => ({ l1: { code: 'en' }, l2: { code: 'es' } }) }));
 vi.mock('@/providers/settings-provider', () => ({ useSettingsContext: () => ({ getL2: () => ({ display: { translation: true } }), tokenizedText: { zoom: 0, leading: 1.5, translationSize: .75 } }) }));

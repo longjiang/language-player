@@ -2110,6 +2110,7 @@
         "this_year": "Ten rok"
     },
     "reader": {
+        "original_column_width": "Szerokość kolumny tekstu oryginalnego",
         "site_navigation": "Nawigacja witryny"
     },
     "reader_voice": {

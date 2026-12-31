@@ -2110,6 +2110,7 @@
         "this_year": "今年"
     },
     "reader": {
+        "original_column_width": "原文の列幅",
         "site_navigation": "サイトナビゲーション"
     },
     "reader_voice": {

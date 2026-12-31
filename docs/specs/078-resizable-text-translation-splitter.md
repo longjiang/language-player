@@ -13,7 +13,7 @@
 
 ## 1. Overview
 
-On wide screens (≥ `lg`) the readers render the tokenized L2 text and its L1 translation **side-by-side** in a fixed 3:2 split (`flex-[3]` L2, `flex-[2]` translation). This spec replaces that hard-coded split with a **draggable gutter** between the two columns. The user drags the boundary to give more or less horizontal room to the L2 text or the translation; the chosen ratio is persisted and shared across all three web readers.
+On wide screens and portrait tablets (≥ `md`) the readers render the tokenized L2 text and its L1 translation **side-by-side** in a fixed 3:2 split (`flex-[3]` L2, `flex-[2]` translation). This spec replaces that hard-coded split with a **draggable gutter** between the two columns. The user drags the boundary to give more or less horizontal room to the L2 text or the translation; the chosen ratio is persisted and shared across all three web readers.
 
 ## 2. User Stories
 
@@ -41,9 +41,11 @@ translationSplit: number; // 0–1, fraction of the row given to the L2 column
 
 ### 4.2 The handle
 
-New component `apps/web/src/components/reader/translation-split-handle.tsx`:
-- Renders a slim (~16px) vertical gutter at the L2|translation boundary: `cursor-col-resize`, a faint highlight on hover/drag, `touch-none`, `select-none`.
-- Sits **only** in the `lg:flex-row` (side-by-side) row — hidden when the columns stack below `lg`.
+Web and native Text View (2026-12-31, SPEC-087 §4)
+
+- Put a single six-dot grip near the top of the first text row. Skip leading images and other non-text blocks. Use semantic colors in both themes, with a distinct active state and visible keyboard focus. The continuous line stays hidden until interaction.
+- All rows accept a drag across the available gap, up to 44 px or pt wide. Keep the original net 8-unit flex footprint, preserve the leading-based spacing, and never cover adjacent text to enlarge the target. No handles when stacked, translation is disabled, or in the hidden measurement copy.
+- Expose one localized control reporting the original text width as a percentage. On web, Left/Right move the separator physically (reverse the fraction in RTL), Home/End set the minimum/maximum. Native increment/decrement adjust the source share. Use five percentage points per step and commit once per change. A tap alone leaves the setting and chrome alone.
 - On pointer capture, reports ratio deltas anchored to the containing row's measured width, clamped to `[0.3, 0.7]` so neither column can collapse away.
 - A pointer gesture beginning on the divider belongs exclusively to resizing (including touch on Mobile Safari); the enclosing paginated reader must not capture it, translate the page, or toggle immersive controls. Ordinary swipes beginning on page text still turn pages.
 - Reports **on move** (`onChange`) for live feedback and **once on release** (`onCommit`) for persistence.
@@ -71,7 +73,7 @@ Both reader panels (`ReaderPanel` and `EpubReaderPanel`) keep a **local `liveSpl
 
 ## 6. Edge Cases
 
-- **Below `lg`**: columns stack; the handle is `hidden`, and there is nothing to drag — the saved ratio still applies next time the viewport is wide.
+- **Below `md`**: columns stack; the handle is `hidden`, and there is nothing to drag — the saved ratio still applies next time the viewport is wide.
 - **Translation off**: no translation column renders, so no handle (they're gated on `hasTranslation`).
 - **Clamping**: ratio clamps to `[0.3, 0.7]` so the L2 column or translation can never be squeezed to nothing.
 - **Measuring mirror**: the pagination mirror (`renderMeasureBlock`) still estimates the translation skeleton at the default split; pagination after a committed split re-measures once via `measureNonce`. The live drag does not re-paginate per pixel.

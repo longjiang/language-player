@@ -47,6 +47,7 @@ export type ReaderPageItem =
 
 /** Per-block render context handed to `renderBlock` by PaginatedReader. */
 export interface BlockRenderCtx {
+  showSplitGrip?: boolean;
   tokens: LemmatizedToken[] | undefined;
   translation: string | undefined;
   isTranslating: boolean;
