@@ -1,5 +1,6 @@
 'use client';
 
+import { ContextHelp } from '@/components/docs/context-help';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -9,7 +10,7 @@ import { useLocale } from 'next-intl';
 import { useTheme } from 'next-themes';
 import { useLocaleSwitcher } from '@/providers/locale-provider';
 import { launchHomepageEnabled, LANDING_LOCALE_COOKIE } from '@/lib/launch-homepage-enabled';
-import { SUPPORTED_L1S, SUPPORTED_L2S, nativeLanguageName } from '@langplayer/shared';
+import { contextHelp, SUPPORTED_L1S, SUPPORTED_L2S, nativeLanguageName } from '@langplayer/shared';
 import { useT } from '@/hooks/use-t';
 import { Logo } from '@/components/ui/logo';
 import { feedback, focusRing } from '@/components/ui/presentation';
@@ -74,6 +75,7 @@ export function PublicHeader() {
           </nav>
         )}
         <div className="flex-1" />
+        <ContextHelp article={pathname === '/' && !landing ? 'getting-started' : contextHelp(segments)} />
         {landing && (
           <>
             <button type="button" aria-label={t('label.theme')} title={t('label.theme')} onClick={() => setTheme(document.documentElement.classList.contains('dark') ? 'light' : 'dark')}

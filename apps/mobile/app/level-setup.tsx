@@ -5,6 +5,7 @@
  * both ask one question and offer the test as the escape hatch.
  */
 
+import { ScreenHelp } from '@/components/docs/ContextHelp';
 import React, { useEffect, useState } from 'react';
 import { View, Text } from 'react-native';
 import { router } from 'expo-router';
@@ -40,6 +41,7 @@ export default function LevelSetupScreen() {
       className="flex-1 bg-background px-5"
       style={{ paddingTop: insets.top + 24, paddingBottom: insets.bottom + 24 }}
     >
+      <View className="self-end"><ScreenHelp /></View>
       <View className="flex-1 justify-center">
         <Text className="text-center text-2xl font-semibold text-foreground">
           {t('level_setup.title')}

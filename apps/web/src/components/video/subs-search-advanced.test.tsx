@@ -8,6 +8,7 @@ const language = vi.hoisted(() => ({code:'es', traditional:false}));
 vi.mock('@/providers/language-provider', () => ({ useLanguage: () => ({l1: {code:'en'}, l2:{code:language.code}}) }));
 vi.mock('@/providers/settings-provider', () => ({ useSettingsContext: () => ({getL2: () => ({display:{translation:false,traditional:language.traditional}}), search:{expandSubsSearch:false}}) }));
 vi.mock('@/providers/subscription-provider', () => ({ useSubscriptionContext: () => ({isPro:true}) }));
+vi.mock('next-intl', () => ({ useLocale: () => 'zh-Hans' }));
 vi.mock('@/hooks/use-t', () => ({ useT: () => (key: string, values?: Record<string, string | number>) => key === 'label.category_n' ? `Category ${values?.n}` : key }));
 vi.mock('@/hooks/use-subtitle-translation', () => ({ useSubtitleTranslation: () => ({translatedLines: [], loading:false}) }));
 vi.mock('@/lib/api-url', () => ({PYTHON_API_URL:'https://test.invalid'}));

@@ -5,6 +5,7 @@ import { Header } from './header';
 
 const requestCloseReader = vi.hoisted(() => vi.fn());
 vi.mock('next/navigation', () => ({ usePathname: () => '/zh-Hans/es/epub/' }));
+vi.mock('next-intl', () => ({ useLocale: () => 'zh-Hans' }));
 vi.mock('@/hooks/use-t', () => ({ useT: () => (key: string) => key }));
 vi.mock('@/providers/language-provider', () => ({
   useLanguage: () => ({ l1: { code: 'zh-Hans' }, l2: { code: 'es' } }),
@@ -55,4 +56,12 @@ describe('Language navigation', () => {
     expect(requestCloseReader).toHaveBeenCalledOnce();
     expect(menu.getAttribute('aria-expanded')).toBe('false');
   });
+});
+
+it('offers a localized article from the active reader without closing the book', () => {
+  render(<Header />);
+  const link = screen.getByRole('link', { name: 'title.docs' });
+  expect(link.getAttribute('href')).toBe('/docs/reading/epub?l1=zh-Hans');
+  expect(link.getAttribute('target')).toBe('_blank');
+  expect(requestCloseReader).not.toHaveBeenCalled();
 });

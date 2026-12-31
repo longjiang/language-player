@@ -1,6 +1,6 @@
 # {$title.live_tv}
 
-Open **{$nav.media}** and choose **{$title.live_tv}** to listen to a live broadcast in the language you study. The available stations depend on the language.
+Open **{@down}{$nav.media}** in the top bar (or the **{@menu}three-line menu** on a small screen) and choose **{@live-tv}{$title.live_tv}** to listen to a live broadcast in the language you study. The available stations depend on the language.
 
 ## Tune in
 
@@ -8,11 +8,11 @@ Open **{$nav.media}** and choose **{$title.live_tv}** to listen to a live broadc
 2. Select a station to open the stream. Use the player controls to start playback or turn on sound if needed.
 3. Select another station to change channels.
 
-Live streams don’t have the interactive transcript you see on recorded videos. To pause on a sentence and look up its words, choose a captioned video in [{$title.explore}](/docs/media/explore).
+Live streams don’t have the interactive transcript you see on recorded videos. To pause on a sentence and look up its words, choose a captioned video in [{@explore}{$title.explore}](/docs/media/explore).
 
 ## If a stream won’t play
 
-Check your connection. In the mobile app, make sure **{$title.offline_mode}** is off. A station can go offline even if it still appears in the list. Try a second station to check whether the problem affects just one stream.
+Check your connection. In the mobile app, make sure **{@offline}{$title.offline_mode}** is off. A station can go offline even if it still appears in the list. Try a second station to check whether the problem affects just one stream.
 
 ## Tips
 

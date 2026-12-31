@@ -1,3 +1,4 @@
+import { ContextHelp } from '@/components/docs/ContextHelp';
 import { useReducedMotion } from '@/hooks/use-ui-motion';
 import { useStudyListening } from '@/lib/study-time';
 import {useReaderMediaSession} from '@/hooks/use-reader-media-session';
@@ -78,7 +79,8 @@ export function ReaderSpeechPlaybackBar({language,playback,onClose,onInteract,me
       <Dialog.Portal>
         <Dialog.Content containerClassName="px-4" className="max-h-[90%]">
           <View className="flex-row items-center justify-between">
-            <Dialog.Title>{enhanced?t('reader_voice.title'):t('setting.speech')}</Dialog.Title>
+            <View className="flex-1"><Dialog.Title>{enhanced?t('reader_voice.title'):t('setting.speech')}</Dialog.Title></View>
+            <ContextHelp article="reading/read-aloud" />
             <Dialog.Close asChild><Pressable accessibilityRole="button" accessibilityLabel={t('action.close')} className="h-11 w-11 items-center justify-center rounded-full"><X size={20} color={ICON_MUTED}/></Pressable></Dialog.Close>
           </View>
           <ScrollView nestedScrollEnabled keyboardShouldPersistTaps="handled" style={{flexShrink:1}}><VoicePicker hideHeading scope="reader" languageCode={language}/></ScrollView>

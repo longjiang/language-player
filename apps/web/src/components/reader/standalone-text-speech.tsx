@@ -1,5 +1,6 @@
 'use client';
 
+import { ContextHelp } from '@/components/docs/context-help';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useReaderPlayback, readerSpeechSentences } from '@langplayer/utils';
@@ -70,7 +71,10 @@ export function StandaloneTextSpeech({ text, language, anchor, onClose }: {
         setSettingsOpen(open);
       }}>
         <DialogContent className="min-w-0 grid-cols-[minmax(0,1fr)] max-h-[calc(100dvh-2rem)] overflow-y-auto">
-          <DialogHeader><DialogTitle>{enhanced ? t('reader_voice.title') : t('setting.speech')}</DialogTitle></DialogHeader>
+          <DialogHeader className="flex-row items-center gap-1 pe-9">
+            <DialogTitle className="min-w-0 flex-1">{enhanced ? t('reader_voice.title') : t('setting.speech')}</DialogTitle>
+            <ContextHelp article="reading/read-aloud" />
+          </DialogHeader>
           <VoicePicker scope="reader" languageCode={language} />
         </DialogContent>
       </Dialog>

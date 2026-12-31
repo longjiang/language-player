@@ -1,5 +1,6 @@
 'use client';
 
+import { ContextHelp } from '@/components/docs/context-help';
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
@@ -363,11 +364,13 @@ export function SubsSearchPlaybackModal({
         >
           {/* Header — video title + close */}
           <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-3">
-            <h3 className="min-w-0 truncate text-sm font-semibold">{currentVideo.title}</h3>
+            <h3 className="min-w-0 flex-1 truncate text-sm font-semibold">{currentVideo.title}</h3>
+            <ContextHelp article="vocab/subs-search" />
             <Button
               variant="ghost"
               size="icon"
               className="h-8 w-8 flex-shrink-0"
+              aria-label={t('action.close')}
               onClick={() => onIndexChange(null)}
             >
               <X className="h-4 w-4" />

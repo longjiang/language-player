@@ -1873,3 +1873,14 @@ button:focus-visible,
 .lpv-page-block-menu-dropdown button:hover {
   background: hsl(var(--lpv-muted));
 }
+
+.lpv-help-content p + p {
+  margin-block-start: 0.75rem;
+}
+
+.lpv-help-icon {
+  display: inline-flex;
+  vertical-align: -0.15em;
+  margin-inline-end: 0.2em;
+  color: hsl(var(--foreground));
+}

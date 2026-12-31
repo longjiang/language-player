@@ -42,6 +42,7 @@ export interface MarkdownBlocksProps {
   lineHeightScale?: number;
   /** Per-kind render overrides (e.g. docs TOC heading onLayout hooks). */
   ruleOverrides?: {
+    label?: (text: string) => React.ReactNode;
     /** Wrap (or replace) a rendered heading; `text` is the plain heading
      *  text (formats stripped), `children` the rendered heading content. */
     heading?: (depth: number, text: string, children: React.ReactNode) => React.ReactNode;
@@ -74,9 +75,13 @@ export function MarkdownBlocks({
     const numbers = new Map<number, number>();
     const counters = new Map<string, number>();
     blocks.forEach((block, i) => {
-      if (block.kind !== 'text' || block.type !== 'list-item' || !block.ordered) return;
+      if (block.kind !== 'text' || block.type !== 'list-item') {
+        counters.clear();
+        return;
+      }
+      if (!block.ordered) return;
       const key = `${block.listDepth ?? 0}:${block.start ?? 1}`;
-      const next = (counters.get(key) ?? 0) + 1;
+      const next = (counters.get(key) ?? (block.start ?? 1) - 1) + 1;
       counters.set(key, next);
       numbers.set(i, next);
     });
@@ -233,25 +238,25 @@ function TextBlockView({
     <FormattedText
       text={block.text}
       formats={block.formats}
+      onOpenLink={onOpenLink}
+      renderLabel={ruleOverrides?.label}
       fontSize={(isHeading ? HEADING_FONT[block.depth ?? 1] : 16) * textScale}
       lineHeightScale={lineHeightScale}
       bold={isHeading}
     />
   );
 
-  let wrapped: React.ReactNode = content;
-  if (isHeading && ruleOverrides?.heading) {
-    wrapped = ruleOverrides.heading(block.depth ?? 1, block.text, content);
-  }
-
   switch (block.type) {
-    case 'heading':
-      return <View className="mb-2 mt-1">{wrapped}</View>;
+    case 'heading': {
+      // Measure the wrapper relative to the article, not inside its own row.
+      const heading = <View className="mb-2 mt-1">{content}</View>;
+      return ruleOverrides?.heading?.(block.depth ?? 1, block.text, heading) ?? heading;
+    }
 
     case 'blockquote':
       return (
         <View className="mb-3 border-l-2 border-muted-foreground/30 pl-3">
-          <View className="opacity-90">{wrapped}</View>
+          <View className="opacity-90">{content}</View>
         </View>
       );
 
@@ -267,12 +272,12 @@ function TextBlockView({
           textScale={textScale}
           lineHeightScale={lineHeightScale}
         >
-          {wrapped}
+          {content}
         </ListRow>
       );
 
     default:
-      return <View className="mb-3">{wrapped}</View>;
+      return <View className="mb-3">{content}</View>;
   }
 }
 
@@ -444,6 +449,8 @@ function TokenizedCodeSpans({
 
 /** Plain-text inline formatting (no tokenization) — bold/italic/code/strike. */
 function FormattedText({
+  onOpenLink,
+  renderLabel,
   text,
   formats,
   fontSize,
@@ -455,6 +462,8 @@ function FormattedText({
   fontSize: number;
   lineHeightScale: number;
   bold?: boolean;
+  onOpenLink?: (url: string) => void;
+  renderLabel?: (text: string) => React.ReactNode;
 }) {
   const spans = useMemo(() => {
     const points = new Set<number>([0, text.length]);
@@ -493,9 +502,11 @@ function FormattedText({
         if (span.active.some((f) => f.type === 'strikethrough')) style.textDecorationLine = 'line-through';
         if (span.active.some((f) => f.type === 'link')) style.textDecorationLine = 'underline';
         if (span.active.some((f) => f.type === 'code')) style.fontFamily = 'monospace';
+        const url = span.active.find(f => f.type === 'link')?.url;
+        const open = url && onOpenLink ? () => onOpenLink(url) : undefined;
         return (
-          <Text key={i} style={style}>
-            {span.seg}
+          <Text key={i} style={style} accessibilityRole={open ? 'link' : undefined} onPress={open}>
+            {renderLabel && (url || style.fontWeight) ? renderLabel(span.seg) : span.seg}
           </Text>
         );
       })}

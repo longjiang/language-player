@@ -1,9 +1,11 @@
 import React, { useMemo } from 'react';
 import { parseMarkdownBlocks } from '@langplayer/shared';
-import { MarkdownBlocks } from '@/components/markdown/MarkdownBlocks';
+import { MarkdownBlocks, type MarkdownBlocksProps } from '@/components/markdown/MarkdownBlocks';
 
 interface MarkdownTextProps {
   children: string;
+  onOpenLink?: (href: string) => void;
+  renderLabel?: NonNullable<MarkdownBlocksProps['ruleOverrides']>['label'];
   /**
    * Optional render-rule overrides, kept API-compatible with the old
    * react-native-markdown-display rules (e.g. heading onLayout for TOC
@@ -19,19 +21,21 @@ interface MarkdownTextProps {
  * MarkdownBlocks pipeline (SPEC-083) — the same engine the readers and AI
  * explanations use. Replaces the react-native-markdown-display renderer.
  */
-export function MarkdownText({ children, rules }: MarkdownTextProps) {
+export function MarkdownText({ children, rules, onOpenLink, renderLabel }: MarkdownTextProps) {
   const blocks = useMemo(() => parseMarkdownBlocks(children), [children]);
 
   return (
     <MarkdownBlocks
       blocks={blocks}
+      onOpenLink={onOpenLink}
       ruleOverrides={{
+        label: renderLabel,
         heading: (depth, text, rendered) => {
           const rule = rules?.[`heading${depth}`];
           if (!rule) return rendered;
           return rule(
             { key: `md-heading-${depth}`, content: text },
-            [rendered],
+            [<React.Fragment key="heading">{rendered}</React.Fragment>],
             [],
             { _VIEW_SAFE_heading2: {}, _VIEW_SAFE_heading3: {}, _VIEW_SAFE_heading4: {} },
           );

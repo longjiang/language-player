@@ -63,9 +63,9 @@ Two pipelines serve two different targets:
 | Pipeline | Target | Output | Translation |
 |---|---|---|---|
 | **Web** (`scripts/translate-doc.mjs`, `scripts/translate-docs.mjs`) | Next.js (server) | `packages/docs/i18n/{locale}.json` — 18 locale JSONs, one per language | ✅ Body text translated via Python `/translate` |
-| **Mobile** (`scripts/build-docs-data.cjs`) | React Native (no Node.js at runtime) | `packages/shared/src/docs.ts` — single TypeScript module with all docs embedded as string content | ❌ English only — embed path, no runtime translation |
+| **Mobile** (`scripts/build-docs-data.cjs`) | React Native (no Node.js at runtime) | `packages/shared/src/docs.ts` — single TypeScript module with all docs embedded as string content | Embeds English plus every existing locale, no runtime translation |
 
-The web pipeline produces per-locale JSONs read at request time by the Next.js server. The mobile pipeline embeds English docs directly into the app bundle via `@langplayer/shared`, since React Native has no filesystem access and can't fetch locale JSONs at runtime.
+The web pipeline produces per-locale JSONs read at request time by the Next.js server. The mobile pipeline embeds English and the resolved locale JSONs directly into the app bundle via `@langplayer/shared`, since React Native has no filesystem access and can't fetch locale JSONs at runtime.
 
 ### Script reference
 
@@ -74,9 +74,13 @@ The web pipeline produces per-locale JSONs read at request time by the Next.js s
 | `scripts/translate-doc.mjs` | One doc → all 18 locales | ✅ (if Python up) | **Daily driver.** After editing a single `.md` — resolves keys, translates body + plain H1, merges into locale JSONs. Shows per-locale progress (🗝/🌐). Example: `nvm use 22 && node scripts/translate-doc.mjs packages/docs/content/vocab/review.md` |
 | `scripts/translate-docs.mjs` | All docs × all locales, or `--locale=xx` | ✅ (if Python up) | **Full rebuild.** Use after sweeping changes across multiple docs, or to regenerate all locales from scratch. Slow. Example: `nvm use 22 && node scripts/translate-docs.mjs --locale=zh-Hans` |
 | `scripts/resolve-doc-keys.mjs` | One doc or all docs | ❌ | **Offline fix.** CSV key resolution only — no Python needed. Use when you only changed `{$key}` references and don't need body re-translation. Instant. Example: you fix a wrong key in `dictionary.md` — `{$action.translation}` → `{$label.show_translation}` — and run `node scripts/resolve-doc-keys.mjs --doc=vocab/dictionary`. All 18 locale JSONs update instantly without hitting the translate server. |
-| `scripts/build-docs-data.cjs` | All docs → one `.ts` file | ❌ | **Mobile embed.** Walks all `.md` files, resolves `{$key}` to English via CSV, generates `packages/shared/src/docs.ts` with inline content. Mobile imports it as `DOCS` from `@langplayer/shared`. Run after any doc edit + after `translate-doc.mjs`. |
+| `scripts/build-docs-data.cjs` | All docs → one `.ts` file | ❌ | **Mobile embed.** Walks all `.md` files, resolves `{$key}` to English via CSV, generates `packages/shared/src/docs.ts` with inline content. Mobile imports English as `DOCS` and locale entries as `DOCS_BY_LOCALE` from `@langplayer/shared`. Run after any doc edit + after `translate-doc.mjs`. |
 
 Each web script merges into `packages/docs/i18n/{locale}.json` — existing entries for other docs are preserved.
+
+## Inline control icons
+
+The braced `{@id}` markers in SPEC-162 use the translator’s placeholder protection and bypass CSV substitution. Both translation commands check the returned icons before writing. Only help renders these tokens. Each app supplies its own static icon map (ADR-0003, ADR-0060), hides decorative artwork from screen readers and retains the text. Native article links select other embedded entries, including offline. Search removes markers before matching and truncation.
 
 ## Search
 
@@ -119,12 +123,28 @@ Doc H1s should use a pure `{$key}` (e.g., `# {$title.explore}`) when a matching 
 
 ## Consequences
 
-- After editing any `.md` file, run both `translate-doc.mjs` (web i18n) and `build-docs-data.cjs` (mobile embed) to keep both pipelines in sync
+- For English review run `node scripts/translate-docs.mjs --locale=en` and `node scripts/build-docs-data.cjs`. Leave translation to a separate approved pass.
 - Python `/translate` server must be running for full translation (falls back to key-only if unavailable)
 - Node ≥ 20 required for `fetch` API (Node 18's experimental fetch cannot resolve localhost)
 - `en.json` is now treated identically to other locale JSONs — it resolves `{$key}` to English values
 - Web locale JSONs live in `packages/docs/i18n/`; mobile embed lives in `packages/shared/src/docs.ts`
-- The mobile embed (`build-docs-data.cjs`) is English-only by design — `translate-doc.mjs` handles per-locale i18n for the web app
+- The mobile embed includes all existing locale files and a separate English fallback.
 - `packages/shared/src/docs.ts` is a generated, ~28,500-line (~2.1 MB) file committed to the repo and imported by mobile
 - Cross-references between docs use absolute paths (`/docs/vocab/dictionary`) and must be updated when files are renamed
 - Category titles use `title.{folderName}` CSV keys dynamically — adding a new folder automatically picks up the translation
+
+### Contextual entry and partial catalogs (SPEC-162)
+
+`packages/shared/src/context-help.ts` maps an active task to an article.
+Web uses the current interface locale on a normal Docs URL in a new tab.
+Mobile presents that same path in the embedded reader over the current task.
+Both platforms keep existing localized entries and fill missing paths from
+resolved English at read time. Search, the directory, cross-links and deep
+links see the same list. This does not translate or write to any catalog.
+
+The generation scripts can also refresh unrelated policy text. For an
+English-only review compare the generated diff against the starting revision
+and keep only the requested English entries in both embedded lists. Keep the
+published policy and all other language sections unchanged.
+
+See the [surface inventory and verification notes](../audits/2026-12-31-learner-help.md).

@@ -4,7 +4,7 @@ Take a short vocabulary test if you’re unsure which level to choose. The resul
 
 ## Take the test
 
-1. Open **{$nav.study}** and choose **{$title.level_test}**. You can also use **{$level_test.cta_profile}** on your [profile](/docs/account/profile). The test is available for selected languages.
+1. Open **{@down}{$nav.study}** in the top bar (or the **{@menu}three-line menu** on a small screen) and choose **{@level-test}{$title.level_test}**. You can also use **{$level_test.cta_profile}** on your [profile](/docs/account/profile). The test is available for selected languages.
 2. Choose **{$level_test.start}**. Allow about four minutes for 24 questions.
 3. Read each word and choose the meaning that fits. If a question can’t load, try **{$action.retry}** or **{$action.skip}** when offered.
 
@@ -12,9 +12,9 @@ If you leave partway through, return to the test and choose **{$level_test.resum
 
 ## Use the result
 
-Read the suggested level and the range around it. Choose **{$level_test.show_answers}** to see the correct meanings. Follow the link to [{$title.word_list}](/docs/vocab/word-list) to see more words at that level.
+Read the suggested level and the range around it. Choose **{@down}{$level_test.show_answers}** to see the correct meanings. Follow the link to [{@word-list}{$title.word_list}](/docs/vocab/word-list) to see more words at that level.
 
-To change your profile, choose the button offering to use the suggested level. You can also keep your current level. If you see **{$level_test.applied}**, the two levels already match.
+To change your profile, choose the button offering to use the suggested level. You can also keep your current level. If you see **{@check}{$level_test.applied}**, the two levels already match.
 
 ## Tips
 

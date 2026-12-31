@@ -4,6 +4,7 @@ import { useState, useMemo, type ReactNode } from 'react';
 import Fuse from 'fuse.js';
 import Link from 'next/link';
 import { SearchField } from '@/components/ui/search-field';
+import { docSearchEntry } from '@langplayer/shared';
 import { stripMarkdown } from '@langplayer/utils';
 import { useT } from '@/hooks/use-t';
 
@@ -37,7 +38,7 @@ export function DocSearch({ docs, l1, children }: Props) {
 
   const fuse = useMemo(
     () =>
-      new Fuse(docs, {
+      new Fuse(docs.map(docSearchEntry), {
         keys: ['title', 'content'],
         threshold: 0.4,
         ignoreLocation: true,

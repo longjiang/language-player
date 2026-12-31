@@ -1,10 +1,10 @@
 # {$title.tasks}
 
-Open **{$nav.study}** and choose **{$title.tasks}** to practice with an interactive textbook. This option appears when a textbook is available for the language you’re studying.
+Open **{@down}{$nav.study}** in the top bar (or the **{@menu}three-line menu** on a small screen) and choose **{@tasks}{$title.tasks}** to practice with an interactive textbook. This option appears when a textbook is available for the language you’re studying.
 
 ## Work through a lesson
 
-1. Choose a textbook. Open a unit and lesson, then select a task from the contents.
+1. Select a textbook beside the **{@book}book icon**. Open a unit and lesson, then select a task from the contents.
 2. Read the instructions. Depending on the task, play a recording, choose a picture, fill in blanks, put items in order or write a response.
 3. Choose **{$action.check_answers}** when offered. Read the feedback. For an activity you assess yourself, use **{$action.mark_complete}** when you finish.
 4. Choose **{$action.next}** to move on. If it’s unavailable, check whether the task still needs an answer, a recording or a completion mark.
@@ -20,4 +20,4 @@ Listen back and use **{$task.rerecord}** if you want another take. Wait for **{$
 ## Tips
 
 - If a task offers **{$title.transcript}**, listen once before reading along.
-- Look for **{$title.focus_on_form}** to study a pattern from the lesson. For a role-play with an AI partner, see [{$title.ai_chat}](/docs/vocab/ai-chat).
+- Look for **{@book}{$title.focus_on_form}** to study a pattern from the lesson. For a role-play with an AI partner, see [{@ai-chat}{$title.ai_chat}](/docs/vocab/ai-chat).

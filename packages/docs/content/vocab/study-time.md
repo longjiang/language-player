@@ -1,6 +1,6 @@
 # {$title.study_time}
 
-Sign in and open **{$nav.study}**, then **{$title.study_time}**, to see how much time you’ve spent studying the selected language. You can also check the summary on [{$title.dashboard}](/docs/general/dashboard).
+Sign in and open **{@down}{$nav.study}** in the top bar (or the **{@menu}three-line menu** on a small screen), then **{@study-time}{$title.study_time}**, to see how much time you’ve spent studying the selected language. You can also check the summary on [{@dashboard}{$title.dashboard}](/docs/general/dashboard).
 
 ## Read your totals
 
@@ -8,7 +8,7 @@ Sign in and open **{$nav.study}**, then **{$title.study_time}**, to see how much
 - **{$study_time.activity_breakdown}** shows how you spent your time, such as reading, watching videos or reviewing words.
 - **{$study_time.by_selected_level}** groups time by the level you had selected while studying. Changing your level doesn’t reassign earlier hours.
 
-If you used the older version of {$title.app_name}, you may see a separate estimate for that activity. Those hours have no individual dates.
+An estimate for earlier activity may appear separately. It has no daily breakdown.
 
 ## What counts
 
@@ -18,6 +18,6 @@ If two study sessions overlap, the same minute counts once. Use the totals to co
 
 ## Tips
 
-- To plan what to practice next, open [{$title.learning_path}](/docs/vocab/learning-path).
-- If the report shows a saved period or pending changes, reconnect and choose **{$action.refresh}**. Check the dates again.
-- Be careful with **{$action.delete}** in the three-dot menu. Confirming removes measured study time for this language across devices, including earlier weeks. It leaves the older estimate separate.
+- To plan what to practice next, open [{@learning-path}{$title.learning_path}](/docs/vocab/learning-path).
+- If the report shows a saved period or pending changes, reconnect and choose **{@refresh}{$action.refresh}**. Check the dates again.
+- Be careful with **{@delete-time}{$action.delete}** in the **{@more}three-dot menu** beside the heading. Confirming removes measured study time for this language across devices, including earlier weeks. It leaves the older estimate separate.

@@ -8,6 +8,7 @@
 
 'use client';
 
+import { ContextHelp } from '@/components/docs/context-help';
 import React from 'react';
 import { levelBgClass } from '@/lib/level-colors';
 import { useT } from '@/hooks/use-t';
@@ -107,7 +108,8 @@ export function LanguagePickerNarrow(props: LanguagePickerNarrowProps) {
 
       {/* Close button */}
       {showClose && (
-        <div className="mb-4 flex justify-end">
+        <div className="mb-4 flex items-center justify-end">
+          <ContextHelp article="general/language-switcher" />
           <button
             onClick={onDismiss}
             className="rounded-lg p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"

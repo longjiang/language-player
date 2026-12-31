@@ -36,6 +36,7 @@ vi.mock('next/link', () => ({ default: (props: { children?: unknown }) => props.
 vi.mock('@/providers/language-provider', () => ({
   useLanguage: () => ({ l1: { code: 'en' }, l2: { code: 'ja' } }),
 }));
+vi.mock('next-intl', () => ({ useLocale: () => 'en' }));
 vi.mock('@/hooks/use-t', () => ({ useT: () => (key: string) => key }));
 vi.mock('@/lib/logger', () => ({ log: () => {} }));
 

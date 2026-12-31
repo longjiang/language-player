@@ -1,3 +1,4 @@
+import { ContextHelp } from '@/components/docs/ContextHelp';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, Image, ScrollView, ActivityIndicator, useWindowDimensions, LayoutChangeEvent } from 'react-native';
 import { Pressable } from '@/components/ui/pressable';
@@ -343,7 +344,8 @@ export function SubsSearchPlaybackModal({
         <Text numberOfLines={1} className="min-w-0 flex-1 text-sm font-semibold text-foreground">
           {currentVideo.title}
         </Text>
-        <Dialog.Close className="rounded-full bg-muted p-2">
+        <ContextHelp article="vocab/subs-search" />
+        <Dialog.Close accessibilityLabel={t('action.close')} className="rounded-full bg-muted p-2">
           <X size={16} color={ICON_MUTED} />
         </Dialog.Close>
       </View>

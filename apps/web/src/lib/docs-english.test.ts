@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
-import { DOCS, DOCS_BY_LOCALE } from '@langplayer/shared';
+import { stripDocIcons, DOCS, DOCS_BY_LOCALE } from '@langplayer/shared';
 import { getSearchIndex } from './docs-search-index';
 import { loadTranslationMap } from './docs-titles';
 
@@ -29,7 +29,10 @@ it('keeps English help, web search and both mobile article lists in sync', () =>
       expect(label, `${slug} references ${key}`).toBeTruthy();
       return label!;
     });
-    expect(content, slug).not.toMatch(/\{[^}]*\}|\[\?/);
+    expect(stripDocIcons(content), slug).not.toMatch(/\{[^}]*\}|\[\?/);
+    expect(content, slug).toMatch(/\n## Tips\n/);
+    expect(source, slug).not.toContain('{$label.scale}');
+    expect(source.replace(/“\{\$lang\.[\w-]+\}”/g, ''), slug).not.toContain('{$lang.');
     const title = content.match(/^# (.+)\n/)?.[1];
     expect(title, slug).toBeTruthy();
     expect(index.find(d => d.slug === slug), slug).toMatchObject({ title, content });

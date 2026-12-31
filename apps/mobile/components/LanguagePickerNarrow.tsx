@@ -6,6 +6,7 @@
  * Tapping L1 auto-advances to L2 tab.
  */
 
+import { ContextHelp } from '@/components/docs/ContextHelp';
 import React from 'react';
 import { useColorScheme } from 'nativewind';
 import { levelBgClass } from '@/lib/level-colors';
@@ -185,9 +186,10 @@ export function LanguagePickerNarrow(props: LanguagePickerNarrowProps) {
       {/* Header */}
       {showTitle && (
         <View className="px-6 pt-6 pb-2">
-          <Text className="text-2xl font-bold text-foreground">
-            {t('title.welcome')}
-          </Text>
+          <View className="flex-row items-center">
+            <Text className="flex-1 text-2xl font-bold text-foreground">{t('title.welcome')}</Text>
+            <ContextHelp article="general/language-switcher" />
+          </View>
           <Text className="text-base text-muted-foreground mt-1">
             {t('msg.choose_languages')}
           </Text>
@@ -196,6 +198,7 @@ export function LanguagePickerNarrow(props: LanguagePickerNarrowProps) {
 
       {showClose && (
         <View className={isSwitcher ? "flex-row justify-end" : "flex-row justify-end px-4 pt-2"}>
+          <ContextHelp article="general/language-switcher" />
           <Button onPress={onDismiss} accessibilityLabel={t('action.close')} variant="ghost" size="icon" className="h-11 w-11">
             <X size={20} color={hslToHex(palette.mutedForeground)} />
           </Button>

@@ -4,7 +4,7 @@ Use the same email address on the web and in the mobile app to find your saved w
 
 ## Sign in
 
-1. Open the account menu and choose **{$action.log_in}**.
+1. Open the account menu at the top. Look for the **{@user}person** on the web or the **?** in the filled account circle in the app. Choose **{@login}{$action.log_in}**.
 2. Enter your email and password. Choose **{$action.log_in}** on the web or **{$action.login}** in the mobile app.
 3. If the app asks you to verify your email, follow the [verification steps](/docs/account/registration).
 
@@ -21,7 +21,7 @@ If you don’t see the email, check your spam folder and the spelling of the add
 
 ## Switch accounts
 
-Open the account menu and check the name or email at the top. In the mobile app, [check for pending changes](/docs/account/settings) before signing out. Choose **{$action.log_out}**, then sign in with the other address.
+Select your initial at the top and check the name or email at the top. In the mobile app, [check for pending changes](/docs/account/settings) before signing out. Choose **{@logout}{$action.log_out}**, then sign in with the other address.
 
 ## Tips
 

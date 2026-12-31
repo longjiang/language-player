@@ -66,8 +66,8 @@ function readDocsTree(
   return [...items, ...dirs];
 }
 
-function getDocs(l1: string): DocMeta[] {
-  const titleMap = loadTitleMap(l1);
+function getDocs(l1: string, index: ReturnType<typeof getSearchIndex>): DocMeta[] {
+  const titleMap = new Map(index.map(entry => [entry.slug, entry.title]));
   const trans = loadTranslationMap(l1);
   const possibleDirs = [
     resolve(process.cwd(), '../../packages/docs/content'),
@@ -77,24 +77,6 @@ function getDocs(l1: string): DocMeta[] {
     try { return orderDocTree(readDocsTree(docsDir, '', titleMap, trans)); } catch { /* try next */ }
   }
   return [];
-}
-
-/** Load slug→resolved-title map from the locale JSON if available. */
-function loadTitleMap(l1: string): Map<string, string> | undefined {
-  const dataDirs = [
-    resolve(process.cwd(), '../../packages/docs/i18n'),
-  ];
-  for (const dataDir of dataDirs) {
-    try {
-      const entries = JSON.parse(readFileSync(resolve(dataDir, `${l1}.json`), 'utf-8'));
-      const map = new Map<string, string>();
-      for (const e of entries) {
-        map.set(e.slug, e.title);
-      }
-      return map;
-    } catch { /* try next */ }
-  }
-  return undefined;
 }
 
 function DocList({ docs, l1, categoryTitles }: {
@@ -137,8 +119,8 @@ function DocList({ docs, l1, categoryTitles }: {
 
 /** Shared documentation index and full-text search for Docs and Support. */
 export function DocsDirectory({ l1 }: { l1: string }) {
-  const docs = getDocs(l1);
   const searchIndex = getSearchIndex(l1);
+  const docs = getDocs(l1, searchIndex);
   const trans = loadTranslationMap(l1);
   const categoryTitles: Record<string, string> = {};
   for (const slug of ['media', 'reading', 'vocab', 'account', 'general']) {

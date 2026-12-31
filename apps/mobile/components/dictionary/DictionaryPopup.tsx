@@ -1,3 +1,4 @@
+import { ContextHelp } from '@/components/docs/ContextHelp';
 import {useTranslationDemandActive} from '@/hooks/use-translation-demand-active';
 import { useTranslationAccess } from '@/hooks/use-translation-access';
 import { reanchorSavedWordContext } from '@langplayer/shared';
@@ -769,6 +770,7 @@ function OpenDictionaryPopup({
                     accessibilityLabel={t(searching ? 'action.back' : 'action.search')}>
                     {searching ? <ArrowLeft size={20} color={popupIconColor} /> : <Search size={20} color={popupIconColor} />}
                   </Button>
+                  <ContextHelp article="vocab/popup-dictionary" />
                   <Button
                     onPress={handleClose}
                     variant="ghost"

@@ -6,6 +6,7 @@
  * Summary bar at bottom with script toggle and confirm button.
  */
 
+import { ContextHelp } from '@/components/docs/ContextHelp';
 import React from 'react';
 import { useColorScheme } from 'nativewind';
 import {
@@ -191,9 +192,10 @@ export function LanguagePickerWide(props: LanguagePickerWideProps) {
       {/* Header */}
       {showTitle && (
         <View className="px-8 pt-6 pb-4">
-          <Text className="text-3xl font-bold text-foreground text-center">
-            {t('title.welcome')}
-          </Text>
+          <View className="flex-row items-center">
+            <Text className="flex-1 text-3xl font-bold text-foreground text-center">{t('title.welcome')}</Text>
+            <ContextHelp article="general/language-switcher" />
+          </View>
           <Text className="text-base text-muted-foreground text-center mt-2">
             {t('msg.choose_languages')}
           </Text>

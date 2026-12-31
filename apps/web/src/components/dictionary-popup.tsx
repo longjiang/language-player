@@ -1,4 +1,5 @@
 'use client';
+import { ContextHelp } from '@/components/docs/context-help';
 import { useTranslationOwner } from '@/hooks/use-translation-owner';
 import { snippetContext } from '@/lib/saved-source-navigation';
 import { ExplanationLookupContext } from '@/components/explanation-lookup-context';
@@ -652,6 +653,7 @@ export function DictionaryPopup({
               aria-label={t(searching ? 'action.back' : 'action.search')} onClick={() => setSearching(!searching)}>
               {searching ? <ArrowLeft className="size-5" /> : <Search className="size-5" />}
             </button>
+            <ContextHelp article="vocab/popup-dictionary" />
             <button type="button" aria-label={t('action.close')}
               onClick={() => { suppressReaderTap(); onClose(); }}
               className={headerAction}

@@ -1,4 +1,5 @@
 'use client';
+import { ContextHelp } from '@/components/docs/context-help';
 import { useTranslationOwner } from '@/hooks/use-translation-owner';
 
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
@@ -874,7 +875,10 @@ export function PaginatedReader({
 
       <Dialog open={speechSettingsOpen} onOpenChange={changeSpeechSettingsOpen}>
         <DialogContent className="min-w-0 grid-cols-[minmax(0,1fr)] max-h-[calc(100dvh-2rem)] overflow-y-auto">
-          <DialogHeader><DialogTitle>{speechEnhanced ? t('reader_voice.title') : t('setting.speech')}</DialogTitle></DialogHeader>
+          <DialogHeader className="flex-row items-center gap-1 pe-9">
+            <DialogTitle className="min-w-0 flex-1">{speechEnhanced ? t('reader_voice.title') : t('setting.speech')}</DialogTitle>
+            <ContextHelp article="reading/read-aloud" />
+          </DialogHeader>
           <VoicePicker scope="reader" languageCode={l2.code} />
         </DialogContent>
       </Dialog>

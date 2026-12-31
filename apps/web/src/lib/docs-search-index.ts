@@ -1,3 +1,4 @@
+import { guidesWithFallback } from '@langplayer/shared';
 import { readdirSync, readFileSync, statSync } from 'fs';
 import { resolve, join } from 'path';
 import { loadTranslationMap, resolveTitlePlaceholders } from '@/lib/docs-titles';
@@ -13,7 +14,11 @@ export function getSearchIndex(l1: string): DocEntry[] {
   const trans = loadTranslationMap(l1);
   const resolveTitle = (title: string) => resolveTitlePlaceholders(title, trans);
   // Prefer translated locale JSON if available
-  const localeEntries = loadLocaleEntries(l1);
+  const english = loadLocaleEntries('en');
+  const translated = l1 === 'en' ? null : loadLocaleEntries(l1);
+  const localeEntries = translated
+    ? guidesWithFallback(translated, english ?? [], entry => entry.slug)
+    : english;
   if (localeEntries) {
     return localeEntries.map((e) => ({ ...e, title: resolveTitle(e.title) }));
   }

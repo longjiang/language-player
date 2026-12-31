@@ -13,6 +13,7 @@
  *   node scripts/translate-docs.mjs --locale=zh-Hans --doc=media/explore  # single doc
  */
 
+import { verifyDocIcons } from './lib/doc-icons.mjs';
 import { readFileSync, writeFileSync, readdirSync, statSync, mkdirSync } from 'fs';
 import { resolve, join, dirname } from 'path';
 import { fileURLToPath } from 'url';
@@ -112,7 +113,7 @@ if (docs.length === 0) {
 mkdirSync(OUT_DIR, { recursive: true });
 
 const translationToken = process.env.LP_TRANSLATION_ACCESS_TOKEN?.trim();
-if (!translationToken) { console.error('LP_TRANSLATION_ACCESS_TOKEN (short-lived authenticated user access token) is required'); process.exit(1); }
+if (targetLocale !== 'en' && !translationToken) { console.error('LP_TRANSLATION_ACCESS_TOKEN (short-lived authenticated user access token) is required'); process.exit(1); }
 const API_URL = process.env.PYTHON_API_URL || 'http://127.0.0.1:5001';
 
 for (const locale of locales) {
@@ -168,6 +169,7 @@ for (const locale of locales) {
       }
     }
 
+    verifyDocIcons(doc.content, content);
     // Resolve {$key} with CSV translations
     resolved.push({
       slug: doc.slug,
