@@ -1,3 +1,4 @@
+import type { ReaderTokenWindow } from '@langplayer/shared';
 import { useUiMotion } from '@/hooks/use-ui-motion';
 import type {ReaderMediaMetadata} from '@/lib/reader-media-coordinator';
 import { router } from 'expo-router';
@@ -33,7 +34,6 @@ import { isRtlTokenLanguage } from '@/lib/ruby-layout';
 import { Root as Switch } from '@/components/ui/switch';
 import { useSettingsContext } from '@/contexts/SettingsContext';
 import type { ContentBlock, TextBlock } from '@/lib/parse-markdown';
-import type { LemmatizedToken } from '@langplayer/shared';
 import type { GridLine } from '@/lib/aligned-translation';
 import { ChevronDown, ChevronLeft, ChevronRight, X, Copy, ExternalLink, FilePenLine, History, Languages, List, Loader2, Ellipsis, Play, Search, Sparkles } from 'lucide-react-native';
 import { ICON_MUTED } from '@/lib/theme-colors';
@@ -97,7 +97,7 @@ interface PaginatedReaderProps {
   totalPages?: number;
   hasMeasured?: boolean;
   loadingTokens?: boolean;
-  tokenCache?: Record<number, LemmatizedToken[]>;
+  tokenCache?: ReaderTokenWindow<number>;
   blockTranslations?: Record<number, string>;
   prevPage?: () => void;
   nextPage?: () => void;
@@ -214,7 +214,7 @@ export function PaginatedReader({
   nextPageFirstSentences,
   blocks, visibleBlocks: visibleBlocksProp, page = 0, totalPages = 1,
   hasMeasured: hasMeasuredProp, loadingTokens: loadingTokensProp,
-  tokenCache = {}, blockTranslations = {}, isTranslating = false,
+  tokenCache = new Map(), blockTranslations = {}, isTranslating = false,
   prevPage, nextPage, goToPage, handleMeasureBlock,
   contentWidth: contentWidthProp = 300,
   hasPrev: hasPrevProp,
@@ -1518,7 +1518,7 @@ function ReaderImage({
 
 function renderBlock(
   block: ContentBlock, bi: number, allBlocks: ContentBlock[],
-  visibleBlocks: ContentBlock[], tokenCache: Record<number, LemmatizedToken[]>,
+  visibleBlocks: ContentBlock[], tokenCache: ReaderTokenWindow<number>,
   blockTranslations: Record<number, string>, isTranslating: boolean, showTranslation: boolean,
   l2Code: string, l1Code: string, contentWidth: number,
   showTextActions: boolean, onOpenLink?: (href: string) => void,
@@ -1589,7 +1589,7 @@ function renderBlock(
         <View className="flex-row bg-muted/50">
           {block.header.map((cell, ci) => (
             <View key={ci} className={`px-2 py-1.5 ${ci < block.header.length - 1 ? 'border-r border-border' : ''}`} style={{ flex: 1 }}>
-              <Text className="text-xs font-semibold text-foreground"><TokenizedText text={cell} l2Code={l2Code} tokens={tokenCache[globalIdx] ? tokenCache[globalIdx] : undefined} deferTokenization={deferTokenization} textScale={scale} ctx={ctx} /></Text>
+              <Text className="text-xs font-semibold text-foreground"><TokenizedText text={cell} l2Code={l2Code} tokens={tokenCache.get(globalIdx)} deferTokenization={deferTokenization} textScale={scale} ctx={ctx} /></Text>
             </View>
           ))}
         </View>
@@ -1598,7 +1598,7 @@ function renderBlock(
           <View key={ri} className={`flex-row ${ri < block.rows.length - 1 ? 'border-b border-border' : ''}`}>
             {row.map((cell, ci) => (
               <View key={ci} className={`px-2 py-1.5 ${ci < row.length - 1 ? 'border-r border-border' : ''}`} style={{ flex: 1 }}>
-                <TokenizedText text={cell} l2Code={l2Code} tokens={tokenCache[globalIdx] ? tokenCache[globalIdx] : undefined} deferTokenization={deferTokenization} textScale={scale} ctx={ctx} />
+                <TokenizedText text={cell} l2Code={l2Code} tokens={tokenCache.get(globalIdx)} deferTokenization={deferTokenization} textScale={scale} ctx={ctx} />
               </View>
             ))}
           </View>
@@ -1644,7 +1644,7 @@ function renderBlock(
   const visibleTextBlocks = visibleBlocks.filter(isReaderTextBlock);
   const localIdx = visibleTextBlocks.indexOf(block as TextBlock);
   const translation = localIdx >= 0 ? blockTranslations[localIdx] : undefined;
-  const cachedTokens = tokenCache[globalIdx];
+  const cachedTokens = tokenCache.get(globalIdx);
 
   // ── Translation display transition (per block, once per state) ──
   // Logs when a visible paragraph first renders without a translation

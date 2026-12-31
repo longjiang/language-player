@@ -31,7 +31,7 @@ vi.mock('@/hooks/use-paginated-reader', async () => {
     viewportRef: useRef(null), measureRef: useRef(null),
     page: 2, totalPages: 3, hasPrev: true, hasNext: true, measuring: false,
     prevPage: mocks.prev, nextPage: mocks.next, goToPage: mocks.goToPage,
-    pageBlocks, measureWindow, tokenCache: {}, blockTranslations: {}, isTranslating: false,
+    pageBlocks, measureWindow, tokenCache: new Map(), blockTranslations: {}, isTranslating: false,
   }) };
 });
 

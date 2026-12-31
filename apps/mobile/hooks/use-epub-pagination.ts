@@ -6,7 +6,7 @@ import { useWindowDimensions } from 'react-native';
 import { parseMarkdownBlocks } from '@/lib/parse-markdown';
 import type { ContentBlock, TextBlock } from '@/lib/parse-markdown';
 import { PYTHON_API_URL } from '@/lib/api-url';
-import type { LemmatizedToken } from '@langplayer/shared';
+import { mergeReaderTokens, type ReaderTokenWindow, type LemmatizedToken } from '@langplayer/shared';
 import { readerSpeechFirstSentences, canonicalParagraphGroups } from '@langplayer/utils';
 import { lemmatizeLogger, readerLogger, translationLogger, log as appLog } from '@/lib/logger';
 import { isOfflineModeEnabled } from '@/lib/offline-mode';
@@ -293,7 +293,7 @@ interface UseEpubPaginationReturn {
   totalPages: number;
   hasMeasured: boolean;
   loadingTokens: boolean;
-  tokenCache: Record<number, LemmatizedToken[]>;
+  tokenCache: ReaderTokenWindow<number>;
   blockTranslations: Record<number, string>;
   isTranslating: boolean;
   prevPage: () => void;
@@ -356,7 +356,7 @@ export function useEpubPagination({
   const [pageBreaks, setPageBreaks] = useState<number[]>([]);
   const [hasMeasured, setHasMeasured] = useState(false);
   const [measuredBlockCount, setMeasuredBlockCount] = useState(0);
-  const [tokenCache, setTokenCache] = useState<Record<number, LemmatizedToken[]>>({});
+  const [tokenCache, setTokenWindow] = useState<ReaderTokenWindow<number>>(() => new Map());
   const [loadingTokens, setLoadingTokens] = useState(false);
   const [blockTranslations, setBlockTranslations] = useState<Record<number, string>>({});
   const [isTranslating, setIsTranslating] = useState(false);
@@ -649,7 +649,7 @@ export function useEpubPagination({
     // re-report — the same permanent-hole hang the text reset guards against.
     setMeasureNonce(n => n + 1);
     setMetricsVersion(0);
-    setTokenCache({});
+    setTokenWindow(new Map());
     setBlockTranslations({});
     setVisibleIndices([]);
     visibleIndicesKeyRef.current = '';
@@ -808,7 +808,7 @@ export function useEpubPagination({
     // unmounted, e.g. by switching to the Edit tab and back).
     setMeasureNonce(n => n + 1);
     setMetricsVersion(0);
-    setTokenCache({});
+    setTokenWindow(new Map());
     setVisibleIndices([]);
     visibleIndicesKeyRef.current = '';
     blockHeightsRef.current = [];
@@ -1207,27 +1207,36 @@ export function useEpubPagination({
   // render instant plain text (TokenizedText defer path) and skip the network
   // batch entirely; tokenization runs once flipping stops.
   useEffect(() => {
-    if (!interactionSettled) return;
-    if (!hasMeasured || !blocks || !visibleBlocks) return;
+    // A cached destination must supersede late replies too, even when
+    // it does not issue a replacement request.
+    const gen = ++tokenLoadGenRef.current;
+    if (!interactionSettled || !hasMeasured || !blocks || !visibleBlocks) {
+      setLoadingTokens(false);
+      return;
+    }
     const textBlocks = visibleBlocks.filter(
       (b): b is TextBlock => b.kind === 'text' && (b.type === 'paragraph' || b.type === 'blockquote' || b.type === 'list-item' || b.type === 'heading'),
     );
-    if (textBlocks.length === 0) return;
-
+    const pageKeys: number[] = [];
     const missing: { idx: number; text: string }[] = [];
     for (const tb of textBlocks) {
       const globalIdx = blocks.indexOf(tb);
+      pageKeys.push(globalIdx);
       // Visibility-based lazy loading: only tokenize blocks near the viewport;
       // the rest are tokenized as the user scrolls (SPEC-019 O2).
       if (!visibleSet.has(globalIdx)) continue;
-      if (!(globalIdx in tokenCache)) missing.push({ idx: globalIdx, text: tb.text });
+      if (!tokenCache.has(globalIdx)) missing.push({ idx: globalIdx, text: tb.text });
     }
     if (missing.length === 0) {
+      setLoadingTokens(false);
       appLog(`[lemmatize] 📦 DECISION settled=${interactionSettled} visible=${visibleSet.size} page=${page} skip=no_missing_blocks`);
       return;
     }
 
-    const gen = ++tokenLoadGenRef.current;
+    const requested = missing.map(m => m.idx);
+    const storeTokens = (results: LemmatizedToken[][]) => {
+      setTokenWindow(prev => mergeReaderTokens(prev, pageKeys, requested, results));
+    };
     setLoadingTokens(true);
     const batchStart = Date.now();
     appLog(`[lemmatize] 📦 BATCH REQ l2=${l2Code} blocks=${missing.length} gen=${gen} t=${batchStart}`);
@@ -1243,11 +1252,7 @@ export function useEpubPagination({
           missing.map(m => lemmatizeText(m.text, l2Code)),
         );
         if (tokenLoadGenRef.current !== gen) return;
-        setTokenCache(prev => {
-          const next = { ...prev };
-          missing.forEach((m, i) => { if (results[i]) next[m.idx] = results[i]!; });
-          return next;
-        });
+        storeTokens(results);
         setLoadingTokens(false);
       })();
       return;
@@ -1271,11 +1276,7 @@ export function useEpubPagination({
         // Tag server tokens with source so the debug metadata is consistent
         // with the single-line lemmatizeFromServer() path (SPEC-018).
         const tagged = results.map(r => r.map(t => ({ ...t, source: 'server' as const })));
-        setTokenCache(prev => {
-          const next = { ...prev };
-          missing.forEach((m, i) => { if (tagged[i]) next[m.idx] = tagged[i]!; });
-          return next;
-        });
+        storeTokens(tagged);
       })
       .catch(async (e: any) => {
         // Offline fallback: lemmatizeText() has server-first-then-local chain.
@@ -1287,11 +1288,7 @@ export function useEpubPagination({
           missing.map(m => lemmatizeText(m.text, l2Code)),
         );
         if (tokenLoadGenRef.current !== gen) return;
-        setTokenCache(prev => {
-          const next = { ...prev };
-          missing.forEach((m, i) => { if (results[i]) next[m.idx] = results[i]!; });
-          return next;
-        });
+        storeTokens(results);
       })
       .finally(() => {
         clearTimeout(timeout);

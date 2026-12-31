@@ -21,7 +21,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { LemmatizedToken } from '@langplayer/shared';
+import { mergeReaderTokens, type ReaderTokenWindow, type LemmatizedToken } from '@langplayer/shared';
 import { md5, readerSpeechFirstSentences, canonicalParagraphGroups, type CanonicalParagraphGroup } from '@langplayer/utils';
 import type { ReaderBlock, MarkdownBlock, TextBlock } from '@/lib/parse-markdown';
 import type { EpubBook } from '@/lib/epub-book';
@@ -210,7 +210,7 @@ export interface UsePaginatedReaderReturn {
   /** Jump to a location in the stream (EPUB: BookLocation; markdown: block index). */
   jumpTo: (loc: ReaderLoc) => void;
   /** Lemmatized tokens for the visible page, keyed by item key. */
-  tokenCache: Record<string, LemmatizedToken[]>;
+  tokenCache: ReaderTokenWindow<string>;
   /** Translations for the visible page, keyed by item key. */
   blockTranslations: Record<string, string>;
   isTranslating: boolean;
@@ -241,7 +241,7 @@ export function usePaginatedReader(opts: UsePaginatedReaderOptions): UsePaginate
   const measureRef = useRef<HTMLDivElement>(null);
 
   // ── Shared caches (visible page) ──
-  const [tokenCache, setTokenCache] = useState<Record<string, LemmatizedToken[]>>({});
+  const [tokenCache, setTokenWindow] = useState<ReaderTokenWindow<string>>(() => new Map());
   const [blockTranslations, setBlockTranslations] = useState<Record<string, string>>({});
   const [translationResultOwner,setTranslationResultOwner]=useState(translationOwner);
   useEffect(()=>{setTranslationResultOwner(translationOwner);setBlockTranslations({});},[translationOwner]);
@@ -297,7 +297,7 @@ export function usePaginatedReader(opts: UsePaginatedReaderOptions): UsePaginate
     if (mode !== 'full') return;
     if (prevBlocksRef.current === blocks) return;
     prevBlocksRef.current = blocks;
-    setTokenCache({});
+    setTokenWindow(new Map());
     setBlockTranslations({});
     setPageBreaks([]);
     setPageIndex(0);
@@ -564,7 +564,7 @@ export function usePaginatedReader(opts: UsePaginatedReaderOptions): UsePaginate
     setPageBlocks([]);
     setWindowedNextSpeechText(undefined);
     setWin([]);
-    setTokenCache({});
+    setTokenWindow(new Map());
     setBlockTranslations({});
     totalCharsRef.current = 0;
     charsPerPageRef.current = 400;
@@ -907,22 +907,18 @@ export function usePaginatedReader(opts: UsePaginatedReaderOptions): UsePaginate
   const pageItems = mode === 'full' ? fullPageBlocks : windowedPageItems;
 
   useEffect(() => {
+    const gen = ++tokenGenRef.current;
     const textItems = pageItems.filter(
       (i): i is ReaderPageItem & { kind: 'text' } => i.kind === 'text',
     );
-    const missing = textItems.filter(i => !tokenCache[i.key]);
-    if (missing.length === 0) return;
-    const gen = ++tokenGenRef.current;
+    const missing = textItems.filter(i => !tokenCache.has(i.key));
+    if (missing.length === 0) { setLoadingTokens(false); return; }
     setLoadingTokens(true);
     onLemmatize(missing.map(i => i.text)).then(results => {
       if (gen !== tokenGenRef.current) return;
-      setTokenCache(prev => {
-        const next = { ...prev };
-        missing.forEach((m, i) => {
-          if (results[i]) next[m.key] = results[i]!;
-        });
-        return next;
-      });
+      const pageKeys = textItems.map(item => item.key);
+      const requested = missing.map(item => item.key);
+      setTokenWindow(prev => mergeReaderTokens(prev, pageKeys, requested, results));
     }).catch(() => {
       // Allow a later effect run to retry the failed blocks.
     }).finally(() => {

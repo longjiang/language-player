@@ -13,7 +13,9 @@ vi.mock('@/lib/parse-markdown', () => ({
   parseMarkdownBlocks: (text: string) => [{ kind: 'text', type: 'paragraph', text }],
 }));
 vi.mock('@/lib/api-url', () => ({ PYTHON_API_URL: '' }));
-vi.mock('@/lib/offline-mode', () => ({ isOfflineModeEnabled: () => false }));
+const offline = vi.hoisted(() => ({ enabled: false, tokenize: vi.fn(async (text: string) => [{ text, lemmas: [] }]) }));
+vi.mock('@/lib/offline-mode', () => ({ isOfflineModeEnabled: () => offline.enabled }));
+vi.mock('@/lib/tokenizer', () => ({ lemmatizeText: offline.tokenize }));
 vi.mock('@/contexts/SettingsContext', () => ({ useSettingsContext: () => ({ tokenizedText: { zoom: 1 } }) }));
 vi.mock('@/lib/logger', () => {
   const logger = { log: vi.fn(), logwarn: vi.fn() };
@@ -188,4 +190,65 @@ it('stops automatic retries after three attempts for an unresolved page target',
    expect(send.mock.calls.filter(c=>c[0].endsWith('/translate_array'))).toHaveLength(3);
    unmount();
  }finally{vi.useRealTimers();vi.unstubAllGlobals();}
+});
+
+it.each(['offline', 'failed network'])('re-tokenizes evicted pages through the %s path', async mode => {
+  offline.enabled = mode === 'offline';
+  offline.tokenize.mockClear();
+  const send = vi.fn().mockRejectedValue(new Error('fixture offline'));
+  vi.stubGlobal('fetch', send);
+  const blocks = Array.from({ length: 40 }, (_, i) => paragraph('block ' + i));
+  const { result, unmount } = renderHook(() => useEpubPagination({
+    text: '', resetKey: 'long', preParsedBlocks: blocks, l1Code: 'en', l2Code: 'es', showTranslation: false,
+  }));
+  try {
+    await waitFor(() => expect(result.current.blocks).toBe(blocks));
+    act(() => blocks.forEach((_, i) => result.current.handleMeasureBlock(i, 180, 180 * i, 0)));
+    const turn = async (page: number) => {
+      const first = page * 4;
+      await act(async () => {
+        result.current.goToPage(page);
+        result.current.onVisibleBlocksChange([first, first + 1, first + 2, first + 3]);
+      });
+      await waitFor(() => expect(result.current.tokenCache.get(first)?.[0]?.text).toBe('block ' + first));
+    };
+    for (let i = 0; i < 10; i++) await turn(i);
+    expect(result.current.tokenCache.size).toBe(36);
+    expect(result.current.tokenCache.has(0)).toBe(false);
+    await turn(8);
+    expect(offline.tokenize).toHaveBeenCalledTimes(40);
+    await turn(0);
+    expect(offline.tokenize).toHaveBeenCalledTimes(44);
+    expect(send).toHaveBeenCalledTimes(offline.enabled ? 0 : 11);
+  } finally {
+    unmount();
+    offline.enabled = false;
+    vi.unstubAllGlobals();
+  }
+});
+
+it('ignores a delayed batch after navigating back to a cached page', async () => {
+  let finish!: (response: Response) => void;
+  const send = vi.fn().mockResolvedValueOnce(Response.json({ results: [[{ text: 'first', lemmas: [] }]] }))
+    .mockImplementationOnce(() => new Promise<Response>(resolve => { finish = resolve; }));
+  vi.stubGlobal('fetch', send);
+  const blocks = [paragraph('first'), paragraph('second')];
+  const { result, unmount } = renderHook(() => useEpubPagination({
+    text: '', resetKey: 'race', preParsedBlocks: blocks, l1Code: 'en', l2Code: 'es', showTranslation: false,
+  }));
+  try {
+    await waitFor(() => expect(result.current.blocks).toBe(blocks));
+    await act(async () => {
+      blocks.forEach((_, i) => result.current.handleMeasureBlock(i, 500, i * 500, 0));
+      result.current.onVisibleBlocksChange([0]);
+    });
+    act(() => { result.current.nextPage(); result.current.onVisibleBlocksChange([1]); });
+    expect(result.current.loadingTokens).toBe(true);
+    act(() => { result.current.prevPage(); result.current.onVisibleBlocksChange([0]); });
+    await act(async () => finish(Response.json({ results: [[{ text: 'second', lemmas: [] }]] })));
+    expect(result.current.loadingTokens).toBe(false);
+    expect(result.current.tokenCache.has(1)).toBe(false);
+    expect(result.current.tokenCache.get(0)?.[0]?.text).toBe('first');
+    expect(send).toHaveBeenCalledTimes(2);
+  } finally { unmount(); vi.unstubAllGlobals(); }
 });

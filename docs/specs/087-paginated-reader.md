@@ -422,3 +422,36 @@ time. Fixture counts alone cannot establish device latency or process memory.
 - The fixture uses full measurement to isolate the shared batch path from
   EPUB I/O, native layout and networking. It does not measure app frame rate,
   dictionary save time or the iPad’s memory footprint.
+
+#### Reader token window
+
+After a successful token batch, retain the populated blocks on the current
+page plus up to 32 recently populated blocks outside it. This allows a short
+backtrack without retaining a whole book. A large single page can exceed
+32 blocks. Scrolling it must preserve earlier results on that page. Count
+text blocks only. A missing or empty batch cannot evict good data or trigger
+a request loop. Discard results for a superseded request or document.
+
+This window is local to the open reader. Revisiting an evicted block uses the
+same lazy tokenization path, including the native offline dictionary and
+network-failure fallback. Do not evict shared dictionary entries, translations,
+book files, saved vocabulary, reading progress, or review data with it.
+
+#### Token window verification
+
+The same 256-page hook run now retains 4, 36, 36 and 36 blocks at the
+four checkpoints on both clients, still with 256 forward batches. The
+native hook test also backtracks to a cached page and then an evicted page
+in offline mode and after a failed batch request. Only the evicted page
+needs fresh local tokenization.
+
+A separate debug Hermes microbenchmark on an iPad used 512 generated
+four-block batches of 32 tokens per block. Three completed runs per version
+timed only the cache update, yielding between groups of updates. The median
+of the runs' final 32-update medians fell from 0.118 to 0.022 ms. The largest
+individual updates were 112.9 and 28.8 ms respectively. At the end, 36 arrays
+remained in the window, compared with 2,048 before. One replacement run was
+needed for a missing sample. Garbage collection made whole-heap deltas
+inconsistent. These timings include debug overhead and exclude rendering,
+networking and storage. They establish neither a frame-rate improvement nor
+the cause of delays when saving a word.

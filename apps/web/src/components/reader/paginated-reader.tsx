@@ -858,7 +858,7 @@ export function PaginatedReader({
               return <ReaderPlaybackBlockContext.Provider key={item.key} value={value}>
               {renderBlock(item, {
                 showSplitGrip: index === firstText,
-                tokens: pager.tokenCache[item.key],
+                tokens: pager.tokenCache.get(item.key),
                 translation: showTranslation ? pager.blockTranslations[item.key] : undefined,
                 isTranslating: pager.isTranslating && !pager.blockTranslations[item.key],
               })}
