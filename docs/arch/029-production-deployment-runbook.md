@@ -185,6 +185,14 @@ watch page, and one Classic-only redirect (e.g. `/en/ja/books` →
 > returns for that path (even a 404 proves the proxy reaches it). Check the
 > response body for the actual backend host if in doubt.
 
+**Last verified production deploy:** 3.37.2 (2026-12-30 local, tag
+`v3.37.2-b81`, commit `82fbd34b3`, Netlify deploy
+`6b35b456e2a9d8254c45c75d`, `ready` on `master`). The production build check
+and seven workspace typechecks passed. Homepage, Explore, language selection
+and login returned 200; the Classic-only books route redirected (307) and
+`/api/python/health` matched the direct Flask 404 response. This was a route
+smoke check, not authenticated end-to-end QA.
+
 ---
 
 ### 2.6 What a deploy costs: the metered Functions add-on
@@ -472,7 +480,17 @@ saved-word migration is involved.
 
 **Store record:** App Store Connect app ID `6520385296` · bundle ID
 `ca.zerotohero.go` · full build/QA/upload details in [SPEC-048 § 3](../specs/048-mobile-release-plan.md) ·
-**last upload:** 3.37.1 build 80 → TestFlight, **internal testing only**
+**last upload:** 3.37.2 build 81 → TestFlight, **internal testing only**
+(2026-12-30, tag `v3.37.2-b81`, commit `82fbd34b3`). Production API,
+export compliance, version and native Firebase exclusion verified before export.
+Apple accepted the IPA; processing is `VALID`,
+`internalBuildState = IN_BETA_TESTING`, and
+`externalBuildState = READY_FOR_BETA_SUBMISSION`. The en-CA and en-US tester
+notes were set and read back (879 characters each). This release includes
+light-mode contrast, language-picker spacing and categorized design workbench
+parity. No external submission, App Store review, or Android upload was made.
+
+**previous upload:** 3.37.1 build 80 → TestFlight, **internal testing only**
 (2026-12-30, tag `v3.37.1-b80`, commit `1fad3b016`). The production API,
 export compliance, version checks, and absence of native Firebase Analytics
 were verified before export. Apple accepted the IPA; processing is `VALID`,
