@@ -7,8 +7,7 @@ import type {
   ReviewCommand,
 } from '../../../../packages/shared/src/review-bridge';
 import { reviewPilot } from './review-pilot';
-import { useT } from '@/hooks/use-t';
-import { Button } from '@/components/ui/button';
+import { Switch } from '@/components/ui/switch';
 
 type Panel = {
   state: () => Record<string, unknown>;
@@ -61,19 +60,31 @@ const getControls = () => controls;
 const noControls = () => null;
 
 export function ReviewAgentSettings() {
-  const t = useT();
   const current = useSyncExternalStore(subscribe, getControls, noControls);
   if (!reviewPilot) return null;
+  const enabled = !!current?.status;
+  const code = current?.status && /^\d{8}$/.test(current.status) ? current.status : null;
   return (
-    <section className="space-y-2">
-      <h3 className="text-sm font-semibold">MCP</h3>
-      <p className="text-sm text-muted-foreground">Pair an agent with the open review page.</p>
-      <div className="flex items-center gap-3 text-sm text-muted-foreground">
-        <Button variant="outline" size="sm" disabled={!current} onClick={() => current?.toggle()}>
-          {t(current?.status ? 'action.stop' : 'action.continue')}
-        </Button>
-        <output className="font-mono tracking-widest" aria-live="polite">{current?.status}</output>
+    <section className="space-y-4">
+      <div className="flex items-start justify-between gap-4">
+        <div className="space-y-1">
+          <label htmlFor="enable-mcp" className="text-sm font-semibold">Enable MCP</label>
+          <p className="text-sm text-muted-foreground">Pair an agent with the open review page.</p>
+        </div>
+        <Switch id="enable-mcp" checked={enabled} disabled={!current}
+          onCheckedChange={() => current?.toggle()} />
       </div>
+      {enabled && (
+        <div className="rounded-xl border border-border bg-muted/30 p-5 text-center" aria-live="polite">
+          {code ? (
+            <>
+              <p className="mb-2 text-sm font-medium">Connection code</p>
+              <output className="block font-mono text-3xl font-semibold tracking-widest tabular-nums">{code}</output>
+              <p className="mt-2 text-xs text-muted-foreground">Read this one-time code to your agent.</p>
+            </>
+          ) : <p className="text-sm font-medium">{current?.status === '✓' ? 'Agent connected' : 'Connecting…'}</p>}
+        </div>
+      )}
     </section>
   );
 }
