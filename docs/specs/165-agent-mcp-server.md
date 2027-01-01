@@ -216,3 +216,33 @@ rules, and leaving the page or changing identity clears the pairing.
 Show no connection controls on the ordinary production UI until this
 feature is explicitly enabled. Future product-wide pairing can move to a
 shared authenticated app shell; it must not bypass per-surface permission.
+
+### Writable local acceptance checkpoint (2027-01-01)
+
+The actual review page now routes explicit ratings through the guarded
+receipt client in a separate synthetic-only mode. The page retains the
+existing rating buttons; it advances only on a confirmed receipt and
+adopts the returned card locally without a second legacy sync PUT.
+The owner-data relay remains strictly read-only. The synthetic account and
+fixture URLs are distinct (web 3002, API 8798, receiver 8799); no production
+backend access, production writes or deployment. The private MCP controller
+also denies rating/undo/receipt-resolution commands unless the paired
+receiver explicitly reports the synthetic capability.
+
+Verified: API client, web and MCP typechecks; five guarded session tests
+(stale card, in-flight competition, receipt recovery, uncertainty prevents
+new writes, rate and undo); two settings regression tests; read-only MCP
+pairing/origin/stale/forbidden-write regression. Actual isolated Brave
+profile and synthetic NextAuth login: open Review, Settings > Agents,
+enable MCP, pair using displayed one-time code, reveal brújula, explicitly
+rate Easy, view huella, undo to restore brújula, disconnect. Passed. The
+HTTP fixture uses in-memory synthetic state; the real database store and
+receipt migration were separately verified against disposable PostgreSQL.
+The temporary browser and fixture service were stopped.
+
+Local phase-two acceptance passed at this boundary. Before enabling real
+owner writes, verify the authenticated Flask route with the actual production
+schema in an isolated environment, address coexistence with legacy sync,
+and obtain explicit approval for the migration, backend deployment and
+owner-account write enablement. Retain safe default-off behavior and prove
+an authorized real rating/undo against the normal deck after rollout.
