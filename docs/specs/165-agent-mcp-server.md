@@ -246,3 +246,27 @@ schema in an isolated environment, address coexistence with legacy sync,
 and obtain explicit approval for the migration, backend deployment and
 owner-account write enablement. Retain safe default-off behavior and prove
 an authorized real rating/undo against the normal deck after rollout.
+
+### Authenticated backend checkpoint
+
+Read-only production catalog metadata confirmed that saved words and SRS
+cards have text `user_id` and separate UUID `auth_user_id` with
+owner-based RLS; review log and sync tables have UUID user IDs. No learner
+rows were read and no migration was applied. The guarded Flask route now
+requires both the disabled-by-default write flag and a verified exact
+designated owner UUID (`7e9f9b2`), and the route URL parameters are bound
+correctly (`8f066e9`).
+
+Actual authenticated Flask route tests against disposable PostgreSQL
+17.12 using the production-shaped table columns, owner RLS, exact receipt
+migration, real auth verification (synthetic signed JWTs), real advisory
+lock and real sync helper passed five scenarios: default-off/auth and
+designated-owner rejection, duplicate concurrent receipts, atomic undo
+and restored read, competing ratings, stale undo after a separate row
+update. Existing sync tables were prepared in the fixture as they already
+exist in production. Only the unrelated recommendation-cache invalidator
+was stubbed. Test committed in backend `a041bca`. This is not an applied
+production migration or a real owner-deck test; legacy writes remain
+last-writer-wins, and full coexistence and scoped enablement must be
+reviewed before deployment. Phase 2 local implementation and verification
+are complete; live enablement remains a separate approval gate.
