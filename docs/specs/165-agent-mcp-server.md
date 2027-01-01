@@ -210,7 +210,7 @@ changes to the normal signed-in website or app.
 
 Move the local pilot's Enable MCP toggle, large eight-digit pairing code and connected status
 to a dedicated Agents category in the existing Settings modal, not the review page itself. Pilot strings are local-development only; localize before public rollout.
-While enabled, show the current one-time code prominently until paired; after pairing show connected status. Turning off revokes the socket immediately. The modal opens in place: closing Settings must not disconnect the paired
+While enabled, show the current one-time code prominently until paired; after pairing show connected status. Helper text explains what MCP enables and how to disconnect; below the code explain its one-time expiry and sharing only with the intended agent. Turning off revokes the socket immediately. The modal opens in place: closing Settings must not disconnect the paired
 review tab. The page retains its scoped receiver, lifetime and revocation
 rules, and leaving the page or changing identity clears the pairing.
 Show no connection controls on the ordinary production UI until this

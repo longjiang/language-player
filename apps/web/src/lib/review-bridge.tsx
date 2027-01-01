@@ -69,7 +69,7 @@ export function ReviewAgentSettings() {
       <div className="flex items-start justify-between gap-4">
         <div className="space-y-1">
           <label htmlFor="enable-mcp" className="text-sm font-semibold">Enable MCP</label>
-          <p className="text-sm text-muted-foreground">Pair an agent with the open review page.</p>
+          <p className="text-sm text-muted-foreground">MCP (Model Context Protocol) lets an authorized AI agent interact with your open Language Player review page. Turn this off at any time to disconnect.</p>
         </div>
         <Switch id="enable-mcp" checked={enabled} disabled={!current}
           onCheckedChange={() => current?.toggle()} />
@@ -80,7 +80,7 @@ export function ReviewAgentSettings() {
             <>
               <p className="mb-2 text-sm font-medium">Connection code</p>
               <output className="block font-mono text-3xl font-semibold tracking-widest tabular-nums">{code}</output>
-              <p className="mt-2 text-xs text-muted-foreground">Read this one-time code to your agent.</p>
+              <p className="mt-2 text-xs text-muted-foreground">Give this one-time code only to the AI agent you want to connect. It expires shortly and is hidden once connected.</p>
             </>
           ) : <p className="text-sm font-medium">{current?.status === '✓' ? 'Agent connected' : 'Connecting…'}</p>}
         </div>
