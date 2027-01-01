@@ -90,3 +90,54 @@ Practice uses previously reviewed due cards only. Allow explicit reveal, then wa
 ### Revealed sentence and scheduling previews
 
 Bind token indexes to the displayed review sentence only. After reveal, open a word through the normal token popup, list the popup's actual choices, and select only an exact returned key. Close before advancing. An active entry is a UI selection and does not establish the intended sense. Preserve reported levels and their basis. Leave missing gender and coverage unknown. For an explicit preview request return the projected due time from the page's FSRS copy, with the current limits and no mutation. Clear previews on advance.
+
+## Writable review gate (2027-01-01)
+
+The real review-page pilot passes read-only voice practice, reveal, the video tab,
+replay and stopping at the exact subtitle boundary. This is not full review
+parity. The next change is a separately opt-in write capability, never a blanket
+permission to write arbitrary user data.
+
+### Exposure inventory (local page bridge)
+
+| Capability | UI control | Structured response | Verification / remaining gap |
+| --- | --- | --- | --- |
+| Existing card, recall and reveal | Yes | Target, context, definitions, CEFR, saved date/source, rep count and due | Real Spanish voice test passed |
+| Review mode and answer | Yes | Mode, effective mode, available prompt/choices and correctness | All five commands fixture-tested; complete live mode parity pending |
+| Context tokens and dictionary | Yes | Token indexes, lemma, candidate senses, entry selection, levels | Full sense metadata including gender and provenance not yet guaranteed |
+| Inflections | Tab only | Saved forms, not full generated table | Full table exposure pending |
+| Translation/explanation | Existing tab context | Saved translation when present | No live AI generation in the restricted pilot |
+| Video examples and playback | Yes | Results, filters, selected clip, cue timing/playhead/playing | Real replay and exact cue end verified; first activation remains manual |
+| Corpus | Yes | Bounded provider results where supported | Full live provider and language coverage not yet verified |
+| External searches | Tab only | No arbitrary URLs or navigation | External provider results not yet exposed |
+| FSRS preview | Yes | Rating and projected due date | Read-only; actual rating, history and undo not yet enabled |
+
+### Transaction design
+
+ADR-0040 retains legacy last-writer-wins sync, including fresh timestamps for
+undo. Existing `PUT /srs/cards` deduplicates a rating log but does not compare
+an expected current row revision, bind an operation ID to its original request,
+or reject an undo after a different device updates the card. Do not repurpose
+that endpoint for agent-controlled writes. Preserve the legacy API; add a
+separate authenticated operation endpoint and a read-only card/receipt lookup.
+
+A rating operation must carry a stable unique operation ID, authenticated owner,
+L2/card ID, expected authoritative row revision, explicit rating, and the next
+state computed with the existing shared FSRS scheduler. The transaction locks
+the existing saved word and SRS row, rejects stale state or missing word/card,
+records one request-bound receipt, updates the card and appends the review and
+sync logs atomically. No introduction of new cards in this milestone. An undo
+identifies a committed rating receipt and compares the current row revision;
+restore its stored previous state and void only its associated history row in
+one transaction. Retry returns the same receipt; an operation ID with a changed
+payload, a superseded rating or an unsaved word fails without a write. Do not
+advance the visible card until a committed receipt arrives. A lost response is
+resolved by reading the receipt, not by submitting a new operation ID.
+
+The guarded operation is additive to the normal web/mobile sync contract. It
+must be tested against disposable fixtures, including concurrent ratings,
+conflicting edits, stale undo, invalid owner, deletion, replay and uncertain
+response. Keep the production gateway read-only until the guarded backend is
+available and explicitly enabled. No production database changes or deployment
+are authorized by this local pilot; mobile receiver and device acceptance remain
+deferred. The live read-only session is not restarted during development.
