@@ -1,0 +1,10 @@
+import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
+import { ownerSession } from './owner-session';
+import { practice } from './practice';
+import { receiver } from './display';
+const { adapter, expires } = ownerSession(process.argv[2]);
+const display = receiver(8790, expires);
+const server = practice(adapter, expires, display);
+process.stdin.once('end', display.close);
+server.server.onclose = display.close;
+await server.connect(new StdioServerTransport());

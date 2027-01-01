@@ -1,0 +1,145 @@
+<!doctype html><meta charset="utf-8" /><meta
+  name="viewport"
+  content="width=device-width, initial-scale=1"
+/>
+<title>Language Player · {{title.review}}</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    font: 1.125rem/1.55 system-ui;
+  }
+  main {
+    max-width: 38rem;
+    margin: 9vh auto;
+    padding: 1rem;
+    overflow-wrap: anywhere;
+  }
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid;
+    padding-bottom: 1rem;
+  }
+  button {
+    font: inherit;
+    padding: 0.4rem 1rem;
+    border-radius: 1rem;
+    cursor: pointer;
+  }
+  h1 {
+    font-size: clamp(2rem, 6vw, 4rem);
+    margin: 1rem 0;
+  }
+  iframe {
+    width: 100%;
+    aspect-ratio: 16/9;
+    border: 0;
+  }
+  output {
+    font: 2rem monospace;
+    letter-spacing: 0.15em;
+  }
+  section {
+    margin: 1rem 0;
+  }
+</style>
+<main>
+  <header>
+    Language Player · {{title.review}}<button id="stop" hidden>{{action.stop}}</button>
+  </header>
+  <section><button id="begin">{{action.continue}}</button><output id="code"></output></section>
+  <article id="card" dir="auto" aria-live="polite"></article>
+  <button hidden id="play">YouTube · {{action.play}}</button>
+  <section id="player"></section>
+</main>
+<script>
+  const el = (id) => document.getElementById(id);
+  let socket,
+    frame,
+    clip,
+    last = 0;
+  function reset() {
+    const old = socket;
+    socket = null;
+    old?.close();
+    frame = clip = null;
+    last = 0;
+    el('begin').hidden = false;
+    el('stop').hidden = el('play').hidden = true;
+    for (const id of ['player', 'card', 'code']) el(id).replaceChildren();
+  }
+  el('stop').onclick = reset;
+  window.addEventListener('pagehide', reset);
+  el('begin').onclick = () => {
+    reset();
+    el('begin').hidden = true;
+    el('stop').hidden = false;
+    const ws = (socket = new WebSocket('ws://' + location.host + '/events'));
+    ws.onclose = () => {
+      if (socket === ws) reset();
+    };
+    ws.onmessage = (e) => {
+      if (socket !== ws) return;
+      const data = JSON.parse(e.data);
+      if (data.type === 'challenge') {
+        el('code').textContent = data.code;
+        ws.send(JSON.stringify({ type: 'pair', token: data.token }));
+        return;
+      }
+      if (data.type !== 'snapshot' || data.sequence <= last) return reset();
+      last = data.sequence;
+      el('code').replaceChildren();
+      const v = data.review;
+      if (!data.command) {
+        el('player').replaceChildren();
+        frame = null;
+        clip = v.clip;
+        el('play').hidden = !clip;
+        const card = el('card');
+        card.replaceChildren();
+        function line(tag, value) {
+          if (!value) return;
+          const node = document.createElement(tag);
+          node.textContent = value;
+          card.append(node);
+        }
+        line('small', v.phase === 'complete' ? '✓' : [v.l2, v.mode, v.remaining].join(' · '));
+        line('h1', v.target || v.tiles?.join(' ') || v.hint);
+        line('p', v.context);
+        v.choices?.forEach((c, i) => line('p', i + 1 + '. ' + c));
+        line('strong', v.definitions?.join(' · '));
+        line('p', v.translation);
+        line('small', v.source);
+      } else if (frame) {
+        const cmd = data.command;
+        const send = (func, args = []) =>
+          frame.contentWindow.postMessage(
+            JSON.stringify({ event: 'command', func, args }),
+            'https://www.youtube.com',
+          );
+        if (cmd.action === 'seek' || cmd.action === 'replay')
+          send('seekTo', [clip.start + (cmd.offset || 0), true]);
+        if (cmd.action !== 'seek') send(cmd.action === 'pause' ? 'pauseVideo' : 'playVideo');
+      }
+      ws.send(JSON.stringify({ type: 'ack', sequence: last }));
+    };
+  };
+  el('play').onclick = () => {
+    if (!clip) return;
+    frame = document.createElement('iframe');
+    frame.title = 'YouTube';
+    frame.allow = 'autoplay';
+    frame.src =
+      'https://www.youtube.com/embed/' +
+      clip.video +
+      '?enablejsapi=1&autoplay=1&start=' +
+      clip.start +
+      '&end=' +
+      (clip.start + 30) +
+      '&origin=' +
+      encodeURIComponent(location.origin);
+    el('player').replaceChildren(frame);
+    el('play').hidden = true;
+  };
+</script>
