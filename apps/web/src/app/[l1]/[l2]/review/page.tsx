@@ -2,6 +2,8 @@
 import { ReviewConnection, ReviewPanels, type Panels } from '@/lib/review-bridge';
 import { practiceExpiry, reviewPilot, isWritableFixtureOwner } from '@/lib/review-pilot';
 import { GuardedReviewSession } from '@/lib/guarded-review-session';
+import { isInflectable } from '@langplayer/shared';
+import { impliesNoInflection } from '@langplayer/utils';
 import { useReviewLevel } from '@/lib/review-level';
 import { useStudySurface } from '@/lib/study-time';
 
@@ -2164,7 +2166,16 @@ export default function ReviewPage() {
           {hint:entry?.definitions?.[0]??null,context:null}),
         ...(testStartedAt && slot?.question ? {question:slot.question.prompt,choices:slot.question.choices}:{}),
         ...(showDefinition ? {tab:pilotTab,definitions:entry?.definitions,lemma:entry?.head,levels:entry?.levels,
-          translation:contextTranslation??wordCtx.translation,source:wordCtx.textTitle??wordCtx.videoTitle,savedAt:currentCard.word.date,
+          entryId:entry?.id, levelBasis:entry?.levelBasis ?? null, partOfSpeech:entry?.part_of_speech,
+          gender:entry?.classifier?.filter(c=>c.kind==='gender') ?? null,
+          inflections:pilotTab==='inflections'?panels.inflections?.state():undefined,
+          external:pilotTab==='external'?panels.external?.state():undefined,
+          translation:contextTranslation??wordCtx.translation??null,
+          source:wordCtx.textTitle??wordCtx.videoTitle??wordCtx.source?.title??null,
+          provenance:{kind:wordCtx.readerKind??wordCtx.source?.capturedVia, cue:wordCtx.starttime,
+            savedAt:currentCard.word.instances?.findLast(i=>i.context===wordCtx||JSON.stringify(i.context)===JSON.stringify(wordCtx))?.timestamp??currentCard.word.date,
+            occurrences:currentCard.word.instances?.length??null},
+          savedAt:currentCard.word.date,
           forms:currentCard.word.forms,lastReview:currentCard.srs.last_review,due:currentCard.srs.due,reps:currentCard.srs.reps,
           correct:spellResult?.correct??testAnswers.at(-1)?.correct??null,
           projection, dailyLimit, newCardLimit, cardCounts,
@@ -2202,7 +2213,10 @@ export default function ReviewPage() {
             if(showDefinition)return false;
             testRequestVersionRef.current+=1;setTestStartedAt(null);setTestSlots([]);setShowDefinition(true);return true;
           case 'next':return !writable && nextPractice();
-          case 'tab':if(!showDefinition||!entry)return false;setPilotTab(action.tab);return true;
+          case 'tab':
+            if(!showDefinition||!entry)return false;
+            if(action.tab==='inflections' && (!isInflectable(l2Code) || impliesNoInflection(l2Code,entry.part_of_speech)))return false;
+            setPilotTab(action.tab);return true;
           case 'video':case 'filter':return !!(showDefinition&&pilotTab==='examples'&&panels.videos?.act(action));
           case 'corpus':return !!(showDefinition&&pilotTab==='corpus'&&panels.corpus?.act(action));
           default:return false;

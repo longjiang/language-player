@@ -1,4 +1,5 @@
 'use client';
+import { useReviewPanel } from '@/lib/review-bridge';
 
 import { useEffect, useState } from 'react';
 import { useInflection } from '@langplayer/api-client';
@@ -79,6 +80,7 @@ export function InflectionTable({ head, l2Code, partOfSpeech, embedded = false }
     if (!isSupported || fabricated || !head) return;
 
     let cancelled = false;
+    setForms(null);
     setMood('Indicativo');
     setLoading(true);
     setError(null);
@@ -118,6 +120,14 @@ export function InflectionTable({ head, l2Code, partOfSpeech, embedded = false }
 
   // ── Don't render if language has no inflection, or the entry is not a verb
   //    in a verb-only engine ──
+  useReviewPanel('inflections', {
+    state: () => ({
+      head, loading, failed: !!error,
+      rows: isSupported && !fabricated && !loading && !error && forms && forms.length > 1
+        ? forms.map(({ table, field, form }) => ({ table, field, form })) : null,
+    }),
+    act: () => false,
+  });
   if (!isSupported || fabricated) return null;
 
   // ── Loading ──

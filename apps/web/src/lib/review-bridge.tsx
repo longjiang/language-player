@@ -14,7 +14,7 @@ type Panel = {
   act: (action: ReviewIntent) => boolean;
   stop?: () => void;
 };
-export type Panels = Partial<Record<'examples' | 'collocations' | 'related' | 'mistakes' | 'sentence' | 'popup' | 'videos' | 'player' | 'corpus', Panel>>;
+export type Panels = Partial<Record<'external' | 'inflections' | 'examples' | 'collocations' | 'related' | 'mistakes' | 'sentence' | 'popup' | 'videos' | 'player' | 'corpus', Panel>>;
 export const ReviewPanels = createContext<Panels | null>(null);
 export function useReviewPanel(key: keyof Panels, panel: Panel | null) {
   const panels = useContext(ReviewPanels);

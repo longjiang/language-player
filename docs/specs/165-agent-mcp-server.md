@@ -290,3 +290,12 @@ already mounted in the review panel. Limit rows and omit learner demographics.
 SPEC-157 remains the only time ledger. Keep practice and fixtures excluded.
 Real accounting must wait for an approved genuine session with a single
 active study surface and deduplicated intervals.
+
+### Phase 3 entry details
+
+Reuse ARCH-038's rendered entry table and reject unsupported parts of speech.
+Return every table/field/form row without conjugating on the controller.
+Read gender only from gender classifiers, never from the spelling. Report
+the active entry ID and level basis. Offer only the page's SPEC-094 HTTPS
+destinations, with no navigation intent. Return the saved occurrence date,
+title, kind and cue time separately from card creation and last review.

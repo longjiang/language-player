@@ -1,4 +1,5 @@
 'use client';
+import { useReviewPanel } from '@/lib/review-bridge';
 
 import { useMemo } from 'react';
 import { ExternalLink } from 'lucide-react';
@@ -41,6 +42,15 @@ export function ExternalSearch({ term, l1Code, l2Code, traditional }: ExternalSe
     return groupExternalSearchLinks(links);
   }, [term, l1, l2, traditional]);
 
+  useReviewPanel('external', {
+    state: () => ({
+      term,
+      destinations: groups.flatMap(({ links }) => links
+        .filter(link => link.url.startsWith('https://'))
+        .map(link => ({ key: link.key, title: t(link.titleKey), url: link.url }))),
+    }),
+    act: () => false,
+  });
   if (groups.length === 0) return null;
 
   const renderLink = (link: ExternalSearchLink) => (

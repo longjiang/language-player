@@ -595,7 +595,8 @@ export function DictionaryPopup({
       selected: active ? {
         key: active.key, definitions: active.entry.definitions,
         pos: active.entry.part_of_speech, levels: active.entry.levels ?? null,
-        levelBasis: active.entry.levelBasis ?? null, gender: null,
+        levelBasis: active.entry.levelBasis ?? null,
+        gender: active.entry.classifier?.filter(c => c.kind === 'gender') ?? null,
       } : null,
     }),
     act: action => {
