@@ -70,11 +70,11 @@ function revoke() {
 ws.on('connection', (socket) => {
   socket.on('error', () => socket.terminate());
   if (peer) {
-    socket.terminate();
+    socket.close(4003);
     return;
   }
   peer = socket;
-  const timer = setTimeout(() => socket.terminate(), 60000);
+  const timer = setTimeout(() => socket.close(4001), 60000);
   let approved = false;
   socket.on('close', () => {
     clearTimeout(timer);
@@ -167,7 +167,8 @@ server.registerTool(
     const proof = (role: string) =>
       createHmac('sha256', code).update([role, offer!.nonce, email].join('|')).digest('hex');
     if (!timingSafeEqual(Buffer.from(proof('page')), Buffer.from(offer.proof))) {
-      revoke();
+      offer = undefined;
+      peer.close(4002);
       return fail();
     }
     peer.send(JSON.stringify({ type: 'approved', proof: proof('controller') }));

@@ -381,3 +381,19 @@ session and a comparison with the normal account's interval and activity
 history. Production ratings require the Phase 2 coexistence review for
 legacy last-writer-wins sync and separate migration, deployment and
 enablement approval. No device acceptance or Phase 4 work is included.
+
+### Designated owner gates and pairing recovery
+
+Keep failure state on the mounted review receiver across Settings closes.
+Distinguish unavailable controller, occupied receiver, rejected code,
+expiry, interrupted session and invalid protocol. Retry issues a new code.
+Turning off is silent. Copy requires an explicit click on a current code,
+shows success or failure and never writes the code to logs or storage.
+
+Production stays disabled pending approval. Require matching server-side
+verified owner UUID and explicit feature flags at the loopback relay and
+backend. Separate history access from mutation. History uses bounded pages
+ordered by timestamp and rating identity and includes voided events.
+A stale revision or intervening legacy edit blocks undo. No automatic
+paid translation, explanation or second study ledger. Only a separately
+enabled genuine owner session may use the normal study surface.
