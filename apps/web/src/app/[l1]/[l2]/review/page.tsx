@@ -1,6 +1,7 @@
 'use client';
 import { ReviewConnection, ReviewPanels, type Panels } from '@/lib/review-bridge';
-import { practiceExpiry, reviewPilot } from '@/lib/review-pilot';
+import { practiceExpiry, reviewPilot, isWritableFixtureOwner } from '@/lib/review-pilot';
+import { GuardedReviewSession } from '@/lib/guarded-review-session';
 import { useStudySurface } from '@/lib/study-time';
 
 import { useEffect, useState, useMemo, useCallback, useRef } from 'react';
@@ -247,7 +248,7 @@ export default function ReviewPage() {
   const translationOwner=status==='authenticated'&&session?.user?.id&&(session.user as {accessToken?:string}).accessToken?String(session.user.id):null;
   const { l1, l2 } = useLanguage();
   const { savedWords, loaded: wordsLoaded, cloudHydrated, getPendingPutWordIds, rememberEntrySnapshot, removeSavedWord } = useSavedWordsContext();
-  const { store, loaded: srsLoaded, cloudHydrated: srsCloudHydrated, updateCard, pruneOrphans, reconcileOrphans } = useSrs();
+  const { store, loaded: srsLoaded, cloudHydrated: srsCloudHydrated, updateCard, adoptGuardedReceipt, pruneOrphans, reconcileOrphans } = useSrs();
   const { loaded: settingsLoaded, cloudHydrated: settingsCloudHydrated, tokenizedText, review: { dailyNewLimit: dailyLimit, dayStartHour } } = useSettingsContext();
   const srsCardMeta = useMemo(
     () => ({ timezone: deviceTimezone(), dayStartHour }),
@@ -263,6 +264,13 @@ export default function ReviewPage() {
   const RATING_LABELS = useRatingLabels();
 
   const panels = useRef<Panels>({}).current;
+  const writable = isWritableFixtureOwner(session?.user?.email);
+  const guard = useRef(new GuardedReviewSession()).current;
+  const guardedScope = JSON.stringify([session?.user?.id, l1.code, l2Code]);
+  const guardedScopeRef = useRef(guardedScope);
+  guardedScopeRef.current = guardedScope;
+  const guardedTurn = useRef<{ scope: string; index: number; wordId: string } | null>(null);
+  const guardActionRef = useRef<(kind: 'rate' | 'undo' | 'resolve', rating?: Rating) => Promise<boolean>>(async () => false);
   const [pilotTab, setPilotTab] = useState('word');
   const [currentIndex, setCurrentIndex] = useState(0);
   const [showDefinition, setShowDefinition] = useState(false);
@@ -296,6 +304,7 @@ export default function ReviewPage() {
   const testSessionStartRef = useRef(0);
 
   const changeReviewMode = useCallback((mode: ReviewMode) => {
+    if (guard.busy || guard.pending) return;
     testRequestVersionRef.current += 1;
     setReviewMode(mode);
     if (reviewPilot) { setPilotTab('word'); setTestQuestionIndex(0); setTestAnswered(false); setTestScores([]); }
@@ -811,17 +820,19 @@ export default function ReviewPage() {
 
   // SPEC-066: dimmed ratings are still available after explicit confirmation.
   const requestRating = useCallback((quality: Rating) => {
-    if (reviewPilot || rated || !showDefinition) return;
+    if (reviewPilot) { if (writable) void guardActionRef.current('rate', quality); return; }
+    if (rated || !showDefinition) return;
     if (suggestedRating && quality !== suggestedRating) {
       const recommended = RATING_LABELS.find((r) => r.key === suggestedRating)!.label;
       const selected = RATING_LABELS.find((r) => r.key === quality)!.label;
       if (!window.confirm(t('review.confirm_rating_override', { recommended, selected }))) return;
     }
     handleRate(quality);
-  }, [rated, showDefinition, suggestedRating, RATING_LABELS, t, handleRate]);
+  }, [rated, showDefinition, suggestedRating, RATING_LABELS, t, handleRate, writable]);
 
   /** Undo the most recent rating — restores the card's previous SRS state. */
   const handleUndo = useCallback(() => {
+    if (reviewPilot) { if (writable) void guardActionRef.current('undo'); return; }
     const state = undoRef.current;
     if (!state || !savedIdsRef.current.has(state.wordId)) return;
 
@@ -844,7 +855,7 @@ export default function ReviewPage() {
     undoRef.current = null;
     toast.success(t('review.rating_undone'), { id: ratingToastIdRef.current ?? undefined, duration: 1600 });
     ratingToastIdRef.current = null;
-  }, [l2Code, updateCard, advanceDeck, srsCardMeta, t]);
+  }, [l2Code, updateCard, advanceDeck, srsCardMeta, t, writable]);
 
   /**
    * Load (from the shared cache) or generate one test slot for the current
@@ -1394,7 +1405,7 @@ export default function ReviewPage() {
   // Space/Enter accept the suggestion (Good in Recall). ──
   // The same confirmation path handles a non-recommended key or click.
   useEffect(() => {
-    if (reviewPilot || !showDefinition || rated) return;
+    if ((reviewPilot && !writable) || !showDefinition || rated) return;
 
     const handler = (e: KeyboardEvent) => {
       // Don't intercept when typing in inputs
@@ -1418,7 +1429,7 @@ export default function ReviewPage() {
 
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
-  }, [showDefinition, rated, suggestedRating, isPro, requestRating]);
+  }, [showDefinition, rated, suggestedRating, isPro, requestRating, writable]);
 
   // ── Keyboard shortcuts (before reveal: Space/Enter to reveal) ──
   useEffect(() => {
@@ -2096,12 +2107,53 @@ export default function ReviewPage() {
     else setCurrentIndex(currentIndex + 1);
     return true;
   };
+  const guardedAction = async (kind: 'rate' | 'undo' | 'resolve', quality?: Rating) => {
+    if (!writable || guard.busy || panels.player || panels.popup) return false;
+    if (kind !== 'resolve' && guard.pending) return false;
+    if (kind === 'rate' && (!showDefinition || practiceDone || !quality || rated ||
+      !savedIdsRef.current.has(currentCard.word.id))) return false;
+    if (kind !== 'rate' && guardedTurn.current?.scope !== guardedScope) return false;
+    if (kind === 'rate') guardedTurn.current = {
+      scope: guardedScope, index: currentIndex, wordId: currentCard.word.id,
+    };
+    const turn = guardedTurn.current;
+    if (!turn) return false;
+    setRated(true);
+    try {
+      const receipt = kind === 'rate'
+        ? await guard.rate(l2Code, turn.wordId, currentCard.srs, quality!)
+        : kind === 'undo' ? await guard.undo(l2Code) : await guard.resolve();
+      if (guardedScopeRef.current !== turn.scope || receipt.wordId !== turn.wordId ||
+          receipt.l2 !== l2Code) return false;
+      adoptGuardedReceipt(l2Code, receipt.wordId, receipt.state);
+      setProjection(null);
+      changeReviewMode(reviewMode);
+      if (receipt.kind === 'undo') {
+        setCurrentIndex(turn.index);
+        setPracticeDone(false);
+        guardedTurn.current = null;
+        toast.success(t('review.rating_undone'));
+      } else {
+        if (turn.index + 1 >= cards.length) setPracticeDone(true);
+        else setCurrentIndex(turn.index + 1);
+        toast(nextReviewLabelFor(receipt.state), {
+          action: { label: t('action.undo'), onClick: () => { void guardActionRef.current('undo'); } },
+          duration: 3000,
+        });
+      }
+      return true;
+    } catch {
+      toast.error(t('error.something_went_wrong'));
+      return false;
+    } finally { setRated(false); }
+  };
+  guardActionRef.current = guardedAction;
   const slot = testSlots[testQuestionIndex];
   const connection = reviewPilot && session.user?.email && (
     <ReviewConnection key={l1.code+":"+l2Code} email={session.user.email} expires={practiceExpiry(session.user)}
       identity={JSON.stringify([l1.code,l2Code,currentCard.word.id,reviewMode,testQuestionIndex,showDefinition,pilotTab])}
       panels={panels}
-      state={() => practiceDone ? {phase:'complete',remaining:0,writable:false} : ({
+      state={() => practiceDone ? {phase:'complete',remaining:0,writable,canUndo:writable&&!!guard.lastRating,writePending:!!guard.pending} : ({
         l1:l1.code,l2:l2Code,remaining:cards.length-currentIndex,mode:reviewMode,effectiveMode,
         phase:showDefinition?'revealed':testStartedAt?'test':'front',
         ...(showDefinition || !isSpellLike ? {target:wordCtx.form || wordForm,context:wordCtx.text} :
@@ -2114,10 +2166,12 @@ export default function ReviewPage() {
           projection, dailyLimit, newCardLimit, cardCounts,
           sentence:panels.sentence?.state(), popup:panels.popup?.state(),videos:pilotTab==='examples'?panels.videos?.state():undefined,
           corpus:pilotTab==='corpus'?panels.corpus?.state():undefined,player:panels.player?.state()}:{}),
-        writable:false,
+        writable, canUndo:writable&&!!guard.lastRating,writePending:!!guard.pending,
       })}
       act={async action=>{
-        if(practiceDone)return false;
+        if(action.kind==='rate')return guardedAction('rate',action.rating);
+        if(action.kind==='undo'||action.kind==='resolve')return guardedAction(action.kind);
+        if(practiceDone||guard.busy||guard.pending)return false;
         if(action.kind==='media'||action.kind==='seek')return panels.player?.act(action)??false;
         if(panels.player)return false;
         if (action.kind === 'dismiss' || action.kind === 'token')
@@ -2143,7 +2197,7 @@ export default function ReviewPage() {
           case 'reveal':
             if(showDefinition)return false;
             testRequestVersionRef.current+=1;setTestStartedAt(null);setTestSlots([]);setShowDefinition(true);return true;
-          case 'next':return nextPractice();
+          case 'next':return !writable && nextPractice();
           case 'tab':if(!showDefinition||!entry)return false;setPilotTab(action.tab);return true;
           case 'video':case 'filter':return !!(showDefinition&&pilotTab==='examples'&&panels.videos?.act(action));
           case 'corpus':return !!(showDefinition&&pilotTab==='corpus'&&panels.corpus?.act(action));
@@ -2578,8 +2632,8 @@ export default function ReviewPage() {
       </div>
 
       {/* Rating buttons (only visible after reveal) */}
-      {reviewPilot && showDefinition && <Button className="mt-4" onClick={nextPractice}>{t('action.next')}</Button>}
-      {!reviewPilot && showDefinition && (
+      {reviewPilot && !writable && showDefinition && <Button className="mt-4" onClick={nextPractice}>{t('action.next')}</Button>}
+      {(!reviewPilot || writable) && showDefinition && (
         <>
           {/* Rating is never gated by plan: SRS review is a free feature, and
               the free tier's only limit is how many NEW cards a deck may
@@ -2592,7 +2646,7 @@ export default function ReviewPage() {
                 type="button"
                 // Gecko can otherwise restore a runtime-disabled button on reload (SPEC-066).
                 {...{ autoComplete: 'off' }}
-                disabled={rated}
+                disabled={rated || !!guard.pending}
                 className={`${color} ${suggestedRating && key !== suggestedRating ? 'opacity-50' : ''} text-white rounded-lg py-3 px-2 text-sm font-medium transition-all
                   hover:scale-105 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed
                   flex flex-col items-center gap-1`}

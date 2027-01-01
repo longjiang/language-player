@@ -236,6 +236,14 @@ export function useSrsStore() {
     return getLanguageCards(store, l2Code);
   }, [store]);
 
+  // A verified guarded receipt is already persisted by the server. Do not
+  // enqueue another legacy PUT, particularly for an undo's earlier lastReview.
+  const adoptGuardedReceipt = useCallback((l2: string, word: string, state: SrsFields) => {
+    setStore(prev => ({ cards: { ...prev.cards, [l2]: {
+      ...(prev.cards[l2] ?? {}), [word]: fsrs.normalizeFsrsCard(state),
+    } } }));
+  }, []);
+
   const updateCard = useCallback(
     (l2Code: string, wordId: string, fields: SrsFields, meta: SrsCardMeta = {}) => {
     log('[SRS] updateCard: l2=%s wordId=%s reps=%d nextReview=%s',
@@ -370,6 +378,7 @@ export function useSrsStore() {
     cloudHydrated,
     getCards,
     updateCard,
+    adoptGuardedReceipt,
     removeCard,
     pruneOrphans,
     reconcileOrphans,

@@ -14,7 +14,9 @@ export const videoSorts = [
 export const playbackActions = ['play', 'pause', 'replay', 'close'] as const;
 export const previewRatings = ['again', 'hard', 'good', 'easy'] as const;
 export type ReviewIntent =
-  | { kind: 'preview'; rating: (typeof previewRatings)[number] }
+  | { kind: 'preview' | 'rate'; rating: (typeof previewRatings)[number] }
+  | { kind: 'undo' }
+  | { kind: 'resolve' }
   | { kind: 'token'; index: number }
   | { kind: 'sense'; key: string }
   | { kind: 'dismiss' }
@@ -53,6 +55,7 @@ export type ReviewResponse = {
 export function validIntent(action: ReviewIntent): boolean {
   const size = Object.keys(action).length;
   switch (action.kind) {
+    case 'rate':
     case 'preview':
       return size === 2 && previewRatings.includes(action.rating);
     case 'token':
@@ -63,6 +66,8 @@ export function validIntent(action: ReviewIntent): boolean {
       return (
         size === 2 && typeof action.key === 'string' && !!action.key && action.key.length <= 512
       );
+    case 'undo':
+    case 'resolve':
     case 'dismiss':
     case 'state':
     case 'start':

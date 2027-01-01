@@ -20,6 +20,9 @@ if (!email?.includes('@')) throw Error('Designated owner email required');
 const intent = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.enum(['start', 'reveal', 'next', 'dismiss']) }),
   z.strictObject({ kind: z.literal('preview'), rating: z.enum(previewRatings) }),
+  z.strictObject({ kind: z.literal('rate'), rating: z.enum(previewRatings) }),
+  z.strictObject({ kind: z.literal('undo') }),
+  z.strictObject({ kind: z.literal('resolve') }),
   z.strictObject({ kind: z.literal('token'), index: z.number().int().min(0).max(99) }),
   z.strictObject({ kind: z.literal('sense'), key: z.string().min(1).max(512) }),
   z.strictObject({ kind: z.literal('mode'), mode: z.enum(reviewModes) }),
@@ -180,7 +183,7 @@ server.registerTool(
   'review_action',
   {
     description:
-      'Act only on explicit learner request using latest revision. Start a test, answer with exact choice text or spelling, reveal, explore or advance. Wait for next after reveal. Media requires manual activation. Seek relative to current cue. No rating or undo writes.',
+      'Act only on explicit learner request using latest revision. Start a test, answer with exact choice text or spelling, reveal, explore or advance. Wait for next after reveal. Media requires manual activation. Seek relative to current cue. Rate or undo only when the page explicitly reports writable:true and the learner requests it; resolve checks the original receipt without resending.',
     inputSchema: { revision: z.string().uuid(), intent },
   },
   async ({ revision, intent }) => dispatch(intent, revision),
