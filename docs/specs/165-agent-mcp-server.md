@@ -459,9 +459,10 @@ starting the bound controller, Retry issued a fresh code supplied by the
 owner. Pairing succeeded, with the real Spanish recall deck returning 14
 remaining cards and guarded write capability. Reveal returned real
 provenance, dictionary data, learner level and an authoritative history
-entry. After explicit consent, one request through the existing sentence
-explanation service returned successfully. No extra AI request or rating
-was sent. The normal SPEC-157 status and interval endpoints returned 200;
+entry. After separate explicit confirmations, one request through the
+existing sentence explanation service and one through the translation
+service returned successfully. No automatic retries or extra AI requests
+were made, and the paired browser test submitted no rating. The normal SPEC-157 status and interval endpoints returned 200;
 read-only daily Spanish summaries before and after the live paired session
 showed both review activity and web-source activity increase by 54 seconds.
 No separate study ledger or fabricated interval was used. The first local
