@@ -141,3 +141,18 @@ response. Keep the production gateway read-only until the guarded backend is
 available and explicitly enabled. No production database changes or deployment
 are authorized by this local pilot; mobile receiver and device acceptance remain
 deferred. The live read-only session is not restarted during development.
+
+### Isolated database checkpoint (2027-01-01)
+
+Backend commit `9a8a193` passed eight scenarios using PostgreSQL 17.12
+against a disposable synthetic schema, through the actual guarded store
+and the exact unapplied receipt migration: concurrent identical retries,
+request-bound receipts, atomic undo/replay, competing distinct ratings,
+stale undo, rollback after all changes but before commit, receipt RLS
+cross-owner rejection, and deletion/no resurrection. The fixture uses
+synthetic users/cards and stand-ins for the existing saved-word advisory
+lock and sync-log helper. It does not establish compatibility with the
+full production schema, authenticated Flask route, or legacy sync clients.
+Fixture source preserved in backend commit `316a5e5`; no production
+migration, deployment or writes. Next: guarded API client and explicitly
+opted-in paired page, tested against a disposable backend before rollout.
