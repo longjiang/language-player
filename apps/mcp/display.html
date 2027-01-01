@@ -111,6 +111,16 @@
         line('strong', v.definitions?.join(' · '));
         line('p', v.translation);
         line('small', v.source);
+        if (v.inspection) {
+          line('h2', v.inspection.selected.lemma);
+          line('p', v.inspection.selected.definitions?.join(' · '));
+        }
+        line('p', v.example);
+        line('small', v.corpus?.source);
+        for (const item of v.corpus?.items ?? []) {
+          line('p', item.text);
+          line('small', item.translation || item.words?.join(' · ') || item.errorType || item.ref);
+        }
       } else if (frame) {
         const cmd = data.command;
         const send = (func, args = []) =>

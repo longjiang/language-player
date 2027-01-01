@@ -1,4 +1,9 @@
 /** SPEC-165: local owner-only READ pilot. Never deploy this with a shared owner token. */
+import { REVIEW_DEFAULTS, type SettingsV2 } from '../../../packages/shared/src/types';
+import {
+  getNewCardBudget,
+  effectiveDailyNewLimit,
+} from '../../../packages/utils/src/fsrs-scheduler';
 import type {
   DictionaryEntry,
   SavedLexicalItemRecord,
@@ -31,17 +36,36 @@ export class OwnerAdapter {
     )
       throw new Error('Only designated local owner account is allowed.');
   }
-  private async get<T>(path: string): Promise<T> {
+  async analyze<T>(path: '/lemmatize-normalized' | '/dictionary/lookup-batch', data: object) {
+    if (!['/lemmatize-normalized', '/dictionary/lookup-batch'].includes(path)) throw Error();
+    return this.read<T>(path, data);
+  }
+  async examples<T>(path: string) {
+    if (
+      !/^\/(subs-search|sketch-engine\/(examples|collocations|thesaurus|mistakes)|inflect-(pattern|pymorphy|japanese|korean))\?/.test(
+        path,
+      )
+    )
+      throw Error();
+    return this.read<T>(path);
+  }
+  private async get<T>(path: string) {
     if (
       !['/saved-words?', '/srs', '/user-settings', '/dictionary/entry?'].some(
         (p) => path === p || (p.endsWith('?') && path.startsWith(p)),
       )
     )
       throw new Error('Endpoint not allowed');
+    return this.read<T>(path);
+  }
+  private async read<T>(path: string, data?: object): Promise<T> {
     const response = await this.request(API + path, {
+      method: data ? 'POST' : 'GET',
+      body: data ? JSON.stringify(data) : undefined,
       headers: {
         'User-Agent': 'LanguagePlayer-MCP/0.1.0',
         Authorization: 'Bearer ' + this.session.token,
+        ...(data ? { 'Content-Type': 'application/json' } : {}),
         Accept: 'application/json',
       },
       redirect: 'error',
@@ -53,7 +77,7 @@ export class OwnerAdapter {
       );
     return response.json() as Promise<T>;
   }
-  async deck(l2: string) {
+  async deck(l2: string, summary = false) {
     if (!/^[a-z]{2,3}$/.test(l2)) throw new Error('Invalid language');
     const [saved, srs] = await Promise.all([
       this.get<{ words: Record<string, SavedLexicalItemRecord[]> }>(
@@ -69,7 +93,25 @@ export class OwnerAdapter {
       .filter((w) => states[w.id])
       .map((word) => ({ word, srs: normalizeFsrsCard(states[word.id]) }))
       .filter((x) => !isNewCard(x.srs));
+    let budgets = null;
+    if (summary) {
+      const { settings_v2 } = await this.get<{ settings_v2: SettingsV2 | null }>('/user-settings');
+      const { dailyNewLimit, dayStartHour } = { ...REVIEW_DEFAULTS, ...settings_v2?.review };
+      const cards = Object.fromEntries(
+        Object.entries(states).map(([key, s]) => [key, normalizeFsrsCard(s)]),
+      );
+      const now = Date.now();
+      const budget = (pro: boolean) =>
+        getNewCardBudget(all, cards, effectiveDailyNewLimit(dailyNewLimit, pro), now, dayStartHour);
+      budgets = {
+        configured: dailyNewLimit,
+        ifFree: budget(false),
+        ifPro: budget(true),
+        timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      };
+    }
     return {
+      budgets,
       saved: all.length,
       existing: existing.length,
       due: existing.filter((x) => isDue(x.srs)).sort(compareReviewQueueEntries),

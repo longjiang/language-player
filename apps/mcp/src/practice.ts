@@ -1,3 +1,4 @@
+import { tokens, senses, inflect, videos, corpus, references, sources } from './explore';
 import { randomUUID, randomInt } from 'node:crypto';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod/v4';
@@ -91,6 +92,7 @@ async function question(
     target,
     context,
     source,
+    resourceKind: info.context?.source?.resource.kind ?? info.context?.readerKind ?? null,
     translation: info.context?.translation ?? null,
     lemma: entry?.head ?? null,
     entryId: entry?.id ?? null,
@@ -187,9 +189,10 @@ export function practice(
     },
     ({ l2 }) =>
       run(async () => {
-        const d = await api.deck(l2);
+        const d = await api.deck(l2, true);
         return {
           saved: d.saved,
+          newCardBudgets: d.budgets,
           reviewed: d.existing,
           due: d.due.length,
           earliestDue: d.nextDueAt,
@@ -319,5 +322,129 @@ export function practice(
           return display.control!(command);
         }),
     );
+  function revealed(turn: string) {
+    if (!current || turn !== view.id || view.phase !== 'revealed') throw Error();
+    return current.back;
+  }
+  server.registerTool(
+    'context_tokens',
+    {
+      description:
+        'After reveal list exact token positions and candidate lemmas in this saved sentence.',
+      inputSchema: { id },
+    },
+    (args) =>
+      run(async () => {
+        const back = revealed(args.id);
+        return { tokens: await tokens(api, l2, back.context) };
+      }),
+  );
+  server.registerTool(
+    'inspect_context_token',
+    {
+      description:
+        'After reveal list English dictionary candidates at a token index. Only select a returned entryId on explicit sense selection. Never infer the best sense by rank.',
+      inputSchema: {
+        id,
+        index: z.number().int().nonnegative(),
+        entryId: z.string().max(250).optional(),
+      },
+    },
+    (args) =>
+      run(async () => {
+        const back = revealed(args.id),
+          token = (await tokens(api, l2, back.context)).find((t) => t.index === args.index);
+        if (!token) throw Error();
+        const entries = await senses(api, l2, token);
+        if (!args.entryId) return { token, entries };
+        const selected = entries.find((e) => e.entryId === args.entryId);
+        if (!selected) throw Error();
+        return publish({
+          ...view,
+          inspection: { token, selected, inflections: await inflect(api, l2, selected.lemma) },
+        });
+      }),
+  );
+  server.registerTool(
+    'review_inflections',
+    {
+      description: 'Generate available forms of the exact saved lemma after reveal.',
+      inputSchema: { id },
+    },
+    (args) =>
+      run(async () => {
+        const back = revealed(args.id);
+        return {
+          lemma: back.lemma,
+          inflections: back.lemma ? await inflect(api, l2, back.lemma) : null,
+        };
+      }),
+  );
+  let results: Awaited<ReturnType<typeof videos>> = [],
+    resultTurn = '';
+  server.registerTool(
+    'review_video_examples',
+    {
+      description:
+        'Find up to five authentic subtitle matches after reveal. Forms expands to saved variants. Select a result separately.',
+      inputSchema: {
+        id,
+        forms: z.boolean(),
+        category: z.number().int().positive().optional(),
+        show: z.number().int().positive().optional(),
+        sort: z.enum(['views', 'date', 'title']),
+      },
+    },
+    (args) =>
+      run(async () => {
+        const b = revealed(args.id);
+        results = await videos(api, l2, b.target, b.forms ?? [], args);
+        resultTurn = args.id;
+        return { results: results.map(({ resultId, title, line }) => ({ resultId, title, line })) };
+      }),
+  );
+  server.registerTool(
+    'select_video_example',
+    {
+      description:
+        'Show one current result with manual playback. Does not advance or open a new tab.',
+      inputSchema: { id, resultId: z.string().uuid() },
+    },
+    (args) =>
+      run(async () => {
+        revealed(args.id);
+        const result = results.find((r) => r.resultId === args.resultId);
+        if (!result || resultTurn !== args.id) throw Error();
+        return publish({ ...view, example: result.line, source: result.title, clip: result.clip });
+      }),
+  );
+  server.registerTool(
+    'review_corpus',
+    {
+      description:
+        'Only on learner request. Sends the revealed lemma via Flask to Sketch Engine. Mistakes available for Chinese only.',
+      inputSchema: { id, kind: z.enum(sources) },
+    },
+    (args) =>
+      run(async () => {
+        const b = revealed(args.id);
+        return publish({
+          ...view,
+          corpus: await corpus(api, l2, l1, b.lemma ?? b.target, args.kind),
+        });
+      }),
+  );
+  server.registerTool(
+    'review_references',
+    {
+      description: 'Curated links for the learner. Do not follow links or navigate a display.',
+      inputSchema: { id },
+    },
+    (args) =>
+      run(async () => {
+        const b = revealed(args.id);
+        return { links: references(b.target, l1, l2) };
+      }),
+  );
   return server;
 }
