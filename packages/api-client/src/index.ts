@@ -79,5 +79,5 @@ export type {
 } from './ai-chat';
 export { createChannelTitleLookup } from './channel-titles';
 export * from './video-report';
-export { guardedReviewTransport, submitGuardedReview, resolveGuardedReview, GuardedReviewPending } from './guarded-review';
+export { createGuardedReviewTransport, guardedReviewTransport, submitGuardedReview, resolveGuardedReview, GuardedReviewPending } from './guarded-review';
 export type { GuardedRating, GuardedReviewRow, GuardedReviewOperation, GuardedReviewReceipt, GuardedReviewTransport } from './guarded-review';

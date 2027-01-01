@@ -22,13 +22,16 @@ export interface GuardedReviewTransport {
   apply(operation: GuardedReviewOperation): Promise<GuardedReviewReceipt>;
   receipt(operationId: string): Promise<GuardedReviewReceipt>;
 }
-export const guardedReviewTransport: GuardedReviewTransport = {
+export function createGuardedReviewTransport(client: Pick<typeof apiClient, "get" | "post"> = apiClient): GuardedReviewTransport {
+  return {
   card: (l2, wordId) =>
-    apiClient.get<GuardedReviewRow>(`/srs/review-card/${encodeURIComponent(l2)}/${encodeURIComponent(wordId)}`),
-  apply: operation => apiClient.post<GuardedReviewReceipt>('/srs/review-operations', operation),
+    client.get<GuardedReviewRow>(`/srs/review-card/${encodeURIComponent(l2)}/${encodeURIComponent(wordId)}`),
+  apply: operation => client.post<GuardedReviewReceipt>('/srs/review-operations', operation),
   receipt: operationId =>
-    apiClient.get<GuardedReviewReceipt>(`/srs/review-operations/${encodeURIComponent(operationId)}`),
-};
+    client.get<GuardedReviewReceipt>(`/srs/review-operations/${encodeURIComponent(operationId)}`),
+  };
+}
+export const guardedReviewTransport = createGuardedReviewTransport();
 
 // Keep the exact request on an uncertain outcome. Never construct a new
 // operation ID or resubmit a POST merely because the response was lost.
