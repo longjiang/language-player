@@ -2,7 +2,7 @@
 
 ## Metadata
 
-- **Status:** Draft for owner review; no implementation or release authorized.
+- **Status:** Owner-approved for local implementation (2026-12-31); release not authorized.
 - **Created:** 2026-12-31
 - **Roadmap:** Cross-cutting public web metadata and invocation budgets (Phase 1 foundation)
 - **Related:** [SPEC-046 — brand design](046-brand-design-primary-color.md), [SPEC-108 — web function invocation budget](108-web-function-invocation-budget.md), [SPEC-144 — Netlify Edge invocation budget](144-netlify-edge-invocation-budget.md), [SPEC-159 — public homepage](159-public-homepage-launch-video.md), [ARCH-010 — video loading pipeline](../arch/010-video-loading-pipeline.md), [ADR-0046 — same-origin media](../adr/0046-china-blocked-third-party-hosts.md).
@@ -38,7 +38,7 @@ Editable [default SVG source](assets/spec-164-default-cover.svg) uses the actual
 
 [Base Lucide template gallery — earlier concept reference](assets/spec-164/cover-gallery.png). The complete cards below supersede media and Help/Support imagery in this earlier gallery.
 
-Each individual source below is a self-contained **editable layered SVG** (1200 × 630), with Inkscape layer names and the real brand lockup. All illustration icons use the installed `lucide-react` exports, including the exact primary [navigation icon](../../apps/web/src/components/layout/nav-icons.tsx) wherever one exists. [Source generator](assets/spec-164/generate-mockups.cjs) and [icon manifest](assets/spec-164/cover-list.json) preserve the icon provenance and make the concept set reproducible. Drafting uses structured vector markup; Inkscape 1.4.4 renders the review exports. No client receives these design assets until implementation and rollout approval. The previous six-card board is superseded for cover artwork; compact/plain card layout still depends on the receiving app. No localized labels are baked into feature artwork: each recipient sees localized title/description separately.
+Each individual source below is a self-contained **editable layered SVG** (1200 × 630), with Inkscape layer names and the real brand lockup. All illustration icons use the installed `lucide-react` exports, including the exact primary [navigation icon](../../apps/web/src/components/layout/nav-icons.tsx) wherever one exists. [Source generator](assets/spec-164/generate-mockups.cjs) and [icon manifest](assets/spec-164/cover-list.json) preserve the icon provenance and make the concept set reproducible. Drafting uses structured vector markup; Inkscape 1.4.4 renders the review exports. Production exports are generated offline; deployment requires separate approval. The previous six-card board is superseded for cover artwork; compact/plain card layout still depends on the receiving app. No localized labels are baked into feature artwork: each recipient sees localized title/description separately.
 
 ### Complete social preview mockups
 
@@ -131,6 +131,14 @@ Before implementation, inventory **every user-facing web page/route family**, in
 
 Keep an audit checklist with route/family, current and proposed browser title, share title/description and mode, locale source and privacy decision. Cover compact and plain routes, not only pages receiving artwork. Verify representative localized crawler HTML and actual browser titles for all route families, including known/unknown public IDs and signed-out private routes, and record exclusions or unresolved gaps before declaring completion.
 
+## Implementation decisions (2026-12-31)
+
+- Owner approved the reviewed complete cards and implementation on the main branch. No release is authorized.
+- Default root metadata is image-free; only an explicitly classified route may introduce a cover. A route inventory tracks every page and the current/target initial title.
+- Reader, Ebook, Image Reader and Web Reader URLs can carry private resource identifiers or external content in query parameters. To preserve existing static page caching (SPEC-108) without inspecting those parameters at request time, these mixed-resource app routes remain plain; their public help guides receive the corresponding illustrated artwork. Do not create a dynamic metadata route, introduce a crawler bypass, or weaken the privacy policy solely to distinguish landing and query variants.
+- Public catalogue visibility must come from curated local public input, not arbitrary IDs. Unverified media details remain plain. Static feature images may use assigned flags; only complete validated media galleries replace them. The approved Spanish examples seed the initial public catalogue; other languages without a curated complete gallery use icon fallbacks.
+- Actual Netlify invocation/cost measurements are a release gate and cannot be inferred from local tests. The isolated production build and deploy require separate consent under AGENTS.md.
+
 ## Proposed architecture (low compute)
 
 ### 1. One pure, bounded metadata resolver
@@ -185,6 +193,15 @@ The original page can still execute existing proxy/auth, Next.js page functions,
 - Which public catalogue inputs can be exported without authentication or personal context, and how frequently do they already refresh? Start with committed curated manifests, then grow within the bounded snapshot only if preview usefulness warrants it.
 - Confirm how public/unknown video visibility is established. Public thumbnails are useful but user-supplied/unlisted/private destinations must not be automatically exposed by privileged catalogue access.
 - Owner supplied the menu-cover inventory above. Confirm eligibility for guest-accessible feature landings and the exact public guide URLs; all unlisted routes remain compact/plain and all auth-required destinations plain. No dynamic per-link cover generation.
+
+## Local implementation and operator workflow
+
+- Pure resolver: `apps/web/src/lib/share-metadata.ts` and per-route server metadata exports; root is plain. The route audit is [here](../audits/2026-12-31-share-preview-routes.md).
+- Locally regenerate localized titles, doc summaries and the finite approved public catalogue with `node scripts/share-preview/generate-catalogue.mjs` (no network). Repeat after relevant UI/help translation or public catalogue changes. Only the existing curated Chinese/English demo videos and reviewed Spanish public media examples seed the initial detail snapshot (40 videos, 12 shows and 8 channels). Unknown IDs remain plain.
+- `node scripts/share-preview/generate-assets.mjs` exports reviewed SVGs and mapped flags on macOS to content-hashed JPEG files (1200×630, each <=250 KiB). Warm exports recognize unchanged input fingerprints and skip rendering. Committed self-contained SVGs and the static asset bundle are durable across deploys; the normal build does not execute this script.
+- `node scripts/share-preview/refresh-galleries.mjs <l2> <reviewed-public-manifest.json> --refresh` is an explicit offline maintenance step, never a build or runtime request hook. It uses a one-at-a-time bounded fetch and persistent content-hash source cache under `tmp/share-preview-source-cache` on the maintenance computer; seven-day TTL, conditional ETag/Last-Modified, 2 MiB source cap, 128 MiB cache cap. Only approved HTTPS image hosts and complete, distinct public catalogue groups are accepted. Reviewed local source bytes can seed it with `--cache-only --seed-dir=<directory>`; cache-only verification does not replace SVGs. A failed refresh preserves the existing reviewed gallery, subject to continued public eligibility; remove obsolete/withdrawn source artwork during curation. After reviewing a new gallery, run the offline export and catalogue generator and commit both durable assets and manifests. Final deployment consumes only the checked-in results.
+- Netlify's static versioned path has immutable cache headers; its exact legacy /og rule rewrites to the brand JPEG without exposing a new URL containing old text parameters. Local Next fallback redirects to that fixed static path, ignoring all parameters. The matcher excludes both /og and /og/ as well as static cover paths. Real Netlify routing and invocation billing must still be verified on an authorized deployed preview before rollout.
+- Native video sharing already emits the same canonical public language-pair URL on iOS and Android; no additional native request is introduced. Exported local decks and OS-native attachments are not link previews.
 
 ## Reference
 

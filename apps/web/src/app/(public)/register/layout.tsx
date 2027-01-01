@@ -1,10 +1,5 @@
-import type { Metadata } from 'next';
-
-export const metadata: Metadata = {
-  title: 'Create Account',
-  description:
-    'Sign up for Language Player and start learning 60+ languages with interactive dual subtitles.',
-};
+import { publicMetadata } from '@/lib/share-metadata';
+export const metadata = publicMetadata('/register');
 
 export default function RegisterLayout({ children }: { children: React.ReactNode }) {
   return <>{children}</>;

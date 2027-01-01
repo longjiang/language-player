@@ -1,3 +1,8 @@
+import { pairMetadata, type PairParams } from '@/lib/share-metadata';
+export async function generateMetadata({ params }: { params: Promise<PairParams> }) {
+  return pairMetadata('', await params);
+}
+
 import { StudyTimeRuntimeBridge } from '@/lib/study-time';
 import { notFound } from 'next/navigation';
 import { Suspense } from 'react';

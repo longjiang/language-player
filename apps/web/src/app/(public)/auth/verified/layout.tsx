@@ -1,9 +1,5 @@
-import type { Metadata } from 'next';
-
-export const metadata: Metadata = {
-  title: 'Email Verified',
-  description: 'Your Language Player email has been verified.',
-};
+import { publicMetadata } from '@/lib/share-metadata';
+export const metadata = publicMetadata('/auth/verified');
 
 export default function VerifiedLayout({ children }: { children: React.ReactNode }) {
   return <>{children}</>;

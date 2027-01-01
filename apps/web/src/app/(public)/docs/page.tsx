@@ -1,4 +1,4 @@
-import { Metadata } from 'next';
+import { publicMetadata } from '@/lib/share-metadata';
 import { headers } from 'next/headers';
 import { NextIntlClientProvider } from 'next-intl';
 import { getMessages } from 'next-intl/server';
@@ -7,10 +7,10 @@ import { DocPageHeading } from './doc-page-heading';
 import { DocsDirectory } from './docs-directory';
 import { AskAiButton } from '@/components/docs/ask-ai-dialog';
 
-export const metadata: Metadata = {
-  title: 'Documentation',
-  description: 'Guides, reference, and FAQs for Language Player.',
-};
+export async function generateMetadata({ searchParams }: { searchParams: Promise<{ l1?: string }> }) {
+  const { l1 } = await searchParams;
+  return publicMetadata('/docs', typeof l1 === 'string' ? l1 : undefined);
+}
 
 
 

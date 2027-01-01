@@ -91,7 +91,7 @@ describe('SPEC-144 proxy matcher', () => {
   it('preserves existing CDN bypasses and matches near misses and protected routes', async () => {
     const matches = await matcher();
     for (const url of ['/api/asset-proxy/a', '/api/glyph-font', '/api/python/videos',
-      '/og/card', '/_next/static/app.js', '/_next/image?url=test']) {
+      '/og', '/og/', '/og/card', '/img/share/v1/default.abc.jpg', '/_next/static/app.js', '/_next/image?url=test']) {
       expect(matches(url), url).toBe(false);
     }
     for (const url of ['/', '/login', '/auth/confirm', '/en/zh/saved-words', '/en/ja/explore',

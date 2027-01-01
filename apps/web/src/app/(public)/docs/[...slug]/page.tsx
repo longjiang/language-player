@@ -1,3 +1,4 @@
+import { docsMetadata } from '@/lib/share-metadata';
 import { getSearchIndex } from '@/lib/docs-search-index';
 import { docCategoryTranslationKey, orderDocTree } from '@langplayer/shared';
 import { Metadata } from 'next';
@@ -22,14 +23,8 @@ interface Props {
 }
 
 export async function generateMetadata(props: Props): Promise<Metadata> {
-  const [params, searchParams] = await Promise.all([props.params, props.searchParams]);
-  const headerList = await headers();
-  const l1 = resolveDocsL1(searchParams.l1, headerList.get('accept-language'));
-  const doc = getSearchIndex(l1).find(entry => entry.slug === params.slug.join('/'));
-  if (!doc) return { title: 'Not Found' };
-  const match = doc.content.match(/^# (.+)$/m);
-  const title = match?.[1] ?? 'Documentation';
-  return { title };
+  const [params, query] = await Promise.all([props.params, props.searchParams]);
+  return docsMetadata(params.slug.join('/'), typeof query.l1 === 'string' ? query.l1 : undefined);
 }
 
 interface DocMeta {

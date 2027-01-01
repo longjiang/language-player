@@ -1,3 +1,8 @@
+import { pairMetadata, type PairParams } from '@/lib/share-metadata';
+export async function generateMetadata({ params }: { params: Promise<PairParams> }) {
+  return pairMetadata('tasks/[bookId]', await params);
+}
+
 import { notFound } from 'next/navigation';
 import { buildTocTree, loadBook } from '@langplayer/textbooks';
 import { TextbookTocSidebar } from '@/components/textbook/textbook-toc-sidebar';

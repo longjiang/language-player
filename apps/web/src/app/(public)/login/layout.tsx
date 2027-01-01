@@ -1,10 +1,5 @@
-import type { Metadata } from 'next';
-
-export const metadata: Metadata = {
-  title: 'Login',
-  description:
-    'Sign in to Language Player to continue learning languages through authentic videos.',
-};
+import { publicMetadata } from '@/lib/share-metadata';
+export const metadata = publicMetadata('/login');
 
 export default function LoginLayout({ children }: { children: React.ReactNode }) {
   return <>{children}</>;

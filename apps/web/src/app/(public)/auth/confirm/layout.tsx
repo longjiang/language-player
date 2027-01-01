@@ -1,9 +1,5 @@
-import type { Metadata } from 'next';
-
-export const metadata: Metadata = {
-  title: 'Confirm Email',
-  description: 'Confirm your Language Player email address.',
-};
+import { publicMetadata } from '@/lib/share-metadata';
+export const metadata = publicMetadata('/auth/confirm');
 
 export default function ConfirmEmailLayout({ children }: { children: React.ReactNode }) {
   return <>{children}</>;

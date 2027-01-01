@@ -1,45 +1,6 @@
-import type { Metadata } from 'next';
-import { PYTHON_API_URL } from '@/lib/api-url';
-
-interface TvShow {
-  id: number;
-  title: string;
-}
-
-async function getShow(id: number): Promise<TvShow | null> {
-  try {
-    const res = await fetch(`${PYTHON_API_URL}/tv-shows/${id}`, { next: { revalidate: 3600 } });
-    if (!res.ok) return null;
-    return res.json();
-  } catch {
-    return null;
-  }
-}
-
-export async function generateMetadata(
-  props: {
-    params: Promise<{ l1: string; l2: string; id: string }>;
-  }
-): Promise<Metadata> {
-  const params = await props.params;
-  const showId = Number(params.id);
-  const { l1, l2 } = params;
-  const show = !isNaN(showId) ? await getShow(showId) : null;
-  const title = `TV Show: ${show?.title || 'TV Show'}`;
-
-  return {
-    title,
-    description: show?.title
-      ? `Watch ${show.title} with interactive dual subtitles on Language Player.`
-      : 'Watch TV shows with interactive dual subtitles.',
-    openGraph: {
-      images: [{ url: `/og?emoji=%F0%9F%93%BA&title=${encodeURIComponent(title)}`, width: 1200, height: 630 }],
-    },
-    twitter: {
-      card: 'summary_large_image',
-      images: [`/og?emoji=%F0%9F%93%BA&title=${encodeURIComponent(title)}`],
-    },
-  };
+import { pairMetadata, type PairParams } from '@/lib/share-metadata';
+export async function generateMetadata({ params }: { params: Promise<PairParams> }) {
+  return pairMetadata('tv-shows/[id]', await params);
 }
 
 export default function TvShowDetailLayout({ children }: { children: React.ReactNode }) {

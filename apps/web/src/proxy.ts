@@ -307,6 +307,6 @@ export const config = {
   // directory boundaries and known filenames, leaving dotted page slugs alone.
   // Next requires a literal here. static-file-path.test.ts checks public/ for drift.
   matcher: [
-    '/((?!api/|og/|_next/static|_next/image|(?:img|fonts|mock-apps|[.]well-known)/|(?:favicon[.]ico|favicon-(?:16|32|48|96|128|152|180|192|512)[.]png|apple-touch-icon[.]png|travel[.]png|avatars/ai-avatars[.]jpg)$).*)',
+    '/((?!api/|og(?:/|$)|_next/static|_next/image|(?:img|fonts|mock-apps|[.]well-known)/|(?:favicon[.]ico|favicon-(?:16|32|48|96|128|152|180|192|512)[.]png|apple-touch-icon[.]png|travel[.]png|avatars/ai-avatars[.]jpg)$).*)',
   ],
 };

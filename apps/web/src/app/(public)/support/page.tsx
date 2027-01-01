@@ -1,4 +1,4 @@
-import type { Metadata } from 'next';
+import { publicMetadata } from '@/lib/share-metadata';
 import { headers } from 'next/headers';
 import { getMessages, getTranslations } from 'next-intl/server';
 import { NextIntlClientProvider } from 'next-intl';
@@ -11,11 +11,10 @@ import { AskAiButton } from '@/components/docs/ask-ai-dialog';
 
 import { SUPPORT_EMAIL as EMAIL, SUPPORT_DISCORD as DISCORD } from '@/lib/support-contact';
 
-export const metadata: Metadata = {
-  title: 'Language Player Support',
-  description: 'Contact Language Player support by email or Discord, and browse the documentation.',
-  alternates: { canonical: '/support' },
-};
+export async function generateMetadata({ searchParams }: { searchParams: Promise<{ l1?: string }> }) {
+  const { l1 } = await searchParams;
+  return publicMetadata('/support', typeof l1 === 'string' ? l1 : undefined);
+}
 
 /** Public, L2-independent support page. Server-rendered even for guests. */
 export default async function SupportPage({ searchParams }: {

@@ -1,3 +1,8 @@
+import { pairMetadata, type PairParams } from '@/lib/share-metadata';
+export async function generateMetadata({ params }: { params: Promise<PairParams> }) {
+  return pairMetadata('tasks', await params);
+}
+
 /**
  * Language-pair routes under `/[l1]/[l2]/tasks`.
  *

@@ -1,9 +1,5 @@
-import type { Metadata } from 'next';
-
-export const metadata: Metadata = {
-  title: 'Payment Issue',
-  description: 'There was an issue processing your payment. Please try again.',
-};
+import { publicMetadata } from '@/lib/share-metadata';
+export const metadata = publicMetadata('/go-pro-error');
 
 export default function GoProErrorLayout({ children }: { children: React.ReactNode }) {
   return <>{children}</>;

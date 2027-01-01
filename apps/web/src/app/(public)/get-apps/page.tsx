@@ -1,4 +1,4 @@
-import type { Metadata } from 'next';
+import { publicMetadata } from '@/lib/share-metadata';
 import { GetAppsContent } from '@/components/get-apps/get-apps-content';
 import { parsePromoSrc } from '@/lib/promo-src';
 
@@ -7,12 +7,10 @@ import { parsePromoSrc } from '@/lib/promo-src';
  * Public and top-level: it is not under `/[l1]/[l2]`, so guests entering their
  * three navigation budget are not charged for it (apps/web/src/proxy.ts).
  */
-export const metadata: Metadata = {
-  title: 'Language Player on every device',
-  description:
-    'The web app, the iOS and Android apps, and the Chrome extension — one account, your saved words and progress everywhere.',
-  alternates: { canonical: '/get-apps' },
-};
+export async function generateMetadata({ searchParams }: { searchParams: Promise<{ l1?: string }> }) {
+  const { l1 } = await searchParams;
+  return publicMetadata('/get-apps', typeof l1 === 'string' ? l1 : undefined);
+}
 
 export default async function GetAppsPage({
   searchParams,

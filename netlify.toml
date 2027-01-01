@@ -43,6 +43,18 @@
   status = 200
   force = true
 
+# SPEC-164: legacy image requests rewrite to a static asset at the CDN; no image renderer.
+[[redirects]]
+  from = "/og"
+  to = "/img/share/v1/brand.438431d8b28de635.jpg"
+  status = 200
+  force = true
+
+[[headers]]
+  for = "/img/share/v1/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+
 # Legacy iOS Capacitor wrapper (server.url = languageplayer.io): when the
 # webview sets lp_legacy, proxy the whole origin to the Classic Nuxt app on
 # v2.languageplayer.io. A 200 rewrite keeps the navigation inside the webview;
