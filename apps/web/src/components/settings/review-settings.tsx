@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import { useSettingsContext } from '@/providers/settings-provider';
 import { useSubscriptionContext } from '@/providers/subscription-provider';
 import { useT } from '@/hooks/use-t';
+import { ReviewAgentSettings } from '@/lib/review-bridge';
 import { ProBanner } from '@/components/pro-banner';
 import { SliderRow } from '@/components/settings/SliderRow';
 import { log } from '@/lib/logger';
@@ -97,6 +98,7 @@ export function ReviewSettings() {
           valueDisplay={`${review.dayStartHour}:00`}
         />
       </div>
+      <ReviewAgentSettings />
     </div>
   );
 }

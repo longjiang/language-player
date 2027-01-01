@@ -1,5 +1,5 @@
 'use client';
-import { createContext, useContext, useEffect, useRef, useState } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { validIntent } from '../../../../packages/shared/src/review-bridge';
 import type {
   ReviewIntent,
@@ -44,6 +44,40 @@ async function proof(role: string, nonce: string, email: string, code: string) {
   );
   return Array.from(new Uint8Array(value), (v) => v.toString(16).padStart(2, '0')).join('');
 }
+// In-memory control surface, scoped to the mounted review receiver. The code
+// never enters persisted settings, logs, or agent snapshots.
+type PairingControls = { status: string; toggle: () => void };
+let controls: PairingControls | null = null;
+const subscribers = new Set<() => void>();
+const subscribe = (listener: () => void) => {
+  subscribers.add(listener);
+  return () => { subscribers.delete(listener); };
+};
+const publish = (next: PairingControls | null) => {
+  controls = next;
+  subscribers.forEach(listener => listener());
+};
+const getControls = () => controls;
+const noControls = () => null;
+
+export function ReviewAgentSettings() {
+  const t = useT();
+  const current = useSyncExternalStore(subscribe, getControls, noControls);
+  if (!reviewPilot) return null;
+  return (
+    <section className="mt-8 space-y-2">
+      <h3 className="text-sm font-semibold">MCP</h3>
+      <p className="text-sm text-muted-foreground">Pair an agent with the open review page.</p>
+      <div className="flex items-center gap-3 text-sm text-muted-foreground">
+        <Button variant="outline" size="sm" disabled={!current} onClick={() => current?.toggle()}>
+          {t(current?.status ? 'action.stop' : 'action.continue')}
+        </Button>
+        <output className="font-mono tracking-widest" aria-live="polite">{current?.status}</output>
+      </div>
+    </section>
+  );
+}
+
 export function ReviewConnection({
   email,
   expires,
@@ -59,7 +93,6 @@ export function ReviewConnection({
   state: () => Record<string, unknown>;
   act: (action: ReviewIntent) => boolean | Promise<boolean>;
 }) {
-  const t = useT();
   const [status, setStatus] = useState('');
   const socket = useRef<WebSocket | null>(null);
   const latest = useRef({ state, act, identity, revision: '' });
@@ -180,17 +213,16 @@ export function ReviewConnection({
       });
     };
   }
-  if (!reviewPilot) return null;
-  return (
-    <div className="mb-4 flex items-center gap-3 text-sm text-muted-foreground">
-      <Button
-        variant="outline"
-        size="sm"
-        onClick={() => (status ? socket.current?.close() : connect())}
-      >
-        MCP · {t(status ? 'action.stop' : 'action.continue')}
-      </Button>
-      <output className="font-mono tracking-widest">{status}</output>
-    </div>
-  );
+  const toggle = useRef<() => void>(() => {});
+  toggle.current = () => {
+    if (socket.current) socket.current.close();
+    else connect();
+  };
+  useEffect(() => {
+    if (!reviewPilot) return;
+    const current = { status, toggle: () => toggle.current() };
+    publish(current);
+    return () => { if (controls === current) publish(null); };
+  }, [status]);
+  return null;
 }

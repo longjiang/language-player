@@ -205,3 +205,14 @@ changes to the normal signed-in website or app.
   language, including reconnect, pause, multiple surfaces, and retry.
   Read-only practice and synthetic QA must remain excluded from production
   study history and analytics.
+
+### Pairing controls in Settings
+
+Move the local pilot's Connect/Stop action, pairing code and connected status
+to the existing Settings modal under Review, not the review page itself.
+The modal opens in place: closing Settings must not disconnect the paired
+review tab. The page retains its scoped receiver, lifetime and revocation
+rules, and leaving the page or changing identity clears the pairing.
+Show no connection controls on the ordinary production UI until this
+feature is explicitly enabled. Future product-wide pairing can move to a
+shared authenticated app shell; it must not bypass per-surface permission.
