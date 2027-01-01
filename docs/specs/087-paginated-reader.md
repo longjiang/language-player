@@ -491,3 +491,28 @@ at pages 1, 32, 128 and 256. Median update time over the final 32 updates
 was 0.013 ms. The probe excludes React redraws and native measurement.
 A separate hook test covers 256 mounts, backtracking, OCR replacement and
 late events from the original page.
+
+#### Saved-word highlights during repeated saves
+
+A newly appended word must immediately match on web and native, including
+its inflections, occurrence spellings and multi-token phrases. When only
+appending, the reader may reuse the unchanged portion of the vocabulary
+index. Preserve the first spelling, newest record by date (first on ties),
+dictionary-ID precedence and phrase order. An earlier snapshot must continue
+to give its own results. Edits, sync replacements, removals and unrelated
+vocabularies must work without any hint from the save path. Keep PDF Page
+View's complete form maps available. No change to persistence or sync.
+
+In debug Hermes on an iPad, a generated 4,000-word vocabulary with three
+forms per entry took 33.1 ms to index initially. Each of twelve successive
+new-word appends indexed every record again (37.7–46.0 ms per update).
+Sixteen subsequent paragraph lookups took under 0.5 ms combined per update.
+This probe exercises shared highlight indexing, excluding interaction,
+rendering, storage and network time.
+
+With a shared base and bounded additions, the same twelve updates indexed
+one to twelve records in 0.05–0.62 ms each. The sixteen lookups still
+produced the same matches, taking 0.29–2.61 ms per group. Initial indexing
+still scanned 4,000 records (44.5 ms in this run). A new full scan is also
+required after 128 additions or any replacement. Device scheduling varies,
+so compare the scan counts alongside elapsed times.
