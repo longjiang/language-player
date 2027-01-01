@@ -11,6 +11,7 @@ export const SETTINGS_CATEGORIES = [
   'dashboard',
   'review',
   'search',
+  'agents',
 ] as const;
 
 export type SettingsCategory = (typeof SETTINGS_CATEGORIES)[number];
@@ -27,4 +28,5 @@ export const SETTINGS_TITLE_KEYS: Record<SettingsCategory, string> = {
   speech: 'title.speech',
   review: 'title.review',
   search: 'setting.subs_search',
+  agents: 'title.settings', // local pilot heading is explicitly Agents
 };

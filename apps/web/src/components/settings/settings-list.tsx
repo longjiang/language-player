@@ -9,7 +9,8 @@ import { SETTINGS_SEARCH_KEYS } from '@langplayer/shared';
 import { cn } from '@/lib/utils';
 import { feedback, focusRing } from '@/components/ui/presentation';
 import { SearchBar } from '@/components/settings/SearchBar';
-import { LayoutDashboard, Palette, Play, Mic, Repeat, Search, ChevronRight } from 'lucide-react';
+import { LayoutDashboard, Palette, Play, Mic, Repeat, Search, ChevronRight, Bot } from 'lucide-react';
+import { reviewPilot } from '@/lib/review-pilot';
 import type { SettingsCategory } from '@/components/settings/settings-categories';
 
 interface SettingsRow {
@@ -108,6 +109,7 @@ export function SettingsList({
           title: t('setting.subs_search'),
           subtitle: t('setting.subs_search_hits', { n: isPro && search.expandSubsSearch ? 500 : 50 }),
         },
+        ...(reviewPilot ? [{key: 'agents' as const, icon: Bot, title: 'Agents', subtitle: 'MCP connection'}] : []),
       ],
     },
   ], [display.theme, playback.transcriptMode, speechRate, review.dailyNewLimit, isPro, search.expandSubsSearch, t]);

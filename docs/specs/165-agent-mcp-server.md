@@ -209,7 +209,7 @@ changes to the normal signed-in website or app.
 ### Pairing controls in Settings
 
 Move the local pilot's Connect/Stop action, pairing code and connected status
-to the existing Settings modal under Review, not the review page itself.
+to a dedicated Agents category in the existing Settings modal, not the review page itself. Pilot strings are local-development only; localize before public rollout.
 The modal opens in place: closing Settings must not disconnect the paired
 review tab. The page retains its scoped receiver, lifetime and revocation
 rules, and leaving the page or changing identity clears the pairing.

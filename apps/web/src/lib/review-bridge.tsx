@@ -65,7 +65,7 @@ export function ReviewAgentSettings() {
   const current = useSyncExternalStore(subscribe, getControls, noControls);
   if (!reviewPilot) return null;
   return (
-    <section className="mt-8 space-y-2">
+    <section className="space-y-2">
       <h3 className="text-sm font-semibold">MCP</h3>
       <p className="text-sm text-muted-foreground">Pair an agent with the open review page.</p>
       <div className="flex items-center gap-3 text-sm text-muted-foreground">
