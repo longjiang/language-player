@@ -2110,6 +2110,7 @@
         "this_year": "올해"
     },
     "reader": {
+        "original_column_width": "원문 열 너비",
         "site_navigation": "사이트 내비게이션"
     },
     "reader_voice": {

@@ -31,7 +31,7 @@ vi.mock('@/hooks/use-paginated-reader', async () => {
     viewportRef: useRef(null), measureRef: useRef(null),
     page: 2, totalPages: 3, hasPrev: true, hasNext: true, measuring: false,
     prevPage: mocks.prev, nextPage: mocks.next, goToPage: mocks.goToPage,
-    pageBlocks, measureWindow, tokenCache: {}, blockTranslations: {}, isTranslating: false,
+    pageBlocks, measureWindow, tokenCache: new Map(), blockTranslations: {}, isTranslating: false,
   }) };
 });
 
@@ -54,7 +54,7 @@ function setup(direction: 'ltr' | 'rtl' = 'ltr') {
     onPageTranslate={async () => ({})} l1={{ code: 'en' }} l2={{ code: 'es' }} ctx={{}}
     immersive onToggleChrome={mocks.chrome}
     renderBlock={() => <Row direction={direction} />} renderMeasureBlock={() => null} />);
-  const divider = screen.getByRole('separator', { name: 'Language text and translation divider' });
+  const divider = screen.getByRole('separator', { name: 'reader.original_column_width' });
   const row = divider.parentElement!;
   const content = row.parentElement!;
   const viewport = content.parentElement!;
@@ -226,4 +226,45 @@ it('RTL drag preserves the grab point and moves toward the pointer, committing t
   expect(Number(screen.getByTestId('ratio').textContent)).toBeCloseTo(0.5);
   pointer(divider, 'pointerup', 510);
   expect(mocks.commit).toHaveBeenCalledWith(expect.closeTo(0.5));
+});
+
+it.each(['ltr', 'rtl'] as const)('adjusts the focused %s separator without paging', direction => {
+  const { divider } = setup(direction);
+  expect(divider.tabIndex).toBe(0);
+  expect(divider.getAttribute('aria-orientation')).toBe('vertical');
+  expect(divider.getAttribute('aria-valuetext')).toBe('60%');
+  fireEvent.keyDown(divider, { key: 'ArrowRight' });
+  expect(divider.getAttribute('aria-valuenow')).toBe(direction === 'rtl' ? '55' : '65');
+  fireEvent.keyDown(divider, { key: 'ArrowLeft' });
+  expect(divider.getAttribute('aria-valuenow')).toBe('60');
+  fireEvent.keyDown(divider, { key: 'Home' });
+  expect(divider.getAttribute('aria-valuenow')).toBe('30');
+  fireEvent.keyDown(divider, { key: 'End' });
+  fireEvent.keyDown(divider, { key: 'End' });
+  expect(divider.getAttribute('aria-valuenow')).toBe('70');
+  expect(mocks.commit).toHaveBeenCalledTimes(4);
+  expect(mocks.prev).not.toHaveBeenCalled();
+  expect(mocks.next).not.toHaveBeenCalled();
+});
+
+it('exposes one control while retaining quiet, draggable gutters and a stable layout', () => {
+  const props = { ratio: 0.6, gap: 32, onChange: vi.fn(), onCommit: mocks.commit };
+  render(<div><TranslationSplitHandle {...props} /><TranslationSplitHandle {...props} showGrip={false} /></div>);
+  const first = screen.getByRole('separator');
+  const other = first.nextElementSibling as HTMLDivElement;
+  expect(first.style.width).toBe('32px');
+  expect(first.style.marginInline).toBe('-12px');
+  expect(other.tabIndex).toBe(-1);
+  expect(other.getAttribute('aria-hidden')).toBe('true');
+  expect(other.children.length).toBe(1);
+  other.setPointerCapture = vi.fn();
+  other.hasPointerCapture = () => false;
+  other.parentElement!.getBoundingClientRect = () => ({ width: 1000 } as DOMRect);
+  pointer(other, 'pointerdown', 600);
+  pointer(other, 'pointerup', 600);
+  expect(mocks.commit).not.toHaveBeenCalled();
+  pointer(other, 'pointerdown', 600);
+  pointer(other, 'pointermove', 550);
+  pointer(other, 'pointerup', 550);
+  expect(mocks.commit).toHaveBeenCalledWith(expect.closeTo(0.55));
 });

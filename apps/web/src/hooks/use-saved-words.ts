@@ -5,7 +5,7 @@ import { useSession } from 'next-auth/react';
 import { resolveSavedEntrySnapshot, savedOccurrenceIdentity } from '@langplayer/shared';
 import type { SavedEntrySnapshot, SavedLexicalItemRecord, SavedLexicalItemStore, SavedLexicalItemInstance } from '@langplayer/shared';
 import { useSavedWordApi } from '@langplayer/api-client';
-import { enqueuePendingOp, flushPendingOps, type PendingSavedWordOp } from '@langplayer/utils';
+import { appendSavedWord, enqueuePendingOp, flushPendingOps, type PendingSavedWordOp } from '@langplayer/utils';
 import { mergeAnonymousSavedWordsEnabled } from '@/lib/saved-words-feature';
 import { log, logwarn } from '@/lib/logger';
 
@@ -292,13 +292,14 @@ export function useSavedWords() {
 
   const saveWord = useCallback((l2Code: string, word: SavedLexicalItemRecord) => {
     setSavedWords(prev => {
-      const langWords = [...(prev[l2Code] ?? [])];
+      let langWords = prev[l2Code] ?? [];
       const existingIdx = langWords.findIndex(w => w.id === word.id);
       if (existingIdx >= 0) {
         const existing = langWords[existingIdx]!;
         const existingInsts = normalizeInstances(existing);
         const newInsts = normalizeInstances(word);
         const mergedInsts = mergeInstances(existingInsts,newInsts);
+        langWords = langWords.slice();
         langWords[existingIdx] = {
           ...existing,
           entrySnapshot: resolveSavedEntrySnapshot(word.id, l2Code, existing.entrySnapshot) ?? resolveSavedEntrySnapshot(word.id, l2Code, word.entrySnapshot),
@@ -312,7 +313,7 @@ export function useSavedWords() {
           word.instances = normalizeInstances(word);
         }
         sanitizeForms(word);
-        langWords.push(word);
+        langWords = appendSavedWord(langWords, word);
       }
       const next = { ...prev, [l2Code]: langWords };
       persist(next);

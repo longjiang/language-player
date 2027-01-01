@@ -208,6 +208,7 @@ export function TokenizerLanguageCard({
               translationClass={translationClass(tb)}
               translationFontSize={translationFontSizeRem(tb, textZoom, tokenizedText.translationSize)}
               translationSplit={appliedSplit}
+              showSplitGrip={rctx.showSplitGrip}
               onTranslationSplitChange={onTranslationSplitChange}
               onTranslationSplitCommit={onTranslationSplitCommit}
               sideBySideBreakpoint="md"

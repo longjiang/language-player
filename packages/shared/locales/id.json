@@ -2110,6 +2110,7 @@
         "this_year": "Tahun ini"
     },
     "reader": {
+        "original_column_width": "Lebar kolom teks asli",
         "site_navigation": "Navigasi situs"
     },
     "reader_voice": {

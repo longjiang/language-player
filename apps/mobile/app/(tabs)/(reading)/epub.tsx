@@ -1142,6 +1142,7 @@ export default function EpubReaderScreen() {
           mediaMetadata={{title:openMeta?.bookTitle||epub.epubTitle||openMeta?.title||epub.fileName||'Language Player',coverUri:epub.coverUrl||openMeta?.coverUrl}}
           blocks={pagination.blocks}
           visibleBlocks={pagination.visibleBlocks}
+          visibleStartIdx={pagination.visibleStartIdx}
           nextPageFirstSentences={pagination.nextPageFirstSentences}
           page={pagination.page}
           totalPages={pagination.totalPages}
@@ -1179,7 +1180,6 @@ export default function EpubReaderScreen() {
           }}
           showTextActions
           translationSideBySide={isMd}
-          hideSplitHandle
           selectionDictionary
           firstLineIndent
           onOpenLink={handleOpenLink}

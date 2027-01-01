@@ -492,7 +492,7 @@ export type {
 } from './level-test-choices';
 export * from './epub-location';
 export * from './video-availability';
-export { createSavedFormIndex } from './saved-form-index';
+export { appendSavedWord, createSavedFormIndex } from './saved-form-index';
 
 export { resolveSavedEntries } from './saved-entries';
 

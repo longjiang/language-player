@@ -699,6 +699,7 @@ export default function ReaderScreen() {
               <PaginatedReader
                 blocks={pagination.blocks}
                 visibleBlocks={pagination.visibleBlocks}
+                visibleStartIdx={pagination.visibleStartIdx}
                 nextPageFirstSentences={pagination.nextPageFirstSentences}
                 page={pagination.page}
                 totalPages={pagination.totalPages}

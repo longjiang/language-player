@@ -86,7 +86,7 @@ These are grouped by feature area. Each requirement describes the finished behav
 ### 4. Resizable text/translation column
 
 - **Draggable divider.** In the side-by-side layout a slim vertical handle sits between the L2 and translation columns.
-- **Invisible until dragged.** The handle's divider line is **invisible by default** (no permanent line between the columns); it appears only once the user starts adjusting it — while dragging (touch) / on hover-drag (web). The boundary area stays a full draggable touch/pointer target so the drag remains discoverable.
+- **One grip per page (2026-12-31).** Keep the divider line invisible at rest. Show one small grip at the start of the first text row in either theme, including while the translation loads. Every translated row remains draggable. See [SPEC-078 §4.2](078-resizable-text-translation-splitter.md#42-the-handle) for keyboard and assistive input.
 - **Live resize.** Dragging it resizes both columns as you move, clamped to a range (an approximate 3:7 to 7:3 split) so neither column collapses away.
 - **Persisted and shared.** The chosen split is saved and reused across page turns and sessions, and shared by all the readers.
 - **Re-pagination.** Changing the split re-paginates so page breaks match the new column widths.
@@ -392,3 +392,127 @@ when the translation is temporarily absent. Disable the side column only
 when translation is off or the reader uses the narrow stacked layout. Actual
 translation length and baseline alignment may still change block height; do
 not artificially truncate translated text to match a skeleton.
+
+### Long reading sessions (2026-12-31)
+
+Check the large-book cache requirement in [SPEC-032 § Edge cases](032-epub-reader-re-engineering.md#edge-cases)
+on both clients. Measure retained tokenized blocks separately from the book
+model, text metrics and dictionary cache. Compare early and late page turns,
+a return to a recent page and an older page, and a change of document. Preserve
+the visible page, even if it is unusually large. Keep the viewport gate and
+offline tokenization fallback in [SPEC-019 O2](019-mobile-tokenization-batch-lookup-completion.md).
+
+On a physical device, also check reading with repeated dictionary saves,
+closing and reopening the book, reviewing a few cards and returning to the
+reader. Record JS stalls and memory separately from transport and automation
+time. Fixture counts alone cannot establish device latency or process memory.
+
+#### Baseline on committed master `059bb83ea`
+
+- Brave, 1534 × 923, translated EPUB text page. Sixteen separate separators
+  had a transparent resting line. The first measured 16 × 43 CSS pixels and
+  had a tab index of −1. There was no keyboard adjustment.
+- Vitest, Node 22, real pagination hooks with synthetic text, mocked batches,
+  four measured paragraphs per page and 32 tokens per paragraph. Both clients
+  kept 4, 128, 512 and 1,024 token arrays after pages 1, 32, 128 and 256
+  respectively. Each issued 256 batches across the run. A successful batch
+  copied the entire accumulated record. The last page needed four arrays
+  but retained 32,768 token objects through this cache. This measures
+  references held by each hook, without accounting for any other owners.
+- The fixture uses full measurement to isolate the shared batch path from
+  EPUB I/O, native layout and networking. It does not measure app frame rate,
+  dictionary save time or the iPad’s memory footprint.
+
+#### Reader token window
+
+After a successful token batch, retain the populated blocks on the current
+page plus up to 32 recently populated blocks outside it. This allows a short
+backtrack without retaining a whole book. A large single page can exceed
+32 blocks. Scrolling it must preserve earlier results on that page. Count
+text blocks only. A missing or empty batch cannot evict good data or trigger
+a request loop. Discard results for a superseded request or document.
+
+This window is local to the open reader. Revisiting an evicted block uses the
+same lazy tokenization path, including the native offline dictionary and
+network-failure fallback. Do not evict shared dictionary entries, translations,
+book files, saved vocabulary, reading progress, or review data with it.
+
+#### Token window verification
+
+The same 256-page hook run now retains 4, 36, 36 and 36 blocks at the
+four checkpoints on both clients, still with 256 forward batches. The
+native hook test also backtracks to a cached page and then an evicted page
+in offline mode and after a failed batch request. Only the evicted page
+needs fresh local tokenization.
+
+A separate debug Hermes microbenchmark on an iPad used 512 generated
+four-block batches of 32 tokens per block. Three completed runs per version
+timed only the cache update, yielding between groups of updates. The median
+of the runs' final 32-update medians fell from 0.118 to 0.022 ms. The largest
+individual updates were 112.9 and 28.8 ms respectively. At the end, 36 arrays
+remained in the window, compared with 2,048 before. One replacement run was
+needed for a missing sample. Garbage collection made whole-heap deltas
+inconsistent. These timings include debug overhead and exclude rendering,
+networking and storage. They establish neither a frame-rate improvement nor
+the cause of delays when saving a word.
+
+#### Page positions
+
+For a contiguous page slice, use its start and row offsets for book positions.
+Count only translatable text blocks for local translation positions. Preserve
+both positions across images, code, tables and repeated text. Tokenization,
+the first progress anchor, saved-word context, translation, speech and
+progressive rendering must continue to use the appropriate position.
+
+Web already resolves positions by row key. On an iPad running debug
+Hermes, a 16-row render pass searching 30,000 generated blocks
+twice per row for book positions and filtering the page for local positions
+took about 0.07 ms at the beginning, 1.18 ms in the middle and 1.82 ms at
+the end (eight samples per position). Reusing the page start and
+computing all row positions in one pass yielded the same indices in about
+0.005 ms at each position. This measures lookup work only.
+
+#### Mounted page layout
+
+Native block rectangles, translation line grids, sentence maps and per-row
+handlers belong to the mounted page. Release them on a page remount, including
+a change of illustrated source revision. Ignore late layout events from the
+previous mount. Recollect visibility on return even for identical geometry.
+Keep measurements used to calculate pagination separate. In scroll mode the
+whole document is mounted. Web already uses row keys and DOM measurements
+scoped to the rendered content.
+
+In an isolated iPad debug Hermes probe the previous native layout update
+retained 1,024 rectangles and 1,024 grids on page 256 (four blocks per page).
+Median time for a rectangle plus grid update over the final 32 updates was
+1.21 ms.
+With mount-scoped data the same probe held four rectangles and four grids
+at pages 1, 32, 128 and 256. Median update time over the final 32 updates
+was 0.013 ms. The probe excludes React redraws and native measurement.
+A separate hook test covers 256 mounts, backtracking, OCR replacement and
+late events from the original page.
+
+#### Saved-word highlights during repeated saves
+
+A newly appended word must immediately match on web and native, including
+its inflections, occurrence spellings and multi-token phrases. When only
+appending, the reader may reuse the unchanged portion of the vocabulary
+index. Preserve the first spelling, newest record by date (first on ties),
+dictionary-ID precedence and phrase order. An earlier snapshot must continue
+to give its own results. Edits, sync replacements, removals and unrelated
+vocabularies must work without any hint from the save path. Keep PDF Page
+View's complete form maps available. No change to persistence or sync.
+
+In debug Hermes on an iPad, a generated 4,000-word vocabulary with three
+forms per entry took 33.1 ms to index initially. Each of twelve successive
+new-word appends indexed every record again (37.7–46.0 ms per update).
+Sixteen subsequent paragraph lookups took under 0.5 ms combined per update.
+This probe exercises shared highlight indexing, excluding interaction,
+rendering, storage and network time.
+
+With a shared base and bounded additions, the same twelve updates indexed
+one to twelve records in 0.05–0.62 ms each. The sixteen lookups still
+produced the same matches, taking 0.29–2.61 ms per group. Initial indexing
+still scanned 4,000 records (44.5 ms in this run). A new full scan is also
+required after 128 additions or any replacement. Device scheduling varies,
+so compare the scan counts alongside elapsed times.

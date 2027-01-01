@@ -1,5 +1,5 @@
 import { mergeMobileOccurrences } from '@/lib/saved-source-occurrences';
-import { findSavedLlmPopupQuery } from '@langplayer/utils';
+import { appendSavedWord, findSavedLlmPopupQuery } from '@langplayer/utils';
 import React, { createContext, useContext, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { AppState } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
@@ -338,7 +338,7 @@ export function SavedWordsProvider({ children }: { children: ReactNode }) {
       context:saved.context??existing?.context,instances,
       entrySnapshot:saved.entrySnapshot??existing?.entrySnapshot,
     };
-    const next={...liveWordsRef.current,[l2Code]:existing?langWords.map(w=>w.id===meta.id?merged:w):[...langWords,merged]};
+    const next={...liveWordsRef.current,[l2Code]:existing?langWords.map(w=>w.id===meta.id?merged:w):appendSavedWord(langWords, merged)};
     liveWordsRef.current=next;
     setSavedWords(next);
     return queueRowOp({type:'put',l2:l2Code,wordId:meta.id,word:toServerRecord(merged),updatedAt:now});

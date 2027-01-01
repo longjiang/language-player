@@ -2158,6 +2158,7 @@
         "this_year": "This year"
     },
     "reader": {
+        "original_column_width": "Original text column width",
         "site_navigation": "Site navigation"
     },
     "reader_voice": {

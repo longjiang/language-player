@@ -239,6 +239,14 @@ only to effective offline changes, independently of sync progress. Both readers 
 a phrase index per vocabulary snapshot and only pass phrases present in a paragraph
 to the tokenizer. Keep dictionary-ID matching independent of phrase filtering.
 
+A local append on either client uses `appendSavedWord` to associate the
+new array with a single unchanged prefix via a WeakMap. For large rosters
+the shared reader index looks up the prefix and at most 128 appended
+records. The next append starts a fresh index. Older arrays are never
+chained together. Ordinary replacement arrays rebuild from their own data.
+Full form maps for PDF marks are materialized only on demand. See
+[SPEC-087](../specs/087-paginated-reader.md#saved-word-highlights-during-repeated-saves).
+
 #### Reader matching after sync
 
 Mobile keeps the dictionary head first in forms and retains the tapped spelling for context.

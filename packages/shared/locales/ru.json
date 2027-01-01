@@ -2110,6 +2110,7 @@
         "this_year": "Этот год"
     },
     "reader": {
+        "original_column_width": "Ширина столбца оригинала",
         "site_navigation": "Навигация по сайту"
     },
     "reader_voice": {

@@ -2110,6 +2110,7 @@
         "this_year": "هذا العام"
     },
     "reader": {
+        "original_column_width": "عرض عمود النص الأصلي",
         "site_navigation": "تنقل الموقع"
     },
     "reader_voice": {

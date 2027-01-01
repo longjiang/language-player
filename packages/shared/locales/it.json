@@ -2110,6 +2110,7 @@
         "this_year": "Quest’anno"
     },
     "reader": {
+        "original_column_width": "Larghezza della colonna del testo originale",
         "site_navigation": "Navigazione del sito"
     },
     "reader_voice": {
