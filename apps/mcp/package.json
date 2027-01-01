@@ -1,0 +1,23 @@
+{
+  "name": "@langplayer/mcp",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@langplayer/shared": "*",
+    "@langplayer/utils": "*",
+    "@modelcontextprotocol/sdk": "1.29.0",
+    "@netlify/blobs": "10.7.13",
+    "ws": "8.21.1",
+    "zod": "3.25.76"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit --strict --skipLibCheck --target ES2022 --module ESNext --moduleResolution Bundler --allowImportingTsExtensions netlify/functions/mcp.ts src/*.ts"
+  },
+  "devDependencies": {
+    "@types/ws": "8.18.2",
+    "esbuild": "0.21.5",
+    "@eslint/js": "9.39.5",
+    "@typescript-eslint/parser": "8.66.0"
+  }
+}
