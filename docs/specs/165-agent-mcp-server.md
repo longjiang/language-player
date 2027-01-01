@@ -156,3 +156,31 @@ full production schema, authenticated Flask route, or legacy sync clients.
 Fixture source preserved in backend commit `316a5e5`; no production
 migration, deployment or writes. Next: guarded API client and explicitly
 opted-in paired page, tested against a disposable backend before rollout.
+
+## Product-wide MCP roadmap
+
+The end goal is to carry out most Language Player learning workflows through
+an AI agent, with an optional paired browser or native app reflecting the same
+state and playing the real media. Aim for intent parity across the product,
+not a separate clone of its screens or an unrestricted remote-control API.
+Keep the existing interface, components and business logic; in the normal
+writable review experience the connection widget should be the only added
+visible UI. Do not count agent or network delay as recall time. A connected
+agent should obtain the same relevant structured data that the UI presents,
+not scrape the page or guess at Language Player-specific metadata.
+
+| Phase | Scope | Status / acceptance gate |
+| --- | --- | --- |
+| 1. Read-only review | Real deck, paired actual review page, dictionary, video examples and playback | Passed local voice demonstration; read-only pilot deliberately restricts ratings and adds Next |
+| 2. Writable review | Explicit FSRS ratings, durable receipts, retry/conflict protection and undo; preserve normal review UI | In progress; isolated PostgreSQL transaction checks passed; authenticated route and paired page integration/verification remain |
+| 3. Full review parity | All review modes, options, contextual lookup, senses, gender/CEFR, full inflections, sentence translation/explanation, corpus/collocations/mistakes, video filters and playback, provenance and review history | Pending; test each capability's UI behavior and structured MCP response in supported languages |
+| 4. Broader capabilities | Bookshelf and reading, token lookup and explanations, video/subtitle search and playback, save/manage vocabulary, playlists, progress and other major study workflows | Pending; inventory existing features first, reuse shared APIs and components, stage scoped writes |
+| 5. Mobile control | Pair the existing iOS, iPadOS and Android app surfaces using the same versioned intent/event protocol | Pending; native UI and media playback, revocation, reconnection and device acceptance; no simulator/device work in the current review round |
+| 6. Hosted public integration | Secure remote account linking, scoped authorization, device pairing and revocation, abuse/cost controls, monitoring and compatibility with supported external AI clients | Pending; staged deployment, independently verify security, real account isolation and user experience before release |
+
+Finish phase 2 before claiming writable review; finish phase 3 as the
+reference for expanding other features. Phases 4–6 are a roadmap, not
+authorization for production changes or deployment. Each phase requires
+an exposure inventory and tests, including explicit consent for state
+changes, least-privilege reads, revocation, retry behavior and no hidden
+changes to the normal signed-in website or app.
