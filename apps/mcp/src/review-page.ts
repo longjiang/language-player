@@ -4,6 +4,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { z } from 'zod/v4';
 import {
+  previewRatings,
   reviewModes,
   reviewTabs,
   corpusTabs,
@@ -17,7 +18,10 @@ import {
 const email = process.argv[2]?.trim().toLowerCase();
 if (!email?.includes('@')) throw Error('Designated owner email required');
 const intent = z.discriminatedUnion('kind', [
-  z.strictObject({ kind: z.enum(['start', 'reveal', 'next']) }),
+  z.strictObject({ kind: z.enum(['start', 'reveal', 'next', 'dismiss']) }),
+  z.strictObject({ kind: z.literal('preview'), rating: z.enum(previewRatings) }),
+  z.strictObject({ kind: z.literal('token'), index: z.number().int().min(0).max(99) }),
+  z.strictObject({ kind: z.literal('sense'), key: z.string().min(1).max(512) }),
   z.strictObject({ kind: z.literal('mode'), mode: z.enum(reviewModes) }),
   z.strictObject({ kind: z.literal('answer'), text: z.string().trim().min(1).max(500) }),
   z.strictObject({ kind: z.literal('tab'), tab: z.enum(reviewTabs) }),

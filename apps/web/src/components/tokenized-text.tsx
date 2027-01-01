@@ -1,4 +1,5 @@
 'use client';
+import { useReviewPanel } from '@/lib/review-bridge';
 
 import { webLookupContext } from '@/lib/saved-source-navigation';
 
@@ -921,6 +922,24 @@ export const TokenizedText: React.FC<TokenizedTextProps> = ({
     setSelectionLookup(null);
   }, [selectionDictionary, clearTextSelection, setSelectionLookup, onWordLookup, tokenRanges, displayTokens]);
 
+  useReviewPanel('sentence', strictReviewHighlight && !disablePopup && !onWordLookup ? {
+    state: () => ({
+      tokens: displayTokens.slice(0, 100).map(({text, lemmas}, index) => ({index, text, lemmas})),
+      selected: selectedToken ? displayTokens.indexOf(selectedToken) : null,
+    }),
+    act: action => {
+      if (action.kind === 'dismiss' && selectedToken) {
+        setSelectedToken(null);
+        return true;
+      }
+      if (action.kind !== 'token' || selectedToken) return false;
+      const token = displayTokens[action.index];
+      if (!token?.lemmas.length || !containerRef.current) return false;
+      handleTokenClick(token, containerRef.current.getBoundingClientRect());
+      return true;
+    },
+  } : null);
+
   // A new text selection supersedes the token dictionary popup.
   useEffect(() => {
     if (textSelection) setSelectedToken(null);
@@ -1298,6 +1317,7 @@ export const TokenizedText: React.FC<TokenizedTextProps> = ({
       {/* Dictionary popup */}
       {!disablePopup && !onWordLookup && selectedToken && (
         <DictionaryPopup
+          reviewSentence={strictReviewHighlight}
           token={selectedToken}
           l1Code={l1.code}
           l2Code={l2Code}

@@ -339,6 +339,7 @@ export default function ReviewPage() {
   const [rated, setRated] = useState(false);
   const [initializing, setInitializing] = useState(false);
   /** True when the user just finished reviewing the last due card. */
+  const [projection, setProjection] = useState<{rating:string; due:unknown} | null>(null);
   const [practiceDone,setPracticeDone] = useState(false);
   const [justCompleted, setJustCompleted] = useState(false);
   /** Auto-translated context text (fetched on-demand when no saved translation exists). */
@@ -2088,7 +2089,8 @@ export default function ReviewPage() {
   // The controller has no store access. Every action acts on this render's
   // existing controls and respects the page's current card and test slot.
   const nextPractice = () => {
-    if (!reviewPilot || !showDefinition || panels.player) return false;
+    if (!reviewPilot || !showDefinition || panels.player || panels.popup) return false;
+    setProjection(null);
     changeReviewMode(reviewMode);
     if (currentIndex + 1 >= cards.length) setPracticeDone(true);
     else setCurrentIndex(currentIndex + 1);
@@ -2109,7 +2111,8 @@ export default function ReviewPage() {
           translation:contextTranslation??wordCtx.translation,source:wordCtx.textTitle??wordCtx.videoTitle,savedAt:currentCard.word.date,
           forms:currentCard.word.forms,lastReview:currentCard.srs.last_review,due:currentCard.srs.due,reps:currentCard.srs.reps,
           correct:spellResult?.correct??testAnswers.at(-1)?.correct??null,
-          tokens:currentTokensForCard?.slice(0,100),videos:pilotTab==='examples'?panels.videos?.state():undefined,
+          projection, dailyLimit, newCardLimit, cardCounts,
+          sentence:panels.sentence?.state(), popup:panels.popup?.state(),videos:pilotTab==='examples'?panels.videos?.state():undefined,
           corpus:pilotTab==='corpus'?panels.corpus?.state():undefined,player:panels.player?.state()}:{}),
         writable:false,
       })}
@@ -2117,6 +2120,14 @@ export default function ReviewPage() {
         if(practiceDone)return false;
         if(action.kind==='media'||action.kind==='seek')return panels.player?.act(action)??false;
         if(panels.player)return false;
+        if (action.kind === 'dismiss' || action.kind === 'token')
+          return showDefinition && !!panels.sentence?.act(action);
+        if (panels.popup) return showDefinition && action.kind === 'sense' && panels.popup.act(action);
+        if (action.kind === 'preview') {
+          if (!showDefinition) return false;
+          setProjection({rating:action.rating, due:fsrs.rate(currentCard.srs, action.rating).due});
+          return true;
+        }
         switch(action.kind){
           case 'mode':changeReviewMode(action.mode);return true;
           case 'start':if(showDefinition||testStartedAt||scrabbleEntryPending)return false;handleReveal();return true;
@@ -2214,6 +2225,7 @@ export default function ReviewPage() {
               l2Code={l2Code}
               l1Code={baseCode(l1.code)}
             >
+              <ReviewPanels.Provider value={reviewPilot && showDefinition ? panels : null}>
               <TokenizedText
                 text={wordCtx.text}
                 l2Code={l2Code}
@@ -2233,6 +2245,7 @@ export default function ReviewPage() {
                 blankHighlighted={isSpellLike && !spellSubmitted}
                 context={wordCtx}
               />
+              </ReviewPanels.Provider>
             </TextActionMenu>
             <SavedWordSource review context={wordCtx} date={currentCard.word.instances?.findLast(i=>i.context===wordCtx||JSON.stringify(i.context)===JSON.stringify(wordCtx))?.timestamp??currentCard.word.date} className="mt-2" />
             {showContextTranslation && (

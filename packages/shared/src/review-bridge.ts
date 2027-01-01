@@ -12,7 +12,12 @@ export const videoSorts = [
   'rightContext',
 ] as const;
 export const playbackActions = ['play', 'pause', 'replay', 'close'] as const;
+export const previewRatings = ['again', 'hard', 'good', 'easy'] as const;
 export type ReviewIntent =
+  | { kind: 'preview'; rating: (typeof previewRatings)[number] }
+  | { kind: 'token'; index: number }
+  | { kind: 'sense'; key: string }
+  | { kind: 'dismiss' }
   | { kind: 'state' | 'start' | 'reveal' | 'next' }
   | { kind: 'mode'; mode: (typeof reviewModes)[number] }
   | { kind: 'answer'; text: string }
@@ -48,6 +53,17 @@ export type ReviewResponse = {
 export function validIntent(action: ReviewIntent): boolean {
   const size = Object.keys(action).length;
   switch (action.kind) {
+    case 'preview':
+      return size === 2 && previewRatings.includes(action.rating);
+    case 'token':
+      return (
+        size === 2 && Number.isInteger(action.index) && action.index >= 0 && action.index < 100
+      );
+    case 'sense':
+      return (
+        size === 2 && typeof action.key === 'string' && !!action.key && action.key.length <= 512
+      );
+    case 'dismiss':
     case 'state':
     case 'start':
     case 'next':

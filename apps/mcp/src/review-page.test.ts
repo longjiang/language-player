@@ -5,6 +5,11 @@ import { once } from 'node:events';
 import { createHmac, randomUUID } from 'node:crypto';
 import { WebSocket } from 'ws';
 import assert from 'node:assert/strict';
+import {
+  validIntent,
+  reviewModes,
+  previewRatings,
+} from '../../../packages/shared/src/review-bridge';
 const email = process.argv[2] || 'test@example.com';
 const client = new Client({ name: 'review-page-test', version: '1' });
 await client.connect(
@@ -127,6 +132,26 @@ try {
     assert.ok(await call('review_action', args));
     assert.equal(await call('review_action', args), null);
     assert.equal(count, 1);
+    for (const intent of [
+      ...reviewModes.map((mode) => ({ kind: 'mode' as const, mode })),
+      ...previewRatings.map((rating) => ({ kind: 'preview' as const, rating })),
+      { kind: 'token', index: 0 },
+      { kind: 'sense', key: 'fixture' },
+      { kind: 'dismiss' },
+    ] as const) {
+      assert.ok(validIntent(intent));
+      assert.ok(await call('review_action', { revision, intent }));
+    }
+    for (const intent of [
+      { kind: 'token', index: -1 },
+      { kind: 'token', index: 100 },
+      { kind: 'sense', key: '' },
+      { kind: 'preview', rating: 'good', save: true },
+      { kind: 'tab', tab: 'deepseek' },
+    ] as const) {
+      assert.equal(validIntent(intent as Parameters<typeof validIntent>[0]), false);
+      assert.equal(await call('review_action', { revision, intent }), null);
+    }
     await call('disconnect_display');
     assert.equal(await call('get_review_card'), null);
     process.stdout.write(

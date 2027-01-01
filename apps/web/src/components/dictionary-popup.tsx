@@ -1,4 +1,5 @@
 'use client';
+import { useReviewPanel } from '@/lib/review-bridge';
 import { ContextHelp } from '@/components/docs/context-help';
 import { useTranslationOwner } from '@/hooks/use-translation-owner';
 import { snippetContext } from '@/lib/saved-source-navigation';
@@ -41,6 +42,7 @@ import { buttonVariants } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
 interface DictionaryPopupProps {
+  reviewSentence?: boolean;
   token: LemmatizedToken;
   l1Code: string;
   l2Code: string;
@@ -126,6 +128,7 @@ function ContextSentenceSection({ context, surface, highlightRange, l2Code, l1Co
 
 /** Fetches dictionary entries for a token and displays them in a popover. */
 export function DictionaryPopup({
+  reviewSentence = false,
   token: originalToken,
   l1Code,
   l2Code,
@@ -585,6 +588,22 @@ export function DictionaryPopup({
 
   const choices = popupChoices(prioritizeSavedPopupEntries(mergePopupEntryGroups([resolvedSavedEntries, phraseCards, entries]), savedWords[l2Code] ?? [], token.text, l2Code, extractPhrases), t);
   const active = choices.find(item => item.key === activeKey) ?? choices[0];
+  useReviewPanel('popup', reviewSentence ? {
+    state: () => ({
+      loading, surface: token.text,
+      senses: choices.map(({key, label, entry}) => ({key, label, id: entry.id, lemma: entry.head})),
+      selected: active ? {
+        key: active.key, definitions: active.entry.definitions,
+        pos: active.entry.part_of_speech, levels: active.entry.levels ?? null,
+        levelBasis: active.entry.levelBasis ?? null, gender: null,
+      } : null,
+    }),
+    act: action => {
+      if (action.kind !== 'sense' || loading || !choices.some(item => item.key === action.key)) return false;
+      setActiveKey(action.key);
+      return true;
+    },
+  } : null);
   const entryStrip = useRef<HTMLDivElement>(null);
   const activeChip = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {
