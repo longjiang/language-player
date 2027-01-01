@@ -15,6 +15,8 @@ export const playbackActions = ['play', 'pause', 'replay', 'close'] as const;
 export const previewRatings = ['again', 'hard', 'good', 'easy'] as const;
 export type ReviewIntent =
   | { kind: 'preview' | 'rate'; rating: (typeof previewRatings)[number] }
+  | { kind: 'historyMore' }
+  | { kind: 'sentence'; feature: 'translate' | 'explain'; confirmedCost: true }
   | { kind: 'undo' }
   | { kind: 'resolve' }
   | { kind: 'token'; index: number }
@@ -66,6 +68,13 @@ export function validIntent(action: ReviewIntent): boolean {
       return (
         size === 2 && typeof action.key === 'string' && !!action.key && action.key.length <= 512
       );
+    case 'sentence':
+      return (
+        size === 3 &&
+        action.confirmedCost === true &&
+        ['translate', 'explain'].includes(action.feature)
+      );
+    case 'historyMore':
     case 'undo':
     case 'resolve':
     case 'skip':

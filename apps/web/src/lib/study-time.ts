@@ -1,5 +1,5 @@
 'use client';
-import { reviewPilot } from "./review-pilot";
+import { reviewPilot, ownerStudy } from "./review-pilot";
 import {useEffect,useRef} from 'react';
 import {useSession} from 'next-auth/react';
 import {StudyTimeCoordinator,StudySurfaceRuntime,StudyTimeDisabledError,type StudyActivity,type StudyQueueRecord,type StudyQueueStorage,type StudyStatus,type StudyOutcome,type StudyResetMetadata,type StudySyncState} from '../../../../packages/shared/src/study-time';
@@ -79,7 +79,7 @@ export async function purgeStudyTime(){
 }
 export function acceptStudyResetMetadata(owner:string,meta:StudyResetMetadata){return coordinator.acceptResetMetadata(owner,meta);}
 export function pairedReviewInteraction(key:object, pause:boolean) {
-  if (!reviewPilot) runtime.reviewInteraction(key,pause);
+  if (!reviewPilot || ownerStudy) runtime.reviewInteraction(key,pause);
 }
 export function studyDirectInteraction(){runtime.direct();}
 export function useStudySurface(activity:StudyActivity,l2:string,enabled=true,entry=true,media?:{position:number;playing:boolean}){
@@ -105,7 +105,7 @@ export function useStudyAudioProgress(position:number,playing:boolean){
 export function studyMediaSample(token:object,position:number,playing:boolean){runtime.media(token,position,playing);}
 export function StudyTimeRuntimeBridge(){
   const {status,data}=useSession();
-  const owner=!reviewPilot&&status==='authenticated'&&data?.user?.id?String(data.user.id):null;
+  const owner=(!reviewPilot||ownerStudy)&&status==='authenticated'&&data?.user?.id?String(data.user.id):null;
   useEffect(()=>{if(status!=='loading')void coordinator.setOwner(owner);},[owner,status]);
   useEffect(()=>{
     const sync=()=>void coordinator.flush();

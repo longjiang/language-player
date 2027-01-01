@@ -17,12 +17,22 @@ import {
 } from '../../../packages/shared/src/review-bridge';
 const email = process.argv[2]?.trim().toLowerCase();
 if (!email?.includes('@')) throw Error('Designated owner email required');
+const boundOwner =
+  process.env.LP_MCP_OWNER_HISTORY === '1' ? process.env.LP_MCP_OWNER_ID : undefined;
+if (process.env.LP_MCP_OWNER_HISTORY === '1' && !/^[a-f0-9-]{36}$/.test(boundOwner || ''))
+  throw Error('Owner UUID required');
 const intent = z.discriminatedUnion('kind', [
   z.strictObject({
     kind: z.enum(['start', 'reveal', 'next', 'dismiss', 'skip', 'regenerate', 'markCorrect']),
   }),
   z.strictObject({ kind: z.literal('preview'), rating: z.enum(previewRatings) }),
   z.strictObject({ kind: z.literal('rate'), rating: z.enum(previewRatings) }),
+  z.strictObject({ kind: z.literal('historyMore') }),
+  z.strictObject({
+    kind: z.literal('sentence'),
+    feature: z.enum(['explain', 'translate']),
+    confirmedCost: z.literal(true),
+  }),
   z.strictObject({ kind: z.literal('undo') }),
   z.strictObject({ kind: z.literal('resolve') }),
   z.strictObject({ kind: z.literal('token'), index: z.number().int().min(0).max(99) }),
@@ -152,7 +162,9 @@ async function dispatch(action: ReviewIntent, revision = '') {
     peer!.send(JSON.stringify(command));
   });
   if (!reply?.ok) return fail();
-  peerWritable = email === 'mcp-fixture@invalid.example' && reply.state.writable === true;
+  peerWritable =
+    (fixture || (!!boundOwner && process.env.LP_MCP_OWNER_WRITES === '1')) &&
+    reply.state.writable === true;
   return result({ revision: reply.revision, ...reply.state });
 }
 server.registerTool(
@@ -165,7 +177,9 @@ server.registerTool(
   async ({ code }) => {
     if (!peer || !offer) return fail();
     const proof = (role: string) =>
-      createHmac('sha256', code).update([role, offer!.nonce, email].join('|')).digest('hex');
+      createHmac('sha256', code)
+        .update([role, offer!.nonce, boundOwner ? email + '|' + boundOwner : email].join('|'))
+        .digest('hex');
     if (!timingSafeEqual(Buffer.from(proof('page')), Buffer.from(offer.proof))) {
       offer = undefined;
       peer.close(4002);
@@ -191,7 +205,7 @@ server.registerTool(
   'review_action',
   {
     description:
-      'Act only on explicit learner request using latest revision. Start a test, answer with exact choice text or spelling, reveal, explore or advance. Wait for explicit next after reveal and again after rating. Never infer a rating. Media requires manual activation. Seek relative to current cue. Rate or undo only when the page explicitly reports writable:true and the learner requests it; resolve checks the original receipt without resending.',
+      'Use only the latest revision and explicit learner requests. Before sentence, tell the learner the revealed sentence goes to the existing AI service and may consume paid allowance. Require an explicit confirmation. Never purchase credits or automatically retry. historyMore returns the next older page. Start a test, answer with exact choice text or spelling, reveal, explore or advance. Wait for explicit next after reveal and again after rating. Never infer a rating. Media requires manual activation. Seek relative to current cue. Rate or undo only when the page explicitly reports writable:true and the learner requests it; resolve checks the original receipt without resending.',
     inputSchema: { revision: z.string().uuid(), intent },
   },
   async ({ revision, intent }) => dispatch(intent, revision),

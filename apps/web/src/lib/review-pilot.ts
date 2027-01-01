@@ -1,9 +1,6 @@
 import { PYTHON_API_URL } from '@/lib/api-url';
 
-// Only the isolated local dev launcher can enable practice. Never fall back
-// to a writable session when the controller is absent or disconnected.
-// Write acceptance is restricted to a distinct loopback fixture, never the
-// actual owner-data relay or a production API.
+// The disposable fixture and owner relay have separate authorization gates.
 export const reviewWritableFixture =
   process.env.NODE_ENV === 'development' &&
   process.env.NEXT_PUBLIC_MCP_REVIEW === '1' &&
@@ -28,3 +25,9 @@ export function practiceExpiry(user: { accessToken?: unknown } | object): number
     return 0;
   }
 }
+
+export const ownerHistory =
+  reviewPilot && !reviewWritableFixture && process.env.NEXT_PUBLIC_MCP_OWNER_HISTORY === '1';
+export const ownerWrites = ownerHistory && process.env.NEXT_PUBLIC_MCP_OWNER_WRITES === '1';
+export const ownerStudy = ownerWrites && process.env.NEXT_PUBLIC_MCP_OWNER_STUDY === '1';
+export const ownerAI = ownerHistory && process.env.NEXT_PUBLIC_MCP_OWNER_AI === '1';

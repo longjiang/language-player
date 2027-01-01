@@ -1,10 +1,11 @@
 'use client';
 import { ReviewConnection, ReviewPanels, type Panels } from '@/lib/review-bridge';
-import { practiceExpiry, reviewPilot, isWritableFixtureOwner } from '@/lib/review-pilot';
+import { practiceExpiry, reviewPilot, ownerHistory, ownerWrites, ownerStudy, ownerAI, isWritableFixtureOwner } from '@/lib/review-pilot';
 import { GuardedReviewSession } from '@/lib/guarded-review-session';
 import { isInflectable } from '@langplayer/shared';
-import { apiClient } from '@langplayer/api-client';
-import { buildFallbackTestQuestion, impliesNoInflection } from '@langplayer/utils';
+import { languageName } from "@/lib/language-data";
+import { buildExplainBlockPrompt, buildFallbackTestQuestion, impliesNoInflection } from '@langplayer/utils';
+import { useReviewDetail } from '@/lib/review-detail';
 import { useReviewLevel } from '@/lib/review-level';
 import { pairedReviewInteraction, useStudySurface } from '@/lib/study-time';
 
@@ -268,7 +269,7 @@ export default function ReviewPage() {
   const RATING_LABELS = useRatingLabels();
 
   const panels = useRef<Panels>({}).current;
-  const writable = isWritableFixtureOwner(session?.user?.email);
+  const writable = isWritableFixtureOwner(session?.user?.email) || (ownerWrites && !!translationOwner);
   const guard = useRef(new GuardedReviewSession()).current;
   const guardedScope = JSON.stringify([session?.user?.id, l1.code, l2.code]);
   const guardedScopeRef = useRef(guardedScope);
@@ -1519,19 +1520,11 @@ export default function ReviewPage() {
   }, [cardCounts, dailyLimit, newCardLimit, isPro, dayStartHour, l2Code, l2SavedWords, langCardsForCounts]);
 
   const currentCard = cards[currentIndex];
-  const detailKey = writable && showDefinition && currentCard && !practiceDone
+  const detailKey = (ownerHistory || writable) && showDefinition && currentCard && !practiceDone
     ? '/srs/review-detail/'+encodeURIComponent(l2Code)+'/'+encodeURIComponent(currentCard.word.id) : null;
-  const [detail,setDetail] = useState<{key:string;data:{history:unknown[];translation:string;explanation:string}}>();
-  useEffect(()=>{
-    if(!detailKey)return;
-    let live=true;
-    setDetail(undefined);
-    apiClient.get<{history:unknown[];translation:string;explanation:string}>(detailKey)
-      .then(data=>{if(live)setDetail({key:detailKey,data});}).catch(()=>{});
-    return ()=>{live=false;};
-  },[detailKey,awaitingNext]);
-  const detailData=detail?.key===detailKey?detail?.data:undefined;
-  const reviewSurface = useStudySurface('review',l2Code,!!currentCard && !reviewPilot);
+  const detail = useReviewDetail(detailKey, JSON.stringify([guardedScope,awaitingNext]));
+  const detailData = detail.data;
+  const reviewSurface = useStudySurface('review',l2Code,!!currentCard && (!reviewPilot || (ownerStudy && !practiceDone)));
   const currentCardState = currentCard ? fsrs.getCardState(currentCard.srs) : null;
 
   // The behavior mode for the CURRENT card: 'mixed' resolves to choose for new
@@ -2194,7 +2187,7 @@ export default function ReviewPage() {
   guardActionRef.current = guardedAction;
   const slot = testSlots[testQuestionIndex];
   const connection = reviewPilot && session.user?.email && (
-    <ReviewConnection attention={pause=>pairedReviewInteraction(reviewSurface,pause)} key={l1.code+":"+l2Code} email={session.user.email} expires={practiceExpiry(session.user)}
+    <ReviewConnection attention={pause=>pairedReviewInteraction(reviewSurface,pause)} key={l1.code+":"+l2Code} email={ownerHistory ? session.user.email+'|'+session.user.id : session.user.email} expires={practiceExpiry(session.user)}
       identity={JSON.stringify([l1.code,l2Code,currentCard.word.id,awaitingNext,reviewMode,testQuestionIndex,showDefinition,pilotTab])}
       panels={panels}
       state={() => practiceDone ? {learner,phase:'complete',remaining:0,writable,canUndo:writable&&!!guard.lastRating,writePending:!!guard.pending} : ({
@@ -2209,7 +2202,8 @@ export default function ReviewPage() {
           gender:entry?.classifier?.filter(c=>c.kind==='gender') ?? null,
           inflections:pilotTab==='inflections'?panels.inflections?.state():undefined,
           external:pilotTab==='external'?panels.external?.state():undefined,
-          history:detailData?.history??null, explanation:detailData?.explanation??null,
+          history:detailData?.history??null, historyMore:!!detailData?.next, detailStatus:detail.status,
+          sentenceAI:ownerAI, sentencePending:detail.pending, explanation:detailData?.explanation??null,
           translation:contextTranslation??wordCtx.translation??detailData?.translation??null,
           source:wordCtx.textTitle??wordCtx.videoTitle??wordCtx.source?.title??null,
           provenance:{kind:wordCtx.readerKind??wordCtx.source?.capturedVia, cue:wordCtx.starttime,
@@ -2239,6 +2233,22 @@ export default function ReviewPage() {
           return true;
         }
         switch(action.kind){
+          case 'historyMore':
+            return showDefinition && detail.more();
+          case 'sentence': {
+            if(!showDefinition || !translationOwner || !ownerAI || !wordCtx.text || !action.confirmedCost)return false;
+            if(action.feature==='translate' && (contextTranslation||wordCtx.translation||detailData?.translation))return false;
+            const body = action.feature==='translate'
+              ? {text:wordCtx.text,l1:baseCode(l1.code),l2:l2Code}
+              : {cache:true,prompt:buildExplainBlockPrompt({
+                  templates:{
+                    header:t('prompt.explain_block_header'),item1:t('prompt.explain_block_item1'),
+                    item2:t('prompt.explain_block_item2'),ticks:t('prompt.explain_ticks'),
+                    contextLabel:t('prompt.explain_context_label'),textLabel:t('prompt.explain_text_label'),
+                  },l2Code,l1Name:l1.name,l2Name:languageName(l2Code,l1.code),text:wordCtx.text,
+                })};
+            return detail.sentence(translationOwner, action.feature, body);
+          }
           case 'markCorrect':
             if(awaitingNext||!isSpellLike||!spellSubmitted||!spellResult||spellResult.correct)return false;
             handleMarkCorrect();return true;

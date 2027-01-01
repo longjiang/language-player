@@ -397,3 +397,81 @@ ordered by timestamp and rating identity and includes voided events.
 A stale revision or intervening legacy edit blocks undo. No automatic
 paid translation, explanation or second study ledger. Only a separately
 enabled genuine owner session may use the normal study surface.
+
+Deployment preflight found that the configured app DB connection could
+bypass RLS. Every guarded handler must narrow its own transaction to
+lp_backend and check current_user, row security, worker mode and the verified request.jwt.claim.sub
+against the verified JWT before reading any learner rows. Fail closed on
+role or subject mismatch. Do not change other endpoints' database settings.
+
+Local owner mode requires a private matching owner UUID and an explicit
+history opt-in. The authenticated Flask deck gate must succeed before this
+relay grants any capability. Writes, study and AI additionally require their
+own switches. The page and controller bind the one-time proof to the same
+owner UUID. No arbitrary request payloads from the agent. A historyMore
+intent follows only the returned cursor. Translation and explanation require
+a separate confirmed request after cost disclosure for the revealed sentence.
+Do not forward normal background AI requests from this pilot.
+
+### Owner release and verification procedure
+
+The database change is additive. Check the configured project, verified
+owner count, current release and privileges before applying
+202701010001_mcp_review_operations.sql in one short transaction. Verify
+the empty receipt table, RLS and no anon/authenticated access before
+commit. Roll out only the dedicated three-file release using a fast-forward
+on the documented VPS. The private environment supplies LP_MCP_REVIEW_OWNER_ID
+and independently defaults LP_MCP_REVIEW_HISTORY and LP_MCP_REVIEW_WRITES
+to off. Apply with a graceful service reload. Verify unauthenticated rejection.
+
+For one explicitly authorized acceptance, require a fresh local owner login,
+read guarded deck/history and compare the exact row. Rate a previously
+reviewed due card once, immediately undo by receipt and require equality of
+the entire restored state, plus one newly voided log entry. A private,
+exclusive marker prevents accidentally starting a second test. If the
+response is ambiguous, resolve the same operation, never fabricate another
+rating. Do not override a conflicting intervening review. Legacy PUT/sync
+still permits newer last-writer-wins writes. Keep other reviewers idle and
+do not generalize this pilot to additional accounts.
+
+Disable by disconnecting the client and setting LP_MCP_REVIEW_WRITES=0,
+then LP_MCP_REVIEW_HISTORY=0 in the private VPS configuration and reloading.
+Verify both gates reject. Keep the RLS table, receipt evidence and voided
+log intact. If code rollback is necessary and HEAD is still the exact release
+with a clean tracked tree, return the VPS to its recorded parent and reload.
+Do not revert unrelated subsequent deployments.
+
+#### Designated-owner production acceptance (2027-01-01)
+
+Migration 202701010001 was committed with RLS; the dedicated backend
+release 9232ad9 was deployed. Unauthenticated guarded reads returned 401.
+After a private owner login, the existing acceptance helper verified the
+authoritative deck, exact selected card state, and history. The single
+explicitly authorized Good rating was applied and immediately undone. The
+helper verified exact restoration of the card state and a voided history
+entry. The exclusive marker remains in place; do not run a second rating
+round trip. If an operation had been interrupted, the stored operation IDs
+would permit receipt-first recovery without issuing a new rating.
+
+The designated owner then signed in privately to the separate loopback
+review page in Brave. Initial controller-unavailable state persisted; after
+starting the bound controller, Retry issued a fresh code supplied by the
+owner. Pairing succeeded, with the real Spanish recall deck returning 14
+remaining cards and guarded write capability. Reveal returned real
+provenance, dictionary data, learner level and an authoritative history
+entry. After explicit consent, one request through the existing sentence
+explanation service returned successfully. No extra AI request or rating
+was sent. The normal SPEC-157 status and interval endpoints returned 200;
+read-only daily Spanish summaries before and after the live paired session
+showed both review activity and web-source activity increase by 54 seconds.
+No separate study ledger or fabricated interval was used. The first local
+sign-in attempt returned 500 during a service restart; retry succeeded.
+
+Prior local acceptance covered all five review modes and video, corpus,
+inflection, rating and undo paths. The live owner test covered the recall
+mode, real history, explanation, study-time sync and guarded write capability;
+full history pagination was separately tested with a fixture because this
+card had one history entry. The owner Spanish deck contained 730 cards,
+with at most eight repetitions, so no 50-repetition card was available
+for a natural live pagination test. A new live rating remains prohibited
+without a separate learner request. No public web or mobile deployment is included.
