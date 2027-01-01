@@ -39,14 +39,15 @@ const intent = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('media'), action: z.enum(playbackActions) }),
   z.strictObject({ kind: z.literal('seek'), offset: z.number().finite().nonnegative() }),
 ]);
+const fixture = email === 'mcp-fixture@invalid.example';
 const server = new McpServer({ name: 'language-player-review-page', version: '1.0.0' });
 const ws = new WebSocketServer({
   host: '127.0.0.1',
-  port: 8797,
+  port: fixture ? 8799 : 8797,
   maxPayload: 65536,
   verifyClient: ({ origin, req }: { origin: string; req: import('node:http').IncomingMessage }) =>
-    origin === 'http://127.0.0.1:3000' &&
-    req.headers.host === '127.0.0.1:8797' &&
+    origin === (fixture ? 'http://127.0.0.1:3002' : 'http://127.0.0.1:3000') &&
+    req.headers.host === (fixture ? '127.0.0.1:8799' : '127.0.0.1:8797') &&
     req.url === '/review',
 });
 let peerWritable = false;

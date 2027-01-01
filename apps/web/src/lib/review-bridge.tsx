@@ -6,7 +6,7 @@ import type {
   ReviewResponse,
   ReviewCommand,
 } from '../../../../packages/shared/src/review-bridge';
-import { reviewPilot } from './review-pilot';
+import { reviewPilot, reviewWritableFixture } from './review-pilot';
 import { Switch } from '@/components/ui/switch';
 
 type Panel = {
@@ -132,14 +132,14 @@ export function ReviewConnection({
   function connect() {
     if (
       !reviewPilot ||
-      location.origin !== 'http://127.0.0.1:3000' ||
+      location.origin !== (reviewWritableFixture ? 'http://127.0.0.1:3002' : 'http://127.0.0.1:3000') ||
       !email ||
       !Number.isFinite(expires) ||
       Date.now() >= expires ||
       socket.current
     )
       return;
-    const ws = new WebSocket('ws://127.0.0.1:8797/review');
+    const ws = new WebSocket(reviewWritableFixture ? 'ws://127.0.0.1:8799/review' : 'ws://127.0.0.1:8797/review');
     socket.current = ws;
     const nonce = crypto.randomUUID(),
       code = String(10000000 + (crypto.getRandomValues(new Uint32Array(1))[0]! % 90000000));
