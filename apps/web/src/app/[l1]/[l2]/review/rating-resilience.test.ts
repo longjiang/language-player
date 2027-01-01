@@ -93,7 +93,7 @@ describe('web rating transition resilience (SPEC-066)', () => {
       requestRating: () => {},
     };
     const render = (rated: boolean, pending = false) => {
-      const scope: Record<string, unknown> = { ...ctx, rated, guard: { pending } };
+      const scope: Record<string, unknown> = { ...ctx, rated, awaitingNext:false, guard: { pending } };
       runInNewContext(compile('globalThis.element = (' + buttons.getText(tree) + ')'), scope);
       return renderToStaticMarkup(scope.element as React.ReactElement);
     };

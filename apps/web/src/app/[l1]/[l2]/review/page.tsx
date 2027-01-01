@@ -3,7 +3,8 @@ import { ReviewConnection, ReviewPanels, type Panels } from '@/lib/review-bridge
 import { practiceExpiry, reviewPilot, isWritableFixtureOwner } from '@/lib/review-pilot';
 import { GuardedReviewSession } from '@/lib/guarded-review-session';
 import { isInflectable } from '@langplayer/shared';
-import { impliesNoInflection } from '@langplayer/utils';
+import { apiClient } from '@langplayer/api-client';
+import { buildFallbackTestQuestion, impliesNoInflection } from '@langplayer/utils';
 import { useReviewLevel } from '@/lib/review-level';
 import { useStudySurface } from '@/lib/study-time';
 
@@ -306,6 +307,7 @@ export default function ReviewPage() {
    *  question. */
   const testSessionStartRef = useRef(0);
 
+  const [awaitingNext,setAwaitingNext] = useState(false);
   const changeReviewMode = useCallback((mode: ReviewMode) => {
     if (guard.busy || guard.pending) return;
     testRequestVersionRef.current += 1;
@@ -878,7 +880,7 @@ export default function ReviewPage() {
   ) => {
     const card = cards[currentIndex];
     if (!card) return;
-    const manager = getSrsTestManager();
+
     const cardKey = `${l2Code}:${baseCode(l1.code)}:${card.word.id}`;
     const context = card.word.context?.text ?? '';
     const entryForQuestion = currentEntry ?? l1Entry ?? fallbackEntry;
@@ -896,6 +898,25 @@ export default function ReviewPage() {
       next[index] = { kind, status: 'loading' };
       return next;
     });
+    if (reviewPilot) {
+      const language = baseCode(l1.code);
+      const candidates = cards.flatMap(({word}) => {
+        if (word.id === card.word.id) return [];
+        const snapshot = resolveSavedEntrySnapshot(word.id,l2Code,word.entrySnapshot);
+        const definition = snapshot?.l1 === language ? snapshot.entry.definitions?.[0] : undefined;
+        return definition ? [definition] : [];
+      });
+      const question = buildFallbackTestQuestion({
+        kind, word:targetWord, l1Code:language, l2Code,
+        correctAnswer:(kind==='pronunciation' ? pronunciationReadingOf(entryForQuestion,l2Code)
+          : entryForQuestion?.definitions?.[0]) ?? '',
+        definitionCandidates:candidates, definitionQuestionText:t('review.test_definition_prompt'),
+      });
+      setTestSlots(prev=>prev.map((slot,i)=>i!==index?slot:question
+        ? {kind,status:'ready',question} : {kind,status:'error'}));
+      return;
+    }
+    const manager = getSrsTestManager();
     log('[SRS Test] slot load started', { l2Code, word: targetWord, kind, index, priority, regenerate });
     const result = await manager.requestTest({
       cardKey,
@@ -928,7 +949,7 @@ export default function ReviewPage() {
       return { kind, status: 'error', diagnostic: result.diagnostic };
     }));
     log('[SRS Test] slot load settled', { l2Code, word: targetWord, kind, index, ok: result.ok });
-  }, [cards, currentIndex, currentEntry, l1Entry, fallbackEntry, wordForm, l1.code, l2Code]);
+  }, [cards, currentIndex, currentEntry, l1Entry, fallbackEntry, wordForm, l1.code, l2Code, t]);
 
   /**
    * Start the current card's test. The pronunciation test is loaded first (an
@@ -996,6 +1017,7 @@ export default function ReviewPage() {
   // SPEC-154: no paid speculative work until Start Test has been requested
   // and the last current choice question is ready. One next question only.
   useEffect(()=>{
+    if (reviewPilot) return;
     const current=cards[currentIndex],card=cards[currentIndex+1];
     if(!current||!card)return;
     const currentKey=JSON.stringify([l2Code,l1.code,current.word.id,current.word.context?.text??'',current.word.context?.form??'',current.word.instances?.[0]?.timestamp??current.word.date]);
@@ -1083,7 +1105,7 @@ export default function ReviewPage() {
     // All tests settled (answered or skipped) → complete the card.
     const numTests = testSlots.filter((slot) => slot.status !== 'skipped').length;
     const correctCount = testAnswers.reduce((n, a) => (a?.correct ? n + 1 : n), 0);
-    const totalMs = Date.now() - testSessionStartRef.current;
+    const totalMs = (reviewPilot ? 0 : Date.now() - testSessionStartRef.current);
     const rating = scoreTestResult(correctCount, numTests, totalMs);
     setSuggestedRating(reviewPilot ? null : rating);
     setTestScores([]);
@@ -1130,7 +1152,7 @@ export default function ReviewPage() {
     const card = cards[currentIndex];
     if (!card || spellSubmitted) return;
     const totalMs = testSessionStartRef.current > 0
-      ? Math.max(0, Date.now() - testSessionStartRef.current)
+      ? Math.max(0, (reviewPilot ? 0 : Date.now() - testSessionStartRef.current))
       : 0;
     // Script-tolerant matching: compare every variant pair and take the best.
     const [answerVariants, correctVariants] = await Promise.all([
@@ -1280,7 +1302,7 @@ export default function ReviewPage() {
       return;
     }
     const isCorrect = answer === question.correctAnswer;
-    const score = scoreTestAnswer(isCorrect, Date.now() - testStartedAt);
+    const score = scoreTestAnswer(isCorrect, reviewPilot ? 0 : Date.now() - testStartedAt);
     const currentCardForKinds = cards[currentIndex]?.word;
     const kinds: TestQuestionKind[] = getTestKinds(l2Code, surfaceFormOf(currentCardForKinds, wordForm));
     log('[SRS Test] answer accepted', { word: wordForm, questionIndex: testQuestionIndex, correct: isCorrect, score, isFinal: testQuestionIndex === kinds.length - 1 });
@@ -1319,7 +1341,7 @@ export default function ReviewPage() {
     const numTests = testSlots.filter((slot) => slot.status !== 'skipped').length;
     const correctCount =
       testAnswers.reduce((n, a) => (a?.correct ? n + 1 : n), 0) + (isCorrect ? 1 : 0);
-    const totalMs = Date.now() - testSessionStartRef.current;
+    const totalMs = (reviewPilot ? 0 : Date.now() - testSessionStartRef.current);
     const rating = scoreTestResult(correctCount, numTests, totalMs);
     // Always reveal the dictionary back after the final answer, correct or wrong.
     setSuggestedRating(reviewPilot ? null : rating);
@@ -1494,6 +1516,18 @@ export default function ReviewPage() {
   }, [cardCounts, dailyLimit, newCardLimit, isPro, dayStartHour, l2Code, l2SavedWords, langCardsForCounts]);
 
   const currentCard = cards[currentIndex];
+  const detailKey = writable && showDefinition && currentCard && !practiceDone
+    ? '/srs/review-detail/'+encodeURIComponent(l2Code)+'/'+encodeURIComponent(currentCard.word.id) : null;
+  const [detail,setDetail] = useState<{key:string;data:{history:unknown[];translation:string;explanation:string}}>();
+  useEffect(()=>{
+    if(!detailKey)return;
+    let live=true;
+    setDetail(undefined);
+    apiClient.get<{history:unknown[];translation:string;explanation:string}>(detailKey)
+      .then(data=>{if(live)setDetail({key:detailKey,data});}).catch(()=>{});
+    return ()=>{live=false;};
+  },[detailKey,awaitingNext]);
+  const detailData=detail?.key===detailKey?detail?.data:undefined;
   useStudySurface('review',l2Code,!!currentCard && !reviewPilot);
   const currentCardState = currentCard ? fsrs.getCardState(currentCard.srs) : null;
 
@@ -2105,6 +2139,7 @@ export default function ReviewPage() {
   // existing controls and respects the page's current card and test slot.
   const nextPractice = () => {
     if (!reviewPilot || !showDefinition || panels.player || panels.popup) return false;
+    setAwaitingNext(false);
     setProjection(null);
     changeReviewMode(reviewMode);
     if (currentIndex + 1 >= cards.length) setPracticeDone(true);
@@ -2114,7 +2149,7 @@ export default function ReviewPage() {
   const guardedAction = async (kind: 'rate' | 'undo' | 'resolve', quality?: Rating) => {
     if (!writable || guard.busy || panels.player || panels.popup) return false;
     if (kind !== 'resolve' && guard.pending) return false;
-    if (kind === 'rate' && (!showDefinition || practiceDone || !quality || rated ||
+    if (kind === 'rate' && (awaitingNext || !showDefinition || practiceDone || !quality || rated ||
       !savedIdsRef.current.has(currentCard.word.id))) return false;
     if (kind !== 'rate' && guardedTurn.current?.scope !== guardedScope) return false;
     const previousTurn = guardedTurn.current;
@@ -2132,15 +2167,15 @@ export default function ReviewPage() {
           receipt.l2 !== l2Code) return false;
       adoptGuardedReceipt(l2Code, receipt.wordId, receipt.state);
       setProjection(null);
-      changeReviewMode(reviewMode);
       if (receipt.kind === 'undo') {
+        setAwaitingNext(false);
+        changeReviewMode(reviewMode);
         setCurrentIndex(turn.index);
         setPracticeDone(false);
         guardedTurn.current = null;
         toast.success(t('review.rating_undone'));
       } else {
-        if (turn.index + 1 >= cards.length) setPracticeDone(true);
-        else setCurrentIndex(turn.index + 1);
+        setAwaitingNext(true);
         toast(nextReviewLabelFor(receipt.state), {
           action: { label: t('action.undo'), onClick: () => { void guardActionRef.current('undo'); } },
           duration: 3000,
@@ -2157,10 +2192,11 @@ export default function ReviewPage() {
   const slot = testSlots[testQuestionIndex];
   const connection = reviewPilot && session.user?.email && (
     <ReviewConnection key={l1.code+":"+l2Code} email={session.user.email} expires={practiceExpiry(session.user)}
-      identity={JSON.stringify([l1.code,l2Code,currentCard.word.id,reviewMode,testQuestionIndex,showDefinition,pilotTab])}
+      identity={JSON.stringify([l1.code,l2Code,currentCard.word.id,awaitingNext,reviewMode,testQuestionIndex,showDefinition,pilotTab])}
       panels={panels}
       state={() => practiceDone ? {learner,phase:'complete',remaining:0,writable,canUndo:writable&&!!guard.lastRating,writePending:!!guard.pending} : ({
         learner,l1:l1.code,l2:l2Code,remaining:cards.length-currentIndex,mode:reviewMode,effectiveMode,
+        awaitingNext, scrabble:panels.scrabble?.state(), questionStatus:slot?.status,
         phase:showDefinition?'revealed':testStartedAt?'test':'front',
         ...(showDefinition || !isSpellLike ? {target:wordCtx.form || wordForm,context:wordCtx.text} :
           {hint:entry?.definitions?.[0]??null,context:null}),
@@ -2170,7 +2206,8 @@ export default function ReviewPage() {
           gender:entry?.classifier?.filter(c=>c.kind==='gender') ?? null,
           inflections:pilotTab==='inflections'?panels.inflections?.state():undefined,
           external:pilotTab==='external'?panels.external?.state():undefined,
-          translation:contextTranslation??wordCtx.translation??null,
+          history:detailData?.history??null, explanation:detailData?.explanation??null,
+          translation:contextTranslation??wordCtx.translation??detailData?.translation??null,
           source:wordCtx.textTitle??wordCtx.videoTitle??wordCtx.source?.title??null,
           provenance:{kind:wordCtx.readerKind??wordCtx.source?.capturedVia, cue:wordCtx.starttime,
             savedAt:currentCard.word.instances?.findLast(i=>i.context===wordCtx||JSON.stringify(i.context)===JSON.stringify(wordCtx))?.timestamp??currentCard.word.date,
@@ -2198,21 +2235,21 @@ export default function ReviewPage() {
           return true;
         }
         switch(action.kind){
-          case 'mode':changeReviewMode(action.mode);return true;
+          case 'mode':if(awaitingNext)return false;changeReviewMode(action.mode);return true;
           case 'start':if(showDefinition||testStartedAt||scrabbleEntryPending)return false;handleReveal();return true;
           case 'answer':
-            if(!testStartedAt||showDefinition)return false;
+            if(!testStartedAt||showDefinition||testAnswers[testQuestionIndex]||spellSubmitted)return false;
             if(effectiveMode==='choose'){
               if(!slot?.question?.choices.includes(action.text))return false;
               handleTestAnswer(action.text);
             }else if(effectiveMode==='spell'){setSpellText(action.text);await handleSpellSubmit(action.text)}
-            else if(effectiveMode==='scrabble')await handleScrabbleSubmit(action.text);
+            else if(effectiveMode==='scrabble')return !!panels.scrabble?.act(action);
             else return false;
             return true;
           case 'reveal':
             if(showDefinition)return false;
             testRequestVersionRef.current+=1;setTestStartedAt(null);setTestSlots([]);setShowDefinition(true);return true;
-          case 'next':return !writable && nextPractice();
+          case 'next':return (!writable || awaitingNext) && nextPractice();
           case 'tab':
             if(!showDefinition||!entry)return false;
             if(action.tab==='inflections' && (!isInflectable(l2Code) || impliesNoInflection(l2Code,entry.part_of_speech)))return false;
@@ -2240,7 +2277,7 @@ export default function ReviewPage() {
       {connection}
       {/* Header */}
       <div className="flex items-center justify-between mb-8">
-        <Select value={reviewMode} onValueChange={(v) => changeReviewMode(v as ReviewMode)}>
+        <Select disabled={awaitingNext} value={reviewMode} onValueChange={(v) => changeReviewMode(v as ReviewMode)}>
           <SelectTrigger className="w-[190px]">
             {/* SelectValue mirrors the selected item's content (icon + label) so
                 the trigger shows the current mode's icon exactly once. */}
@@ -2572,6 +2609,7 @@ export default function ReviewPage() {
             // auto-submits (the component calls handleScrabbleSubmit).
             <div className="mt-4 w-full space-y-3 text-center">
               <label htmlFor="scrabble-input" className="block text-sm font-medium text-foreground">{t('review.scrabble_prompt')}</label>
+              <ReviewPanels.Provider value={reviewPilot ? panels : null}>
               <ScrabbleCharInput
                 key={`scrabble-${scrabbleAnswer}-${spellArrange}`}
                 answer={scrabbleAnswer}
@@ -2580,6 +2618,7 @@ export default function ReviewPage() {
                 label={t('review.scrabble_prompt')}
                 keyboardEnabled={supportsScrabbleKeyboard(l2Code)}
               />
+              </ReviewPanels.Provider>
             </div>
           )
         ) : !showDefinition && effectiveMode === 'recall' ? (
@@ -2650,7 +2689,7 @@ export default function ReviewPage() {
       </div>
 
       {/* Rating buttons (only visible after reveal) */}
-      {reviewPilot && !writable && showDefinition && <Button className="mt-4" onClick={nextPractice}>{t('action.next')}</Button>}
+      {reviewPilot && (!writable || awaitingNext) && showDefinition && <Button className="mt-4" onClick={nextPractice}>{t('action.next')}</Button>}
       {(!reviewPilot || writable) && showDefinition && (
         <>
           {/* Rating is never gated by plan: SRS review is a free feature, and
@@ -2664,7 +2703,7 @@ export default function ReviewPage() {
                 type="button"
                 // Gecko can otherwise restore a runtime-disabled button on reload (SPEC-066).
                 {...{ autoComplete: 'off' }}
-                disabled={rated || !!guard.pending}
+                disabled={rated || awaitingNext || !!guard.pending}
                 className={`${color} ${suggestedRating && key !== suggestedRating ? 'opacity-50' : ''} text-white rounded-lg py-3 px-2 text-sm font-medium transition-all
                   hover:scale-105 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed
                   flex flex-col items-center gap-1`}

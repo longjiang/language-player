@@ -1,4 +1,5 @@
 'use client';
+import { useReviewPanel } from '@/lib/review-bridge';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { shuffleScrabbleBlocks, type ScrabbleBlock } from '@langplayer/utils';
@@ -83,6 +84,17 @@ export function ScrabbleCharInput({
 
   const slotRefs = useRef<(HTMLDivElement | null)[]>([]);
   const submittedRef = useRef(false);
+  useReviewPanel('scrabble', {
+    state: () => ({blocks: blocks.map(block=>block.char)}),
+    act: action => {
+      if (action.kind !== 'answer' || disabled || submittedRef.current || slots.some(id=>id!==null)) return false;
+      const sorted = (value:string)=>Array.from(value).sort().join('');
+      if (sorted(action.text)!==sorted(answer)) return false;
+      submittedRef.current=true;
+      onSubmit(action.text);
+      return true;
+    },
+  });
   const keyboardInputRef = useRef<HTMLInputElement | null>(null);
 
   // The block array is SHUFFLED in place, so array index ≠ block id. Look up

@@ -299,3 +299,15 @@ Read gender only from gender classifiers, never from the spelling. Report
 the active entry ID and level basis. Offer only the page's SPEC-094 HTTPS
 destinations, with no navigation intent. Return the saved occurrence date,
 title, kind and cue time separately from card creation and last review.
+
+### Phase 3 offline answering and fixture ledger
+
+In the pilot, Choose uses SPEC-066 offline question generation from matching
+saved definitions. Never prefetch paid questions. Keep the revealed card
+after a confirmed rating until Next, with undo available before and after
+advance. Never allow a second rating during that hold. Exclude elapsed time
+from pilot grading. Only the synthetic owner may read fixture review detail
+at GET /srs/review-detail/es/{wordId}. This endpoint returns the full seeded
+history plus accepted operations and undo markers, translation and a canned
+explanation. Production history and AI availability remain unknown without
+an approved owner-scoped read contract. Never infer history from reps.

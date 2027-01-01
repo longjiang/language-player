@@ -11,14 +11,17 @@ const now = Date.now(), before = now-86400000;
 const base = {v:2,state:2,due:now-10000,stability:2,difficulty:5,elapsed_days:1,scheduled_days:2,
   learning_steps:0,reps:2,lapses:0,last_review:before,lastReview:before,createdAt:before-86400000,
   ease:2.5,interval:2,repetitions:2,nextReview:now-10000};
-const items = [['fixture-es-compass','brújula','compass','Usamos una brújula.'],['fixture-es-footprint','huella','footprint','Encontramos una huella.']];
+const items = [['fixture-es-compass','brújula','compass','Usamos una brújula.'],['fixture-es-footprint','huella','footprint','Encontramos una huella.'],
+  ['fixture-es-map','mapa','map','Miro el mapa.'],['fixture-es-bag','bolsa','bag','Abro la bolsa.']];
+const translations=['We use a compass.','We found a footprint.','I look at the map.','I open the bag.'];
+const explanations=['Usamos is first-person plural.','Encontramos can express a completed action here.','Miro is first-person singular.','Abro is the present tense of abrir.'];
 const cards = Object.fromEntries(items.map(([key])=>[key,{...base}]));
 const stamps = Object.fromEntries(items.map(([key])=>[key,0]));
 const hash = x=>createHash('sha256').update(JSON.stringify(x)).digest('hex');
 const revision=key=>hash([cards[key],stamps[key]]);
 const receipts=new Map();
 const words = items.map(([key,head,definition,text])=>({id:key,forms:[head],date:before,
-  context:{form:head,text,textTitle:'Synthetic QA booklet'},
+  context:{form:head,text,translation:translations[items.findIndex(item=>item[0]===key)],textTitle:'Synthetic QA booklet'},
   entrySnapshot:{l1:'en',entry:{id:key,head,kind:'dictionary',dictionary:{id:'fixture',name:'Synthetic',version:'1'},
     match_type:'exact',definitions:[definition],levels:[]}}}));
 const token = ['eyJhbGciOiJIUzI1NiJ9',Buffer.from(JSON.stringify({sub:id,email,exp:Math.floor(now/1000)+3600})).toString('base64url'),randomBytes(32).toString('base64url')].join('.');
@@ -41,6 +44,16 @@ const fixture = createServer(async(req,res)=>{
   }
   if(req.headers.authorization!=='Bearer '+token)return respond(401,{error:'fixture token required'});
   if(req.method==='GET'){
+    if(path.startsWith('/srs/review-detail/es/')){
+      const key=decodeURIComponent(path.split('/').at(-1)),index=items.findIndex(item=>item[0]===key);
+      if(index<0)return respond(404,{});
+      const history=[{at:base.createdAt,kind:'rate',rating:'good'},{at:before,kind:'rate',rating:'hard'}];
+      for(const receipt of receipts.values())if(receipt.wordId===key)history.push({
+        at:receipt.at,kind:receipt.kind,rating:receipt.kind==='rate'?receipt.state.rating:null,
+        ratingId:receipt.ratingId,voidedRatingId:receipt.voidedRatingId,
+      });
+      return respond(200,{history,translation:translations[index],explanation:explanations[index]});
+    }
     if(path==='/saved-words')return respond(200,{words:{es:words}});
     if(path==='/srs')return respond(200,{cards:{es:cards}});
     if(path==='/progress')return respond(200,{progress:{es:{level:3,time:0}}});
@@ -66,13 +79,14 @@ const fixture = createServer(async(req,res)=>{
       voidedRatingId=rated.ratingId;state=rated.previousState;
     }else return respond(400,{error:'invalid'});
     cards[key]=state;stamps[key]++;
-    const receipt={operationId:op.operationId,requestDigest:digest,kind:op.kind,l2:'es',wordId:key,
+    const receipt={at:Date.now(),operationId:op.operationId,requestDigest:digest,kind:op.kind,l2:'es',wordId:key,
       revision:revision(key),state,previousState,ratingId,voidedRatingId};
     receipts.set(op.operationId,receipt);return respond(200,receipt);
   }
   return respond(404,{error:'not in fixture'});
 });
 fixture.listen(8798,'127.0.0.1',()=>{
+  if(process.argv.includes('--api-only')){process.stdout.write('fixture ready');return;}
   const child=spawn(process.execPath,[resolve('node_modules/next/dist/bin/next'),'dev','--webpack','--hostname','127.0.0.1','--port','3002'],
     {cwd:'apps/web',stdio:'inherit',env:{...process.env,AUTH_URL:origin,AUTH_SECRET:randomBytes(32).toString('base64url'),
       NEXT_PUBLIC_API_URL:'http://'+addr,NEXT_PUBLIC_MCP_REVIEW:'1',NEXT_PUBLIC_MCP_REVIEW_WRITE_FIXTURE:'1',NEXT_TELEMETRY_DISABLED:'1',BUILD_CHECK:'1',NEXT_PUBLIC_LOG_LEVEL:'0'}});
