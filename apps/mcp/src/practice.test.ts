@@ -11,8 +11,17 @@ const words = ['chat', 'loup', 'ours', 'lion'].map((form, i) => ({
   date: 1,
   context: { text: 'Le ' + form + '.', form },
 }));
+let hold = false;
+let entered!: () => void, release!: () => void;
+const started = new Promise<void>((resolve) => (entered = resolve));
+const gate = new Promise<void>((resolve) => (release = resolve));
+let revocations = 0;
 const mock: typeof fetch = async (input, init) => {
   const url = new URL(String(input));
+  if (hold && url.pathname.endsWith('/srs')) {
+    entered();
+    await gate;
+  }
   if (url.pathname.endsWith('/lemmatize-normalized')) {
     assert.equal(init?.method, 'POST');
     return Response.json({
@@ -83,7 +92,9 @@ const { adapter, expires } = live
 let shown: Record<string, unknown> = {};
 const server = practice(adapter, expires, {
   push: (v) => (shown = v),
-  revoke: () => {},
+  revoke: () => {
+    revocations++;
+  },
   status: () => ({}),
 });
 const client = new Client({ name: 'test', version: '1' });
@@ -100,6 +111,26 @@ try {
   const summary = await call('get_review_summary', { l2 });
   if (!summary.due) throw Error('No due cards');
   if (!live) assert.equal((await call('get_review_summary', { l2: 'de' })).due, 0);
+  if (!live) {
+    hold = true;
+    const pending = call('get_review_summary', { l2 });
+    await started;
+    try {
+      const stop = await client.callTool({ name: 'disconnect_display', arguments: {} });
+      process.stdout.write(
+        'During lookup: disconnect rejected=' +
+          Boolean(stop.isError) +
+          ', revocations=' +
+          revocations +
+          '\n',
+      );
+      assert.equal(revocations, 1);
+    } finally {
+      hold = false;
+      release();
+      await pending;
+    }
+  }
   for (const mode of ['recall', 'spell', 'scrabble', 'mixed', 'choose']) {
     process.stdout.write('Checking ' + mode + '\n');
     const front = await call('start_review', { l1: 'en', l2, mode });

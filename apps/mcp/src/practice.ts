@@ -288,11 +288,15 @@ export function practice(
   server.registerTool(
     'disconnect_display',
     { description: 'Revoke pending and active receiver.', inputSchema: {} },
-    () =>
-      run(async () => {
-        display.revoke();
-        return display.status();
-      }),
+    async () => {
+      // A safety control must remain usable even during a long Flask read.
+      display.revoke();
+      const status = display.status();
+      return {
+        content: [{ type: 'text' as const, text: JSON.stringify(status) }],
+        structuredContent: status,
+      };
+    },
   );
   if (display.confirm)
     server.registerTool(
