@@ -1,5 +1,6 @@
 'use client';
 import { createContext, useContext, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { reviewAttention } from '../../../../packages/shared/src/review-attention';
 import { validIntent } from '../../../../packages/shared/src/review-bridge';
 import type {
   ReviewIntent,
@@ -93,6 +94,7 @@ export function ReviewConnection({
   email,
   expires,
   identity,
+  attention,
   panels,
   state,
   act,
@@ -100,10 +102,13 @@ export function ReviewConnection({
   email: string;
   expires: number;
   identity: string;
+  attention: (pause:boolean)=>void;
   panels: Panels;
   state: () => Record<string, unknown>;
   act: (action: ReviewIntent) => boolean | Promise<boolean>;
 }) {
+  const notify = useRef(attention);
+  useEffect(()=>{notify.current=attention;},[attention]);
   const [status, setStatus] = useState('');
   const socket = useRef<WebSocket | null>(null);
   const latest = useRef({ state, act, identity, revision: '' });
@@ -118,6 +123,7 @@ export function ReviewConnection({
   });
   useEffect(() => {
     const stop = () => {
+      if(socket.current)notify.current(true);
       socket.current?.close();
       socket.current = null;
       panels.player?.stop?.();
@@ -148,9 +154,11 @@ export function ReviewConnection({
       sequence = 1,
       busy = false;
     setStatus('…');
+    const observe=reviewAttention(pause=>notify.current(pause));
     ws.onclose = () => {
       clearTimeout(timer);
       if (socket.current === ws) {
+        notify.current(true);
         socket.current = null;
         panels.player?.stop?.();
         setStatus('');
@@ -206,6 +214,7 @@ export function ReviewConnection({
           }
           if (socket.current !== ws || ws.readyState !== WebSocket.OPEN) return;
           syncPlayer();
+          observe(cmd,ok);
           const reply: ReviewResponse = {
             type: 'ack',
             version: 1,

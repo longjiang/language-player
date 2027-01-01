@@ -6,7 +6,7 @@ import { isInflectable } from '@langplayer/shared';
 import { apiClient } from '@langplayer/api-client';
 import { buildFallbackTestQuestion, impliesNoInflection } from '@langplayer/utils';
 import { useReviewLevel } from '@/lib/review-level';
-import { useStudySurface } from '@/lib/study-time';
+import { pairedReviewInteraction, useStudySurface } from '@/lib/study-time';
 
 import { useEffect, useState, useMemo, useCallback, useRef } from 'react';
 import Link from 'next/link';
@@ -1528,7 +1528,7 @@ export default function ReviewPage() {
     return ()=>{live=false;};
   },[detailKey,awaitingNext]);
   const detailData=detail?.key===detailKey?detail?.data:undefined;
-  useStudySurface('review',l2Code,!!currentCard && !reviewPilot);
+  const reviewSurface = useStudySurface('review',l2Code,!!currentCard && !reviewPilot);
   const currentCardState = currentCard ? fsrs.getCardState(currentCard.srs) : null;
 
   // The behavior mode for the CURRENT card: 'mixed' resolves to choose for new
@@ -2191,7 +2191,7 @@ export default function ReviewPage() {
   guardActionRef.current = guardedAction;
   const slot = testSlots[testQuestionIndex];
   const connection = reviewPilot && session.user?.email && (
-    <ReviewConnection key={l1.code+":"+l2Code} email={session.user.email} expires={practiceExpiry(session.user)}
+    <ReviewConnection attention={pause=>pairedReviewInteraction(reviewSurface,pause)} key={l1.code+":"+l2Code} email={session.user.email} expires={practiceExpiry(session.user)}
       identity={JSON.stringify([l1.code,l2Code,currentCard.word.id,awaitingNext,reviewMode,testQuestionIndex,showDefinition,pilotTab])}
       panels={panels}
       state={() => practiceDone ? {learner,phase:'complete',remaining:0,writable,canUndo:writable&&!!guard.lastRating,writePending:!!guard.pending} : ({

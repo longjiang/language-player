@@ -1,7 +1,9 @@
 'use client';
+import { reviewPilot } from "./review-pilot";
 import {useEffect,useRef} from 'react';
 import {useSession} from 'next-auth/react';
-import {StudyTimeCoordinator,StudySurfaceRuntime,StudyTimeDisabledError,makeSupportRequestId,type StudyActivity,type StudyQueueRecord,type StudyQueueStorage,type StudyStatus,type StudyOutcome,type StudyResetMetadata,type StudySyncState} from '@langplayer/shared';
+import {StudyTimeCoordinator,StudySurfaceRuntime,StudyTimeDisabledError,type StudyActivity,type StudyQueueRecord,type StudyQueueStorage,type StudyStatus,type StudyOutcome,type StudyResetMetadata,type StudySyncState} from '../../../../packages/shared/src/study-time';
+import { makeSupportRequestId } from '@langplayer/shared';
 import {getTranslationOwner} from '@/lib/auth-tokens';
 import {authenticatedFetch} from '@/lib/authenticated-fetch';
 import {readStoredLevel} from '@/hooks/use-progress';
@@ -76,6 +78,9 @@ export async function purgeStudyTime(){
  runtime.stop();await coordinator.setOwner(null);
 }
 export function acceptStudyResetMetadata(owner:string,meta:StudyResetMetadata){return coordinator.acceptResetMetadata(owner,meta);}
+export function pairedReviewInteraction(key:object, pause:boolean) {
+  if (!reviewPilot) runtime.reviewInteraction(key,pause);
+}
 export function studyDirectInteraction(){runtime.direct();}
 export function useStudySurface(activity:StudyActivity,l2:string,enabled=true,entry=true,media?:{position:number;playing:boolean}){
   const token=useRef<object>({});
@@ -100,7 +105,7 @@ export function useStudyAudioProgress(position:number,playing:boolean){
 export function studyMediaSample(token:object,position:number,playing:boolean){runtime.media(token,position,playing);}
 export function StudyTimeRuntimeBridge(){
   const {status,data}=useSession();
-  const owner=status==='authenticated'&&data?.user?.id?String(data.user.id):null;
+  const owner=!reviewPilot&&status==='authenticated'&&data?.user?.id?String(data.user.id):null;
   useEffect(()=>{if(status!=='loading')void coordinator.setOwner(owner);},[owner,status]);
   useEffect(()=>{
     const sync=()=>void coordinator.flush();

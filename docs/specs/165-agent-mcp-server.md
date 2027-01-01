@@ -311,3 +311,14 @@ at GET /srs/review-detail/es/{wordId}. This endpoint returns the full seeded
 history plus accepted operations and undo markers, translation and a canned
 explanation. Production history and AI availability remain unknown without
 an approved owner-scoped read contract. Never infer history from reps.
+
+### Single-surface attention gate
+
+Only an authorized genuine receiver may mark explicit learner interaction
+on its existing foreground review surface. Use the same SPEC-157 runtime
+and lease for pointer and agent input. Never create an agent timer. Ignore
+reads, delayed receipt resolution, replayed requests, failed commands and
+superseded surfaces. Close attention on disconnect, pause or loss of focus.
+Only the rating receipt records a completed review. Both local pilot origins
+remain ineligible and must never initialize a study sync owner. Exercise
+the genuine branch only with a disposable in-memory coordinator.

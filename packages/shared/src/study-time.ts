@@ -423,6 +423,16 @@ export class StudySurfaceRuntime {
   }
   get activeL2(){return this.surface?.context.l2??null;}
   setLevel(l2:string,level:unknown){if(this.surface?.context.l2===l2)this.surface.context={...this.surface.context,level:canonicalStudyLevel(level)};}
+  /** A paired receiver cannot claim attention on a different active page. */
+  reviewInteraction(key: object, pause = false) {
+    if (!this.visible || this.surface?.key !== key || this.surface.context.activity !== 'review') return;
+    if (pause) {
+      this.surface.entry = false;
+      this.mediaThrough = 0;
+      this.lastMedia = null;
+      this.coordinator.stopActivity();
+    } else this.direct();
+  }
   direct(){this.tick(true);}
   tick(direct=false){
     const s=this.surface;if(!s||!this.visible)return;
