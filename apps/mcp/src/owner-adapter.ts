@@ -11,7 +11,7 @@ export class OwnerAdapter{
  }
  private async get<T>(path:string):Promise<T>{
   if(!['/saved-words?','/srs','/user-settings','/dictionary/entry?'].some(p=>path===p||((p.endsWith('?'))&&path.startsWith(p))))throw new Error('Endpoint not allowed');
-  const response=await this.request(API+path,{headers:{Authorization:'Bearer '+this.session.token,Accept:'application/json'},redirect:'error',signal:AbortSignal.timeout(15000)});
+  const response=await this.request(API+path,{headers:{'User-Agent':'LanguagePlayer-MCP/0.1.0',Authorization:'Bearer '+this.session.token,Accept:'application/json'},redirect:'error',signal:AbortSignal.timeout(15000)});
   if(!response.ok)throw new Error('Language Player read failed (HTTP '+response.status+'). Reauthenticate if expired.');
   return response.json() as Promise<T>;
  }

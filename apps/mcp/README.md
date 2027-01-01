@@ -7,3 +7,7 @@ The Netlify function imports the transport-independent tool implementation in `s
 ### Local paired display
 
 The local synthetic host exposes `/mcp` and an opt-in `/display` over loopback only. The display receives versioned answer-safe review snapshots on saved changes and reconnect. It accepts only the separate pairing secret and cannot execute arbitrary code or navigate other tabs. Fixed media events demonstrate the player control contract; actual embedded playback requires a learner click and browser compatibility. Never deploy this loopback demo as a public relay.
+
+### Local account check
+
+Run `python3.10 apps/mcp/scripts/owner-login.py YOUR_ACCOUNT_EMAIL` privately from this checkout. The named LanguagePlayer-MCP client posts directly to the supported login path and refuses redirects. The password is prompted locally. Only the short-lived access session is retained outside the checkout. Never paste it into an MCP client. Use `node apps/mcp/scripts/local.mjs owner-read YOUR_ACCOUNT_EMAIL` for Spanish counts only.
