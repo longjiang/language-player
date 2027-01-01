@@ -1,3 +1,4 @@
+import { savedClip } from './clip';
 import { tokens, senses, inflect, videos, corpus, references, sources } from './explore';
 import { randomUUID, randomInt } from 'node:crypto';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
@@ -77,18 +78,8 @@ async function question(
       answer = key;
     }
   }
-  const video = info.context?.youtube_id,
-    start = info.context?.starttime;
   const back = {
-    clip:
-      video &&
-      /^[a-zA-Z0-9_-]{11}$/.test(video) &&
-      typeof start === 'number' &&
-      Number.isFinite(start) &&
-      start >= 0 &&
-      start < 86400
-        ? { video, start: Math.floor(start) }
-        : null,
+    clip: savedClip(info.context),
     target,
     context,
     source,
@@ -313,11 +304,11 @@ export function practice(
       'display_video_example',
       {
         description:
-          'Explicit requests only. Operate the current revealed saved clip after manual browser activation. Seek seconds relative to the 30-second clip. Delivery is not playback.',
+          'Explicit requests only. Operate the current revealed saved clip after manual browser activation. Seek seconds from the subtitle start, strictly before its end. Playback stops at the end. Delivery is not playback.',
         inputSchema: {
           id,
           action: z.enum(['play', 'pause', 'replay', 'seek']),
-          offset: z.number().min(0).max(29).optional(),
+          offset: z.number().finite().min(0).optional(),
         },
       },
       ({ id, ...command }) =>
@@ -404,7 +395,16 @@ export function practice(
         const b = revealed(args.id);
         results = await videos(api, l2, b.target, b.forms ?? [], args);
         resultTurn = args.id;
-        return { results: results.map(({ resultId, title, line }) => ({ resultId, title, line })) };
+        return {
+          results: results.map(({ resultId, title, line, clip }) => ({
+            resultId,
+            title,
+            line,
+            start: clip.start,
+            end: clip.end,
+            timing: clip.timing,
+          })),
+        };
       }),
   );
   server.registerTool(

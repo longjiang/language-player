@@ -1,0 +1,10 @@
+import assert from 'node:assert/strict';
+import {subtitleClip,savedClip} from './clip';
+const video='5xxWBdpZPWk';
+const cue={starttime:240.569,duration:4.191,line:'fixture'};
+const next={starttime:245.1,line:'next'};
+assert.equal(subtitleClip(video,[cue,next],0)?.end,244.76);
+assert.equal(subtitleClip(video,[{...cue,duration:undefined},next],0)?.end,next.starttime);
+assert.equal(subtitleClip(video,[next],0)?.timing,'estimated');
+assert.equal(subtitleClip(video,[{...next,starttime:NaN}],0),null);
+assert.equal(savedClip({text:'x',form:'x',source:{version:1,title:'fixture',resource:{kind:'youtube',videoId:video},capturedVia:'web',location:{kind:'cue',startMs:1500,endMs:3200}}})?.end,3.2);

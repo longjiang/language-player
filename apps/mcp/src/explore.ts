@@ -1,3 +1,4 @@
+import { subtitleClip } from './clip';
 import { randomUUID } from 'node:crypto';
 import type {
   DictionaryEntry,
@@ -36,17 +37,15 @@ export async function senses(
     for (const entry of Object.hasOwn(results, term) ? results[term] : []) {
       if (entry.id && entry.head) found.set(entry.id, entry);
     }
-  return [...found.values()]
-    .slice(0, 20)
-    .map((e) => ({
-      entryId: e.id,
-      lemma: e.head,
-      definitions: e.definitions,
-      definitionLanguage: 'en',
-      levels: e.levels ?? null,
-      gender: e.classifier?.filter((c) => c.kind === 'gender') ?? null,
-      pronunciation: e.pronunciation ?? null,
-    }));
+  return [...found.values()].slice(0, 20).map((e) => ({
+    entryId: e.id,
+    lemma: e.head,
+    definitions: e.definitions,
+    definitionLanguage: 'en',
+    levels: e.levels ?? null,
+    gender: e.classifier?.filter((c) => c.kind === 'gender') ?? null,
+    pronunciation: e.pronunciation ?? null,
+  }));
 }
 export async function inflect(api: OwnerAdapter, l2: string, lemma: string) {
   const routes: Record<string, string> = {
@@ -105,14 +104,16 @@ export async function videos(
     .flatMap((v) => {
       if (!/^[A-Za-z0-9_-]{11}$/.test(v.youtube_id)) return [];
       const lines = parseSubsL2(v.subs_l2),
-        match = lines[findMatchLine(lines, terms)];
-      if (!match || !(match.starttime >= 0 && match.starttime < 86400)) return [];
+        index = findMatchLine(lines, terms),
+        match = lines[index],
+        clip = subtitleClip(v.youtube_id, lines, index);
+      if (!clip || !match) return [];
       return [
         {
           resultId: randomUUID(),
           title: v.title,
           line: match.line,
-          clip: { video: v.youtube_id, start: Math.floor(match.starttime) },
+          clip,
         },
       ];
     })
@@ -166,12 +167,10 @@ export async function corpus(
       return {
         kind,
         source: r.corpname,
-        items: r.gramrels
-          .slice(0, 6)
-          .map((group) => ({
-            text: group.description,
-            words: group.words.slice(0, 5).map((w) => w.word),
-          })),
+        items: r.gramrels.slice(0, 6).map((group) => ({
+          text: group.description,
+          words: group.words.slice(0, 5).map((w) => w.word),
+        })),
       };
     }
     case 'thesaurus': {

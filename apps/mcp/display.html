@@ -52,6 +52,7 @@
   <article id="card" dir="auto" aria-live="polite"></article>
   <button hidden id="play">YouTube · {{action.play}}</button>
   <section id="player"></section>
+  <small id="clock"></small>
 </main>
 <script>
   const el = (id) => document.getElementById(id);
@@ -59,7 +60,82 @@
     frame,
     clip,
     last = 0;
+  const youtube = 'https://www.youtube.com';
+  let stopTimer,
+    handshake,
+    playing = false,
+    finished = false,
+    ready = false,
+    rate = 1;
+  function clearPlayer() {
+    clearTimeout(stopTimer);
+    clearInterval(handshake);
+    frame = null;
+    playing = finished = ready = false;
+    rate = 1;
+    el('player').replaceChildren();
+    el('clock').textContent = '';
+  }
+  function post(message) {
+    frame?.contentWindow?.postMessage(JSON.stringify(message), youtube);
+  }
+  function send(func, args = []) {
+    post({ event: 'command', func, args });
+  }
+  function loadRange(start) {
+    clearTimeout(stopTimer);
+    finished = false;
+    playing = false;
+    send('loadVideoById', [{ videoId: clip.video, startSeconds: start, endSeconds: clip.end }]);
+  }
+  function stopAtEnd() {
+    clearTimeout(stopTimer);
+    finished = true;
+    playing = false;
+    send('pauseVideo');
+  }
+  // The cross-origin player reports media time. Re-arm only during playback,
+  // so a buffer stall or manual pause does not spend the remaining cue.
+  window.addEventListener('message', (e) => {
+    if (!frame || e.origin !== youtube || e.source !== frame.contentWindow) return;
+    let event;
+    try {
+      event = JSON.parse(e.data);
+    } catch {
+      return;
+    }
+    if (event?.event === 'onReady' && !ready) {
+      ready = true;
+      clearInterval(handshake);
+      loadRange(clip.start);
+      return;
+    }
+    if (!ready || event?.event !== 'infoDelivery' || !event.info) return;
+    const { playerState, currentTime, playbackRate } = event.info;
+    if (Number.isFinite(playbackRate) && playbackRate > 0) rate = playbackRate;
+    if (Number.isInteger(playerState)) {
+      playing = playerState === 1;
+      if (!playing) clearTimeout(stopTimer);
+      if (playerState === 0) finished = true;
+    }
+    if (!Number.isFinite(currentTime)) return;
+    el('clock').textContent =
+      (playing ? '▶ ' : 'Ⅱ ') + currentTime.toFixed(3) + ' / ' + clip.end.toFixed(3);
+    if (!playing) return;
+    clearTimeout(stopTimer);
+    if (currentTime >= clip.end) {
+      stopAtEnd();
+      return;
+    }
+    if (currentTime < clip.start - 0.3) {
+      send('seekTo', [clip.start, true]);
+      return;
+    }
+    finished = false;
+    stopTimer = setTimeout(stopAtEnd, ((clip.end - currentTime) * 1000) / rate);
+  });
   function reset() {
+    clearPlayer();
     const old = socket;
     socket = null;
     old?.close();
@@ -92,8 +168,7 @@
       el('code').replaceChildren();
       const v = data.review;
       if (!data.command) {
-        el('player').replaceChildren();
-        frame = null;
+        clearPlayer();
         clip = v.clip;
         el('play').hidden = !clip;
         const card = el('card');
@@ -123,20 +198,29 @@
         }
       } else if (frame) {
         const cmd = data.command;
-        const send = (func, args = []) =>
-          frame.contentWindow.postMessage(
-            JSON.stringify({ event: 'command', func, args }),
-            'https://www.youtube.com',
-          );
-        if (cmd.action === 'seek' || cmd.action === 'replay')
-          send('seekTo', [clip.start + (cmd.offset || 0), true]);
-        if (cmd.action !== 'seek') send(cmd.action === 'pause' ? 'pauseVideo' : 'playVideo');
+        if (cmd.action === 'pause') {
+          clearTimeout(stopTimer);
+          send('pauseVideo');
+        }
+        if (cmd.action === 'replay' || (cmd.action === 'play' && finished)) loadRange(clip.start);
+        else if (cmd.action === 'play') send('playVideo');
+        else if (
+          cmd.action === 'seek' &&
+          Number.isFinite(cmd.offset) &&
+          cmd.offset >= 0 &&
+          clip.start + cmd.offset < clip.end
+        ) {
+          clearTimeout(stopTimer);
+          finished = false;
+          send('seekTo', [clip.start + cmd.offset, true]);
+        }
       }
       ws.send(JSON.stringify({ type: 'ack', sequence: last }));
     };
   };
   el('play').onclick = () => {
     if (!clip) return;
+    clearPlayer();
     frame = document.createElement('iframe');
     frame.title = 'YouTube';
     frame.allow = 'autoplay';
@@ -144,11 +228,17 @@
       'https://www.youtube.com/embed/' +
       clip.video +
       '?enablejsapi=1&autoplay=1&start=' +
-      clip.start +
+      Math.floor(clip.start) +
       '&end=' +
-      (clip.start + 30) +
+      Math.ceil(clip.end) +
       '&origin=' +
       encodeURIComponent(location.origin);
+    frame.onload = () => {
+      if (!frame || ready) return;
+      const listen = () => post({ event: 'listening', id: 1, channel: 'widget' });
+      listen();
+      handshake = setInterval(listen, 250);
+    };
     el('player').replaceChildren(frame);
     el('play').hidden = true;
   };

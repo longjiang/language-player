@@ -8,7 +8,7 @@ type View = Record<string, unknown>;
 const media = z
   .object({
     action: z.enum(['play', 'pause', 'replay', 'seek']),
-    offset: z.number().min(0).max(29).optional(),
+    offset: z.number().finite().min(0).optional(),
   })
   .strict();
 export function receiver(port: number, expires: number) {
@@ -171,8 +171,11 @@ export function receiver(port: number, expires: number) {
     },
     control(command: z.infer<typeof media>) {
       const c = media.parse(command);
+      const { start, end } = z
+        .object({ start: z.number().finite().nonnegative(), end: z.number().finite() })
+        .parse(view.clip);
       if (
-        !view.clip ||
+        start + (c.offset ?? 0) >= end ||
         !active ||
         (ack !== seq && c.action !== 'pause') ||
         (c.action === 'seek') !== (c.offset !== undefined) ||

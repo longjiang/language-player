@@ -22,7 +22,7 @@ const back = {
   ...front,
   phase: 'revealed',
   definitions: ['compass'],
-  clip: { video: '5xxWBdpZPWk', start: 778 },
+  clip: { video: 'vlK9AQ1t9RM', start: 240.569, end: 244.76, timing: 'duration' },
 };
 d.push(front);
 if (manual) {
@@ -41,6 +41,7 @@ if (manual) {
     }
   }
   d.close();
+  process.stdin.pause();
 } else {
   const open = (o = origin) => new WebSocket('ws://127.0.0.1:' + port + '/events', { origin: o });
   const read = async (s: WebSocket) => JSON.parse((await once(s, 'message'))[0].toString());
@@ -74,6 +75,8 @@ if (manual) {
     ack(2);
     await wait(30);
     assert.throws(() => d.control({ action: 'seek', offset: 30 }));
+    for (const offset of [-1, 4.191, 4.2, Infinity, NaN])
+      assert.throws(() => d.control({ action: 'seek', offset }));
     const event = read(s);
     d.control({ action: 'seek', offset: 3 });
     assert.equal((await event).command.offset, 3);

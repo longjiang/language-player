@@ -63,7 +63,7 @@ The local stdio host exposes get_review_summary, start_review, get_review_card, 
 
 ### Paired local transport
 
-The private owner stdio process binds one receiver at 127.0.0.1:8790. Each candidate socket returns its own 256-bit nonce and the learner confirms a separate eight-digit selector through pair_display within 60 seconds. One failed selection invalidates pending challenges. Session replacement disconnects all candidates. Stop clears the DOM, a fresh handshake restores the current snapshot, and session expiry closes the listener. Snapshot ACKs are strictly increasing. Allow pause while a previous command awaits ACK. display_video_example accepts only the current revealed saved YouTube context and a 0–29 second seek offset. The receiver requests a 30-second embed after manual activation. YouTube controls and playback availability remain provider-managed. No deployed receiver or native build.
+The private owner stdio process binds one receiver at 127.0.0.1:8790. Each candidate socket returns its own 256-bit nonce and the learner confirms a separate eight-digit selector through pair_display within 60 seconds. One failed selection invalidates pending challenges. Session replacement disconnects all candidates. Stop clears the DOM, a fresh handshake restores the current snapshot, and session expiry closes the listener. Snapshot ACKs are strictly increasing. Allow pause while a previous command awaits ACK. display_video_example controls only the current revealed saved YouTube context or explicitly selected result. The learner activates the embed manually. YouTube controls and playback availability remain provider-managed. No deployed receiver or native build.
 
 ### Bounded local exploration
 
@@ -72,3 +72,9 @@ After reveal, use token positions from /lemmatize-normalized and dictionary cand
 On explicit corpus request only, use ARCH-020 feature endpoints for the current lemma, with no raw relay. Pass no sentence or identity to external search. Return curated SPEC-094 HTTPS references for the learner to open manually. No automatic redirects. Chinese learner mistakes omit learner metadata. Saved translations and aligned corpus translations are distinct from agent explanations.
 
 Revocation is unconditional. A slow or failed deck read must never block disconnect_display. Completion of that read cannot re-pair a receiver. Only a fresh browser challenge and learner confirmation can do so.
+
+### Stop at the matched subtitle
+
+Preserve fractional seconds throughout search, selection, display and replay. Use one matched line, with the timing precedence from the web and mobile SubsSearchPlaybackModal components. Use its positive duration, otherwise the next later subtitle start. For saved contexts prefer the validated cue startMs/endMs. Only when no end is available use the modal's five-second fallback and label it as estimated in the clip data. Never substitute the video duration.
+
+Stop or pause locally at the exclusive end, independent of agent latency. Use the media playhead so buffering, playback rate and pauses do not consume the clip. Guard both ends after seeking. Replay restarts the same range. Accept only finite relative offsets inside it, including zero. A new selection, disconnect or expiry cancels pending playback work. Never advance or rate a card on completion. Test fractional bounds, next-line and missing timing, pause/resume, replay and rejected seeks through the local MCP tools and an isolated Brave fixture.
