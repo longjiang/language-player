@@ -19,7 +19,7 @@ export type ReviewIntent =
   | { kind: 'resolve' }
   | { kind: 'token'; index: number }
   | { kind: 'sense'; key: string }
-  | { kind: 'dismiss' }
+  | { kind: 'dismiss' | 'skip' | 'regenerate' | 'markCorrect' }
   | { kind: 'state' | 'start' | 'reveal' | 'next' }
   | { kind: 'mode'; mode: (typeof reviewModes)[number] }
   | { kind: 'answer'; text: string }
@@ -68,6 +68,9 @@ export function validIntent(action: ReviewIntent): boolean {
       );
     case 'undo':
     case 'resolve':
+    case 'skip':
+    case 'regenerate':
+    case 'markCorrect':
     case 'dismiss':
     case 'state':
     case 'start':

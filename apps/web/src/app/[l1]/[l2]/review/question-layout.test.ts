@@ -17,7 +17,7 @@ it('renders the web Review prompt full-width with relaxed spacing and its own se
   expect(questionHeader).not.toContain('{slot.question.prompt}');
   expect(questionHeader).toContain('max-w-full items-center gap-1 self-end');
   expect(questionHeader).toContain('onClick={() => handleRegenerateTest(slot.kind)}');
-  expect(questionHeader).toContain('disabled={rated || regeneratingKind !== null}');
+  expect(questionHeader).toContain('disabled={rated || awaitingNext || regeneratingKind !== null}');
   expect(questionHeader).toContain('regeneratingKind === slot.kind');
   expect(questionHeader).toContain("title={t('review.regenerate_question')}");
   expect(questionHeader).toContain("{t('review.regenerate_question')}</span>");

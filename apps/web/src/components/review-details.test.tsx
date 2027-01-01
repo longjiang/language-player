@@ -46,3 +46,19 @@ it('offers only HTTPS links rendered by the page', () => {
     expect(links).toContain(url);
   }
 });
+
+import { ScrabbleCharInput } from './review/scrabble-char-input';
+it('checks actual shuffled Scrabble blocks including repeats before submitting once', () => {
+  const panels: Panels = {},
+    submit = vi.fn();
+  render(
+    <ReviewPanels.Provider value={panels}>
+      <ScrabbleCharInput answer="casa" label="fixture" onSubmit={submit} />
+    </ReviewPanels.Provider>,
+  );
+  expect((panels.scrabble?.state().blocks as string[]).sort()).toEqual(['a', 'a', 'c', 's']);
+  expect(panels.scrabble?.act({ kind: 'answer', text: 'caso' })).toBe(false);
+  expect(panels.scrabble?.act({ kind: 'answer', text: 'saca' })).toBe(true);
+  expect(panels.scrabble?.act({ kind: 'answer', text: 'casa' })).toBe(false);
+  expect(submit).toHaveBeenCalledOnce();
+});

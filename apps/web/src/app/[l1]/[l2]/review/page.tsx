@@ -2214,6 +2214,7 @@ export default function ReviewPage() {
             occurrences:currentCard.word.instances?.length??null},
           savedAt:currentCard.word.date,
           forms:currentCard.word.forms,lastReview:currentCard.srs.last_review,due:currentCard.srs.due,reps:currentCard.srs.reps,
+          spelling:spellResult??null,
           correct:spellResult?.correct??testAnswers.at(-1)?.correct??null,
           projection, dailyLimit, newCardLimit, cardCounts,
           sentence:panels.sentence?.state(), popup:panels.popup?.state(),videos:pilotTab==='examples'?panels.videos?.state():undefined,
@@ -2235,6 +2236,15 @@ export default function ReviewPage() {
           return true;
         }
         switch(action.kind){
+          case 'markCorrect':
+            if(awaitingNext||!isSpellLike||!spellSubmitted||!spellResult||spellResult.correct)return false;
+            handleMarkCorrect();return true;
+          case 'skip':
+            if(awaitingNext||slot?.status!=='error'||showDefinition)return false;
+            handleSkipTest(slot.kind);return true;
+          case 'regenerate':
+            if(awaitingNext||!slot||regeneratingKind!==null||!['error','ready'].includes(slot.status))return false;
+            handleRegenerateTest(slot.kind);return true;
           case 'mode':if(awaitingNext)return false;changeReviewMode(action.mode);return true;
           case 'start':if(showDefinition||testStartedAt||scrabbleEntryPending)return false;handleReveal();return true;
           case 'answer':
@@ -2475,7 +2485,7 @@ export default function ReviewPage() {
                       <button
                         type="button"
                         onClick={() => handleRegenerateTest(slot.kind)}
-                        disabled={rated || regeneratingKind !== null}
+                        disabled={rated || awaitingNext || regeneratingKind !== null}
                         className="flex max-w-full items-center gap-1 self-end rounded-md px-2 py-1 text-right text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:cursor-default disabled:opacity-40"
                         title={t('review.regenerate_question')}
                       >
@@ -2536,7 +2546,7 @@ export default function ReviewPage() {
                       <button
                         type="button"
                         onClick={() => handleRegenerateTest(slot.kind)}
-                        disabled={rated || regeneratingKind !== null}
+                        disabled={rated || awaitingNext || regeneratingKind !== null}
                         className="rounded-md border border-destructive/40 px-3 py-1.5 text-sm font-medium hover:bg-destructive/10 disabled:opacity-40"
                       >
                         {t('action.try_again')}

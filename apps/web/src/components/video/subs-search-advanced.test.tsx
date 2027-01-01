@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import React from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
-import { fireEvent, render, waitFor, within } from '@testing-library/react';
+import { ReviewPanels, type Panels } from "@/lib/review-bridge";
+import { act, fireEvent, render, waitFor, within } from '@testing-library/react';
 import type { SubsSearchVideo } from '@langplayer/shared';
 
 const language = vi.hoisted(() => ({code:'es', traditional:false}));
@@ -26,7 +27,7 @@ const rows = [
   {id:2, title:'Video two', youtube_id:'y', category:25, tv_show:102, subs_l2:'starttime,line\n0,unas noticias'},
 ];
 const shows = [{id:101,title:'Show one'},{id:102,title:'Show two'}];
-function setup() {
+function setup(panels:Panels|null=null) {
   const requested: URL[] = [];
   vi.stubGlobal('fetch', vi.fn(async (url: string) => {
     const parsed = new URL(url);
@@ -37,7 +38,7 @@ function setup() {
     return {ok:true,json:async()=>rows.filter(row => (!categories || categories.includes(row.category)) && (!showIds || showIds.includes(row.tv_show)))};
   }));
   vi.stubGlobal('IntersectionObserver', class {observe(){} disconnect(){}});
-  const view=render(<SubsSearchResults allTerms={['noticia']} headTerm="noticia" inflectedTerms={['noticias','noticiaron']}/>);
+  const view=render(<ReviewPanels.Provider value={panels}><SubsSearchResults allTerms={['noticia']} headTerm="noticia" inflectedTerms={['noticias','noticiaron']}/></ReviewPanels.Provider>);
   return {view,requested};
 }
 
@@ -267,4 +268,20 @@ it('Select all checks each row, deselecting one from All preserves the others, a
   expect([category10,category25].every(input=>input.checked)).toBe(true);
   expect(allCategories.textContent).toBe('action.deselect_all');
   await view.findByText('Video one');
+});
+
+it('publishes current filter, ordering, forms and filtered video choices',async()=>{
+  const panels:Panels={};
+  const {view}=setup(panels);
+  await view.findByText('Video one');
+  for (const sort of ['views','likes','date','length','leftContext','rightContext'] as const){
+    for (const filter of ['all','tvShows','entertainment','other'] as const){
+      const forms=filter!=='other';
+      await act(async()=>{expect(panels.videos?.act({kind:'filter',filter,sort,forms})).toBe(true)});
+      expect(panels.videos?.state()).toMatchObject({filter,sort,forms});
+      if(filter==='entertainment')expect(panels.videos?.state().items).toHaveLength(1);
+    }
+  }
+  expect(panels.videos?.act({kind:'video',video:'missing'})).toBe(false);
+  view.unmount();
 });

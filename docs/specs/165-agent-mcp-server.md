@@ -322,3 +322,13 @@ superseded surfaces. Close attention on disconnect, pause or loss of focus.
 Only the rating receipt records a completed review. Both local pilot origins
 remain ineligible and must never initialize a study sync owner. Exercise
 the genuine branch only with a disposable in-memory coordinator.
+
+### Phase 3 review action acceptance
+
+Support the page's failed-question Skip, offline Regenerate and incorrect
+spelling Mark correct controls only when eligible. None constitutes a rating.
+A supplied Scrabble answer must use exactly the displayed block multiset.
+Expose the submitted and expected spellings only after grading. Exercise the
+actual page callback with isolated handlers, the mounted controls with
+synthetic rows, and the MCP transport separately. These checks do not
+substitute for fresh, isolated browser acceptance.
