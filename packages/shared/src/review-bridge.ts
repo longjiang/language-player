@@ -1,4 +1,4 @@
-/** SPEC-165. Closed intent vocabulary. No URLs, selectors, scripts, auth or writes. */
+/** SPEC-165. Closed intent vocabulary. No URLs, selectors, scripts or auth. Writes require an explicit fixture capability. */
 export const reviewModes = ['mixed', 'recall', 'choose', 'spell', 'scrabble'] as const;
 export const reviewTabs = ['word', 'examples', 'corpus', 'inflections', 'external'] as const;
 export const corpusTabs = ['examples', 'collocations', 'related', 'mistakes'] as const;

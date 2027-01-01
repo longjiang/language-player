@@ -49,6 +49,7 @@ const ws = new WebSocketServer({
     req.headers.host === '127.0.0.1:8797' &&
     req.url === '/review',
 });
+let peerWritable = false;
 let peer: WebSocket | undefined,
   sequence = 0;
 let offer: { nonce: string; proof: string } | undefined;
@@ -58,6 +59,7 @@ function revoke() {
   peer = undefined;
   offer = undefined;
   sequence = 0;
+  peerWritable = false;
   pending?.resolve(null);
   pending = undefined;
   old?.terminate();
@@ -126,6 +128,7 @@ function result(value: Record<string, unknown>) {
 }
 async function dispatch(action: ReviewIntent, revision = '') {
   if (!peer || peer.readyState !== WebSocket.OPEN || offer || !sequence || pending) return fail();
+  if (['rate', 'undo', 'resolve'].includes(action.kind) && !peerWritable) return fail();
   const command: ReviewCommand = {
     type: 'command',
     version: 1,
@@ -146,6 +149,7 @@ async function dispatch(action: ReviewIntent, revision = '') {
     peer!.send(JSON.stringify(command));
   });
   if (!reply?.ok) return fail();
+  peerWritable = email === 'mcp-fixture@invalid.example' && reply.state.writable === true;
   return result({ revision: reply.revision, ...reply.state });
 }
 server.registerTool(

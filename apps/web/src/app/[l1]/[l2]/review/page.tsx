@@ -266,7 +266,7 @@ export default function ReviewPage() {
   const panels = useRef<Panels>({}).current;
   const writable = isWritableFixtureOwner(session?.user?.email);
   const guard = useRef(new GuardedReviewSession()).current;
-  const guardedScope = JSON.stringify([session?.user?.id, l1.code, l2Code]);
+  const guardedScope = JSON.stringify([session?.user?.id, l1.code, l2.code]);
   const guardedScopeRef = useRef(guardedScope);
   guardedScopeRef.current = guardedScope;
   const guardedTurn = useRef<{ scope: string; index: number; wordId: string } | null>(null);
@@ -2113,6 +2113,7 @@ export default function ReviewPage() {
     if (kind === 'rate' && (!showDefinition || practiceDone || !quality || rated ||
       !savedIdsRef.current.has(currentCard.word.id))) return false;
     if (kind !== 'rate' && guardedTurn.current?.scope !== guardedScope) return false;
+    const previousTurn = guardedTurn.current;
     if (kind === 'rate') guardedTurn.current = {
       scope: guardedScope, index: currentIndex, wordId: currentCard.word.id,
     };
@@ -2143,6 +2144,7 @@ export default function ReviewPage() {
       }
       return true;
     } catch {
+      if (!guard.pending) guardedTurn.current = previousTurn;
       toast.error(t('error.something_went_wrong'));
       return false;
     } finally { setRated(false); }
