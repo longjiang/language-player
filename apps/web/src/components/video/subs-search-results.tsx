@@ -1,5 +1,6 @@
 'use client';
 
+import { useReviewPanel } from '@/lib/review-bridge';
 import { ContextHelp } from '@/components/docs/context-help';
 import { SearchField } from '@/components/ui/search-field';
 
@@ -978,6 +979,21 @@ export function SubsSearchResults({
     },
     [],
   );
+
+  useReviewPanel('videos', {
+    state: () => ({ loading, filter:videoFilter, sort:listSort, forms:selectedForms===null,
+      items: filteredVideos.slice(0, 20).map(v => ({ video:v.youtube_id,title:v.title,line:v.subs_l2[v.matchLineIndex]?.line })) }),
+    act: action => {
+      if (action.kind === 'filter') {
+        setVideoFilter(action.filter); setListSort(action.sort); setCustomTerms('');
+        setSelectedForms(action.forms ? null : [headTerm || allTerms[0] || '']); return true;
+      }
+      if (action.kind !== 'video' || loading) return false;
+      const index = filteredVideos.findIndex(v => v.youtube_id === action.video);
+      if (index < 0 || index >= 20) return false;
+      selectFromList(index); return true;
+    },
+  });
 
   // Shared row renderer for the page list — thumbnail + matched-line +
   // translation layout, lazy translations via the IntersectionObserver above.

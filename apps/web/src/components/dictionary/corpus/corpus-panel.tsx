@@ -1,5 +1,6 @@
 'use client';
 
+import { useReviewPanel } from '@/lib/review-bridge';
 import { useState } from 'react';
 import { useT } from '@/hooks/use-t';
 import { baseCode } from '@/lib/language-data';
@@ -41,6 +42,13 @@ export function CorpusPanel({ word, l2Code, l1Code = 'en', highlightForms = [], 
   /** Selected corpus; null = let the backend auto-resolve the default. */
   const [corpname, setCorpname] = useState<string | null>(null);
   const { corpora } = useCorpora(l2Code);
+  useReviewPanel('corpus', {
+    state: () => ({section:active,corpname}),
+    act: action => {
+      if (action.kind !== 'corpus' || (action.section === 'mistakes' && !showMistakes)) return false;
+      setActive(action.section); return true;
+    },
+  });
 
   const pills: { key: CorpusPill; label: string }[] = [
     { key: 'collocations', label: t('title.collocations') },

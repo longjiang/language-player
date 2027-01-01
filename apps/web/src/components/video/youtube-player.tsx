@@ -9,6 +9,8 @@ interface YouTubePlayerProps {
   autoplay?: boolean;
   /** Resume playback from this time (seconds). Applied after player is ready. */
   startTime?: number;
+  /** SPEC-165: bounded practice clips only. */
+  endTime?: number;
   /** Explicit subtitle matches bypass watch-history resume thresholds. */
   cueMatch?: boolean;
   onTimeUpdate?: (time: number) => void;
@@ -132,7 +134,7 @@ interface YouTubePlayerInstance {
   pauseVideo: () => void;
   seekTo: (seconds: number, allowSeekAhead: boolean) => void;
   cueVideoById: (
-    options: { videoId: string; startSeconds?: number },
+    options: { videoId: string; startSeconds?: number; endSeconds?: number },
     startSeconds?: number,
   ) => void;
   mute: () => void;
@@ -145,7 +147,7 @@ interface YouTubePlayerInstance {
 
 export const YouTubePlayer = forwardRef<YouTubePlayerHandle, YouTubePlayerProps>(
   function YouTubePlayer(
-    { youtubeId, autoplay = false, startTime, cueMatch = false, onTimeUpdate, onDuration, onStateChange, onError, aspectRatio, availableHeight },
+    { youtubeId, autoplay = false, startTime, endTime, cueMatch = false, onTimeUpdate, onDuration, onStateChange, onError, aspectRatio, availableHeight },
     ref,
   ) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -267,7 +269,7 @@ export const YouTubePlayer = forwardRef<YouTubePlayerHandle, YouTubePlayerProps>
         events: {
           onReady: () => {
             // Resume from saved position (only once per mount)
-            if (startTime && startTime > (cueMatch ? 0 : 1) && !startAppliedRef.current) {
+            if (startTime != null && (endTime != null || startTime > (cueMatch ? 0 : 1)) && !startAppliedRef.current) {
               startAppliedRef.current = true;
               const d = player.getDuration();
               // Only resume if not near the end (> 30s remaining)
@@ -277,7 +279,7 @@ export const YouTubePlayer = forwardRef<YouTubePlayerHandle, YouTubePlayerProps>
                 } else {
                   // seekTo from the UNSTARTED/CUED state starts playback, so
                   // cue the video at the position instead — cueing does not play.
-                  player.cueVideoById({ videoId: youtubeId, startSeconds: startTime });
+                  player.cueVideoById({ videoId: youtubeId, startSeconds: startTime, ...(endTime != null ? {endSeconds:endTime} : {}) });
                 }
               }
             }

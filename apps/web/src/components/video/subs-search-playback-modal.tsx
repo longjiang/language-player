@@ -1,5 +1,7 @@
 'use client';
 
+import { useReviewPanel } from '@/lib/review-bridge';
+import { subtitleClip } from '../../../../../packages/shared/src/review-clip';
 import { ContextHelp } from '@/components/docs/context-help';
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
@@ -170,6 +172,47 @@ export function SubsSearchPlaybackModal({
     // subs tab, like the watch page's sidebar remount.
     setPanelTab('subs');
   }, [persistModeKey]);
+
+  const clip = useMemo(() => currentVideo
+    ? subtitleClip(currentVideo.youtube_id,currentVideo.subs_l2,currentVideo.matchLineIndex) : null,[currentVideo]);
+  const activated = useRef<string | null>(null);
+  const panels = useReviewPanel('player', currentVideo && clip ? {
+    state: () => ({
+      ...clip, activated: activated.current === playheadKey,
+      time:playerRef.current?.getCurrentTime(), playing:playerRef.current?.getPlayerState()===PLAYER_STATES.PLAYING,
+    }),
+    stop:()=>{playerRef.current?.pause(); onIndexChange(null);},
+    act: action => {
+      const player=playerRef.current;
+      if(!player)return false;
+      if(action.kind==='media' && action.action==='close'){player.pause();onIndexChange(null);return true}
+      if(action.kind==='media' && action.action==='pause'){player.pause();return true}
+      if(activated.current!==playheadKey)return false;
+      if(action.kind==='seek'){
+        const position=clip.start+action.offset;
+        if(!Number.isFinite(position)||position<clip.start||position>=clip.end)return false;
+        player.seekTo(position);return true;
+      }
+      if(action.kind!=='media'||!['play','replay'].includes(action.action))return false;
+      if(action.action==='replay'||player.getCurrentTime()>=clip.end-0.05||player.getPlayerState()===PLAYER_STATES.ENDED)player.seekTo(clip.start);
+      player.play();return true;
+    },
+  } : null);
+  useEffect(()=>{
+    activated.current=null;
+    if(!panels||!clip)return;
+    // YouTube drops endSeconds after a seek. Keep an independent media-time
+    // guard on this one mounted player, including after replay and speed changes.
+    const timer=setInterval(()=>{
+      const p=playerRef.current;
+      if(!p||p.getPlayerState()!==PLAYER_STATES.PLAYING)return;
+      activated.current=playheadKey;
+      const time=p.getCurrentTime();
+      if(time>=clip.end)p.pause();
+      else if(time>0&&time<clip.start-0.3)p.seekTo(clip.start);
+    },40);
+    return ()=>clearInterval(timer);
+  },[panels,clip,playheadKey]);
 
   const handleTimeUpdate = useCallback((time: number) => {
     setPlayhead((p) => p.key === playheadKey ? { ...p, time, reported: true } : p);
@@ -406,6 +449,7 @@ export function SubsSearchPlaybackModal({
                   youtubeId={currentVideo.youtube_id}
                   autoplay={autoplay}
                   startTime={currentMatchLine?.starttime}
+                  endTime={panels ? clip?.end : undefined}
                   cueMatch
                   onTimeUpdate={handleTimeUpdate}
                   onDuration={handleDuration}

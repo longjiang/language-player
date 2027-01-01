@@ -1,4 +1,6 @@
 'use client';
+import { ReviewConnection, ReviewPanels, type Panels } from '@/lib/review-bridge';
+import { practiceExpiry, reviewPilot } from '@/lib/review-pilot';
 import { useStudySurface } from '@/lib/study-time';
 
 import { useEffect, useState, useMemo, useCallback, useRef } from 'react';
@@ -260,9 +262,12 @@ export default function ReviewPage() {
   const router = useRouter();
   const RATING_LABELS = useRatingLabels();
 
+  const panels = useRef<Panels>({}).current;
+  const [pilotTab, setPilotTab] = useState('word');
   const [currentIndex, setCurrentIndex] = useState(0);
   const [showDefinition, setShowDefinition] = useState(false);
   const [reviewMode, setReviewMode] = useState<ReviewMode>(() => {
+    if (reviewPilot) return 'recall';
     if (typeof window === 'undefined') return 'mixed';
     let stored: string | null = null;
     try {
@@ -293,8 +298,9 @@ export default function ReviewPage() {
   const changeReviewMode = useCallback((mode: ReviewMode) => {
     testRequestVersionRef.current += 1;
     setReviewMode(mode);
+    if (reviewPilot) { setPilotTab('word'); setTestQuestionIndex(0); setTestAnswered(false); setTestScores([]); }
     try {
-      window.localStorage.setItem('lp:srs-review-mode', mode);
+      if (!reviewPilot) window.localStorage.setItem('lp:srs-review-mode', mode);
     } catch {
       // Preference only — the mode still applies for this session.
     }
@@ -333,6 +339,7 @@ export default function ReviewPage() {
   const [rated, setRated] = useState(false);
   const [initializing, setInitializing] = useState(false);
   /** True when the user just finished reviewing the last due card. */
+  const [practiceDone,setPracticeDone] = useState(false);
   const [justCompleted, setJustCompleted] = useState(false);
   /** Auto-translated context text (fetched on-demand when no saved translation exists). */
   const [rawContextTranslation, setContextTranslation] = useState<string | null>(null);
@@ -400,7 +407,7 @@ export default function ReviewPage() {
   // (the configured limit, bounded by the free daily allowance on the free tier).
   // Once today's budget is used, rated cards are not replaced until tomorrow.
   useEffect(() => {
-    if (!settingsLoaded || !settingsCloudHydrated || !srsLoaded || !wordsLoaded) return;
+    if (reviewPilot || !settingsLoaded || !settingsCloudHydrated || !srsLoaded || !wordsLoaded) return;
     // Never auto-create cards from stale local state before the server's SRS
     // cards have been fetched (SPEC-066): a "new" card minted here can
     // overwrite a rated card from another device.
@@ -485,7 +492,7 @@ export default function ReviewPage() {
   // card if the word is re-encountered. This effect removes cards for words that
   // are no longer in the saved list, keeping the deck in sync with savedWords.
   useEffect(() => {
-    if (!srsLoaded || !wordsLoaded) return;
+    if (reviewPilot || !srsLoaded || !wordsLoaded) return;
     // Never prune while the cloud saved-words hydration is still pending: an
     // empty local list at that point is a loading state, not a real "no saved
     // words" state, and pruning would delete the whole deck (SPEC-066).
@@ -538,7 +545,7 @@ export default function ReviewPage() {
     return l2SavedWords
       .filter((sw) => {
         const srs = langCards[sw.id];
-        if (!srs) return false;
+        if (!srs || (reviewPilot && fsrs.isNewCard(srs))) return false;
         if (fsrs.getCardState(srs) === 'new' && !activeNewCardIds.has(sw.id)) return false;
         return srs.due <= now;
       })
@@ -803,7 +810,7 @@ export default function ReviewPage() {
 
   // SPEC-066: dimmed ratings are still available after explicit confirmation.
   const requestRating = useCallback((quality: Rating) => {
-    if (rated || !showDefinition) return;
+    if (reviewPilot || rated || !showDefinition) return;
     if (suggestedRating && quality !== suggestedRating) {
       const recommended = RATING_LABELS.find((r) => r.key === suggestedRating)!.label;
       const selected = RATING_LABELS.find((r) => r.key === quality)!.label;
@@ -1062,7 +1069,7 @@ export default function ReviewPage() {
     const correctCount = testAnswers.reduce((n, a) => (a?.correct ? n + 1 : n), 0);
     const totalMs = Date.now() - testSessionStartRef.current;
     const rating = scoreTestResult(correctCount, numTests, totalMs);
-    setSuggestedRating(rating);
+    setSuggestedRating(reviewPilot ? null : rating);
     setTestScores([]);
     setTestStartedAt(null);
     setShowDefinition(true);
@@ -1116,7 +1123,7 @@ export default function ReviewPage() {
     ]);
     const rating = scoreSpellResult(answerVariants, correctVariants, totalMs);
     const correct = bestScriptSimilarity(answerVariants, correctVariants) >= 0.9;
-    setSuggestedRating(rating);
+    setSuggestedRating(reviewPilot ? null : rating);
     setSpellSubmitted(true);
     setSpellResult({ correct, answer: correctAnswer, submitted });
     testSessionStartRef.current = 0;
@@ -1128,7 +1135,7 @@ export default function ReviewPage() {
   /**
    * Submit the spell-mode answer (typed text).
    */
-  const handleSpellSubmit = useCallback(async () => {
+  const handleSpellSubmit = useCallback(async (spoken?:string) => {
     const card = cards[currentIndex];
     // The correct answer is the exact form blanked in the context sentence
     // (derived with the same forms the highlight matches), not a reduced
@@ -1146,7 +1153,7 @@ export default function ReviewPage() {
               l2Code,
             ))
       : '';
-    await gradeSpellLikeAnswer(spellText, correctAnswer);
+    await gradeSpellLikeAnswer(spoken ?? spellText, correctAnswer);
   }, [gradeSpellLikeAnswer, spellText, cards, currentIndex, wordForm, l2Code, l1Entry, fallbackEntry, resolveSurfaceFor]);
 
   /**
@@ -1299,7 +1306,7 @@ export default function ReviewPage() {
     const totalMs = Date.now() - testSessionStartRef.current;
     const rating = scoreTestResult(correctCount, numTests, totalMs);
     // Always reveal the dictionary back after the final answer, correct or wrong.
-    setSuggestedRating(rating);
+    setSuggestedRating(reviewPilot ? null : rating);
     setTestScores([]);
     setTestStartedAt(null);
     setShowDefinition(true);
@@ -1365,7 +1372,7 @@ export default function ReviewPage() {
 
   // ── Reset justCompleted when new cards become due ──
   useEffect(() => {
-    if (cards.length > 0 && justCompleted) {
+    if (!reviewPilot && cards.length > 0 && justCompleted) {
       setJustCompleted(false);
       // Also reset currentIndex to start from the beginning of the new batch
       setCurrentIndex(0);
@@ -1386,7 +1393,7 @@ export default function ReviewPage() {
   // Space/Enter accept the suggestion (Good in Recall). ──
   // The same confirmation path handles a non-recommended key or click.
   useEffect(() => {
-    if (!showDefinition || rated) return;
+    if (reviewPilot || !showDefinition || rated) return;
 
     const handler = (e: KeyboardEvent) => {
       // Don't intercept when typing in inputs
@@ -1471,7 +1478,7 @@ export default function ReviewPage() {
   }, [cardCounts, dailyLimit, newCardLimit, isPro, dayStartHour, l2Code, l2SavedWords, langCardsForCounts]);
 
   const currentCard = cards[currentIndex];
-  useStudySurface('review',l2Code,!!currentCard);
+  useStudySurface('review',l2Code,!!currentCard && !reviewPilot);
   const currentCardState = currentCard ? fsrs.getCardState(currentCard.srs) : null;
 
   // The behavior mode for the CURRENT card: 'mixed' resolves to choose for new
@@ -1570,7 +1577,7 @@ export default function ReviewPage() {
 
   // Progress-bar tick: re-render while a test session is running.
   useEffect(() => {
-    if (testStartedAt === null || rated) return;
+    if (reviewPilot || testStartedAt === null || rated) return;
     const timer = setInterval(() => setTestNow(Date.now()), 100);
     return () => clearInterval(timer);
   }, [testStartedAt, rated]);
@@ -1658,7 +1665,7 @@ export default function ReviewPage() {
           setL1CachedEntry(l2Code, l1.code, normalized);
           setL1Entry(normalized);
           const snapshot = createSavedEntrySnapshot(sw.id, baseCode(l2.code), l1.code, normalized);
-          if (snapshot) rememberEntrySnapshot(l2Code, sw.id, snapshot);
+          if (!reviewPilot && snapshot) rememberEntrySnapshot(l2Code, sw.id, snapshot);
           return;
         }
       }
@@ -1687,7 +1694,7 @@ export default function ReviewPage() {
       const normalized = cachedL1.id === id ? cachedL1 : { ...cachedL1, id };
       setL1Entry(normalized);
       const snapshot = createSavedEntrySnapshot(id, baseCode(l2.code), l1.code, normalized);
-      if (snapshot) rememberEntrySnapshot(l2Code, id, snapshot);
+      if (!reviewPilot && snapshot) rememberEntrySnapshot(l2Code, id, snapshot);
       return;
     }
 
@@ -1731,7 +1738,7 @@ export default function ReviewPage() {
               setL1CachedEntry(l2Code, l1.code, normalized);
               setL1Entry(normalized);
               const snapshot = createSavedEntrySnapshot(id, base, l1.code, normalized);
-              if (snapshot) rememberEntrySnapshot(l2Code, id, snapshot);
+              if (!reviewPilot && snapshot) rememberEntrySnapshot(l2Code, id, snapshot);
               exactFound = true;
             }
           }
@@ -1750,7 +1757,7 @@ export default function ReviewPage() {
               setFallbackEntry(restored);
               setRecoveredEntryId(id);
               const snapshot = createSavedEntrySnapshot(id, base, l1.code, restored, true);
-              if (snapshot) rememberEntrySnapshot(l2Code, id, snapshot);
+              if (!reviewPilot && snapshot) rememberEntrySnapshot(l2Code, id, snapshot);
               exactFound = true;
             }
           } catch { /* keep exact-only fallback */ }
@@ -1784,7 +1791,7 @@ export default function ReviewPage() {
           setFallbackEntry(cacheFound);
           // Batch cache definitions are English; only persist them as English.
           const snapshot = createSavedEntrySnapshot(id, base, 'en', cacheFound);
-          if (snapshot) rememberEntrySnapshot(l2Code, id, snapshot);
+          if (!reviewPilot && snapshot) rememberEntrySnapshot(l2Code, id, snapshot);
         } else {
           try {
             for (const candidate of candidates) {
@@ -1800,7 +1807,7 @@ export default function ReviewPage() {
               if (!cancelled && found) {
                 setFallbackEntry(found);
                 const snapshot = createSavedEntrySnapshot(id, base, l1.code, found);
-                if (snapshot) rememberEntrySnapshot(l2Code, id, snapshot);
+                if (!reviewPilot && snapshot) rememberEntrySnapshot(l2Code, id, snapshot);
                 break;
               }
             }
@@ -2078,6 +2085,64 @@ export default function ReviewPage() {
   // current (first unanswered) slot renders its own status below.
   const visibleTestSlots = testSlots.slice(0, testQuestionIndex + 1);
 
+  // The controller has no store access. Every action acts on this render's
+  // existing controls and respects the page's current card and test slot.
+  const nextPractice = () => {
+    if (!reviewPilot || !showDefinition || panels.player) return false;
+    changeReviewMode(reviewMode);
+    if (currentIndex + 1 >= cards.length) setPracticeDone(true);
+    else setCurrentIndex(currentIndex + 1);
+    return true;
+  };
+  const slot = testSlots[testQuestionIndex];
+  const connection = reviewPilot && session.user?.email && (
+    <ReviewConnection key={l1.code+":"+l2Code} email={session.user.email} expires={practiceExpiry(session.user)}
+      identity={JSON.stringify([l1.code,l2Code,currentCard.word.id,reviewMode,testQuestionIndex,showDefinition,pilotTab])}
+      panels={panels}
+      state={() => practiceDone ? {phase:'complete',remaining:0,writable:false} : ({
+        l1:l1.code,l2:l2Code,remaining:cards.length-currentIndex,mode:reviewMode,effectiveMode,
+        phase:showDefinition?'revealed':testStartedAt?'test':'front',
+        ...(showDefinition || !isSpellLike ? {target:wordCtx.form || wordForm,context:wordCtx.text} :
+          {hint:entry?.definitions?.[0]??null,context:null}),
+        ...(testStartedAt && slot?.question ? {question:slot.question.prompt,choices:slot.question.choices}:{}),
+        ...(showDefinition ? {tab:pilotTab,definitions:entry?.definitions,lemma:entry?.head,levels:entry?.levels,
+          translation:contextTranslation??wordCtx.translation,source:wordCtx.textTitle??wordCtx.videoTitle,savedAt:currentCard.word.date,
+          forms:currentCard.word.forms,lastReview:currentCard.srs.last_review,due:currentCard.srs.due,reps:currentCard.srs.reps,
+          correct:spellResult?.correct??testAnswers.at(-1)?.correct??null,
+          tokens:currentTokensForCard?.slice(0,100),videos:pilotTab==='examples'?panels.videos?.state():undefined,
+          corpus:pilotTab==='corpus'?panels.corpus?.state():undefined,player:panels.player?.state()}:{}),
+        writable:false,
+      })}
+      act={async action=>{
+        if(practiceDone)return false;
+        if(action.kind==='media'||action.kind==='seek')return panels.player?.act(action)??false;
+        if(panels.player)return false;
+        switch(action.kind){
+          case 'mode':changeReviewMode(action.mode);return true;
+          case 'start':if(showDefinition||testStartedAt||scrabbleEntryPending)return false;handleReveal();return true;
+          case 'answer':
+            if(!testStartedAt||showDefinition)return false;
+            if(effectiveMode==='choose'){
+              if(!slot?.question?.choices.includes(action.text))return false;
+              handleTestAnswer(action.text);
+            }else if(effectiveMode==='spell'){setSpellText(action.text);await handleSpellSubmit(action.text)}
+            else if(effectiveMode==='scrabble')await handleScrabbleSubmit(action.text);
+            else return false;
+            return true;
+          case 'reveal':
+            if(showDefinition)return false;
+            testRequestVersionRef.current+=1;setTestStartedAt(null);setTestSlots([]);setShowDefinition(true);return true;
+          case 'next':return nextPractice();
+          case 'tab':if(!showDefinition||!entry)return false;setPilotTab(action.tab);return true;
+          case 'video':case 'filter':return !!(showDefinition&&pilotTab==='examples'&&panels.videos?.act(action));
+          case 'corpus':return !!(showDefinition&&pilotTab==='corpus'&&panels.corpus?.act(action));
+          default:return false;
+        }
+      }}/>
+  );
+
+  if (reviewPilot && practiceDone) return <div className="max-w-2xl mx-auto px-4 py-8">{connection}<h2>{t('msg.all_done_for_now')}</h2></div>;
+
   // Review-mode dropdown options (Mixed / Choose / Scrabble / Spell / Recall)
   // with icons.
   const MODE_OPTIONS = [
@@ -2089,6 +2154,7 @@ export default function ReviewPage() {
   ];
   return (
     <div className="max-w-2xl mx-auto px-4 py-8">
+      {connection}
       {/* Header */}
       <div className="flex items-center justify-between mb-8">
         <Select value={reviewMode} onValueChange={(v) => changeReviewMode(v as ReviewMode)}>
@@ -2254,7 +2320,7 @@ export default function ReviewPage() {
         {/* Test progress bar: counts down T = 10 s × totalTests once the
             session starts. Blue while more than 5 s × totalTests remain,
             green otherwise (SPEC-066). */}
-        {((effectiveMode === 'choose' && testStartedAt !== null && !rated)
+        {!reviewPilot && ((effectiveMode === 'choose' && testStartedAt !== null && !rated)
           || (isSpellLike && testStartedAt !== null && !rated && !spellSubmitted)) && (
           <div className="mt-4 w-full">
             <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
@@ -2401,7 +2467,7 @@ export default function ReviewPage() {
                 firstCharPlaceholder={spellPlaceholder ?? undefined}
               />
               <div className="flex justify-center">
-                <Button onClick={handleSpellSubmit} disabled={!spellText.trim()} variant="default" className="w-full max-w-sm">
+                <Button onClick={() => void handleSpellSubmit()} disabled={!spellText.trim()} variant="default" className="w-full max-w-sm">
                   {t('review.submit')}
                 </Button>
               </div>
@@ -2467,7 +2533,9 @@ export default function ReviewPage() {
               {entry === savedSnapshot?.entry && savedSnapshot.l1 !== l1.code && (
                 <p className="text-xs text-muted-foreground">{savedSnapshot.l1.toUpperCase()}</p>
               )}
+              <ReviewPanels.Provider value={reviewPilot ? panels : null}>
               <DictionaryEntryTabs
+                {...(reviewPilot ? {activeTab:pilotTab,onTabChange:setPilotTab} : {})}
                 entry={entry}
                 showDefinitionTab
                 embedded
@@ -2478,6 +2546,7 @@ export default function ReviewPage() {
                 contextForm={wordCtx.form}
                 onCardClick={(e) => { const dictId = e.dictionary?.id ?? 'llm'; router.push(buildEntryRoute(l1.code, l2.code, dictId, e.id)); }}
               />
+              </ReviewPanels.Provider>
               </>
             ) : exactEntryLoading[currentCard.word.id] ? (
               <div className="flex justify-center py-4"><Loader2 className="w-6 h-6 animate-spin text-muted-foreground" /></div>
@@ -2486,7 +2555,7 @@ export default function ReviewPage() {
                 <p className="text-muted-foreground italic text-sm">{t('review.no_definition_available')}</p>
                 <Button variant="secondary" size="sm" className="gap-1.5"
                   aria-label={t('action.remove_from_saved')}
-                  onClick={() => removeSavedWord(l2Code, currentCard.word.id)}>
+                  disabled={reviewPilot} onClick={() => removeSavedWord(l2Code, currentCard.word.id)}>
                   <SavedWordBookmark saved className="size-4" /> {t('label.saved')}
                 </Button>
               </div>
@@ -2496,7 +2565,8 @@ export default function ReviewPage() {
       </div>
 
       {/* Rating buttons (only visible after reveal) */}
-      {showDefinition && (
+      {reviewPilot && showDefinition && <Button className="mt-4" onClick={nextPractice}>{t('action.next')}</Button>}
+      {!reviewPilot && showDefinition && (
         <>
           {/* Rating is never gated by plan: SRS review is a free feature, and
               the free tier's only limit is how many NEW cards a deck may
