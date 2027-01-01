@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { render, screen, cleanup } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
+import { ReviewPanels, type Panels } from '@/lib/review-bridge';
 import { Collocations } from './collocations';
 import { CorpusExamples } from './examples';
 
@@ -15,9 +16,9 @@ vi.mock('@/components/text-action-menu', () => ({
 }));
 vi.mock('./use-corpus-fetch', () => ({ useCorpusFetch: (url: string) => ({
   loading: false, error: null, data: url.includes('/collocations') ? {
-    gramrels: [{ name: 'modifiers', description: 'Modifiers of {word}', words: [{ word: 'fotográfica', cm: 'galería fotográfica' }] },
+    word:'galería', gramrels: [{ name: 'modifiers', description: 'Modifiers of {word}', words: [{ word: 'fotográfica', cm: 'galería fotográfica' }] },
       { name: 'subject', description: 'Verbs with {word}', words: [{ word: 'abre', cm: 'galería abre' }] }],
-  } : { examples: [{ l2: 'La galería abre sus puertas.', ref: 'Example corpus' }] },
+  } : { word:'galería', examples: [{ l2: 'La galería abre sus puertas.', ref: 'Example corpus' }] },
 }) }));
 afterEach(cleanup);
 
@@ -47,4 +48,19 @@ it('retains RTL UI direction and stable independent group order', () => {
   expect(Array.from(grid?.children ?? []).map(child => child.querySelector('h4')?.textContent)).toEqual([
     'Modifiers of galería', 'Verbs with galería',
   ]);
+});
+
+it('shares mounted corpus rows with the paired review only for the current word', () => {
+  const panels: Panels = {};
+  const view = (word: string) => <ReviewPanels.Provider value={panels}>
+    <CorpusExamples word={word} l2Code="es" />
+    <Collocations word={word} l2Code="es" />
+  </ReviewPanels.Provider>;
+  const { rerender, unmount } = render(view('galería'));
+  expect(panels.examples?.state().rows).toEqual([{l2:'La galería abre sus puertas.',ref:'Example corpus'}]);
+  expect(panels.collocations?.state().rows).toHaveLength(2);
+  rerender(view('libro'));
+  expect(panels.examples?.state().rows).toBeNull();
+  unmount();
+  expect(panels).toEqual({});
 });

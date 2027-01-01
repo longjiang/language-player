@@ -270,3 +270,23 @@ production migration or a real owner-deck test; legacy writes remain
 last-writer-wins, and full coexistence and scoped enablement must be
 reviewed before deployment. Phase 2 local implementation and verification
 are complete; live enablement remains a separate approval gate.
+
+### Phase 3 inspection and response contract
+
+| Existing surface | Controller today | Acceptance gap |
+| --- | --- | --- |
+| Mixed, Recall, Choose, Spell, Scrabble | mode, start, answer, reveal, current prompt and choices | Exercise every answer path with offline fixtures and separate rating from advancement |
+| Sentence and entry popup | token, sense, dismiss, definitions and levels | Full morphology, gender and explanation availability |
+| Card and progress | due, repetitions, last review, source, date, limits | Complete history and occurrence provenance |
+| Corpus pills | section selection | Return visible section results, handle unavailable and loading independently |
+| Example modal | filter, sort, forms, cue-relative media | Verify all filters and repeat activation across clips |
+| External references | tab | Present vetted destinations without automatic navigation |
+
+Read only the authenticated progress response for the active base language.
+Use SPEC-128 numeric levels and the existing switcher label. Distinguish
+unknown, loading and fetch failure. The response has no assessment provenance.
+Do not merge local storage or expose other languages. Reuse ARCH-020 results
+already mounted in the review panel. Limit rows and omit learner demographics.
+SPEC-157 remains the only time ledger. Keep practice and fixtures excluded.
+Real accounting must wait for an approved genuine session with a single
+active study surface and deduplicated intervals.

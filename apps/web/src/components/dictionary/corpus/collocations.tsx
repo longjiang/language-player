@@ -1,4 +1,5 @@
 'use client';
+import { useReviewPanel } from '@/lib/review-bridge';
 
 import { useMemo, useState } from 'react';
 import { isContinua, type SketchCollocationsResponse } from '@langplayer/shared';
@@ -44,6 +45,13 @@ export function Collocations({ word, l2Code, l1Code = 'en', corpname = null, hig
   const corpnameParam = corpname ? `&corpname=${encodeURIComponent(corpname)}` : '';
   const url = `${PYTHON_API_URL}/sketch-engine/collocations?word=${encodeURIComponent(word)}&l2=${baseCode(l2Code)}${corpnameParam}`;
   const { data, loading, error } = useCorpusFetch<SketchCollocationsResponse>(url);
+  useReviewPanel('collocations', {
+    state: () => ({
+      loading, failed: !!error,
+      rows: !loading && !error && data?.word === word ? data.gramrels.slice(0,6).map(({name,description,words})=>({name,description,words:words.slice(0,8).map(({word,count,score})=>({word,count,score}))})) : null,
+    }),
+    act: () => false,
+  });
 
   // Continua languages (CJK, Thai, Khmer, Lao, Burmese, Tibetan, Japanese,
   // Vietnamese…) are written without spaces — collocation phrases come back

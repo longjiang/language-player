@@ -42,8 +42,11 @@ export function CorpusPanel({ word, l2Code, l1Code = 'en', highlightForms = [], 
   /** Selected corpus; null = let the backend auto-resolve the default. */
   const [corpname, setCorpname] = useState<string | null>(null);
   const { corpora } = useCorpora(l2Code);
-  useReviewPanel('corpus', {
-    state: () => ({section:active,corpname}),
+  const registry = useReviewPanel('corpus', {
+    state: (): Record<string, unknown> => ({
+      section: active, corpname, showMistakes,
+      results: registry?.[active]?.state() ?? null,
+    }),
     act: action => {
       if (action.kind !== 'corpus' || (action.section === 'mistakes' && !showMistakes)) return false;
       setActive(action.section); return true;

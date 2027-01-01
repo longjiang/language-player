@@ -92,14 +92,15 @@ describe('web rating transition resilience (SPEC-066)', () => {
         ({ key, label: key, color: 'bg-blue', keyShortcut: i + 1 })),
       requestRating: () => {},
     };
-    const render = (rated: boolean) => {
-      const scope: Record<string, unknown> = { ...ctx, rated };
+    const render = (rated: boolean, pending = false) => {
+      const scope: Record<string, unknown> = { ...ctx, rated, guard: { pending } };
       runInNewContext(compile('globalThis.element = (' + buttons.getText(tree) + ')'), scope);
       return renderToStaticMarkup(scope.element as React.ReactElement);
     };
     const available = render(false);
     expect(available.match(/autocomplete="off"/gi)).toHaveLength(4);
     expect(available).not.toContain('disabled=""');
+    expect(render(false, true).match(/disabled=""/g)).toHaveLength(4);
     expect(render(true).match(/disabled=""/g)).toHaveLength(4);
   });
 });

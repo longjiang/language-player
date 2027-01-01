@@ -1,4 +1,5 @@
 'use client';
+import { useReviewPanel } from '@/lib/review-bridge';
 
 import { useMemo } from 'react';
 import { isContinua, type SketchExamplesResponse } from '@langplayer/shared';
@@ -38,6 +39,13 @@ export function CorpusExamples({ word, l2Code, l1Code = 'en', corpname = null, h
   const corpnameParam = corpname ? `&corpname=${encodeURIComponent(corpname)}` : '';
   const url = `${PYTHON_API_URL}/sketch-engine/examples?word=${encodeURIComponent(word)}&l2=${l2}&l1=${baseCode(l1Code)}${corpnameParam}`;
   const { data, loading, error } = useCorpusFetch<SketchExamplesResponse>(url);
+  useReviewPanel('examples', {
+    state: () => ({
+      loading, failed: !!error,
+      rows: !loading && !error && data?.word === word ? data.examples.slice(0,10).map(({l1,l2,ref})=>({l1,l2,ref})) : null,
+    }),
+    act: () => false,
+  });
 
   // Continua languages (CJK, Thai, Khmer, Lao, Burmese, Tibetan, Japanese,
   // Vietnamese…) are written without spaces — Sketch Engine returns the

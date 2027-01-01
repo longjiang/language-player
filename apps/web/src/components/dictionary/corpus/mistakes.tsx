@@ -1,4 +1,5 @@
 'use client';
+import { useReviewPanel } from '@/lib/review-bridge';
 
 import type { SketchMistakesResponse } from '@langplayer/shared';
 import { useT } from '@/hooks/use-t';
@@ -24,6 +25,13 @@ export function Mistakes({ word, highlightForms = [], highlightEntryIds = [] }: 
   const t = useT();
   const url = `${PYTHON_API_URL}/sketch-engine/mistakes?word=${encodeURIComponent(word)}`;
   const { data, loading, error } = useCorpusFetch<SketchMistakesResponse>(url);
+  useReviewPanel('mistakes', {
+    state: () => ({
+      loading, failed: !!error,
+      rows: !loading && !error && data?.word === word ? data.mistakes.slice(0,10).map(({text,errorType,errorLevel})=>({text,errorType,errorLevel})) : null,
+    }),
+    act: () => false,
+  });
 
   if (loading) {
     return (

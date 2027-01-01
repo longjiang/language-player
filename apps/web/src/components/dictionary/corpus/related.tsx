@@ -1,4 +1,5 @@
 'use client';
+import { useReviewPanel } from '@/lib/review-bridge';
 import { snippetContext } from '@/lib/saved-source-navigation';
 
 import { useEffect, useRef, useState } from 'react';
@@ -38,6 +39,13 @@ export function RelatedWords({ word, l2Code, l1Code = 'en', corpname = null }: R
   const corpnameParam = corpname ? `&corpname=${encodeURIComponent(corpname)}` : '';
   const url = `${PYTHON_API_URL}/sketch-engine/thesaurus?word=${encodeURIComponent(word)}&l2=${baseCode(l2Code)}${corpnameParam}`;
   const { data, loading, error } = useCorpusFetch<SketchThesaurusResponse>(url);
+  useReviewPanel('related', {
+    state: () => ({
+      loading, failed: !!error,
+      rows: !loading && !error && data?.word === word ? data.related.slice(0,20).map(({word,score,freq})=>({word,score,freq})) : null,
+    }),
+    act: () => false,
+  });
 
   if (loading) {
     return (

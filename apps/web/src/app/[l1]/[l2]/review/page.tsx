@@ -2,6 +2,7 @@
 import { ReviewConnection, ReviewPanels, type Panels } from '@/lib/review-bridge';
 import { practiceExpiry, reviewPilot, isWritableFixtureOwner } from '@/lib/review-pilot';
 import { GuardedReviewSession } from '@/lib/guarded-review-session';
+import { useReviewLevel } from '@/lib/review-level';
 import { useStudySurface } from '@/lib/study-time';
 
 import { useEffect, useState, useMemo, useCallback, useRef } from 'react';
@@ -397,6 +398,7 @@ export default function ReviewPage() {
   }, [isPro]);
 
   const l2Code = baseCode(l2.code);
+  const learner = useReviewLevel(reviewPilot ? translationOwner : null, l2Code);
   const l2SavedWords = useMemo(() => savedWords[l2Code] ?? [], [savedWords, l2Code]);
   const savedIdsRef = useRef(new Set<string>());
   savedIdsRef.current = new Set(l2SavedWords.map((word) => word.id));
@@ -2155,8 +2157,8 @@ export default function ReviewPage() {
     <ReviewConnection key={l1.code+":"+l2Code} email={session.user.email} expires={practiceExpiry(session.user)}
       identity={JSON.stringify([l1.code,l2Code,currentCard.word.id,reviewMode,testQuestionIndex,showDefinition,pilotTab])}
       panels={panels}
-      state={() => practiceDone ? {phase:'complete',remaining:0,writable,canUndo:writable&&!!guard.lastRating,writePending:!!guard.pending} : ({
-        l1:l1.code,l2:l2Code,remaining:cards.length-currentIndex,mode:reviewMode,effectiveMode,
+      state={() => practiceDone ? {learner,phase:'complete',remaining:0,writable,canUndo:writable&&!!guard.lastRating,writePending:!!guard.pending} : ({
+        learner,l1:l1.code,l2:l2Code,remaining:cards.length-currentIndex,mode:reviewMode,effectiveMode,
         phase:showDefinition?'revealed':testStartedAt?'test':'front',
         ...(showDefinition || !isSpellLike ? {target:wordCtx.form || wordForm,context:wordCtx.text} :
           {hint:entry?.definitions?.[0]??null,context:null}),
