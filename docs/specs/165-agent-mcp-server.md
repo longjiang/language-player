@@ -184,3 +184,24 @@ authorization for production changes or deployment. Each phase requires
 an exposure inventory and tests, including explicit consent for state
 changes, least-privilege reads, revocation, retry behavior and no hidden
 changes to the normal signed-in website or app.
+
+### Learner context and study accounting (phase 3 acceptance)
+
+- Expose the authenticated learner's current study-language level and its
+  existing source/status (such as assessed or self-reported, when available)
+  from Language Player's authoritative progress data. Distinguish it from
+  each word's CEFR level; report unknown when no learner level is recorded.
+  Allow the agent to tailor explanations and examples accordingly. Never
+  infer or silently change the learner's level.
+- Genuine MCP study sessions must count toward the same Language Player
+  study-time and activity history as normal review, using the existing
+  study-surface/activity accounting rather than a second analytics system.
+  Count active learning once across the agent and its paired web/native
+  surface, excluding idle/waiting periods, transport latency alone, and
+  duplicate/retried events. Preserve existing privacy and consent rules.
+- Record completed reviews and other supported study activities through their
+  existing event/state paths. Verify duration, review count and activity
+  history against the normal UI for the same authenticated learner and
+  language, including reconnect, pause, multiple surfaces, and retry.
+  Read-only practice and synthetic QA must remain excluded from production
+  study history and analytics.
