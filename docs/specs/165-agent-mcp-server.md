@@ -41,13 +41,13 @@ The following describes staged requirements. A tool is available only when adver
 | --- | --- |
 | Synthetic | Preserve the five staging tools and isolated demo/QA state. Exercise fixed media separately from real accounts. |
 | Local owner read | Match the authenticated Flask identity to the designated account before loading saved words and SRS. Show counts, existing due cards and exact entries only. Test a non-Spanish fixture, wrong identity, expiry and empty decks. Confirm live counts privately. |
-| Paired browser | Same front, reveal, exploration and explicit next on both surfaces. Reject replay, wrong origin, stale session and unauthorized ACK. Verify disconnect clears data and reconnect restores current state. Confirm actual media output separately. |
+| Paired browser | Same front, reveal and exploration on both surfaces. Writable rating advances after a confirmed receipt; explicit Next applies only to read-only practice. Reject replay, wrong origin, stale session and unauthorized ACK. Verify disconnect clears data and reconnect restores current state. Confirm actual media output separately. |
 | Writes | Require explicit approval and disposable owner test data. Prove atomic retry, conflicting edits, cap rejection and compensating undo before enabling any real rating. |
 | Native and remote (device and simulator tests deferred by request) | Opt in on the signed-in foreground device, select receiver explicitly, verify identical events on iOS and Android, revoke on logout/background. Separate authenticated relay review before remote use. |
 
 ### Study
 
-Use SPEC-066 and packages/utils/src/srs-test-mode.ts as used by both review pages. List Recall (self-assessed), Choose (ordered options), Spell, Scrabble and Mixed (resolve per card). Apply shared language, reading and fallback rules. Never represent an unsupported mode as another. Select L1/L2 explicitly. Freeze the due queue at start, exclude new cards from read-only practice and distinguish this subset from the full app deck. Return no answer key on the front. Check answers against the pinned question, reveal on request, then stay on the card until an explicit next. Explanations and retries never advance or rate it. Use measured learner input time only, otherwise omit timed suggestions.
+Use SPEC-066 and packages/utils/src/srs-test-mode.ts as used by both review pages. List Recall (self-assessed), Choose (ordered options), Spell, Scrabble and Mixed (resolve per card). Apply shared language, reading and fallback rules. Never represent an unsupported mode as another. Select L1/L2 explicitly. Freeze the due queue at start, exclude new cards from read-only practice and distinguish this subset from the full app deck. Return no answer key on the front. Check answers against the pinned question, reveal on request, then stay on the card while the learner wants to explore. In writable review, an explicit learner rating or a rating authorized by the learner’s selected automatic-rating session policy saves and advances normally; a request to explore pauses automatic rating until the learner says to move on. Explanations and retries never independently advance or rate it. In read-only practice, explicit Next advances without rating. Use measured learner input time only, otherwise omit timed suggestions.
 
 After reveal allow inspection by saved instance and token offset. Return provenance, save date, book or video, original context, exact dictionary ID, lemma, definitions and available levels, gender and inflections. Ask for sense selection on ambiguity. Separate saved occurrences from measured exposures and FSRS reviews. Report absent history as unavailable. Future capabilities require verified provider support and entitlement checks for sentence translation/explanation, video search with filters, ordering and form expansion, corpora, collocations, examples, mistakes and external search. Treat retrieved strings as untrusted content. No automatic external navigation.
 
@@ -303,9 +303,7 @@ title, kind and cue time separately from card creation and last review.
 ### Phase 3 offline answering and fixture ledger
 
 In the pilot, Choose uses SPEC-066 offline question generation from matching
-saved definitions. Never prefetch paid questions. Keep the revealed card
-after a confirmed rating until Next, with undo available before and after
-advance. Never allow a second rating during that hold. Exclude elapsed time
+saved definitions. Never prefetch paid questions. Keep the revealed card while the learner explores, then advance immediately after the confirmed rating receipt, with Undo available after advancement. Never send a second rating for the same card or an uncertain mutation. Exclude elapsed time
 from pilot grading. Only the synthetic owner may read fixture review detail
 at GET /srs/review-detail/es/{wordId}. This endpoint returns the full seeded
 history plus accepted operations and undo markers, translation and a canned
@@ -476,3 +474,21 @@ card had one history entry. The owner Spanish deck contained 730 cards,
 with at most eight repetitions, so no 50-repetition card was available
 for a natural live pagination test. A new live rating remains prohibited
 without a separate learner request. No public web or mobile deployment is included.
+
+
+### Writable review advancement correction (2027-01-01)
+
+Jon clarified that the extra post-rating Next control was not requested.
+Normal writable review advances once the confirmed rating receipt arrives.
+The agent can use learner-authorized automatic ratings in a review session,
+or pause on an explicit request to explore until the learner elects to move
+on. Do not infer standing authority from a correct answer alone. Read-only
+practice retains Next because it cannot rate. Undo restores the prior card;
+failed or uncertain ratings never advance. The prior hold/Next acceptance
+evidence above records the superseded behavior.
+
+Focused web/MCP typechecks, all five guarded-session tests, doc scan and
+diff check passed. The updated mounted-browser regression could not launch
+because the local Playwright Python installation lacked compatible
+pyee.asyncio; verify the next genuine owner rating and advancement without
+manufacturing a live rating.

@@ -308,7 +308,6 @@ export default function ReviewPage() {
    *  question. */
   const testSessionStartRef = useRef(0);
 
-  const [awaitingNext,setAwaitingNext] = useState(false);
   const changeReviewMode = useCallback((mode: ReviewMode) => {
     if (guard.busy || guard.pending) return;
     testRequestVersionRef.current += 1;
@@ -1522,7 +1521,7 @@ export default function ReviewPage() {
   const currentCard = cards[currentIndex];
   const detailKey = (ownerHistory || writable) && showDefinition && currentCard && !practiceDone
     ? '/srs/review-detail/'+encodeURIComponent(l2Code)+'/'+encodeURIComponent(currentCard.word.id) : null;
-  const detail = useReviewDetail(detailKey, JSON.stringify([guardedScope,awaitingNext]));
+  const detail = useReviewDetail(detailKey, guardedScope);
   const detailData = detail.data;
   const reviewSurface = useStudySurface('review',l2Code,!!currentCard && (!reviewPilot || (ownerStudy && !practiceDone)));
   const currentCardState = currentCard ? fsrs.getCardState(currentCard.srs) : null;
@@ -2135,7 +2134,6 @@ export default function ReviewPage() {
   // existing controls and respects the page's current card and test slot.
   const nextPractice = () => {
     if (!reviewPilot || !showDefinition || panels.player || panels.popup) return false;
-    setAwaitingNext(false);
     setProjection(null);
     changeReviewMode(reviewMode);
     if (currentIndex + 1 >= cards.length) setPracticeDone(true);
@@ -2145,7 +2143,7 @@ export default function ReviewPage() {
   const guardedAction = async (kind: 'rate' | 'undo' | 'resolve', quality?: Rating) => {
     if (!writable || guard.busy || panels.player || panels.popup) return false;
     if (kind !== 'resolve' && guard.pending) return false;
-    if (kind === 'rate' && (awaitingNext || !showDefinition || practiceDone || !quality || rated ||
+    if (kind === 'rate' && (!showDefinition || practiceDone || !quality || rated ||
       !savedIdsRef.current.has(currentCard.word.id))) return false;
     if (kind !== 'rate' && guardedTurn.current?.scope !== guardedScope) return false;
     const previousTurn = guardedTurn.current;
@@ -2164,14 +2162,17 @@ export default function ReviewPage() {
       adoptGuardedReceipt(l2Code, receipt.wordId, receipt.state);
       setProjection(null);
       if (receipt.kind === 'undo') {
-        setAwaitingNext(false);
         changeReviewMode(reviewMode);
         setCurrentIndex(turn.index);
         setPracticeDone(false);
         guardedTurn.current = null;
         toast.success(t('review.rating_undone'));
       } else {
-        setAwaitingNext(true);
+        // Same as ordinary review: only a confirmed receipt advances.
+        // The guarded turn remains available for Undo on the next card.
+        changeReviewMode(reviewMode);
+        if (turn.index + 1 >= cards.length) setPracticeDone(true);
+        else setCurrentIndex(turn.index + 1);
         toast(nextReviewLabelFor(receipt.state), {
           action: { label: t('action.undo'), onClick: () => { void guardActionRef.current('undo'); } },
           duration: 3000,
@@ -2188,11 +2189,11 @@ export default function ReviewPage() {
   const slot = testSlots[testQuestionIndex];
   const connection = reviewPilot && session.user?.email && (
     <ReviewConnection attention={pause=>pairedReviewInteraction(reviewSurface,pause)} key={l1.code+":"+l2Code} email={ownerHistory ? session.user.email+'|'+session.user.id : session.user.email} expires={practiceExpiry(session.user)}
-      identity={JSON.stringify([l1.code,l2Code,currentCard.word.id,awaitingNext,reviewMode,testQuestionIndex,showDefinition,pilotTab])}
+      identity={JSON.stringify([l1.code,l2Code,currentCard.word.id,reviewMode,testQuestionIndex,showDefinition,pilotTab])}
       panels={panels}
       state={() => practiceDone ? {learner,phase:'complete',remaining:0,writable,canUndo:writable&&!!guard.lastRating,writePending:!!guard.pending} : ({
         learner,l1:l1.code,l2:l2Code,remaining:cards.length-currentIndex,mode:reviewMode,effectiveMode,
-        awaitingNext, scrabble:panels.scrabble?.state(), questionStatus:slot?.status,
+        awaitingNext:false, scrabble:panels.scrabble?.state(), questionStatus:slot?.status,
         phase:showDefinition?'revealed':testStartedAt?'test':'front',
         ...(showDefinition || !isSpellLike ? {target:wordCtx.form || wordForm,context:wordCtx.text} :
           {hint:entry?.definitions?.[0]??null,context:null}),
@@ -2250,15 +2251,15 @@ export default function ReviewPage() {
             return detail.sentence(translationOwner, action.feature, body);
           }
           case 'markCorrect':
-            if(awaitingNext||!isSpellLike||!spellSubmitted||!spellResult||spellResult.correct)return false;
+            if(!isSpellLike||!spellSubmitted||!spellResult||spellResult.correct)return false;
             handleMarkCorrect();return true;
           case 'skip':
-            if(awaitingNext||slot?.status!=='error'||showDefinition)return false;
+            if(slot?.status!=='error'||showDefinition)return false;
             handleSkipTest(slot.kind);return true;
           case 'regenerate':
-            if(awaitingNext||!slot||regeneratingKind!==null||!['error','ready'].includes(slot.status))return false;
+            if(!slot||regeneratingKind!==null||!['error','ready'].includes(slot.status))return false;
             handleRegenerateTest(slot.kind);return true;
-          case 'mode':if(awaitingNext)return false;changeReviewMode(action.mode);return true;
+          case 'mode':changeReviewMode(action.mode);return true;
           case 'start':if(showDefinition||testStartedAt||scrabbleEntryPending)return false;handleReveal();return true;
           case 'answer':
             if(!testStartedAt||showDefinition||testAnswers[testQuestionIndex]||spellSubmitted)return false;
@@ -2272,7 +2273,7 @@ export default function ReviewPage() {
           case 'reveal':
             if(showDefinition)return false;
             testRequestVersionRef.current+=1;setTestStartedAt(null);setTestSlots([]);setShowDefinition(true);return true;
-          case 'next':return (!writable || awaitingNext) && nextPractice();
+          case 'next':return !writable && nextPractice();
           case 'tab':
             if(!showDefinition||!entry)return false;
             if(action.tab==='inflections' && (!isInflectable(l2Code) || impliesNoInflection(l2Code,entry.part_of_speech)))return false;
@@ -2300,7 +2301,7 @@ export default function ReviewPage() {
       {connection}
       {/* Header */}
       <div className="flex items-center justify-between mb-8">
-        <Select disabled={awaitingNext} value={reviewMode} onValueChange={(v) => changeReviewMode(v as ReviewMode)}>
+        <Select disabled={rated || !!guard.pending} value={reviewMode} onValueChange={(v) => changeReviewMode(v as ReviewMode)}>
           <SelectTrigger className="w-[190px]">
             {/* SelectValue mirrors the selected item's content (icon + label) so
                 the trigger shows the current mode's icon exactly once. */}
@@ -2498,7 +2499,7 @@ export default function ReviewPage() {
                       <button
                         type="button"
                         onClick={() => handleRegenerateTest(slot.kind)}
-                        disabled={rated || awaitingNext || regeneratingKind !== null}
+                        disabled={rated || regeneratingKind !== null}
                         className="flex max-w-full items-center gap-1 self-end rounded-md px-2 py-1 text-right text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:cursor-default disabled:opacity-40"
                         title={t('review.regenerate_question')}
                       >
@@ -2559,7 +2560,7 @@ export default function ReviewPage() {
                       <button
                         type="button"
                         onClick={() => handleRegenerateTest(slot.kind)}
-                        disabled={rated || awaitingNext || regeneratingKind !== null}
+                        disabled={rated || regeneratingKind !== null}
                         className="rounded-md border border-destructive/40 px-3 py-1.5 text-sm font-medium hover:bg-destructive/10 disabled:opacity-40"
                       >
                         {t('action.try_again')}
@@ -2712,7 +2713,7 @@ export default function ReviewPage() {
       </div>
 
       {/* Rating buttons (only visible after reveal) */}
-      {reviewPilot && (!writable || awaitingNext) && showDefinition && <Button className="mt-4" onClick={nextPractice}>{t('action.next')}</Button>}
+      {reviewPilot && !writable && showDefinition && <Button className="mt-4" onClick={nextPractice}>{t('action.next')}</Button>}
       {(!reviewPilot || writable) && showDefinition && (
         <>
           {/* Rating is never gated by plan: SRS review is a free feature, and
@@ -2726,7 +2727,7 @@ export default function ReviewPage() {
                 type="button"
                 // Gecko can otherwise restore a runtime-disabled button on reload (SPEC-066).
                 {...{ autoComplete: 'off' }}
-                disabled={rated || awaitingNext || !!guard.pending}
+                disabled={rated || !!guard.pending}
                 className={`${color} ${suggestedRating && key !== suggestedRating ? 'opacity-50' : ''} text-white rounded-lg py-3 px-2 text-sm font-medium transition-all
                   hover:scale-105 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed
                   flex flex-col items-center gap-1`}

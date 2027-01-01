@@ -166,16 +166,14 @@ def test(p):
         assert 0<=clip["time"]-clip["end"]<.2
     act("media",action="close")
     act("tab",tab="word")
-    st=act("rate",rating="easy")
-    st=wait(lambda s:s["awaitingNext"] and len(s.get("history") or [])==baseline+1)
-    assert st["target"]=="brújula"
-    assert act("next")["target"]=="huella"
+    act("rate",rating="easy")
+    st=wait(lambda s:s.get("target")=="huella" and not s.get("awaitingNext"))
+    assert st["phase"]=="front" and st["canUndo"]
     assert act("undo")["target"]=="brújula"
-    print("Hold, Next, Undo passed")
+    print("Confirmed rating advances; Undo restores prior card")
     for _ in range(3):
         act("reveal")
         act("rate",rating="good")
-        act("next")
     act("reveal")
     wait(lambda s:s.get("entryId")=="fixture-es-bag")
     act("tab",tab="inflections")
