@@ -172,8 +172,8 @@ not scrape the page or guess at Language Player-specific metadata.
 | Phase | Scope | Status / acceptance gate |
 | --- | --- | --- |
 | 1. Read-only review | Real deck, paired actual review page, dictionary, video examples and playback | Passed local voice demonstration; read-only pilot deliberately restricts ratings and adds Next |
-| 2. Writable review | Explicit FSRS ratings, durable receipts, retry/conflict protection and undo; preserve normal review UI | In progress; isolated PostgreSQL transaction checks passed; authenticated route and paired page integration/verification remain |
-| 3. Full review parity | All review modes, options, contextual lookup, senses, gender/CEFR, full inflections, sentence translation/explanation, corpus/collocations/mistakes, video filters and playback, provenance and review history | Pending; test each capability's UI behavior and structured MCP response in supported languages |
+| 2. Writable review | Explicit FSRS ratings, durable receipts, retry/conflict protection and undo; preserve normal review UI | Local verification passed, production remains gated below |
+| 3. Full review parity | All review modes, options, contextual lookup, senses, gender/CEFR, full inflections, sentence translation/explanation, corpus/collocations/mistakes, video filters and playback, provenance and review history | Local fixture acceptance recorded below, live acceptance remains gated |
 | 4. Broader capabilities | Bookshelf and reading, token lookup and explanations, video/subtitle search and playback, save/manage vocabulary, playlists, progress and other major study workflows | Pending; inventory existing features first, reuse shared APIs and components, stage scoped writes |
 | 5. Mobile control | Pair the existing iOS, iPadOS and Android app surfaces using the same versioned intent/event protocol | Pending; native UI and media playback, revocation, reconnection and device acceptance; no simulator/device work in the current review round |
 | 6. Hosted public integration | Secure remote account linking, scoped authorization, device pairing and revocation, abuse/cost controls, monitoring and compatibility with supported external AI clients | Pending; staged deployment, independently verify security, real account isolation and user experience before release |
@@ -332,3 +332,52 @@ Expose the submitted and expected spellings only after grading. Exercise the
 actual page callback with isolated handlers, the mounted controls with
 synthetic rows, and the MCP transport separately. These checks do not
 substitute for fresh, isolated browser acceptance.
+
+### Isolated browser run
+
+Use a new disposable Brave context for each run, fixed synthetic credentials,
+loopback fixture origins only, and the stdio MCP controller. Require the
+Settings > Agents opt-in and never log the pairing value. Test the page
+through its normal inputs and visible controls. Record fixture media
+separately from real provider playback. No upstream fallback.
+
+The first isolated run showed that saved snapshots are restricted to
+generated entries. For curated English choices use the exact saved ID
+in the existing dictionary cache. Never substitute another homograph.
+The synthetic gateway must mirror public dictionary, tokenization, corpus
+and subtitle response shapes with fixed records and no upstream requests.
+
+### Phase 3 local acceptance evidence
+
+Fresh headless Brave profile, actual NextAuth /login and /en/es/review on
+port 3002, public synthetic account only. The browser harness blocked
+external network requests, clicked Account → Settings → Agents → Enable
+MCP, read the transient code and paired through the stdio client on 8799.
+The clean fixture run observed the following results.
+
+| Check | Observed |
+| --- | --- |
+| Language and provenance | Spanish progress 3 (A2), separate B1 word level and feminine classifier, saved timestamp and synthetic booklet title |
+| Modes | Mixed resolved to Spell. Choose returned four choices. Choose, Spell and Scrabble accepted correct answers. Recall revealed without grading. Each revealed two history records, canned translation and explanation |
+| Lookup | Selected the displayed sentence token, then the second of two returned sense keys. The popup confirmed that exact key. The verb card returned both seeded rows, cantar and canto |
+| Exploration | Corpus examples, related words and collocations returned rows. The external panel returned HTTPS destinations without following them. Chinese mistakes are a component test, outside this Spanish browser run |
+| Video | Entertainment filter, date sort, forms off and result selection passed. A local player API stub replaced the network provider. Manual Play and replay of 2.125–3.375 s paused 11.6 ms and 13.0 ms past the boundary respectively. This tests polling tolerance, not sample-accurate provider behavior |
+| Receipts | Easy produced a third history record and held the original card. Next advanced to the second card. Undo restored the original. The HTTP test separately verifies replay deduplication and voided rating identity |
+| Accounting and revocation | Zero study-time requests from the fixture. Disconnect rejected the next read. In-memory SPEC-157 tests cover shared surface, pause, retries, reconnect, focus and switching surfaces |
+
+Run from the isolated root with Node 22, installed Brave, Python 3.10 and
+Playwright with compatible pyee. Start a fresh
+`node apps/mcp/scripts/review-write-fixture.mjs` for each run, then run
+`python3.10 apps/mcp/scripts/review-brave.py`. Stop the fixture before
+`node apps/mcp/scripts/review-history.test.mjs`, which needs port 8798.
+The browser harness uses a fresh context and never needs a personal login.
+
+Local fixture acceptance is complete at this scope. Live acceptance remains
+open. Full production history needs an authenticated owner-only backend
+read with authoritative history and undo semantics. The local detail
+endpoint has synthetic records only. Generated explanations require separate
+cost and disclosure approval. Study reporting needs an approved genuine
+session and a comparison with the normal account's interval and activity
+history. Production ratings require the Phase 2 coexistence review for
+legacy last-writer-wins sync and separate migration, deployment and
+enablement approval. No device acceptance or Phase 4 work is included.

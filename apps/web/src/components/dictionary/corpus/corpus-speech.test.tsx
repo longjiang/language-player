@@ -2,6 +2,7 @@
 import { render, screen, cleanup } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { ReviewPanels, type Panels } from '@/lib/review-bridge';
+import { Mistakes } from './mistakes';
 import { Collocations } from './collocations';
 import { CorpusExamples } from './examples';
 
@@ -15,7 +16,10 @@ vi.mock('@/components/text-action-menu', () => ({
   TextActionMenu: ({ text, children }: { text: string; children: import('react').ReactNode }) => <div data-action-text={text}><button aria-label="action.more" />{children}</div>,
 }));
 vi.mock('./use-corpus-fetch', () => ({ useCorpusFetch: (url: string) => ({
-  loading: false, error: null, data: url.includes('/collocations') ? {
+  loading: false, error: null, data: url.includes('/mistakes') ? {
+    word:'学习',mistakes:[{text:'我学习了中文。',left:'我',right:'了中文。',errorType:'aspect',
+      errorLevel:'particle',proficiency:'intermediate',country:{code:'XX',name:'Fixture'}}],
+  } : url.includes('/collocations') ? {
     word:'galería', gramrels: [{ name: 'modifiers', description: 'Modifiers of {word}', words: [{ word: 'fotográfica', cm: 'galería fotográfica' }] },
       { name: 'subject', description: 'Verbs with {word}', words: [{ word: 'abre', cm: 'galería abre' }] }],
   } : { word:'galería', examples: [{ l2: 'La galería abre sus puertas.', ref: 'Example corpus' }] },
@@ -63,4 +67,13 @@ it('shares mounted corpus rows with the paired review only for the current word'
   expect(panels.examples?.state().rows).toBeNull();
   unmount();
   expect(panels).toEqual({});
+});
+
+it('exposes Chinese mistake text and error labels without learner metadata',()=>{
+  const panels:Panels={};
+  render(<ReviewPanels.Provider value={panels}><Mistakes word="学习"/></ReviewPanels.Provider>);
+  expect(screen.getByText('我学习了中文。')).toBeTruthy();
+  expect(panels.mistakes?.state().rows).toEqual([
+    {text:'我学习了中文。',errorType:'aspect',errorLevel:'particle'},
+  ]);
 });

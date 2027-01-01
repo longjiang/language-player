@@ -903,7 +903,10 @@ export default function ReviewPage() {
       const candidates = cards.flatMap(({word}) => {
         if (word.id === card.word.id) return [];
         const snapshot = resolveSavedEntrySnapshot(word.id,l2Code,word.entrySnapshot);
-        const definition = snapshot?.l1 === language ? snapshot.entry.definitions?.[0] : undefined;
+        const cached = language === 'en'
+          ? findReviewEntry(word.id,l2Code,getCachedEntries(l2Code,firstLookupForm(word))??[])
+          : undefined;
+        const definition = snapshot?.l1 === language ? snapshot.entry.definitions?.[0] : cached?.definitions?.[0];
         return definition ? [definition] : [];
       });
       const question = buildFallbackTestQuestion({

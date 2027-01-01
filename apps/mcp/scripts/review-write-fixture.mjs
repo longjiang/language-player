@@ -12,9 +12,9 @@ const base = {v:2,state:2,due:now-10000,stability:2,difficulty:5,elapsed_days:1,
   learning_steps:0,reps:2,lapses:0,last_review:before,lastReview:before,createdAt:before-86400000,
   ease:2.5,interval:2,repetitions:2,nextReview:now-10000};
 const items = [['fixture-es-compass','brújula','compass','Usamos una brújula.'],['fixture-es-footprint','huella','footprint','Encontramos una huella.'],
-  ['fixture-es-map','mapa','map','Miro el mapa.'],['fixture-es-bag','bolsa','bag','Abro la bolsa.']];
-const translations=['We use a compass.','We found a footprint.','I look at the map.','I open the bag.'];
-const explanations=['Usamos is first-person plural.','Encontramos can express a completed action here.','Miro is first-person singular.','Abro is the present tense of abrir.'];
+  ['fixture-es-map','mapa','map','Miro el mapa.'],['fixture-es-bag','cantar','sing','Me gusta cantar.']];
+const translations=['We use a compass.','We found a footprint.','I look at the map.','I like to sing.'];
+const explanations=['Usamos is first-person plural.','Encontramos can express a completed action here.','Miro is first-person singular.','Cantar is an infinitive.'];
 const cards = Object.fromEntries(items.map(([key])=>[key,{...base}]));
 const stamps = Object.fromEntries(items.map(([key])=>[key,0]));
 const hash = x=>createHash('sha256').update(JSON.stringify(x)).digest('hex');
@@ -24,6 +24,14 @@ const words = items.map(([key,head,definition,text])=>({id:key,forms:[head],date
   context:{form:head,text,translation:translations[items.findIndex(item=>item[0]===key)],textTitle:'Synthetic QA booklet'},
   entrySnapshot:{l1:'en',entry:{id:key,head,kind:'dictionary',dictionary:{id:'fixture',name:'Synthetic',version:'1'},
     match_type:'exact',definitions:[definition],levels:[]}}}));
+const dictionary=words.map(({entrySnapshot:{entry}})=>({...entry,
+  part_of_speech:entry.head==='cantar'?'verb':'noun',
+  levels:[{scale:'CEFR',value:'B1',numeric:4}],levelBasis:'curriculum',
+  classifier:entry.head==='brújula'?[{kind:'gender',value:'f'}]:[],
+}));
+dictionary.push({...dictionary[0],id:'fixture-alt',definitions:['guide']});
+const lookup=text=>dictionary.filter(e=>e.head===text);
+const tokens=text=>text.split(/(\s+|[.])/).filter(Boolean).map(text=>({text,lemmas:/\p{L}/u.test(text)?[{lemma:text.toLowerCase()}]:[]}));
 const token = ['eyJhbGciOiJIUzI1NiJ9',Buffer.from(JSON.stringify({sub:id,email,exp:Math.floor(now/1000)+3600})).toString('base64url'),randomBytes(32).toString('base64url')].join('.');
 const fixture = createServer(async(req,res)=>{
   const respond=(status,data)=>{res.writeHead(status,{'Content-Type':'application/json'});res.end(JSON.stringify(data));};
@@ -42,6 +50,17 @@ const fixture = createServer(async(req,res)=>{
     if(body.email!==email||body.password!=='synthetic-only')return respond(403,{error:'fixture login only'});
     return respond(200,{user:{id,email,firstName:'Synthetic'},token});
   }
+  if(path==='/dictionary/lookup-batch')return respond(200,{results:Object.fromEntries(body.words.map(({text})=>[text,lookup(text)]))});
+  if(path==='/dictionary/lookup')return respond(200,{results:lookup(body.text??body.word)});
+  if(path==='/lemmatize-normalized')return respond(200,{tokens:tokens(body.text??'')});
+  if(path==='/lemmatize-normalized/batch')return respond(200,{results:body.texts.map(tokens)});
+  if(path==='/inflect-pattern')return respond(200,[{table:'head',field:'infinitive',form:'cantar'},{table:'Indicativo',field:'yo',form:'canto'}]);
+  if(path==='/sketch-engine/corpora')return respond(200,{corpora:[]});
+  if(path.startsWith('/sketch-engine/'))return respond(200,{word:'brújula',corpname:'fixture',from:'cache',
+    examples:[{l2:'Mi brújula.',l1:'My compass.',ref:'QA'}],related:[{word:'norte',score:1,freq:5}],
+    gramrels:[{name:'modifier',description:'QA',words:[{word:'nueva',cm:'brújula nueva',score:2,count:5}]}]});
+  if(path==='/subs-search')return respond(200,[{id:1,youtube_id:'fixture0001',title:'Synthetic compass',category:10,duration:90,
+    subs_l2:'starttime,line,duration\n2.125,Mi brújula,1.25\n3.375,Fin,2'}]);
   if(req.headers.authorization!=='Bearer '+token)return respond(401,{error:'fixture token required'});
   if(req.method==='GET'){
     if(path.startsWith('/srs/review-detail/es/')){
