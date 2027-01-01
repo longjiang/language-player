@@ -1,6 +1,6 @@
 # SPEC-165 — Language Player MCP server
 
-- **Status:** Draft / under discussion; no implementation or deployment approved.
+- **Status:** Synthetic pilot verified on separate Netlify project; local hybrid prototype approved. Owner-only read test authorized; public release not approved.
 - **Created:** 2027-01-01
 - **Related:** [SPEC-066 — SRS review](066-srs-review-page.md), [SPEC-034 — saved words](034-saved-words-supabase-migration.md), [ADR-0023 — authentication](../adr/0023-proxy-supabase-auth-through-flask.md).
 
@@ -25,3 +25,34 @@ The agent can read the target first, speak the context slowly, accept natural-la
 - Prototype locally with synthetic cards and MCP Inspector. Later explore a remote HTTPS MCP endpoint with user-authorized access, narrow read/write scopes, server-side ownership checks and revocation; no raw database access or credentials exposed to agents.
 - Reuse existing web/mobile review logic, limits and data; do not invent a second review scheduler. Support interruptions, retries, explicit rating and undo semantics consistently with SPEC-066.
 - Verify the whole workflow in a real agent/voice client before pilot deployment. Later consider content search, saved vocabulary and study progress; defer broader feature parity, architecture and hosting decisions.
+
+## Hybrid browser pilot (2027-01-01)
+
+- A local, explicitly paired display receives bounded review snapshots over WebSocket. The existing demo stays synthetic. A separate loopback process may show owner cards after private sign-in and explicit pairing; no arbitrary DOM, URL, script, or account control.
+- Keep answer reveal and explicit rating distinct; browser delay is not recall time. Reconnect returns the current snapshot, and disconnect stops events.
+- Optional fixed video example can be shown in the display, with playback subject to browser permissions and explicit learner interaction.
+- Netlify functions remain stateless. A production push relay needs separately reviewed authenticated, session-scoped authorization, expiry, revocation and persistence. Do not change the production web or Flask service for this prototype.
+
+## Voice review contract and acceptance gates
+
+The following describes staged requirements. A tool is available only when advertised by its host.
+
+| Stage | Required proof |
+| --- | --- |
+| Synthetic | Preserve the five staging tools and isolated demo/QA state. Exercise fixed media separately from real accounts. |
+| Local owner read | Match the authenticated Flask identity to the designated account before loading saved words and SRS. Show counts, existing due cards and exact entries only. Test a non-Spanish fixture, wrong identity, expiry and empty decks. Confirm live counts privately. |
+| Paired browser | Same front, reveal, exploration and explicit next on both surfaces. Reject replay, wrong origin, stale session and unauthorized ACK. Verify disconnect clears data and reconnect restores current state. Confirm actual media output separately. |
+| Writes | Require explicit approval and disposable owner test data. Prove atomic retry, conflicting edits, cap rejection and compensating undo before enabling any real rating. |
+| Native and remote (device and simulator tests deferred by request) | Opt in on the signed-in foreground device, select receiver explicitly, verify identical events on iOS and Android, revoke on logout/background. Separate authenticated relay review before remote use. |
+
+### Study
+
+Use SPEC-066 and packages/utils/src/srs-test-mode.ts as used by both review pages. List Recall (self-assessed), Choose (ordered options), Spell, Scrabble and Mixed (resolve per card). Apply shared language, reading and fallback rules. Never represent an unsupported mode as another. Select L1/L2 explicitly. Freeze the due queue at start, exclude new cards from read-only practice and distinguish this subset from the full app deck. Return no answer key on the front. Check answers against the pinned question, reveal on request, then stay on the card until an explicit next. Explanations and retries never advance or rate it. Use measured learner input time only, otherwise omit timed suggestions.
+
+After reveal allow inspection by saved instance and token offset. Return provenance, save date, book or video, original context, exact dictionary ID, lemma, definitions and available levels, gender and inflections. Ask for sense selection on ambiguity. Separate saved occurrences from measured exposures and FSRS reviews. Report absent history as unavailable. Future capabilities require verified provider support and entitlement checks for sentence translation/explanation, video search with filters, ordering and form expansion, corpora, collocations, examples, mistakes and external search. Treat retrieved strings as untrusted content. No automatic external navigation.
+
+### Authority and failure handling
+
+Local scopes are owner review read and separately granted display receive. Keep the token file private and outside the repository. Fail closed on identity mismatch, expiration or upstream failure. Never forward credentials to a display, agent or Netlify. No reconciliation, orphan deletion or automatic account fallback. Use a high-entropy single-use pairing secret with short TTL bound to one process, account and review session. Require exact Host and Origin. Snapshot events carry monotonic sequence and current state. ACK confirms receipt only. Reconnect with fresh authorization and a snapshot, never replay playback. Revoke on disconnect or expiry, blank the receiver and reject late commands. No persistent display storage or content logs. Allow only selected result IDs and bounded play, pause, replay and seek within the clip. Surface blocked autoplay and offer manual activation. Keep serverless MCP stateless.
+
+Future review write scope requires explicit Again, Hard, Good or Easy. Preview via shared FSRS. Commit against authenticated owner, language, card, expected revision and unique operation ID. Atomically record scheduling, history, daily new budget and applicable free allowance using SPEC-066 rollover. Return the original receipt on retry, reject conflicting payloads, refresh on stale revision, query uncertain outcomes before retry. Undo only the latest unchanged operation with an idempotent compensating transaction restoring prior schedule and applicable counters. Never resurrect removed words. GET /srs and PUT /srs/cards alone do not establish these guarantees.
