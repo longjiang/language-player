@@ -132,7 +132,7 @@ function GrantPanel({ account, l1, l2 }: { account: string; l1: string; l2: stri
     try {
       const result = await apiClient.post<{
         url:string;token_endpoint:string;exchange:Record<string,string>;code_expires_in:number;
-      }>('/mcp/study/setup',{l1,l2,scopes:['review.read','review.write']});
+      }>('/mcp/study/setup',{l1,l2,scopes:['review.read','review.write'],mode:(()=>{try{const m=localStorage.getItem('lp:srs-review-mode');return m&&['recall','choose','spell','scrabble','mixed'].includes(m)?m:'mixed'}catch{return 'mixed'}})()});
       if (result.url !== origin+'/api/mcp/study' || !result.exchange || result.exchange.resource!==result.url)
         throw Error('invalid setup');
       const payload=JSON.stringify({...result,instructions:'Connect to the Language Player MCP server without requiring an open browser. Immediately exchange the one-time setup by POSTing exchange as application/x-www-form-urlencoded to token_endpoint. Do not disclose the code, verifier, access token or refresh token. Use the returned access_token as Authorization: Bearer for JSON-RPC requests to url. On expiry, POST grant_type=refresh_token, client_id, resource and the current refresh_token to token_endpoint; replace both tokens atomically. Never store credentials in a public log. Start with study_status. Respect learner review instructions.'},null,2);

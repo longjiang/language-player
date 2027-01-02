@@ -1235,6 +1235,15 @@ export function validateSrsDefinitionChoices(question: {
   correctAnswer: string;
   choices: string[];
 }): string | null {
+  // A distractor such as "tusks? no; hides" leaks the key and is not an option.
+  const tokens = (v:string) => normalizeTestChoice(v).normalize('NFC').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+  const answer=tokens(question.correctAnswer);
+  for(const choice of question.choices){
+    if(normalizeTestChoice(choice)===normalizeTestChoice(question.correctAnswer))continue;
+    const wrong=tokens(choice);
+    if(answer.length>=3 && (` ${wrong} `.includes(` ${answer} `) || (/^[\u3400-\u9fff]{2,}$/u.test(answer)&&wrong.includes(answer))))
+      return 'distractor repeats the correct answer; use a distinct meaning without commentary';
+  }
   const correctLen = question.correctAnswer.trim().length;
   const lengths = question.choices.map((c) => c.trim().length);
   const sortedDesc = [...lengths].sort((a, b) => b - a);
@@ -1322,7 +1331,7 @@ export function buildSrsQuestionPrompt(input: {
       `Write a multiple-choice quiz that tests the meaning of a ${langName} phrase.`,
       'Ask what the target word means in THIS sentence.',
       `correct_answer + 3 confounders: concise ${input.l1Code} definitions; all 4 distinct.`,
-      'Confounders: plausible but clearly wrong for this sentence — never synonyms or other acceptable glosses. If no defensible contextual answer and three distinct wrong options are possible, return {"kind":"definition","unavailable":true} rather than inventing an answer.',
+      'Confounders: plausible but clearly wrong for this sentence — never synonyms or other acceptable glosses. Provide only standalone concise definitions, never repeat any correct-answer words as an option, and never include comments or self-corrections. If no defensible contextual answer and three distinct wrong options are possible, return {"kind":"definition","unavailable":true} rather than inventing an answer.',
       // SPEC-066: answer length must never predict the answer. The model tends
       // to make the correct answer the longest, most precisely-worded option,
       // so the learner can cheat by picking the longest. Force every option to

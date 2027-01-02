@@ -21,6 +21,7 @@ with sync_playwright() as p:
         t=time.monotonic();r=client.post(RESOURCE,json=dict(jsonrpc='2.0',id=1,method='tools/call',params=dict(name=name,arguments=args)),headers=headers,timeout=30);elapsed.setdefault(name,[]).append(time.monotonic()-t)
         assert r.status_code==200,(name,r.status_code);body=r.json();return body['result']['structuredContent']
     assert tool('study_status')['writable']
+    if 'reviewMode' in tool('study_status'): tool('set_review_mode',mode='recall')
     card=tool('recall_card',position=0);assert card['target']=='study' and card['context']=='We study every day.' and 'definitions' not in card
     reveal=tool('reveal_card',position=0,revision=card['revision']);assert reveal['definitions']==['learn']
     # Rotate the access credential with zero open tabs, retaining the original revealed proof.

@@ -42,6 +42,11 @@ it('challenges for the detached resource and discovers only granted tools withou
   expect(list.result.tools.map((t: { name: string }) => t.name)).toEqual([
     'study_status',
     'recall_card',
+    'get_review_card',
+    'set_review_mode',
+    'start_test',
+    'answer_test',
+    'mark_correct',
     'reveal_card',
   ]);
   const card = await (

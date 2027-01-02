@@ -1015,3 +1015,38 @@ latency). No LLM generation or owner's real deck edits in this test.
 Choose/Spell/Scrabble tab-free, study time and broader workflows remain
 separate work. Paired review uses the normal contextual generator on Start
 and a fair fixed shuffle; local synthetic fixtures remain offline.
+
+### Detached review mode parity
+
+A grant-local mode and active question persist across credential renewal;
+new one-time setups inherit the current browser mode preference explicitly.
+`set_review_mode` is learner-controlled. `get_review_card` returns the
+current front, loading, ready test, error, next question or revealed state.
+For Recall, reveal only after the learner speaks; for Choose, Spell and
+Scrabble, `start_test` creates a single challenge, `answer_test` grades the
+actual submitted answer, and `mark_correct` can override a grading error
+only with explicit learner request. Mixed resolves by the existing progress
+rule. Choose invokes **the same SrsTestManager and contextual /chatgpt
+transport** as ordinary website review; no other saved word definitions
+are substituted. The correct key stays private until answered, the choice
+order is shuffled once, and a failed or spoiled test can be revealed
+without a fabricated grade. Spell and Scrabble reuse shared surface,
+script-conversion, tile and scoring functions. Deep orthography uses
+pronunciation then meaning; voice agents must not read the answer aloud
+when a pronunciation question requires visible script. No claim of acoustic
+pronunciation assessment. Never infer a rating or use transport time.
+
+Isolated HTTP/Brave test: all tabs closed, six fixture cards (Recall,
+Choose, Spell, Scrabble, Mixed, failed Choose) completed with one rating
+receipt each; credential rotation preserves exact choice order, unmatched
+answer requests clarification, Spell/Scrabble do not expose target, and
+failed Choose reveals with no suggested rating. Local warm p50/p95:
+read 0.020/0.044s, start 0.027/0.059s, answer 0.028/1.019s,
+rate 0.031/0.042s. Mocked question transport for the fixture, not a
+production latency claim. Separately, normal production generation on
+five user-supplied contextual sentences selected room, fell to one's lot,
+challenged, tusks and tolerate. An answer-leaking distractor on tusks was
+rejected by strengthening the shared validator; actual regeneration
+returned distinct contextual distractors. Follow-up aguantar returned
+put up with. Seven actual normal-service requests took ~0.7–1.7s each;
+no test ratings or saved-word mutations were made on the owner's deck.

@@ -1001,3 +1001,7 @@ it('shuffles choices fairly without mutating the question source', async () => {
   expect(shuffleTestChoices(original,()=>.999)).toEqual(original);
   expect(original).toEqual(['correct','b','c','d']);
 });
+
+it('rejects a distractor that leaks the answer within self-correcting commentary',()=>{
+  expect(validateSrsDefinitionChoices({correctAnswer:'tusks',choices:['tusks','ears','trunks','tusks? no; hides']})).toContain('repeats the correct answer');
+});
