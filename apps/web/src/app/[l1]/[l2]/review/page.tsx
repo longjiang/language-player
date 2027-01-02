@@ -14,7 +14,9 @@ import { pairedReviewInteraction, useStudySurface } from '@/lib/study-time';
 
 import { useEffect, useState, useMemo, useCallback, useRef } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { Suspense } from 'react';
+import { StudyDisplay } from '@/components/review/study-display';
 import { useSession } from 'next-auth/react';
 import { useLanguage } from '@/providers/language-provider';
 import { useSavedWordsContext } from '@/providers/saved-words-provider';
@@ -260,6 +262,16 @@ async function buildSpellVariants(text: string, l2Code: string): Promise<string[
 }
 
 export default function ReviewPage() {
+  return <Suspense><ReviewDestination /></Suspense>;
+}
+
+function ReviewDestination() {
+  const params = useSearchParams();
+  // Never start the independent deck, reconciliation, prefetch or scheduler in display mode.
+  return params.get('study') === 'display' ? <StudyDisplay /> : <IndependentReview />;
+}
+
+function IndependentReview() {
   const [reviewForeground,setReviewForeground]=useState(false);
   useEffect(()=>{
     const sync=()=>setReviewForeground(!document.hidden&&document.hasFocus());

@@ -52,6 +52,10 @@ it('challenges for the detached resource and discovers only granted tools withou
     'review_translate',
     'review_explain',
     'review_references',
+    'review_example_player',
+    'create_display_code',
+    'present_tutor_question',
+    'show_tutor_feedback',
     'get_tutor_card',
     'get_review_card',
     'set_review_mode',
@@ -186,4 +190,52 @@ it('binds contextual tools to an exact revealed card and uses normal unauthentic
   expect(provider.mock.calls.filter(([endpoint])=>endpoint.endsWith('/chatgpt/stream'))).toHaveLength(0);
   expect((await call('review_explain',{confirmed:true})).structuredContent).toMatchObject({explanation:'Room in context.',partial:false});
   expect((await call('review_translate',{confirmed:true})).structuredContent.translation).toContain('whole room');
+});
+
+it.each(['lost-reply','unavailable','superseded'] as const)('instructs a fresh tutor and recovers %s without another write',async scenario=>{
+  const url='https://study.example/api/mcp/study';
+  const {fsrs}=await import('@langplayer/utils');
+  const now=Date.now();
+  const card={wordId:'term',cardRevision:'c'.repeat(64),revision:'f'.repeat(64),questionId:'ef3d8791-c1ec-49a4-b071-290bb83f0840'};
+  const input={...card,operationId:'aa83d7f0-5871-4328-ae8d-698986a35331',answer:'a place to stay',correct:true,rating:'hard'};
+  const receipt={outcome:'committed',receipt:{operationId:input.operationId}};
+  const requests:string[]=[];
+  const after=vi.fn();
+  let saved=false;
+  vi.stubGlobal('fetch',async(endpoint:string,init:RequestInit)=>{
+    expect(endpoint).toBe('https://api.example/mcp/study/read');
+    const body=JSON.parse(String(init.body));requests.push(body.kind);
+    if(body.kind==='status')return Response.json({mode:'agent-only',scopes:['review.read','review.write'],writable:true});
+    if(body.kind==='tutor_card')return Response.json({...card,phase:'front',effectiveMode:'choose',privateSource:{
+      wordId:'term',l1:'en',l2:'es',target:'cuarto',forms:['cuarto'],entry:{head:'cuarto',definitions:['room']},definitionLanguage:'en',context:{text:'El cuarto.'}}});
+    if(body.kind==='prepare_tutor')return Response.json(saved?{...receipt,replay:true}:{outcome:'ready',state:fsrs.rate(fsrs.newCard(now-86400000),'good',now-86400000),serverTime:now});
+    if(body.kind==='commit_tutor'){
+      expect(body).toMatchObject(input);saved=true;
+      if(scenario==='lost-reply')throw Error('lost');
+      return Response.json(receipt);
+    }
+    if(body.kind==='resolve_tutor'){expect(body).toMatchObject(input);return Response.json(receipt);}
+    if(body.kind==='next_tutor')return Response.json({}, {status:scenario==='superseded'?409:503});
+    throw Error('unexpected request');
+  });
+  async function rpc(method:string,params:unknown){
+    const response=await handleStudy(new Request(url,{method:'POST',headers:{Authorization:'Bearer '+'X'.repeat(43),'Content-Type':'application/json',Accept:'application/json, text/event-stream'},body:JSON.stringify({jsonrpc:'2.0',method,params,id:1})}),'https://api.example',url,after);
+    return (await response.json()).result;
+  }
+  const init=await rpc('initialize',{protocolVersion:'2025-06-18',clientInfo:{name:'test',version:'1'},capabilities:{}});
+  expect(init.instructions).toContain('get_tutor_card');
+  expect(init.instructions).toContain('resolve_tutor_rating');
+  const turn=await rpc('tools/call',{name:'get_tutor_card',arguments:{}});
+  expect(turn.structuredContent.privateTutor.recipe.tasks[0].task).toBe('definition');
+  const submit=()=>rpc('tools/call',{name:'answer_rate_and_next',arguments:input});
+  const first=(await submit()).structuredContent;
+  if(scenario==='lost-reply'){
+    expect(first).toMatchObject({outcome:'pending',nextAction:'resolve_tutor_rating'});
+    const adopted=await rpc('tools/call',{name:'resolve_tutor_rating',arguments:input});
+    expect(adopted.structuredContent).toMatchObject(receipt);
+  }else expect(first).toMatchObject({...receipt,nextOutcome:scenario});
+  expect((await submit()).structuredContent).toMatchObject({...receipt,nextAction:'get_tutor_card'});
+  expect(requests.filter(v=>v==='commit_tutor')).toHaveLength(1);
+  expect(requests.filter(v=>v==='next_tutor')).toHaveLength(scenario==='lost-reply'?0:1);
+  expect(after).not.toHaveBeenCalled();
 });

@@ -1,11 +1,11 @@
-import { subtitleClip } from './clip';
-import { randomUUID } from 'node:crypto';
+import { reviewExampleMatches,reviewExampleQuery,type ExampleFilters } from '../../../packages/utils/src/review-examples';
+import { createHash,randomUUID } from 'node:crypto';
 import type {
   DictionaryEntry,
   InflectedForm,
   LemmatizeResponse,
 } from '../../../packages/shared/src/types';
-import { parseSubsL2, findMatchLine } from '../../../packages/utils/src/subs-csv';
+
 import type { OwnerAdapter } from './owner-adapter';
 export type ExplorationTransport=Pick<OwnerAdapter,'analyze'|'examples'>;
 export async function tokens(api: ExplorationTransport, l2: string, context: string) {
@@ -76,12 +76,7 @@ export async function inflect(api: ExplorationTransport, l2: string, lemma: stri
   );
   return Array.isArray(forms) ? forms.filter((f) => f.form).slice(0, 100) : null;
 }
-export type Search = {
-  forms: boolean;
-  category?: number;
-  show?: number;
-  sort: 'views' | 'date' | 'title';
-};
+export type Search = ExampleFilters;
 export async function videos(
   api: ExplorationTransport,
   l2: string,
@@ -89,36 +84,15 @@ export async function videos(
   forms: string[],
   args: Search,
 ) {
-  const terms = [...new Set([target, ...(args.forms ? forms : [])])]
-    .filter((t) => t?.trim() && t.length <= 70 && !/[,?*_]/.test(t))
-    .slice(0, 12)
-    .join(',');
-  if (!terms) throw Error();
-  const q = new URLSearchParams({ terms, l2, limit: '50', context: '3' });
-  if (args.category) q.set('category', String(args.category));
-  if (args.show) q.set('tv_show', String(args.show));
-  if (args.sort !== 'views') q.set('sort', args.sort === 'date' ? '-date' : 'title');
-  const rows = await api.examples<{ title: string; youtube_id: string; subs_l2: string }[]>(
-    '/subs-search?' + q,
-  );
-  return rows
-    .flatMap((v) => {
-      if (!/^[A-Za-z0-9_-]{11}$/.test(v.youtube_id)) return [];
-      const lines = parseSubsL2(v.subs_l2),
-        index = findMatchLine(lines, terms),
-        match = lines[index],
-        clip = subtitleClip(v.youtube_id, lines, index);
-      if (!clip || !match) return [];
-      return [
-        {
-          resultId: randomUUID(),
-          title: v.title,
-          line: match.line,
-          clip,
-        },
-      ];
-    })
-    .slice(0, 5);
+  const {terms,path}=reviewExampleQuery(l2,target,forms,args);
+  const rows=await api.examples<Parameters<typeof reviewExampleMatches>[0]>(path);
+  return reviewExampleMatches(rows,terms,args).map(({video,line,clip,identity})=>({
+    resultId:randomUUID(),title:video.title,line,clip,
+    match:clip.timing==='estimated'?null:createHash('sha256').update(identity).digest('hex'),
+    category:video.category??null,show:video.tv_show??null,date:video.date??null,views:video.views??null,
+    context:video.subs_l2.slice(Math.max(0,video.matchLineIndex-1),video.matchLineIndex+2)
+      .map(row=>({time:row.starttime,text:row.line.slice(0,500)}))
+  }));
 }
 
 import type {

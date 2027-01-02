@@ -31,6 +31,8 @@ import { shuffleScrabbleBlocks, type ScrabbleBlock } from '@langplayer/utils';
 export interface ScrabbleCharInputProps {
   /** The correct answer (the blanked surface form). Drives block count + chars. */
   answer: string;
+  /** Already shuffled, learner-safe tile order for synchronized study. */
+  suppliedTiles?: string[];
   /** Called with the arranged string when the LAST slot is filled. */
   onSubmit: (arranged: string, responseTimeMs?: number) => void;
   disabled?: boolean;
@@ -65,6 +67,7 @@ const DRAG_THRESHOLD = 5;
 
 export function ScrabbleCharInput({
   answer,
+  suppliedTiles,
   onSubmit,
   disabled = false,
   label,
@@ -72,7 +75,7 @@ export function ScrabbleCharInput({
   keyboardEnabled = false,
 }: ScrabbleCharInputProps) {
   // Shuffle ONCE per answer (the component is remounted per card via a `key`).
-  const [blocks] = useState<ScrabbleBlock[]>(() => shuffleScrabbleBlocks(answer));
+  const [blocks] = useState<ScrabbleBlock[]>(() => suppliedTiles?.map((char,id)=>({char,id})) ?? shuffleScrabbleBlocks(answer));
   const answerChars = useMemo(() => Array.from(answer), [answer]);
   const slotCount = Math.max(1, answerChars.length);
   // `slots[i]` = block id placed in slot i, or null while empty.

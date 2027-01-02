@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { JoinStudyDisplay } from '@/components/review/study-display';
 import { useSession } from 'next-auth/react';
 import { apiClient } from '@langplayer/api-client';
 import { useT } from '@/hooks/use-t';
@@ -163,6 +164,7 @@ function GrantPanel({ account, l1, l2 }: { account: string; l1: string; l2: stri
   if (!origin) return null;
   return (
     <section className="space-y-3 border-t pt-4 text-sm">
+      <JoinStudyDisplay />
       <h3 className="font-semibold">{t('setting.mcp_detached')}</h3>
       <p>{t('setting.mcp_registered')}</p>
       <code className="block break-all select-all">{origin}/api/mcp/study</code>
