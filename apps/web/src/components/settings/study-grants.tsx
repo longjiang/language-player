@@ -31,7 +31,7 @@ export function readStudyRequest(hash: string, origin: string) {
     p.response_type !== 'code' ||
     p.code_challenge_method !== 'S256' ||
     !p.code_challenge ||
-    !p.scope?.split(' ').every((s) => s === 'review.read' || s === 'shelf.read')
+    (!p.scope?.split(' ').every((s) => ['review.read','review.write','shelf.read'].includes(s)) || (p.scope.split(' ').includes('review.write') && !p.scope.split(' ').includes('review.read')))
   )
     return null;
   try {
@@ -80,6 +80,8 @@ function GrantPanel({ account, l1, l2 }: { account: string; l1: string; l2: stri
   const [error, setError] = useState(false);
   const [busy, setBusy] = useState(false);
   const [reload, setReload] = useState(0);
+  const [manualSetup,setManualSetup] = useState('');
+  const [copied,setCopied] = useState(false);
   useEffect(() => {
     if (window.top !== window.self) return;
     setOrigin(window.location.origin);
@@ -124,6 +126,22 @@ function GrantPanel({ account, l1, l2 }: { account: string; l1: string; l2: stri
       setBusy(false);
     }
   }
+  async function copyManualSetup() {
+    if (busy || window.top !== window.self) return;
+    setBusy(true); setError(false); setCopied(false);
+    try {
+      const result = await apiClient.post<{
+        url:string;token_endpoint:string;exchange:Record<string,string>;code_expires_in:number;
+      }>('/mcp/study/setup',{l1,l2,scopes:['review.read','review.write']});
+      if (result.url !== origin+'/api/mcp/study' || !result.exchange || result.exchange.resource!==result.url)
+        throw Error('invalid setup');
+      const payload=JSON.stringify({...result,instructions:'Connect to the Language Player MCP server without requiring an open browser. Immediately exchange the one-time setup by POSTing exchange as application/x-www-form-urlencoded to token_endpoint. Do not disclose the code, verifier, access token or refresh token. Use the returned access_token as Authorization: Bearer for JSON-RPC requests to url. On expiry, POST grant_type=refresh_token, client_id, resource and the current refresh_token to token_endpoint; replace both tokens atomically. Never store credentials in a public log. Start with study_status. Respect learner review instructions.'},null,2);
+      setManualSetup(payload);
+      try { await navigator.clipboard.writeText(payload);setCopied(true); } catch { /* Select the visible one-time payload instead. */ }
+      setReload(n=>n+1);
+      window.setTimeout(()=>{setManualSetup(value=>value===payload?'':value);setCopied(false);},120000);
+    } catch {setError(true);} finally {setBusy(false);}
+  }
   async function revoke(id: string) {
     setBusy(true);
     try {
@@ -138,7 +156,7 @@ function GrantPanel({ account, l1, l2 }: { account: string; l1: string; l2: stri
   function labels(scopes: string[]) {
     return scopes
       .map((scope) =>
-        t(scope === 'review.read' ? 'setting.mcp_scope_review' : 'setting.mcp_scope_shelf'),
+        t(scope === 'review.read' ? 'setting.mcp_scope_review' : scope === 'review.write' ? 'setting.mcp_scope_review_write' : 'setting.mcp_scope_shelf'),
       )
       .join(' · ');
   }
@@ -148,6 +166,15 @@ function GrantPanel({ account, l1, l2 }: { account: string; l1: string; l2: stri
       <h3 className="font-semibold">{t('setting.mcp_detached')}</h3>
       <p>{t('setting.mcp_registered')}</p>
       <code className="block break-all select-all">{origin}/api/mcp/study</code>
+      <div className="space-y-2 rounded-lg border p-3">
+        <p>{t('setting.mcp_manual_info')}</p>
+        <p>{labels(['review.read','review.write'])} · {l1} → {l2}</p>
+        <Button disabled={busy} onClick={()=>void copyManualSetup()}>{t('setting.mcp_manual_setup')}</Button>
+        {manualSetup && <>
+          {copied && <p role="status">{t('setting.mcp_manual_copied')}</p>}
+          <textarea readOnly aria-label={t('setting.mcp_manual_setup')} value={manualSetup} className="w-full h-24 rounded border bg-transparent p-2 font-mono text-xs" onFocus={e=>e.currentTarget.select()}/>
+        </>}
+      </div>
       {error && (
         <div role="alert">
           {t('label.unavailable')}{' '}

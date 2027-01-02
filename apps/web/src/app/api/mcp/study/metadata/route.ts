@@ -10,7 +10,7 @@ export function GET(request: Request) {
     {
       resource,
       authorization_servers: [new URL(PYTHON_API_URL).origin],
-      scopes_supported: ['review.read', 'shelf.read'],
+      scopes_supported: ['review.read', 'review.write', 'shelf.read'],
       bearer_methods_supported: ['header'],
     },
     { headers: { 'Cache-Control': 'no-store' } },

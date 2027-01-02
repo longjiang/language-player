@@ -51,3 +51,35 @@ it('challenges for the detached resource and discovers only granted tools withou
   active = false;
   expect((await call('tools/list', {})).status).toBe(401);
 });
+
+it('rates a revealed card through the shared FSRS scheduler and resolves the original operation', async () => {
+  const { fsrs } = await import('@langplayer/utils');
+  const url='https://study.example/api/mcp/study';
+  const now=Date.now();
+  const initial=fsrs.rate(fsrs.newCard(now-86400000),'good',now-86400000);
+  const args={operationId:'3bf95644-2535-4ab7-833d-ae1bc97d0732',wordId:'fixture',cardRevision:'c'.repeat(64),revealProof:'d'.repeat(64),rating:'good'};
+  let receipt:undefined|Record<string,unknown>;
+  const upstream=vi.fn(async (_endpoint:string,init:RequestInit)=>{
+    const body=JSON.parse(String(init.body));
+    if(body.kind==='status')return Response.json({mode:'agent-only',scopes:['review.read','review.write'],writable:true});
+    if(body.kind==='prepare_rate')return Response.json(receipt??{outcome:'ready',state:initial,serverTime:now,l2:'es'});
+    if(body.kind==='commit_rate'){
+      expect(body).toMatchObject(args);
+      expect(body.state.reps).toBe(initial.reps+1);
+      expect(body.state.lastReview).toBe(now);
+      receipt={outcome:'committed',receipt:{operationId:args.operationId}};
+      return Response.json(receipt);
+    }
+    if(body.kind==='resolve_rate')return Response.json(receipt);
+    throw Error('unexpected call');
+  });
+  vi.stubGlobal('fetch',upstream);
+  const call=(method:string,params:unknown)=>handleStudy(new Request(url,{method:'POST',headers:{Authorization:'Bearer '+'T'.repeat(43),'Content-Type':'application/json',Accept:'application/json, text/event-stream'},body:JSON.stringify({jsonrpc:'2.0',method,params,id:1})}),'https://api.example',url);
+  const list=await(await call('tools/list',{})).json();
+  expect(list.result.tools.map((t:{name:string})=>t.name)).toContain('rate_card');
+  for (const name of ['rate_card','rate_card','resolve_rating']) {
+    const result=await(await call('tools/call',{name,arguments:args})).json();
+    expect(result.result.structuredContent).toEqual(receipt);
+  }
+  expect(upstream.mock.calls.filter(([,init])=>JSON.parse(String(init.body)).kind==='commit_rate')).toHaveLength(1);
+});
