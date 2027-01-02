@@ -1,6 +1,6 @@
 # SPEC-165 — Language Player MCP server
 
-- **Status:** Synthetic pilot verified on separate Netlify project; local hybrid prototype approved. Owner-only read test authorized; public release not approved.
+- **Status:** Owner-only real-account review accepted and public review rollout authorized 2027-01-01; public availability remains pending the account-isolation and release gates below.
 - **Created:** 2027-01-01
 - **Related:** [SPEC-066 — SRS review](066-srs-review-page.md), [SPEC-034 — saved words](034-saved-words-supabase-migration.md), [ADR-0023 — authentication](../adr/0023-proxy-supabase-auth-through-flask.md).
 
@@ -566,3 +566,62 @@ verified owner ID. Read-only and synthetic fixture modes remain temporary.
 Use the existing Mixed default and migrate the old Test preference to Choose.
 Do not persist or change preferences on an unrelated account or production
 origin; a learner-initiated mode change is the only mode preference write.
+
+## Public review rollout authorization (2027-01-01)
+
+Jon approved making the existing Phase 1–3 review experience available in
+production to all users, autonomously. Reuse the completed real-account and
+mounted-browser evidence; only run essential new checks. This authorizes
+the public connection portion of Phase 6 for review, not unrelated Phase 4
+workflows or mobile agent control (Phase 5). Ordinary website review must
+remain unchanged for users who never opt into MCP.
+
+### Minimal public transport and authorization
+
+The production web review page is already authenticated through the existing
+Flask JWT and NextAuth. Preserve that authority, shared review state, typed
+intent vocabulary, and guarded rating transactions. A public agent receives
+only an expiring, revocable capability to one opted-in review tab/session,
+not the user's Flask token, refresh token, password, arbitrary user-data API,
+or browser control. Concretely, expose a hosted HTTPS MCP connection for
+compatible clients through a high-entropy, browser-issued session pairing
+capability (copyable connection configuration; a short human code alone is
+not an adequate public credential). The signed-in browser creates and
+revokes the session through Flask; the agent's scoped capability only
+submits existing review intents and reads their bounded replies. Pairing is
+separate from the normal website login and must not expose account identity
+or cross-account data. Use the current browser receiver as the sole executor
+of review actions. Reuse existing infrastructure (stateless hosted tool
+transport and an owner-scoped durable relay) rather than adding a paid service
+or new review engine. Document exact compatible client setup and any genuine
+client limitations. If a standard account-linking mechanism already exists,
+reuse it rather than add a separate credential system.
+
+A public gated Flask route may authorize a genuine authenticated browser
+for guarded deck/history/card/rating calls only after establishing the same
+verified JWT subject, transaction-local non-bypass role, owner RLS and
+current opted-in scoped review session. Leave the designated-owner gates
+intact until the public path passes its separate check. Store opaque
+capability digests only, bounded command/response data, unique operation IDs,
+short expiry, explicit revoke and account/language/tab binding. Reject
+wrong-account, unknown/expired capability, replay, occupied session,
+stale revision and disconnected tab; do not trust caller-supplied owner IDs
+or expose arbitrary routes, scripts, or study data. Use the normal user
+settings and existing permitted AI feature on explicit request only, with
+current entitlement/rate limits. Count genuine active study via SPEC-157
+once, never test/idle or relay polling.
+
+### Release gates
+
+Use the established deployment runbook and scoped source diff, merge only
+review/MCP changes, and preserve unrelated rollout/analytics work. Verify
+the public flow using two controlled signed-in accounts: create, pair,
+read, rate/undo (controlled disposable cards only), revoke, cross-account
+rejection and reconnect. The prior real owner test and all-mode, timing,
+auto-advance, answer-preserving undo, playback, history and isolation
+regressions already passed; do not repeat the synthetic milestone. Use
+feature flags initially off, staged availability and a documented rollback;
+enable all signed-in users only after the boundary and live health checks
+pass. No new paid service or billing commitment. Native answer-preserving
+Undo source is implemented and typechecked; native store release and native
+MCP receiver are separate.
