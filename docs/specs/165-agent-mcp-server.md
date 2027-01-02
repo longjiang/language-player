@@ -969,3 +969,30 @@ metadata, tool and Agents routes. The original checkout uses external
 dependency symlinks, which Turbopack cannot follow. Verification used
 the same tracked web sources with local copies of the installed packages
 and the native hook imported by a web test. No deployment or native build.
+
+### January 1 review reliability and detached study decision
+
+The actual 16-card Spanish review exposed the drawbacks of requiring a live
+browser, a 30-minute nonrenewable credential, and the paired pilot's offline
+first-definition questions. Keep explicit browser control optional: the
+browser is required only for commands that actually control that display.
+Ordinary review should use a server-backed delegated study session, with
+explicit scopes for reading and rating, exact card/revision identity and
+idempotent receipt resolution. The learner authorizes a registered client
+once and can revoke it in Agents settings. A bounded access credential may
+expire without interrupting learning; rotate a separate refresh credential
+within a disclosed bounded grant lifetime, revoke both on disconnect, and
+never send the login bearer to the agent. Do not extend relay capabilities
+or bypass browser heartbeat rules to simulate detached access. Existing
+browser-only sessions remain compatible during transition.
+
+Choose must use a contextual sense from the normal question generator or
+verified cached question, not a first-definition guess. Shuffle once per
+question; publish the actual order without the key, and support honest
+recall/reveal (no automatic wrong rating) when no fair question exists.
+Validate the learner's exact answer or an equivalent meaning; expose
+phase, readiness, allowed actions and language scope, and allow safe
+unrated abandonment/regeneration. No speculative paid requests beyond the
+normal consented review path. Profile transport and receipt round trips;
+report p50/p95 and billing telemetry with a representative fixture deck,
+and avoid duplicate writes or changes to the owner's actual study history.

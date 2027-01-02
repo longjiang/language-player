@@ -35,3 +35,14 @@ existing SRS store, one player, one reader and the study interval union.
 No new paid service. Until isolated authorization, RLS, revocation and
 client interoperability tests pass, keep detached access off and label
 the released connector as requiring the open Review page.
+
+## Follow-up: durable, tab-independent review
+
+The learner's January 1 request supersedes the initial short-lived read-only
+pilot as the target: renewable, individually revocable grants should support
+server-backed review without an open tab. A temporary browser capability
+continues to authorize only that browser, not account-wide access. A new
+write scope requires distinct informed consent, resource/client/language
+binding, exact receipt semantics and isolated account-boundary tests before
+rollout. Access expiry should not force another interactive sign-in while
+a valid refresh grant exists.
