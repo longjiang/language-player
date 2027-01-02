@@ -90,3 +90,39 @@ it('rates a revealed card through the shared FSRS scheduler and resolves the ori
   }
   expect(upstream.mock.calls.filter(([,init])=>JSON.parse(String(init.body)).kind==='commit_rate')).toHaveLength(1);
 });
+
+it.each(['ready','next-failed','superseded'] as const)('keeps a committed rating distinct from %s continuation and never re-rates on replay',async scenario=>{
+  const {fsrs}=await import('@langplayer/utils');
+  const url='https://study.example/api/mcp/study',now=Date.now();
+  const initial=fsrs.rate(fsrs.newCard(now-86400000),'good',now-86400000);
+  const args={operationId:'3bf95644-2535-4ab7-833d-ae1bc97d0732',wordId:'rated-fixture',cardRevision:'c'.repeat(64),revealProof:'d'.repeat(64),rating:'good'};
+  const receipt={outcome:'committed',receipt:{operationId:args.operationId}};
+  let committed=false;
+  const card={phase:'front',position:0,revision:'f'.repeat(64),effectiveMode:'choose',wordId:'next-fixture'};
+  const ready={...card,phase:'test',questionStatus:'ready',choices:['room','tree','ball','boat']};
+  const upstream=vi.fn(async(_endpoint:string,init:RequestInit)=>{
+    const body=JSON.parse(String(init.body));
+    if(body.kind==='status')return Response.json({mode:'agent-only',scopes:['review.read','review.write'],writable:true});
+    if(body.kind==='prepare_rate')return Response.json(committed?receipt:{outcome:'ready',state:initial,serverTime:now});
+    if(body.kind==='commit_rate'){committed=true;return Response.json(receipt);}
+    if(body.kind==='next_after_rating'){
+      expect(body).toEqual({kind:'next_after_rating',position:0,operationId:args.operationId});
+      if(scenario==='superseded')return Response.json({}, {status:409});
+      return Response.json(card);
+    }
+    if(body.kind==='test_prepare'){
+      expect(body).toEqual({kind:'test_prepare',position:0,revision:card.revision,regenerate:false,afterRatingOperationId:args.operationId});
+      return scenario==='ready'?Response.json(ready):Response.json({}, {status:503});
+    }
+    throw Error('unexpected request');
+  });
+  vi.stubGlobal('fetch',upstream);
+  const call=()=>handleStudy(new Request(url,{method:'POST',headers:{Authorization:'Bearer '+'T'.repeat(43),'Content-Type':'application/json',Accept:'application/json, text/event-stream'},body:JSON.stringify({jsonrpc:'2.0',method:'tools/call',params:{name:'rate_and_next',arguments:args},id:1})}),'https://api.example',url);
+  const first=(await(await call()).json()).result.structuredContent;
+  expect(first).toMatchObject(receipt);
+  expect(first.nextOutcome).toBe(scenario==='ready'?'current':scenario==='next-failed'?'unavailable':'superseded');
+  if(scenario==='ready') expect(first.nextCard).toEqual(ready);
+  const second=(await(await call()).json()).result.structuredContent;
+  expect(second).toMatchObject({...receipt,nextOutcome:'superseded',nextAction:'get_review_card'});
+  for(const kind of ['commit_rate','next_after_rating'])expect(upstream.mock.calls.filter(([,init])=>JSON.parse(String(init.body)).kind===kind)).toHaveLength(1);
+});
