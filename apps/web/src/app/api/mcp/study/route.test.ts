@@ -42,6 +42,16 @@ it('challenges for the detached resource and discovers only granted tools withou
   expect(list.result.tools.map((t: { name: string }) => t.name)).toEqual([
     'study_status',
     'recall_card',
+    'review_dictionary',
+    'review_history',
+    'review_context_tokens',
+    'inspect_context_token',
+    'review_inflections',
+    'review_video_examples',
+    'review_corpus',
+    'review_translate',
+    'review_explain',
+    'review_references',
     'get_review_card',
     'set_review_mode',
     'start_test',
@@ -134,4 +144,45 @@ it('distinguishes disallowed origins and transient status failures without widen
   const call=(origin?:string)=>handleStudy(new Request(url,{method:'POST',headers:{Authorization:'Bearer '+'T'.repeat(43),'Content-Type':'application/json',Accept:'application/json, text/event-stream',...(origin?{Origin:origin}:{})},body:JSON.stringify({jsonrpc:'2.0',method:'tools/list',params:{},id:1})}),'https://api.example',url);
   const blocked=await call('https://other.example');expect(blocked.status).toBe(403);expect(await blocked.json()).toMatchObject({error:'origin_not_allowed'});expect(fetch).not.toHaveBeenCalled();
   const busy=await call();expect(busy.status).toBe(503);expect(busy.headers.get('Retry-After')).toBe('2');expect(await busy.json()).toMatchObject({error:'study_unavailable'});
+});
+
+
+it('binds contextual tools to an exact revealed card and uses normal unauthenticated provider routes without forwarding the study credential',async()=>{
+  const url='https://study.example/api/mcp/study',revision='f'.repeat(64),token='T'.repeat(43);
+  const seed={wordId:'w123',target:'cuarto',lemma:'cuarto',l1:'en',l2:'es',definitionLanguage:'en',entry:{id:'w123',head:'cuarto',definitions:['room','fourth']},forms:['cuarto','cuartos'],context:{text:'Hizo murales que cubrieron todo el cuarto.'},occurrences:[{savedAt:1,form:'cuarto'}]};
+  let revealed=false;
+  const provider=vi.fn(async(endpoint:string,init:RequestInit)=>{
+    if(endpoint.endsWith('/mcp/study/read')){
+      const b=JSON.parse(String(init.body));
+      if(b.kind==='status')return Response.json({mode:'agent-only',scopes:['review.read'],writable:false});
+      expect(b.revision).toBe(revision);
+      if(b.kind==='explore_seed')return revealed?Response.json(seed):Response.json({error:'reveal_required'},{status:409});
+      if(b.kind==='review_history')return Response.json({history:[{at:1,rating:'good',voidedAt:null}],next:null});
+      if(b.kind==='translate_current'){expect(b.confirmed).toBe(true);return revealed?Response.json({translation:'She made murals that covered the whole room.',wordId:seed.wordId}):Response.json({error:'reveal_required'},{status:409});}
+    }
+    expect(new Headers(init.headers).get('X-LP-Study-Capability')).toBeNull();
+    expect(new Headers(init.headers).get('Authorization')).toBeNull();
+    if(endpoint.endsWith('/chatgpt/stream')){expect(JSON.parse(String(init.body)).prompt).toContain(seed.context.text.slice(0,-1));return new Response('data: {"t":"Room in context."}\n\ndata: [DONE]\n\n',{status:200});}
+    if(endpoint.includes('/inflect-pattern?')){expect(new URL(endpoint).searchParams.get('text')).toBe('cuarto');return Response.json([{form:'cuartos'}]);}
+    if(endpoint.includes('/subs-search?')){expect(new URL(endpoint).searchParams.get('terms')).toBe('cuarto');return Response.json([{youtube_id:'fixture0001',title:'Fixture room',subs_l2:'starttime,line,duration\n2.125,El cuarto,1.25\n3.375,Fin,2'}]);}
+    if(endpoint.includes('/sketch-engine/examples?')){expect(new URL(endpoint).searchParams.get('word')).toBe('cuarto');return Response.json({corpname:'fixture',examples:[{l2:'El cuarto de la casa.',l1:'The room of the house.',ref:'fixture'}]});}
+    if(endpoint.endsWith('/lemmatize-normalized'))return Response.json({tokens:[{text:seed.context.text,lemmas:[{lemma:'cuarto'}]}]});
+    throw Error('unexpected provider');
+  });
+  vi.stubGlobal('fetch',provider);
+  const call=async(name:string,args:Record<string,unknown>={})=>(await(await handleStudy(new Request(url,{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json',Accept:'application/json, text/event-stream'},body:JSON.stringify({jsonrpc:'2.0',method:'tools/call',params:{name,arguments:{position:0,revision,...args}},id:1})}),'https://api.example',url)).json()).result;
+  expect((await call('review_inflections')).isError).toBe(true);expect(provider.mock.calls.every(([endpoint])=>endpoint.endsWith('/mcp/study/read'))).toBe(true);
+  revealed=true;
+  expect((await call('review_dictionary')).structuredContent).toMatchObject({lemma:'cuarto',context:seed.context,entry:seed.entry});
+  expect((await call('review_inflections')).structuredContent).toMatchObject({inflections:[{form:'cuartos'}]});
+  expect((await call('review_corpus',{kind:'examples'})).structuredContent).toMatchObject({lemma:'cuarto',corpus:{source:'fixture',items:[{text:'El cuarto de la casa.'}]}});
+  expect((await call('review_context_tokens')).structuredContent.tokens).toHaveLength(1);
+  expect((await call('review_video_examples',{forms:false})).structuredContent).toMatchObject({senseStatus:'form_matches_require_context_check',results:[{title:'Fixture room',line:'El cuarto',clip:{start:2.125,end:3.375}}]});
+  expect((await call('review_history')).structuredContent.history).toHaveLength(1);
+  expect((await call('review_references')).structuredContent.links.length).toBeGreaterThan(0);
+  expect((await call('review_explain',{confirmed:false})).isError).toBe(true);
+  expect((await call('review_translate',{confirmed:false})).isError).toBe(true);
+  expect(provider.mock.calls.filter(([endpoint])=>endpoint.endsWith('/chatgpt/stream'))).toHaveLength(0);
+  expect((await call('review_explain',{confirmed:true})).structuredContent).toMatchObject({explanation:'Room in context.',partial:false});
+  expect((await call('review_translate',{confirmed:true})).structuredContent.translation).toContain('whole room');
 });

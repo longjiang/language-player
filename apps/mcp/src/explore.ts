@@ -7,7 +7,8 @@ import type {
 } from '../../../packages/shared/src/types';
 import { parseSubsL2, findMatchLine } from '../../../packages/utils/src/subs-csv';
 import type { OwnerAdapter } from './owner-adapter';
-export async function tokens(api: OwnerAdapter, l2: string, context: string) {
+export type ExplorationTransport=Pick<OwnerAdapter,'analyze'|'examples'>;
+export async function tokens(api: ExplorationTransport, l2: string, context: string) {
   if (!context || context.length > 4000) throw Error();
   const result = await api.analyze<LemmatizeResponse>('/lemmatize-normalized', {
     text: context,
@@ -20,7 +21,7 @@ export async function tokens(api: OwnerAdapter, l2: string, context: string) {
     .filter((t) => t.lemmas.length);
 }
 export async function senses(
-  api: OwnerAdapter,
+  api: ExplorationTransport,
   l2: string,
   token: Awaited<ReturnType<typeof tokens>>[number],
 ) {
@@ -34,7 +35,7 @@ export async function senses(
   );
   const found = new Map<string, DictionaryEntry>();
   for (const term of terms)
-    for (const entry of Object.hasOwn(results, term) ? results[term] : []) {
+    for (const entry of Object.hasOwn(results, term) ? (results[term] ?? []) : []) {
       if (entry.id && entry.head) found.set(entry.id, entry);
     }
   return [...found.values()].slice(0, 20).map((e) => ({
@@ -47,7 +48,7 @@ export async function senses(
     pronunciation: e.pronunciation ?? null,
   }));
 }
-export async function inflect(api: OwnerAdapter, l2: string, lemma: string) {
+export async function inflect(api: ExplorationTransport, l2: string, lemma: string) {
   const routes: Record<string, string> = {
     ja: 'jpn',
     ko: 'kor',
@@ -82,7 +83,7 @@ export type Search = {
   sort: 'views' | 'date' | 'title';
 };
 export async function videos(
-  api: OwnerAdapter,
+  api: ExplorationTransport,
   l2: string,
   target: string,
   forms: string[],
@@ -143,7 +144,7 @@ export function references(term: string, l1: string, l2: string) {
 }
 export const sources = ['examples', 'collocations', 'thesaurus', 'mistakes'] as const;
 export async function corpus(
-  api: OwnerAdapter,
+  api: ExplorationTransport,
   l2: string,
   l1: string,
   word: string,
