@@ -54,10 +54,17 @@ export async function handlePublicReviewMcp(request: Request, upstream: string):
       method: 'POST', headers: { 'Content-Type': 'application/json', 'X-LP-MCP-Capability': token },
       body: JSON.stringify(data), cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(4000),
     });
+    if (data.kind === 'status' && [401, 403, 409].includes(response.status)) return { active: false };
     if (!response.ok) throw Error('Review relay unavailable');
     return response.json();
   };
-  try { if (!(await relay({ kind: 'status' })).active) return invalid(); } catch { return invalid(); }
+  try {
+    const status = await relay({ kind: 'status' });
+    if (status.active === false) return invalid();
+    if (status.active !== true) throw Error('Missing relay status');
+  } catch {
+    return new Response('Review temporarily unavailable', { status: 503, headers: { ...noStore, 'Retry-After': '2' } });
+  }
   const server = createPublicReviewServer(relay);
   const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
   try {

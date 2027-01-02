@@ -3,7 +3,7 @@
 import { webcrypto } from 'node:crypto';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
-import { ReviewAgentSettings, ReviewConnection } from './review-bridge';
+import { ReviewAgentSettings, ReviewConnection, retryReviewPoll } from './review-bridge';
 
 vi.mock('./review-pilot', () => ({ reviewPilot: true, reviewWritableFixture: false, publicReviewMcp: false }));
 vi.mock('@/hooks/use-t', () => ({ useT: () => (key: string) => key }));
@@ -22,6 +22,13 @@ class Peer {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+});
+it('only retries transient read failures within the active lease', () => {
+  expect(retryReviewPoll({ code: '503' }, 0, 8000)).toBe(500);
+  expect(retryReviewPoll({ code: 'NETWORK_ERROR' }, 1, 8000)).toBe(1500);
+  expect(retryReviewPoll({ code: '503' }, 2, 8000)).toBe(0);
+  expect(retryReviewPoll({ code: '502' }, 0, 250)).toBe(0);
+  for (const code of ['401','403','409','404']) expect(retryReviewPoll({code}, 0, 8000)).toBe(0);
 });
 function mount() {
   vi.stubGlobal('WebSocket', Peer);

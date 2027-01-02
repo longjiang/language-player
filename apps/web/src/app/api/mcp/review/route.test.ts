@@ -27,6 +27,13 @@ it('runs the actual stateless HTTP MCP protocol with an exact scoped relay capab
   expect((await rpc('tools/list', {}, false)).status).toBe(401);
   expect(relay).not.toHaveBeenCalled();
   expect((await rpc('tools/list', {}, true, 'x'.repeat(25000))).status).toBe(413);
+  relay.mockResolvedValueOnce(Response.json({}, { status: 503 }));
+  const outage = await rpc('tools/list', {});
+  expect(outage.status).toBe(503);
+  expect(outage.headers.get('WWW-Authenticate')).toBeNull();
+  expect(outage.headers.get('Retry-After')).toBe('2');
+  relay.mockRejectedValueOnce(new TypeError('offline'));
+  expect((await rpc('tools/list', {})).status).toBe(503);
   const init = await (await rpc('initialize', { protocolVersion: '2025-03-26', capabilities: {}, clientInfo: { name: 'fixture', version: '1' } })).json();
   expect(init.result.instructions).toContain('learner');
   const tools = await (await rpc('tools/list', {})).json();

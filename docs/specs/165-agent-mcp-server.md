@@ -891,3 +891,16 @@ between spoken numbers and the UI. Browser events verify the request
 lifecycle only. Acoustic quality, physical microphone and native devices
 were not tested. The separate agent disconnect policy passed isolated
 PostgreSQL and both accounts retained their boundaries. No production changes.
+
+### Transient relay failures
+
+Reported production pooler correction (GitLab master 19a4a77, deployed
+b4bcd0f). The release operator observed 12/12 status reads, invalid
+capability 409, inbound JWT 401 and three successful protocol sequences
+through pair and card read, without a rating. Local integration dccfca5
+passes the contaminated-context and two-account PostgreSQL checks.
+Do not redeploy it here. Map only explicit authorization failure at the
+status gate to a credential challenge. Temporary transport/server errors
+return 503 with a short delay. Retry only browser GET polls, at most twice,
+within the current session lifetime. No command resubmission, no heartbeat
+extension, no processing late poll results.

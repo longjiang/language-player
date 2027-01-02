@@ -424,6 +424,12 @@ type ReviewConnectionProps = {
   owner?: { id: string; l1: string; l2: string };
 };
 type HostedSetup = { sessionId: string; capability: string; expiresAt: number; allowWrites: boolean };
+export function retryReviewPoll(error: unknown, attempt: number, remaining: number) {
+  const code = (error as { code?: string } | null)?.code;
+  const delay = attempt === 0 ? 500 : 1500;
+  return attempt < 2 && remaining > delay && code &&
+    ['NETWORK_ERROR', '502', '503', '504'].includes(code) ? delay : 0;
+}
 type Poll = { connected: boolean; command: ReviewCommand | null; allowWrites: boolean };
 function HostedReviewConnection({ owner, expires, identity, attention, panels, state, act }: ReviewConnectionProps) {
   const latest = useRef({ state, act, identity, revision: '' });
@@ -486,6 +492,7 @@ function HostedReviewConnection({ owner, expires, identity, attention, panels, s
       const observe = reviewAttention(pause => notify.current(pause));
       const replay = { lastAck: null as ReviewResponse | null };
       let sequence = 0, connected = false, lastPlayer: unknown;
+      let failures = 0;
       function syncPlayer() {
         const player = panels.player?.state().video;
         if (player !== lastPlayer) latest.current.revision = crypto.randomUUID();
@@ -493,12 +500,25 @@ function HostedReviewConnection({ owner, expires, identity, attention, panels, s
       }
       const path = `/mcp/review/session/${encodeURIComponent(session.id)}`;
       while (active.current === session && Date.now() < session.expires) {
-        const poll = await apiClient.get<Poll>(path, { signal: controller.signal });
-        if (active.current !== session) return;
+        let poll: Poll;
+        try {
+          poll = await apiClient.get<Poll>(path, { signal: controller.signal, timeout: 5000 });
+          failures = 0;
+        } catch (error) {
+          if (active.current !== session || controller.signal.aborted) return;
+          const delay = retryReviewPoll(error, failures++, session.expires - Date.now());
+          if (!delay) throw error;
+          await new Promise(resolve => setTimeout(resolve, delay));
+          continue;
+        }
+        if (active.current !== session || controller.signal.aborted) return;
+        if (Date.now() >= session.expires) { stop('expired'); return; }
         if (poll.connected && !connected) {
           connected = true; setSetup(undefined); setStatus('✓');
           publishHostedReviewSession({ id: session.id, ownerId: verifiedOwner.id, l1: verifiedOwner.l1, l2: verifiedOwner.l2, connected: true, allowWrites: poll.allowWrites });
           await new Promise(resolve => setTimeout(resolve, 75));
+          if (active.current !== session || controller.signal.aborted) return;
+          if (Date.now() >= session.expires) { stop('expired'); return; }
         }
         const cmd = poll.command;
         if (cmd && connected) {
