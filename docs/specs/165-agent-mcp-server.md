@@ -65,6 +65,25 @@ separate release gates. Test this flow with disposable accounts before
 publishing. Never count background delivery or polling as study.
 
 
+#### Display playback and progress
+
+Return the stored level only for the authorized language and distinguish
+unknown from an assessment. Review continues to select previously studied
+due cards only. A visible attached web display uses the existing Review
+study surface with no entry or polling credit. A tabless conversation
+without trustworthy active-interval evidence reports unmeasured time.
+Never treat elapsed tool time as study or as a basis for scoring.
+
+Only a learner-requested subtitle result from the current card may reach
+the ordinary example player. Bind the selection to the returned video,
+subtitle boundaries and filter options. The display repeats the scoped
+provider lookup and verifies the match before opening the player. Reject
+changed or estimated cues. Opening never starts playback. Queue one short
+lived typed control for a currently attached display. Consume it at most
+once and distinguish queued delivery from observed playback, unavailable
+media and required local activation. Never replay controls on reconnect
+or after a card change. Display authority conveys no URL or tab control.
+
 ### Full parity is a release requirement
 
 Implement and expose the existing paired review capabilities in the unified server route, rather than silently dropping them in agent-only mode. In addition to all five review modes, exact history, safe rating/Undo/Skip and progress/study-time accounting, give agents the same contextual dictionary entry/sense selection, saved source and occurrences, candidate tokens, morphology and full supported inflection tables, video examples/subtitle search (filters, matched ranges, provenance), corpus examples (supported providers/collocations), curated external dictionary/search links, sentence translation and AI explanation. Use the same provider, entitlement, locale, saved contextual sense, and normal cost confirmation/limits; do not invent results, leak the answer to the learner early, silently choose another sense or send private sentences to an unapproved provider. Return structured results whether or not a display is attached. Media controls may use a capable agent/audio or optional UI client, with clear capability and playback status; do not pretend an agent can hear or render inaccessible media. Extend the same session model to video playback and reading/EPUB journeys, including the exact current cue/page, pause/explore/resume, and progress. Document any unavailable functionality explicitly before release; no claim of complete parity based solely on successful ratings.
@@ -76,6 +95,58 @@ Implement and expose the existing paired review capabilities in the unified serv
 - Test two separate opted-in fixture accounts, registered OAuth login and manual setup, grant refresh across expiry, revocation, cross-account access denial, scope and language switching, multiple displays and code replay. Test one agent across closed tabs, then pair a new signed-in display from settings while mid-question; confirm the exact UI route/current card, ordered choices and phase appear, UI/agent operations are consistent, detach/rejoin and continue via agent without loss. Test user-selected review policy and both directions of synchronization; no duplicate writes or unauthorized history changes.
 - Test sustained review in Recall, Choose, Spell, Scrabble and Mixed, actual contextual distractors and multilingual/Chinese visible-script handling, question regeneration/fallback, answered Undo, unrated Skip, exact receipt resolution, and next-ready hit/miss with a concurrent edit or reordered deck. Test a successful rating whose next-question generation fails and a lost response/replay; the history must contain exactly one valid record. Confirm authenticated production throughput and bounded prefetch costs. Test and record each dictionary/exploration tool against the same saved context as the website with both agent-only and synchronized UI. Use disposable accounts/decks for writes; never reset or duplicate live learner history.
 - Deliver a capability matrix showing what's implemented, deployed and verified through the actual agent-only and optional UI entry points, and identify all gaps. Release in safe compatible increments, keep the legacy path functional during migration, and do not call parity complete until the acceptance matrix passes.
+
+### Trusted tutor and optional display release candidate (local, 2027-01-02 UTC)
+
+This checkpoint supersedes the reveal-only restriction for the pinned tutor
+turn. Standalone legacy reads retain their concealment rules. No production
+deployment, paid provider call or personal review operation was part of this
+checkpoint. No experiment or paid comparison is scheduled.
+
+| Journey | Local evidence | Limits before a public parity claim |
+| --- | --- | --- |
+| Connect once | A fresh isolated Brave profile signed in through the normal login and Settings → Agents. The private one-use setup exchanged at the fixture issuer. All tabs closed before review. Each mode retained the identical current turn through credential rotation. The disposable backend also tested registered PKCE and scope restrictions. | A real external client must support the HTTP resource and secure exchange or the registered OAuth flow. No directory or general chat-client compatibility claim. Live refresh across actual expiry remains unverified. |
+| Teach | Start with \`study_status\` and \`get_tutor_card\`. The five modes returned source and task data. The shared prompt, definition validators, reading selection and deterministic tiles passed contextual Spanish, Chinese compound and Japanese mixed-kana checks. No separate validation tool. | A trusted agent decides sense, natural-language equivalence and meaningful distractors. A script supplied the displayed question. Independent agent quality, visible-script delivery and speech quality remain learner trials. No acoustic grading. |
+| Explore first | The closed-tab fixture used the unrevealed saved sentence, exact entry, inflection, history, token candidates, example clip, corpus and reference results before grading. Explanation and translation rejected missing consent and used isolated provider responses after confirmation. | Provider responses were fixtures. No live paid call or allowance verification. A form or lemma hit is only a candidate. The tutor must check contextual relevance. Saved data may be incomplete. Full advanced dictionary UI navigation on the attached display and automatic sense ranking are not verified. |
+| Save and recover | The single agent call preserved an equivalent answer and an overridden rating, returned the next private card and replayed the original receipt. Lost responses, failed continuation and supersession passed gateway checks. Independent concurrent database requests yielded one history row. Cancellation, answered Undo, a wrong response with an override and legacy generator fallback passed. | Existing write scope covers previously studied due cards. No new-card introduction or daily-limit expansion. Warm production latency and coexistence with concurrent legacy offline edits require separate checks. |
+| Attach | From Settings → Agents, enter the two-minute code returned by \`create_display_code\`. Brave opened the existing review route in display mode. Ordered choices survived reload. A browser answer changed the revision, feedback appeared, detach preserved access and rejoin restored the answered view. Undo restored the exact question and response. Another authenticated owner, replayed and expired joins failed. Grant revocation ended both channels. | Only the tutor turn synchronizes. Unpublished local questions and the separate legacy generator do not mirror automatically. One joined display per grant. The display polls while visible, expires after 30 minutes of inactivity and never rates independently. Native implementation and hardware tests are deferred. |
+| Examples | The display rechecked a bounded match and opened the normal example modal at 2.125–3.375 seconds. Play before activation stayed blocked. Closing worked. Shared filter and sort tests cover the five-hit bound and forms. | The fixture blocked external video. Live playback, audible boundary, seeking and replay still need a permitted real embed and manual activation. The five-hit bound applies even to paid accounts in this increment. No paid AI grouping. |
+| Progress and time | The isolated database checked an exact language level against another account and language. Review progress comes from the current FSRS state. A joined display registers the existing web review surface without entry credit. Fixture collection is disabled. | Tabless activity lacks reliable measured intervals and is explicitly unmeasured. No production ledger or cross-surface duration claim. |
+
+Local verification included 214 tests in 12 suites, seven workspace
+typechecks, four relay tests, 23 disposable database checkpoints, the
+isolated Brave journey in \`apps/mcp/scripts/study-tutor-brave.py\`, and an
+isolated production build (107 static pages). The build logged an unrelated
+grammar fetch failure with the fixture offline. Lint reported 15 warnings
+in the existing review page and no errors. Cold first login once raced
+session initialization. The browser test now waits for the initial session
+response. A second overlapping attempt observed the other fixture run's
+changed due order. The final sequential run used a fresh disposable
+database, passed, and made just one generator request on explicit fallback.
+
+#### Release handoff
+
+1. Compare the actual live release and current master with the isolated
+   branches. Preserve the existing receipt, refresh and pooler fixes and
+   the one-ahead and exploration prerequisites. The local backend lacked
+   the reported production and master commit objects. GitLab SSH signing
+   was unavailable during the comparison. Resolve this before publishing.
+2. Verify migration 009 and the app role. Apply the additive backend
+   migration \`202701020010_mcp_study_display.sql\` before changing Flask.
+   It adds one bounded nullable grant column and column-level update for
+   the existing backend role. No new public access or replacement RLS.
+   A previous backend ignores the unused column.
+3. Release the reviewed Flask routes and review store together, then the
+   matching web gateway and UI. Preserve registered client, resource,
+   redirect and issuer bindings. Keep the existing public Review transport.
+   Do not advertise unsupported clients. Never publish credential material.
+4. Smoke test using a disposable authorized grant. Check normal legacy
+   review, private tutor source, scope, display join and revocation before
+   a learner trial. Pause if receipt identity or owner isolation differs.
+   For rollback set the gateway environment variable
+   \`LP_MCP_AGENT_TUTOR=0\` to withdraw tutor tools, or restore the previous
+   web release and backend in that order. Retain receipts and the additive
+   column. Do not replay uncertain writes or reset history.
 
 ## Proposed first tools
 
