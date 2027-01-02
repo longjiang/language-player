@@ -625,3 +625,46 @@ enable all signed-in users only after the boundary and live health checks
 pass. No new paid service or billing commitment. Native answer-preserving
 Undo source is implemented and typechecked; native store release and native
 MCP receiver are separate.
+
+### Public transport release implementation and verification (2027-01-02 UTC)
+
+The hosted endpoint is `POST /api/mcp/review` using standard stateless
+Streamable HTTP with a bearer capability copied from Settings → Agents on
+the signed-in Review page. A compatible agent client must support a custom
+Authorization header; no OAuth-based connector is claimed. Keep the Review
+tab open. The one-tab connection expires after 30 minutes (or earlier login
+expiry); revocation and missing browser heartbeat reject further requests.
+Only previously reviewed cards are eligible for guarded MCP rating; regular
+review continues to support new cards. The user controls the agent's pacing,
+hints, exploration and automatic suggested ratings.
+
+The exact public Flask migration and production-shaped RLS were tested
+against a disposable PostgreSQL 17 database with two independent authenticated
+accounts. Cross-session browser reads/deletes and guarded deck access were
+rejected, agent capabilities could see only their own relay row and no
+saved-card rows, exact request replay returned only its own reply, revocation
+and expiration rejected access, and a stale browser heartbeat blocked
+the capability until the authenticated browser polled. The final migration
+was applied on the existing VPS with the public flag off (backend 12f733a);
+it was empty, RLS was enabled, and anon/authenticated direct table access
+was absent. Existing homepage returned 200 and the dark relay returned 404.
+
+A real isolated Brave browser exercised the mounted public UI, copied
+configuration, authenticated Flask relay and actual MCP HTTP tool transport:
+pairing, Choose answer with measured timing → Easy recommendation, confirmed
+rating → immediate next card, exact Undo → previous revealed answered card,
+and revoke → HTTP 401. No browser runtime errors or live learner writes.
+The existing 11 focused web tests and three relay protocol tests passed,
+as did all five targeted workspace typechecks. Production-mode webpack
+build passed; the local Turbopack check cannot resolve external symlinks in
+the isolated checkout, so the normal Netlify fresh-install build is the
+production bundler gate.
+
+Release: Netlify's `NEXT_PUBLIC_MCP_REVIEW_PUBLIC=1` enables the opt-in UI
+and hosted HTTP route; Flask `LP_MCP_REVIEW_PUBLIC=1` is the runtime kill
+switch. An explicit server-side web `LP_MCP_REVIEW_PUBLIC=0` can additionally
+disable the route. Expired/revoked ephemeral sessions are removed by the VPS
+maintenance job; the existing review receipt/history tables are untouched.
+Disable the Flask flag and reload to revoke all public access immediately,
+then revert the Netlify flag if the controls should be removed. No new
+external service, native MCP receiver, or native store release is included.
