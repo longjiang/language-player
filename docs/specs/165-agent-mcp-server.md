@@ -668,3 +668,11 @@ maintenance job; the existing review receipt/history tables are untouched.
 Disable the Flask flag and reload to revoke all public access immediately,
 then revert the Netlify flag if the controls should be removed. No new
 external service, native MCP receiver, or native store release is included.
+
+Before activating public access, the direct hosted runtime dependencies were
+updated to MCP TypeScript SDK 1.32.3 and Zod 4.6.7 to address the known SDK
+authorization/request-validation and Zod collection-validation advisories.
+Both exact local runtime copies were verified; web/MCP typechecks and the
+actual HTTP protocol regression (init, tools, scoped bearer, size cap,
+timed action, revoke) plus the existing web review regression passed.
+Unrelated existing dependencies were not broadly upgraded.

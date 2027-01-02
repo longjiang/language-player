@@ -6,10 +6,10 @@
   "dependencies": {
     "@langplayer/shared": "*",
     "@langplayer/utils": "*",
-    "@modelcontextprotocol/sdk": "1.29.0",
+    "@modelcontextprotocol/sdk": "1.32.3",
     "@netlify/blobs": "10.7.13",
     "ws": "8.21.1",
-    "zod": "3.25.76"
+    "zod": "4.6.7"
   },
   "scripts": {
     "typecheck": "tsc --noEmit --strict --skipLibCheck --target ES2022 --module ESNext --moduleResolution Bundler --allowImportingTsExtensions netlify/functions/mcp.ts src/*.ts"
