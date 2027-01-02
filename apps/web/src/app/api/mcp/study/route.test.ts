@@ -126,3 +126,12 @@ it.each(['ready','next-failed','superseded'] as const)('keeps a committed rating
   expect(second).toMatchObject({...receipt,nextOutcome:'superseded',nextAction:'get_review_card'});
   for(const kind of ['commit_rate','next_after_rating'])expect(upstream.mock.calls.filter(([,init])=>JSON.parse(String(init.body)).kind===kind)).toHaveLength(1);
 });
+
+
+it('distinguishes disallowed origins and transient status failures without widening access',async()=>{
+  const url='https://study.example/api/mcp/study';
+  const fetch=vi.fn(async()=>Response.json({}, {status:503}));vi.stubGlobal('fetch',fetch);
+  const call=(origin?:string)=>handleStudy(new Request(url,{method:'POST',headers:{Authorization:'Bearer '+'T'.repeat(43),'Content-Type':'application/json',Accept:'application/json, text/event-stream',...(origin?{Origin:origin}:{})},body:JSON.stringify({jsonrpc:'2.0',method:'tools/list',params:{},id:1})}),'https://api.example',url);
+  const blocked=await call('https://other.example');expect(blocked.status).toBe(403);expect(await blocked.json()).toMatchObject({error:'origin_not_allowed'});expect(fetch).not.toHaveBeenCalled();
+  const busy=await call();expect(busy.status).toBe(503);expect(busy.headers.get('Retry-After')).toBe('2');expect(await busy.json()).toMatchObject({error:'study_unavailable'});
+});

@@ -10,7 +10,7 @@ import { toSimplified, toTraditional } from '../../web/src/lib/chinese-script';
 export type TestSeed = { target:string; context?:string|null; l1:string; l2:string; entry?:Record<string,unknown>; forms:string[]; effectiveMode:Exclude<ReviewMode,'mixed'>; wordId:string; cardRevision:string; reps:number };
 type PublicTest = { task:string; testMode:string; question?:string; choices?:string[]; tiles?:Array<{id:number;char:string}>; maskedContext?:string|null; hint?:string; requiresVisibleScript?:boolean; questionIndex:number; questionCount:number };
 export type DetachedTest = { public:PublicTest; correctAnswer:string; total:number };
-export async function detachedTest(seed:TestSeed,index:number,regenerate:boolean,transport:SrsTestTransport):Promise<DetachedTest|null> {
+export async function detachedTest(seed:TestSeed,index:number,regenerate:boolean,transport:SrsTestTransport,prefetch=false):Promise<DetachedTest|null> {
   if(!seed.target||!seed.context)return null;
   const word={forms:seed.forms,context:{form:seed.target,text:seed.context}};
   // Same dictionary entry representation used by the web review helpers.
@@ -18,8 +18,9 @@ export async function detachedTest(seed:TestSeed,index:number,regenerate:boolean
   const mode=seed.effectiveMode;
   if(mode==='choose'){
     const kinds=getTestKinds(seed.l2,seed.target),kind=kinds[index];if(!kind)return null;
+    if(prefetch&&kind==='pronunciation'&&!pronunciationReadingOf(entry,seed.l2))return null;
     const manager=new SrsTestManager(transport);
-    const result=await manager.requestTest({cardKey:`${seed.l2}:${seed.l1}:${seed.wordId}:${seed.cardRevision}`,priority:regenerate?'user':'current',input:{
+    const result=await manager.requestTest({cardKey:`${seed.l2}:${seed.l1}:${seed.wordId}:${seed.cardRevision}`,priority:prefetch?'prefetch':regenerate?'user':'current',input:{
       kind,wordForm:kind==='pronunciation'?pronunciationTargetOf(word,seed.target,entry):seed.target,
       context:seed.context,l1Code:seed.l1,l2Code:seed.l2,regenerate,
       pronunciation:kind==='pronunciation'?pronunciationReadingOf(entry,seed.l2):undefined,

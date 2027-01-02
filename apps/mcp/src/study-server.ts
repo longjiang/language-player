@@ -1,23 +1,23 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
 import { z } from 'zod/v4';
-import { fsrs } from '@langplayer/utils';
+import { fsrs, getTestKinds, nextReviewPrefetchKind, type SrsTestTransport, type TestQuestionKind } from '@langplayer/utils';
 import type { SrsFields } from '@langplayer/shared';
 import { detachedTest, gradeDetached } from './detached-test';
 
 const noStore = { 'Cache-Control': 'private, no-store' };
 const unavailable = () =>
-  new Response('Study temporarily unavailable', { status: 503, headers: noStore });
+  Response.json({error:'study_unavailable',message:'Study temporarily unavailable. Retry a read; resolve any uncertain rating with its original operation ID.'}, { status: 503, headers: {...noStore,'Retry-After':'2'} });
 const output = (data: Record<string, unknown>) => ({
   content: [{ type: 'text' as const, text: JSON.stringify(data) }],
   structuredContent: data,
 });
 
 /** Stateless resource. Never accept a login JWT, page capability or an owner ID as authority. */
-export async function handleStudy(request: Request, upstream: string, resource: string) {
+export async function handleStudy(request: Request, upstream: string, resource: string, scheduleBackground?: (task:()=>Promise<void>)=>void) {
   const origin = new URL(resource).origin;
   if (request.headers.has('origin') && request.headers.get('origin') !== origin)
-    return new Response(null, { status: 403, headers: noStore });
+    return Response.json({error:'origin_not_allowed',message:'This browser origin is not authorized. Use the configured trusted MCP client transport; do not forward credentials to another origin.'}, { status: 403, headers: noStore });
   const denied = () =>
     new Response(null, {
       status: 401,
@@ -104,17 +104,38 @@ export async function handleStudy(request: Request, upstream: string, resource: 
     { description: 'Read authorized languages, expiry, scopes and capabilities.', inputSchema: {} },
     () => execute({ kind: 'status' }),
   );
+    const questionTransport:SrsTestTransport={async generate(prompt,options){
+      const r=await fetch(upstream.replace(/\/$/, '')+'/chatgpt',{method:'POST',headers:{'Content-Type':'application/json','X-LP-Surface':'review','X-LP-Demand':options.demand??'visible',...(options.cache?{}:{'Cache-Control':'no-cache',Pragma:'no-cache'})},body:JSON.stringify({prompt,cache:options.cache,max_tokens:500}),cache:'no-store',signal:AbortSignal.timeout(10000)});
+      if(!r.ok)throw Error('question unavailable');return String((await r.json()).response??'');
+    }};
+    function queuePrefetch(card:Record<string,unknown>){
+      if(!scheduleBackground||card.phase!=='test'||card.questionStatus!=='ready'||card.testMode!=='choose'||card.position!==0||typeof card.questionId!=='string'||typeof card.questionCount!=='number'||card.questionIndex!==card.questionCount-1)return;
+      const questionId=card.questionId;
+      try { scheduleBackground(async()=>{
+        try {
+          const r=await read({kind:'prefetch_prepare',questionId});if(!r.ok)return;
+          const claim=await r.json();if(claim.outcome!=='prepare')return;
+          // Same one-ahead browser policy; the backend also verifies the exact
+          // active final question and candidate at the moment of reservation.
+          const kinds:TestQuestionKind[]=card.questionCount===2?['pronunciation','definition']:['definition'];
+          const candidateKinds=getTestKinds(claim.seed.l2,claim.seed.target??'');
+          const kind=nextReviewPrefetchKind({active:true,intent:true,rated:false,currentMode:'choose',nextMode:claim.seed.effectiveMode,currentKinds:kinds,nextKinds:candidateKinds,slots:kinds.map(kind=>({kind,status:'ready'}))});
+          let test=null;
+          if(kind)try{test=await detachedTest(claim.seed,0,false,questionTransport,true);}catch{/* no fabricated fallback */}
+          await read({kind:'prefetch_publish',prefetchId:claim.prefetchId,test});
+        } catch {/* A missed prefetch never fails the current question or rating. */}
+      }); } catch {/* Host without a guaranteed post-response lifetime: no speculative work. */}
+    }
     const startTest=async ({position,revision,regenerate}: {position:number;revision:string;regenerate:boolean}, afterRatingOperationId?:string)=>{
       const binding=afterRatingOperationId?{afterRatingOperationId}:{};
       try {
         const prepared=await read({kind:'test_prepare',position,revision,regenerate,...binding});if(!prepared.ok)return {...output({outcome:'stale_or_unavailable',nextAction:'get_review_card'}),isError:true as const};
-        const state=await prepared.json();if(state.outcome!=='prepare')return output(state);
+        const state=await prepared.json();if(state.outcome!=='prepare'){queuePrefetch(state);return output(state);}
         let test=null;
-        try { test=await detachedTest(state.seed,state.index,state.regenerate,{async generate(prompt,options){
-          const r=await fetch(upstream.replace(/\/$/,'')+'/chatgpt',{method:'POST',headers:{'Content-Type':'application/json','X-LP-Surface':'review','X-LP-Demand':options.demand??'visible',...(options.cache?{}:{'Cache-Control':'no-cache',Pragma:'no-cache'})},body:JSON.stringify({prompt,cache:options.cache,max_tokens:500}),cache:'no-store',signal:AbortSignal.timeout(10000)});
-          if(!r.ok)throw Error('question unavailable');return String((await r.json()).response??'');
-        }}); } catch { /* Honest explicit fallback, no fabricated distractors. */ }
-        return execute({kind:'test_publish',position,revision,questionId:state.questionId,test,...binding});
+        try { test=await detachedTest(state.seed,state.index,state.regenerate,questionTransport); } catch { /* Honest explicit fallback, no fabricated distractors. */ }
+        const published=await execute({kind:'test_publish',position,revision,questionId:state.questionId,test,...binding});
+        if('structuredContent' in published)queuePrefetch(published.structuredContent);
+        return published;
       } catch {return {...output({outcome:'question_unavailable',nextAction:'get_review_card'}),isError:true as const};}
     };
   if (scopes.includes('review.read')) {
@@ -190,10 +211,17 @@ export async function handleStudy(request: Request, upstream: string, resource: 
         if(!r.ok) return output({...receipt,nextOutcome:r.status===409?'superseded':'unavailable',nextAction:'get_review_card'});
         const next=await r.json();
         if(next.phase==='front'&&next.effectiveMode!=='recall'&&typeof next.revision==='string') {
-          const started=await startTest({position:0,revision:next.revision,regenerate:false},args.operationId);
+          let started=await startTest({position:0,revision:next.revision,regenerate:false},args.operationId);
+          // Join a reserved in-flight prefetch briefly; never regenerate it in
+          // parallel or make a confirmed rating contingent on the result.
+          for(let attempt=0;attempt<3&&'structuredContent' in started&&started.structuredContent.nextAction==='start_test'&&started.structuredContent.phase==='loading';attempt++){
+            await new Promise(resolve=>setTimeout(resolve,350));
+            started=await startTest({position:0,revision:next.revision,regenerate:false},args.operationId);
+          }
           if(('isError' in started && started.isError)||!('structuredContent' in started)) return output({...receipt,nextOutcome:'unavailable',nextAction:'get_review_card'});
           return output({...receipt,nextOutcome:'current',nextCard:started.structuredContent});
         }
+        queuePrefetch(next);
         return output({...receipt,nextOutcome:'current',nextCard:next});
       } catch { return output({...receipt,nextOutcome:'unavailable',nextAction:'get_review_card'}); }
     }
