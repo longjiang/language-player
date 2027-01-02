@@ -32,6 +32,10 @@ it('runs the actual stateless HTTP MCP protocol with an exact scoped relay capab
   expect(outage.status).toBe(503);
   expect(outage.headers.get('WWW-Authenticate')).toBeNull();
   expect(outage.headers.get('Retry-After')).toBe('2');
+  relay.mockResolvedValueOnce(Response.json({code:'browser_offline'},{status:503}));
+  const heartbeat=await rpc('tools/list',{});expect(heartbeat.status).toBe(503);expect((await heartbeat.json()).error).toBe('browser_offline');expect(heartbeat.headers.get('WWW-Authenticate')).toBeNull();
+  relay.mockResolvedValueOnce(Response.json({code:'expired'},{status:409}));
+  const expired=await rpc('tools/list',{});expect(expired.status).toBe(401);expect((await expired.json()).error).toBe('expired');
   relay.mockRejectedValueOnce(new TypeError('offline'));
   expect((await rpc('tools/list', {})).status).toBe(503);
   const init = await (await rpc('initialize', { protocolVersion: '2025-03-26', capabilities: {}, clientInfo: { name: 'fixture', version: '1' } })).json();

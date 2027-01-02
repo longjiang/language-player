@@ -1050,3 +1050,21 @@ rejected by strengthening the shared validator; actual regeneration
 returned distinct contextual distractors. Follow-up aguantar returned
 put up with. Seven actual normal-service requests took ~0.7–1.7s each;
 no test ratings or saved-word mutations were made on the owner's deck.
+
+Detached `skip_card` excludes the selected due card in this grant's review
+session only; no rating, history or schedule change. `restore_skipped` puts
+these words back after explicit learner direction. `undo_rating` takes the
+last exact committed rating ID and a separate operation UUID; `resolve_undo`
+settles an uncertain operation without applying another undo. The same owner
+lock restores the actual scheduling state and a saved answered presentation,
+including after other cards are inspected, if the card remains unchanged.
+The closed-tab disposable Brave test verified rating, resolve, Undo,
+revealed card restore, unrated skip, restored skip, renewed rating, advance,
+and revoke; no real learner data changed.
+
+For optional paired browser use, the exact opaque digest may call a
+status-only diagnostic (public roles cannot execute it). A valid session
+with a stale browser heartbeat returns `browser_offline`/503 rather than an
+authentication challenge. Expired, revoked, and invalid credentials remain
+401 and expose no card data. The status function returns only state and
+write capability; the original data RLS and 30s browser heartbeat remain.

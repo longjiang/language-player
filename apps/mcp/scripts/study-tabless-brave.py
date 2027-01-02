@@ -34,9 +34,18 @@ with sync_playwright() as p:
             if i==1:
                 closed=decision(card,reveal);assert tool('resolve_rating',**closed)['outcome']=='never_applied';assert tool('rate_card',**closed)['outcome']=='never_applied'
         args=decision(card,reveal);result=tool('rate_card',**args);assert result['outcome']=='committed';assert tool('rate_card',**args)==result;assert tool('resolve_rating',**args)==result
+        if i==0:
+            undo=dict(operationId=str(uuid.uuid4()),ratingOperationId=args['operationId'])
+            undone=tool('undo_rating',**undo);assert undone['outcome']=='committed'
+            assert tool('resolve_undo',**undo)['receipt']==undone['receipt']
+            back=tool('get_review_card',position=0);assert back['phase']=='revealed' and back['wordId']==card['wordId']
+            skip=tool('skip_card',position=0,revision=back['revision'],confirmed=True);assert skip['outcome']=='skipped_unrated'
+            assert tool('get_review_card',position=0)['wordId']!=card['wordId']
+            assert tool('restore_skipped',confirmed=True)['outcome']=='restored_to_session'
+            front=tool('get_review_card',position=0);reveal=tool('reveal_card',position=0,revision=front['revision']);assert tool('rate_card',**decision(front,reveal))['outcome']=='committed'
         assert len(ctx.pages)==0
     assert tool('recall_card',position=0)['phase']=='complete'
-    print('PASS one-time UI setup, all tabs closed, refresh preserves reveal, three ratings, exact replay, terminal closure, advance and complete',flush=True)
+    print('PASS one-time UI setup, all tabs closed, refresh preserves reveal, three ratings, exact replay, terminal closure, Undo and unrated skip/restore, advance and complete',flush=True)
     print('HTTP seconds',json.dumps({name:{'n':len(ts),'p50':round(statistics.median(ts),3),'p95':round(sorted(ts)[max(0,__import__('math').ceil(len(ts)*.95)-1)],3)} for name,ts in elapsed.items()}),flush=True)
     page=ctx.new_page();page.goto(WEB+'/en/es/settings/agents');revokes=page.get_by_role('button',name='Revoke access');revokes.first.wait_for();count=revokes.count();revokes.first.click();expect(revokes).to_have_count(count-1)
     assert client.post(RESOURCE,json=dict(jsonrpc='2.0',id=1,method='tools/list',params={}),headers=headers,timeout=20).status_code==401
