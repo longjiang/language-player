@@ -52,6 +52,7 @@ it('challenges for the detached resource and discovers only granted tools withou
     'review_translate',
     'review_explain',
     'review_references',
+    'get_tutor_card',
     'get_review_card',
     'set_review_mode',
     'start_test',

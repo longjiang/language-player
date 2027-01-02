@@ -755,12 +755,12 @@ export function shuffleTestChoices<T>(choices: readonly T[], random: () => numbe
   return result;
 }
 
-export function shuffleScrabbleBlocks(answer: string): ScrabbleBlock[] {
+export function shuffleScrabbleBlocks(answer: string, random: () => number = Math.random): ScrabbleBlock[] {
   const chars = Array.from(answer);
   const blocks = chars.map((char, id) => ({ char, id }));
   // Fisher–Yates in place.
   for (let i = blocks.length - 1; i > 0; i -= 1) {
-    const j = Math.floor(Math.random() * (i + 1));
+    const j = Math.floor(random() * (i + 1));
     const tmp = blocks[i]!;
     blocks[i] = blocks[j]!;
     blocks[j] = tmp;
@@ -1231,6 +1231,7 @@ export function selectPronunciationConfounders(
  * length of the next-longest option — a very strong length cue. Legitimate
  * length variation passes. Returns a human-readable reason when invalid.
  */
+export const DEFINITION_LENGTH_LEAK_RATIO = 1.5;
 export function validateSrsDefinitionChoices(question: {
   correctAnswer: string;
   choices: string[];
@@ -1250,7 +1251,7 @@ export function validateSrsDefinitionChoices(question: {
   const max = sortedDesc[0] ?? 0;
   const isUniqueLongest = lengths.filter((l) => l === max).length === 1 && correctLen === max;
   const secondLongest = sortedDesc[1] ?? 0;
-  if (isUniqueLongest && max >= 1.5 * secondLongest) {
+  if (isUniqueLongest && max >= DEFINITION_LENGTH_LEAK_RATIO * secondLongest) {
     return `correct answer is the clearly longest option (${correctLen} chars vs next-longest ${secondLongest}) — answer length predicts it`;
   }
   return null;

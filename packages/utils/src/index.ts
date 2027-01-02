@@ -192,6 +192,7 @@ export {
   normalizeTestChoice,
   parseSrsQuestionResponse,
   isObviousPronunciationWrong,
+  DEFINITION_LENGTH_LEAK_RATIO,
   validateSrsDefinitionChoices,
   validateSrsPronunciationChoices,
   surfaceFormOf,

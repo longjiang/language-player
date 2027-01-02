@@ -29,7 +29,14 @@ export async function detachedTest(seed:TestSeed,index:number,regenerate:boolean
     const q=result.question;
     return {public:{task:kind,testMode:'choose',question:q.prompt,choices:q.choices,requiresVisibleScript:kind==='pronunciation',questionIndex:index,questionCount:kinds.length},correctAnswer:q.correctAnswer,total:kinds.length};
   }
-  if(mode!=='spell'&&mode!=='scrabble')return null;
+  return spellingTask(seed,index);
+}
+
+export function spellingTask(seed:TestSeed,index:number,random?:()=>number):DetachedTest|null {
+  const mode=seed.effectiveMode;
+  if(!seed.target||!seed.context||(mode!=='spell'&&mode!=='scrabble'))return null;
+  const word={forms:seed.forms,context:{form:seed.target,text:seed.context}};
+  const entry=seed.entry as NonNullable<Parameters<typeof pronunciationReadingOf>[0]> | undefined;
   if(index!==0)return null;
   const spelling=spellBlankText(seed.context,word,seed.target,entry,seed.l2);
   if(!spelling||!seed.context.includes(spelling))return null;
@@ -39,7 +46,7 @@ export async function detachedTest(seed:TestSeed,index:number,regenerate:boolean
   const maskedContext=seed.context.split(spelling).join('_____');
   const defs=Array.isArray(seed.entry?.definitions)?seed.entry.definitions.filter((v):v is string=>typeof v==='string').join('; '):'';
   const hint=defs && !defs.toLowerCase().includes(spelling.toLowerCase())?defs.slice(0,500):undefined;
-  return {public:{task:actual,testMode:actual,maskedContext,hint,...(actual==='scrabble'?{tiles:shuffleScrabbleBlocks(correctAnswer)}:{}),questionIndex:0,questionCount:1},correctAnswer,total:1};
+  return {public:{task:actual,testMode:actual,maskedContext,hint,...(actual==='scrabble'?{tiles:shuffleScrabbleBlocks(correctAnswer,random)}:{}),questionIndex:0,questionCount:1},correctAnswer,total:1};
 }
 async function variants(text:string,l2:string){
   const base=l2.split('-')[0];if(base==='zh'||base==='yue')return [...new Set([text,await toSimplified(text),await toTraditional(text)])];return scriptVariants(text,l2);
