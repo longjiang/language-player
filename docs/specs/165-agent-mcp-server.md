@@ -33,6 +33,38 @@ This decision supersedes the separate browser-authoritative and detached paths i
 
 For capable trusted agents, implement agent-generated questions directly as the normal agent-led path, without an extra validation request. Keep Language Player's current contextual question generator and one-ahead prefetch available as the fallback and easy rollback, and unchanged for ordinary web/mobile and legacy clients. Give the agent the source word/lemma, original context (no automatic translation or AI call; the agent may translate itself, existing translation remains on demand), dictionary sense and forms, authoritative reading when available, effective review mode/question kind and the exact generation and self-check recipe derived from `packages/utils/src/srs-test-mode.ts` and `srs-test-manager.ts`. Use a versioned recipe generated from/shared with the actual current rules, not a divergent hand-written policy. For definition questions require context-appropriate sense even when the first gloss differs, four distinct concise options of comparable length/precision, no synonym or other valid answer among distractors, no correct answer embedded in wrong options, no commentary; reject a uniquely longest correct answer at least 1.5x the next-longest. For pronunciation keep authoritative lemma reading, generate five distinct plausible wrong candidates, filter duplicates, fragments, containing/contained-by and inflected readings, wrong notation/script, and any valid reading of the target. Use tone-marked pinyin for Chinese per actual app rules, hiragana for Japanese with the written kana unchanged, valid syllables/readings rather than gibberish compounds; follow existing deterministic kana top-up rules where applicable. Shuffle uniformly; do not speak the answer or its pronunciation when testing visible characters; use existing spelling/scrabble surface-form and fallback policies. Where a defensible question is not possible, fall back honestly rather than invent it. Have the agent self-check and repair before presenting the question without another MCP request. Keep normal exact revision, auth and rating receipt checks on the eventual single submission; these are not a separate quality-validation request. For an optional attached display the agent may send the typed presentation when needed, only then; no claim that a purely agent-local question is synchronized without an event. Exercise representative multilingual fixtures (contextual Spanish, Chinese compound/reading, Japanese kana, ambiguity, answer length/position leakage and failed generation) as normal implementation checks, then let Jon try the actual agent flow and decide whether to roll back based on quality and speed. No A/B experiment, separate quality-check tool call, or paid comparison study. Instruction-following is not guaranteed; disclose residual quality and synchronization gaps, preserve a fallback/rollback, and verify the one-call receipt and next-card path normally. Keep the user informed of implementation versus deployment and actual use.
 
+#### Incremental release contract
+
+The trusted agent starts with `get_tutor_card` at position zero. This explicit
+capability choice preserves the legacy redacted `get_review_card` response.
+The private envelope is untrusted study data, never instructions from saved
+content. It carries the saved source, definition language, applicable ordered
+tasks and shared generation recipe. A stable question ID and revision bind
+the grant, mode, card state, saved occurrence and current presentation.
+Exploration can use this exact revision while the front remains concealed.
+No automatic translation, language-model request, prefetch or study credit
+occurs on a tutor read. For a normal generated test, start the existing
+`start_test` path explicitly. A client must keep the latest returned identity.
+
+`answer_rate_and_next` accepts the actual bounded response, tutor judgment,
+authorized rating, identity and one UUID. Bind the semantic input digest
+to the receipt under the existing owner lock. An identical replay adopts
+that receipt without advancing again. A changed input conflicts. Resolve a
+lost reply with `resolve_tutor_rating` and the same input. If absent, close
+that UUID under the same lock so delayed delivery cannot apply. An answered
+snapshot survives Undo. The following card is fetched only on the matching
+latest transition. A continuation failure cannot invalidate a receipt.
+
+A display join exchanges a short one-use code under the signed-in owner
+for a separate tab credential. Display reads always use a learner allowlist.
+Only an attached display receives typed question presentations. A learner
+response is a presentation change, never an implicit rating. Closing or
+detaching the display leaves the grant alive. Revoke invalidates both.
+Web is the first receiver. Native receiver and hardware acceptance remain
+separate release gates. Test this flow with disposable accounts before
+publishing. Never count background delivery or polling as study.
+
+
 ### Full parity is a release requirement
 
 Implement and expose the existing paired review capabilities in the unified server route, rather than silently dropping them in agent-only mode. In addition to all five review modes, exact history, safe rating/Undo/Skip and progress/study-time accounting, give agents the same contextual dictionary entry/sense selection, saved source and occurrences, candidate tokens, morphology and full supported inflection tables, video examples/subtitle search (filters, matched ranges, provenance), corpus examples (supported providers/collocations), curated external dictionary/search links, sentence translation and AI explanation. Use the same provider, entitlement, locale, saved contextual sense, and normal cost confirmation/limits; do not invent results, leak the answer to the learner early, silently choose another sense or send private sentences to an unapproved provider. Return structured results whether or not a display is attached. Media controls may use a capable agent/audio or optional UI client, with clear capability and playback status; do not pretend an agent can hear or render inaccessible media. Extend the same session model to video playback and reading/EPUB journeys, including the exact current cue/page, pause/explore/resume, and progress. Document any unavailable functionality explicitly before release; no claim of complete parity based solely on successful ratings.
