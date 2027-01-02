@@ -332,15 +332,15 @@ export default function ReviewPage() {
    *  question. */
   const testSessionStartRef = useRef(0);
 
-  const changeReviewMode = useCallback((mode: ReviewMode) => {
+  const changeReviewMode = useCallback((mode: ReviewMode, persist = true) => {
     if (guard.busy || guard.pending) return;
     testRequestVersionRef.current += 1;
     setReviewMode(mode);
     setSuggestedRating(null);
     if (reviewPilot) { setPilotTab('word'); setTestQuestionIndex(0); setTestAnswered(false); setTestScores([]); }
     try {
-      if (!reviewPilot) window.localStorage.setItem('lp:srs-review-mode', mode);
-      else if (ownerModeStorageKeyRef.current) window.localStorage.setItem(ownerModeStorageKeyRef.current, mode);
+      if (persist && !reviewPilot) window.localStorage.setItem('lp:srs-review-mode', mode);
+      else if (persist && ownerModeStorageKeyRef.current) window.localStorage.setItem(ownerModeStorageKeyRef.current, mode);
     } catch {
       // Preference only — the mode still applies for this session.
     }
@@ -2209,7 +2209,7 @@ export default function ReviewPage() {
   const nextPractice = () => {
     if (!reviewPilot || !showDefinition || panels.player || panels.popup) return false;
     setProjection(null);
-    changeReviewMode(reviewMode);
+    changeReviewMode(reviewMode, false);
     if (currentIndex + 1 >= cards.length) setPracticeDone(true);
     else setCurrentIndex(currentIndex + 1);
     return true;
@@ -2249,7 +2249,7 @@ export default function ReviewPage() {
         // Same as ordinary review: only a confirmed receipt advances.
         // The guarded turn remains available for Undo on the next card.
         pendingAnswerRestore.current = null;
-        changeReviewMode(reviewMode);
+        changeReviewMode(reviewMode, false);
         if (turn.index + 1 >= cards.length) setPracticeDone(true);
         else setCurrentIndex(turn.index + 1);
         toast(nextReviewLabelFor(receipt.state), {
