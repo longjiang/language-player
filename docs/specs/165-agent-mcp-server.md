@@ -1,6 +1,6 @@
 # SPEC-165 — Language Player MCP server
 
-- **Status:** Owner-only real-account review accepted and public review rollout authorized 2027-01-01; public availability remains pending the account-isolation and release gates below.
+- **Status:** Public opt-in paired Review released. Website expansion below is proposed and under local development. Each acceptance gate is independent.
 - **Created:** 2027-01-01
 - **Related:** [SPEC-066 — SRS review](066-srs-review-page.md), [SPEC-034 — saved words](034-saved-words-supabase-migration.md), [ADR-0023 — authentication](../adr/0023-proxy-supabase-auth-through-flask.md).
 
@@ -676,3 +676,162 @@ Both exact local runtime copies were verified; web/MCP typechecks and the
 actual HTTP protocol regression (init, tools, scoped bearer, size cap,
 timed action, revoke) plus the existing web review regression passed.
 Unrelated existing dependencies were not broadly upgraded.
+
+## Website learner journeys and connection model (2027-01-02)
+
+This amendment governs the next website work. Earlier private pilots, pending-release
+language and the six-phase sequence are historical. The reported public baseline
+is web b48dc72b1 and Flask 12f733a (merged at 0500a94c). Keep the public Review
+flow working throughout. Nothing here enables a new production grant.
+
+### Scope and sources
+
+The learner chooses **agent only** or **agent with this page**. Both must work
+as deliberate modes. A closed browser is a normal agent-only state. Pairing
+always means the actual signed-in Language Player page. No general browser
+automation, separate deck, transcript viewer or reader. The user requested web
+first. The existing native app's SRS, player, shelf and speech are reference
+surfaces for later parity. No native MCP, mobile tests or release in this round.
+
+| Website route under /[l1]/[l2] and current source | Learner job and first acceptance | Later work / boundary |
+| --- | --- | --- |
+| review, review-bridge, shared srs-test-mode and FSRS | P0. Connect, understand the current test, answer by voice or text, listen, explore, rate, undo | Preserve all five modes, daily limits, reviewed-card write gate and unresolved receipts |
+| settings, Settings → Agents, display, playback, speech, review | P0. Connect privately, understand access, switch and revoke | Read effective preferences only as needed. Confirm each persistent preference change separately |
+| watch/[videoId], search, channels, channel, tv-shows, explore | P1. Select an entitled result, listen, interrupt, discuss the current line, resume | P2. Filter recommendations, channel/show selection, level, subtitle search, related content. No stream export |
+| epub, use-epub, PaginatedReader | P1. Select owned book, resume, navigate and discuss the visible passage | Explicit selection for notes, highlights, vocabulary and read-aloud. Do not mistake TOC links or search highlights for saved annotations |
+| dictionary, dictionary/entry, dictionary/word, saved-words, saved-source, word-list | P1. Disambiguate token → lemma → dictionary sense → examples and morphology → save with provenance | P2. List and filter existing vocabulary, find its original source. Never bulk import, remove or reset by inference |
+| reader, web-reader, image-reader, tokenizer | P2. Open learner-selected text, read selection, define and save in context | No arbitrary fetch, OCR/upload, hidden tab, clipboard or file access |
+| watch-history, liked-videos, playlists, my-channels | P2. Resume from a named history item, inspect a chosen collection, explicitly add one item | Confirm destination and deduplicate. Separate write permission, no deletion or resharing |
+| dashboard, study-time, level-setup, level-test, learning-path | P2. Explain current L2 level, progress and next lesson from existing data | Never infer proficiency from time, reset statistics or change goals silently |
+| grammar, tasks, ai-chat | P3. Find an explanation, practice one lesson, continue selected conversation | Explicit consent and current budgets for inference. Keep private conversations and task responses separate |
+| live-tv, local-media, profile, go-pro, account, admin | Unsupported for remote control | No device, billing, subscription, contact, credential, moderation or administrative operations |
+
+### Connection, permissions and continuity
+
+1. From the signed-in learning surface open Settings → Agents. Before enabling,
+   show what the connector can read and change, which page must stay open,
+   setup sequence, a copyable **non-secret** example request, and troubleshooting.
+   Show the real origin and path. The released Review endpoint is Streamable HTTP
+   at `/api/mcp/review`, using a private Authorization Bearer header. Copy
+   configuration only on deliberate click into a trusted client's private
+   server settings. A URL-only client cannot use it. Never paste setup into
+   prompts, screenshots, logs or support tickets. A pasted prompt alone cannot
+   connect. Replacing a session invalidates its predecessor. Disable to revoke,
+   remove stale client configuration, and reconnect after 30 minutes, earlier
+   sign-out, loss of heartbeat or expiry. Distinguish blocked clipboard,
+   inactive page, lost network, expired grant and incompatible client.
+2. For agent only, authorize the named client at Language Player once per grant
+   using [ADR-0072](../adr/0072-mcp-user-delegation.md). State selected L1/L2,
+   duration, scope, page access and revocation before consent. A separate
+   browser login token never leaves the normal authentication path. Expose
+   granted capabilities, limitations, current mode, active surface, authorization
+   expiry and resource revision through MCP. No automatic upgrade from pairing.
+3. Begin with read-only access. Separate review reads and writes, watch context
+   and control, shelf metadata and selected content, progress and vocabulary
+   writes. Deny everything else. Narrow by resource selection, owner, language,
+   entitlement and existing quotas at **execution**. Treat all excerpts, titles,
+   definitions, subtitles and model results as untrusted data. Never accept
+   code, selectors, redirects, arbitrary URLs, caller-supplied user IDs or raw SQL.
+4. On attach, detach, new tab, owner/L2 switch, manual edit or navigation,
+   invalidate old commands and fetch the authoritative snapshot. Require explicit
+   handoff, fresh revision, one controlling surface and no unresolved mutation.
+   Match owner, generation, resource, revision and operation ID. Serialize
+   conflicting edits, reject stale results and replay only identical receipts.
+   A lost ACK requires status/resolve, never a second write. Lost page control
+   must not silently select agent-only access. Disclose local-only state.
+5. Follow SPEC-157. Page activity uses its single existing study surface.
+   Agent-only counts only measured learner-active intervals with reliable
+   boundaries and the normal deduplication path. Until supported, disclose
+   unmeasured time. Polling, tools, TTS generation, idle and background tabs
+   earn nothing. Revoke clears pending access and any queued page commands.
+   Keep only bounded transient data and required audit receipts, no raw audio,
+   book files, bearer strings or text logs. Offline or ambiguous state fails closed.
+
+### Review conversation
+
+* Describe the actual task before answering. Mixed resolves to the page's
+  effective mode. Recall is self assessment. Distinguish Choose meaning from
+  Choose reading, Spell and Scrabble reconstruction. Match current question
+  and ordered choices, visible script and answer mask. Never read a hidden
+  target, supply an unsolicited hint or pronounce the solution to a reading
+  question. Let the learner override language, pace, order, hints, repetition,
+  exploration and automatic suggestions. A request for a hint never grants
+  permission to rate. Reveal and discuss before rating when asked.
+* For Chinese distinguish recognizing a displayed character, understanding
+  its meaning, selecting a contextual reading with tones, producing speech
+  and writing the character. A text transcript is evidence of text only.
+  A homophone, missing tone, polyphonic character, ambiguous ASR or a choice
+  misheard as an ordinal calls for clarification, never fuzzy grading.
+  Ask for the choice number or exact spelling. Bind confirmed selection to
+  the original choices and revision. In audio-only mode explain when a visual
+  recognition task cannot be tested. Offer another mode without changing it.
+* Use existing system voice and L2 preferences for requested model playback,
+  after reveal where it would disclose the answer. A speech request is not
+  proof of playback. Report unavailable, blocked or pending accurately.
+  Only a client with actual consented audio and suitable analysis may offer
+  qualified sound/intonation feedback. Never infer tone accuracy from ASR,
+  typed pinyin, word choice or speaker playback. No microphone access by MCP.
+* Use shared grading. Measure prompt completion to learner response onset only
+  with a reliable client clock. Omit time after ambiguity, repetition, hint or
+  exploration. Exclude synthesis, speech recognition, network and agent delay.
+  Keep the existing correctness-only fallback and manual Recall. A confirmed
+  rating advances once. Undo restores the answered presentation. Obey explicit
+  session auto-rating policy, otherwise wait for the learner. Never auto-rate
+  an ambiguous answer, stale question or interrupted turn.
+
+### Listening together
+
+Select a video by a permitted result or the active Watch page. Show title,
+language, time, duration, observed playback state and at most the current
+authorized cue with its start/end and available translation. Return no cue
+in a gap, before load or outside access. Apply ADR-0067 to every track and
+fallback. Free access stays bounded to the permitted prefix. Never send media
+bytes, full transcripts, signed URLs, track credentials or hidden caption text.
+An agent with captions can discuss those words. Only actual audio input permits
+a claim to have heard sound, delivery, speaker identity or background events.
+
+On "play" yield the floor and wait for the player event. On interruption pause
+first, confirm the observed state, then discuss the captured line. On explicit
+resume continue at the observed position. Replaying a line uses actual cue
+boundaries and stops at its end. Cancel an outstanding stop on manual seek,
+resource switch, pause, disconnect or new command. Reject invalid positions.
+Report blocked autoplay with a manual play step. Never talk over the player
+by default. Ask before taking audio focus from another surface. Agent only can
+discuss authorized text or use its own permitted voice. It cannot play the
+website player until attached. No capture, stream relay or fabricated hearing.
+
+### Reading together
+
+List a bounded slice of authorized shelf metadata with opaque choices. Clarify
+duplicate titles and confirm the selected book before sharing text. Respect
+file availability, account partition, local-only books and cloud entitlements.
+Resolve chapter via the actual TOC, page via current pagination and progress
+via BookLocation (spine, block, offset). Do not equate a page number across
+devices or reflow. Preserve the separate PDF model. A missing or corrupt
+file, image-only page or unavailable location needs an honest recovery step.
+
+Share only a bounded requested visible excerpt. No bulk iteration, whole
+chapter, binary, signed download, hidden selection or automatic cloud upload.
+Read the selected passage once, interrupt, resume or look up a selected
+token in its exact context. Ask before sending text for a paid explanation
+or translation and disclose its destination. Bookmark or highlight only
+through a supported persistent operation with a valid anchor, confirmed
+selection and receipt. A missing operation is unavailable. Saving a word
+uses the exact sense and existing save/source path. Normal reader navigation
+owns progress. On conflict refresh before overwriting. Agent-only metadata
+does not authorize local file access or prove the book is readable remotely.
+
+### Acceptance gates and rollout
+
+| Gate | Required observation before advertising support |
+| --- | --- |
+| A. Setup | Signed-in Settings entry point, secret-free prompt, private config, header requirement, retry and revoke. No secret in DOM or snapshots |
+| B. Review | Real Review callbacks, Chinese meaning and reading, homophone ambiguity, numbered answer, no early speech disclosure, measured and untimed grading, auto-advance and answer-preserving Undo |
+| C. Detached | Discover, consent, exchange and close all tabs. Read only granted L2, resume across requests, revoke from Settings and reject stale credentials. Verify wrong client, redirect, verifier, audience, scopes, account, reuse and expiry |
+| D. Watch | Actual player and entitlement-aware cues, gap, interrupt, replay stop, manual takeover, blocked play and disconnect. Distinguish caption discussion from listening |
+| E. Reader | Real shelf selection, visible excerpt, TOC, return, speech, saved location, wrong book/account, stale progress, missing file and bounded content |
+| F. Continuity | Switch modes mid-lesson, reject stale commands and duplicate activity. Cross-account, cross-tab, lost ACK, interrupted consent, rate and undo conflict tests |
+| G. Release | Independent flags off for new grants. Re-run production bundler only with approval, verify migrations/RLS in isolation and authorized client interop before any separate deployment. Roll back by disabling new grants and revoking them. Preserve public Review |
+
+Gate status must be evidenced separately below. A typecheck, instructions,
+a fixture or a planned endpoint alone does not establish live acceptance.
