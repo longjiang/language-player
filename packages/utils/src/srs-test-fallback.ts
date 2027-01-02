@@ -25,6 +25,7 @@
 import {
   buildPronunciationQuestionText,
   normalizeTestChoice,
+  shuffleTestChoices,
   selectPronunciationConfounders,
   stringSimilarity,
   validateSrsDefinitionChoices,
@@ -104,7 +105,7 @@ function pronunciationFallback(input: SrsFallbackInput): SrsTestQuestion | null 
     kind: 'pronunciation',
     prompt: buildPronunciationQuestionText(input.word, input.l1Code),
     correctAnswer: correct,
-    choices: [correct, ...confounders],
+    choices: shuffleTestChoices([correct, ...confounders]),
   };
 }
 
@@ -141,7 +142,7 @@ function definitionFallback(input: SrsFallbackInput): SrsTestQuestion | null {
         kind: 'definition',
         prompt: questionText.replace('{word}', input.word),
         correctAnswer: correct,
-        choices: [correct, ...confounders],
+        choices: shuffleTestChoices([correct, ...confounders]),
       };
       if (!validateSrsDefinitionChoices(question)) return question;
     }

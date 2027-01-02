@@ -1002,7 +1002,9 @@ export default function ReviewPage() {
       next[index] = { kind, status: 'loading' };
       return next;
     });
-    if (latestPilot.current) {
+    // Local disposable fixtures must never generate paid questions. Public paired review
+    // uses the normal context-aware manager only after the explicit Start/Regenerate.
+    if (localReviewPilot || isWritableFixtureOwner(session?.user?.email)) {
       const language = baseCode(l1.code);
       const candidates = cards.flatMap(({word}) => {
         if (word.id === card.word.id) return [];
@@ -1024,14 +1026,6 @@ export default function ReviewPage() {
         ...(kind === 'pronunciation' ? { readingCandidates: candidates } : { definitionCandidates: candidates }),
         definitionQuestionText:t('review.test_definition_prompt'),
       });
-      // Fallback returns the correct choice first. Shuffle once, then keep the
-      // same order for the page, numbered voice answers and answer restoration.
-      if (question) {
-        for (let i = question.choices.length - 1; i > 0; i--) {
-          const j = Math.floor(Math.random() * (i + 1));
-          [question.choices[i], question.choices[j]] = [question.choices[j]!, question.choices[i]!];
-        }
-      }
       setTestSlots(prev=>prev.map((slot,i)=>i!==index?slot:question
         ? {kind,status:'ready',question} : {kind,status:'error'}));
       return;
@@ -1048,7 +1042,7 @@ export default function ReviewPage() {
         l1Code: baseCode(l1.code),
         l2Code,
         regenerate,
-        definition: entryForQuestion?.definitions?.[0],
+        definition: context.trim() ? undefined : entryForQuestion?.definitions?.[0],
         // The pronunciation ground truth is the headword's KANA reading when the
         // dictionary has one (EDICT's `pronunciation` field is romaji, not the
         // kana the test needs). When absent (LLM entry with only romaji) the
@@ -1069,7 +1063,7 @@ export default function ReviewPage() {
       return { kind, status: 'error', diagnostic: result.diagnostic };
     }));
     log('[SRS Test] slot load settled', { l2Code, word: targetWord, kind, index, ok: result.ok });
-  }, [cards, currentIndex, currentEntry, l1Entry, fallbackEntry, wordForm, l1.code, l2Code, t]);
+  }, [cards, currentIndex, currentEntry, l1Entry, fallbackEntry, wordForm, l1.code, l2Code, t, session?.user?.email]);
 
   /**
    * Start the current card's test. The pronunciation test is loaded first (an
@@ -2429,7 +2423,7 @@ export default function ReviewPage() {
             if(!isSpellLike||!spellSubmitted||!spellResult||spellResult.correct)return false;
             handleMarkCorrect();return true;
           case 'skip':
-            if(slot?.status!=='error'||showDefinition)return false;
+            if(!slot||!['ready','error'].includes(slot.status)||showDefinition||testAnswers[testQuestionIndex])return false;
             handleSkipTest(slot.kind);return true;
           case 'regenerate':
             if(!slot||regeneratingKind!==null||!['error','ready'].includes(slot.status))return false;

@@ -748,6 +748,13 @@ export interface ScrabbleBlock {
  * `shuffle` must be called ONCE per test (on the Start Test action), not on
  * every render, so the block order stays put while the learner arranges.
  */
+/** Fair choice order once per generated test, independent of answer identity. */
+export function shuffleTestChoices<T>(choices: readonly T[], random: () => number = Math.random): T[] {
+  const result=[...choices];
+  for(let i=result.length-1;i>0;i--){const j=Math.floor(random()*(i+1));[result[i],result[j]]=[result[j]!,result[i]!];}
+  return result;
+}
+
 export function shuffleScrabbleBlocks(answer: string): ScrabbleBlock[] {
   const chars = Array.from(answer);
   const blocks = chars.map((char, id) => ({ char, id }));
@@ -1315,7 +1322,7 @@ export function buildSrsQuestionPrompt(input: {
       `Write a multiple-choice quiz that tests the meaning of a ${langName} phrase.`,
       'Ask what the target word means in THIS sentence.',
       `correct_answer + 3 confounders: concise ${input.l1Code} definitions; all 4 distinct.`,
-      'Confounders: plausible but clearly wrong for this sentence — never synonyms or other acceptable glosses.',
+      'Confounders: plausible but clearly wrong for this sentence — never synonyms or other acceptable glosses. If no defensible contextual answer and three distinct wrong options are possible, return {"kind":"definition","unavailable":true} rather than inventing an answer.',
       // SPEC-066: answer length must never predict the answer. The model tends
       // to make the correct answer the longest, most precisely-worded option,
       // so the learner can cheat by picking the longest. Force every option to
@@ -1323,7 +1330,7 @@ export function buildSrsQuestionPrompt(input: {
       'Length-mix the options: make each option comparable in length and precision — no single option may be noticeably longer, shorter, or more precisely worded than the rest, so answer length cannot reveal the correct one.',
       `Word: ${input.word}`,
       `Context: ${context}`,
-      input.definition ? `Ground truth: ${input.definition}` : '',
+      input.definition ? `Dictionary gloss (may be a different sense; the sentence takes precedence): ${input.definition}` : '',
       `Output valid JSON only, no markdown: {"kind":"definition","question":"<in ${input.l1Code}>","correct_answer":"...","confounders":["...","...","..."]}`,
     ].filter(Boolean).join('\n');
   }

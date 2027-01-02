@@ -23,6 +23,7 @@ import {
   CONFOUNDER_CANDIDATE_COUNT,
   CONFOUNDER_TARGET_COUNT,
   normalizeTestChoice,
+  shuffleTestChoices,
   parseSrsQuestionResponse,
   selectPronunciationConfounders,
   validateSrsDefinitionChoices,
@@ -717,7 +718,7 @@ export class SrsTestManager {
       const question: SrsTestQuestion = {
         kind: input.kind,
         prompt: buildPronunciationQuestionText(input.wordForm, input.l1Code),
-        choices: [correct, ...selection.confounders].sort(() => Math.random() - 0.5),
+        choices: shuffleTestChoices([correct, ...selection.confounders]),
         correctAnswer: correct,
       };
       const problem = validateSrsPronunciationChoices(question);
@@ -751,7 +752,7 @@ export class SrsTestManager {
     const definitionQuestion: SrsTestQuestion = {
       kind: input.kind,
       prompt: parsed.question,
-      choices: choices.sort(() => Math.random() - 0.5),
+      choices: shuffleTestChoices(choices),
       correctAnswer: parsed.correct_answer,
     };
     const definitionProblem = validateSrsDefinitionChoices(definitionQuestion);

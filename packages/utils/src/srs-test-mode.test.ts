@@ -992,3 +992,12 @@ describe('displaySrsQuestionPrompt', () => {
       .toBe(prompt);
   });
 });
+
+
+it('shuffles choices fairly without mutating the question source', async () => {
+  const {shuffleTestChoices}=await import('./srs-test-mode');
+  const original=['correct','b','c','d'];
+  expect(shuffleTestChoices(original,()=>0)).toEqual(['b','c','d','correct']);
+  expect(shuffleTestChoices(original,()=>.999)).toEqual(original);
+  expect(original).toEqual(['correct','b','c','d']);
+});
