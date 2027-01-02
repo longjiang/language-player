@@ -1,28 +1,30 @@
 """Mounted public MCP transport smoke. Run only against loopback disposable fixture."""
-import json, requests, time
+import json, os, requests
 from concurrent.futures import ThreadPoolExecutor
 from urllib.parse import urlsplit
 from playwright.sync_api import sync_playwright
 
+LANG='zh' if os.environ.get('LP_MCP_FIXTURE_LANGUAGE')=='zh' else 'es'
+REVIEW='/en/'+LANG+'/review'
 WEB="http://127.0.0.1:3002"
 BRAVE="/Applications/Brave Browser.app/Contents/MacOS/Brave Browser"
 with sync_playwright() as p:
     browser=p.chromium.launch(executable_path=BRAVE,headless=True,args=["--disable-background-networking","--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1"])
     ctx=browser.new_context(service_workers="block",permissions=["clipboard-read","clipboard-write"])
     ctx.route("**/*",lambda r:r.continue_() if urlsplit(r.request.url).netloc in ("127.0.0.1:3002","127.0.0.1:8798") else r.abort())
-    ctx.add_cookies([{"name":"l1","value":"en","url":WEB},{"name":"l2","value":"es","url":WEB}])
+    ctx.add_cookies([{"name":"l1","value":"en","url":WEB},{"name":"l2","value":LANG,"url":WEB}])
     page=ctx.new_page()
     errors=[]
     page.on("pageerror",lambda error:errors.append(str(error)[:200]))
     page.on("response",lambda r:print("API",r.status,urlsplit(r.url).path,flush=True) if urlsplit(r.url).netloc=="127.0.0.1:8798" else None)
     page.set_default_timeout(20000)
-    page.goto(WEB+"/login?callbackUrl=/en/es/review",timeout=120000)
+    page.goto(WEB+"/login?callbackUrl="+REVIEW,timeout=120000)
     page.fill("#email","mcp-fixture@invalid.example")
     page.fill("#password","synthetic-only")
     page.click('button[type=submit]')
-    page.wait_for_url("**/en/es/review",timeout=120000)
+    page.wait_for_url("**"+REVIEW,timeout=120000)
     page.wait_for_timeout(5000)
-    if not page.url.endswith("/en/es/review"): page.goto(WEB+"/en/es/review",timeout=90000)
+    if not page.url.endswith(REVIEW): page.goto(WEB+REVIEW,timeout=90000)
     page.wait_for_timeout(5000)
     print("Review route",page.url,"errors",errors,flush=True)
     print("Rendered",page.locator("body").inner_text()[:900],flush=True)
@@ -86,19 +88,36 @@ with sync_playwright() as p:
     print("PASS public connection using real MCP HTTP transport",flush=True)
     act("mode",mode="choose")
     act("start")
-    s=wait(lambda s:s.get("choices"))
+    s=wait(lambda s:s.get("choices") or s.get("questionStatus")=="error")
+    print("Question",LANG,s.get('questionStatus'),s.get('voice',{}).get('task'),len(s.get('choices',[])),flush=True)
+    if LANG=='zh':
+        assert s['voice']['task']=='pronunciation' and s['voice']['requiresVisibleScript']
+        assert 'reading' not in s and set(s['choices'])=={'mā','má','mǎ','mà'}
+        reading={'妈':'mā','麻':'má','马':'mǎ','骂':'mà'}[s['target']]
+        act("choice",number=s["choices"].index(reading)+1,confirmed=True)
+        s=wait(lambda s:s.get('voice',{}).get('task')=='definition')
+        print("PASS Chinese tone choices and distinct meaning turn",flush=True)
     first=s["target"]
-    expected={"brújula":"compass","huella":"footprint","mapa":"map","cantar":"sing"}[first]
+    expected={"妈":"mother","麻":"hemp","马":"horse","骂":"scold","brújula":"compass","huella":"footprint","mapa":"map","cantar":"sing"}[first]
     assert expected in s["choices"]
-    act("answer",text=expected,responseTimeMs=2000)
+    assert s["voice"]["task"]=="definition" and not s["voice"]["pronunciationAssessment"]
+    assert not s["voice"]["canRequestSpeech"]
+    act("choice",number=s["choices"].index(expected)+1,confirmed=True,responseTimeMs=2000)
     s=wait(lambda s:s.get("phase")=="revealed")
-    assert s["correct"] and s["ratingRecommendation"]["rating"]=="easy"
-    act("rate",rating="easy")
+    rating='good' if LANG=='zh' else 'easy'
+    assert s["correct"] and s["ratingRecommendation"]["rating"]==rating
+    if LANG=='zh':
+        assert s['reading']==reading and s['ratingRecommendation']['basis']=='correctness-only'
+    assert s["voice"]["canRequestSpeech"]
+    assert act("speak",part="target")["voice"]["playback"] in ("requested","speaking","completed","unavailable","interrupted")
+    assert act("speak",part="stop")["voice"]["playback"]=="idle"
+    print("PASS confirmed numbered answer and bounded system speech lifecycle",flush=True)
+    act("rate",rating=rating)
     s=wait(lambda s:s.get("target")!=first)
     assert s["canUndo"]
     act("undo")
     s=wait(lambda s:s.get("target")==first and s.get("phase")=="revealed")
-    assert s["correct"] and s["ratingRecommendation"]["rating"]=="easy"
+    assert s["correct"] and s["ratingRecommendation"]["rating"]==rating
     print("PASS suggested rating, automatic advance, answer-preserving Undo",flush=True)
     tool("disconnect_display")
     r=requests.post(setup["url"],headers=headers,json={"jsonrpc":"2.0","id":900,"method":"tools/list","params":{}},timeout=8)

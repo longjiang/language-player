@@ -13,18 +13,25 @@ const now = Date.now(), before = now-86400000;
 const base = {v:2,state:2,due:now-10000,stability:2,difficulty:5,elapsed_days:1,scheduled_days:2,
   learning_steps:0,reps:2,lapses:0,last_review:before,lastReview:before,createdAt:before-86400000,
   ease:2.5,interval:2,repetitions:2,nextReview:now-10000};
-const items = [['fixture-es-compass','brújula','compass','Usamos una brújula.'],['fixture-es-footprint','huella','footprint','Encontramos una huella.'],
+const zh = process.env.LP_MCP_FIXTURE_LANGUAGE === 'zh';
+const language = zh ? 'zh' : 'es';
+const items = zh ? [
+  ['fixture-zh-mother','妈','mother','这是我妈。','mā'],
+  ['fixture-zh-hemp','麻','hemp','这里种麻。','má'],
+  ['fixture-zh-horse','马','horse','那是马。','mǎ'],
+  ['fixture-zh-scold','骂','scold','不要骂人。','mà'],
+] : [['fixture-es-compass','brújula','compass','Usamos una brújula.'],['fixture-es-footprint','huella','footprint','Encontramos una huella.'],
   ['fixture-es-map','mapa','map','Miro el mapa.'],['fixture-es-bag','cantar','sing','Me gusta cantar.']];
-const translations=['We use a compass.','We found a footprint.','I look at the map.','I like to sing.'];
+const translations=zh ? ['This is my mom.','Hemp grows here.','That is a horse.','Do not scold anyone.'] : ['We use a compass.','We found a footprint.','I look at the map.','I like to sing.'];
 const explanations=['Usamos is first-person plural.','Encontramos can express a completed action here.','Miro is first-person singular.','Cantar is an infinitive.'];
 const cards = Object.fromEntries(items.map(([key])=>[key,{...base}]));
 const stamps = Object.fromEntries(items.map(([key])=>[key,0]));
 const hash = x=>createHash('sha256').update(JSON.stringify(x)).digest('hex');
 const revision=key=>hash([cards[key],stamps[key]]);
 const receipts=new Map();
-const words = items.map(([key,head,definition,text])=>({id:key,forms:[head],date:before,
+const words = items.map(([key,head,definition,text,pronunciation])=>({id:key,forms:[head],date:before,
   context:{form:head,text,translation:translations[items.findIndex(item=>item[0]===key)],textTitle:'Synthetic QA booklet'},
-  entrySnapshot:{l1:'en',entry:{id:key,head,kind:'dictionary',dictionary:{id:'fixture',name:'Synthetic',version:'1'},
+  entrySnapshot:{l1:'en',entry:{id:key,head,pronunciation,kind:'dictionary',dictionary:{id:'fixture',name:'Synthetic',version:'1'},
     match_type:'exact',definitions:[definition],levels:[]}}}));
 const dictionary=words.map(({entrySnapshot:{entry}})=>({...entry,
   part_of_speech:entry.head==='cantar'?'verb':'noun',
@@ -73,7 +80,7 @@ const fixture = createServer(async(req,res)=>{
     subs_l2:'starttime,line,duration\n2.125,Mi brújula,1.25\n3.375,Fin,2'}]);
   if(req.headers.authorization!=='Bearer '+token)return respond(401,{error:'fixture token required'});
   if(req.method==='GET'){
-    if(path.startsWith('/srs/review-detail/es/')){
+    if(path.startsWith('/srs/review-detail/'+language+'/')){
       const key=decodeURIComponent(path.split('/').at(-1)),index=items.findIndex(item=>item[0]===key);
       if(index<0)return respond(404,{});
       const history=[{at:base.createdAt,kind:'rate',rating:'good'},{at:before,kind:'rate',rating:'hard'}];
@@ -81,14 +88,14 @@ const fixture = createServer(async(req,res)=>{
         at:receipt.at,kind:receipt.kind,rating:receipt.kind==='rate'?receipt.state.rating:null,
         ratingId:receipt.ratingId,voidedRatingId:receipt.voidedRatingId,
       });
-      return respond(200,{history,translation:translations[index],explanation:explanations[index]});
+      return respond(200,{history,translation:translations[index],explanation:zh?undefined:explanations[index]});
     }
-    if(path==='/saved-words')return respond(200,{words:{es:words}});
-    if(path==='/srs')return respond(200,{cards:{es:cards}});
-    if(path==='/progress')return respond(200,{progress:{es:{level:3,time:0}}});
+    if(path==='/saved-words')return respond(200,{words:{[language]:words}});
+    if(path==='/srs')return respond(200,{cards:{[language]:cards}});
+    if(path==='/progress')return respond(200,{progress:{[language]:{level:3,time:0}}});
     if(path==='/user-subscription')return respond(200,{subscription:null});
     if(path==='/user-settings')return respond(200,{settings_v2:null,settings_classic:null});
-    if(path.startsWith('/srs/review-card/es/')){
+    if(path.startsWith('/srs/review-card/'+language+'/')){
       const key=decodeURIComponent(path.split('/').at(-1));return cards[key]?respond(200,{state:cards[key],revision:revision(key)}):respond(409,{error:'missing'});
     }
     if(path.startsWith('/srs/review-operations/')){
@@ -98,7 +105,7 @@ const fixture = createServer(async(req,res)=>{
   if(req.method==='POST'&&path==='/srs/review-operations'){
     const op=body,key=op.wordId,old=receipts.get(op.operationId),digest=hash(op);
     if(old)return old.requestDigest===digest?respond(200,old):respond(409,{error:'reused'});
-    if(op.l2!=='es'||!cards[key]||op.expectedRevision!==revision(key))return respond(409,{error:'stale'});
+    if(op.l2!==language||!cards[key]||op.expectedRevision!==revision(key))return respond(409,{error:'stale'});
     const previousState=cards[key];let ratingId=null,voidedRatingId=null,state;
     if(op.kind==='rate'&&['again','hard','good','easy'].includes(op.rating)&&op.state?.reps===previousState.reps+1){
       ratingId='mcp:'+op.operationId;state={...op.state,rating:op.rating,ratingId};
@@ -108,7 +115,7 @@ const fixture = createServer(async(req,res)=>{
       voidedRatingId=rated.ratingId;state=rated.previousState;
     }else return respond(400,{error:'invalid'});
     cards[key]=state;stamps[key]++;
-    const receipt={at:Date.now(),operationId:op.operationId,requestDigest:digest,kind:op.kind,l2:'es',wordId:key,
+    const receipt={at:Date.now(),operationId:op.operationId,requestDigest:digest,kind:op.kind,l2:language,wordId:key,
       revision:revision(key),state,previousState,ratingId,voidedRatingId};
     receipts.set(op.operationId,receipt);return respond(200,receipt);
   }

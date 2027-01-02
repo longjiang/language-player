@@ -1,6 +1,8 @@
 'use client';
 import { ReviewConnection, ReviewPanels, type Panels } from '@/lib/review-bridge';
 import { practiceExpiry, reviewPilot as localReviewPilot, ownerHistory as localOwnerHistory, ownerWrites as localOwnerWrites, ownerStudy as localOwnerStudy, ownerAI as localOwnerAI, isWritableFixtureOwner, publicReviewMcp } from '@/lib/review-pilot';
+import { useSpeech } from '@/hooks/use-speech';
+import { confirmedChoice, createReviewVoice, reviewTask } from '@/lib/review-voice';
 import { useHostedReviewSession } from '@/lib/hosted-review-session';
 import { GuardedReviewSession } from '@/lib/guarded-review-session';
 import { isInflectable } from '@langplayer/shared';
@@ -1000,6 +1002,10 @@ export default function ReviewPage() {
         const cached = language === 'en'
           ? findReviewEntry(word.id,l2Code,getCachedEntries(l2Code,firstLookupForm(word))??[])
           : undefined;
+        if (kind === 'pronunciation') {
+          const reading = pronunciationReadingOf(snapshot?.entry ?? cached, l2Code);
+          return reading ? [reading] : [];
+        }
         const definition = snapshot?.l1 === language ? snapshot.entry.definitions?.[0] : cached?.definitions?.[0];
         return definition ? [definition] : [];
       });
@@ -1007,8 +1013,17 @@ export default function ReviewPage() {
         kind, word:targetWord, l1Code:language, l2Code,
         correctAnswer:(kind==='pronunciation' ? pronunciationReadingOf(entryForQuestion,l2Code)
           : entryForQuestion?.definitions?.[0]) ?? '',
-        definitionCandidates:candidates, definitionQuestionText:t('review.test_definition_prompt'),
+        ...(kind === 'pronunciation' ? { readingCandidates: candidates } : { definitionCandidates: candidates }),
+        definitionQuestionText:t('review.test_definition_prompt'),
       });
+      // Fallback returns the correct choice first. Shuffle once, then keep the
+      // same order for the page, numbered voice answers and answer restoration.
+      if (question) {
+        for (let i = question.choices.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [question.choices[i], question.choices[j]] = [question.choices[j]!, question.choices[i]!];
+        }
+      }
       setTestSlots(prev=>prev.map((slot,i)=>i!==index?slot:question
         ? {kind,status:'ready',question} : {kind,status:'error'}));
       return;
@@ -1626,6 +1641,9 @@ export default function ReviewPage() {
   }, [cardCounts, dailyLimit, newCardLimit, isPro, dayStartHour, l2Code, l2SavedWords, langCardsForCounts]);
 
   const currentCard = cards[currentIndex];
+  const { speak } = useSpeech(l2Code);
+  const [reviewVoice] = useState(createReviewVoice);
+  useEffect(() => () => reviewVoice.stop(), [reviewVoice, currentCard?.word.id, guardedScope, hosted?.id, reviewPilot, reviewMode]);
   const detailKey = (ownerHistory || writable) && showDefinition && currentCard && !practiceDone
     ? '/srs/review-detail/'+encodeURIComponent(l2Code)+'/'+encodeURIComponent(currentCard.word.id) : null;
   const detail = useReviewDetail(detailKey, guardedScope);
@@ -2301,16 +2319,22 @@ export default function ReviewPage() {
   const slot = testSlots[testQuestionIndex];
   const connection = (reviewPilot || publicReviewMcp) && session.user?.email && (
     <ReviewConnection owner={session.user.id ? {id:String(session.user.id),l1:l1.code,l2:l2Code} : undefined} attention={pause=>pairedReviewInteraction(reviewSurface,pause)} key={l1.code+":"+l2Code} email={ownerHistory ? session.user.email+'|'+session.user.id : session.user.email} expires={practiceExpiry(session.user)}
-      identity={JSON.stringify([l1.code,l2Code,currentCard.word.id,reviewMode,testQuestionIndex,showDefinition,pilotTab])}
+      identity={JSON.stringify([l1.code,l2Code,currentCard.word.id,reviewMode,effectiveMode,testQuestionIndex,slot?.status,slot?.question?.choices,showDefinition,pilotTab])}
       panels={panels}
       state={() => practiceDone ? {learner,phase:'complete',remaining:0,writable,canUndo:writable&&!!guard.lastRating,writePending:!!guard.pending} : ({
         learner,l1:l1.code,l2:l2Code,remaining:cards.length-currentIndex,mode:reviewMode,effectiveMode,
+        voice:{
+          ...reviewTask(effectiveMode, testStartedAt && slot?.question ? slot.kind : undefined,
+            effectiveMode === 'scrabble' && scrabbleAnswer !== (spellingSurface || spellBlankText(wordCtx.text ?? '', currentCard.word, wordForm, entry, l2Code)), l2Code),
+          playback:reviewVoice.status(), canRequestSpeech:showDefinition && !panels.player,
+        },
         awaitingNext:false, scrabble:panels.scrabble?.state(), questionStatus:slot?.status,
         phase:showDefinition?'revealed':testStartedAt?'test':'front',
         ...(showDefinition || !isSpellLike ? {target:wordCtx.form || wordForm,context:wordCtx.text} :
           {hint:entry?.definitions?.[0]??null,context:null}),
         ...(testStartedAt && slot?.question ? {question:slot.question.prompt,choices:slot.question.choices}:{}),
         ...(showDefinition ? {tab:pilotTab,definitions:entry?.definitions,lemma:entry?.head,levels:entry?.levels,
+          reading:entry ? pronunciationReadingOf(entry,l2Code) || null : null,
           entryId:entry?.id, levelBasis:entry?.levelBasis ?? null, partOfSpeech:entry?.part_of_speech,
           gender:entry?.classifier?.filter(c=>c.kind==='gender') ?? null,
           inflections:pilotTab==='inflections'?panels.inflections?.state():undefined,
@@ -2333,6 +2357,12 @@ export default function ReviewPage() {
         writable, canUndo:writable&&!!guard.lastRating,writePending:!!guard.pending,
       })}
       act={async action=>{
+        if(action.kind==='speak') {
+          if(action.part==='stop'){reviewVoice.stop();return true;}
+          if(!showDefinition||practiceDone||panels.player||guard.busy||guard.pending)return false;
+          return reviewVoice.play(speak,l2Code,action.part==='target'?wordCtx.form||wordForm:wordCtx.text||'');
+        }
+        if(action.kind==='video'||action.kind==='rate'||action.kind==='undo'||action.kind==='next')reviewVoice.stop();
         if(action.kind==='rate')return guardedAction('rate',action.rating);
         if(action.kind==='undo'||action.kind==='resolve')return guardedAction(action.kind);
         if(practiceDone||guard.busy||guard.pending)return false;
@@ -2374,6 +2404,14 @@ export default function ReviewPage() {
             handleRegenerateTest(slot.kind);return true;
           case 'mode':changeReviewMode(action.mode);return true;
           case 'start':if(showDefinition||testStartedAt||scrabbleEntryPending)return false;handleReveal();return true;
+          case 'choice': {
+            if(!testStartedAt||showDefinition||testAnswers[testQuestionIndex]||testAnswered||
+              effectiveMode!=='choose'||slot?.status!=='ready'||!slot.question||!action.confirmed)return false;
+            const selected=confirmedChoice(slot.question.choices,action.number);
+            if(!selected)return false;
+            handleTestAnswer(selected,action.responseTimeMs);
+            return true;
+          }
           case 'answer':
             if(!testStartedAt||showDefinition||testAnswers[testQuestionIndex]||spellSubmitted)return false;
             if(effectiveMode==='choose'){

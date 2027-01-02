@@ -1,4 +1,4 @@
-/** SPEC-165. Closed intent vocabulary. No URLs, selectors, scripts or auth. Writes require an explicit fixture capability. */
+/** SPEC-165. Closed intent vocabulary. No URLs, selectors, scripts or auth. Writes require the active guarded capability. */
 export const reviewModes = ['mixed', 'recall', 'choose', 'spell', 'scrabble'] as const;
 export const reviewTabs = ['word', 'examples', 'corpus', 'inflections', 'external'] as const;
 export const corpusTabs = ['examples', 'collocations', 'related', 'mistakes'] as const;
@@ -24,6 +24,8 @@ export type ReviewIntent =
   | { kind: 'dismiss' | 'skip' | 'regenerate' | 'markCorrect' }
   | { kind: 'state' | 'start' | 'reveal' | 'next' }
   | { kind: 'mode'; mode: (typeof reviewModes)[number] }
+  | { kind: 'speak'; part: 'target' | 'context' | 'stop' }
+  | { kind: 'choice'; number: number; confirmed: true; responseTimeMs?: number }
   | { kind: 'answer'; text: string; responseTimeMs?: number }
   | { kind: 'tab'; tab: (typeof reviewTabs)[number] }
   | { kind: 'corpus'; section: (typeof corpusTabs)[number] }
@@ -90,6 +92,13 @@ export function validIntent(action: ReviewIntent): boolean {
       return size === 2 && reviewModes.includes(action.mode);
     case 'tab':
       return size === 2 && reviewTabs.includes(action.tab);
+    case 'speak':
+      return size === 2 && ['target', 'context', 'stop'].includes(action.part);
+    case 'choice':
+      return action.confirmed === true && Number.isInteger(action.number) && action.number >= 1 && action.number <= 100 &&
+        (size === 3 && action.responseTimeMs === undefined || size === 4 &&
+          typeof action.responseTimeMs === 'number' && Number.isInteger(action.responseTimeMs) &&
+          action.responseTimeMs >= 0 && action.responseTimeMs <= 1800000);
     case 'answer':
       return (
         (size === 2 && action.responseTimeMs === undefined || size === 3 && typeof action.responseTimeMs === 'number' && Number.isInteger(action.responseTimeMs) && action.responseTimeMs >= 0 && action.responseTimeMs <= 1800000) &&

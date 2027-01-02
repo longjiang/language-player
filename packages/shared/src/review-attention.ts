@@ -7,6 +7,6 @@ export function reviewAttention(mark: (pause: boolean) => void) {
     if (!accepted || seen.has(request)) return;
     seen.add(request);
     if (intent.kind === 'state' || intent.kind === 'resolve') return;
-    mark(intent.kind === 'media' && (intent.action === 'pause' || intent.action === 'close'));
+    mark((intent.kind === 'speak' && intent.part === 'stop') || intent.kind === 'media' && (intent.action === 'pause' || intent.action === 'close'));
   };
 }

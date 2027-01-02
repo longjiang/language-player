@@ -849,3 +849,45 @@ policy for the exact live capability's ephemeral relay row, with no access
 to learner records or other sessions. Require one affected row, keep browser
 revocation unchanged, and test both paths against PostgreSQL. Apply the
 additive policy before any separate backend release. No live migration here.
+
+### Detached first increment and actual client compatibility
+
+The public Review setup requires the ability to supply a private HTTP header.
+Do not claim that pasting JSON in ordinary ChatGPT chat installs a connector.
+[ChatGPT custom MCP availability](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt)
+depends on account and workspace controls. Directory listing and generic
+client compatibility remain separate. An intermittent Dot connection was
+reported even with a live page. The production pooler fix is coordinated
+separately. Do not retry uncertain mutations or weaken account checks.
+
+The new protected resource is the configured website's `/api/mcp/study`.
+Initially limit it to pre-registered public clients and read-only
+`review.read` (due reviewed cards and one saved snapshot at a time) and
+`shelf.read` (synchronized book metadata and progress only). The signed-in
+learner approves a named client and language in Settings → Agents. A
+two-minute code requires the exact S256 proof, resource, redirect and client.
+A 30-minute bearer works after all tabs close. No refresh token. List and
+revoke individually from Settings. Do not forward login credentials through
+the tool transport. The authorization server and protected resource each
+have an explicit off switch. No persistent changes from detached tools.
+Re-read current underlying state on each request. Stale card revisions
+require a fresh read before revealing. Until further gates pass, a detached
+client must hand off writes, page audio, local book text and study timing
+to the actual user-selected page.
+
+### Local Review acceptance
+
+The isolated Brave test entered Settings through the actual signed-in
+Review page in Spanish and Chinese, copied private setup and the separate
+prompt, connected using HTTP MCP, submitted a numbered choice, requested
+and stopped system speech, rated, advanced, restored the answered card and
+disconnected. The revoked credential returned 401. The first Chinese run
+found no reading candidates. Supplying distinct saved readings to the
+shared fallback produced four tone choices followed by meaning. With one
+untimed answer the recommendation stayed correctness-only. A hard-coded
+Spanish test receipt was rejected for Chinese and the fixture now preserves
+its actual language. Correct choices are shuffled once and stay aligned
+between spoken numbers and the UI. Browser events verify the request
+lifecycle only. Acoustic quality, physical microphone and native devices
+were not tested. The separate agent disconnect policy passed isolated
+PostgreSQL and both accounts retained their boundaries. No production changes.
