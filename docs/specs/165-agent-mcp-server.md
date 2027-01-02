@@ -538,3 +538,31 @@ its correct answer and original Easy recommendation. Video cue, corpus,
 morphology, study exclusion and disconnect also passed. The fixture used
 only disposable data; no extra live rating was submitted. The native
 source passed typechecking but still needs a physical-device runtime check.
+
+### Local owner login restart persistence (2027-01-01)
+
+MCP pairing is separate from browser authentication. Restarting the local
+owner-only pilot must not require reauthentication while its existing
+access token is still current. Use a stable, random NextAuth secret and the
+digest/expiry of the last Flask-verified, designated-owner bearer, stored
+together in an owner-mode-0600 file inside the mode-0700 local pilot config
+directory. Scope the file to the exact owner UUID, email and loopback
+origin; reject invalid files or permissions, and require the matching
+verified subject, exact bearer digest, and token expiry on every request.
+Flask remains the authority. Never persist the password, refresh token, or
+raw bearer in this relay file; no credential access crosses MCP. New
+verified login replaces the digest. A genuine expired/revoked access token
+still needs normal private login; no new refresh flow, security bypass, or
+production changes. Non-owner fixtures retain ephemeral secrets.
+
+The owner browser must be smoke tested after changes to shared package
+exports or dependency resolution, not merely against the separate fixture.
+Restart the owned local dev server with the actual isolated workspace
+package links and discard only its generated stale cache if necessary.
+
+The real designated-owner receiver also retains the selected review mode
+across refresh/restart on its separate local browser origin, scoped to the
+verified owner ID. Read-only and synthetic fixture modes remain temporary.
+Use the existing Mixed default and migrate the old Test preference to Choose.
+Do not persist or change preferences on an unrelated account or production
+origin; a learner-initiated mode change is the only mode preference write.

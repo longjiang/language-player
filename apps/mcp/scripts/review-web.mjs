@@ -1,15 +1,16 @@
 // Local only. The web app still signs in through NextAuth and Flask.
 // Guarded owner operations are separately gated. No general write proxy.
 import { ownerPolicy, ownerPath } from './owner-policy.mjs';
+import { createOwnerBrowserSession } from './owner-browser-session.mjs';
 const policy = ownerPolicy(process.env);
-let sessionDigest;
 
 import { createServer } from 'node:http';
-import { createHash, randomBytes } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { resolve } from 'node:path';
 const email = process.argv[2]?.trim().toLowerCase();
 if (!email?.includes('@')) throw Error('Supply designated login email');
+const ownerSession = policy.active ? createOwnerBrowserSession({ email, id: policy.id }) : null;
 const web = 'http://127.0.0.1:3000',
   api = '127.0.0.1:8796';
 const reads = new Set([
@@ -71,10 +72,7 @@ const relay = createServer(async (req, res) => {
       const payload = JSON.parse(Buffer.from(auth.split('.')[1], 'base64url').toString());
       if (payload.email?.toLowerCase() !== email) return deny();
       if (
-        policy.active &&
-        (payload.sub !== policy.id ||
-          payload.exp * 1000 <= Date.now() ||
-          createHash('sha256').update(auth).digest('hex') !== sessionDigest)
+        ownerSession && !ownerSession.matches(auth, payload)
       )
         return deny();
       headers.Authorization = auth;
@@ -111,7 +109,7 @@ const relay = createServer(async (req, res) => {
           signal: AbortSignal.timeout(15000),
         });
         if (!gate.ok || !(await gate.json()).cards) return deny();
-        sessionDigest = createHash('sha256').update(auth).digest('hex');
+        ownerSession.bindVerified(auth, JSON.parse(Buffer.from(auth.split('.')[1], 'base64url').toString()));
       }
       delete result.refreshToken;
     }
@@ -139,7 +137,7 @@ relay.listen(8796, '127.0.0.1', () => {
       env: {
         ...process.env,
         AUTH_URL: web,
-        AUTH_SECRET: randomBytes(32).toString('base64url'),
+        AUTH_SECRET: ownerSession?.secret ?? randomBytes(32).toString('base64url'),
         NEXT_PUBLIC_API_URL: 'http://' + api,
         NEXT_PUBLIC_LOG_LEVEL: '0',
         NEXT_PUBLIC_MCP_REVIEW: '1',

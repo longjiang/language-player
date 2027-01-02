@@ -293,8 +293,11 @@ export default function ReviewPage() {
   const [pilotTab, setPilotTab] = useState('word');
   const [currentIndex, setCurrentIndex] = useState(0);
   const [showDefinition, setShowDefinition] = useState(false);
+  const ownerModeStorageKey = ownerHistory && session?.user?.id ? `lp:mcp-owner-review-mode:${session.user.id}` : null;
+  const ownerModeStorageKeyRef = useRef(ownerModeStorageKey);
+  ownerModeStorageKeyRef.current = ownerModeStorageKey;
   const [reviewMode, setReviewMode] = useState<ReviewMode>(() => {
-    if (reviewPilot) return 'recall';
+    if (reviewPilot) return ownerHistory ? 'mixed' : 'recall';
     if (typeof window === 'undefined') return 'mixed';
     let stored: string | null = null;
     try {
@@ -312,6 +315,13 @@ export default function ReviewPage() {
     // Unset (or already 'mixed') → default to mixed mode.
     return 'mixed';
   });
+  useEffect(() => {
+    if (!ownerModeStorageKey) return;
+    try {
+      const mode = window.localStorage.getItem(ownerModeStorageKey);
+      setReviewMode(mode === 'test' ? 'choose' : mode === 'choose' || mode === 'recall' || mode === 'spell' || mode === 'scrabble' ? mode : 'mixed');
+    } catch { setReviewMode('mixed'); }
+  }, [ownerModeStorageKey]);
   /** Generation session id — bumped whenever the current test is invalidated
    *  (mode switch, card change, rating, remove), so stale async results from
    *  the shared manager never land on the wrong card. */
@@ -330,6 +340,7 @@ export default function ReviewPage() {
     if (reviewPilot) { setPilotTab('word'); setTestQuestionIndex(0); setTestAnswered(false); setTestScores([]); }
     try {
       if (!reviewPilot) window.localStorage.setItem('lp:srs-review-mode', mode);
+      else if (ownerModeStorageKeyRef.current) window.localStorage.setItem(ownerModeStorageKeyRef.current, mode);
     } catch {
       // Preference only — the mode still applies for this session.
     }
