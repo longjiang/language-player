@@ -2,7 +2,7 @@
 import { ReviewConnection, ReviewPanels, type Panels } from '@/lib/review-bridge';
 import { practiceExpiry, reviewPilot as localReviewPilot, ownerHistory as localOwnerHistory, ownerWrites as localOwnerWrites, ownerStudy as localOwnerStudy, ownerAI as localOwnerAI, isWritableFixtureOwner, publicReviewMcp } from '@/lib/review-pilot';
 import { useSpeech } from '@/hooks/use-speech';
-import { confirmedChoice, createReviewVoice, reviewTask } from '@/lib/review-voice';
+import { confirmedChoice, createReviewVoice, reviewTask, questionStep } from '@/lib/review-voice';
 import { useHostedReviewSession } from '@/lib/hosted-review-session';
 import { GuardedReviewSession } from '@/lib/guarded-review-session';
 import { isInflectable } from '@langplayer/shared';
@@ -2317,9 +2317,11 @@ export default function ReviewPage() {
   };
   guardActionRef.current = guardedAction;
   const slot = testSlots[testQuestionIndex];
+  const step = questionStep(effectiveMode, showDefinition, !!testStartedAt,
+    scrabbleEntryPending || regeneratingKind !== null, slot);
   const connection = (reviewPilot || publicReviewMcp) && session.user?.email && (
     <ReviewConnection owner={session.user.id ? {id:String(session.user.id),l1:l1.code,l2:l2Code} : undefined} attention={pause=>pairedReviewInteraction(reviewSurface,pause)} key={l1.code+":"+l2Code} email={ownerHistory ? session.user.email+'|'+session.user.id : session.user.email} expires={practiceExpiry(session.user)}
-      identity={JSON.stringify([l1.code,l2Code,currentCard.word.id,reviewMode,effectiveMode,testQuestionIndex,slot?.status,slot?.question?.choices,showDefinition,pilotTab])}
+      identity={JSON.stringify([l1.code,l2Code,currentCard.word.id,reviewMode,effectiveMode,testQuestionIndex,testRequestVersionRef.current,step.phase,slot?.status,slot?.question?.choices,showDefinition,pilotTab])}
       panels={panels}
       state={() => practiceDone ? {learner,phase:'complete',remaining:0,writable,canUndo:writable&&!!guard.lastRating,writePending:!!guard.pending} : ({
         learner,l1:l1.code,l2:l2Code,remaining:cards.length-currentIndex,mode:reviewMode,effectiveMode,
@@ -2328,11 +2330,9 @@ export default function ReviewPage() {
             effectiveMode === 'scrabble' && scrabbleAnswer !== (spellingSurface || spellBlankText(wordCtx.text ?? '', currentCard.word, wordForm, entry, l2Code)), l2Code),
           playback:reviewVoice.status(), canRequestSpeech:showDefinition && !panels.player,
         },
-        awaitingNext:false, scrabble:panels.scrabble?.state(), questionStatus:slot?.status,
-        phase:showDefinition?'revealed':testStartedAt?'test':'front',
+        awaitingNext:false, scrabble:panels.scrabble?.state(), ...step,
         ...(showDefinition || !isSpellLike ? {target:wordCtx.form || wordForm,context:wordCtx.text} :
           {hint:entry?.definitions?.[0]??null,context:null}),
-        ...(testStartedAt && slot?.question ? {question:slot.question.prompt,choices:slot.question.choices}:{}),
         ...(showDefinition ? {tab:pilotTab,definitions:entry?.definitions,lemma:entry?.head,levels:entry?.levels,
           reading:entry ? pronunciationReadingOf(entry,l2Code) || null : null,
           entryId:entry?.id, levelBasis:entry?.levelBasis ?? null, partOfSpeech:entry?.part_of_speech,
@@ -2403,9 +2403,9 @@ export default function ReviewPage() {
             if(!slot||regeneratingKind!==null||!['error','ready'].includes(slot.status))return false;
             handleRegenerateTest(slot.kind);return true;
           case 'mode':changeReviewMode(action.mode);return true;
-          case 'start':if(showDefinition||testStartedAt||scrabbleEntryPending)return false;handleReveal();return true;
+          case 'start':if(step.nextAction!=='start' && step.nextAction!=='waitForRecall')return false;handleReveal();return true;
           case 'choice': {
-            if(!testStartedAt||showDefinition||testAnswers[testQuestionIndex]||testAnswered||
+            if(step.nextAction!=='waitForAnswer'||testAnswers[testQuestionIndex]||testAnswered||
               effectiveMode!=='choose'||slot?.status!=='ready'||!slot.question||!action.confirmed)return false;
             const selected=confirmedChoice(slot.question.choices,action.number);
             if(!selected)return false;
@@ -2413,7 +2413,7 @@ export default function ReviewPage() {
             return true;
           }
           case 'answer':
-            if(!testStartedAt||showDefinition||testAnswers[testQuestionIndex]||spellSubmitted)return false;
+            if(step.nextAction!=='waitForAnswer'||testAnswers[testQuestionIndex]||spellSubmitted)return false;
             if(effectiveMode==='choose'){
               if(!slot?.question?.choices.includes(action.text))return false;
               handleTestAnswer(action.text, action.responseTimeMs);

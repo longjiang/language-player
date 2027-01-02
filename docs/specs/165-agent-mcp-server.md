@@ -904,3 +904,30 @@ status gate to a credential challenge. Temporary transport/server errors
 return 503 with a short delay. Retry only browser GET polls, at most twice,
 within the current session lifetime. No command resubmission, no heartbeat
 extension, no processing late poll results.
+
+### Start-test handoff
+
+A live Choose front displays Start test and has no choices. Re-reading the
+front cannot begin a test. After the learner requests a quiz, call
+`review_action` with the latest revision and `intent: {kind: "start"}`
+once. Follow `nextAction`. While loading or retrying, use bounded
+`get_review_card` polls. Never submit start again, infer missing choices or
+expose a correct answer. Present only the ready slot's ordered options.
+Question readiness, regeneration (including identical results), advancing
+the question or manually changing a card invalidates the previous revision.
+On error ask whether to retry or skip. Wait for an answer before Recall
+reveal and for learner direction after grading. Tool descriptions and
+initialization guidance must agree. Test from the actual paired front.
+
+Publish the workflow in the actual MCP initialize response and in pair,
+read and action tool descriptions. Include Mixed resolution, Recall,
+Choose, Spell, Scrabble, exact response and feedback, queued writes and
+authorization, exploration prerequisites and safe stale recovery. Treat
+the reported production front → start → four ordered choices observation
+as confirmation of the existing payload. No learner answer was needed.
+
+Brave verification on isolated public HTTP transport passed in Spanish
+(Recall, Spell, Scrabble, Mixed resolving to Spell and Choose) and Chinese
+(Choose reading followed by meaning). Both Choose runs verified the stable
+front, start, rendered option order, concealed key, new revision on
+regeneration, grade, advance, answered Undo and subsequent 401 on revoke.

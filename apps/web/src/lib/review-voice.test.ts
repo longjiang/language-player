@@ -48,3 +48,19 @@ it('reports actual speech events and cancels only its owned system voice', () =>
   expect(voice.status()).toBe('unavailable');
   expect(voice.play(speak,'zh','')).toBe(false);
 });
+
+it('gives a distinct action for front, asynchronous readiness and terminal errors', async () => {
+  const {questionStep} = await import('./review-voice');
+  const question = {prompt:'Choose',choices:['b','a'],correctAnswer:'a'};
+  expect(questionStep('choose',false,false,false)).toEqual({phase:'front',nextAction:'start'});
+  for (const status of ['loading','retrying','ready']) {
+    const pending = questionStep('choose',false,false,false,{status,question});
+    expect(pending.nextAction).toBe('get_review_card');
+    expect(pending).not.toHaveProperty('choices');
+  }
+  expect(questionStep('choose',false,true,false,{status:'ready',question})).toEqual({
+    phase:'test',questionStatus:'ready',nextAction:'waitForAnswer',question:'Choose',choices:['b','a'],
+  });
+  expect(questionStep('choose',false,false,false,{status:'error'}).nextAction).toBe('askRetryOrSkip');
+  expect(teachingGuide).toContain('kind: "start"');
+});

@@ -38,6 +38,14 @@ it('runs the actual stateless HTTP MCP protocol with an exact scoped relay capab
   expect(init.result.instructions).toContain('learner');
   const tools = await (await rpc('tools/list', {})).json();
   expect(tools.result.tools).toHaveLength(4);
+  for (const guide of [init.result.instructions, ...tools.result.tools
+    .filter((tool: {name:string})=>tool.name !== 'disconnect_display')
+    .map((tool: {description:string})=>tool.description)]) {
+    for (const term of ['pair_display','get_review_card','effectiveMode','kind: "start"','questionStatus ready',
+      'Spell','Scrabble','Recall','writePending','resolve','ratingRecommendation','Read-only','stale revision']) {
+      expect(guide).toContain(term);
+    }
+  }
   const paired = await (await rpc('tools/call', { name: 'pair_display', arguments: {} })).json();
   expect(paired.result.structuredContent.mode).toBe('choose');
   const action = await (await rpc('tools/call', { name: 'review_action', arguments: { revision: paired.result.structuredContent.revision, intent: { kind: 'answer', text: 'belt', responseTimeMs: 2000 } } })).json();

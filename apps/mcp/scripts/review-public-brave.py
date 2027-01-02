@@ -86,9 +86,43 @@ with sync_playwright() as p:
     page.get_by_text("Agent connected",exact=True).wait_for()
     page.keyboard.press("Escape")
     print("PASS public connection using real MCP HTTP transport",flush=True)
-    act("mode",mode="choose")
-    act("start")
+    if LANG=='es':
+        for mode in ('recall','spell','scrabble','mixed'):
+            st=act('mode',mode=mode)
+            effective=st['effectiveMode']
+            assert st['phase']=='front' and 'choices' not in st
+            if effective=='recall':
+                assert st['nextAction']=='waitForRecall'
+                act('reveal')
+            else:
+                assert st['nextAction']=='start'
+                act('start')
+                st=wait(lambda s:s['nextAction']=='waitForAnswer')
+                if effective=='choose':
+                    assert 'compass' in st['choices']
+                    act('answer',text='compass')
+                else:
+                    assert 'target' not in st and 'reading' not in st
+                    if effective=='scrabble':
+                        assert sorted(st['scrabble']['blocks'])==sorted('brújula')
+                    act('answer',text='brújula')
+            st=wait(lambda s:s['phase']=='revealed')
+            if effective!='recall': assert st['correct']
+            print('PASS guided public workflow',mode,effective,flush=True)
+    front=act("mode",mode="choose")
+    assert front["phase"]=="front" and front["nextAction"]=="start" and "choices" not in front
+    assert tool("get_review_card")["revision"]==front["revision"]
+    act(front["nextAction"])
     s=wait(lambda s:s.get("choices") or s.get("questionStatus")=="error")
+    assert s["revision"]!=front["revision"] and s["nextAction"]=="waitForAnswer"
+    assert not {"correctAnswer","correct","definitions","ratingRecommendation"} & s.keys()
+    assert [b[2:].strip() for b in page.locator('button').all_inner_texts()
+            if len(b)>2 and b[:2] in ('a.','b.','c.','d.')] == s["choices"]
+    previous=s["revision"]
+    act("regenerate")
+    s=wait(lambda s:s.get("questionStatus")=="ready")
+    assert s["revision"]!=previous
+    print("PASS front, start, rendered choice order, no answer leak and fresh revision",flush=True)
     print("Question",LANG,s.get('questionStatus'),s.get('voice',{}).get('task'),len(s.get('choices',[])),flush=True)
     if LANG=='zh':
         assert s['voice']['task']=='pronunciation' and s['voice']['requiresVisibleScript']

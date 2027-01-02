@@ -39,6 +39,25 @@ export function createReviewVoice() {
   return { stop, play, status: () => status };
 }
 
+export function questionStep(mode: string, revealed: boolean, started: boolean, blocked: boolean,
+  slot?: {status: string; question?: {prompt: string; choices: string[]}}) {
+  if (revealed) return {phase: 'revealed', nextAction: 'waitForLearner'};
+  if (mode === 'recall') return {phase: 'front', nextAction: 'waitForRecall'};
+  if (mode === 'choose' && slot?.status === 'error')
+    return {phase: 'error', questionStatus: 'error', nextAction: 'askRetryOrSkip'};
+  if (blocked || (mode === 'choose' && (slot || started) &&
+    (!started || slot?.status !== 'ready' || !slot.question))) {
+    return {phase: 'loading', questionStatus: slot?.status === 'retrying' ? 'retrying' : 'loading',
+      nextAction: 'get_review_card'};
+  }
+  if (!started) return {phase: 'front', nextAction: 'start'};
+  if (mode === 'choose' && slot?.question) {
+    return {phase: 'test', questionStatus: 'ready', nextAction: 'waitForAnswer',
+      question: slot.question.prompt, choices: [...slot.question.choices]};
+  }
+  return {phase: 'test', nextAction: 'waitForAnswer'};
+}
+
 /** Public task descriptors carry no answer key, readings or reconstructed glyphs. */
 export function reviewTask(mode: string, kind: string | undefined, phoneticTiles: boolean, language: string) {
   const task = mode === 'choose' ? kind ?? 'pending' :
