@@ -166,11 +166,20 @@ def test(p):
         assert 0<=clip["time"]-clip["end"]<.2
     act("media",action="close")
     act("tab",tab="word")
+    act("mode",mode="choose")
+    act("start")
+    st=wait(lambda s:s.get("choices"))
+    act("answer",text="compass",responseTimeMs=2000)
+    st=wait(lambda s:s["phase"]=="revealed")
+    assert st["ratingRecommendation"]==dict(rating="easy",basis="measured-response-time",responseTimeMs=2000)
     act("rate",rating="easy")
     st=wait(lambda s:s.get("target")=="huella" and not s.get("awaitingNext"))
     assert st["phase"]=="front" and st["canUndo"]
-    assert act("undo")["target"]=="brújula"
-    print("Confirmed rating advances; Undo restores prior card")
+    act("undo")
+    st=wait(lambda s:s.get("target")=="brújula" and s["phase"]=="revealed")
+    assert st["correct"] and st["ratingRecommendation"]["rating"]=="easy"
+    print("Confirmed rating advances; Undo restores prior answered card and recommendation")
+    act("mode",mode="recall")
     for _ in range(3):
         act("reveal")
         act("rate",rating="good")

@@ -517,3 +517,24 @@ partial → Hard, incorrect → Again). Return a suggested rating and basis;
 Recall and manual reveal have no system-scored suggestion. Suggestions are
 advisory and do not commit a rating by themselves. No changes to ordinary
 web/mobile measured grading, no new study-time ledger.
+
+### Answer-preserving Undo parity (2027-01-01)
+
+As clarified by Jon, Undo in normal review and the paired MCP review only
+reverses the most recent rating. Restore the same card already revealed,
+including its completed question(s), answer feedback, spelling result and
+previous recommendation. Do not regenerate questions, restart timers or
+require another answer. Preserve the ordinary SPEC-066 web/native behavior
+with an ephemeral account/language/card-scoped snapshot. Guarded receipt
+and concurrency checks remain unchanged; an unrelated card or account never
+receives the snapshot.
+
+Verified after the correction: all five workspace typechecks passed
+(web, mobile, MCP, shared and utils), 141 focused tests passed, and the
+isolated Brave review regression covered all five modes, a 2000 ms
+correct answer yielding Easy, confirmed automatic advancement to the
+next card, then Undo returning the previous card already revealed with
+its correct answer and original Easy recommendation. Video cue, corpus,
+morphology, study exclusion and disconnect also passed. The fixture used
+only disposable data; no extra live rating was submitted. The native
+source passed typechecking but still needs a physical-device runtime check.

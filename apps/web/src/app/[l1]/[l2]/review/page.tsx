@@ -36,6 +36,10 @@ import {
   lemmaFormOf,
   pronunciationTargetOf,
   scoreTestAnswer,
+  captureReviewAnswerSnapshot,
+  matchingReviewAnswer,
+  type ReviewAnswerPresentation,
+  type ReviewAnswerSnapshot,
   scoreTestResult,
   scoreSpellResult,
   SPELL_TEST_TOTAL_MS,
@@ -204,8 +208,13 @@ function DiagnosticButton({ diagnostic }: { diagnostic?: SrsTestDiagnostic }) {
   );
 }
 
+type SuggestionEvidence = { basis: 'correctness-only' | 'measured-response-time' | 'learner-override'; responseTimeMs?: number };
+type AnswerPresentation = ReviewAnswerPresentation<TestSlot, TestAnswer, SuggestionEvidence>;
+type AnswerSnapshot = ReviewAnswerSnapshot<AnswerPresentation>;
+
 /** State saved before a rating, so the user can undo it. */
 interface UndoState {
+  presentation: AnswerSnapshot;
   wordId: string;
   prevSrs: SrsFields;
   wasLastCard: boolean;
@@ -279,7 +288,7 @@ export default function ReviewPage() {
   const guardedScope = JSON.stringify([session?.user?.id, l1.code, l2.code]);
   const guardedScopeRef = useRef(guardedScope);
   guardedScopeRef.current = guardedScope;
-  const guardedTurn = useRef<{ scope: string; index: number; wordId: string } | null>(null);
+  const guardedTurn = useRef<{ scope: string; index: number; wordId: string; presentation: AnswerSnapshot } | null>(null);
   const guardActionRef = useRef<(kind: 'rate' | 'undo' | 'resolve', rating?: Rating) => Promise<boolean>>(async () => false);
   const [pilotTab, setPilotTab] = useState('word');
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -356,7 +365,7 @@ export default function ReviewPage() {
   /** "Now" tick for the progress-bar countdown while a test session runs. */
   const [testNow, setTestNow] = useState(0);
   const [suggestedRating, setSuggestedRating] = useState<Rating | null>(null);
-  const [suggestionEvidence, setSuggestionEvidence] = useState<{ basis: 'correctness-only' | 'measured-response-time' | 'learner-override'; responseTimeMs?: number }>({ basis: 'correctness-only' });
+  const [suggestionEvidence, setSuggestionEvidence] = useState<SuggestionEvidence>({ basis: 'correctness-only' });
   const [rated, setRated] = useState(false);
   const [initializing, setInitializing] = useState(false);
   /** True when the user just finished reviewing the last due card. */
@@ -385,6 +394,34 @@ export default function ReviewPage() {
   const lastCardIdRef = useRef<string | null>(null);
   /** Previous card SRS state saved before a rating, used by the Undo action. */
   const undoRef = useRef<UndoState | null>(null);
+  const pendingAnswerRestore = useRef<AnswerSnapshot | null>(null);
+  const answerPresentation = useRef<AnswerPresentation>(null!);
+  answerPresentation.current = { mode: reviewMode, slots: testSlots, answers: testAnswers, questionIndex: testQuestionIndex, answered: testAnswered,
+    selected: testSelectedAnswer, correct: testAnswerCorrect, scores: testScores, spellText, spellSubmitted, spellResult, suggestedRating, evidence: suggestionEvidence };
+  const restoreAnsweredPresentation = useCallback((state: AnswerPresentation) => {
+    testRequestVersionRef.current += 1;
+    testSessionStartRef.current = 0;
+    setReviewMode(state.mode);
+    setTestSlots(state.slots);
+    setTestAnswers(state.answers);
+    setTestQuestionIndex(state.questionIndex);
+    setTestAnswered(state.answered);
+    setTestSelectedAnswer(state.selected);
+    setTestAnswerCorrect(state.correct);
+    setTestScores(state.scores);
+    setSpellText(state.spellText);
+    setSpellSubmitted(state.spellSubmitted);
+    setSpellResult(state.spellResult);
+    setSuggestedRating(state.suggestedRating);
+    setSuggestionEvidence(state.evidence);
+    setTestStartedAt(null);
+    setRegeneratingKind(null);
+    setShowDefinition(true);
+  }, []);
+  useEffect(() => {
+    undoRef.current = null;
+    pendingAnswerRestore.current = null;
+  }, [guardedScope]);
   /** Toast ID of the most recent rating toast, so undo can dismiss it. */
   const ratingToastIdRef = useRef<string | number | null>(null);
   const [day, setDay] = useState(() => dayKey(Date.now(), dayStartHour));
@@ -767,7 +804,9 @@ export default function ReviewPage() {
       // Keep the revealed card and previous Undo until the local write completes.
       updateCard(l2Code, card.word.id, updated, srsCardMeta);
       applied = true;
-      undoRef.current = { wordId: card.word.id, prevSrs: { ...card.srs }, wasLastCard, ratingId: updated.ratingId };
+      pendingAnswerRestore.current = null;
+      undoRef.current = { wordId: card.word.id, prevSrs: { ...card.srs }, wasLastCard, ratingId: updated.ratingId,
+        presentation: captureReviewAnswerSnapshot(guardedScopeRef.current, card.word.id, answerPresentation.current) };
 
       testRequestVersionRef.current += 1;
       setShowDefinition(false); // hide answer immediately for next card
@@ -848,6 +887,8 @@ export default function ReviewPage() {
     if (reviewPilot) { if (writable) void guardActionRef.current('undo'); return; }
     const state = undoRef.current;
     if (!state || !savedIdsRef.current.has(state.wordId)) return;
+    const presentation = matchingReviewAnswer(state.presentation, guardedScopeRef.current, state.wordId);
+    if (!presentation) return;
 
     updateCard(l2Code, state.wordId, {
       ...state.prevSrs,
@@ -863,12 +904,14 @@ export default function ReviewPage() {
 
     setCurrentIndex(0);
     setPendingUndo(state);
+    pendingAnswerRestore.current = state.presentation;
+    restoreAnsweredPresentation(presentation);
     advanceDeck();
     setRated(false);
     undoRef.current = null;
     toast.success(t('review.rating_undone'), { id: ratingToastIdRef.current ?? undefined, duration: 1600 });
     ratingToastIdRef.current = null;
-  }, [l2Code, updateCard, advanceDeck, srsCardMeta, t, writable]);
+  }, [l2Code, updateCard, advanceDeck, srsCardMeta, t, writable, restoreAnsweredPresentation]);
 
   /**
    * Load (from the shared cache) or generate one test slot for the current
@@ -1385,6 +1428,13 @@ export default function ReviewPage() {
     const card = cards[currentIndex];
     const currentId = card?.word.id ?? null;
     if (!currentId) return;
+    const restored = matchingReviewAnswer(pendingAnswerRestore.current, guardedScopeRef.current, currentId);
+    if (restored && savedIdsRef.current.has(currentId)) {
+      pendingAnswerRestore.current = null;
+      lastCardIdRef.current = currentId;
+      restoreAnsweredPresentation(restored);
+      return;
+    }
     // The first card is not a change. The auto-loader effect runs before this
     // effect on the initial render, so invalidating here would discard the
     // first request and leave its spinner stuck on a stale response.
@@ -1422,7 +1472,7 @@ export default function ReviewPage() {
       setSpellSubmitted(false);
       setSpellResult(null);
     }
-  }, [cards, currentIndex, rated, l2SavedWords, l2Code, advanceDeck]);
+  }, [cards, currentIndex, rated, l2SavedWords, l2Code, advanceDeck, restoreAnsweredPresentation]);
 
   // ── Reset justCompleted when new cards become due ──
   useEffect(() => {
@@ -2162,6 +2212,7 @@ export default function ReviewPage() {
     const previousTurn = guardedTurn.current;
     if (kind === 'rate') guardedTurn.current = {
       scope: guardedScope, index: currentIndex, wordId: currentCard.word.id,
+      presentation: captureReviewAnswerSnapshot(guardedScope, currentCard.word.id, answerPresentation.current),
     };
     const turn = guardedTurn.current;
     if (!turn) return false;
@@ -2175,7 +2226,10 @@ export default function ReviewPage() {
       adoptGuardedReceipt(l2Code, receipt.wordId, receipt.state);
       setProjection(null);
       if (receipt.kind === 'undo') {
-        changeReviewMode(reviewMode);
+        const presentation = matchingReviewAnswer(turn.presentation, guardedScope, receipt.wordId);
+        if (!presentation) return false;
+        pendingAnswerRestore.current = turn.presentation;
+        restoreAnsweredPresentation(presentation);
         setCurrentIndex(turn.index);
         setPracticeDone(false);
         guardedTurn.current = null;
@@ -2183,6 +2237,7 @@ export default function ReviewPage() {
       } else {
         // Same as ordinary review: only a confirmed receipt advances.
         // The guarded turn remains available for Undo on the next card.
+        pendingAnswerRestore.current = null;
         changeReviewMode(reviewMode);
         if (turn.index + 1 >= cards.length) setPracticeDone(true);
         else setCurrentIndex(turn.index + 1);

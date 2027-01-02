@@ -400,7 +400,9 @@ same fallback keeps the deck usable offline.
 
 Undo restores the card to exactly the scheduling state it had before the last
 rating (including its memory state and current step) and returns it to the
-front of the session. The card stays in the deck, so undo releases nothing
+front of the session with its already revealed answer, test responses and
+suggested rating intact. Undo reverses the rating, not the answer: no test
+is regenerated or timed again. The card stays in the deck, so undo releases nothing
 against the free allowance — only the rating record is voided
 (`state.voidRatingId`). Both
 platforms share this algorithm through the same utility implementation, so a
@@ -946,7 +948,11 @@ translation is not a leak.
 - Undo restores the card's previous scheduling state (memory state and step),
   clears the completed state if it was the last card, and returns the undone
   card to the top of the queue immediately, even if another card now sorts first.
-  On web and mobile, pressing Undo visibly dims the button. A successful undo
+  Restore the answered back, choice selections/correctness or submitted
+  spelling, selected review mode and original recommendation, without a new
+  test or timer. The temporary answer snapshot is scoped to the current
+  account, language pair and exact saved card; never restore it to another
+  card or after an account/language change. On web and mobile, pressing Undo visibly dims the button. A successful undo
   replaces the rating toast with a brief localized “Rating undone” confirmation.
   The web keyboard shortcut gives the same confirmation.
 - When all due cards are rated, show "No more cards to review" plus the next

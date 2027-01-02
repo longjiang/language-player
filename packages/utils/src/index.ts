@@ -537,3 +537,6 @@ export * from './saved-word-filter-metadata';
 export * from './saved-word-today-count';
 export * from './saved-word-metadata-index';
 export * from './use-saved-word-metadata-index';
+
+export { captureReviewAnswerSnapshot, matchingReviewAnswer } from './review-answer-snapshot';
+export type { ReviewAnswerPresentation, ReviewAnswerSnapshot } from './review-answer-snapshot';

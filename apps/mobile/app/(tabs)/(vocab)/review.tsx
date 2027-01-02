@@ -41,6 +41,10 @@ import {
   lemmaFormOf,
   pronunciationTargetOf,
   scoreTestAnswer,
+  captureReviewAnswerSnapshot,
+  matchingReviewAnswer,
+  type ReviewAnswerPresentation,
+  type ReviewAnswerSnapshot,
   scoreTestResult,
   scoreSpellResult,
   SPELL_TEST_TOTAL_MS,
@@ -219,8 +223,12 @@ const RATING_ICON_COLORS: Record<Rating, string> = {
   easy: '#2563eb',
 };
 
+type AnswerPresentation = ReviewAnswerPresentation<TestSlot, TestAnswer>;
+type AnswerSnapshot = ReviewAnswerSnapshot<AnswerPresentation>;
+
 /** State saved before a rating, so the user can undo it. */
 interface UndoState {
+  presentation: AnswerSnapshot;
   wordId: string;
   head: string;
   prevSrs: SrsFields;
@@ -497,6 +505,36 @@ export default function ReviewScreen() {
 
   /** Previous card SRS state saved before a rating, used by the Undo action. */
   const undoRef = useRef<UndoState | null>(null);
+  const answerScope = JSON.stringify([user?.id, l1Lang.code, l2Code]);
+  const answerScopeRef = useRef(answerScope);
+  answerScopeRef.current = answerScope;
+  const pendingAnswerRestore = useRef<AnswerSnapshot | null>(null);
+  const answerPresentation = useRef<AnswerPresentation>(null!);
+  answerPresentation.current = { mode: reviewMode, slots: testSlots, answers: testAnswers, questionIndex: testQuestionIndex, answered: testAnswered,
+    selected: testSelectedAnswer, correct: testAnswerCorrect, scores: testScores, spellText, spellSubmitted, spellResult, suggestedRating, evidence: undefined };
+  const restoreAnsweredPresentation = useCallback((state: AnswerPresentation) => {
+    testRequestVersionRef.current += 1;
+    testSessionStartRef.current = 0;
+    setReviewMode(state.mode);
+    setTestSlots(state.slots);
+    setTestAnswers(state.answers);
+    setTestQuestionIndex(state.questionIndex);
+    setTestAnswered(state.answered);
+    setTestSelectedAnswer(state.selected);
+    setTestAnswerCorrect(state.correct);
+    setTestScores(state.scores);
+    setSpellText(state.spellText);
+    setSpellSubmitted(state.spellSubmitted);
+    setSpellResult(state.spellResult);
+    setSuggestedRating(state.suggestedRating);
+    setTestStartedAt(null);
+    setRegeneratingKind(null);
+    setShowTabs(true);
+  }, []);
+  useEffect(() => {
+    undoRef.current = null;
+    pendingAnswerRestore.current = null;
+  }, [answerScope]);
   /** Track the current card's word info to detect unsave/advance changes. */
   const lastCardInfoRef = useRef<{ id: string; head: string } | null>(null);
   /** Log the loaded deck once per language + user. */
@@ -1608,7 +1646,9 @@ export default function ReviewScreen() {
 
     // Save state for undo
     const wasLastCard = currentIndex >= cards.length - 1;
+    pendingAnswerRestore.current = null;
     undoRef.current = {
+      presentation: captureReviewAnswerSnapshot(answerScopeRef.current, card.word.id, answerPresentation.current),
       wordId: card.word.id,
       head: wordLabel(card.word),
       prevSrs: { ...card.srs },
@@ -1710,6 +1750,8 @@ export default function ReviewScreen() {
   const handleUndo = useCallback(() => {
     const state = undoRef.current;
     if (!state || !savedIdsRef.current.has(state.wordId)) return;
+    const presentation = matchingReviewAnswer(state.presentation, answerScopeRef.current, state.wordId);
+    if (!presentation) return;
 
     log('[srs] undo', { wordId: state.wordId, head: state.head });
     updateCard(l2Code, state.wordId, {
@@ -1726,11 +1768,13 @@ export default function ReviewScreen() {
 
     setCurrentIndex(0);
     setPendingUndo(state);
+    pendingAnswerRestore.current = state.presentation;
+    restoreAnsweredPresentation(presentation);
     advanceDeck();
     setRated(false);
     undoRef.current = null;
     Toast.show({ type: 'success', text1: t('review.rating_undone'), visibilityTime: 1600, position: 'top' });
-  }, [l2Code, updateCard, advanceDeck, srsCardMeta, t]);
+  }, [l2Code, updateCard, advanceDeck, srsCardMeta, t, restoreAnsweredPresentation]);
 
   // ── Clamp currentIndex if it exceeds the cards array (cards shrunk after removal) ──
   useEffect(() => {
@@ -1831,7 +1875,11 @@ export default function ReviewScreen() {
     setContextTranslation(null);
     setL1Entry(null);
     setFallbackEntry(null);
-    setShowTabs(false);
+    const restored = card && matchingReviewAnswer(pendingAnswerRestore.current, answerScopeRef.current, card.word.id);
+    if (restored && card && savedIdsRef.current.has(card.word.id)) {
+      pendingAnswerRestore.current = null;
+      restoreAnsweredPresentation(restored);
+    } else setShowTabs(false);
     if (!card) return;
     const rawInstances = (card.word as any).instances as Array<{ timestamp: number; form: string; context: SavedWordContext }> | undefined;
     const instances = (rawInstances ?? (card.word.context ? [{ timestamp: card.word.date ?? 0, form: card.word.forms?.[0] ?? '', context: card.word.context as unknown as SavedWordContext }] : []))
