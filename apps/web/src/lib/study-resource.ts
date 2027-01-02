@@ -1,8 +1,8 @@
 import 'server-only';
 
 export function studyResource(request: Request) {
-  const origin = process.env.LP_MCP_STUDY_WEB;
-  if (process.env.LP_MCP_STUDY_ENABLED !== '1' || process.env.NEXT_PUBLIC_MCP_STUDY !== '1' || !origin)
+  const origin = process.env.LP_MCP_STUDY_WEB ?? process.env.NEXT_PUBLIC_MCP_STUDY_ORIGIN;
+  if (process.env.LP_MCP_STUDY_ENABLED === '0' || process.env.NEXT_PUBLIC_MCP_STUDY !== '1' || !origin)
     return null;
   const url = new URL(request.url);
   // Next normalizes the loopback IP in NextURL to localhost during development.

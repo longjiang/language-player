@@ -1000,3 +1000,18 @@ and avoid duplicate writes or changes to the owner's actual study history.
 ### Production review write recovery
 
 A pending operation is resolved by its exact original payload while the backend holds the same account lock as rating. An existing receipt is returned; otherwise the operation is terminally closed without changing the card, history or sync state. Late delivery of a closed operation cannot mutate the deck. The browser retains the submitted deck and answered presentation while a write settles. Agents read `writePending`, `writeOutcome` and `nextAction` before deciding whether to resolve or ask the learner to retry. Never repeat a pending rating.
+
+The first detached writable release is Recall-only for due, previously
+reviewed cards. Settings offers a signed-in, explicitly scoped two-minute
+one-time copy setup for compatible agents as well as registered OAuth.
+Access tokens are 30 minutes; refresh rotates both credentials, with a
+30-day grant and individual revocation. The exact reveal proof survives
+rotation. Actual isolated Brave test: consent, close all tabs, exchange,
+rotate, three real disposable ratings using shared FSRS, exact replay,
+terminal never-applied proof, advance to complete, revoke both tokens.
+Warm local HTTP p50/p95 read 0.024/0.033s, reveal 0.028/0.030s, rating
+0.023/0.044s, resolve 0.022/0.026s (loopback, small sample, not production
+latency). No LLM generation or owner's real deck edits in this test.
+Choose/Spell/Scrabble tab-free, study time and broader workflows remain
+separate work. Paired review uses the normal contextual generator on Start
+and a fair fixed shuffle; local synthetic fixtures remain offline.

@@ -9,6 +9,9 @@
   NEXT_PUBLIC_LAUNCH_HOMEPAGE_ENABLED = "1"
   # SPEC-165: opt-in hosted review for all authenticated learners; Flask gate is the runtime kill switch.
   NEXT_PUBLIC_MCP_REVIEW_PUBLIC = "1"
+  # SPEC-165: explicitly authorized tab-free study; backend remains the runtime kill switch.
+  NEXT_PUBLIC_MCP_STUDY = "1"
+  NEXT_PUBLIC_MCP_STUDY_ORIGIN = "https://languageplayer.io"
   # SPEC-156: verified private attachment migration and Flask multipart intake.
   NEXT_PUBLIC_SUPPORT_SCREENSHOTS_ENABLED = "1"
   # SPEC-144: one fixed seven-day window. Redeploys never extend it.
