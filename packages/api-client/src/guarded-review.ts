@@ -17,7 +17,11 @@ export type GuardedReviewReceipt = GuardedReviewRow & {
   ratingId: string | null;
   voidedRatingId: string | null;
 };
+type ClosedOperation = OperationBase & {
+  kind: 'closed'; operationKind: GuardedReviewOperation['kind']; outcome: 'never_applied'; requestDigest: string;
+};
 export interface GuardedReviewTransport {
+  resolve?(operation: GuardedReviewOperation): Promise<GuardedReviewReceipt | ClosedOperation>;
   card(l2: string, wordId: string): Promise<GuardedReviewRow>;
   apply(operation: GuardedReviewOperation): Promise<GuardedReviewReceipt>;
   receipt(operationId: string): Promise<GuardedReviewReceipt>;
@@ -27,6 +31,7 @@ export function createGuardedReviewTransport(client: Pick<typeof apiClient, "get
   card: (l2, wordId) =>
     client.get<GuardedReviewRow>(`/srs/review-card/${encodeURIComponent(l2)}/${encodeURIComponent(wordId)}`),
   apply: operation => client.post<GuardedReviewReceipt>('/srs/review-operations', operation),
+  resolve: operation => client.post<GuardedReviewReceipt | ClosedOperation>('/srs/review-operations/resolve', operation),
   receipt: operationId =>
     client.get<GuardedReviewReceipt>(`/srs/review-operations/${encodeURIComponent(operationId)}`),
   };
@@ -37,6 +42,9 @@ export const guardedReviewTransport = createGuardedReviewTransport();
 // operation ID or resubmit a POST merely because the response was lost.
 export class GuardedReviewPending extends Error {
   constructor(readonly operation: GuardedReviewOperation) { super('Review outcome uncertain; resolve its receipt first'); }
+}
+export class GuardedReviewClosed extends Error {
+  constructor() { super('Exact operation closed without changes'); }
 }
 function match(operation: GuardedReviewOperation, receipt: GuardedReviewReceipt) {
   if (!receipt || receipt.operationId !== operation.operationId || receipt.kind !== operation.kind ||
@@ -53,8 +61,19 @@ function match(operation: GuardedReviewOperation, receipt: GuardedReviewReceipt)
 export async function resolveGuardedReview(
   transport: GuardedReviewTransport, operation: GuardedReviewOperation,
 ): Promise<GuardedReviewReceipt> {
-  try { return match(operation, await transport.receipt(operation.operationId)); }
-  catch { throw new GuardedReviewPending(operation); }
+  try {
+    const result = transport.resolve
+      ? await transport.resolve(operation)
+      : await transport.receipt(operation.operationId);
+    if (result.kind !== 'closed') return match(operation, result);
+    if (result.outcome === 'never_applied' && result.operationId === operation.operationId &&
+        result.operationKind === operation.kind && result.l2 === operation.l2 &&
+        result.wordId === operation.wordId && result.expectedRevision === operation.expectedRevision &&
+        /^[a-f0-9]{64}$/.test(result.requestDigest)) throw new GuardedReviewClosed();
+  } catch (error) {
+    if (error instanceof GuardedReviewClosed) throw error;
+  }
+  throw new GuardedReviewPending(operation);
 }
 export async function submitGuardedReview(
   transport: GuardedReviewTransport, operation: GuardedReviewOperation,
@@ -64,6 +83,9 @@ export async function submitGuardedReview(
     const code = (error as {code?: string})?.code;
     // Definitive client/auth/stale errors do not need a new mutation.
     if (code && ['400','401','403','404','409'].includes(code)) throw error;
-    return resolveGuardedReview(transport, operation);
+    // An automatic lost-response check is read-only. Closing a missing
+    // operation requires an explicit resolve action for the same request.
+    try { return match(operation, await transport.receipt(operation.operationId)); }
+    catch { throw new GuardedReviewPending(operation); }
   }
 }

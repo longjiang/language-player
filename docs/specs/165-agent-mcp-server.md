@@ -676,3 +676,7 @@ Both exact local runtime copies were verified; web/MCP typechecks and the
 actual HTTP protocol regression (init, tools, scoped bearer, size cap,
 timed action, revoke) plus the existing web review regression passed.
 Unrelated existing dependencies were not broadly upgraded.
+
+### Production review write recovery
+
+A pending operation is resolved by its exact original payload while the backend holds the same account lock as rating. An existing receipt is returned; otherwise the operation is terminally closed without changing the card, history or sync state. Late delivery of a closed operation cannot mutate the deck. The browser retains the submitted deck and answered presentation while a write settles. Agents read `writePending`, `writeOutcome` and `nextAction` before deciding whether to resolve or ask the learner to retry. Never repeat a pending rating.

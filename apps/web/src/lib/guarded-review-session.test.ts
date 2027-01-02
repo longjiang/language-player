@@ -63,3 +63,17 @@ describe('guarded review session', () => {
     expect(mock.apply).toHaveBeenCalledTimes(1);
   });
 });
+
+// A terminal missing receipt is distinct from an uncertain network failure.
+it('closes the exact unapplied request and permits a new authorized decision', async () => {
+  const { state, mock, session } = fixture();
+  vi.mocked(mock.apply).mockRejectedValueOnce({ code: 'NETWORK_ERROR' });
+  await expect(session.rate('es','word',state,'good')).rejects.toThrow('uncertain');
+  const pending = session.pending!;
+  mock.resolve = vi.fn(async (op: GuardedReviewOperation) => ({ kind:'closed' as const, operationKind:op.kind, outcome:'never_applied' as const, operationId:op.operationId, l2:op.l2, wordId:op.wordId, expectedRevision:op.expectedRevision, requestDigest:'c'.repeat(64) }));
+  await expect(session.resolve()).rejects.toThrow('closed without changes');
+  expect(mock.resolve).toHaveBeenCalledWith(pending);
+  expect(session.pending).toBeNull();
+  expect(session.outcome).toBe('never_applied');
+  expect(mock.apply).toHaveBeenCalledTimes(1);
+});
