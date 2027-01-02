@@ -109,7 +109,7 @@ export function SettingsList({
           title: t('setting.subs_search'),
           subtitle: t('setting.subs_search_hits', { n: isPro && search.expandSubsSearch ? 500 : 50 }),
         },
-        ...(reviewPilot || publicReviewMcp ? [{key: 'agents' as const, icon: Bot, title: t('title.agents'), subtitle: t('setting.mcp_connection')}] : []),
+        ...(reviewPilot || publicReviewMcp || process.env.NEXT_PUBLIC_MCP_STUDY === '1' ? [{key: 'agents' as const, icon: Bot, title: t('title.agents'), subtitle: t('setting.mcp_connection')}] : []),
       ],
     },
   ], [display.theme, playback.transcriptMode, speechRate, review.dailyNewLimit, isPro, search.expandSubsSearch, t]);

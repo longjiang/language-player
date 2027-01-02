@@ -931,3 +931,41 @@ Brave verification on isolated public HTTP transport passed in Spanish
 (Choose reading followed by meaning). Both Choose runs verified the stable
 front, start, rendered option order, concealed key, new revision on
 regeneration, grade, advance, answered Undo and subsequent 401 on revoke.
+
+### Interrupted writes and exact resolution (2027-01-02)
+
+A missing receipt on GET does not prove failure. A timed-out request can
+still arrive. Add authenticated POST /srs/review-operations/resolve with
+the exact original operation, under the same owner lock, RLS, session
+write gate and input validation. Never execute a rating or Undo there.
+Return the matching immutable receipt if present. Otherwise atomically
+insert a terminal never-applied receipt with the original digest and card
+identity in the existing operation table. Reject reuse, even after a
+delayed delivery. Do not prune terminal receipts independently of dedupe.
+
+Only adopt a matching committed receipt once. Clear pending after an
+authenticated exact cancellation proof, keeping the revealed answer,
+previous Undo and position. If unavailable, mismatched or ambiguous,
+retain pending and permit only resolution. A stale card before submission
+requires refresh, a preflight outage is a failed read. Return safe structured
+MCP outcomes for changed revision, unavailable persistence, uncertain and
+never-applied. Do not create a new operation on behalf of the learner.
+Exercise lost reply, lost request, racing delayed submission, wrong owner,
+stale Undo and resolution failure in isolation. No live mutation here.
+
+Detached local acceptance passed through the actual agent Settings deep link,
+private consent and Next HTTP tool route in isolated Brave with Flask test
+client and PostgreSQL. After closing every test tab, the registered client
+exchanged the authorization code, read status, retrieved one due card,
+revealed its saved definition and listed the scoped shelf. Reopening
+Settings and revoking returned 401 for the old token. No account changes
+outside the disposable environment. The local client is pre-registered,
+uses a loopback callback and has no refresh. Hosted client registration,
+directory support, assurance of current account eligibility beyond owner
+RLS and grant expiration, and production rollout remain gated.
+
+The isolated Next.js production check passed with the new connect,
+metadata, tool and Agents routes. The original checkout uses external
+dependency symlinks, which Turbopack cannot follow. Verification used
+the same tracked web sources with local copies of the installed packages
+and the native hook imported by a web test. No deployment or native build.
