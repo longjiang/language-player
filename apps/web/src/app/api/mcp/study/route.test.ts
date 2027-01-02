@@ -46,6 +46,8 @@ it('challenges for the detached resource and discovers only granted tools withou
     'set_review_mode',
     'start_test',
     'answer_test',
+    'skip_card',
+    'restore_skipped',
     'mark_correct',
     'reveal_card',
   ]);
