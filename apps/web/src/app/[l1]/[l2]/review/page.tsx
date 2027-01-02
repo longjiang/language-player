@@ -302,7 +302,10 @@ export default function ReviewPage() {
   const guard = scopedGuard.current.guard;
   const guardedScopeRef = useRef(guardedScope);
   guardedScopeRef.current = guardedScope;
-  const guardedTurn = useRef<{ scope: string; index: number; wordId: string; presentation: AnswerSnapshot } | null>(null);
+  type GuardedTurn = { scope: string; index: number; wordId: string; presentation: AnswerSnapshot; deck: Omit<ReviewCard,'entry'>[] };
+  const guardedTurn = useRef<GuardedTurn | null>(null);
+  const priorGuardedTurn = useRef<GuardedTurn | null>(null);
+  const guardedBusy = guard.busy || !!guard.pending;
   const guardActionRef = useRef<(kind: 'rate' | 'undo' | 'resolve', rating?: Rating) => Promise<boolean>>(async () => false);
   const [pilotTab, setPilotTab] = useState('word');
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -667,7 +670,7 @@ export default function ReviewPage() {
   const [pendingUndo, setPendingUndo] = useState<UndoState | null>(null);
   const deckIsStale = adoptedDeckGen !== deckGen;
   const deckIsEmptyButLive = sessionDeck.length === 0 && liveDueCards.length > 0;
-  const deckAdopted = deckIsStale || deckIsEmptyButLive;
+  const deckAdopted = !guardedBusy && (deckIsStale || deckIsEmptyButLive);
   // Adopt the live deck in-render when it is stale, so an advance shows the next
   // card in the same commit (never a flash of the rated card); other renders
   // walk the frozen snapshot.
@@ -687,6 +690,9 @@ export default function ReviewPage() {
   useEffect(() => {
     if (lastHostedActive.current === hostedActive) return;
     lastHostedActive.current = hostedActive;
+    // Disconnect and re-pair can happen while a write is settling. Never
+    // rebuild or re-index the answered deck while its receipt is outstanding.
+    if (guard.busy || guard.pending) return;
     setPracticeDone(false);
     if (hostedActive) {
       const previousId = dueCards[currentIndex]?.word.id;
@@ -918,6 +924,7 @@ export default function ReviewPage() {
 
   // SPEC-066: dimmed ratings are still available after explicit confirmation.
   const requestRating = useCallback((quality: Rating) => {
+    if (scopedGuard.current?.guard.pending || scopedGuard.current?.guard.busy) return;
     if (latestPilot.current) { if (writable) void guardActionRef.current('rate', quality); return; }
     if (rated || !showDefinition) return;
     if (suggestedRating && quality !== suggestedRating) {
@@ -930,6 +937,7 @@ export default function ReviewPage() {
 
   /** Undo the most recent rating — restores the card's previous SRS state. */
   const handleUndo = useCallback(() => {
+    if (scopedGuard.current?.guard.pending || scopedGuard.current?.guard.busy) return;
     if (latestPilot.current) { if (writable) void guardActionRef.current('undo'); return; }
     const state = undoRef.current;
     if (!state || !savedIdsRef.current.has(state.wordId)) return;
@@ -2272,12 +2280,16 @@ export default function ReviewPage() {
       !savedIdsRef.current.has(currentCard.word.id))) return false;
     if (kind !== 'rate' && guardedTurn.current?.scope !== guardedScope) return false;
     const previousTurn = guardedTurn.current;
+    if (kind === 'rate') priorGuardedTurn.current = previousTurn;
     if (kind === 'rate') guardedTurn.current = {
+      deck: dueCards,
       scope: guardedScope, index: currentIndex, wordId: currentCard.word.id,
       presentation: captureReviewAnswerSnapshot(guardedScope, currentCard.word.id, answerPresentation.current),
     };
     const turn = guardedTurn.current;
-    if (!turn) return false;
+    if (!turn || turn.deck[turn.index]?.word.id !== turn.wordId ||
+        (kind === 'resolve' && (guard.pending?.wordId !== turn.wordId || guard.pending.l2 !== l2Code))) return false;
+    const resolvingRate = kind === 'resolve' && guard.pending?.kind === 'rate';
     setRated(true);
     try {
       const receipt = kind === 'rate'
@@ -2285,6 +2297,9 @@ export default function ReviewPage() {
         : kind === 'undo' ? await guard.undo(l2Code) : await guard.resolve();
       if (guardedScopeRef.current !== turn.scope || receipt.wordId !== turn.wordId ||
           receipt.l2 !== l2Code) return false;
+      // Indices belong to the submitted deck, never to a re-sorted live deck.
+      setSessionDeck(turn.deck);
+      setAdoptedDeckGen(deckGen);
       adoptGuardedReceipt(l2Code, receipt.wordId, receipt.state);
       setProjection(null);
       if (receipt.kind === 'undo') {
@@ -2301,7 +2316,7 @@ export default function ReviewPage() {
         // The guarded turn remains available for Undo on the next card.
         pendingAnswerRestore.current = null;
         changeReviewMode(reviewMode, false);
-        if (turn.index + 1 >= cards.length) setPracticeDone(true);
+        if (turn.index + 1 >= turn.deck.length) setPracticeDone(true);
         else setCurrentIndex(turn.index + 1);
         toast(nextReviewLabelFor(receipt.state), {
           action: { label: t('action.undo'), onClick: () => { void guardActionRef.current('undo'); } },
@@ -2310,7 +2325,19 @@ export default function ReviewPage() {
       }
       return true;
     } catch {
-      if (!guard.pending) guardedTurn.current = previousTurn;
+      if (guardedScopeRef.current !== turn.scope) return false;
+      if (resolvingRate && guard.outcome === 'never_applied') {
+        const answer = matchingReviewAnswer(turn.presentation, guardedScope, turn.wordId);
+        if (answer && savedIdsRef.current.has(turn.wordId)) {
+          setSessionDeck(turn.deck);
+          setAdoptedDeckGen(deckGen);
+          setCurrentIndex(turn.index);
+          setPracticeDone(false);
+          pendingAnswerRestore.current = turn.presentation;
+          restoreAnsweredPresentation(answer);
+        }
+        guardedTurn.current = priorGuardedTurn.current;
+      } else if (!guard.pending) guardedTurn.current = previousTurn;
       toast.error(t('error.something_went_wrong'));
       return false;
     } finally { setRated(false); }
@@ -2319,11 +2346,16 @@ export default function ReviewPage() {
   const slot = testSlots[testQuestionIndex];
   const step = questionStep(effectiveMode, showDefinition, !!testStartedAt,
     scrabbleEntryPending || regeneratingKind !== null, slot);
+  const writeState = () => ({
+    writable, canUndo: writable && !!guard.lastRating && !guard.pending, writePending: !!guard.pending,
+    writeOutcome: guard.outcome,
+    ...(guard.pending ? {nextAction:'resolve', pendingKind:guard.pending.kind} : {}),
+  });
   const connection = (reviewPilot || publicReviewMcp) && session.user?.email && (
     <ReviewConnection owner={session.user.id ? {id:String(session.user.id),l1:l1.code,l2:l2Code} : undefined} attention={pause=>pairedReviewInteraction(reviewSurface,pause)} key={l1.code+":"+l2Code} email={ownerHistory ? session.user.email+'|'+session.user.id : session.user.email} expires={practiceExpiry(session.user)}
-      identity={JSON.stringify([l1.code,l2Code,currentCard.word.id,reviewMode,effectiveMode,testQuestionIndex,testRequestVersionRef.current,step.phase,slot?.status,slot?.question?.choices,showDefinition,pilotTab])}
+      identity={JSON.stringify([l1.code,l2Code,currentCard.word.id,reviewMode,effectiveMode,testQuestionIndex,testRequestVersionRef.current,guard.pending?.operationId,step.phase,slot?.status,slot?.question?.choices,showDefinition,pilotTab])}
       panels={panels}
-      state={() => practiceDone ? {learner,phase:'complete',remaining:0,writable,canUndo:writable&&!!guard.lastRating,writePending:!!guard.pending} : ({
+      state={() => practiceDone ? {learner,phase:'complete',remaining:0,...writeState()} : ({
         learner,l1:l1.code,l2:l2Code,remaining:cards.length-currentIndex,mode:reviewMode,effectiveMode,
         voice:{
           ...reviewTask(effectiveMode, testStartedAt && slot?.question ? slot.kind : undefined,
@@ -2354,7 +2386,7 @@ export default function ReviewPage() {
           projection, dailyLimit, newCardLimit, cardCounts,
           sentence:panels.sentence?.state(), popup:panels.popup?.state(),videos:pilotTab==='examples'?panels.videos?.state():undefined,
           corpus:pilotTab==='corpus'?panels.corpus?.state():undefined,player:panels.player?.state()}:{}),
-        writable, canUndo:writable&&!!guard.lastRating,writePending:!!guard.pending,
+        ...writeState(),
       })}
       act={async action=>{
         if(action.kind==='speak') {

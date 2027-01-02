@@ -3,7 +3,7 @@ import { hostedReviewHeaders } from './hosted-review-session';
 import { fsrs } from '@langplayer/utils';
 import type { SrsFields } from '@langplayer/shared';
 import {
-  createGuardedReviewTransport, GuardedReviewPending, resolveGuardedReview, submitGuardedReview,
+  createGuardedReviewTransport, GuardedReviewPending, GuardedReviewClosed, resolveGuardedReview, submitGuardedReview,
   type GuardedReviewOperation, type GuardedReviewReceipt, type GuardedReviewTransport, type GuardedRating,
 } from '../../../../packages/api-client/src/guarded-review';
 
@@ -13,6 +13,7 @@ export class GuardedReviewSession {
   pending: GuardedReviewOperation | null = null;
   lastRating: GuardedReviewReceipt | null = null;
   busy = false;
+  outcome: 'persistence_unavailable' | 'stale_card' | 'write_pending' | 'never_applied' | null = null;
   constructor(private transport: GuardedReviewTransport = createGuardedReviewTransport({
       get: <T>(path: string) => apiClient.get<T>(path, { headers: hostedReviewHeaders() }),
       post: <T>(path: string, body: unknown) => apiClient.post<T>(path, body, { headers: hostedReviewHeaders() }),
@@ -21,6 +22,7 @@ export class GuardedReviewSession {
   private async run(prepare: () => Promise<GuardedReviewOperation>) {
     if (this.busy || this.pending) throw Error('Resolve the pending review first');
     this.busy = true;
+    this.outcome = null;
     try {
       const operation = await prepare();
       this.pending = operation;
@@ -30,10 +32,16 @@ export class GuardedReviewSession {
         if (!(error instanceof GuardedReviewPending)) this.pending = null;
         throw error;
       }
+    } catch (error) {
+      this.outcome = this.pending ? 'write_pending' :
+        (error as {code?:string})?.code === '409' || (error instanceof Error && error.message === 'Refresh stale card')
+          ? 'stale_card' : 'persistence_unavailable';
+      throw error;
     } finally { this.busy = false; }
   }
   private accept(receipt: GuardedReviewReceipt) {
     this.pending = null;
+    this.outcome = null;
     this.lastRating = receipt.kind === 'rate' ? receipt : null;
     return receipt;
   }
@@ -61,6 +69,13 @@ export class GuardedReviewSession {
     if (this.busy || !this.pending) throw Error('No pending receipt');
     this.busy = true;
     try { return this.accept(await resolveGuardedReview(this.transport, this.pending)); }
+    catch (error) {
+      if (error instanceof GuardedReviewClosed) {
+        this.pending = null;
+        this.outcome = 'never_applied';
+      } else this.outcome = 'write_pending';
+      throw error;
+    }
     finally { this.busy = false; }
   }
 }

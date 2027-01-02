@@ -996,3 +996,7 @@ unrated abandonment/regeneration. No speculative paid requests beyond the
 normal consented review path. Profile transport and receipt round trips;
 report p50/p95 and billing telemetry with a representative fixture deck,
 and avoid duplicate writes or changes to the owner's actual study history.
+
+### Production review write recovery
+
+A pending operation is resolved by its exact original payload while the backend holds the same account lock as rating. An existing receipt is returned; otherwise the operation is terminally closed without changing the card, history or sync state. Late delivery of a closed operation cannot mutate the deck. The browser retains the submitted deck and answered presentation while a write settles. Agents read `writePending`, `writeOutcome` and `nextAction` before deciding whether to resolve or ask the learner to retry. Never repeat a pending rating.

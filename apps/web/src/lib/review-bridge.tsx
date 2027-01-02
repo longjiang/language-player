@@ -531,14 +531,15 @@ function HostedReviewConnection({ owner, expires, identity, attention, panels, s
             sequence = cmd.sequence; syncPlayer();
             const current = latest.current;
             let ok = cmd.intent.kind === 'state';
-            if (!ok && cmd.revision === current.revision) {
+            const stale = !ok && cmd.revision !== current.revision;
+            if (!ok && !stale) {
               current.revision = crypto.randomUUID();
               ok = await current.act(cmd.intent);
               await new Promise(resolve => setTimeout(resolve, 75));
             }
             if (active.current !== session || controller.signal.aborted) return;
             syncPlayer(); observe(cmd, ok);
-            replay.lastAck = { type: 'ack', version: 1, request: cmd.request, sequence, ok, revision: latest.current.revision, state: ok ? latest.current.state() : {} };
+            replay.lastAck = { type: 'ack', version: 1, request: cmd.request, sequence, ok, revision: latest.current.revision, state: { ...latest.current.state(), ...(!ok ? { actionFailure: stale ? 'stale_revision' : 'action_rejected' } : {}) } };
             // A lost reply can be sent again on the next poll, never re-execute an intent.
             try { await apiClient.post(path, replay.lastAck, { signal: controller.signal }); }
             catch { if (controller.signal.aborted) return; }
