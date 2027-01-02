@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { apiClient } from '@langplayer/api-client';
+import { hostedReviewHeaders } from './hosted-review-session';
 import { authenticatedTranslationFetch } from '@/lib/authenticated-fetch';
 import { PYTHON_API_URL } from '@/lib/api-url';
 
@@ -28,7 +29,7 @@ export function useReviewDetail(path: string | null, scope: string) {
     active.current = controller;
     set({ id, status: 'loading' });
     apiClient
-      .get<Page>(path, { signal: controller.signal })
+      .get<Page>(path, { signal: controller.signal, headers: hostedReviewHeaders() })
       .then((page) => {
         if (!controller.signal.aborted) set({ id, data: page, status: 'ready' });
       })
@@ -46,7 +47,7 @@ export function useReviewDetail(path: string | null, scope: string) {
     if (!path || !signal || !next || current?.status !== 'ready' || current.pending) return false;
     set({ ...current, status: 'loading' });
     apiClient
-      .get<Page>(path, { params: next, signal })
+      .get<Page>(path, { params: next, signal, headers: hostedReviewHeaders() })
       .then((page) => {
         if (!signal.aborted) set({ id, status: 'ready', data: { ...data, ...page } });
       })

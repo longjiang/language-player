@@ -5,7 +5,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest';
 import { ReviewAgentSettings, ReviewConnection } from './review-bridge';
 
-vi.mock('./review-pilot', () => ({ reviewPilot: true, reviewWritableFixture: false }));
+vi.mock('./review-pilot', () => ({ reviewPilot: true, reviewWritableFixture: false, publicReviewMcp: false }));
 vi.mock('@/hooks/use-t', () => ({ useT: () => (key: string) => key }));
 const holder = {} as { socket: Peer };
 class Peer {

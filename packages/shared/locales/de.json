@@ -2221,6 +2221,18 @@
         "trying_again": "Es gab ein Problem, versuche es erneut..."
     },
     "setting": {
+        "mcp_connection": "MCP-Verbindung",
+        "mcp_enable": "MCP aktivieren",
+        "mcp_description": "Verbinde einen autorisierten KI-Agenten mit deiner geöffneten Wiederholungsseite. Deaktiviere zum Trennen.",
+        "mcp_hosted_description": "Erlaube einem vertrauenswürdigen KI-Agenten, bereits gelernte Karten auf dieser Seite anzusehen und zu bewerten. Deaktiviere, um den Zugriff zu widerrufen.",
+        "mcp_open_review": "Öffne die Wiederholungsseite, um einen Agenten zu verbinden.",
+        "mcp_setup": "Agent verbinden",
+        "mcp_copy_setup": "MCP-Konfiguration kopieren",
+        "mcp_setup_description": "Füge URL und Zugriffstoken in einen vertrauenswürdigen MCP-Client ein. Der Token ist privat, läuft nach 30 Minuten ab und kann jederzeit widerrufen werden.",
+        "mcp_connection_code": "Verbindungscode",
+        "mcp_code_description": "Gib diesen Einmalcode nur dem Agenten, den du verbinden möchtest. Er läuft bald ab.",
+        "mcp_connected": "Agent verbunden",
+        "mcp_connecting": "Verbindung wird hergestellt…",
         "all_words": "Alle Wörter",
         "appearance": "Erscheinungsbild",
         "bigger": "Größer",
@@ -2412,6 +2424,7 @@
         "yesterday": "gestern"
     },
     "title": {
+        "agents": "Agenten",
         "about": "Über",
         "account": "Konto",
         "add_phase": "Zur Datenbank hinzufügen",

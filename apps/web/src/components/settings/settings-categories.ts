@@ -28,5 +28,5 @@ export const SETTINGS_TITLE_KEYS: Record<SettingsCategory, string> = {
   speech: 'title.speech',
   review: 'title.review',
   search: 'setting.subs_search',
-  agents: 'title.settings', // local pilot heading is explicitly Agents
+  agents: 'title.agents',
 };

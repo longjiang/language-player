@@ -2221,6 +2221,18 @@
         "trying_again": "Er is een probleem opgetreden, opnieuw proberen..."
     },
     "setting": {
+        "mcp_connection": "MCP-verbinding",
+        "mcp_enable": "MCP inschakelen",
+        "mcp_description": "Verbind een bevoegde AI-agent met je geopende herhaalpagina. Schakel uit om te verbreken.",
+        "mcp_hosted_description": "Sta een vertrouwde AI-agent toe eerder bestudeerde kaarten op deze pagina te bekijken en te beoordelen. Schakel uit om toegang in te trekken.",
+        "mcp_open_review": "Open de herhaalpagina om een agent te verbinden.",
+        "mcp_setup": "Verbind je agent",
+        "mcp_copy_setup": "MCP-configuratie kopiëren",
+        "mcp_setup_description": "Plak de URL en het toegangstoken in een vertrouwde MCP-client. Het is privé, verloopt na 30 minuten en kan altijd worden ingetrokken.",
+        "mcp_connection_code": "Verbindingscode",
+        "mcp_code_description": "Geef deze eenmalige code alleen aan de agent die je wilt verbinden. Hij verloopt binnenkort.",
+        "mcp_connected": "Agent verbonden",
+        "mcp_connecting": "Verbinden…",
         "all_words": "Alle woorden",
         "appearance": "Uiterlijk",
         "bigger": "Groter",
@@ -2412,6 +2424,7 @@
         "yesterday": "gisteren"
     },
     "title": {
+        "agents": "Agenten",
         "about": "Over",
         "account": "Account",
         "add_phase": "Aan database toevoegen",

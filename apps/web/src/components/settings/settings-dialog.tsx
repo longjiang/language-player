@@ -120,7 +120,7 @@ function SettingsPaneHeader({ category, onBack }: { category: SettingsCategory |
         </Button>
       )}
       <h2 className="min-w-0 flex-1 truncate px-1 text-xl font-semibold">
-        {category === 'agents' ? 'Agents' : t(category ? SETTINGS_TITLE_KEYS[category] : 'title.settings')}
+        {t(category ? SETTINGS_TITLE_KEYS[category] : 'title.settings')}
       </h2>
       <ContextHelp article={settingsHelp(category)} />
       <DialogClose asChild>

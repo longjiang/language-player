@@ -2221,6 +2221,18 @@
         "trying_again": "C'è stato un problema, riprovo..."
     },
     "setting": {
+        "mcp_connection": "Connessione MCP",
+        "mcp_enable": "Attiva MCP",
+        "mcp_description": "Connetti un agente IA autorizzato alla pagina di ripasso aperta. Disattiva per disconnetterlo.",
+        "mcp_hosted_description": "Consenti a un agente IA fidato di visualizzare e valutare le schede già studiate in questa pagina. Disattiva per revocare l’accesso.",
+        "mcp_open_review": "Apri la pagina di ripasso per connettere un agente.",
+        "mcp_setup": "Connetti il tuo agente",
+        "mcp_copy_setup": "Copia configurazione MCP",
+        "mcp_setup_description": "Incolla URL e token di accesso in un client MCP fidato. È privato, scade tra 30 minuti e puoi revocarlo in qualsiasi momento.",
+        "mcp_connection_code": "Codice di connessione",
+        "mcp_code_description": "Condividi questo codice monouso solo con l’agente che vuoi connettere. Scade a breve.",
+        "mcp_connected": "Agente connesso",
+        "mcp_connecting": "Connessione…",
         "all_words": "Tutte le parole",
         "appearance": "Aspetto",
         "bigger": "Più grande",
@@ -2412,6 +2424,7 @@
         "yesterday": "ieri"
     },
     "title": {
+        "agents": "Agenti",
         "about": "Informazioni",
         "account": "Account",
         "add_phase": "Aggiungi al database",

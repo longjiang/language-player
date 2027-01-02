@@ -2200,6 +2200,18 @@
         "trying_again": "出现问题，正在重试…"
     },
     "setting": {
+        "mcp_connection": "MCP 连接",
+        "mcp_enable": "启用 MCP",
+        "mcp_description": "将已授权的 AI 智能体连接到当前复习页面。关闭即可断开连接。",
+        "mcp_hosted_description": "允许您信任的 AI 智能体查看并评价此页面上已学习过的卡片。关闭即可撤销访问权限。",
+        "mcp_open_review": "请打开复习页面以连接智能体。",
+        "mcp_setup": "连接您的智能体",
+        "mcp_copy_setup": "复制 MCP 配置",
+        "mcp_setup_description": "将网址和访问令牌粘贴到可信的 MCP 客户端。令牌为私密信息，30 分钟后过期，可随时撤销。",
+        "mcp_connection_code": "连接代码",
+        "mcp_code_description": "请仅将此一次性代码提供给要连接的智能体。代码即将过期。",
+        "mcp_connected": "智能体已连接",
+        "mcp_connecting": "正在连接…",
         "all_words": "所有单词",
         "appearance": "外观",
         "bigger": "更大",
@@ -2390,6 +2402,7 @@
         "yesterday": "昨天"
     },
     "title": {
+        "agents": "智能体",
         "about": "关于",
         "account": "账户",
         "add_phase": "添加到数据库",

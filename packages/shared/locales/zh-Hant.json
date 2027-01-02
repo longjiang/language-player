@@ -2187,6 +2187,18 @@
         "trying_again": "出現問題，正在重試…"
     },
     "setting": {
+        "mcp_connection": "MCP 連線",
+        "mcp_enable": "啟用 MCP",
+        "mcp_description": "將已授權的 AI 智慧代理連接至目前的複習頁面。關閉即可中斷連線。",
+        "mcp_hosted_description": "允許您信任的 AI 智慧代理查看並評價此頁面上已學習過的卡片。關閉即可撤銷存取權限。",
+        "mcp_open_review": "請開啟複習頁面以連接智慧代理。",
+        "mcp_setup": "連接您的智慧代理",
+        "mcp_copy_setup": "複製 MCP 設定",
+        "mcp_setup_description": "將網址和存取權杖貼到可信的 MCP 用戶端。權杖為私密資訊，30 分鐘後到期，可隨時撤銷。",
+        "mcp_connection_code": "連線代碼",
+        "mcp_code_description": "請僅將此一次性代碼提供給您要連接的智慧代理。代碼即將到期。",
+        "mcp_connected": "智慧代理已連線",
+        "mcp_connecting": "正在連線…",
         "all_words": "所有單字",
         "appearance": "外觀",
         "bigger": "更大",
@@ -2367,6 +2379,7 @@
         "yesterday": "昨天"
     },
     "title": {
+        "agents": "智慧代理",
         "about": "關於",
         "account": "帳戶",
         "add_phase": "新增到資料庫",

@@ -2221,6 +2221,18 @@
         "trying_again": "Bir sorun oluştu, tekrar deneniyor..."
     },
     "setting": {
+        "mcp_connection": "MCP bağlantısı",
+        "mcp_enable": "MCP’yi etkinleştir",
+        "mcp_description": "Yetkili bir yapay zekâ ajanını açık tekrar sayfana bağla. Bağlantıyı kesmek için kapat.",
+        "mcp_hosted_description": "Güvendiğin bir yapay zekâ ajanının bu sayfada daha önce çalışılmış kartları görüntülemesine ve değerlendirmesine izin ver. Erişimi iptal etmek için kapat.",
+        "mcp_open_review": "Bir ajan bağlamak için tekrar sayfasını aç.",
+        "mcp_setup": "Ajanını bağla",
+        "mcp_copy_setup": "MCP ayarlarını kopyala",
+        "mcp_setup_description": "URL’yi ve erişim belirtecini güvendiğin bir MCP istemcisine yapıştır. Özeldir, 30 dakika sonra sona erer ve her an iptal edilebilir.",
+        "mcp_connection_code": "Bağlantı kodu",
+        "mcp_code_description": "Bu tek kullanımlık kodu yalnızca bağlamak istediğin ajana ver. Kısa süre içinde geçersiz olur.",
+        "mcp_connected": "Ajan bağlı",
+        "mcp_connecting": "Bağlanıyor…",
         "all_words": "Tüm Kelimeler",
         "appearance": "Görünüm",
         "bigger": "Daha Büyük",
@@ -2412,6 +2424,7 @@
         "yesterday": "dün"
     },
     "title": {
+        "agents": "Ajanlar",
         "about": "Hakkında",
         "account": "Hesap",
         "add_phase": "Veritabanına ekle",

@@ -1,6 +1,7 @@
 'use client';
 import { ReviewConnection, ReviewPanels, type Panels } from '@/lib/review-bridge';
-import { practiceExpiry, reviewPilot, ownerHistory, ownerWrites, ownerStudy, ownerAI, isWritableFixtureOwner } from '@/lib/review-pilot';
+import { practiceExpiry, reviewPilot as localReviewPilot, ownerHistory as localOwnerHistory, ownerWrites as localOwnerWrites, ownerStudy as localOwnerStudy, ownerAI as localOwnerAI, isWritableFixtureOwner, publicReviewMcp } from '@/lib/review-pilot';
+import { useHostedReviewSession } from '@/lib/hosted-review-session';
 import { GuardedReviewSession } from '@/lib/guarded-review-session';
 import { isInflectable } from '@langplayer/shared';
 import { languageName } from "@/lib/language-data";
@@ -281,11 +282,22 @@ export default function ReviewPage() {
   const t = useT();
   const router = useRouter();
   const RATING_LABELS = useRatingLabels();
+  const hosted = useHostedReviewSession();
+  const hostedActive = !!(publicReviewMcp && hosted?.connected && hosted.ownerId === session?.user?.id && hosted.l1 === l1.code && hosted.l2 === l2.code);
+  const reviewPilot = localReviewPilot || hostedActive;
+  const ownerHistory = localOwnerHistory || hostedActive;
+  const ownerWrites = localOwnerWrites || (hostedActive && !!hosted?.allowWrites);
+  const ownerStudy = localOwnerStudy || hostedActive;
+  const ownerAI = localOwnerAI || hostedActive;
+  const latestPilot = useRef(reviewPilot);
+  latestPilot.current = reviewPilot;
 
   const panels = useRef<Panels>({}).current;
   const writable = isWritableFixtureOwner(session?.user?.email) || (ownerWrites && !!translationOwner);
-  const guard = useRef(new GuardedReviewSession()).current;
   const guardedScope = JSON.stringify([session?.user?.id, l1.code, l2.code]);
+  const scopedGuard = useRef<{ scope: string; guard: GuardedReviewSession } | null>(null);
+  if (scopedGuard.current?.scope !== guardedScope) scopedGuard.current = { scope: guardedScope, guard: new GuardedReviewSession() };
+  const guard = scopedGuard.current.guard;
   const guardedScopeRef = useRef(guardedScope);
   guardedScopeRef.current = guardedScope;
   const guardedTurn = useRef<{ scope: string; index: number; wordId: string; presentation: AnswerSnapshot } | null>(null);
@@ -293,11 +305,11 @@ export default function ReviewPage() {
   const [pilotTab, setPilotTab] = useState('word');
   const [currentIndex, setCurrentIndex] = useState(0);
   const [showDefinition, setShowDefinition] = useState(false);
-  const ownerModeStorageKey = ownerHistory && session?.user?.id ? `lp:mcp-owner-review-mode:${session.user.id}` : null;
+  const ownerModeStorageKey = localOwnerHistory && session?.user?.id ? `lp:mcp-owner-review-mode:${session.user.id}` : null;
   const ownerModeStorageKeyRef = useRef(ownerModeStorageKey);
   ownerModeStorageKeyRef.current = ownerModeStorageKey;
   const [reviewMode, setReviewMode] = useState<ReviewMode>(() => {
-    if (reviewPilot) return ownerHistory ? 'mixed' : 'recall';
+    if (localReviewPilot) return localOwnerHistory ? 'mixed' : 'recall';
     if (typeof window === 'undefined') return 'mixed';
     let stored: string | null = null;
     try {
@@ -333,13 +345,13 @@ export default function ReviewPage() {
   const testSessionStartRef = useRef(0);
 
   const changeReviewMode = useCallback((mode: ReviewMode, persist = true) => {
-    if (guard.busy || guard.pending) return;
+    if (scopedGuard.current?.guard.busy || scopedGuard.current?.guard.pending) return;
     testRequestVersionRef.current += 1;
     setReviewMode(mode);
     setSuggestedRating(null);
-    if (reviewPilot) { setPilotTab('word'); setTestQuestionIndex(0); setTestAnswered(false); setTestScores([]); }
+    if (latestPilot.current) { setPilotTab('word'); setTestQuestionIndex(0); setTestAnswered(false); setTestScores([]); }
     try {
-      if (persist && !reviewPilot) window.localStorage.setItem('lp:srs-review-mode', mode);
+      if (persist && !localReviewPilot) window.localStorage.setItem('lp:srs-review-mode', mode);
       else if (persist && ownerModeStorageKeyRef.current) window.localStorage.setItem(ownerModeStorageKeyRef.current, mode);
     } catch {
       // Preference only — the mode still applies for this session.
@@ -554,7 +566,7 @@ export default function ReviewPage() {
       }
       setTimeout(() => setInitializing(false), 100);
     }
-  }, [settingsLoaded, settingsCloudHydrated, srsLoaded, wordsLoaded, status, srsCloudHydrated, l2SavedWords, store, l2Code, newCardLimit, dailyLimit, isPro, dayStartHour, wordLevels, levelsReady, updateCard]);
+  }, [settingsLoaded, settingsCloudHydrated, srsLoaded, wordsLoaded, status, srsCloudHydrated, l2SavedWords, store, l2Code, newCardLimit, dailyLimit, isPro, dayStartHour, wordLevels, levelsReady, updateCard, reviewPilot]);
 
   // ── Prune orphaned SRS cards ──
   // An SRS card is only meaningful for a word that's still saved. When a word
@@ -604,7 +616,7 @@ export default function ReviewPage() {
       l2SavedWords.length === 0 ? 'local-fallback-empty' : 'local-fallback',
     );
     pruneOrphans(l2Code, savedWordIds, { allowWholeDeckPurge: false });
-  }, [srsLoaded, wordsLoaded, status, cloudHydrated, srsCloudHydrated, l2SavedWords, l2Code, pruneOrphans, reconcileOrphans, getPendingPutWordIds]);
+  }, [srsLoaded, wordsLoaded, status, cloudHydrated, srsCloudHydrated, l2SavedWords, l2Code, pruneOrphans, reconcileOrphans, getPendingPutWordIds, reviewPilot]);
 
   // ── Compute the live due deck ──
   const liveDueCards = useMemo((): Omit<ReviewCard, 'entry'>[] => {
@@ -627,7 +639,7 @@ export default function ReviewPage() {
       // New cards: most-frequent-first (SPEC-066). Review/learning cards:
       // oldest-due-first (compareReviewQueueEntries).
       .sort((a, b) => fsrs.compareReviewQueueEntries(a, b, wordLevels));
-  }, [l2SavedWords, store, l2Code, newCardLimit, wordLevels]);
+  }, [l2SavedWords, store, l2Code, newCardLimit, wordLevels, reviewPilot]);
 
   // ── Session deck — syncing must never disturb the card on screen ──
   // The deck the learner walks is a SNAPSHOT of the live deck, not a live
@@ -668,6 +680,27 @@ export default function ReviewPage() {
     setPendingUndo(null);
     setAdoptedDeckGen(deckGen);
   }, [deckAdopted, deckGen, dueCards]);
+
+  const lastHostedActive = useRef(false);
+  useEffect(() => {
+    if (lastHostedActive.current === hostedActive) return;
+    lastHostedActive.current = hostedActive;
+    setPracticeDone(false);
+    if (hostedActive) {
+      const previousId = dueCards[currentIndex]?.word.id;
+      const eligible = dueCards.filter(card => !fsrs.isNewCard(card.srs));
+      const index = eligible.findIndex(card => card.word.id === previousId);
+      setSessionDeck(eligible);
+      setCurrentIndex(Math.max(0, index));
+      if (index < 0) changeReviewMode(reviewMode, false);
+    } else {
+      setCurrentIndex(0);
+      changeReviewMode(reviewMode, false);
+      advanceDeck();
+    }
+  // Only a learner opt-in/disconnect changes this session boundary.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hostedActive]);
 
   // Diagnostic (SPEC-066 sync isolation): the session-vs-live deck shape, logged
   // only when it CHANGES. A background sync that leaves the shape identical —
@@ -883,7 +916,7 @@ export default function ReviewPage() {
 
   // SPEC-066: dimmed ratings are still available after explicit confirmation.
   const requestRating = useCallback((quality: Rating) => {
-    if (reviewPilot) { if (writable) void guardActionRef.current('rate', quality); return; }
+    if (latestPilot.current) { if (writable) void guardActionRef.current('rate', quality); return; }
     if (rated || !showDefinition) return;
     if (suggestedRating && quality !== suggestedRating) {
       const recommended = RATING_LABELS.find((r) => r.key === suggestedRating)!.label;
@@ -895,7 +928,7 @@ export default function ReviewPage() {
 
   /** Undo the most recent rating — restores the card's previous SRS state. */
   const handleUndo = useCallback(() => {
-    if (reviewPilot) { if (writable) void guardActionRef.current('undo'); return; }
+    if (latestPilot.current) { if (writable) void guardActionRef.current('undo'); return; }
     const state = undoRef.current;
     if (!state || !savedIdsRef.current.has(state.wordId)) return;
     const presentation = matchingReviewAnswer(state.presentation, guardedScopeRef.current, state.wordId);
@@ -959,7 +992,7 @@ export default function ReviewPage() {
       next[index] = { kind, status: 'loading' };
       return next;
     });
-    if (reviewPilot) {
+    if (latestPilot.current) {
       const language = baseCode(l1.code);
       const candidates = cards.flatMap(({word}) => {
         if (word.id === card.word.id) return [];
@@ -1081,7 +1114,7 @@ export default function ReviewPage() {
   // SPEC-154: no paid speculative work until Start Test has been requested
   // and the last current choice question is ready. One next question only.
   useEffect(()=>{
-    if (reviewPilot) return;
+    if (latestPilot.current) return;
     const current=cards[currentIndex],card=cards[currentIndex+1];
     if(!current||!card)return;
     const currentKey=JSON.stringify([l2Code,l1.code,current.word.id,current.word.context?.text??'',current.word.context?.form??'',current.word.instances?.[0]?.timestamp??current.word.date]);
@@ -1169,7 +1202,7 @@ export default function ReviewPage() {
     // All tests settled (answered or skipped) → complete the card.
     const numTests = testSlots.filter((slot, i) => i !== index && slot.status !== 'skipped').length;
     const correctCount = testAnswers.reduce((n, a) => (a?.correct ? n + 1 : n), 0);
-    const totalMs = reviewPilot ? totalMeasuredResponseTime(testAnswers, numTests) : Date.now() - testSessionStartRef.current;
+    const totalMs = latestPilot.current ? totalMeasuredResponseTime(testAnswers, numTests) : Date.now() - testSessionStartRef.current;
     const rating = numTests > 0 ? scoreTestResult(correctCount, numTests, totalMs) : null;
     setSuggestionEvidence(totalMs === null ? { basis: 'correctness-only' } : { basis: 'measured-response-time', responseTimeMs: totalMs });
     setSuggestedRating(rating);
@@ -1216,7 +1249,7 @@ export default function ReviewPage() {
   const gradeSpellLikeAnswer = useCallback(async (submitted: string, correctAnswer: string, responseTimeMs?: number) => {
     const card = cards[currentIndex];
     if (!card || spellSubmitted) return;
-    const totalMs = reviewPilot ? responseTimeMs ?? null : testSessionStartRef.current > 0
+    const totalMs = latestPilot.current ? responseTimeMs ?? null : testSessionStartRef.current > 0
       ? Math.max(0, Date.now() - testSessionStartRef.current)
       : null;
     // Script-tolerant matching: compare every variant pair and take the best.
@@ -1370,7 +1403,7 @@ export default function ReviewPage() {
       return;
     }
     const isCorrect = answer === question.correctAnswer;
-    const elapsedMs = reviewPilot ? responseTimeMs ?? null : Date.now() - testStartedAt;
+    const elapsedMs = latestPilot.current ? responseTimeMs ?? null : Date.now() - testStartedAt;
     const score = scoreTestAnswer(isCorrect, elapsedMs);
     const currentCardForKinds = cards[currentIndex]?.word;
     const kinds: TestQuestionKind[] = getTestKinds(l2Code, surfaceFormOf(currentCardForKinds, wordForm));
@@ -1410,7 +1443,7 @@ export default function ReviewPage() {
     const numTests = testSlots.filter((slot) => slot.status !== 'skipped').length;
     const correctCount =
       testAnswers.reduce((n, a) => (a?.correct ? n + 1 : n), 0) + (isCorrect ? 1 : 0);
-    const totalMs = reviewPilot ? totalMeasuredResponseTime([...testAnswers.filter(Boolean), { answer, correct: isCorrect, score, responseTimeMs: elapsedMs }], numTests) : Date.now() - testSessionStartRef.current;
+    const totalMs = latestPilot.current ? totalMeasuredResponseTime([...testAnswers.filter(Boolean), { answer, correct: isCorrect, score, responseTimeMs: elapsedMs }], numTests) : Date.now() - testSessionStartRef.current;
     const rating = scoreTestResult(correctCount, numTests, totalMs);
     // Always reveal the dictionary back after the final answer, correct or wrong.
     setSuggestionEvidence(totalMs === null ? { basis: 'correctness-only' } : { basis: 'measured-response-time', responseTimeMs: totalMs });
@@ -1492,7 +1525,7 @@ export default function ReviewPage() {
       // Also reset currentIndex to start from the beginning of the new batch
       setCurrentIndex(0);
     }
-  }, [cards.length, justCompleted]);
+  }, [cards.length, justCompleted, reviewPilot]);
 
   // ── Reset session state when language changes ──
   useEffect(() => {
@@ -1784,7 +1817,7 @@ export default function ReviewPage() {
           setL1CachedEntry(l2Code, l1.code, normalized);
           setL1Entry(normalized);
           const snapshot = createSavedEntrySnapshot(sw.id, baseCode(l2.code), l1.code, normalized);
-          if (!reviewPilot && snapshot) rememberEntrySnapshot(l2Code, sw.id, snapshot);
+          if (!latestPilot.current && snapshot) rememberEntrySnapshot(l2Code, sw.id, snapshot);
           return;
         }
       }
@@ -1813,7 +1846,7 @@ export default function ReviewPage() {
       const normalized = cachedL1.id === id ? cachedL1 : { ...cachedL1, id };
       setL1Entry(normalized);
       const snapshot = createSavedEntrySnapshot(id, baseCode(l2.code), l1.code, normalized);
-      if (!reviewPilot && snapshot) rememberEntrySnapshot(l2Code, id, snapshot);
+      if (!latestPilot.current && snapshot) rememberEntrySnapshot(l2Code, id, snapshot);
       return;
     }
 
@@ -1857,7 +1890,7 @@ export default function ReviewPage() {
               setL1CachedEntry(l2Code, l1.code, normalized);
               setL1Entry(normalized);
               const snapshot = createSavedEntrySnapshot(id, base, l1.code, normalized);
-              if (!reviewPilot && snapshot) rememberEntrySnapshot(l2Code, id, snapshot);
+              if (!latestPilot.current && snapshot) rememberEntrySnapshot(l2Code, id, snapshot);
               exactFound = true;
             }
           }
@@ -1876,7 +1909,7 @@ export default function ReviewPage() {
               setFallbackEntry(restored);
               setRecoveredEntryId(id);
               const snapshot = createSavedEntrySnapshot(id, base, l1.code, restored, true);
-              if (!reviewPilot && snapshot) rememberEntrySnapshot(l2Code, id, snapshot);
+              if (!latestPilot.current && snapshot) rememberEntrySnapshot(l2Code, id, snapshot);
               exactFound = true;
             }
           } catch { /* keep exact-only fallback */ }
@@ -1910,7 +1943,7 @@ export default function ReviewPage() {
           setFallbackEntry(cacheFound);
           // Batch cache definitions are English; only persist them as English.
           const snapshot = createSavedEntrySnapshot(id, base, 'en', cacheFound);
-          if (!reviewPilot && snapshot) rememberEntrySnapshot(l2Code, id, snapshot);
+          if (!latestPilot.current && snapshot) rememberEntrySnapshot(l2Code, id, snapshot);
         } else {
           try {
             for (const candidate of candidates) {
@@ -1926,7 +1959,7 @@ export default function ReviewPage() {
               if (!cancelled && found) {
                 setFallbackEntry(found);
                 const snapshot = createSavedEntrySnapshot(id, base, l1.code, found);
-                if (!reviewPilot && snapshot) rememberEntrySnapshot(l2Code, id, snapshot);
+                if (!latestPilot.current && snapshot) rememberEntrySnapshot(l2Code, id, snapshot);
                 break;
               }
             }
@@ -2266,8 +2299,8 @@ export default function ReviewPage() {
   };
   guardActionRef.current = guardedAction;
   const slot = testSlots[testQuestionIndex];
-  const connection = reviewPilot && session.user?.email && (
-    <ReviewConnection attention={pause=>pairedReviewInteraction(reviewSurface,pause)} key={l1.code+":"+l2Code} email={ownerHistory ? session.user.email+'|'+session.user.id : session.user.email} expires={practiceExpiry(session.user)}
+  const connection = (reviewPilot || publicReviewMcp) && session.user?.email && (
+    <ReviewConnection owner={session.user.id ? {id:String(session.user.id),l1:l1.code,l2:l2Code} : undefined} attention={pause=>pairedReviewInteraction(reviewSurface,pause)} key={l1.code+":"+l2Code} email={ownerHistory ? session.user.email+'|'+session.user.id : session.user.email} expires={practiceExpiry(session.user)}
       identity={JSON.stringify([l1.code,l2Code,currentCard.word.id,reviewMode,testQuestionIndex,showDefinition,pilotTab])}
       panels={panels}
       state={() => practiceDone ? {learner,phase:'complete',remaining:0,writable,canUndo:writable&&!!guard.lastRating,writePending:!!guard.pending} : ({

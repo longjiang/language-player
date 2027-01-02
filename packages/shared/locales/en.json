@@ -2269,6 +2269,18 @@
         "trying_again": "There was a problem, trying again..."
     },
     "setting": {
+        "mcp_connection": "MCP connection",
+        "mcp_enable": "Enable MCP",
+        "mcp_description": "Connect an authorized AI agent to your open review page. Turn off to disconnect.",
+        "mcp_hosted_description": "Allow a trusted AI agent to view and rate previously studied review cards on this open page. Turn off to revoke access.",
+        "mcp_open_review": "Open the Review page to connect an agent.",
+        "mcp_setup": "Connect your agent",
+        "mcp_copy_setup": "Copy MCP setup",
+        "mcp_setup_description": "Paste the URL and bearer credential into a trusted MCP-compatible client. It is private, expires in 30 minutes, and can be revoked at any time.",
+        "mcp_connection_code": "Connection code",
+        "mcp_code_description": "Give this one-time code only to the agent you want to connect. It expires shortly.",
+        "mcp_connected": "Agent connected",
+        "mcp_connecting": "Connecting…",
         "all_words": "All Words",
         "appearance": "Appearance",
         "bigger": "Bigger",
@@ -2460,6 +2472,7 @@
         "yesterday": "yesterday"
     },
     "title": {
+        "agents": "Agents",
         "about": "About",
         "account": "Account",
         "add_phase": "Add to database",

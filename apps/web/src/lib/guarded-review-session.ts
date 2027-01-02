@@ -1,4 +1,5 @@
 import { apiClient } from '@langplayer/api-client';
+import { hostedReviewHeaders } from './hosted-review-session';
 import { fsrs } from '@langplayer/utils';
 import type { SrsFields } from '@langplayer/shared';
 import {
@@ -12,7 +13,10 @@ export class GuardedReviewSession {
   pending: GuardedReviewOperation | null = null;
   lastRating: GuardedReviewReceipt | null = null;
   busy = false;
-  constructor(private transport: GuardedReviewTransport = createGuardedReviewTransport(apiClient),
+  constructor(private transport: GuardedReviewTransport = createGuardedReviewTransport({
+      get: <T>(path: string) => apiClient.get<T>(path, { headers: hostedReviewHeaders() }),
+      post: <T>(path: string, body: unknown) => apiClient.post<T>(path, body, { headers: hostedReviewHeaders() }),
+    }),
     private id: () => string = () => crypto.randomUUID()) {}
   private async run(prepare: () => Promise<GuardedReviewOperation>) {
     if (this.busy || this.pending) throw Error('Resolve the pending review first');

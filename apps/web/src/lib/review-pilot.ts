@@ -31,3 +31,6 @@ export const ownerHistory =
 export const ownerWrites = ownerHistory && process.env.NEXT_PUBLIC_MCP_OWNER_WRITES === '1';
 export const ownerStudy = ownerWrites && process.env.NEXT_PUBLIC_MCP_OWNER_STUDY === '1';
 export const ownerAI = ownerHistory && process.env.NEXT_PUBLIC_MCP_OWNER_AI === '1';
+
+// Separate public opt-in feature flag; the ordinary review page remains unchanged.
+export const publicReviewMcp = process.env.NEXT_PUBLIC_MCP_REVIEW_PUBLIC === '1' && !reviewPilot;

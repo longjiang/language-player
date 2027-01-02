@@ -2221,6 +2221,18 @@
         "trying_again": "Wystąpił problem, próbuję ponownie..."
     },
     "setting": {
+        "mcp_connection": "Połączenie MCP",
+        "mcp_enable": "Włącz MCP",
+        "mcp_description": "Połącz autoryzowanego agenta AI z otwartą stroną powtórek. Wyłącz, aby rozłączyć.",
+        "mcp_hosted_description": "Zezwól zaufanemu agentowi AI na wyświetlanie i ocenianie wcześniej uczonych się fiszek na tej stronie. Wyłącz, aby cofnąć dostęp.",
+        "mcp_open_review": "Otwórz stronę powtórek, aby połączyć agenta.",
+        "mcp_setup": "Połącz agenta",
+        "mcp_copy_setup": "Kopiuj konfigurację MCP",
+        "mcp_setup_description": "Wklej adres URL i token dostępu w zaufanym kliencie MCP. Token jest prywatny, wygasa za 30 minut i można go odwołać w każdej chwili.",
+        "mcp_connection_code": "Kod połączenia",
+        "mcp_code_description": "Podaj ten jednorazowy kod tylko agentowi, którego chcesz połączyć. Wkrótce wygaśnie.",
+        "mcp_connected": "Agent połączony",
+        "mcp_connecting": "Łączenie…",
         "all_words": "Wszystkie słowa",
         "appearance": "Wygląd",
         "bigger": "Większy",
@@ -2412,6 +2424,7 @@
         "yesterday": "wczoraj"
     },
     "title": {
+        "agents": "Agenci",
         "about": "O aplikacji",
         "account": "Konto",
         "add_phase": "Dodaj do bazy",

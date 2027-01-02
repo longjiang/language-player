@@ -1,12 +1,14 @@
 // Synthetic HTTP acceptance only. No upstream URLs or real account login.
 // Run separately from review-web.mjs and use a fresh browser profile.
 import { createServer } from 'node:http';
-import { randomUUID, randomBytes, createHash } from 'node:crypto';
+import { randomUUID, randomBytes, createHash, createHmac } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { resolve } from 'node:path';
 const origin = 'http://127.0.0.1:3002', addr = '127.0.0.1:8798';
 const email = 'mcp-fixture@invalid.example';
-const id = randomUUID();
+const hosted = process.argv.includes('--public');
+const id = hosted ? process.env.LP_MCP_FIXTURE_ID : randomUUID();
+if (hosted && (!id || !process.env.LP_MCP_FIXTURE_SECRET)) throw Error('Disposable relay signer required');
 const now = Date.now(), before = now-86400000;
 const base = {v:2,state:2,due:now-10000,stability:2,difficulty:5,elapsed_days:1,scheduled_days:2,
   learning_steps:0,reps:2,lapses:0,last_review:before,lastReview:before,createdAt:before-86400000,
@@ -32,19 +34,27 @@ const dictionary=words.map(({entrySnapshot:{entry}})=>({...entry,
 dictionary.push({...dictionary[0],id:'fixture-alt',definitions:['guide']});
 const lookup=text=>dictionary.filter(e=>e.head===text);
 const tokens=text=>text.split(/(\s+|[.])/).filter(Boolean).map(text=>({text,lemmas:/\p{L}/u.test(text)?[{lemma:text.toLowerCase()}]:[]}));
-const token = ['eyJhbGciOiJIUzI1NiJ9',Buffer.from(JSON.stringify({sub:id,email,exp:Math.floor(now/1000)+3600})).toString('base64url'),randomBytes(32).toString('base64url')].join('.');
+const tokenBody = ['eyJhbGciOiJIUzI1NiJ9',Buffer.from(JSON.stringify({sub:id,email,aud:'authenticated',exp:Math.floor(now/1000)+3600})).toString('base64url')].join('.');
+const token = tokenBody+'.'+(hosted?createHmac('sha256',process.env.LP_MCP_FIXTURE_SECRET).update(tokenBody).digest('base64url'):randomBytes(32).toString('base64url'));
 const fixture = createServer(async(req,res)=>{
   const respond=(status,data)=>{res.writeHead(status,{'Content-Type':'application/json'});res.end(JSON.stringify(data));};
   if(req.headers.host!==addr || (req.headers.origin&&req.headers.origin!==origin))return respond(403,{error:'fixture host'});
   res.setHeader('Access-Control-Allow-Origin',origin);
-  res.setHeader('Access-Control-Allow-Headers','Authorization, Content-Type, Accept');
-  res.setHeader('Access-Control-Allow-Methods','GET, POST, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers','Authorization, Content-Type, Accept, X-LP-Review-Session, X-LP-Surface');
+  res.setHeader('Access-Control-Allow-Methods','GET, POST, DELETE, OPTIONS');
   res.setHeader('Cache-Control','no-store');
   if(req.method==='OPTIONS')return respond(204,{});
   const path=new URL(req.url,'http://'+addr).pathname;
   let body; if(req.method==='POST'){
     try{const chunks=[];let size=0;for await(const chunk of req){size+=chunk.length;if(size>65536)return respond(413,{});chunks.push(chunk);}body=JSON.parse(Buffer.concat(chunks).toString());}
     catch{return respond(400,{});}
+  }
+  if(hosted && path.startsWith('/mcp/review/')){
+    const headers={'Content-Type':'application/json'};
+    if(req.headers.authorization) headers.Authorization=req.headers.authorization;
+    if(req.headers['x-lp-mcp-capability']) headers['X-LP-MCP-Capability']=req.headers['x-lp-mcp-capability'];
+    const downstream=await fetch('http://127.0.0.1:8799'+path,{method:req.method,headers,...(req.method==='POST'?{body:JSON.stringify(body)}:{})});
+    return respond(downstream.status,await downstream.json());
   }
   if(path==='/auth/login'&&req.method==='POST'&&!req.headers.origin){
     if(body.email!==email||body.password!=='synthetic-only')return respond(403,{error:'fixture login only'});
@@ -108,7 +118,7 @@ fixture.listen(8798,'127.0.0.1',()=>{
   if(process.argv.includes('--api-only')){process.stdout.write('fixture ready');return;}
   const child=spawn(process.execPath,[resolve('node_modules/next/dist/bin/next'),'dev','--webpack','--hostname','127.0.0.1','--port','3002'],
     {cwd:'apps/web',stdio:'inherit',env:{...process.env,AUTH_URL:origin,AUTH_SECRET:randomBytes(32).toString('base64url'),
-      NEXT_PUBLIC_API_URL:'http://'+addr,NEXT_PUBLIC_MCP_REVIEW:'1',NEXT_PUBLIC_MCP_REVIEW_WRITE_FIXTURE:'1',NEXT_TELEMETRY_DISABLED:'1',BUILD_CHECK:'1',NEXT_PUBLIC_LOG_LEVEL:'0'}});
+      NEXT_PUBLIC_API_URL:'http://'+addr,NEXT_PUBLIC_MCP_REVIEW:hosted?'0':'1',NEXT_PUBLIC_MCP_REVIEW_WRITE_FIXTURE:hosted?'0':'1',NEXT_PUBLIC_MCP_REVIEW_PUBLIC:hosted?'1':'0',LP_MCP_REVIEW_PUBLIC:hosted?'1':'0',NEXT_TELEMETRY_DISABLED:'1',BUILD_CHECK:'1',NEXT_PUBLIC_LOG_LEVEL:'0'}});
   child.on('exit',()=>fixture.close());
   for(const signal of ['SIGINT','SIGTERM'])process.once(signal,()=>child.kill(signal));
 });

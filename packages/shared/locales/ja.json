@@ -2221,6 +2221,18 @@
         "trying_again": "問題が発生しました。もう一度試しています…"
     },
     "setting": {
+        "mcp_connection": "MCP接続",
+        "mcp_enable": "MCPを有効にする",
+        "mcp_description": "許可したAIエージェントを開いている復習ページに接続します。オフにすると切断します。",
+        "mcp_hosted_description": "信頼するAIエージェントに、このページの学習済みカードの閲覧と評価を許可します。オフにするとアクセスを取り消せます。",
+        "mcp_open_review": "復習ページを開いてエージェントを接続してください。",
+        "mcp_setup": "エージェントを接続",
+        "mcp_copy_setup": "MCP設定をコピー",
+        "mcp_setup_description": "URLとアクセストークンを信頼できるMCPクライアントに貼り付けてください。トークンは非公開で、30分で失効し、いつでも取り消せます。",
+        "mcp_connection_code": "接続コード",
+        "mcp_code_description": "このワンタイムコードは接続したいエージェントにのみ渡してください。まもなく失効します。",
+        "mcp_connected": "エージェント接続済み",
+        "mcp_connecting": "接続中…",
         "all_words": "すべての単語",
         "appearance": "外観",
         "bigger": "大きく",
@@ -2412,6 +2424,7 @@
         "yesterday": "昨日"
     },
     "title": {
+        "agents": "エージェント",
         "about": "このアプリについて",
         "account": "アカウント",
         "add_phase": "データベースに追加",
