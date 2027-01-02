@@ -24,7 +24,7 @@ export type ReviewIntent =
   | { kind: 'dismiss' | 'skip' | 'regenerate' | 'markCorrect' }
   | { kind: 'state' | 'start' | 'reveal' | 'next' }
   | { kind: 'mode'; mode: (typeof reviewModes)[number] }
-  | { kind: 'answer'; text: string }
+  | { kind: 'answer'; text: string; responseTimeMs?: number }
   | { kind: 'tab'; tab: (typeof reviewTabs)[number] }
   | { kind: 'corpus'; section: (typeof corpusTabs)[number] }
   | {
@@ -92,7 +92,7 @@ export function validIntent(action: ReviewIntent): boolean {
       return size === 2 && reviewTabs.includes(action.tab);
     case 'answer':
       return (
-        size === 2 &&
+        (size === 2 && action.responseTimeMs === undefined || size === 3 && typeof action.responseTimeMs === 'number' && Number.isInteger(action.responseTimeMs) && action.responseTimeMs >= 0 && action.responseTimeMs <= 1800000) &&
         typeof action.text === 'string' &&
         !!action.text.trim() &&
         action.text.length <= 500

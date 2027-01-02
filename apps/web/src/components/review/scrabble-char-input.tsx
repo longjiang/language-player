@@ -32,7 +32,7 @@ export interface ScrabbleCharInputProps {
   /** The correct answer (the blanked surface form). Drives block count + chars. */
   answer: string;
   /** Called with the arranged string when the LAST slot is filled. */
-  onSubmit: (arranged: string) => void;
+  onSubmit: (arranged: string, responseTimeMs?: number) => void;
   disabled?: boolean;
   /** Accessible label for the group (slot row + block pool). */
   label?: string;
@@ -91,7 +91,7 @@ export function ScrabbleCharInput({
       const sorted = (value:string)=>Array.from(value).sort().join('');
       if (sorted(action.text)!==sorted(answer)) return false;
       submittedRef.current=true;
-      onSubmit(action.text);
+      onSubmit(action.text, action.responseTimeMs);
       return true;
     },
   });

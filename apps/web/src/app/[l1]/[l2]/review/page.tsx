@@ -124,7 +124,12 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 
 type Rating = 'again' | 'hard' | 'good' | 'easy';
 
-type TestAnswer = { answer: string; correct: boolean; score: 1 | 2 | 3 | 4 };
+type TestAnswer = { answer: string; correct: boolean; score: 1 | 2 | 3 | 4; responseTimeMs?: number | null };
+function totalMeasuredResponseTime(answers: TestAnswer[], expected: number): number | null {
+  const times = answers.filter(Boolean).map(answer => answer.responseTimeMs);
+  return times.length === expected && expected > 0 && times.every(t => typeof t === 'number')
+    ? times.reduce<number>((sum, t) => sum + (t ?? 0), 0) : null;
+}
 
 /**
  * Per-question state of the test-mode flow. Each test (definition, and
@@ -312,6 +317,7 @@ export default function ReviewPage() {
     if (guard.busy || guard.pending) return;
     testRequestVersionRef.current += 1;
     setReviewMode(mode);
+    setSuggestedRating(null);
     if (reviewPilot) { setPilotTab('word'); setTestQuestionIndex(0); setTestAnswered(false); setTestScores([]); }
     try {
       if (!reviewPilot) window.localStorage.setItem('lp:srs-review-mode', mode);
@@ -350,6 +356,7 @@ export default function ReviewPage() {
   /** "Now" tick for the progress-bar countdown while a test session runs. */
   const [testNow, setTestNow] = useState(0);
   const [suggestedRating, setSuggestedRating] = useState<Rating | null>(null);
+  const [suggestionEvidence, setSuggestionEvidence] = useState<{ basis: 'correctness-only' | 'measured-response-time' | 'learner-override'; responseTimeMs?: number }>({ basis: 'correctness-only' });
   const [rated, setRated] = useState(false);
   const [initializing, setInitializing] = useState(false);
   /** True when the user just finished reviewing the last due card. */
@@ -1106,11 +1113,12 @@ export default function ReviewPage() {
       return;
     }
     // All tests settled (answered or skipped) → complete the card.
-    const numTests = testSlots.filter((slot) => slot.status !== 'skipped').length;
+    const numTests = testSlots.filter((slot, i) => i !== index && slot.status !== 'skipped').length;
     const correctCount = testAnswers.reduce((n, a) => (a?.correct ? n + 1 : n), 0);
-    const totalMs = (reviewPilot ? 0 : Date.now() - testSessionStartRef.current);
-    const rating = scoreTestResult(correctCount, numTests, totalMs);
-    setSuggestedRating(reviewPilot ? null : rating);
+    const totalMs = reviewPilot ? totalMeasuredResponseTime(testAnswers, numTests) : Date.now() - testSessionStartRef.current;
+    const rating = numTests > 0 ? scoreTestResult(correctCount, numTests, totalMs) : null;
+    setSuggestionEvidence(totalMs === null ? { basis: 'correctness-only' } : { basis: 'measured-response-time', responseTimeMs: totalMs });
+    setSuggestedRating(rating);
     setTestScores([]);
     setTestStartedAt(null);
     setShowDefinition(true);
@@ -1151,12 +1159,12 @@ export default function ReviewPage() {
    * time-adjust with the countdown, then map to the rating buttons via
    * scoreSpellResult. When correct, `correctAnswer` is that same string.
    */
-  const gradeSpellLikeAnswer = useCallback(async (submitted: string, correctAnswer: string) => {
+  const gradeSpellLikeAnswer = useCallback(async (submitted: string, correctAnswer: string, responseTimeMs?: number) => {
     const card = cards[currentIndex];
     if (!card || spellSubmitted) return;
-    const totalMs = testSessionStartRef.current > 0
-      ? Math.max(0, (reviewPilot ? 0 : Date.now() - testSessionStartRef.current))
-      : 0;
+    const totalMs = reviewPilot ? responseTimeMs ?? null : testSessionStartRef.current > 0
+      ? Math.max(0, Date.now() - testSessionStartRef.current)
+      : null;
     // Script-tolerant matching: compare every variant pair and take the best.
     const [answerVariants, correctVariants] = await Promise.all([
       buildSpellVariants(submitted, l2Code),
@@ -1164,7 +1172,8 @@ export default function ReviewPage() {
     ]);
     const rating = scoreSpellResult(answerVariants, correctVariants, totalMs);
     const correct = bestScriptSimilarity(answerVariants, correctVariants) >= 0.9;
-    setSuggestedRating(reviewPilot ? null : rating);
+    setSuggestionEvidence(totalMs === null ? { basis: 'correctness-only' } : { basis: 'measured-response-time', responseTimeMs: totalMs });
+    setSuggestedRating(rating);
     setSpellSubmitted(true);
     setSpellResult({ correct, answer: correctAnswer, submitted });
     testSessionStartRef.current = 0;
@@ -1176,7 +1185,7 @@ export default function ReviewPage() {
   /**
    * Submit the spell-mode answer (typed text).
    */
-  const handleSpellSubmit = useCallback(async (spoken?:string) => {
+  const handleSpellSubmit = useCallback(async (spoken?:string, responseTimeMs?:number) => {
     const card = cards[currentIndex];
     // The correct answer is the exact form blanked in the context sentence
     // (derived with the same forms the highlight matches), not a reduced
@@ -1194,7 +1203,7 @@ export default function ReviewPage() {
               l2Code,
             ))
       : '';
-    await gradeSpellLikeAnswer(spoken ?? spellText, correctAnswer);
+    await gradeSpellLikeAnswer(spoken ?? spellText, correctAnswer, responseTimeMs);
   }, [gradeSpellLikeAnswer, spellText, cards, currentIndex, wordForm, l2Code, l1Entry, fallbackEntry, resolveSurfaceFor]);
 
   /**
@@ -1236,7 +1245,7 @@ export default function ReviewPage() {
    * slot is filled (there is no submit button and no hint). `arranged` is the
    * string built from the blocks in slot order.
    */
-  const handleScrabbleSubmit = useCallback(async (arranged: string) => {
+  const handleScrabbleSubmit = useCallback(async (arranged: string, responseTimeMs?: number) => {
     const card = cards[currentIndex];
     // The correct answer is the same string the blocks were derived from —
     // a single-char answer arranges the matched entry's phonetics (see
@@ -1254,7 +1263,7 @@ export default function ReviewPage() {
         )
       : '';
     log('[SRS Scrabble] blocks arranged (auto-submit)', { l2Code, word: wordForm, arranged, correctAnswer });
-    await gradeSpellLikeAnswer(arranged, correctAnswer);
+    await gradeSpellLikeAnswer(arranged, correctAnswer, responseTimeMs);
   }, [gradeSpellLikeAnswer, cards, currentIndex, wordForm, l2Code, l1Entry, fallbackEntry, resolveSurfaceFor]);
 
   /**
@@ -1265,6 +1274,7 @@ export default function ReviewPage() {
    */
   const handleMarkCorrect = useCallback(() => {
     setSuggestedRating('good');
+    setSuggestionEvidence({ basis: 'learner-override' });
     setSpellResult((prev) => (prev ? { ...prev, correct: true } : prev));
   }, []);
 
@@ -1289,10 +1299,11 @@ export default function ReviewPage() {
       void startScrabble();
       return;
     }
+    setSuggestedRating(null);
     setShowDefinition(true);
   }, [reviewMode, cards, currentIndex, startTest, startSpell, startScrabble, wordForm, l1Entry, fallbackEntry, l2Code]);
 
-  const handleTestAnswer = useCallback((answer: string) => {
+  const handleTestAnswer = useCallback((answer: string, responseTimeMs?: number) => {
     log('[SRS Test] answer clicked', { word: wordForm, questionIndex: testQuestionIndex, answer, testAnswered, hasTimer: Boolean(testStartedAt), alreadyAnswered: Boolean(testAnswers[testQuestionIndex]), answerCount: testAnswers.length, questionCount: testSlots.length });
     if (!testStartedAt || testAnswers[testQuestionIndex]) {
       log('[SRS Test] answer ignored', { word: wordForm, questionIndex: testQuestionIndex, reason: !testStartedAt ? 'timer missing' : 'question already answered' });
@@ -1305,7 +1316,8 @@ export default function ReviewPage() {
       return;
     }
     const isCorrect = answer === question.correctAnswer;
-    const score = scoreTestAnswer(isCorrect, reviewPilot ? 0 : Date.now() - testStartedAt);
+    const elapsedMs = reviewPilot ? responseTimeMs ?? null : Date.now() - testStartedAt;
+    const score = scoreTestAnswer(isCorrect, elapsedMs);
     const currentCardForKinds = cards[currentIndex]?.word;
     const kinds: TestQuestionKind[] = getTestKinds(l2Code, surfaceFormOf(currentCardForKinds, wordForm));
     log('[SRS Test] answer accepted', { word: wordForm, questionIndex: testQuestionIndex, correct: isCorrect, score, isFinal: testQuestionIndex === kinds.length - 1 });
@@ -1317,7 +1329,7 @@ export default function ReviewPage() {
       // slice() keeps the hole, and reduce() skips holes — the SPEC-066
       // "skipped tests do not count toward scoring" invariant.
       const next = previous.slice();
-      next[testQuestionIndex] = { answer, correct: isCorrect, score };
+      next[testQuestionIndex] = { answer, correct: isCorrect, score, responseTimeMs: elapsedMs };
       return next;
     });
     setTestSelectedAnswer(answer);
@@ -1344,10 +1356,11 @@ export default function ReviewPage() {
     const numTests = testSlots.filter((slot) => slot.status !== 'skipped').length;
     const correctCount =
       testAnswers.reduce((n, a) => (a?.correct ? n + 1 : n), 0) + (isCorrect ? 1 : 0);
-    const totalMs = (reviewPilot ? 0 : Date.now() - testSessionStartRef.current);
+    const totalMs = reviewPilot ? totalMeasuredResponseTime([...testAnswers.filter(Boolean), { answer, correct: isCorrect, score, responseTimeMs: elapsedMs }], numTests) : Date.now() - testSessionStartRef.current;
     const rating = scoreTestResult(correctCount, numTests, totalMs);
     // Always reveal the dictionary back after the final answer, correct or wrong.
-    setSuggestedRating(reviewPilot ? null : rating);
+    setSuggestionEvidence(totalMs === null ? { basis: 'correctness-only' } : { basis: 'measured-response-time', responseTimeMs: totalMs });
+    setSuggestedRating(rating);
     setTestScores([]);
     setTestStartedAt(null);
     setShowDefinition(true);
@@ -2214,6 +2227,7 @@ export default function ReviewPage() {
           forms:currentCard.word.forms,lastReview:currentCard.srs.last_review,due:currentCard.srs.due,reps:currentCard.srs.reps,
           spelling:spellResult??null,
           correct:spellResult?.correct??testAnswers.at(-1)?.correct??null,
+          ratingRecommendation:suggestedRating ? { rating:suggestedRating, ...suggestionEvidence } : null,
           projection, dailyLimit, newCardLimit, cardCounts,
           sentence:panels.sentence?.state(), popup:panels.popup?.state(),videos:pilotTab==='examples'?panels.videos?.state():undefined,
           corpus:pilotTab==='corpus'?panels.corpus?.state():undefined,player:panels.player?.state()}:{}),
@@ -2265,14 +2279,14 @@ export default function ReviewPage() {
             if(!testStartedAt||showDefinition||testAnswers[testQuestionIndex]||spellSubmitted)return false;
             if(effectiveMode==='choose'){
               if(!slot?.question?.choices.includes(action.text))return false;
-              handleTestAnswer(action.text);
-            }else if(effectiveMode==='spell'){setSpellText(action.text);await handleSpellSubmit(action.text)}
+              handleTestAnswer(action.text, action.responseTimeMs);
+            }else if(effectiveMode==='spell'){setSpellText(action.text);await handleSpellSubmit(action.text,action.responseTimeMs)}
             else if(effectiveMode==='scrabble')return !!panels.scrabble?.act(action);
             else return false;
             return true;
           case 'reveal':
             if(showDefinition)return false;
-            testRequestVersionRef.current+=1;setTestStartedAt(null);setTestSlots([]);setShowDefinition(true);return true;
+            testRequestVersionRef.current+=1;setTestStartedAt(null);setTestSlots([]);setSuggestedRating(null);setShowDefinition(true);return true;
           case 'next':return !writable && nextPractice();
           case 'tab':
             if(!showDefinition||!entry)return false;
@@ -2637,7 +2651,7 @@ export default function ReviewPage() {
               <ScrabbleCharInput
                 key={`scrabble-${scrabbleAnswer}-${spellArrange}`}
                 answer={scrabbleAnswer}
-                onSubmit={(arranged) => void handleScrabbleSubmit(arranged)}
+                onSubmit={(arranged, responseTimeMs) => void handleScrabbleSubmit(arranged,responseTimeMs)}
                 id="scrabble-input"
                 label={t('review.scrabble_prompt')}
                 keyboardEnabled={supportsScrabbleKeyboard(l2Code)}

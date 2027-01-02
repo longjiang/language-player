@@ -170,6 +170,12 @@ describe('selectPronunciationConfounders (repair instead of failing)', () => {
 });
 
 describe('scoreTestResult', () => {
+  it('does not fabricate speed when timed evidence is absent', () => {
+    expect(scoreTestResult(1, 1, null)).toBe('good');
+    expect(scoreTestResult(2, 2, null)).toBe('good');
+    expect(scoreTestResult(1, 2, null)).toBe('hard');
+    expect(scoreTestResult(0, 1, null)).toBe('again');
+  });
   it('both correct and fast (<10s for 2 tests) → easy', () => {
     expect(scoreTestResult(2, 2, 8_000)).toBe('easy');
   });
@@ -461,6 +467,11 @@ describe('stringSimilarity', () => {
 });
 
 describe('scoreSpellResult', () => {
+  it('correctness-only score without a measured duration', () => {
+    expect(scoreSpellResult(['Apple tree'], ['Apple tree'], null)).toBe('good');
+    expect(scoreSpellResult(['Appel tree'], ['Apple tree'], null)).toBe('hard');
+    expect(scoreSpellResult(['wrench'], ['Apple tree'], null)).toBe('again');
+  });
   it('exact answer (base 2), normal speed → good (2)', () => {
     expect(scoreSpellResult(['Apple tree'], ['Apple tree'], 15_000)).toBe('good');
   });

@@ -177,8 +177,9 @@ export function parseSrsQuestionResponse(raw: unknown): SrsQuestionResponse {
 }
 
 /** Score a response using the review-mode time bands. */
-export function scoreTestAnswer(correct: boolean, elapsedMs: number): 1 | 2 | 3 | 4 {
+export function scoreTestAnswer(correct: boolean, elapsedMs: number | null): 1 | 2 | 3 | 4 {
   if (!correct) return 1;
+  if (elapsedMs === null) return 3;
   if (elapsedMs <= 5_000) return 4;
   if (elapsedMs <= 10_000) return 3;
   return 2;
@@ -209,11 +210,11 @@ export function testScoreToRating(score: number): 'again' | 'hard' | 'good' | 'e
 export function scoreTestResult(
   correctCount: number,
   totalTests: number,
-  totalMs: number,
+  totalMs: number | null,
 ): 'again' | 'hard' | 'good' | 'easy' {
   const numTests = Math.max(1, totalTests);
   let points = Math.round((correctCount * 2) / numTests);
-  if (points > 1) {
+  if (points > 1 && totalMs !== null) {
     if (totalMs > 10_000 * numTests) points -= 1;
     else if (totalMs < 5_000 * numTests) points += 1;
   }
@@ -663,11 +664,11 @@ export const SPELL_TEST_FAST_MS = 10_000;
 export function scoreSpellResult(
   answerVariants: string[],
   correctVariants: string[],
-  totalMs: number,
+  totalMs: number | null,
 ): 'again' | 'hard' | 'good' | 'easy' {
   const best = bestScriptSimilarity(answerVariants, correctVariants);
   let points = best >= 0.9 ? 2 : best >= 0.7 ? 1 : 0;
-  if (points === 2) {
+  if (points === 2 && totalMs !== null) {
     if (totalMs < SPELL_TEST_FAST_MS) points = 3;
     else if (totalMs > SPELL_TEST_TOTAL_MS) points = 1;
   }

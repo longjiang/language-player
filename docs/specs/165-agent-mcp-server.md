@@ -492,3 +492,28 @@ diff check passed. The updated mounted-browser regression could not launch
 because the local Playwright Python installation lacked compatible
 pyee.asyncio; verify the next genuine owner rating and advancement without
 manufacturing a live rating.
+
+### Learner-controlled agent guidance and suggested ratings (2027-01-01)
+
+Expose portable MCP initialization instructions and tool descriptions. Defaults:
+read the target first, then the actual context and exact ordered choices at
+the learner’s pace; repeat on request; do not offer or reveal hints or answers
+unless asked. Wait for responses. Never infer an answer from hesitation.
+Learners may override pacing, language, hints, exploration and automatic
+rating defaults freely. Safety constraints remain fixed: current revision,
+authorization, explicit session auto-rating opt-in, guarded receipts, no
+repeat mutation, no unsought paid request. A request to explore pauses
+automatic rating until permission to proceed.
+
+Use SPEC-066 shared grading for Choose, Spell and Scrabble. An answer intent
+may provide measured learner responseTimeMs (integer, 0–1800000), timed at
+the client from prompt/choices actually presented to response received,
+excluding agent speaking, transport, generation, and tool latency. Omit if
+not reliably measured, if the learner asked for hints/repetition/exploration,
+or if the client cannot isolate the timing. Never infer a duration. For
+multiple questions, apply time adjustment only if all answered tests have
+reliable durations; otherwise use correctness-only scoring (correct → Good,
+partial → Hard, incorrect → Again). Return a suggested rating and basis;
+Recall and manual reveal have no system-scored suggestion. Suggestions are
+advisory and do not commit a rating by themselves. No changes to ordinary
+web/mobile measured grading, no new study-time ledger.

@@ -138,6 +138,8 @@ try {
       { kind: 'token', index: 0 },
       { kind: 'sense', key: 'fixture' },
       { kind: 'dismiss' },
+      { kind: 'answer', text: 'test' },
+      { kind: 'answer', text: 'test', responseTimeMs: 2000 },
     ] as const) {
       assert.ok(validIntent(intent));
       assert.ok(await call('review_action', { revision, intent }));
@@ -148,6 +150,9 @@ try {
       { kind: 'sense', key: '' },
       { kind: 'preview', rating: 'good', save: true },
       { kind: 'tab', tab: 'deepseek' },
+      { kind: 'answer', text: 'test', responseTimeMs: -1 },
+      { kind: 'answer', text: 'test', responseTimeMs: 1800001 },
+      { kind: 'answer', text: 'test', responseTimeMs: 2.5 },
     ] as const) {
       assert.equal(validIntent(intent as Parameters<typeof validIntent>[0]), false);
       assert.equal(await call('review_action', { revision, intent }), null);
