@@ -835,3 +835,17 @@ does not authorize local file access or prove the book is readable remotely.
 
 Gate status must be evidenced separately below. A typecheck, instructions,
 a fixture or a planned endpoint alone does not establish live acceptance.
+
+### Paired setup and agent disconnect regression
+
+Recover the 13 released Agents locale keys missing from the CSV. Keep the
+example chat request separate from private client configuration in every
+locale. In isolated Brave, both clipboard paths, the authenticated relay,
+rating and answer-preserving Undo passed. Agent disconnect exposed a defect
+in the released RLS contract. PostgreSQL rejects the updated row when
+revoked_at excludes it from the agent SELECT policy. The older isolation
+check exercised browser revocation only. Add a narrowly scoped DELETE
+policy for the exact live capability's ephemeral relay row, with no access
+to learner records or other sessions. Require one affected row, keep browser
+revocation unchanged, and test both paths against PostgreSQL. Apply the
+additive policy before any separate backend release. No live migration here.

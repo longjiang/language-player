@@ -91,9 +91,11 @@ const noControls = () => null;
 export function ReviewAgentSettings() {
   const t = useT();
   const [copy, setCopy] = useState<'ok' | 'failed' | null>(null);
+  const [promptCopy, setPromptCopy] = useState<'ok' | 'failed' | null>(null);
   const current = useSyncExternalStore(subscribe, getControls, noControls);
   useEffect(() => {
     setCopy(null);
+    setPromptCopy(null);
   }, [current?.status]);
   if (!reviewPilot && !publicReviewMcp) return null;
   const enabled = !!current?.status;
@@ -117,6 +119,13 @@ export function ReviewAgentSettings() {
         />
       </div>
       {publicReviewMcp && !current && <p className="text-sm text-muted-foreground">{t('setting.mcp_open_review')}</p>}
+      {publicReviewMcp && current && (
+        <ol className="list-decimal space-y-2 ps-5 text-sm text-muted-foreground">
+          <li>{t('setting.mcp_client')}</li>
+          <li>{t('setting.mcp_private')}</li>
+          <li>{t('setting.mcp_setup_description')}</li>
+        </ol>
+      )}
       {current?.failure && (
         <div role="alert" className="space-y-2">
           <p>
@@ -143,6 +152,7 @@ export function ReviewAgentSettings() {
               <p className="mb-2 text-sm font-medium">{t('setting.mcp_setup')}</p>
               <p className="text-xs text-muted-foreground break-all">{current.setup.url}</p>
               <button type="button" className="mt-3 rounded border px-3 py-2" onClick={async () => {
+                setPromptCopy(null);
                 const setup = getControls()?.setup;
                 if (!setup) return;
                 try {
@@ -151,7 +161,7 @@ export function ReviewAgentSettings() {
                 } catch { if (getControls()?.setup === setup) setCopy('failed'); }
               }}>{t('setting.mcp_copy_setup')}</button>
               <span role="status" className="block text-sm">{copy === 'ok' ? t('label.copied') : copy === 'failed' ? t('error.something_went_wrong') : null}</span>
-              <p className="mt-2 text-xs text-muted-foreground">{t('setting.mcp_setup_description')}</p>
+
             </>
           ) : code ? (
             <>
@@ -192,6 +202,22 @@ export function ReviewAgentSettings() {
               {current?.status === '✓' ? t('setting.mcp_connected') : t('setting.mcp_connecting')}
             </p>
           )}
+        </div>
+      )}
+      {publicReviewMcp && current && (
+        <div className="space-y-2 border-t pt-3 text-sm">
+          <p className="font-medium">{t('label.example')}</p>
+          <blockquote className="border-s-2 ps-3">{t('setting.mcp_prompt')}</blockquote>
+          <button type="button" className="rounded border px-3 py-2" onClick={async () => {
+            try {
+              await navigator.clipboard.writeText(t('setting.mcp_prompt'));
+              setPromptCopy('ok');
+              setCopy(null);
+            } catch { setPromptCopy('failed'); }
+          }}>{t('action.copy')}</button>
+          <span role="status" className="ms-2">
+            {promptCopy === 'ok' ? t('label.copied') : promptCopy === 'failed' ? t('error.something_went_wrong') : null}
+          </span>
         </div>
       )}
     </section>

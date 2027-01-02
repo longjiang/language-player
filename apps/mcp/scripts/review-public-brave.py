@@ -31,11 +31,20 @@ with sync_playwright() as p:
     try: page.get_by_text("Agents",exact=True).first.click()
     except Exception:
         print("Observed page",page.url,page.locator("body").inner_text()[:1500],errors,flush=True); raise
+    page.get_by_text("Keep Review open.", exact=False).wait_for()
+    page.get_by_text("Never paste it in chat.", exact=False).wait_for()
+    page.get_by_role("button", name="Copy", exact=True).click()
+    prompt=page.evaluate("navigator.clipboard.readText()")
+    assert prompt.startswith("Connect to Language Player") and "Ask before rating" in prompt
+    assert "Bearer" not in prompt and "http" not in prompt
     page.locator("#enable-mcp").click()
     page.get_by_text("Copy MCP setup",exact=True).click()
     page.get_by_text("Copied",exact=True).wait_for()
     setup=json.loads(page.evaluate("navigator.clipboard.readText()"))
     assert setup["url"]==WEB+"/api/mcp/review"
+    assert setup["headers"]["Authorization"].startswith("Bearer ")
+    assert setup["headers"]["Authorization"][7:] not in page.locator("body").inner_text()
+    print("PASS private setup and separate credential-free learner prompt", flush=True)
     headers={**setup["headers"],"Accept":"application/json, text/event-stream","Content-Type":"application/json"}
     seq=0
     def rpc(method,params,notify=False):
