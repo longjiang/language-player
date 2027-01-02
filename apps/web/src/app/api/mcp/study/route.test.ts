@@ -55,6 +55,7 @@ it('challenges for the detached resource and discovers only granted tools withou
     'review_example_player',
     'create_display_code',
     'present_tutor_question',
+    'regenerate_tutor_question',
     'show_tutor_feedback',
     'get_tutor_card',
     'get_review_card',
@@ -161,7 +162,7 @@ it('binds contextual tools to an exact revealed card and uses normal unauthentic
       const b=JSON.parse(String(init.body));
       if(b.kind==='status')return Response.json({mode:'agent-only',scopes:['review.read'],writable:false});
       expect(b.revision).toBe(revision);
-      if(b.kind==='explore_seed')return revealed?Response.json(seed):Response.json({error:'reveal_required'},{status:409});
+      if(b.kind==='explore_seed'||b.kind==='video_seed')return revealed?Response.json({...seed,videoPolicy:{isPro:true,expand:false}}):Response.json({error:'reveal_required'},{status:409});
       if(b.kind==='review_history')return Response.json({history:[{at:1,rating:'good',voidedAt:null}],next:null});
       if(b.kind==='translate_current'){expect(b.confirmed).toBe(true);return revealed?Response.json({translation:'She made murals that covered the whole room.',wordId:seed.wordId}):Response.json({error:'reveal_required'},{status:409});}
     }
@@ -238,4 +239,38 @@ it.each(['lost-reply','unavailable','superseded'] as const)('instructs a fresh t
   expect(requests.filter(v=>v==='commit_tutor')).toHaveLength(1);
   expect(requests.filter(v=>v==='next_tutor')).toHaveLength(scenario==='lost-reply'?0:1);
   expect(after).not.toHaveBeenCalled();
+});
+
+it('ties agent time discovery and rating signals to explicit scoped setup',async()=>{
+  const url='https://study.example/api/mcp/study';
+  let allowed=false;
+  const seen:Record<string,unknown>[]=[];
+  vi.stubGlobal('fetch',async(_url:string,init:RequestInit)=>{
+    const body=JSON.parse(String(init.body));
+    if(body.kind==='status')return Response.json({mode:'agent-only',scopes:['review.read','review.write',...(allowed?['study.time']:[])],writable:true});
+    seen.push(body);
+    return Response.json({outcome:'available'});
+  });
+  async function rpc(method:string,params:unknown){
+    const res=await handleStudy(new Request(url,{method:'POST',headers:{Authorization:'Bearer '+'X'.repeat(43),'Content-Type':'application/json',Accept:'application/json, text/event-stream'},body:JSON.stringify({jsonrpc:'2.0',method,params,id:1})}),'https://api.example',url);
+    return (await res.json()).result;
+  }
+  const discover=async()=>Object.fromEntries((await rpc('tools/list',{})).tools.map((tool:{name:string})=>[tool.name,tool]));
+  const limited=await discover();
+  expect(limited.study_activity).toBeUndefined();
+  expect(limited.get_study_time).toBeUndefined();
+  expect(limited.answer_rate_and_next.inputSchema.properties.activityRevision).toBeUndefined();
+  allowed=true;
+  const full=await discover();
+  expect(full.study_activity.description).toContain('No heartbeats');
+  expect(full.get_study_time.description).toContain('legacy');
+  expect(full.answer_rate_and_next.inputSchema.properties.activityRevision).toBeTruthy();
+  expect(full.resolve_tutor_rating.inputSchema.properties.activityRevision).toBeTruthy();
+  const init=await rpc('initialize',{protocolVersion:'2025-06-18',clientInfo:{name:'test',version:'1'},capabilities:{}});
+  expect(init.instructions).toContain('Never report polls');
+  expect(init.instructions).toContain('activityRevision');
+  const args={operationId:'96b308ca-2d85-4a0b-9445-fd9568525db8',revision:'initial',event:'start',confirmed:true,activity:'review'};
+  await rpc('tools/call',{name:'study_activity',arguments:args});
+  await rpc('tools/call',{name:'get_study_time',arguments:{}});
+  expect(seen).toEqual([{kind:'activity',...args},{kind:'time_summary'}]);
 });

@@ -8,6 +8,16 @@ import type { SubsSearchVideo } from '@langplayer/shared';
 
 /** Sort keys supported by the results list. `'ai'` orders via the LLM
  *  grouping (computed in the caller; `applyFilterAndSort` keeps input order). */
+/** Shared normal UI and MCP search limits (ADR-0034). */
+export const FREE_SUBS_SEARCH_HITS=5;
+export type SubtitleSearchPolicy={isPro:boolean;expand:boolean};
+export function subtitleSearchLimit(policy:SubtitleSearchPolicy){
+  return policy.isPro&&policy.expand?500:50;
+}
+export function subtitleSearchVisible<T>(rows:readonly T[],policy:SubtitleSearchPolicy):T[]{
+  return policy.isPro?[...rows]:rows.slice(0,FREE_SUBS_SEARCH_HITS);
+}
+
 export type SubsSearchSortKey =
   | 'views'
   | 'likes'

@@ -89,6 +89,28 @@ export function minimalSearchTerms(terms: string[]): string[] {
   );
 }
 
+/** Exact ordinary subtitle-search extraction from the normal inflector.
+ * Drop provider errors instead of treating them as searchable forms. */
+export function extractInflectionSearchForms(data:unknown,head:string):string[]{
+  if(!Array.isArray(data))return [];
+  return data.flatMap((item:unknown)=>{
+    if(typeof item==='string')return item;
+    if(!item||typeof item!=='object'||!('form' in item)||('table' in item&&item.table==='error'))return [];
+    return typeof item.form==='string'?item.form:[];
+  }).filter(form=>form.length>1&&form!==head&&form!=='Unsupported language');
+}
+
+/** Append known exact-entry surface forms just as the browser incorporates
+ * corpus-discovered forms into its otherwise optimized default query. */
+export function mergeDiscoveredSearchTerms(terms:readonly string[],discovered:readonly string[],head:string):string[]{
+  const seen=new Set(terms),out=[...terms];
+  for(const f of discovered){
+    if(!f||f.length<=1||seen.has(f)||f===head)continue;
+    seen.add(f);out.push(f);
+  }
+  return out;
+}
+
 export interface ReduceSearchTermsOptions {
   /** Written variants (kana, traditional script, …) — always kept separately. */
   variants?: string[];

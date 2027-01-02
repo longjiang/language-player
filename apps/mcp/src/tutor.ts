@@ -118,6 +118,7 @@ export function tutorRecipe(
         {
           task,
           maskedContext,
+          expectedLength: task==='spell'?Array.from(test.correctAnswer).length:undefined,
           tiles: tiles?.map((t) => t.char),
           correctAnswer: test.correctAnswer,
           rule: 'Show only the blank sentence and supplied tiles if present. Accept script variants. Never read the missing word or give a hint unless asked.',

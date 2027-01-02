@@ -1,5 +1,7 @@
 import { reviewExampleMatches,reviewExampleQuery,type ExampleFilters } from '../../../packages/utils/src/review-examples';
 import { createHash,randomUUID } from 'node:crypto';
+import { isInflectable } from '../../../packages/shared/src/language-data';
+import { inflectionEndpoint, inflectionQuery, impliesNoInflection, writtenFormVariants, reduceSearchTerms, extractInflectionSearchForms, mergeDiscoveredSearchTerms } from '../../../packages/utils/src/search-terms';
 import type {
   DictionaryEntry,
   InflectedForm,
@@ -46,35 +48,39 @@ export async function senses(
     levels: e.levels ?? null,
     gender: e.classifier?.filter((c) => c.kind === 'gender') ?? null,
     pronunciation: e.pronunciation ?? null,
+    partOfSpeech: e.part_of_speech ?? null,
   }));
 }
-export async function inflect(api: ExplorationTransport, l2: string, lemma: string) {
-  const routes: Record<string, string> = {
-    ja: 'jpn',
-    ko: 'kor',
-    en: 'eng',
-    it: 'ita',
-    de: 'deu',
-    es: 'spa',
-    fr: 'fra',
-    nl: 'nld',
-    ru: 'rus',
-    uk: 'ukr',
-  };
-  const lang = routes[l2];
-  if (!lang || !lemma) return null;
-  const route =
-    l2 === 'ja'
-      ? 'japanese'
-      : l2 === 'ko'
-        ? 'korean'
-        : ['uk', 'ru'].includes(l2)
-          ? 'pymorphy'
-          : 'pattern';
-  const forms = await api.examples<InflectedForm[]>(
-    '/inflect-' + route + '?' + new URLSearchParams({ lang, text: lemma }),
-  );
-  return Array.isArray(forms) ? forms.filter((f) => f.form).slice(0, 100) : null;
+async function requestInflections(api:ExplorationTransport,l2:string,lemma:string,partOfSpeech?:string|null):Promise<unknown>{
+  const base=(l2.split('-')[0]??l2).toLowerCase();
+  const route=inflectionEndpoint(base);
+  if(!route||!lemma||!isInflectable(base)||impliesNoInflection(base,partOfSpeech))return null;
+  return api.examples<unknown>(route+'?'+inflectionQuery(lemma,base,partOfSpeech));
+}
+
+export async function inflect(api:ExplorationTransport,l2:string,lemma:string,partOfSpeech?:string|null){
+  const forms=await requestInflections(api,l2,lemma,partOfSpeech);
+  // Same normal provider; preserve every actual row, including any
+  // legacy string-only representation, but not explicit error messages.
+  return Array.isArray(forms)?forms.filter((f:InflectedForm|string)=>{
+    if(typeof f==='string')return Boolean(f)&&f!=='Unsupported language';
+    return f&&typeof f.form==='string'&&f.form&&f.table!=='error'&&f.form!=='Unsupported language';
+  }):null;
+}
+
+export async function deriveReviewExampleTerms(api:ExplorationTransport,l2:string,target:string,forms:string[],includeForms:boolean,entry:Partial<DictionaryEntry>){
+  if(!includeForms)return {queryTerms:reviewExampleQuery(l2,target,[],{forms:false,sort:'views'}).terms,formSource:'saved_occurrence'};
+  if(!entry.head)return {queryTerms:reviewExampleQuery(l2,target,forms,{forms:true,sort:'views'}).terms,formSource:'saved_forms_fallback'};
+  const head=entry.head,exact={...entry,head};
+  let raw:unknown=null,providerUnavailable=false;
+  try{raw=await requestInflections(api,l2,head,entry.part_of_speech);}
+  catch{providerUnavailable=true;}
+  const reduced=reduceSearchTerms(head,{variants:writtenFormVariants(exact,l2),inflected:extractInflectionSearchForms(raw,head)});
+  const all=mergeDiscoveredSearchTerms(reduced,[target,...forms],head);
+  // Normal potential forms, never arbitrary agent-generated search terms.
+  // Keep the exact dictionary head even if the saved occurrence is inflected.
+  return {queryTerms:reviewExampleQuery(l2,head,all,{forms:true,sort:'views'}).terms,
+          formSource:providerUnavailable?'dictionary_written_and_saved_fallback':'dictionary_forms'};
 }
 export type Search = ExampleFilters;
 export async function videos(
@@ -83,10 +89,12 @@ export async function videos(
   target: string,
   forms: string[],
   args: Search,
+  policy?:import('../../../packages/utils/src/subs-search').SubtitleSearchPolicy,
 ) {
-  const {terms,path}=reviewExampleQuery(l2,target,forms,args);
+  const {terms,path,empty}=reviewExampleQuery(l2,target,forms,args,policy);
+  if(empty)return [];
   const rows=await api.examples<Parameters<typeof reviewExampleMatches>[0]>(path);
-  return reviewExampleMatches(rows,terms,args).map(({video,line,clip,identity})=>({
+  return reviewExampleMatches(rows,terms,args,policy).map(({video,line,clip,identity})=>({
     resultId:randomUUID(),title:video.title,line,clip,
     match:clip.timing==='estimated'?null:createHash('sha256').update(identity).digest('hex'),
     category:video.category??null,show:video.tv_show??null,date:video.date??null,views:video.views??null,

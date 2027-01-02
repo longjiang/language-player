@@ -85,3 +85,9 @@ it('keeps the same blank and tile order through a repeated turn, without a model
   expect(tutorRecipe({ ...seed, context: {} }, 'choose', 'x').tasks).toEqual([]);
   expect(tutorRecipe({ ...seed, truncated: true }, 'choose', 'x').tasks).toEqual([]);
 });
+
+it('supplies the ordinary spelling box count independently of the private answer',()=>{
+  expect(tutorRecipe(seed,'spell','spell-count').tasks).toMatchObject([{
+    task:'spell',expectedLength:6,maskedContext:'Hizo murales que cubrieron todo el _____.',
+  }]);
+});

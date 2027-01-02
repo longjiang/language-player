@@ -33,6 +33,14 @@ export function subsSearchAdvancedScope(owner: string, categories: SubsSearchSel
   };
 }
 
+/** Ignore an explicitly excluded term only when it appears in the matched
+ * subtitle line, exactly as the ordinary advanced search does. */
+export function excludesSubtitleMatch(line:string|undefined,excludeTerms:string):boolean{
+  if(!line)return false;
+  const lower=line.toLowerCase();
+  return excludeTerms.split(',').map(term=>term.trim().toLowerCase()).filter(Boolean).some(term=>lower.includes(term));
+}
+
 export interface SubsSearchCategoryOption { id: number; count: number }
 
 /** Preserve options while a filtered pool loses matching categories. */
